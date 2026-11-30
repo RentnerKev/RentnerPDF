@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import {
     installCommand,
     installedPlatformPackages,
+    registryConfig,
 } from '../../scripts/ci/consumer-smoke.ts'
 
 const projects: string[] = []
@@ -47,14 +48,28 @@ test('reports an empty project', () => {
     expect(installedPlatformPackages(project())).toEqual([])
 })
 
-test('pins package manager versions and uses the local registry', () => {
-    expect(installCommand('npm', 'http://127.0.0.1:1')).toContain(
-        'http://127.0.0.1:1',
+test('pins the package manager versions', () => {
+    expect(installCommand('npm')[0]).toBe('npm')
+    expect(installCommand('pnpm')[1]).toMatch(/^pnpm@\d+\.\d+\.\d+$/)
+    expect(installCommand('yarn')[1]).toMatch(/^yarn@\d+\.\d+\.\d+$/)
+})
+
+test('routes only the @rentnerkev scope to the local registry', () => {
+    const registry = 'http://127.0.0.1:4873'
+    for (const manager of ['npm', 'pnpm'] as const) {
+        const config = registryConfig(manager, registry)
+        expect(config.file).toBe('.npmrc')
+        expect(config.content).toBe(
+            '@rentnerkev:registry=http://127.0.0.1:4873/\n',
+        )
+    }
+    const yarn = registryConfig('yarn', registry)
+    expect(yarn.content).toContain(
+        'npmScopes:\n  rentnerkev:\n    npmRegistryServer: "http://127.0.0.1:4873"',
     )
-    expect(installCommand('pnpm', 'http://127.0.0.1:1')[1]).toMatch(
-        /^pnpm@\d+\.\d+\.\d+$/,
-    )
-    expect(installCommand('yarn', 'http://127.0.0.1:1')[1]).toMatch(
-        /^yarn@\d+\.\d+\.\d+$/,
+    expect(yarn.content).not.toMatch(/^npmRegistryServer/m)
+    const bun = registryConfig('bun', registry)
+    expect(bun.content).toBe(
+        '[install.scopes]\nrentnerkev = "http://127.0.0.1:4873/"\n',
     )
 })

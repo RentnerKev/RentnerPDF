@@ -76,29 +76,55 @@ export function installedPlatformPackages(project: string): string[] {
     return [...found].toSorted()
 }
 
-export function installCommand(manager: Manager, registry: string): string[] {
+export function installCommand(manager: Manager): string[] {
     switch (manager) {
         case 'npm':
-            return [
-                'npm',
-                'install',
-                '--no-audit',
-                '--no-fund',
-                '--registry',
-                registry,
-            ]
+            return ['npm', 'install', '--no-audit', '--no-fund']
         case 'pnpm':
-            return [
-                'corepack',
-                `pnpm@${managerVersions.pnpm}`,
-                'install',
-                '--registry',
-                registry,
-            ]
+            return ['corepack', `pnpm@${managerVersions.pnpm}`, 'install']
         case 'yarn':
             return ['corepack', `yarn@${managerVersions.yarn}`, 'install']
         case 'bun':
             return ['bun', 'install']
+    }
+}
+
+/**
+ * Package manager configuration that routes only the `@rentnerkev` scope to
+ * the local registry. Everything else (for example the binaries pnpm and Yarn
+ * download for themselves) still comes from the public registry, as in a real
+ * project.
+ */
+export function registryConfig(
+    manager: Manager,
+    registry: string,
+): { file: string; content: string } {
+    switch (manager) {
+        case 'npm':
+        case 'pnpm':
+            return {
+                file: '.npmrc',
+                content: `@rentnerkev:registry=${registry}/\n`,
+            }
+        case 'yarn':
+            return {
+                file: '.yarnrc.yml',
+                content: [
+                    'npmScopes:',
+                    '  rentnerkev:',
+                    `    npmRegistryServer: "${registry}"`,
+                    'unsafeHttpWhitelist:',
+                    '  - 127.0.0.1',
+                    'nodeLinker: node-modules',
+                    'enableTelemetry: false',
+                    '',
+                ].join('\n'),
+            }
+        case 'bun':
+            return {
+                file: 'bunfig.toml',
+                content: `[install.scopes]\nrentnerkev = "${registry}/"\n`,
+            }
     }
 }
 
@@ -137,25 +163,8 @@ function writeProject(
         `${JSON.stringify({ name: 'rentnerpdf-consumer', private: true, type: 'module', dependencies: { [dependency.name]: dependency.version } }, null, 4)}\n`,
     )
     writeFileSync(join(project, 'smoke.mjs'), smokeSource(wasm))
-    if (manager === 'npm' || manager === 'pnpm')
-        writeFileSync(join(project, '.npmrc'), `registry=${registry}/\n`)
-    if (manager === 'yarn')
-        writeFileSync(
-            join(project, '.yarnrc.yml'),
-            [
-                `npmRegistryServer: "${registry}"`,
-                'unsafeHttpWhitelist:',
-                '  - 127.0.0.1',
-                'nodeLinker: node-modules',
-                'enableTelemetry: false',
-                '',
-            ].join('\n'),
-        )
-    if (manager === 'bun')
-        writeFileSync(
-            join(project, 'bunfig.toml'),
-            `[install]\nregistry = "${registry}/"\n`,
-        )
+    const config = registryConfig(manager, registry)
+    writeFileSync(join(project, config.file), config.content)
 }
 
 const environment = {
@@ -258,7 +267,7 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
                 dependency,
                 options.wasm,
             )
-            const install = installCommand(manager, registry.url)
+            const install = installCommand(manager)
             if (options.dockerImage) {
                 const runtimes = options.runtimes
                     .map(
