@@ -1,3 +1,0 @@
-# Keep spike build output inside the ignored core/target directory.
-[build]
-target-dir = "../../target/spikes/react-integration"

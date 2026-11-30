@@ -1,6 +1,9 @@
 # Spike A – Pagination model
 
-Decision: **D-03 – Layout and pagination model** ([04 – Architecture](../04-architecture.md#d-03--layout-and-pagination-model)). Date: 30.11.2026.
+Decision: **D-03 – Layout and pagination model** ([04 – Architecture](../04-architecture.md#d-03--layout-and-pagination-model)). Date: 30.11.2026. Status: **Accepted** at the decision gate.
+
+> [!NOTE]
+> The spike code was deleted at the Phase 0 decision gate. Code links point to commit [`0ce7af5`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52), where the reproduce steps below still work.
 
 ## Question
 
@@ -8,14 +11,14 @@ Does the proposed model hold up in code: our own fragmentation-aware engine with
 
 ## Setup
 
-| Item         | Value                                                                                                                                               |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Code         | [`core/spikes/pagination`](../../../core/spikes/pagination) (standalone Cargo workspace, not part of the product workspace)                         |
-| Taffy        | 0.16.0, low-level API (`LayoutPartialTree`, `CacheTree`, `LayoutFlexboxContainer`, `compute_flexbox_layout`, `compute_leaf_layout`), no `TaffyTree` |
-| Text         | Stand-in: greedy word wrap with an average advance of 0.5 em. The real text stack comes from Spike B; pagination only needs line lists and heights  |
-| Debug output | krilla (`main` at `e750d27`) draws fragment outlines and text to a PDF                                                                              |
-| Tests        | 9 scenario tests and a `proptest` property test (300 cases per run; 5,000 cases checked once)                                                       |
-| Machine      | Windows 11 Pro, Intel Core i7-1255U, 24 GB RAM; Rust 1.99.1 release build                                                                           |
+| Item         | Value                                                                                                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code         | [`core/spikes/pagination`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/core/spikes/pagination) (standalone Cargo workspace, not part of the product workspace) |
+| Taffy        | 0.16.0, low-level API (`LayoutPartialTree`, `CacheTree`, `LayoutFlexboxContainer`, `compute_flexbox_layout`, `compute_leaf_layout`), no `TaffyTree`                                                       |
+| Text         | Stand-in: greedy word wrap with an average advance of 0.5 em. The real text stack comes from Spike B; pagination only needs line lists and heights                                                        |
+| Debug output | krilla (`main` at `e750d27`) draws fragment outlines and text to a PDF                                                                                                                                    |
+| Tests        | 9 scenario tests and a `proptest` property test (300 cases per run; 5,000 cases checked once)                                                                                                             |
+| Machine      | Windows 11 Pro, Intel Core i7-1255U, 24 GB RAM; Rust 1.99.1 release build                                                                                                                                 |
 
 Reproduce (from `core/spikes/pagination`):
 

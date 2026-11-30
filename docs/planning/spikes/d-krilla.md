@@ -1,6 +1,9 @@
 # Spike D – krilla capability check
 
-Decision: **D-20 – PDF writer backend** ([03 – Technology](../03-technology.md#d-20--pdf-writer-backend)). Date: 30.11.2026.
+Decision: **D-20 – PDF writer backend** ([03 – Technology](../03-technology.md#d-20--pdf-writer-backend)). Date: 30.11.2026. Status: **Accepted** at the decision gate.
+
+> [!NOTE]
+> The spike code was deleted at the Phase 0 decision gate. Code links point to commit [`0ce7af5`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52), where the reproduce steps below still work.
 
 ## Question
 
@@ -8,16 +11,16 @@ Can krilla carry RentnerPDF's PDF output (PDF/A-3 with ZUGFeRD/Factur-X attachme
 
 ## Setup
 
-| Item            | Value                                                                                                                                                                                                          |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Code            | [`core/spikes/krilla`](../../../core/spikes/krilla) (standalone Cargo workspace, not part of the product workspace), WASM driver [`web/spikes/krilla/wasm-smoke.ts`](../../../web/spikes/krilla/wasm-smoke.ts) |
-| krilla          | `main` at `e750d27eeb5c5f2ce534209fd90b3206c522d39e` (29.11.2026), crate version 0.8.2; krilla-svg 0.8.1 from the same revision                                                                                |
-| Features        | `raster-images`, `simple-text` (default set); `rayon` measured separately                                                                                                                                      |
-| Font            | Noto Sans Regular (SIL OFL 1.1, license in `fonts/`), embedded and subset by krilla                                                                                                                            |
-| Toolchain       | Rust 1.99.1 (`core/rust-toolchain.toml`), release profile with LTO and `codegen-units = 1`                                                                                                                     |
-| Validator       | veraPDF CLI 1.30.4 (`verapdf/cli:v1.30.4@sha256:3252b49…`), run in Docker via the Kiri context                                                                                                                 |
-| Machine         | Windows 11 Pro, Intel Core i7-1255U (10 cores / 12 threads), 24 GB RAM                                                                                                                                         |
-| Runtimes (WASM) | Bun 1.4.5, Node.js 25.8.2; bindings generated with wasm-bindgen 0.2.130                                                                                                                                        |
+| Item            | Value                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code            | [`core/spikes/krilla`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/core/spikes/krilla) (standalone Cargo workspace, not part of the product workspace), WASM driver [`web/spikes/krilla/wasm-smoke.ts`](https://github.com/RentnerKev/RentnerPDF/blob/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/web/spikes/krilla/wasm-smoke.ts) |
+| krilla          | `main` at `e750d27eeb5c5f2ce534209fd90b3206c522d39e` (29.11.2026), crate version 0.8.2; krilla-svg 0.8.1 from the same revision                                                                                                                                                                                                                                            |
+| Features        | `raster-images`, `simple-text` (default set); `rayon` measured separately                                                                                                                                                                                                                                                                                                  |
+| Font            | Noto Sans Regular (SIL OFL 1.1, license in `fonts/`), embedded and subset by krilla                                                                                                                                                                                                                                                                                        |
+| Toolchain       | Rust 1.99.1 (`core/rust-toolchain.toml`), release profile with LTO and `codegen-units = 1`                                                                                                                                                                                                                                                                                 |
+| Validator       | veraPDF CLI 1.30.4 (`verapdf/cli:v1.30.4@sha256:3252b49…`), run in Docker via the Kiri context                                                                                                                                                                                                                                                                             |
+| Machine         | Windows 11 Pro, Intel Core i7-1255U (10 cores / 12 threads), 24 GB RAM                                                                                                                                                                                                                                                                                                     |
+| Runtimes (WASM) | Bun 1.4.5, Node.js 25.8.2; bindings generated with wasm-bindgen 0.2.130                                                                                                                                                                                                                                                                                                    |
 
 Reproduce (from `core/spikes/krilla`):
 

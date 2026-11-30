@@ -1,6 +1,6 @@
 # 05 – TypeScript API, JSX/React and styling
 
-Status: **Proposed (revised 30.11.2026)** after maintainer feedback: React and Tailwind-style `className` styling are central to the developer experience; a full React integration with hooks and context was evaluated; the own JSX runtime stays. Decisions: D-07 (API layers), D-08 (styling), D-22 (themes and design tokens), D-09 (React integration), D-10 (dynamic page content), D-23 (framework integration).
+Status: **Accepted (30.11.2026)** after Spikes E and F. Maintainer feedback that shaped this document: React and Tailwind-style `className` styling are central to the developer experience; a full React integration with hooks and context was evaluated; the own JSX runtime stays. Decisions: D-07 (API layers), D-08 (styling), D-22 (themes and design tokens), D-09 (React integration), D-10 (dynamic page content), D-23 (framework integration).
 
 ## Design principles
 
@@ -21,6 +21,8 @@ Status: **Proposed (revised 30.11.2026)** after maintainer feedback: React and T
 | **`canvas` node**                                          | Custom vector drawing (charts, barcodes) inside a laid-out box                                  | None                                         |
 
 **Recommendation:** JSX (own runtime and React) is the primary documented API; factories are the low-level layer underneath. No fluent builder. Both JSX paths use the **same component names and prop types** (`Document`, `Page`, `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, …), so switching between them is an import change.
+
+**Decision (30.11.2026):** Accepted. [Spike E](spikes/e-react-integration.md) verified shared prop types (generic over the node type, with a type-level equality test) and one scenario body for both JSX paths.
 
 ### Own JSX runtime
 
@@ -170,16 +172,18 @@ const doc = document({ title: 'Report' }, [
 
 **Recommendation:** A.
 
+**Decision (30.11.2026):** Accepted with the refinements from [Spike F](spikes/f-classname-tailwind.md), which are part of the semantics below: a documented cascade, a table-driven parser that generates the support matrix and IntelliSense-facing docs, and the shipped `tailwind.css` and `tailwind-merge` config. The maintainer answered the spike's open questions: responsive variants never match, `strict` covers class and value errors only, and the prototype's paper tokens and additive tokens are kept.
+
 Semantics:
 
 - **Units like the browser:** `px` = 1/96 in = 0.75 pt, `rem` = root font size (default 16 px = 12 pt, configurable). Default Tailwind spacing (`p-4` = 1 rem) therefore renders like in a browser at 100 % zoom. Print units are valid everywhere: `w-[42mm]`, `text-[10pt]`, `mt-[1cm]`.
 - **Arbitrary values and properties:** `w-[42mm]`, `bg-[#0f766e]`, `grid-cols-[30mm_1fr_auto]`, `text-(--color-brand)` (v4 variable shorthand resolved against theme tokens), and a safe subset of arbitrary properties such as `[orphans:3]`.
 - **Modifiers:** opacity (`bg-brand/50`), negative values (`-mt-2`), important (`p-4!`, legacy `!p-4`).
-- **Variants with a meaning on paper:** `first:`, `last:`, `odd:`, `even:`, `only:`, `rtl:`, `ltr:`, `print:` (always active). Interactive/screen variants (`hover:`, `focus:`, `dark:`, `sm:` …) never match; they are ignored with a warning, so components shared with a web UI still render.
+- **Variants with a meaning on paper:** `first:`, `last:`, `odd:`, `even:`, `only:`, `rtl:`, `ltr:`, `print:` (always active). Interactive/screen variants (`hover:`, `focus:`, `dark:`, `group-*`, `peer-*`, `aria-*`, `data-*`) never match; they are ignored with an `IGNORED_VARIANT` warning, so components shared with a web UI still render. Responsive and container variants (`sm:` … `2xl:`, `max-*:`, `@container`) never match either, although a printing browser would evaluate them against the page width: a document's layout must not depend on breakpoints (maintainer decision, 30.11.2026).
 - **Print utilities:** Tailwind's own `break-before-page`, `break-after-avoid`, `break-inside-avoid`, `hyphens-auto`, plus RentnerPDF utilities registered for IntelliSense: `keep-with-next`, `widows-*`, `orphans-*`, `repeat-header`.
-- **Conflict resolution:** for the same CSS property, the **last class wins**. This matches what `tailwind-merge` produces, so output is identical with or without `twMerge`.
-- **Unsupported utilities** (for example shadows with blur, transitions) produce a warning with a suggestion; `strict: true` turns warnings into errors. A support matrix is generated from the parser's own tables, so documentation cannot drift.
-- **Performance:** class strings are interned and parsed once per engine; resolved styles are shared. Repeated templates (10,000 table rows with the same classes) pay the parse cost once.
+- **Conflict resolution:** for the same CSS property, the **last class wins**. This matches what `tailwind-merge` produces, so output is identical with or without `twMerge`. The documented cascade: per property last wins, important after normal, variant rules after base rules in Tailwind's variant order, font-size pairs (`text-sm/6`) as in Tailwind v4.
+- **Unsupported utilities** (for example shadows with blur, transitions) produce a warning with a suggestion. `strict: true` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render in strict mode. A support matrix is generated from the parser's own tables, so documentation cannot drift.
+- **Performance:** class strings are interned and parsed once per engine (bounded cache keyed by the whole class string); computed styles are memoized per relevant context and shared. Repeated templates (10,000 table rows with the same classes) pay the parse cost once.
 
 Tooling compatibility (verified against current docs on 30.11.2026):
 
@@ -190,7 +194,7 @@ Tooling compatibility (verified against current docs on 30.11.2026):
 | **tailwind-merge**             | v3 supports Tailwind v4.0–4.3; custom colors in `--color-*` need no configuration. RentnerPDF exports a plain config object (`@rentnerkev/pdf/tailwind-merge`) for `extendTailwindMerge` that registers the print utilities – no dependency on tailwind-merge in our package                                                                                                                                                                                                       |
 | **Prettier/Bun class sorting** | Order does not change our semantics beyond "last wins" for conflicts, same as with `twMerge`                                                                                                                                                                                                                                                                                                                                                                                       |
 
-`@rentnerkev/pdf/tailwind.css` contains a Tailwind v4 `@theme` with RentnerPDF defaults and `@utility` stubs for the print utilities. It exists for editors and theme sharing; no Tailwind build step is ever needed to render PDFs.
+`@rentnerkev/pdf/tailwind.css` contains additive `@theme default` tokens only (`--color-paper`, `--color-ink`, `--spacing-page`, which give `bg-paper`, `text-ink` and `p-page`), value keys for `widows-*`/`orphans-*`, and `@utility` stubs that give browsers the closest CSS (`keep-with-next` → `break-after: avoid`). It never redefines Tailwind's or the app's tokens. It exists for editors and theme sharing; no Tailwind build step is ever needed to render PDFs, and the engine compiles the same file into its default theme.
 
 ## D-22 – Themes and design tokens
 
@@ -202,11 +206,17 @@ Tooling compatibility (verified against current docs on 30.11.2026):
 
 **Recommendation:** B with A as override layer:
 
-1. Built-in default: the Tailwind v4 default theme (colors, spacing, type scale, radii, fonts).
-2. `themeFromCss(cssText)` (and `themeFromCssFile(path)` in `@rentnerkev/pdf/node`, following relative `@import`s): reads `@theme` blocks, including `--color-*: initial` resets and the sibling packages' `--rentner-*` semantic tokens.
+1. Built-in default: Tailwind v4's `theme.css` embedded unchanged (MIT notice in the third-party notices), plus RentnerPDF's `tailwind.css` and engine-only paper values for the shared `--rentner-*` tokens.
+2. `themeFromCss(cssText, { scopes })` (and `themeFromCssFile(path)` in `@rentnerkev/pdf/node`, following relative `@import`s and package imports of `@rentnerkev/*` theme files): reads `@theme` blocks, `:root` and scope selectors (default `.rentner-pdf`), including `--color-*: initial` resets and the sibling packages' `--rentner-*` semantic tokens.
 3. `createEngine({ theme: { … } })` for explicit overrides.
 
-Color handling: Tailwind v4's default palette uses `oklch()`. The engine parses hex, `rgb()`, `hsl()`, `oklch()`, `oklab()` and simple `color-mix()`, converts to sRGB with documented gamut mapping, and supports alpha (transparency is forbidden in PDF/A-1; PDF/A-2+ allows it, and the validator reports conflicts). CMYK output is out of scope for 1.0.
+Override order: Tailwind default → `tailwind.css` → paper tokens → app CSS (`@theme`, then `:root`, then the scope selectors) → JS overrides. `:root` tokens beat `@theme` variables of the same name, as unlayered CSS beats `@layer theme` in the browser.
+
+Paper tokens: the sibling packages default to a dark UI (for example `--rentner-surface: #181a1f`), which would print dark boxes on white paper. The engine therefore sets plain custom properties (not `@theme`, so they never reach the web app): `--rentner-surface: #ffffff`, `--rentner-control: #f9fafb`, `--rentner-foreground: #111827`, `--rentner-muted: #6b7280`, `--rentner-border: #e5e7eb`. An app that keeps dark tokens on `:root` gets paper colors in PDFs and can still override them in `.rentner-pdf`.
+
+**Decision (30.11.2026):** Accepted, refined by [Spike F](spikes/f-classname-tailwind.md) as described above; the maintainer agreed to the paper values and the `.rentner-pdf` default scope.
+
+Color handling: Tailwind v4's default palette uses `oklch()`. The engine parses hex, `rgb()`, `hsl()`, `oklch()`, `oklab()` and simple `color-mix()` with its own CSS Color 4 code (no color crate in shipped code), converts to sRGB with CSS gamut mapping by default (clipping as an option), and supports alpha (transparency is forbidden in PDF/A-1; PDF/A-2+ allows it, and the validator reports conflicts). CMYK output is out of scope for 1.0.
 
 ## D-09 – React integration
 
@@ -225,7 +235,7 @@ The maintainer asked for a comparison of a full React integration (hooks, contex
 
 **Recommendation:** **A + D.** Keep the own JSX runtime as the zero-dependency, maximum-performance path, and make D the React integration: real hooks, context, `use()`/Suspense and the app's existing React setup, using only stable public React APIs. B is dropped (D covers React projects fully; A covers projects without React). C is rejected because of the `react-reconciler` version coupling, unless Spike E shows that D's markup round trip is not viable.
 
-Spike E measures A, B and D (C as a reference if time permits) on S2 (invoice) and S4 (10,000-row table): end-to-end time, JS heap peak, React overhead share, correctness of context/`use()`/Suspense, and the markup details (comments, boundary markers, whitespace, `style` handling on custom elements).
+**Decision (30.11.2026):** Accepted: **A + D**. [Spike E](spikes/e-react-integration.md) produced byte-identical IR from both paths, with hooks, context, `use()` and Suspense working on React 19.0.0 and 19.3.1 under Node.js and Bun; the overhead is sub-millisecond for an invoice and bounded for large documents when tables use `data`/`columns`. Implementation guidance for Phase 3: `renderToPdf()` with feature detection (`prerender`, else `prerenderToNodeStream`), explicit prop serialization with a per-render registry, a Rust `markup` module with a strict vocabulary and a fuzz target, shared prop types with a parity test, and a CI matrix from the oldest supported 19.x to React's `canary` channel.
 
 ### Data-driven tables: keeping DX and performance together
 
@@ -255,7 +265,7 @@ interface EngineOptions {
     defaultFont?: string | false
     theme?: Theme // from themeFromCss() and/or an object
     rootFontSize?: number // px, default 16
-    strict?: boolean // warnings become errors
+    strict?: boolean // warnings become errors, except IGNORED_VARIANT and NO_EFFECT
     threads?: number | 'auto' // native only
     cache?: { shapedRunsMax?: number; imageBytesMax?: number }
     limits?: Limits // see 07 – Security
@@ -306,7 +316,7 @@ Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` 
 ## Errors and warnings
 
 - `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `UNBREAKABLE_CONTENT`, `ABORTED`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path).
-- Warnings (unsupported class, ignored variant, clipped overflow, missing glyph fallback) in `renderDetailed()`; `strict` promotes them to errors.
+- Warnings (unsupported class, ignored variant, clipped overflow, missing glyph fallback) in `renderDetailed()`; `strict` promotes them to errors, except `IGNORED_VARIANT` and `NO_EFFECT`, which stay warnings (see D-08).
 - Panics never crash the host: native panics become `INTERNAL` errors; a panicked WASM instance is discarded and recreated.
 
 ## D-23 – Integration into existing projects
@@ -329,6 +339,8 @@ Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js pro
 | C. Framework-specific adapters                                                                                                                                       | Polished per framework                                                             | Maintenance across fast-moving frameworks                                  |
 
 **Recommendation:** B, decided in Phase 3 after testing whether the default Vite/Nitro behavior already handles the native addon correctly. If it does, stay with A.
+
+**Decision (30.11.2026):** Accepted. The recipes are part of Phase 3; whether the optional Vite plugin is needed is decided there, after the TanStack Start/Nitro check.
 
 ## Reusable templates
 

@@ -1,6 +1,9 @@
 # Spike C – Boundary transfer (D-06)
 
-Status: **Spike result – awaiting maintainer decision** (30.11.2026). Decision: [D-06](../04-architecture.md#d-06--bindings-and-boundary-transfer).
+Status: **Accepted** (30.11.2026). Decision: [D-06](../04-architecture.md#d-06--bindings-and-boundary-transfer).
+
+> [!NOTE]
+> The spike code was deleted at the Phase 0 decision gate. Code links point to commit [`0ce7af5`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52), where the reproduce steps below still work.
 
 Question: how should the document IR cross from JavaScript to Rust without making the architecture unnecessarily complex?
 
@@ -16,7 +19,7 @@ Question: how should the document IR cross from JavaScript to Rust without makin
 
 ### Prototype
 
-One prototype IR in Rust ([`transfer-ir/src/ir.rs`](../../../core/spikes/boundary-transfer/crates/transfer-ir/src/ir.rs)): `Document { v, meta.title, pages }` with `page`, `view`, `text` and data-driven `table` nodes. Every node carries `cls` (the `className` string), typed `style` fields (`w h p m fs fw color bg`) and an optional `role`; containers have children (`c`), text nodes their content (`x`). Tables follow `<Table data columns>` from [05](../05-api.md#data-driven-tables-keeping-dx-and-performance-together): cells are column-major, text cells in `s`, integer minor units in `i`. All strings are `Cow<str>` and borrow from the input wherever the format allows. Every candidate decodes into exactly these types.
+One prototype IR in Rust ([`transfer-ir/src/ir.rs`](https://github.com/RentnerKev/RentnerPDF/blob/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/core/spikes/boundary-transfer/crates/transfer-ir/src/ir.rs)): `Document { v, meta.title, pages }` with `page`, `view`, `text` and data-driven `table` nodes. Every node carries `cls` (the `className` string), typed `style` fields (`w h p m fs fw color bg`) and an optional `role`; containers have children (`c`), text nodes their content (`x`). Tables follow `<Table data columns>` from [05](../05-api.md#data-driven-tables-keeping-dx-and-performance-together): cells are column-major, text cells in `s`, integer minor units in `i`. All strings are `Cow<str>` and borrow from the input wherever the format allows. Every candidate decodes into exactly these types.
 
 JavaScript builds the tree with small factories (`page()`, `view()`, `text()`, `table()`), which stand in for the JSX runtime: they create IR-shaped objects with stable shapes, so no conversion walk runs before encoding. `table()` extracts the bound columns from the row objects.
 
@@ -31,7 +34,7 @@ JavaScript builds the tree with small factories (`page()`, `view()`, `text()`, `
 
 Reference candidates are not eligible for shipping: MessagePack needs a runtime dependency, direct N-API conversion has no WASM equivalent.
 
-Rust code: [`core/spikes/boundary-transfer`](../../../core/spikes/boundary-transfer) (standalone workspace: `transfer-ir`, `transfer-napi`, `transfer-wasm`). TypeScript code: [`web/spikes/boundary-transfer`](../../../web/spikes/boundary-transfer) (own `package.json`, mitata and msgpackr as development dependencies).
+Rust code: [`core/spikes/boundary-transfer`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/core/spikes/boundary-transfer) (standalone workspace: `transfer-ir`, `transfer-napi`, `transfer-wasm`). TypeScript code: [`web/spikes/boundary-transfer`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/web/spikes/boundary-transfer) (own `package.json`, mitata and msgpackr as development dependencies).
 
 ### Scenarios
 
@@ -69,7 +72,7 @@ Caveats: this is a 15 W laptop CPU (2 performance + 8 efficiency cores) and the 
 
 ## Measurements
 
-All numbers below are from [`results/`](../../../web/spikes/boundary-transfer/results) (`report.md` has every table, including p95 values). Times cover the whole pipeline up to and including the Rust consumer.
+All numbers below are from [`results/`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/web/spikes/boundary-transfer/results) (`report.md` has every table, including p95 values). Times cover the whole pipeline up to and including the Rust consumer.
 
 ### End to end, paired (primary)
 
@@ -294,7 +297,7 @@ Reasons:
 - **JavaScript heap:** b allocates more transient memory than `JSON.stringify` for tables. Watch peak RSS in the S12 budget.
 - **S2 in the paired run** is dominated by the forced GC before each 0.1 ms run. Small-document conclusions use S8 and the separate-process S2 numbers.
 - **Upgrade trigger:** the switch to binary depends on Phase 4 measurements of the full pipeline. Until then, no binary code ships.
-- **Spike code** stays in the repository until D-06 is decided. Phase 1 then moves the visitor and channel designs into `rentnerpdf::ir` and deletes the rest (Phase 0 exit criterion).
+- **Spike code** was deleted at the decision gate. Phase 1 implements the visitor and channel designs in `rentnerpdf::ir`.
 
 ## Reproduce
 
@@ -311,4 +314,4 @@ cd ../../../core/spikes/boundary-transfer
 cargo fmt --all --check && cargo clippy --locked --workspace --all-targets && cargo test --locked --workspace
 ```
 
-Raw results: [`web/spikes/boundary-transfer/results`](../../../web/spikes/boundary-transfer/results). Build output stays in `core/target/spikes/boundary-transfer`.
+Raw results: [`web/spikes/boundary-transfer/results`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/web/spikes/boundary-transfer/results). Build output stays in `core/target/spikes/boundary-transfer`.
