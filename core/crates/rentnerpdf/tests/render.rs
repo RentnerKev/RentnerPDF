@@ -1,0 +1,102 @@
+mod common;
+
+use common::{contains, engine, fixture, page_count};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode};
+
+#[test]
+fn hello_world_renders_one_page_with_an_embedded_font() {
+    let pdf = engine().render(&fixture("ir/hello.json")).expect("render");
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert_eq!(page_count(&pdf), 1);
+    assert!(
+        contains(&pdf, "/FontFile2"),
+        "TrueType font program embedded"
+    );
+    assert!(contains(&pdf, "Hello world"), "title in the metadata");
+}
+
+#[test]
+fn rendering_is_deterministic_across_renders_and_engines() {
+    let input = fixture("ir/contract.json");
+    let first = engine().render(&input).expect("render");
+    let second = engine().render(&input).expect("render");
+    let engine = engine();
+    assert_eq!(first, second);
+    assert_eq!(
+        engine.render(&input).expect("render"),
+        engine.render(&input).expect("render")
+    );
+}
+
+#[test]
+fn contract_fixture_uses_every_page_setting() {
+    let pdf = engine()
+        .render(&fixture("ir/contract.json"))
+        .expect("render");
+    assert_eq!(page_count(&pdf), 3);
+    // A5 landscape, custom size and the A4 default.
+    assert!(contains(&pdf, "/MediaBox[0 0 595.28 419.53]"));
+    assert!(contains(&pdf, "/MediaBox[0 0 300 200]"));
+    assert!(contains(&pdf, "/MediaBox[0 0 595.28 841.89]"));
+}
+
+#[test]
+fn overflowing_text_continues_on_new_pages_of_the_same_size() {
+    // 18 pt per line: an A5 page (595.28 pt) holds 33 lines.
+    let lines = vec!["Line"; 100].join("\\n");
+    let input = format!(
+        r#"{{"v":0,"pages":[{{"size":"A5","children":[{{"t":"text","text":"{lines}"}}]}}]}}"#
+    );
+    let pdf = engine().render(input.as_bytes()).expect("render");
+    assert_eq!(page_count(&pdf), 4);
+}
+
+#[test]
+fn pages_without_text_need_no_font() {
+    let engine = Engine::new(EngineOptions::default()).expect("engine without fonts");
+    let pdf = engine
+        .render(br#"{"v":0,"pages":[{},{"children":[{"t":"view"}]}]}"#)
+        .expect("render");
+    assert_eq!(page_count(&pdf), 2);
+}
+
+#[test]
+fn text_without_a_font_reports_the_node() {
+    let engine = Engine::new(EngineOptions::default()).expect("engine without fonts");
+    let error = engine
+        .render(&fixture("ir/hello.json"))
+        .expect_err("no font");
+    assert_eq!(error.code(), ErrorCode::FontNotFound);
+    assert_eq!(error.path(), Some("pages[0].children[0]"));
+}
+
+#[test]
+fn invalid_font_bytes_are_rejected_at_registration() {
+    let error = Engine::new(EngineOptions {
+        fonts: vec![b"not a font".to_vec()],
+        ..EngineOptions::default()
+    })
+    .err()
+    .expect("invalid font");
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont);
+}
+
+#[test]
+fn engine_can_be_shared_across_threads() {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<Engine>();
+
+    let engine = std::sync::Arc::new(engine());
+    let input = fixture("ir/hello.json");
+    let expected = engine.render(&input).expect("render");
+    let handles: Vec<_> = (0..4)
+        .map(|_| {
+            let engine = engine.clone();
+            let input = input.clone();
+            std::thread::spawn(move || engine.render(&input).expect("render"))
+        })
+        .collect();
+    for handle in handles {
+        assert_eq!(handle.join().expect("thread"), expected);
+    }
+}

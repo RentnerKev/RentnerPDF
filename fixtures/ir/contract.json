@@ -1,0 +1,39 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Contract fixture",
+        "author": "Sample Author",
+        "subject": "Every IR v0 field",
+        "keywords": ["rentnerpdf", "fixture"],
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "orientation": "landscape",
+            "children": [
+                {
+                    "t": "view",
+                    "role": "section",
+                    "lang": "en",
+                    "children": [
+                        { "t": "text", "text": "Heading", "role": "h1" },
+                        {
+                            "t": "view",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "First line\nSecond line",
+                                    "lang": "de-DE"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                { "t": "text", "text": "Logo", "alt": "Sample logo" }
+            ]
+        },
+        { "size": { "width": 300, "height": 200 } },
+        {}
+    ]
+}

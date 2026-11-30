@@ -44,11 +44,20 @@ jobs:
 
             - name: Lint
               working-directory: core
-              run: cargo clippy --locked --workspace --all-targets
+              # --all-features includes the `typescript` IR generator.
+              run: cargo clippy --locked --workspace --all-targets --all-features
 
             - name: Test
               working-directory: core
               run: cargo test --locked --workspace
+
+            - name: Check generated IR types drift
+              # web/src/ir/ir.generated.ts is generated from the Rust IR types and committed.
+              working-directory: core
+              run: |
+                  cargo run --locked -q -p rentnerpdf --features typescript --example generate-ir-types
+                  git diff --exit-code -- ../web/src/ir
+                  test -z "$(git ls-files --others --exclude-standard -- ../web/src/ir)"
 
             - name: Build documentation
               working-directory: core

@@ -1,0 +1,159 @@
+//! Document IR v0: the JSON contract between the TypeScript API and the engine.
+//!
+//! These Rust types are authoritative. `examples/generate-ir-types.rs` derives
+//! `web/src/ir/ir.generated.ts` from them (feature `typescript`). Lengths are
+//! PDF points (1/72 in). v0 grows with Phase 1; it is not stable before 1.0.
+
+use serde::Deserialize;
+
+/// IR version this engine reads.
+pub const IR_VERSION: u32 = 0;
+
+/// A complete document: metadata and pages in order.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
+pub struct Document {
+    /// IR version; must equal [`IR_VERSION`].
+    pub v: u32,
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Meta>", optional))]
+    pub meta: Meta,
+    pub pages: Vec<Page>,
+}
+
+/// Document information written to the PDF info dictionary and XMP metadata.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct Meta {
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub subject: Option<String>,
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<String>>", optional))]
+    pub keywords: Vec<String>,
+    /// Natural language of the document as a BCP 47 tag, for example `de-DE`.
+    pub lang: Option<String>,
+}
+
+/// A page template; content that does not fit continues on further pages of
+/// the same size.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
+pub struct Page {
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<PageSize>", optional))]
+    pub size: PageSize,
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Orientation>", optional))]
+    pub orientation: Orientation,
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
+    pub children: Vec<Node>,
+}
+
+/// A named paper size or explicit dimensions in points (portrait).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(untagged)]
+pub enum PageSize {
+    Named(NamedPageSize),
+    Custom(CustomPageSize),
+}
+
+impl Default for PageSize {
+    fn default() -> Self {
+        Self::Named(NamedPageSize::A4)
+    }
+}
+
+impl PageSize {
+    /// Portrait width and height in points.
+    #[must_use]
+    pub fn dimensions(self) -> (f32, f32) {
+        match self {
+            Self::Named(named) => named.dimensions(),
+            Self::Custom(custom) => (custom.width, custom.height),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub enum NamedPageSize {
+    A3,
+    A4,
+    A5,
+    Letter,
+    Legal,
+}
+
+impl NamedPageSize {
+    /// Portrait width and height in points (ISO 216 sizes rounded to 0.01 pt).
+    #[must_use]
+    pub fn dimensions(self) -> (f32, f32) {
+        match self {
+            Self::A3 => (841.89, 1190.55),
+            Self::A4 => (595.28, 841.89),
+            Self::A5 => (419.53, 595.28),
+            Self::Letter => (612.0, 792.0),
+            Self::Legal => (612.0, 1008.0),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
+pub struct CustomPageSize {
+    pub width: f32,
+    pub height: f32,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Orientation {
+    #[default]
+    Portrait,
+    Landscape,
+}
+
+/// A content node; `t` selects the kind.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(tag = "t", rename_all = "lowercase")]
+pub enum Node {
+    View(ViewNode),
+    Text(TextNode),
+}
+
+/// A generic box that groups children.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct ViewNode {
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
+    pub children: Vec<Node>,
+    /// Structure role for tagged PDF, for example `section` (used from Phase 5).
+    pub role: Option<String>,
+    /// Language of this subtree as a BCP 47 tag.
+    pub lang: Option<String>,
+}
+
+/// A paragraph of text; `\n` starts a new line.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct TextNode {
+    pub text: String,
+    /// Structure role for tagged PDF, for example `h1` or `p` (used from Phase 5).
+    pub role: Option<String>,
+    /// Language of this text as a BCP 47 tag.
+    pub lang: Option<String>,
+    /// Replacement text for assistive technology.
+    pub alt: Option<String>,
+}

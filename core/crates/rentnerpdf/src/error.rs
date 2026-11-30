@@ -1,0 +1,91 @@
+//! Errors with stable codes shared by the Rust API and both bindings.
+
+use std::fmt;
+
+/// Stable error category; bindings expose it as the error `code`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ErrorCode {
+    /// The input is not a valid IR document.
+    InvalidDocument,
+    /// No font is available for text.
+    FontNotFound,
+    /// A font file could not be parsed or embedded.
+    UnsupportedFont,
+    /// A resource limit was exceeded (see [`crate::Limits`]).
+    LimitExceeded,
+    /// A bug in the engine or one of its dependencies.
+    Internal,
+}
+
+impl ErrorCode {
+    /// The code as written in bindings and documentation, for example `INVALID_DOCUMENT`.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidDocument => "INVALID_DOCUMENT",
+            Self::FontNotFound => "FONT_NOT_FOUND",
+            Self::UnsupportedFont => "UNSUPPORTED_FONT",
+            Self::LimitExceeded => "LIMIT_EXCEEDED",
+            Self::Internal => "INTERNAL",
+        }
+    }
+}
+
+impl fmt::Display for ErrorCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// An engine error: a stable code, a message and, where known, the IR path of
+/// the offending node such as `pages[0].children[2]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    code: ErrorCode,
+    message: String,
+    path: Option<String>,
+}
+
+impl Error {
+    pub(crate) fn new(code: ErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            path: None,
+        }
+    }
+
+    pub(crate) fn at(mut self, path: impl Into<String>) -> Self {
+        self.path = Some(path.into());
+        self
+    }
+
+    #[must_use]
+    pub fn code(&self) -> ErrorCode {
+        self.code
+    }
+
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        self.path.as_deref()
+    }
+}
+
+/// `CODE: message (at path)`; bindings parse the leading code.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.code, self.message)?;
+        if let Some(path) = &self.path {
+            write!(f, " (at {path})")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Error {}

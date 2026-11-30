@@ -1,0 +1,27 @@
+//! Resource limits for untrusted input (D-14): generous defaults, configurable.
+
+/// Upper bounds checked while decoding and laying out a document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// Size of the encoded IR input in bytes.
+    pub max_input_bytes: usize,
+    /// Pages in the output, including pages created by overflow.
+    pub max_pages: usize,
+    /// Content nodes in the input.
+    pub max_nodes: usize,
+    /// Nesting depth of content nodes below a page.
+    pub max_depth: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_input_bytes: 256 * 1024 * 1024,
+            max_pages: 100_000,
+            max_nodes: 10_000_000,
+            // serde_json stops at 128 nested JSON values; a node level uses two
+            // (object and `children` array), so deeper trees fail during parsing.
+            max_depth: 60,
+        }
+    }
+}
