@@ -7,12 +7,7 @@ import {
 } from '../../index.ts'
 
 const font = new Uint8Array(
-    readFileSync(
-        new URL(
-            '../../../../fixtures/fonts/NotoSans-Regular.ttf',
-            import.meta.url,
-        ),
-    ),
+    readFileSync(new URL('../../fonts/NotoSans-Regular.ttf', import.meta.url)),
 )
 
 const withClasses = (pageClass: string, textClass?: string): DocumentInput => ({

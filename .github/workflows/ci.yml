@@ -69,6 +69,25 @@ jobs:
               working-directory: core
               run: cargo build --locked -p rentnerpdf-wasm --target wasm32-unknown-unknown
 
+    text-oracle:
+        name: text oracle
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Compare the text pipeline with parley_engine
+              # Standalone workspace (D-04): parley_engine as differential oracle on fixtures/text/corpus.json.
+              working-directory: core/oracles/text
+              run: cargo run --locked
+
     quality:
         name: quality
         runs-on: ubuntu-latest

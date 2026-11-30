@@ -7,7 +7,10 @@ type DocumentInput = Omit<Document, 'v'>
 
 /** The part of the `@rentnerkev/pdf` API the harness uses. */
 interface RentnerPdf {
-    createEngine(options: { fonts: readonly Uint8Array[] }): Promise<{
+    createEngine(options: {
+        fonts: readonly Uint8Array[]
+        defaultFont?: boolean
+    }): Promise<{
         render(document: DocumentInput): Promise<Uint8Array>
     }>
 }
@@ -37,8 +40,11 @@ const helloDocument = (text: string): DocumentInput => ({
 export const rentnerPdfAdapter: Adapter = {
     setup: async (assets) => {
         const { createEngine } = await load()
+        // Same inputs as the other libraries: only the Roboto files, without
+        // the bundled Noto Sans fallback family.
         const engine = await createEngine({
             fonts: [assets.fonts.regular.bytes, assets.fonts.bold.bytes],
+            defaultFont: false,
         })
         return {
             render: async (scenario) => {

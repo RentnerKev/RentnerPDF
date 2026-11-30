@@ -1,0 +1,58 @@
+{
+    "description": "Text corpus shared by the Rust text tests and the Parley oracle (core/oracles/text). Fonts are registered in this order as user fonts; paths are relative to the repository root.",
+    "fontSize": 12,
+    "fonts": [
+        "web/src/fonts/NotoSans-Regular.ttf",
+        "fixtures/fonts/NotoNaskhArabic-Regular.ttf",
+        "fixtures/fonts/NotoSansHebrew-Regular.ttf"
+    ],
+    "samples": [
+        {
+            "name": "latin-ligatures-kerning",
+            "text": "Office affairs: the official fluffy waffle flow. AVATAR, To, Ty, Yo, WAVE. Fjord fifty-fifty.",
+            "language": "en",
+            "width": 220
+        },
+        {
+            "name": "german-business-letter",
+            "text": "Sehr geehrte Damen und Herren, anbei erhalten Sie die Rechnung für unsere Lieferungen im November. Bitte überweisen Sie den Betrag von 1.234,56 € innerhalb von 14 Tagen. Mit freundlichen Grüßen",
+            "language": "de",
+            "width": 200
+        },
+        {
+            "name": "german-long-words",
+            "text": "Die Donaudampfschifffahrtsgesellschaft beschäftigt Rechtsschutzversicherungsangestellte, deren Arbeitsunfähigkeitsbescheinigungen grundsätzlich unverzüglich weitergeleitet werden.",
+            "language": "de",
+            "width": 150
+        },
+        {
+            "name": "arabic",
+            "text": "النص العربي يتصل حروفه ببعضها، ويكتب من اليمين إلى اليسار مع الأرقام 2026 والكلمات English.",
+            "language": "ar",
+            "width": 200
+        },
+        {
+            "name": "hebrew-mixed",
+            "text": "שלום עולם! הגרסה 2.5 של RentnerPDF תומכת בטקסט דו-כיווני (bidi) ובמספרים כמו 1,234.",
+            "language": "he",
+            "width": 200
+        },
+        {
+            "name": "bidi-in-ltr",
+            "text": "The phrases «مرحبا بالعالم» and «שלום עולם» both mean hello world; the numbers 123 and ٤٥٦ stay intact.",
+            "language": "en",
+            "width": 220
+        },
+        {
+            "name": "forced-breaks",
+            "text": "Rechnung Nr. 2026-0042\nLieferdatum: 30.11.2026\n\nPosition 1: Beratung und Einrichtung der neuen Arbeitsplätze",
+            "language": "de",
+            "width": 160
+        },
+        {
+            "name": "rtl-paragraphs-per-line",
+            "text": "שלום עולם\nHello world\nمرحبا بالعالم",
+            "width": 300
+        }
+    ]
+}

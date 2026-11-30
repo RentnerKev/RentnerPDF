@@ -17,7 +17,7 @@ mod layout;
 mod limits;
 mod pdf;
 mod style;
-mod text;
+pub mod text;
 mod warning;
 
 pub use engine::{Engine, EngineOptions, RenderOutput};

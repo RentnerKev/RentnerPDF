@@ -4,7 +4,8 @@
 //! `UNSUPPORTED_CLASS` into errors.
 //!
 //! The interim layout reads page padding and background plus the inherited
-//! text properties; Phase 1 step 4 extends the output with the box tree.
+//! text properties, which feed the text pipeline's [`ParagraphStyle`]; Phase 1
+//! step 4 extends the output with the box tree.
 
 use std::collections::HashSet;
 use std::sync::{Arc, LazyLock};
@@ -12,12 +13,16 @@ use std::sync::{Arc, LazyLock};
 use super::StyleSystem;
 use super::color::Rgba;
 use super::computed::ComputedStyle;
-use super::decl::{Direction, LineHeight as SpecifiedLineHeight};
+use super::decl::{
+    Direction, FontStyle as SpecifiedFontStyle, LineHeight as SpecifiedLineHeight,
+    TextAlign as SpecifiedTextAlign,
+};
 use super::inline;
 use super::units::Length;
 use super::variant::NodeContext;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, Node, Style};
+use crate::text::{FontStyle, ParagraphStyle, TextAlign};
 use crate::warning::{Warning, WarningCode};
 
 /// Tailwind's preflight sets `line-height: 1.5` on the root element.
@@ -56,20 +61,27 @@ pub(crate) enum LineHeight {
     Points(f32),
 }
 
-/// Inherited text properties of one text node.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Inherited text properties of one text node. `paragraph` carries the
+/// family, weight, slant, size and alignment; layout adds the line width and
+/// language and resolves `line_height`. Letter spacing and `text-transform`
+/// reach the text pipeline with Phase 1 step 4.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TextStyle {
-    pub(crate) font_size: f32,
+    pub(crate) paragraph: ParagraphStyle,
     pub(crate) line_height: LineHeight,
     pub(crate) color: Rgba,
 }
 
 /// Inherited properties as CSS computes them: a unitless line height
 /// inherits as a multiplier, a length as an absolute value.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct Inherited {
+    font_family: Option<Arc<[Box<str>]>>,
+    font_weight: u16,
+    font_style: SpecifiedFontStyle,
     font_size: f32,
     line_height: InheritedLineHeight,
+    text_align: Option<SpecifiedTextAlign>,
     color: Rgba,
 }
 
@@ -107,15 +119,47 @@ impl Inherited {
             .color
             .map_or(self.color, |color| color.resolve(self.color));
         Self {
+            font_family: style
+                .font_family
+                .clone()
+                .or_else(|| self.font_family.clone()),
+            font_weight: style.font_weight.unwrap_or(self.font_weight),
+            font_style: style.font_style.unwrap_or(self.font_style),
             font_size,
             line_height,
+            text_align: style.text_align.or(self.text_align),
             color,
         }
     }
 
     fn text_style(&self) -> TextStyle {
-        TextStyle {
+        let paragraph = ParagraphStyle {
+            font_family: self
+                .font_family
+                .iter()
+                .flat_map(|families| families.iter())
+                .map(|family| family.to_string())
+                .collect(),
+            font_weight: self.font_weight,
+            font_style: match self.font_style {
+                SpecifiedFontStyle::Normal => FontStyle::Normal,
+                SpecifiedFontStyle::Italic => FontStyle::Italic,
+            },
             font_size: self.font_size,
+            text_align: match self.text_align {
+                Some(SpecifiedTextAlign::Left) => TextAlign::Left,
+                Some(SpecifiedTextAlign::Right) => TextAlign::Right,
+                Some(SpecifiedTextAlign::Center) => TextAlign::Center,
+                Some(SpecifiedTextAlign::End) => TextAlign::End,
+                // The text pipeline does not justify yet (D-04, Phase 6).
+                Some(SpecifiedTextAlign::Start | SpecifiedTextAlign::Justify) | None => {
+                    TextAlign::Start
+                }
+            },
+            ..ParagraphStyle::default()
+        };
+        TextStyle {
+            paragraph,
             line_height: match self.line_height {
                 InheritedLineHeight::Normal => LineHeight::Normal,
                 InheritedLineHeight::Multiplier(multiplier) => {
@@ -146,8 +190,12 @@ pub(crate) fn style_document(
         reported: HashSet::new(),
     };
     let root = Inherited {
+        font_family: None,
+        font_weight: 400,
+        font_style: SpecifiedFontStyle::Normal,
         font_size: system.theme().units().root_font_size_pt,
         line_height: InheritedLineHeight::Multiplier(ROOT_LINE_HEIGHT),
+        text_align: None,
         color: Rgba::BLACK,
     };
     let count = document.pages.len();

@@ -1,0 +1,203 @@
+use rentnerpdf::text::{FontStyle, Paragraph, ParagraphStyle};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode};
+
+use crate::common::{
+    corpus, corpus_engine, engine, engine_with, fixture, noto_sans, noto_sans_family,
+};
+
+/// Registration index of the font each cluster uses, in logical order.
+fn cluster_fonts(paragraph: &Paragraph) -> Vec<usize> {
+    paragraph
+        .clusters()
+        .iter()
+        .map(|cluster| paragraph.runs()[cluster.run()].font().index())
+        .collect()
+}
+
+fn font_of(engine: &Engine, style: &ParagraphStyle) -> usize {
+    let paragraph = engine.layout_paragraph("Hamburg", style).expect("layout");
+    paragraph.runs()[0].font().index()
+}
+
+fn styled(family: &[&str], weight: u16, font_style: FontStyle) -> ParagraphStyle {
+    ParagraphStyle {
+        font_family: family.iter().map(|name| (*name).to_owned()).collect(),
+        font_weight: weight,
+        font_style,
+        ..ParagraphStyle::default()
+    }
+}
+
+#[test]
+fn faces_report_family_weight_and_style_from_the_font() {
+    let engine = engine_with(noto_sans_family(), Vec::new());
+    let faces: Vec<(&str, u16, FontStyle)> = engine
+        .faces()
+        .map(|face| (face.family(), face.weight(), face.style()))
+        .collect();
+    assert_eq!(
+        faces,
+        [
+            ("Noto Sans", 400, FontStyle::Normal),
+            ("Noto Sans", 700, FontStyle::Normal),
+            ("Noto Sans", 400, FontStyle::Italic),
+            ("Noto Sans", 700, FontStyle::Italic),
+        ]
+    );
+}
+
+#[test]
+fn css_font_matching_selects_weight_and_slant() {
+    // Registered as Regular 0, Bold 1, Italic 2, Bold Italic 3.
+    let engine = engine_with(noto_sans_family(), Vec::new());
+    for (weight, style, expected) in [
+        (400, FontStyle::Normal, 0),
+        (700, FontStyle::Normal, 1),
+        // 400–500 prefers up to 500, then lighter.
+        (500, FontStyle::Normal, 0),
+        // Above 500 prefers heavier, then lighter.
+        (600, FontStyle::Normal, 1),
+        (900, FontStyle::Normal, 1),
+        // Below 400 prefers lighter, then heavier.
+        (100, FontStyle::Normal, 0),
+        (400, FontStyle::Italic, 2),
+        (700, FontStyle::Italic, 3),
+        // Oblique falls back to italic.
+        (700, FontStyle::Oblique, 3),
+    ] {
+        let style = styled(&["Noto Sans"], weight, style);
+        assert_eq!(font_of(&engine, &style), expected, "{weight} {style:?}");
+    }
+}
+
+#[test]
+fn family_names_match_case_insensitively_and_unknown_names_fall_back() {
+    let engine = engine_with(
+        vec![fixture("fonts/NotoSansHebrew-Regular.ttf")],
+        noto_sans_family(),
+    );
+    // Faces: Hebrew 0 (user, default family), Noto Sans 1–4 (default fonts).
+    assert_eq!(
+        font_of(&engine, &styled(&["NOTO sans"], 700, FontStyle::Normal)),
+        2
+    );
+    assert_eq!(
+        font_of(
+            &engine,
+            &styled(&["Inter", "noto sans"], 400, FontStyle::Italic)
+        ),
+        3
+    );
+    // Unknown and generic families select the default family; the Hebrew font
+    // has no Latin letters, so they fall back to Noto Sans in the same style.
+    let unknown = styled(&["Inter", "sans-serif"], 700, FontStyle::Normal);
+    let paragraph = engine
+        .layout_paragraph("Hamburg שלום", &unknown)
+        .expect("layout");
+    let fonts = cluster_fonts(&paragraph);
+    assert_eq!(fonts.first(), Some(&2), "Latin in Noto Sans Bold");
+    assert_eq!(fonts.last(), Some(&0), "Hebrew in the default family");
+}
+
+#[test]
+fn user_fonts_replace_default_fonts_of_the_same_family() {
+    // The user's Regular defines "Noto Sans"; the bundled Bold is not used.
+    let engine = engine_with(
+        vec![noto_sans("NotoSans-Regular.ttf")],
+        vec![noto_sans("NotoSans-Bold.ttf")],
+    );
+    let bold = styled(&["Noto Sans"], 700, FontStyle::Normal);
+    assert_eq!(font_of(&engine, &bold), 0);
+    assert_eq!(
+        font_of(
+            &engine,
+            &ParagraphStyle {
+                font_weight: 700,
+                ..ParagraphStyle::default()
+            }
+        ),
+        0
+    );
+}
+
+#[test]
+fn default_fonts_serve_when_no_user_font_is_registered() {
+    let engine = engine_with(Vec::new(), noto_sans_family());
+    assert_eq!(font_of(&engine, &ParagraphStyle::default()), 0);
+    assert_eq!(font_of(&engine, &styled(&[], 700, FontStyle::Italic)), 3);
+    let pdf = engine
+        .render(&fixture("ir/hello.json"))
+        .expect("render with default fonts");
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn each_grapheme_takes_the_first_font_that_covers_it() {
+    let corpus = corpus();
+    let engine = corpus_engine(&corpus);
+    // Corpus fonts: Noto Sans 0, Noto Naskh Arabic 1, Noto Sans Hebrew 2.
+    let text = "Hallo مرحبا שלום!";
+    let paragraph = engine
+        .layout_paragraph(text, &ParagraphStyle::default())
+        .expect("layout");
+    let fonts = cluster_fonts(&paragraph);
+    let font_at = |needle: &str| {
+        let offset = text.find(needle).expect("needle");
+        let index = paragraph
+            .clusters()
+            .iter()
+            .position(|cluster| cluster.text().start == offset)
+            .expect("cluster");
+        fonts[index]
+    };
+    assert_eq!(font_at("H"), 0);
+    assert_eq!(font_at("م"), 1);
+    assert_eq!(font_at("ש"), 2);
+    assert_eq!(font_at("!"), 0);
+    assert!(
+        paragraph.glyphs().iter().all(|glyph| glyph.id() != 0),
+        "no .notdef"
+    );
+}
+
+#[test]
+fn uncovered_text_uses_the_primary_font_with_notdef() {
+    let paragraph = engine()
+        .layout_paragraph("日本", &ParagraphStyle::default())
+        .expect("layout");
+    assert_eq!(cluster_fonts(&paragraph), [0, 0]);
+    assert!(paragraph.glyphs().iter().all(|glyph| glyph.id() == 0));
+}
+
+#[test]
+fn text_needs_a_font_and_a_valid_style() {
+    let without_fonts = Engine::new(EngineOptions::default()).expect("engine");
+    let error = without_fonts
+        .layout_paragraph("Hallo", &ParagraphStyle::default())
+        .expect_err("no font");
+    assert_eq!(error.code(), ErrorCode::FontNotFound);
+
+    for style in [
+        ParagraphStyle {
+            font_size: 0.0,
+            ..ParagraphStyle::default()
+        },
+        ParagraphStyle {
+            font_size: f32::NAN,
+            ..ParagraphStyle::default()
+        },
+        ParagraphStyle {
+            font_weight: 0,
+            ..ParagraphStyle::default()
+        },
+        ParagraphStyle {
+            max_width: -1.0,
+            ..ParagraphStyle::default()
+        },
+    ] {
+        let error = engine()
+            .layout_paragraph("Hallo", &style)
+            .expect_err("invalid style");
+        assert_eq!(error.code(), ErrorCode::InvalidDocument, "{style:?}");
+    }
+}

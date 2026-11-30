@@ -1,4 +1,5 @@
 import { nativeBinding } from '../native/loader.ts'
+import { loadDefaultFonts } from './default-fonts.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { toRenderResult } from './render-result.ts'
 import type { DocumentInput, Engine, EngineOptions } from './Types/engine.ts'
@@ -21,9 +22,11 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const { NativeEngine } = nativeBinding()
+    const defaultFonts =
+        options.defaultFont === false ? [] : await loadDefaultFonts()
     let native: InstanceType<typeof NativeEngine>
     try {
-        native = new NativeEngine([...(options.fonts ?? [])], {
+        native = new NativeEngine([...(options.fonts ?? [])], defaultFonts, {
             strict: options.strict ?? false,
         })
     } catch (error) {

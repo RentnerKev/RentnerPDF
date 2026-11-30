@@ -223,7 +223,7 @@ Paper tokens: the sibling packages default to a dark UI (for example `--rentner-
 
 **Decision (30.11.2026):** Accepted, refined by [Spike F](spikes/f-classname-tailwind.md) as described above; the maintainer agreed to the paper values and the `.rentner-pdf` default scope.
 
-Built-in default since Phase 1 step 3: `theme.css` of Tailwind v4.3.5 (embedded unchanged, notice in `THIRD-PARTY-NOTICES.md`), the additive tokens `--color-paper`, `--color-ink` and `--spacing-page: 20mm`, and the paper values above, read by a minimal `@theme`/`:root` reader. The `tailwind.css` file, `themeFromCss()`, JS overrides and the clipping option arrive in Phase 3.
+Built-in default since Phase 1 step 3: `theme.css` of Tailwind v4.3.5 (embedded unchanged, notice in `THIRD_PARTY_NOTICES.md`), the additive tokens `--color-paper`, `--color-ink` and `--spacing-page: 20mm`, and the paper values above, read by a minimal `@theme`/`:root` reader. The `tailwind.css` file, `themeFromCss()`, JS overrides and the clipping option arrive in Phase 3.
 
 Color handling: Tailwind v4's default palette uses `oklch()`. The engine parses hex, `rgb()`, `hsl()`, `oklch()`, `oklab()` and simple `color-mix()` with its own CSS Color 4 code (no color crate in shipped code), converts to sRGB with CSS gamut mapping by default (clipping as an option), and supports alpha (transparency is forbidden in PDF/A-1; PDF/A-2+ allows it, and the validator reports conflicts). CMYK output is out of scope for 1.0.
 

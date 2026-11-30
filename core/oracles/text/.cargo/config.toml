@@ -1,0 +1,4 @@
+# Keep the oracle's build output inside the ignored core/target directory,
+# separate from the product workspace.
+[build]
+target-dir = "../../target/oracles/text"

@@ -6,14 +6,19 @@ use crate::layout::layout;
 use crate::limits::Limits;
 use crate::pdf::write;
 use crate::style::{StyleSystem, style_document};
-use crate::text::FontRegistry;
+use crate::text::{FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, Typesetter};
 use crate::warning::Warning;
 
 /// Options for [`Engine::new`].
 #[derive(Debug, Clone, Default)]
 pub struct EngineOptions {
-    /// TrueType or OpenType font files; the first one is the default font.
+    /// TrueType or OpenType font files. The first one's family is the default
+    /// family; every font serves as fallback for characters other fonts lack.
     pub fonts: Vec<Vec<u8>>,
+    /// Fonts for families that `fonts` does not define, such as the Noto Sans
+    /// family bundled with the npm package (D-21). Their first family is the
+    /// default family when `fonts` is empty.
+    pub default_fonts: Vec<Vec<u8>>,
     pub limits: Limits,
     /// Turns the warnings `UNKNOWN_CLASS`, `INVALID_VALUE` and
     /// `UNSUPPORTED_CLASS` into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass)
@@ -59,6 +64,9 @@ impl Engine {
         for font in options.fonts {
             engine.register_font(font)?;
         }
+        for font in options.default_fonts {
+            engine.register_default_font(font)?;
+        }
         Ok(engine)
     }
 
@@ -68,7 +76,34 @@ impl Engine {
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
     pub fn register_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
-        self.fonts.register(data).map(|_| ())
+        self.fonts.register(data, FontOrigin::User).map(|_| ())
+    }
+
+    /// Registers a default font: it serves its family only while no font
+    /// registered with [`Engine::register_font`] defines that family.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
+    pub fn register_default_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
+        self.fonts.register(data, FontOrigin::Default).map(|_| ())
+    }
+
+    /// What the engine read from every registered font, in registration order
+    /// (the order of [`FontId`](crate::text::FontId)).
+    pub fn faces(&self) -> impl ExactSizeIterator<Item = &FaceInfo> {
+        self.fonts.infos()
+    }
+
+    /// Shapes `text` and breaks it into lines, as a text node with `style`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound) if no font
+    /// is registered, [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument)
+    /// for an invalid style.
+    pub fn layout_paragraph(&self, text: &str, style: &ParagraphStyle) -> Result<Paragraph, Error> {
+        Typesetter::new(&self.fonts).paragraph(text, style)
     }
 
     /// Renders an IR document given as UTF-8 JSON to PDF bytes.

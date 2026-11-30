@@ -1,10 +1,11 @@
 //! `className` and typed `style` through the engine: warnings, `strict` mode
-//! and their effect on the interim layout (page padding and background, text
-//! size, line height and color), checked in the PDF content streams.
+//! and their effect on the interim layout (page padding and background) and
+//! the text pipeline (size, line height, color, family, weight, slant and
+//! alignment), checked in the PDF content streams.
 
 mod common;
 
-use common::{engine, fixture, page_contents, page_count};
+use common::{engine, engine_with, noto_sans, noto_sans_family, page_contents, page_count};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderOutput, WarningCode};
 
 fn render(input: &str) -> RenderOutput {
@@ -15,7 +16,7 @@ fn render(input: &str) -> RenderOutput {
 
 fn strict_engine() -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![fixture("fonts/NotoSans-Regular.ttf")],
+        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         strict: true,
         ..EngineOptions::default()
     })
@@ -355,4 +356,58 @@ fn line_height_normal_uses_the_font_metrics() {
     let lines = lines(&output);
     // Noto Sans: ascender 1.069 + descender 0.293 per em at 12 pt.
     assert_close(lines[1].1 - lines[0].1, (1.069 + 0.293) * 12.0);
+}
+
+#[test]
+fn font_classes_select_faces_of_the_family() {
+    let engine = engine_with(noto_sans_family(), Vec::new());
+    let render = |class: &str| {
+        let input = page_with_text("", &format!(r#","className":"{class}""#));
+        engine.render(input.as_bytes()).expect("render")
+    };
+    let has = |pdf: &[u8], face: &str| String::from_utf8_lossy(pdf).contains(face);
+    let bold_italic = render("font-bold italic");
+    assert!(has(&bold_italic, "NotoSans-BoldItalic"));
+    let regular = render("font-[Noto_Sans]");
+    assert!(has(&regular, "NotoSans-Regular"));
+    assert!(!has(&regular, "NotoSans-Bold"));
+    // Inherited from the page, overridden by the typed style of the text.
+    let inherited = engine
+        .render(
+            page_with_text(
+                r#""className":"font-bold","#,
+                r#","style":{"fontWeight":400,"fontStyle":"italic"}"#,
+            )
+            .as_bytes(),
+        )
+        .expect("render");
+    assert!(has(&inherited, "NotoSans-Italic"));
+    assert!(!has(&inherited, "NotoSans-Bold"));
+}
+
+#[test]
+fn alignment_and_line_width_follow_the_content_box() {
+    let x = |page: &str, text: &str| lines(&render(&page_with_text(page, text)))[0].0;
+    let start = x(r#""className":"px-[100pt]","#, "");
+    let center = x(
+        r#""className":"px-[100pt]","#,
+        r#","className":"text-center""#,
+    );
+    let right = x(
+        r#""className":"px-[100pt]","#,
+        r#","className":"text-right""#,
+    );
+    assert_close(start, 100.0);
+    assert!(start < center && center < right, "{start} {center} {right}");
+    // The line box ends at the right padding: A4 595.28 pt minus 100 pt.
+    assert!(right < 495.28 && right > 400.0, "{right}");
+    // Narrower content boxes wrap into more lines.
+    let words = vec!["word"; 60].join(" ");
+    let count = |class: &str| {
+        let input = format!(
+            r#"{{"v":0,"pages":[{{"className":"{class}","children":[{{"t":"text","text":"{words}"}}]}}]}}"#
+        );
+        lines(&render(&input)).len()
+    };
+    assert!(count("px-[200pt]") > count("px-0"));
 }

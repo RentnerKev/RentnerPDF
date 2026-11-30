@@ -71,7 +71,7 @@ const wasmFiles = [
  * License files every package ships: the project license and the notices for
  * third-party material compiled into the engine (Tailwind's default theme).
  */
-export const legalFiles = ['LICENSE', 'THIRD-PARTY-NOTICES.md'] as const
+export const legalFiles = ['LICENSE', 'THIRD_PARTY_NOTICES.md'] as const
 
 /** Files the WebAssembly package ships, as produced by `wasm-bindgen --target web`. */
 export function wasmPackageFiles(): readonly string[] {

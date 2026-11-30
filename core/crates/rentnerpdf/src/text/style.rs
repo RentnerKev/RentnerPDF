@@ -1,0 +1,139 @@
+//! Paragraph styles: the resolved CSS properties the text pipeline reads.
+//!
+//! The interim layout uses the defaults; the `className` and layout steps of
+//! Phase 1 pass resolved styles.
+
+use crate::error::{Error, ErrorCode};
+
+/// Font slant, as CSS `font-style`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum FontStyle {
+    #[default]
+    Normal,
+    Italic,
+    Oblique,
+}
+
+/// Horizontal alignment of lines, as CSS `text-align`.
+///
+/// `Start` and `End` follow the base direction of each line's bidi paragraph.
+/// `justify` is not supported yet.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum TextAlign {
+    #[default]
+    Start,
+    End,
+    Left,
+    Right,
+    Center,
+}
+
+/// Base direction of the text, as the HTML `dir` attribute.
+///
+/// `Auto` takes the direction of the first strong character of each bidi
+/// paragraph (UAX #9 P2/P3), like `dir="auto"` per line of input: every forced
+/// break (`\n`) starts a new bidi paragraph.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum TextDirection {
+    #[default]
+    Auto,
+    Ltr,
+    Rtl,
+}
+
+/// Distance between baselines, as CSS `line-height`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LineHeight {
+    /// A multiple of the font size (CSS `<number>`).
+    Factor(f32),
+    /// An absolute length in points (CSS `<length>`).
+    Points(f32),
+}
+
+impl Default for LineHeight {
+    /// 1.5, the line height of Tailwind's preflight.
+    fn default() -> Self {
+        Self::Factor(1.5)
+    }
+}
+
+impl LineHeight {
+    /// The line height in points for `font_size`.
+    #[must_use]
+    pub fn resolve(self, font_size: f32) -> f32 {
+        match self {
+            Self::Factor(factor) => factor * font_size,
+            Self::Points(points) => points,
+        }
+    }
+}
+
+/// The style of one paragraph.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParagraphStyle {
+    /// Family names in priority order, as CSS `font-family`. Names are
+    /// compared ASCII case-insensitively with the family read from each font.
+    /// Generic names such as `sans-serif` and names no registered font
+    /// defines select the default family (the first registered font's family).
+    pub font_family: Vec<String>,
+    /// CSS weight from 1 to 1000; 400 is normal, 700 bold.
+    pub font_weight: u16,
+    pub font_style: FontStyle,
+    /// Font size in points.
+    pub font_size: f32,
+    pub line_height: LineHeight,
+    pub text_align: TextAlign,
+    pub direction: TextDirection,
+    /// Line width in points; lines break at the last opportunity that fits.
+    /// `f32::INFINITY` breaks only at forced breaks.
+    pub max_width: f32,
+    /// Language as a BCP 47 tag, for example `de-DE`; selects
+    /// language-specific glyph forms while shaping.
+    pub language: Option<String>,
+}
+
+impl Default for ParagraphStyle {
+    fn default() -> Self {
+        Self {
+            font_family: Vec::new(),
+            font_weight: 400,
+            font_style: FontStyle::Normal,
+            // 16 px, the browser default font size.
+            font_size: 12.0,
+            line_height: LineHeight::default(),
+            text_align: TextAlign::Start,
+            direction: TextDirection::Auto,
+            max_width: f32::INFINITY,
+            language: None,
+        }
+    }
+}
+
+/// Font sizes above this are rejected; PDF pages end at 14,400 pt.
+const MAX_FONT_SIZE: f32 = 14_400.0;
+
+impl ParagraphStyle {
+    pub(crate) fn validate(&self) -> Result<(), Error> {
+        let invalid = |message: String| Err(Error::new(ErrorCode::InvalidDocument, message));
+        if !(self.font_size > 0.0 && self.font_size <= MAX_FONT_SIZE) {
+            return invalid(format!(
+                "font size {} pt is outside 0–{MAX_FONT_SIZE} pt",
+                self.font_size
+            ));
+        }
+        if !(1..=1000).contains(&self.font_weight) {
+            return invalid(format!(
+                "font weight {} is outside 1–1000",
+                self.font_weight
+            ));
+        }
+        let line_height = self.line_height.resolve(self.font_size);
+        if !(line_height.is_finite() && line_height >= 0.0) {
+            return invalid(format!("line height {line_height} pt is invalid"));
+        }
+        if self.max_width.is_nan() || self.max_width < 0.0 {
+            return invalid(format!("line width {} pt is invalid", self.max_width));
+        }
+        Ok(())
+    }
+}
