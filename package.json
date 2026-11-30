@@ -43,7 +43,9 @@
         "rust:wasm": "cd core && cargo build --locked -p rentnerpdf-wasm --target wasm32-unknown-unknown",
         "pack:check": "bun pm pack --dry-run",
         "verify": "bun run typecheck && bun run lint && bun run format:check && bun run rust:lint && bun run rust:test && bun run rust:wasm && bun run build && bun run test && bun run test:automation && bun run pack:check",
-        "test:automation": "bun test ./.github/tests"
+        "test:automation": "bun test ./.github/tests",
+        "pack:packages": "bun run build:ts && bun .github/scripts/release/assemble-packages.ts --native web/src/native --out packages",
+        "pack:consumer": "bun .github/scripts/ci/consumer-smoke.ts --index packages/index.json --manager npm --manager bun --runtime node --runtime bun"
     },
     "napi": {
         "binaryName": "rentnerpdf",

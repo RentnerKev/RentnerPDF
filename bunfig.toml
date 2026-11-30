@@ -24,6 +24,6 @@ ignorePatterns = [
     "**/.env",
     "**/.env.*",
     "**/*.generated.*",
-    "web/native/**",
+    "packages/**",
     "coverage/**",
 ]
