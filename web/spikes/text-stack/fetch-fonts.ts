@@ -1,11 +1,19 @@
 // Spike B: downloads the corpus fonts into core/spikes/text-stack/fonts
 // (git-ignored). Usage: bun web/spikes/text-stack/fetch-fonts.ts
 //
-// Every file is pinned to a commit and verified with SHA-256. All fonts are
-// licensed under the SIL Open Font License 1.1; the license texts are fetched
-// next to them.
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+// Every file is pinned to a commit and verified with SHA-256 before anything is
+// written. Downloads only use the fixed HTTPS URLs below and are written to a
+// fresh temporary file that is renamed into place. All fonts are licensed under
+// the SIL Open Font License 1.1; the license texts are fetched next to them.
+import { createHash, randomUUID } from 'node:crypto'
+import {
+    closeSync,
+    openSync,
+    readFileSync,
+    renameSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -83,12 +91,22 @@ const files: readonly PinnedFile[] = [
 const sha256 = (bytes: Uint8Array): string =>
     createHash('sha256').update(bytes).digest('hex')
 
-const fetchPinned = async (
-    file: PinnedFile,
-    target: string,
-): Promise<'cached' | 'downloaded'> => {
-    if (existsSync(target) && sha256(readFileSync(target)) === file.sha256) {
-        return 'cached'
+/** Returns the file's bytes, or `undefined` if it does not exist yet. */
+const readIfPresent = (path: string): Uint8Array | undefined => {
+    try {
+        return readFileSync(path)
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            return undefined
+        }
+        throw error
+    }
+}
+
+/** Fetches a pinned file and rejects unless its SHA-256 matches. */
+const downloadVerified = async (file: PinnedFile): Promise<Uint8Array> => {
+    if (new URL(file.url).protocol !== 'https:') {
+        throw new Error(`${file.name}: only HTTPS downloads are allowed`)
     }
     const response = await fetch(file.url)
     if (!response.ok) {
@@ -103,7 +121,39 @@ const fetchPinned = async (
             `${file.name}: SHA-256 mismatch (expected ${file.sha256}, got ${actual})`,
         )
     }
-    writeFileSync(target, bytes)
+    return bytes
+}
+
+/**
+ * Writes verified bytes without a check-then-write race: the data goes into a
+ * newly created temporary file (exclusive `wx` open, so an existing path is
+ * never followed or overwritten) and is then renamed over the target.
+ */
+const writeAtomically = (target: string, bytes: Uint8Array): void => {
+    const temporary = `${target}.${randomUUID()}.tmp`
+    const descriptor = openSync(temporary, 'wx')
+    try {
+        writeFileSync(descriptor, bytes)
+    } finally {
+        closeSync(descriptor)
+    }
+    try {
+        renameSync(temporary, target)
+    } catch (error) {
+        rmSync(temporary, { force: true })
+        throw error
+    }
+}
+
+const fetchPinned = async (
+    file: PinnedFile,
+    target: string,
+): Promise<'cached' | 'downloaded'> => {
+    const existing = readIfPresent(target)
+    if (existing && sha256(existing) === file.sha256) {
+        return 'cached'
+    }
+    writeAtomically(target, await downloadVerified(file))
     return 'downloaded'
 }
 
