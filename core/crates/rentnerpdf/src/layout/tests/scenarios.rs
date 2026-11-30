@@ -378,3 +378,27 @@ fn text_transform_and_letter_spacing_reach_the_text_pipeline() {
     assert_eq!(spaced, plain);
     assert_close(spaced_width - plain_width, 5.0 * 2.0);
 }
+
+#[test]
+fn positioned_boxes_go_with_the_first_fragment_of_their_containing_block() {
+    let mut children: Vec<String> = (0..6).map(|_| text(2, "")).collect();
+    children.push(view("absolute top-0 right-0 w-[10pt] h-[10pt]", &[]));
+    for layout in ["", "grid grid-cols-2 gap-y-[10pt]"] {
+        let laid = document(90.0, "", &[view(&format!("relative {layout}"), &children)]);
+        assert!(laid.page_count() > 1);
+        let positioned = laid.node("pages[0].children[0].children[6]");
+        let pages: Vec<usize> = laid
+            .pagination
+            .pages
+            .iter()
+            .enumerate()
+            .filter(|(_, page)| {
+                page.fragments
+                    .iter()
+                    .any(|fragment| fragment.node == positioned)
+            })
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(pages, [0], "{layout}");
+    }
+}

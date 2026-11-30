@@ -628,6 +628,9 @@ impl Paginator<'_> {
                     self.y = before_spacing;
                     if placed_any || !fresh {
                         self.close_box(box_index, false);
+                        if fresh {
+                            self.place_hoisted(id, x, top);
+                        }
                         return Step::Split(Cont::Bands { next: index });
                     }
                     return Step::Wrap;
