@@ -61,7 +61,39 @@ fn validate(document: &Document, limits: &Limits) -> Result<(), Error> {
             )
             .at(format!("{path}.size")));
         }
+        check_class_name(page.class_name.as_deref(), &path, limits)?;
         count_nodes(&page.children, &path, 1, &mut nodes, limits)?;
+    }
+    Ok(())
+}
+
+/// Class strings beyond the limits are errors, not warnings: they are never
+/// written by hand and would cost parse time and cache memory.
+fn check_class_name(class_name: Option<&str>, path: &str, limits: &Limits) -> Result<(), Error> {
+    let Some(class_name) = class_name else {
+        return Ok(());
+    };
+    if class_name.len() > limits.max_class_name_bytes {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "className has {} bytes, the limit is {}",
+                class_name.len(),
+                limits.max_class_name_bytes
+            ),
+        )
+        .at(format!("{path}.className")));
+    }
+    let classes = class_name.split_whitespace().count();
+    if classes > limits.max_classes {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "className has {classes} classes, the limit is {}",
+                limits.max_classes
+            ),
+        )
+        .at(format!("{path}.className")));
     }
     Ok(())
 }
@@ -90,8 +122,12 @@ fn count_nodes(
             )
             .at(path()));
         }
-        if let Node::View(view) = node {
-            count_nodes(&view.children, &path(), depth + 1, nodes, limits)?;
+        match node {
+            Node::View(view) => {
+                check_class_name(view.class_name.as_deref(), &path(), limits)?;
+                count_nodes(&view.children, &path(), depth + 1, nodes, limits)?;
+            }
+            Node::Text(text) => check_class_name(text.class_name.as_deref(), &path(), limits)?,
         }
     }
     Ok(())

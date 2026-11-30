@@ -21,6 +21,7 @@ const table = (header: readonly string[], rows: readonly string[][]): string =>
     ].join('\n')
 
 const gateLabel = (record: RunRecord): string => {
+    if (record.unsupported) return 'not supported'
     if (record.error) return 'error'
     if (!record.gate) return '–'
     return record.gate.passed ? 'pass' : 'FAIL'
@@ -41,6 +42,17 @@ const recordRow = (record: RunRecord): string[] => {
         formatBytes(warm?.memory.heapUsedBytes),
         formatBytes(warm?.outputBytes),
     ]
+}
+
+/** One line per library that does not support the scenario yet. */
+export const unsupportedNotes = (records: readonly RunRecord[]): string[] => {
+    const reasons = new Map<string, string>()
+    for (const record of records) {
+        if (record.unsupported) reasons.set(record.library, record.unsupported)
+    }
+    return [...reasons].map(
+        ([library, reason]) => `- ${library}: not supported yet (${reason})`,
+    )
 }
 
 const checkRows = (records: readonly RunRecord[]): string[][] =>
@@ -80,6 +92,7 @@ export const markdownReport = (results: BenchmarkResults): string => {
                 (record) => record.scenario === scenario.id,
             )
             if (records.length === 0) return ''
+            const notes = unsupportedNotes(records)
             return [
                 `## ${scenario.id.toUpperCase()} – ${scenario.title}`,
                 '',
@@ -99,6 +112,7 @@ export const markdownReport = (results: BenchmarkResults): string => {
                     ],
                     records.map(recordRow),
                 ),
+                ...(notes.length > 0 ? ['', ...notes] : []),
             ].join('\n')
         })
         .filter((section) => section !== '')

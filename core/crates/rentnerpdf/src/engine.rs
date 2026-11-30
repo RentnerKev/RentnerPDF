@@ -1,11 +1,13 @@
-//! The engine: registered fonts and limits, shared by every render.
+//! The engine: registered fonts, limits and the style cache, shared by every render.
 
 use crate::decode::decode;
 use crate::error::Error;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::pdf::write;
+use crate::style::{StyleSystem, style_document};
 use crate::text::{FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, Typesetter};
+use crate::warning::Warning;
 
 /// Options for [`Engine::new`].
 #[derive(Debug, Clone, Default)]
@@ -18,6 +20,21 @@ pub struct EngineOptions {
     /// default family when `fonts` is empty.
     pub default_fonts: Vec<Vec<u8>>,
     pub limits: Limits,
+    /// Turns the warnings `UNKNOWN_CLASS`, `INVALID_VALUE` and
+    /// `UNSUPPORTED_CLASS` into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass)
+    /// errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings.
+    pub strict: bool,
+}
+
+/// The result of [`Engine::render_detailed`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RenderOutput {
+    pub pdf: Vec<u8>,
+    pub page_count: usize,
+    /// Problems the engine worked around, in document order; a problem that
+    /// repeats (the same class on many nodes) is reported once, at its first node.
+    pub warnings: Vec<Warning>,
 }
 
 /// Renders IR documents to PDF bytes.
@@ -27,6 +44,8 @@ pub struct EngineOptions {
 pub struct Engine {
     fonts: FontRegistry,
     limits: Limits,
+    strict: bool,
+    styles: StyleSystem,
 }
 
 impl Engine {
@@ -39,6 +58,8 @@ impl Engine {
         let mut engine = Self {
             fonts: FontRegistry::default(),
             limits: options.limits,
+            strict: options.strict,
+            styles: StyleSystem::new(),
         };
         for font in options.fonts {
             engine.register_font(font)?;
@@ -92,10 +113,28 @@ impl Engine {
     /// # Errors
     ///
     /// Returns an [`Error`] with a stable [`ErrorCode`](crate::ErrorCode) for invalid
-    /// input, missing or unsupported fonts and exceeded limits.
+    /// input, missing or unsupported fonts, exceeded limits and, in `strict`
+    /// mode, class and style problems.
     pub fn render(&self, input: &[u8]) -> Result<Vec<u8>, Error> {
+        self.render_detailed(input).map(|output| output.pdf)
+    }
+
+    /// Renders like [`Engine::render`] and also returns the page count and
+    /// the warnings, such as unknown classes with a "did you mean".
+    ///
+    /// # Errors
+    ///
+    /// The same errors as [`Engine::render`].
+    pub fn render_detailed(&self, input: &[u8]) -> Result<RenderOutput, Error> {
         let document = decode(input, &self.limits)?;
-        let display = layout(&document, &self.fonts, &self.limits)?;
-        write(&display, &self.fonts, &document.meta)
+        let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
+        let display = layout(&document, &styles, &self.fonts, &self.limits)?;
+        let page_count = display.pages.len();
+        let pdf = write(&display, &self.fonts, &document.meta)?;
+        Ok(RenderOutput {
+            pdf,
+            page_count,
+            warnings,
+        })
     }
 }

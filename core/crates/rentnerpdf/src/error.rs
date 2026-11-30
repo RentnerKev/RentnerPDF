@@ -12,6 +12,9 @@ pub enum ErrorCode {
     FontNotFound,
     /// A font file could not be parsed or embedded.
     UnsupportedFont,
+    /// In `strict` mode: an unknown class, an invalid value or an
+    /// unsupported utility (see [`WarningCode::is_strict_error`](crate::WarningCode::is_strict_error)).
+    UnsupportedClass,
     /// A resource limit was exceeded (see [`crate::Limits`]).
     LimitExceeded,
     /// A bug in the engine or one of its dependencies.
@@ -26,6 +29,7 @@ impl ErrorCode {
             Self::InvalidDocument => "INVALID_DOCUMENT",
             Self::FontNotFound => "FONT_NOT_FOUND",
             Self::UnsupportedFont => "UNSUPPORTED_FONT",
+            Self::UnsupportedClass => "UNSUPPORTED_CLASS",
             Self::LimitExceeded => "LIMIT_EXCEEDED",
             Self::Internal => "INTERNAL",
         }

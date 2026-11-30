@@ -1,0 +1,385 @@
+//! Typed declarations: what one utility class or one typed `style` property
+//! sets. Value types mirror CSS; lengths stay unresolved ([`Length`]).
+
+use std::sync::Arc;
+
+use super::color::Color;
+use super::units::Length;
+
+/// Inline base direction of a node (`rtl:`/`ltr:` variants, logical sides).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub(crate) enum Direction {
+    #[default]
+    Ltr,
+    Rtl,
+}
+
+/// A box side; logical sides map to physical ones by [`Direction`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Side {
+    Top,
+    Right,
+    Bottom,
+    Left,
+    InlineStart,
+    InlineEnd,
+}
+
+impl Side {
+    pub(crate) const ALL: &'static [Self] = &[Self::Top, Self::Right, Self::Bottom, Self::Left];
+    pub(crate) const X: &'static [Self] = &[Self::Left, Self::Right];
+    pub(crate) const Y: &'static [Self] = &[Self::Top, Self::Bottom];
+
+    pub(crate) fn physical(self, direction: Direction) -> Self {
+        match (self, direction) {
+            (Self::InlineStart, Direction::Ltr) | (Self::InlineEnd, Direction::Rtl) => Self::Left,
+            (Self::InlineStart, Direction::Rtl) | (Self::InlineEnd, Direction::Ltr) => Self::Right,
+            (side, _) => side,
+        }
+    }
+}
+
+/// A box corner; logical corners map to physical ones by [`Direction`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Corner {
+    TopLeft,
+    TopRight,
+    BottomRight,
+    BottomLeft,
+    StartStart,
+    StartEnd,
+    EndEnd,
+    EndStart,
+}
+
+impl Corner {
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::TopLeft,
+        Self::TopRight,
+        Self::BottomRight,
+        Self::BottomLeft,
+    ];
+
+    pub(crate) fn physical(self, direction: Direction) -> Self {
+        let rtl = direction == Direction::Rtl;
+        match self {
+            Self::StartStart if rtl => Self::TopRight,
+            Self::StartStart => Self::TopLeft,
+            Self::StartEnd if rtl => Self::TopLeft,
+            Self::StartEnd => Self::TopRight,
+            Self::EndEnd if rtl => Self::BottomLeft,
+            Self::EndEnd => Self::BottomRight,
+            Self::EndStart if rtl => Self::BottomRight,
+            Self::EndStart => Self::BottomLeft,
+            physical => physical,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum LengthOrAuto {
+    Length(Length),
+    Auto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Size {
+    Length(Length),
+    Auto,
+    MinContent,
+    MaxContent,
+    FitContent,
+    /// `max-w-none`.
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Display {
+    Block,
+    Inline,
+    InlineBlock,
+    Flex,
+    InlineFlex,
+    Grid,
+    InlineGrid,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Position {
+    Static,
+    Relative,
+    Absolute,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BorderStyle {
+    Solid,
+    Dashed,
+    Dotted,
+    Double,
+    Hidden,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FlexDirection {
+    Row,
+    RowReverse,
+    Column,
+    ColumnReverse,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FlexWrap {
+    NoWrap,
+    Wrap,
+    WrapReverse,
+}
+
+/// `align-items` / `align-self`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Align {
+    Auto,
+    Start,
+    End,
+    Center,
+    Baseline,
+    Stretch,
+}
+
+/// `justify-content` / `align-content`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Distribute {
+    Normal,
+    Start,
+    End,
+    Center,
+    SpaceBetween,
+    SpaceAround,
+    SpaceEvenly,
+    Stretch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextAlign {
+    Left,
+    Center,
+    Right,
+    Justify,
+    Start,
+    End,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FontStyle {
+    Normal,
+    Italic,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum LineHeight {
+    Normal,
+    /// Unitless multiplier of the font size.
+    Multiplier(f32),
+    Length(Length),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextDecorationLine {
+    None,
+    Underline,
+    Overline,
+    LineThrough,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextTransform {
+    None,
+    Uppercase,
+    Lowercase,
+    Capitalize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WhiteSpace {
+    Normal,
+    NoWrap,
+    Pre,
+    PreLine,
+    PreWrap,
+    BreakSpaces,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OverflowWrap {
+    Normal,
+    BreakWord,
+    Anywhere,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WordBreak {
+    Normal,
+    BreakAll,
+    KeepAll,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hyphens {
+    None,
+    Manual,
+    Auto,
+}
+
+/// Simplified `font-variant-numeric` (one value, last wins).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NumericVariant {
+    Normal,
+    TabularNums,
+    ProportionalNums,
+    LiningNums,
+    OldstyleNums,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Overflow {
+    Visible,
+    Hidden,
+    Clip,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextOverflow {
+    Clip,
+    Ellipsis,
+}
+
+/// `break-before` / `break-after` (CSS Fragmentation 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BreakBetween {
+    Auto,
+    Avoid,
+    AvoidPage,
+    Page,
+    Left,
+    Right,
+    Column,
+    All,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BreakInside {
+    Auto,
+    Avoid,
+    AvoidPage,
+    AvoidColumn,
+}
+
+/// One grid track breadth.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum TrackBreadth {
+    Length(Length),
+    Fr(f32),
+    Auto,
+    MinContent,
+    MaxContent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Track {
+    Breadth(TrackBreadth),
+    MinMax(TrackBreadth, TrackBreadth),
+}
+
+/// `grid-template-columns` / `grid-template-rows` with `repeat()` expanded.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum GridTemplate {
+    None,
+    Tracks(Arc<[Track]>),
+}
+
+/// A grid placement line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GridLine {
+    Auto,
+    Line(i16),
+    Span(u16),
+}
+
+/// A typed declaration produced by one utility class.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Decl {
+    Display(Display),
+    Position(Position),
+    Inset(Side, LengthOrAuto),
+    Width(Size),
+    Height(Size),
+    MinWidth(Size),
+    MinHeight(Size),
+    MaxWidth(Size),
+    MaxHeight(Size),
+    Margin(Side, LengthOrAuto),
+    Padding(Side, Length),
+    BorderWidth(Side, Length),
+    BorderColor(Side, Color),
+    BorderStyle(BorderStyle),
+    Radius(Corner, Length),
+    BackgroundColor(Color),
+    Opacity(f32),
+    FlexDirection(FlexDirection),
+    FlexWrap(FlexWrap),
+    FlexGrow(f32),
+    FlexShrink(f32),
+    FlexBasis(Size),
+    AlignItems(Align),
+    AlignSelf(Align),
+    AlignContent(Distribute),
+    JustifyContent(Distribute),
+    RowGap(Length),
+    ColumnGap(Length),
+    GridTemplateColumns(GridTemplate),
+    GridTemplateRows(GridTemplate),
+    GridColumnStart(GridLine),
+    GridColumnEnd(GridLine),
+    GridRowStart(GridLine),
+    GridRowEnd(GridLine),
+    Order(i32),
+    Color(Color),
+    FontFamily(Arc<[Box<str>]>),
+    FontSize(Length),
+    FontWeight(u16),
+    FontStyle(FontStyle),
+    LineHeight(LineHeight),
+    LetterSpacing(Length),
+    /// Emitted by every font-size utility (`text-sm`, `text-sm/6`, `text-[10pt]`).
+    FontSizePairs(FontSizePairs),
+    TextAlign(TextAlign),
+    TextDecorationLine(TextDecorationLine),
+    TextDecorationColor(Color),
+    TextTransform(TextTransform),
+    WhiteSpace(WhiteSpace),
+    OverflowWrap(OverflowWrap),
+    WordBreak(WordBreak),
+    Hyphens(Hyphens),
+    NumericVariant(NumericVariant),
+    Overflow(Overflow),
+    TextOverflow(TextOverflow),
+    BreakBefore(BreakBetween),
+    BreakAfter(BreakBetween),
+    BreakInside(BreakInside),
+    Widows(u16),
+    Orphans(u16),
+    RepeatHeader(bool),
+}
+
+/// Line height, letter spacing and weight that come with a font-size utility.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct FontSizePairs {
+    /// `text-sm/6`: set directly, like Tailwind's `line-height: calc(…)`.
+    pub(crate) modifier_line_height: Option<LineHeight>,
+    /// `--text-sm--line-height` and friends from the theme.
+    pub(crate) line_height: Option<LineHeight>,
+    pub(crate) letter_spacing: Option<Length>,
+    pub(crate) font_weight: Option<u16>,
+}

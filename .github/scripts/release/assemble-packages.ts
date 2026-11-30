@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { command, isMain, isRecord } from '../lib/runtime.ts'
 import {
     binaryFileName,
+    legalFiles,
     mainManifest,
     nativeTarget,
     platformManifest,
@@ -146,14 +147,15 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
         )
         const binary = binaryFileName(manifest, target)
         copyFileSync(binaries.get(binary)!, join(directory, binary))
-        copyFileSync(join(root, 'LICENSE'), join(directory, 'LICENSE'))
+        for (const file of legalFiles)
+            copyFileSync(join(root, file), join(directory, file))
         writeManifest(directory, platform)
         staged.push(platform)
     }
 
     const main = mainManifest(raw, manifest, targets)
     const mainDirectory = stageDirectory(options.outDirectory, manifest.name)
-    for (const file of ['README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md'])
+    for (const file of ['README.md', ...legalFiles])
         copyFileSync(join(root, file), join(mainDirectory, file))
     cpSync(join(root, 'dist'), join(mainDirectory, 'dist'), { recursive: true })
     writeManifest(mainDirectory, main)
@@ -174,7 +176,8 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
                 throw new Error(`Missing WebAssembly output ${file}`)
             copyFileSync(source[0]!, join(directory, file))
         }
-        copyFileSync(join(root, 'LICENSE'), join(directory, 'LICENSE'))
+        for (const file of legalFiles)
+            copyFileSync(join(root, file), join(directory, file))
         writeManifest(directory, wasm)
         staged.push(wasm)
     } else if (options.requireAll) {

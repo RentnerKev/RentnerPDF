@@ -6,8 +6,10 @@
 use std::path::Path;
 
 use rentnerpdf::ir::{
-    CustomPageSize, Document, Meta, NamedPageSize, Node, Orientation, Page, PageSize, TextNode,
-    ViewNode,
+    AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, CustomPageSize, Display,
+    Document, FlexDirection, FlexWrap, FontStyle, JustifyContent, LineHeight, Meta, NamedPageSize,
+    Node, Orientation, Page, PageSize, Style, StyleLength, TextAlign, TextDecoration, TextNode,
+    TextTransform, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -24,6 +26,22 @@ fn main() -> std::io::Result<()> {
         Node::decl(&config),
         ViewNode::decl(&config),
         TextNode::decl(&config),
+        Style::decl(&config),
+        StyleLength::decl(&config),
+        LineHeight::decl(&config),
+        Display::decl(&config),
+        FlexDirection::decl(&config),
+        FlexWrap::decl(&config),
+        AlignItems::decl(&config),
+        AlignSelf::decl(&config),
+        JustifyContent::decl(&config),
+        BorderStyle::decl(&config),
+        FontStyle::decl(&config),
+        TextAlign::decl(&config),
+        TextDecoration::decl(&config),
+        TextTransform::decl(&config),
+        BreakBetween::decl(&config),
+        BreakInside::decl(&config),
     ];
     let mut output = String::from(
         "// Generated from core/crates/rentnerpdf/src/ir.rs by `bun run ir:generate`. Do not edit.\n",

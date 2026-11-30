@@ -8,6 +8,11 @@ export type {
     Engine,
     EngineOptions,
 } from './engine/Types/engine.ts'
+export type {
+    RenderResult,
+    RenderWarning,
+    RentnerPdfWarningCode,
+} from './engine/Types/render-result.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
 

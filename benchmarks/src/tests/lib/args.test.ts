@@ -7,7 +7,7 @@ describe('parseRunArgs', () => {
     test('defaults to every scenario, library and available runtime', () => {
         const args = parseRunArgs([], ['bun'])
         expect(args.scenarios).toEqual(['s1', 's2'])
-        expect(args.libraries).toEqual(['react-pdf', 'pdfmake'])
+        expect(args.libraries).toEqual(['react-pdf', 'pdfmake', 'rentnerpdf'])
         expect(args.runtimes).toEqual(['bun'])
         expect(args.coldRuns).toBe(10)
         expect(args.quick).toBe(false)

@@ -1,0 +1,14 @@
+/*
+ * Engine-only paper defaults for the shared RentnerKev tokens (--rentner-*).
+ * The sibling packages default to a dark UI; a PDF page is white paper.
+ * These are plain custom properties (not @theme), so they never reach a web
+ * app. App CSS read with themeFromCss() (Phase 3) and explicit engine
+ * overrides take precedence.
+ */
+:root {
+    --rentner-surface: #ffffff;
+    --rentner-control: #f9fafb;
+    --rentner-foreground: #111827;
+    --rentner-muted: #6b7280;
+    --rentner-border: #e5e7eb;
+}

@@ -59,6 +59,8 @@ export interface RunRecord {
     readonly cold?: TimeSummary
     readonly gate?: GateResult
     readonly error?: string
+    /** Why the library does not render this scenario yet; nothing was measured. */
+    readonly unsupported?: string
 }
 
 export interface LibraryInfo {

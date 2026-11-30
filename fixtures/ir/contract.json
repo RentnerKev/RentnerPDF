@@ -11,13 +11,23 @@
         {
             "size": "A5",
             "orientation": "landscape",
+            "className": "p-page bg-paper text-ink",
+            "style": { "paddingTop": "15mm", "lineHeight": 1.4 },
             "children": [
                 {
                     "t": "view",
                     "role": "section",
                     "lang": "en",
+                    "className": "flex flex-col gap-2",
+                    "style": { "color": "oklch(37% 0.01 260)" },
                     "children": [
-                        { "t": "text", "text": "Heading", "role": "h1" },
+                        {
+                            "t": "text",
+                            "text": "Heading",
+                            "role": "h1",
+                            "className": "text-2xl font-bold",
+                            "style": { "letterSpacing": "0.01em" }
+                        },
                         {
                             "t": "view",
                             "children": [
@@ -30,7 +40,12 @@
                         }
                     ]
                 },
-                { "t": "text", "text": "Logo", "alt": "Sample logo" }
+                {
+                    "t": "text",
+                    "text": "Logo",
+                    "alt": "Sample logo",
+                    "className": "odd:text-sm text-gray-500"
+                }
             ]
         },
         { "size": { "width": 300, "height": 200 } },

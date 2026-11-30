@@ -24,6 +24,10 @@ serde_json.workspace = true
 ts-rs = { workspace = true, optional = true }
 unicode-bidi.workspace = true
 
+[dev-dependencies]
+# Inflates PDF content streams in tests; already in the tree through krilla.
+miniz_oxide = "0.9.1"
+
 [[example]]
 name = "generate-ir-types"
 required-features = ["typescript"]

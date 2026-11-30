@@ -1,0 +1,413 @@
+//! `className` and typed `style` through the engine: warnings, `strict` mode
+//! and their effect on the interim layout (page padding and background) and
+//! the text pipeline (size, line height, color, family, weight, slant and
+//! alignment), checked in the PDF content streams.
+
+mod common;
+
+use common::{engine, engine_with, noto_sans, noto_sans_family, page_contents, page_count};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderOutput, WarningCode};
+
+fn render(input: &str) -> RenderOutput {
+    engine()
+        .render_detailed(input.as_bytes())
+        .unwrap_or_else(|error| panic!("render failed: {error}"))
+}
+
+fn strict_engine() -> Engine {
+    Engine::new(EngineOptions {
+        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
+        strict: true,
+        ..EngineOptions::default()
+    })
+    .expect("engine")
+}
+
+/// A one-page document; `page` and `text` are extra JSON members.
+fn page_with_text(page: &str, text: &str) -> String {
+    format!(r#"{{"v":0,"pages":[{{{page}"children":[{{"t":"text","text":"Ab\nCd"{text}}}]}}]}}"#)
+}
+
+/// The numbers before each occurrence of `operator` in a content stream.
+fn operands(content: &str, operator: &str, count: usize) -> Vec<Vec<f32>> {
+    let tokens: Vec<&str> = content
+        .split(|character: char| character.is_whitespace() || matches!(character, '/' | '[' | '('))
+        .filter(|token| !token.is_empty())
+        .collect();
+    tokens
+        .iter()
+        .enumerate()
+        .filter(|(_, token)| **token == operator)
+        .map(|(index, _)| {
+            tokens[index.saturating_sub(count)..index]
+                .iter()
+                .map(|token| token.parse::<f32>().expect("numeric operand"))
+                .collect()
+        })
+        .collect()
+}
+
+/// `(x, baseline)` of every text line on the first page.
+fn lines(output: &RenderOutput) -> Vec<(f32, f32)> {
+    let contents = page_contents(&output.pdf);
+    operands(&contents[0], "Tm", 6)
+        .into_iter()
+        .map(|matrix| (matrix[4], matrix[5]))
+        .collect()
+}
+
+fn font_sizes(output: &RenderOutput) -> Vec<f32> {
+    let contents = page_contents(&output.pdf);
+    operands(&contents[0], "Tf", 1)
+        .into_iter()
+        .map(|size| size[0])
+        .collect()
+}
+
+fn fills(content: &str) -> Vec<[f32; 3]> {
+    operands(content, "rg", 3)
+        .into_iter()
+        .map(|rgb| [rgb[0], rgb[1], rgb[2]])
+        .collect()
+}
+
+fn assert_close(actual: f32, expected: f32) {
+    assert!(
+        (actual - expected).abs() < 0.01,
+        "expected {expected}, got {actual}"
+    );
+}
+
+#[test]
+fn page_padding_from_classes_moves_the_content_box() {
+    let plain = lines(&render(&page_with_text("", "")));
+    let padded = lines(&render(&page_with_text(
+        r#""className":"pt-[100pt] pl-[50pt]","#,
+        "",
+    )));
+    assert_close(plain[0].0, 0.0);
+    assert_close(padded[0].0, 50.0);
+    assert_close(padded[0].1 - plain[0].1, 100.0);
+    // `p-4` is 1 rem = 16 px = 12 pt, like the browser at 100 % zoom.
+    let spacing = lines(&render(&page_with_text(r#""className":"p-4","#, "")));
+    assert_close(spacing[0].0, 12.0);
+    // `p-page` is the 20 mm page margin token.
+    let page = lines(&render(&page_with_text(r#""className":"px-page","#, "")));
+    assert_close(page[0].0, 20.0 * 72.0 / 25.4);
+    // Percentages refer to the page width (A4: 595.28 pt).
+    let percent = lines(&render(&page_with_text(r#""className":"pl-[10%]","#, "")));
+    assert_close(percent[0].0, 59.528);
+}
+
+#[test]
+fn text_size_and_line_height_from_classes() {
+    let output = render(&page_with_text("", r#","className":"text-sm""#));
+    assert_eq!(font_sizes(&output), [10.5, 10.5]);
+    let lines = lines(&output);
+    // `text-sm` pairs line height 1.25 / 0.875 = 15 pt at 10.5 pt.
+    assert_close(lines[1].1 - lines[0].1, 15.0);
+    let leading = self::lines(&render(&page_with_text(
+        "",
+        r#","className":"leading-8 text-sm""#,
+    )));
+    assert_close(leading[1].1 - leading[0].1, 24.0);
+    // Without classes: 12 pt with Tailwind preflight's line height 1.5.
+    let default = render(&page_with_text("", ""));
+    assert_eq!(font_sizes(&default), [12.0, 12.0]);
+    let default_lines = self::lines(&default);
+    assert_close(default_lines[1].1 - default_lines[0].1, 18.0);
+}
+
+#[test]
+fn text_properties_inherit_from_page_and_views() {
+    let input = r##"{"v":0,"pages":[{"className":"text-[#336699] text-[20pt]/[1.2]","children":[
+        {"t":"view","className":"text-[#ff0000]","children":[{"t":"text","text":"Red"}]},
+        {"t":"text","text":"Page color"},
+        {"t":"text","text":"Own","className":"text-[#00ff00] text-[0.5em]"}
+    ]}]}"##;
+    let output = render(input);
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    let contents = page_contents(&output.pdf);
+    assert_eq!(
+        fills(&contents[0]),
+        [[1.0, 0.0, 0.0], [0.2, 0.4, 0.6], [0.0, 1.0, 0.0]]
+    );
+    assert_eq!(font_sizes(&output), [20.0, 20.0, 10.0]);
+    // A unitless line height inherits as a multiplier: 1.2 × own font size,
+    // so the 10 pt line is 12 pt high and the 20 pt lines 24 pt.
+    let lines = lines(&output);
+    assert_close(lines[1].1 - lines[0].1, 24.0);
+    let own = self::lines(&render(
+        r##"{"v":0,"pages":[{"className":"text-[20pt]/[1.2]","children":[
+            {"t":"text","text":"a\nb","className":"text-[0.5em]"}]}]}"##,
+    ));
+    assert_close(own[1].1 - own[0].1, 12.0);
+}
+
+#[test]
+fn palette_colors_and_opacity_reach_the_pdf() {
+    let output = render(&page_with_text(
+        r#""className":"bg-paper text-ink","#,
+        r#","className":"text-gray-500/50""#,
+    ));
+    let pdf = String::from_utf8_lossy(&output.pdf);
+    assert!(pdf.contains("/ca 0.5"), "fill opacity in an ExtGState");
+    let contents = page_contents(&output.pdf);
+    let fills = fills(&contents[0]);
+    // The white page background, then the gray text.
+    assert_eq!(fills[0], [1.0, 1.0, 1.0]);
+    assert!(fills[1][0] > 0.35 && fills[1][0] < 0.5, "{:?}", fills[1]);
+}
+
+#[test]
+fn page_background_repeats_on_overflow_pages() {
+    let lines = vec!["Line"; 60].join("\\n");
+    let input = format!(
+        r##"{{"v":0,"pages":[{{"size":"A5","className":"bg-[#ff0000] py-[100pt]","children":[{{"t":"text","text":"{lines}"}}]}}]}}"##
+    );
+    let output = render(&input);
+    // 18 pt lines between 100 pt padding: (595.28 - 200) / 18 = 21 lines a page.
+    assert_eq!(output.page_count, 3);
+    assert_eq!(page_count(&output.pdf), 3);
+    for content in page_contents(&output.pdf) {
+        assert!(
+            content.contains("1 0 0 rg 0 0 m 419.53 0 l"),
+            "background on every page: {content}"
+        );
+    }
+}
+
+#[test]
+fn typed_style_wins_over_classes_and_loses_to_important_ones() {
+    let style = |class: &str| {
+        lines(&render(&page_with_text(
+            &format!(r#""className":"{class}","style":{{"paddingTop":30,"paddingLeft":"1in"}},"#),
+            "",
+        )))
+    };
+    let normal = style("pt-[10pt] pl-[5pt]");
+    let plain = lines(&render(&page_with_text("", "")));
+    assert_close(normal[0].1 - plain[0].1, 30.0);
+    assert_close(normal[0].0, 72.0);
+    let important = style("pt-[10pt]! pl-[5pt]");
+    assert_close(important[0].1 - plain[0].1, 10.0);
+    let output = render(&page_with_text(
+        "",
+        r#","style":{"fontSize":"20pt","lineHeight":2,"color":"rgb(0 0 255)"}"#,
+    ));
+    assert_eq!(font_sizes(&output), [20.0, 20.0]);
+    let text_lines = lines(&output);
+    assert_close(text_lines[1].1 - text_lines[0].1, 40.0);
+    assert_eq!(fills(&page_contents(&output.pdf)[0])[0], [0.0, 0.0, 1.0]);
+}
+
+#[test]
+fn warnings_carry_code_path_class_and_suggestion() {
+    let input = r#"{"v":0,"pages":[{"className":"p-4 hover:p-8","children":[
+        {"t":"text","text":"a","className":"pading-4 cursor-pointer"},
+        {"t":"text","text":"b","className":"pading-4"},
+        {"t":"view","className":"w-[42xx]","style":{"color":"nope"}}
+    ]}]}"#;
+    let output = render(input);
+    let summary: Vec<(WarningCode, Option<&str>, Option<&str>)> = output
+        .warnings
+        .iter()
+        .map(|warning| (warning.code(), warning.path(), warning.class()))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            (
+                WarningCode::IgnoredVariant,
+                Some("pages[0]"),
+                Some("hover:p-8")
+            ),
+            (
+                WarningCode::UnknownClass,
+                Some("pages[0].children[0]"),
+                Some("pading-4")
+            ),
+            (
+                WarningCode::NoEffect,
+                Some("pages[0].children[0]"),
+                Some("cursor-pointer")
+            ),
+            (
+                WarningCode::InvalidValue,
+                Some("pages[0].children[2]"),
+                Some("w-[42xx]")
+            ),
+            (
+                WarningCode::InvalidValue,
+                Some("pages[0].children[2].style.color"),
+                None
+            ),
+        ],
+        "the repeated `pading-4` is reported once"
+    );
+    let unknown = &output.warnings[1];
+    assert_eq!(unknown.suggestion(), Some("p-4"));
+    assert_eq!(
+        unknown.to_string(),
+        "UNKNOWN_CLASS: `pading-4`: unknown class; did you mean `p-4`? (at pages[0].children[0])"
+    );
+    assert_eq!(
+        engine().render(input.as_bytes()).expect("render"),
+        output.pdf
+    );
+}
+
+#[test]
+fn strict_mode_turns_class_and_value_problems_into_errors() {
+    for (class_name, path) in [
+        (r#""className":"pading-4""#, "pages[0]"),
+        (r#""className":"w-[42xx]""#, "pages[0]"),
+        (r#""className":"shadow-md""#, "pages[0]"),
+        (r#""style":{"color":"nope"}"#, "pages[0].style.color"),
+    ] {
+        let input = format!(r#"{{"v":0,"pages":[{{{class_name}}}]}}"#);
+        let error = strict_engine()
+            .render(input.as_bytes())
+            .expect_err("strict error");
+        assert_eq!(error.code(), ErrorCode::UnsupportedClass, "{error}");
+        assert_eq!(error.path(), Some(path), "{error}");
+    }
+    let error = strict_engine()
+        .render(br#"{"v":0,"pages":[{"className":"pading-4"}]}"#)
+        .expect_err("strict error");
+    assert_eq!(
+        error.to_string(),
+        "UNSUPPORTED_CLASS: `pading-4`: unknown class; did you mean `p-4`? (at pages[0])"
+    );
+    // Screen variants and classes without paper meaning stay warnings, so
+    // components shared with a web UI also render in strict mode.
+    let output = strict_engine()
+        .render_detailed(br#"{"v":0,"pages":[{"className":"p-4 sm:p-8 cursor-pointer"}]}"#)
+        .expect("render");
+    let codes: Vec<WarningCode> = output
+        .warnings
+        .iter()
+        .map(rentnerpdf::Warning::code)
+        .collect();
+    assert_eq!(codes, [WarningCode::IgnoredVariant, WarningCode::NoEffect]);
+}
+
+#[test]
+fn sibling_variants_style_alternating_nodes() {
+    let input = r##"{"v":0,"pages":[{"children":[
+        {"t":"text","text":"1","className":"odd:text-[#ff0000] even:text-[#0000ff] last:text-[#00ff00]"},
+        {"t":"text","text":"2","className":"odd:text-[#ff0000] even:text-[#0000ff] last:text-[#00ff00]"},
+        {"t":"text","text":"3","className":"odd:text-[#ff0000] even:text-[#0000ff] last:text-[#00ff00]"}
+    ],"className":"first:bg-[#ffff00]"},{"className":"first:bg-[#ffff00]"}]}"##;
+    let output = render(input);
+    let contents = page_contents(&output.pdf);
+    // The last row is also odd, and `odd:` rules come after `last:` rules in
+    // Tailwind's variant order, so it stays red.
+    assert_eq!(
+        fills(&contents[0]),
+        [
+            [1.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0]
+        ]
+    );
+    assert_eq!(contents.len(), 1, "only the first page has a background");
+}
+
+#[test]
+fn class_strings_over_the_limits_are_rejected() {
+    let limited = Engine::new(EngineOptions {
+        limits: Limits {
+            max_class_name_bytes: 16,
+            max_classes: 2,
+            ..Limits::default()
+        },
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    let long = limited
+        .render(br#"{"v":0,"pages":[{"className":"p-4 m-4 w-full h-full"}]}"#)
+        .expect_err("too long");
+    assert_eq!(long.code(), ErrorCode::LimitExceeded);
+    assert_eq!(long.path(), Some("pages[0].className"));
+    let many = limited
+        .render(br#"{"v":0,"pages":[{"children":[{"t":"view","className":"p-1 p-2 p-3"}]}]}"#)
+        .expect_err("too many classes");
+    assert_eq!(many.code(), ErrorCode::LimitExceeded);
+    assert_eq!(many.path(), Some("pages[0].children[0].className"));
+}
+
+#[test]
+fn typed_style_is_validated_by_the_decoder() {
+    for input in [
+        r#"{"v":0,"pages":[{"style":{"colour":"red"}}]}"#,
+        r#"{"v":0,"pages":[{"style":{"display":"table"}}]}"#,
+        r#"{"v":0,"pages":[{"style":{"fontWeight":"bold"}}]}"#,
+    ] {
+        let error = engine().render(input.as_bytes()).expect_err(input);
+        assert_eq!(error.code(), ErrorCode::InvalidDocument, "{input}");
+    }
+}
+
+#[test]
+fn line_height_normal_uses_the_font_metrics() {
+    let output = render(&page_with_text("", r#","className":"leading-[normal]""#));
+    let lines = lines(&output);
+    // Noto Sans: ascender 1.069 + descender 0.293 per em at 12 pt.
+    assert_close(lines[1].1 - lines[0].1, (1.069 + 0.293) * 12.0);
+}
+
+#[test]
+fn font_classes_select_faces_of_the_family() {
+    let engine = engine_with(noto_sans_family(), Vec::new());
+    let render = |class: &str| {
+        let input = page_with_text("", &format!(r#","className":"{class}""#));
+        engine.render(input.as_bytes()).expect("render")
+    };
+    let has = |pdf: &[u8], face: &str| String::from_utf8_lossy(pdf).contains(face);
+    let bold_italic = render("font-bold italic");
+    assert!(has(&bold_italic, "NotoSans-BoldItalic"));
+    let regular = render("font-[Noto_Sans]");
+    assert!(has(&regular, "NotoSans-Regular"));
+    assert!(!has(&regular, "NotoSans-Bold"));
+    // Inherited from the page, overridden by the typed style of the text.
+    let inherited = engine
+        .render(
+            page_with_text(
+                r#""className":"font-bold","#,
+                r#","style":{"fontWeight":400,"fontStyle":"italic"}"#,
+            )
+            .as_bytes(),
+        )
+        .expect("render");
+    assert!(has(&inherited, "NotoSans-Italic"));
+    assert!(!has(&inherited, "NotoSans-Bold"));
+}
+
+#[test]
+fn alignment_and_line_width_follow_the_content_box() {
+    let x = |page: &str, text: &str| lines(&render(&page_with_text(page, text)))[0].0;
+    let start = x(r#""className":"px-[100pt]","#, "");
+    let center = x(
+        r#""className":"px-[100pt]","#,
+        r#","className":"text-center""#,
+    );
+    let right = x(
+        r#""className":"px-[100pt]","#,
+        r#","className":"text-right""#,
+    );
+    assert_close(start, 100.0);
+    assert!(start < center && center < right, "{start} {center} {right}");
+    // The line box ends at the right padding: A4 595.28 pt minus 100 pt.
+    assert!(right < 495.28 && right > 400.0, "{right}");
+    // Narrower content boxes wrap into more lines.
+    let words = vec!["word"; 60].join(" ");
+    let count = |class: &str| {
+        let input = format!(
+            r#"{{"v":0,"pages":[{{"className":"{class}","children":[{{"t":"text","text":"{words}"}}]}}]}}"#
+        );
+        lines(&render(&input)).len()
+    };
+    assert!(count("px-[200pt]") > count("px-0"));
+}

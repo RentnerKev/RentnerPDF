@@ -12,7 +12,16 @@ export type Meta = { title?: string, author?: string, subject?: string, keywords
  */
 lang?: string, };
 
-export type Page = { size?: PageSize, orientation?: Orientation, children?: Array<Node>, };
+export type Page = { size?: PageSize, orientation?: Orientation, 
+/**
+ * Tailwind CSS v4 utility classes for the page box, for example `p-page`
+ * for the page margins or `bg-paper`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, children?: Array<Node>, };
 
 export type PageSize = NamedPageSize | CustomPageSize;
 
@@ -26,6 +35,14 @@ export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode;
 
 export type ViewNode = { children?: Array<Node>, 
 /**
+ * Tailwind CSS v4 utility classes, for example `flex gap-4`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, 
+/**
  * Structure role for tagged PDF, for example `section` (used from Phase 5).
  */
 role?: string, 
@@ -35,6 +52,14 @@ role?: string,
 lang?: string, };
 
 export type TextNode = { text: string, 
+/**
+ * Tailwind CSS v4 utility classes, for example `text-sm text-gray-600`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, 
 /**
  * Structure role for tagged PDF, for example `h1` or `p` (used from Phase 5).
  */
@@ -47,3 +72,56 @@ lang?: string,
  * Replacement text for assistive technology.
  */
 alt?: string, };
+
+export type Style = { display?: Display, width?: StyleLength, height?: StyleLength, minWidth?: StyleLength, minHeight?: StyleLength, maxWidth?: StyleLength, maxHeight?: StyleLength, padding?: StyleLength, paddingTop?: StyleLength, paddingRight?: StyleLength, paddingBottom?: StyleLength, paddingLeft?: StyleLength, margin?: StyleLength, marginTop?: StyleLength, marginRight?: StyleLength, marginBottom?: StyleLength, marginLeft?: StyleLength, flexDirection?: FlexDirection, flexWrap?: FlexWrap, flexGrow?: number, flexShrink?: number, flexBasis?: StyleLength, alignItems?: AlignItems, alignSelf?: AlignSelf, justifyContent?: JustifyContent, gap?: StyleLength, rowGap?: StyleLength, columnGap?: StyleLength, 
+/**
+ * A CSS track list, for example `"30mm 1fr auto"` or `"repeat(3, 1fr)"`.
+ */
+gridTemplateColumns?: string, gridTemplateRows?: string, 
+/**
+ * A CSS color: hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
+ * `color-mix()` or a basic named color.
+ */
+backgroundColor?: string, borderWidth?: StyleLength, borderColor?: string, borderStyle?: BorderStyle, borderRadius?: StyleLength, 
+/**
+ * 0 to 1.
+ */
+opacity?: number, color?: string, 
+/**
+ * A CSS font family list, for example `"Inter, sans-serif"`.
+ */
+fontFamily?: string, fontSize?: StyleLength, 
+/**
+ * 1 to 1000; 400 is normal, 700 bold.
+ */
+fontWeight?: number, fontStyle?: FontStyle, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, breakBefore?: BreakBetween, breakAfter?: BreakBetween, breakInside?: BreakInside, widows?: number, orphans?: number, };
+
+export type StyleLength = number | string;
+
+export type LineHeight = number | string;
+
+export type Display = "block" | "inline" | "inline-block" | "flex" | "inline-flex" | "grid" | "inline-grid" | "none";
+
+export type FlexDirection = "row" | "row-reverse" | "column" | "column-reverse";
+
+export type FlexWrap = "nowrap" | "wrap" | "wrap-reverse";
+
+export type AlignItems = "start" | "end" | "flex-start" | "flex-end" | "center" | "baseline" | "stretch";
+
+export type AlignSelf = "auto" | "start" | "end" | "flex-start" | "flex-end" | "center" | "baseline" | "stretch";
+
+export type JustifyContent = "normal" | "start" | "end" | "flex-start" | "flex-end" | "center" | "space-between" | "space-around" | "space-evenly" | "stretch";
+
+export type BorderStyle = "solid" | "dashed" | "dotted" | "double" | "hidden" | "none";
+
+export type FontStyle = "normal" | "italic";
+
+export type TextAlign = "left" | "center" | "right" | "justify" | "start" | "end";
+
+export type TextDecoration = "none" | "underline" | "overline" | "line-through";
+
+export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
+
+export type BreakBetween = "auto" | "avoid" | "avoid-page" | "page" | "left" | "right" | "column" | "all";
+
+export type BreakInside = "auto" | "avoid" | "avoid-page" | "avoid-column";

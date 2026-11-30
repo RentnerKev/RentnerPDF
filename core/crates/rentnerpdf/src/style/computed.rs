@@ -1,0 +1,277 @@
+//! The cascade: declarations of one node, applied in the documented order, give
+//! its [`ComputedStyle`].
+
+use std::sync::Arc;
+
+use super::color::Color;
+use super::decl::{
+    Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
+    FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
+    NumericVariant, Overflow, OverflowWrap, Position, Side, Size, TextAlign, TextDecorationLine,
+    TextOverflow, TextTransform, WhiteSpace, WordBreak,
+};
+use super::units::Length;
+
+/// Per-side values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Edges<T> {
+    pub(crate) top: Option<T>,
+    pub(crate) right: Option<T>,
+    pub(crate) bottom: Option<T>,
+    pub(crate) left: Option<T>,
+}
+
+impl<T> Default for Edges<T> {
+    fn default() -> Self {
+        Self {
+            top: None,
+            right: None,
+            bottom: None,
+            left: None,
+        }
+    }
+}
+
+impl<T> Edges<T> {
+    fn set(&mut self, side: Side, direction: Direction, value: T) {
+        match side.physical(direction) {
+            Side::Top => self.top = Some(value),
+            Side::Right => self.right = Some(value),
+            Side::Bottom => self.bottom = Some(value),
+            Side::Left | Side::InlineStart | Side::InlineEnd => self.left = Some(value),
+        }
+    }
+}
+
+/// Per-corner values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Corners<T> {
+    pub(crate) top_left: Option<T>,
+    pub(crate) top_right: Option<T>,
+    pub(crate) bottom_right: Option<T>,
+    pub(crate) bottom_left: Option<T>,
+}
+
+impl<T> Default for Corners<T> {
+    fn default() -> Self {
+        Self {
+            top_left: None,
+            top_right: None,
+            bottom_right: None,
+            bottom_left: None,
+        }
+    }
+}
+
+impl<T> Corners<T> {
+    fn set(&mut self, corner: Corner, direction: Direction, value: T) {
+        match corner.physical(direction) {
+            Corner::TopRight => self.top_right = Some(value),
+            Corner::BottomRight => self.bottom_right = Some(value),
+            Corner::BottomLeft => self.bottom_left = Some(value),
+            _ => self.top_left = Some(value),
+        }
+    }
+}
+
+/// The specified style of one node: what its class list and typed `style`
+/// set. `None` means "not set": styling applies inheritance and initial
+/// values. Phase 1 step 4 (block and flex layout) reads the box properties;
+/// the interim layout uses padding, colors and text properties.
+#[derive(Debug, Clone, PartialEq, Default)]
+#[allow(
+    dead_code,
+    reason = "box, flex, grid and paging properties are read by the block and flex layout (Phase 1 step 4) and pagination (Phase 2)"
+)]
+pub(crate) struct ComputedStyle {
+    pub(crate) display: Option<Display>,
+    pub(crate) position: Option<Position>,
+    pub(crate) inset: Edges<LengthOrAuto>,
+    pub(crate) width: Option<Size>,
+    pub(crate) height: Option<Size>,
+    pub(crate) min_width: Option<Size>,
+    pub(crate) min_height: Option<Size>,
+    pub(crate) max_width: Option<Size>,
+    pub(crate) max_height: Option<Size>,
+    pub(crate) margin: Edges<LengthOrAuto>,
+    pub(crate) padding: Edges<Length>,
+    pub(crate) border_width: Edges<Length>,
+    pub(crate) border_color: Edges<Color>,
+    pub(crate) border_style: Option<BorderStyle>,
+    pub(crate) border_radius: Corners<Length>,
+    pub(crate) background_color: Option<Color>,
+    pub(crate) opacity: Option<f32>,
+    pub(crate) flex_direction: Option<FlexDirection>,
+    pub(crate) flex_wrap: Option<FlexWrap>,
+    pub(crate) flex_grow: Option<f32>,
+    pub(crate) flex_shrink: Option<f32>,
+    pub(crate) flex_basis: Option<Size>,
+    pub(crate) align_items: Option<Align>,
+    pub(crate) align_self: Option<Align>,
+    pub(crate) align_content: Option<Distribute>,
+    pub(crate) justify_content: Option<Distribute>,
+    pub(crate) row_gap: Option<Length>,
+    pub(crate) column_gap: Option<Length>,
+    pub(crate) grid_template_columns: Option<GridTemplate>,
+    pub(crate) grid_template_rows: Option<GridTemplate>,
+    pub(crate) grid_column_start: Option<GridLine>,
+    pub(crate) grid_column_end: Option<GridLine>,
+    pub(crate) grid_row_start: Option<GridLine>,
+    pub(crate) grid_row_end: Option<GridLine>,
+    pub(crate) order: Option<i32>,
+    pub(crate) color: Option<Color>,
+    pub(crate) font_family: Option<Arc<[Box<str>]>>,
+    pub(crate) font_size: Option<Length>,
+    pub(crate) font_weight: Option<u16>,
+    pub(crate) font_style: Option<FontStyle>,
+    pub(crate) line_height: Option<LineHeight>,
+    pub(crate) letter_spacing: Option<Length>,
+    pub(crate) text_align: Option<TextAlign>,
+    pub(crate) text_decoration_line: Option<TextDecorationLine>,
+    pub(crate) text_decoration_color: Option<Color>,
+    pub(crate) text_transform: Option<TextTransform>,
+    pub(crate) white_space: Option<WhiteSpace>,
+    pub(crate) overflow_wrap: Option<OverflowWrap>,
+    pub(crate) word_break: Option<WordBreak>,
+    pub(crate) hyphens: Option<Hyphens>,
+    pub(crate) numeric_variant: Option<NumericVariant>,
+    pub(crate) overflow: Option<Overflow>,
+    pub(crate) text_overflow: Option<TextOverflow>,
+    pub(crate) break_before: Option<BreakBetween>,
+    pub(crate) break_after: Option<BreakBetween>,
+    pub(crate) break_inside: Option<BreakInside>,
+    pub(crate) widows: Option<u16>,
+    pub(crate) orphans: Option<u16>,
+    pub(crate) repeat_header: Option<bool>,
+}
+
+impl ComputedStyle {
+    /// Applies one declaration; a later call for the same property wins.
+    /// Font-size pairs need cascade state and go through [`Cascade`].
+    fn apply(&mut self, decl: &Decl, direction: Direction) {
+        match decl {
+            Decl::Display(value) => self.display = Some(*value),
+            Decl::Position(value) => self.position = Some(*value),
+            Decl::Inset(side, value) => self.inset.set(*side, direction, *value),
+            Decl::Width(value) => self.width = Some(*value),
+            Decl::Height(value) => self.height = Some(*value),
+            Decl::MinWidth(value) => self.min_width = Some(*value),
+            Decl::MinHeight(value) => self.min_height = Some(*value),
+            Decl::MaxWidth(value) => self.max_width = Some(*value),
+            Decl::MaxHeight(value) => self.max_height = Some(*value),
+            Decl::Margin(side, value) => self.margin.set(*side, direction, *value),
+            Decl::Padding(side, value) => self.padding.set(*side, direction, *value),
+            Decl::BorderWidth(side, value) => self.border_width.set(*side, direction, *value),
+            Decl::BorderColor(side, value) => self.border_color.set(*side, direction, *value),
+            Decl::BorderStyle(value) => self.border_style = Some(*value),
+            Decl::Radius(corner, value) => self.border_radius.set(*corner, direction, *value),
+            Decl::BackgroundColor(value) => self.background_color = Some(*value),
+            Decl::Opacity(value) => self.opacity = Some(*value),
+            Decl::FlexDirection(value) => self.flex_direction = Some(*value),
+            Decl::FlexWrap(value) => self.flex_wrap = Some(*value),
+            Decl::FlexGrow(value) => self.flex_grow = Some(*value),
+            Decl::FlexShrink(value) => self.flex_shrink = Some(*value),
+            Decl::FlexBasis(value) => self.flex_basis = Some(*value),
+            Decl::AlignItems(value) => self.align_items = Some(*value),
+            Decl::AlignSelf(value) => self.align_self = Some(*value),
+            Decl::AlignContent(value) => self.align_content = Some(*value),
+            Decl::JustifyContent(value) => self.justify_content = Some(*value),
+            Decl::RowGap(value) => self.row_gap = Some(*value),
+            Decl::ColumnGap(value) => self.column_gap = Some(*value),
+            Decl::GridTemplateColumns(value) => self.grid_template_columns = Some(value.clone()),
+            Decl::GridTemplateRows(value) => self.grid_template_rows = Some(value.clone()),
+            Decl::GridColumnStart(value) => self.grid_column_start = Some(*value),
+            Decl::GridColumnEnd(value) => self.grid_column_end = Some(*value),
+            Decl::GridRowStart(value) => self.grid_row_start = Some(*value),
+            Decl::GridRowEnd(value) => self.grid_row_end = Some(*value),
+            Decl::Order(value) => self.order = Some(*value),
+            Decl::Color(value) => self.color = Some(*value),
+            Decl::FontFamily(value) => self.font_family = Some(Arc::clone(value)),
+            Decl::FontSize(value) => self.font_size = Some(*value),
+            Decl::FontWeight(value) => self.font_weight = Some(*value),
+            Decl::FontStyle(value) => self.font_style = Some(*value),
+            Decl::LineHeight(value) => self.line_height = Some(*value),
+            Decl::LetterSpacing(value) => self.letter_spacing = Some(*value),
+            Decl::FontSizePairs(_) => {}
+            Decl::TextAlign(value) => self.text_align = Some(*value),
+            Decl::TextDecorationLine(value) => self.text_decoration_line = Some(*value),
+            Decl::TextDecorationColor(value) => self.text_decoration_color = Some(*value),
+            Decl::TextTransform(value) => self.text_transform = Some(*value),
+            Decl::WhiteSpace(value) => self.white_space = Some(*value),
+            Decl::OverflowWrap(value) => self.overflow_wrap = Some(*value),
+            Decl::WordBreak(value) => self.word_break = Some(*value),
+            Decl::Hyphens(value) => self.hyphens = Some(*value),
+            Decl::NumericVariant(value) => self.numeric_variant = Some(*value),
+            Decl::Overflow(value) => self.overflow = Some(*value),
+            Decl::TextOverflow(value) => self.text_overflow = Some(*value),
+            Decl::BreakBefore(value) => self.break_before = Some(*value),
+            Decl::BreakAfter(value) => self.break_after = Some(*value),
+            Decl::BreakInside(value) => self.break_inside = Some(*value),
+            Decl::Widows(value) => self.widows = Some(*value),
+            Decl::Orphans(value) => self.orphans = Some(*value),
+            Decl::RepeatHeader(value) => self.repeat_header = Some(*value),
+        }
+    }
+}
+
+/// Where a declaration comes from; typed `style` properties sit between
+/// normal and `!important` class rules, like inline styles in CSS.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    Class,
+    Inline,
+}
+
+/// Cascade state for one node. Tailwind v4 emits `text-sm` as
+/// `line-height: var(--tw-leading, var(--text-sm--line-height))`, so an explicit
+/// `leading-*` (and `tracking-*`, `font-*` weights) beats the font size's
+/// paired value in any order, while every font-size utility replaces the line
+/// height an earlier one set. This keeps results identical to what
+/// tailwind-merge leaves in a class list. Typed `style` properties set the
+/// plain CSS properties, not Tailwind's `--tw-*` variables.
+#[derive(Debug, Default)]
+pub(crate) struct Cascade {
+    style: ComputedStyle,
+    leading: Option<LineHeight>,
+    tracking: Option<Length>,
+    weight: Option<u16>,
+}
+
+impl Cascade {
+    pub(crate) fn apply(&mut self, decl: &Decl, origin: Origin, direction: Direction) {
+        let from_class = origin == Origin::Class;
+        match decl {
+            Decl::LineHeight(value) => {
+                if from_class {
+                    self.leading = Some(*value);
+                }
+                self.style.line_height = Some(*value);
+            }
+            Decl::LetterSpacing(value) => {
+                if from_class {
+                    self.tracking = Some(*value);
+                }
+                self.style.letter_spacing = Some(*value);
+            }
+            Decl::FontWeight(value) => {
+                if from_class {
+                    self.weight = Some(*value);
+                }
+                self.style.font_weight = Some(*value);
+            }
+            Decl::FontSizePairs(pairs) => {
+                self.style.line_height = pairs
+                    .modifier_line_height
+                    .or(self.leading)
+                    .or(pairs.line_height);
+                self.style.letter_spacing = self.tracking.or(pairs.letter_spacing);
+                self.style.font_weight = self.weight.or(pairs.font_weight);
+            }
+            other => self.style.apply(other, direction),
+        }
+    }
+
+    pub(crate) fn finish(self) -> ComputedStyle {
+        self.style
+    }
+}
