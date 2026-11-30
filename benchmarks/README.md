@@ -7,7 +7,7 @@ Benchmark harness from [06 – Performance](../docs/planning/06-performance.md).
 | S1       | Hello world, one page                                       |
 | S2       | One-page invoice: logo, address block, 20-row table, footer |
 
-Libraries: React-PDF and pdfmake (versions pinned in `package.json`) and RentnerPDF itself. RentnerPDF is not published yet, so its adapter loads the package built in this repository (`dist/` and the native binary from `bun run build`); its install size is that build. Scenarios it cannot render yet are reported as "not supported" instead of failing: S2 needs images, flex layout and tables (Phase 1 step 4 and Phase 2).
+Libraries: React-PDF and pdfmake (versions pinned in `package.json`) and RentnerPDF itself. RentnerPDF is not published yet, so its adapter loads the package built in this repository (`dist/` and the native binary from `bun run build`); its install size is that build. Like the React-PDF adapter with `createElement`, it uses the documented component API through `jsx()` from `@rentnerkev/pdf/jsx-runtime`, because the harness runs `.ts` files without a JSX transform. Scenarios it cannot render yet are reported as "not supported" instead of failing: S2 needs images, flex layout and tables (Phase 1 step 4 and Phase 2).
 
 ## Run
 

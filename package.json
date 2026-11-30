@@ -19,6 +19,14 @@
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
         },
+        "./jsx-runtime": {
+            "types": "./dist/jsx-runtime.d.ts",
+            "import": "./dist/jsx-runtime.js"
+        },
+        "./jsx-dev-runtime": {
+            "types": "./dist/jsx-dev-runtime.d.ts",
+            "import": "./dist/jsx-dev-runtime.js"
+        },
         "./package.json": "./package.json"
     },
     "engines": {
@@ -30,7 +38,7 @@
         "build:native": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts --release",
         "build:native:debug": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts",
         "build:ts": "bun scripts/clean-dist.ts && tsc && bun scripts/copy-native-types.ts && bun scripts/copy-default-fonts.ts",
-        "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.type-tests.json && bun run typecheck:automation",
+        "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.type-tests.json && tsc --noEmit -p tsconfig.type-tests.json --jsx react-jsx && bun run typecheck:automation",
         "typecheck:automation": "tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p .github/tests/tsconfig.json",
         "test": "bun test",
         "lint": "oxlint --deny-warnings web/src scripts .github/scripts .github/tests benchmarks/src",

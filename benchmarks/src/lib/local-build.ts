@@ -14,20 +14,25 @@ const nativeDir = join(repositoryRoot, 'web', 'src', 'native')
 export interface LocalBuild {
     /** `dist/index.js` of the root package. */
     readonly entry: string
+    /** `dist/jsx-runtime.js`, exported as `@rentnerkev/pdf/jsx-runtime`. */
+    readonly jsxRuntime: string
     /** The native binary for this platform (`rentnerpdf.<target>.node`). */
     readonly native: string
 }
 
 export const localBuild = (): LocalBuild | undefined => {
     const entry = join(distDir, 'index.js')
+    const jsxRuntime = join(distDir, 'jsx-runtime.js')
     const native = existsSync(nativeDir)
         ? readdirSync(nativeDir).find(
               (name) =>
                   name.startsWith('rentnerpdf.') && name.endsWith('.node'),
           )
         : undefined
-    if (!existsSync(entry) || native === undefined) return undefined
-    return { entry, native: join(nativeDir, native) }
+    if (!existsSync(entry) || !existsSync(jsxRuntime) || native === undefined) {
+        return undefined
+    }
+    return { entry, jsxRuntime, native: join(nativeDir, native) }
 }
 
 export const missingBuildMessage =
