@@ -121,7 +121,7 @@ jobs:
     benchmarks:
         name: benchmarks
         runs-on: ubuntu-latest
-        timeout-minutes: 20
+        timeout-minutes: 30
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,12 +133,23 @@ jobs:
               with:
                   bun-version: ${{ env.BUN_VERSION }}
 
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Install package dependencies
+              run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Build RentnerPDF for its adapter
+              # The rentnerpdf adapter loads this repository's build (dist/ and the native binary).
+              run: bun run build
+
             - name: Install harness dependencies
               working-directory: benchmarks
               run: bun install --frozen-lockfile --ignore-scripts
 
             - name: Typecheck and test the harness
-              # The tests render every scenario with every adapter and run the correctness gate.
+              # The tests render every supported scenario with every adapter and run the correctness gate.
               working-directory: benchmarks
               run: bun run check
 
