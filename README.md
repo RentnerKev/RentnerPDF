@@ -7,7 +7,7 @@
     <a href="https://github.com/RentnerKev/RentnerPDF/actions/workflows/codeql.yml"><img src="https://github.com/RentnerKev/RentnerPDF/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
     <a href="https://scorecard.dev/viewer/?uri=github.com/RentnerKev/RentnerPDF"><img src="https://api.scorecard.dev/projects/github.com/RentnerKev/RentnerPDF/badge" alt="OpenSSF Scorecard"></a>
     <img src="https://img.shields.io/badge/status-early_development-orange" alt="Status: early development">
-    <a href="#license"><img src="https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
@@ -52,4 +52,4 @@ See [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
 
 ## License
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
+[MIT](LICENSE) © RentnerKev

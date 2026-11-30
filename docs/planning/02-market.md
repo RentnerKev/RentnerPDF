@@ -70,7 +70,7 @@ Where a native Rust core can credibly win:
 2. **Large documents with bounded memory:** layout state released page by page, so memory is dominated by the output size rather than layout complexity. The chosen PDF writer still buffers the full output (see [03](03-technology.md#d-20--pdf-writer-backend)); streaming output is an upstream contribution target.
 3. **A rigorous paging contract for business documents:** QuestPDF-style partial rendering with wrap diagnostics ("why did this move to the next page?"), keep-with-next, and features the reviewed libraries do not offer natively (hypothesis, verify per competitor): **running subtotals / carried-forward amounts ("Übertrag")** and per-page table footers.
 4. **Generate and sign in one pipeline** (post-1.0): PAdES B-B…B-LTA via incremental update with an external signer callback.
-5. **Trustworthy open source:** MIT OR Apache-2.0, no CLA relicensing clause, no paid-tier feature gating, provenance on every package.
+5. **Trustworthy open source:** MIT, no CLA relicensing clause, no paid-tier feature gating, provenance on every package.
 6. **Ecosystem fit:** consistent with the `@rentnerkev` packages (docs site, `/ai` helpers, release quality), and the language-neutral IR enables a CLI/Python binding later.
 
 ## Positioning

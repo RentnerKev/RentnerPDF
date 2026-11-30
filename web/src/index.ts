@@ -1,6 +1,6 @@
-import { engineVersion as nativeEngineVersion } from './native/binding.generated.js'
+import { nativeBinding } from './native/loader.ts'
 
 /** Returns the version of the native RentnerPDF engine. */
 export function engineVersion(): string {
-    return nativeEngineVersion()
+    return nativeBinding().engineVersion()
 }

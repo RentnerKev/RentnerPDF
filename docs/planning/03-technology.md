@@ -6,7 +6,7 @@ Status: **Research snapshot, 30.11.2026.** D-20 and D-21 **Accepted** (D-20 vali
 
 Every dependency is assessed against the Rentner-Rules dependency checklist:
 
-1. **License:** permissive and compatible with `MIT OR Apache-2.0` (MIT, Apache-2.0, Zlib, BSD, Unicode-3.0). No copyleft in shipped code.
+1. **License:** permissive and compatible with the MIT-licensed project (MIT, Apache-2.0, ISC, Zlib, BSD, Unicode-3.0). No copyleft in shipped code.
 2. **Maintenance:** active releases, responsive maintainers, organizational backing or a clear bus-factor story.
 3. **Targets:** compiles for all 8 native targets and `wasm32-unknown-unknown` without C toolchains.
 4. **Safety:** pure Rust, minimal `unsafe`, fuzzed or hardened against untrusted input.

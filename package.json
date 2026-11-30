@@ -4,15 +4,14 @@
     "private": true,
     "description": "Native-speed PDF engine for TypeScript with a Rust core, React-style components and Tailwind-style classes.",
     "author": "RentnerKev",
-    "license": "MIT OR Apache-2.0",
+    "license": "MIT",
     "type": "module",
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "files": [
         "dist",
         "README.md",
-        "LICENSE-MIT",
-        "LICENSE-APACHE"
+        "LICENSE"
     ],
     "exports": {
         ".": {
@@ -27,9 +26,9 @@
     },
     "scripts": {
         "build": "bun run build:native && bun run build:ts",
-        "build:native": "napi build --cwd core --platform --esm --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --js binding.generated.js --dts binding.generated.d.ts --release",
-        "build:native:debug": "napi build --cwd core --platform --esm --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --js binding.generated.js --dts binding.generated.d.ts",
-        "build:ts": "bun scripts/clean-dist.ts && tsc && bun scripts/copy-native-loader.ts",
+        "build:native": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts --release",
+        "build:native:debug": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts",
+        "build:ts": "bun scripts/clean-dist.ts && tsc && bun scripts/copy-native-types.ts",
         "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.type-tests.json && bun run typecheck:automation",
         "typecheck:automation": "tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p .github/tests/tsconfig.json",
         "test": "bun test",

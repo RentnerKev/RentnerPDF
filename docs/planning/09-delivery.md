@@ -78,9 +78,9 @@ Pre-1.0 (once publication is approved): versions `0.y.z` are published to `lates
 
 ## D-19 – License
 
-The sibling packages use MIT. Rust crates conventionally use `MIT OR Apache-2.0` (Apache-2.0 adds an explicit patent grant that some companies require). All candidate dependencies are MIT/Apache-2.0/Zlib/Unicode-3.0 compatible.
+The sibling packages use MIT. Rust crates often use `MIT OR Apache-2.0` (Apache-2.0 adds an explicit patent grant). All candidate dependencies are MIT/Apache-2.0/ISC/Zlib/BSD/Unicode-3.0 and compatible with an MIT-licensed project.
 
-**Recommendation:** `MIT OR Apache-2.0` for the whole repository (compatible with the MIT ecosystem, adds the patent grant). Bundled default fonts keep their own license (SIL OFL 1.1) with the license file shipped alongside. `cargo-deny` enforces the allowed license list.
+**Decision (maintainer, 30.11.2026):** **MIT** for the whole repository, consistent with the other `@rentnerkev` packages (npm package and Rust crates). Bundled default fonts keep their own license (SIL OFL 1.1) with the license file shipped alongside. `cargo-deny` enforces the allowed dependency license list.
 
 ## CI/CD workflows
 

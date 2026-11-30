@@ -95,7 +95,7 @@ jobs:
               run: bun run build
 
             - name: Check generated binding drift
-              # The napi-rs loader and typings are committed; a build must not change them.
+              # The generated napi-rs typings are committed; a build must not change them.
               run: |
                   git diff --exit-code -- web/src/native
                   test -z "$(git ls-files --others --exclude-standard -- web/src/native)"

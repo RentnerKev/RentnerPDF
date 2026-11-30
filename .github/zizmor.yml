@@ -1,0 +1,22 @@
+# zizmor configuration. Every exception states why the flagged pattern is safe here.
+rules:
+    dependabot-cooldown:
+        config:
+            # Rentner-Rules policy: one-day cooldown for version updates.
+            # Security updates are not delayed by this setting.
+            days: 1
+    dangerous-triggers:
+        ignore:
+            # Checks out the trusted default-branch commit and validates the
+            # PR title as data from an environment variable; no PR code runs.
+            - pr-title.yml
+            # Privileged Dependabot follow-ups run trusted main automation and
+            # verify the source run, workflow identity, exact head commit, bot
+            # identity, verified bot commits and artifact digest before writing.
+            - dependabot-auto-merge.yml
+            - dependabot-rebase.yml
+    bot-conditions:
+        ignore:
+            # Cheap pre-filter only. Approval and auto-merge happen in the
+            # privileged follow-up, which re-verifies bot identity and provenance.
+            - dependabot-metadata.yml

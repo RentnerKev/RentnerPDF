@@ -9,7 +9,7 @@ Repository auto-merge is enabled. Actions default to read-only permissions; only
 CI has two required jobs:
 
 - `rust` checks formatting, Clippy (warnings denied via `CARGO_BUILD_WARNINGS`), tests including doctests, rustdoc (warnings denied) and the `wasm32-unknown-unknown` build of the WebAssembly binding with the toolchain pinned in `core/rust-toolchain.toml`.
-- `quality` checks TypeScript types (package, type tests and automation), Oxlint, Bun and rustfmt formatting, builds the native Linux binding and the package, verifies that the committed napi-rs loader in `web/src/native/` matches a fresh build, and runs the package tests, the automation tests in `.github/tests` and the packaging dry run.
+- `quality` checks TypeScript types (package, type tests and automation), Oxlint, Bun and rustfmt formatting, builds the native Linux binding and the package, verifies that the committed napi-rs typings in `web/src/native/` match a fresh build, and runs the package tests, the automation tests in `.github/tests` and the packaging dry run.
 
 CodeQL analyzes JavaScript/TypeScript, Rust and Actions. Gitleaks scans with redaction. Workflow Lint runs actionlint, zizmor (without SARIF upload), the full-SHA pin policy and shellcheck. Dependency audits run `bun audit` on the resolved Bun lockfile and `cargo-deny` (advisories, licenses, bans, sources) on `core/Cargo.lock` on main pushes and daily.
 

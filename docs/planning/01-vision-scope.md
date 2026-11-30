@@ -55,7 +55,7 @@ The [market analysis](02-market.md) shows that flexbox/grid, real pagination, PD
 3. **A paging contract built for business documents:** QuestPDF-style partial rendering, wrap diagnostics ("why did this block move?"), keep-with-next, per-page table footers and **running subtotals / carried-forward amounts ("Übertrag")**.
 4. **One engine, every runtime, deterministic output:** byte-identical PDFs from native and WASM builds (cacheable by input hash, diffable in tests).
 5. **React + Tailwind DX:** PDF components that look and feel like React with Tailwind – `className`, `clsx`/`tailwind-merge`, IntelliSense, shared design tokens, hooks and context – plus a zero-dependency own JSX runtime; errors point at the offending node or JSX line.
-6. **Trustworthy open source and supply chain:** MIT OR Apache-2.0 without CLA relicensing, no paid feature tiers, zero runtime dependencies, no install scripts, provenance for every package.
+6. **Trustworthy open source and supply chain:** MIT (like the sibling packages) without CLA relicensing, no paid feature tiers, zero runtime dependencies, no install scripts, provenance for every package.
 7. **Language-neutral core:** the JSON IR makes a CLI and other language bindings (for example Python) cheap later.
 
 Required baseline features (no differentiation, but must match the 2026 competitors by 1.0): flexbox/grid, multi-page tables with repeated headers, header/footer, SVG, font subsetting, hyphenation, bidi, PDF/A-2/3, PDF/UA-1, ZUGFeRD-ready attachments.
