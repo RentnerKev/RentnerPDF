@@ -18,3 +18,6 @@ core/target/
 # Native binaries built locally; released binaries ship in platform packages.
 *.node
 *.wasm
+
+# Staged npm packages from pack:packages
+packages/

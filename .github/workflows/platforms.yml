@@ -1,0 +1,330 @@
+name: Platforms
+
+# Distribution proof: builds every native target and the WebAssembly package,
+# assembles the npm packages, and installs them from a local registry on real
+# runners of each platform. Nothing is published.
+
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/**
+            - scripts/**
+            - package.json
+            - bun.lock
+            - tsconfig.json
+            - .github/workflows/platforms.yml
+            - .github/scripts/ci/**
+            - .github/scripts/lib/**
+            - .github/scripts/release/**
+    push:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/**
+            - scripts/**
+            - package.json
+            - bun.lock
+            - tsconfig.json
+            - .github/workflows/platforms.yml
+            - .github/scripts/ci/**
+            - .github/scripts/lib/**
+            - .github/scripts/release/**
+    workflow_dispatch:
+
+concurrency:
+    group: platforms-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    BUN_VERSION: 1.4.5
+    NODE_VERSION: '24'
+    CARGO_TERM_COLOR: always
+    MACOSX_DEPLOYMENT_TARGET: '11.0'
+
+jobs:
+    native:
+        name: build ${{ matrix.target }}
+        runs-on: ${{ matrix.host }}
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - target: x86_64-pc-windows-msvc
+                      host: windows-latest
+                    - target: aarch64-pc-windows-msvc
+                      host: windows-latest
+                    - target: x86_64-apple-darwin
+                      host: macos-latest
+                    - target: aarch64-apple-darwin
+                      host: macos-latest
+                    # glibc 2.17 floor via the napi-rs cross toolchain.
+                    - target: x86_64-unknown-linux-gnu
+                      host: ubuntu-latest
+                      flags: --use-napi-cross
+                    - target: aarch64-unknown-linux-gnu
+                      host: ubuntu-latest
+                      flags: --use-napi-cross
+                    - target: x86_64-unknown-linux-musl
+                      host: ubuntu-latest
+                      flags: --cross-compile
+                      zig: true
+                    - target: aarch64-unknown-linux-musl
+                      host: ubuntu-latest
+                      flags: --cross-compile
+                      zig: true
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install pinned Rust toolchain and target
+              working-directory: core
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: |
+                  rustup toolchain install
+                  rustup target add "$TARGET"
+
+            - name: Set up Zig
+              if: matrix.zig
+              uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.15.2
+
+            - name: Install cargo-zigbuild
+              if: matrix.zig
+              working-directory: core
+              run: cargo install --locked --version 0.24.1 cargo-zigbuild
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Build native binding
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+                  FLAGS: ${{ matrix.flags }}
+              run: bun run build:native --target "$TARGET" ${FLAGS:+"$FLAGS"}
+
+            - name: Check generated binding typings
+              shell: bash
+              run: git diff --exit-code -- web/src/native
+
+            - name: Upload native binding
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: native-${{ matrix.target }}
+                  path: web/src/native/rentnerpdf.*.node
+                  if-no-files-found: error
+                  retention-days: 7
+
+    wasm:
+        name: build wasm32-unknown-unknown
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            WASM_BINDGEN_VERSION: 0.2.130
+            WASM_BINDGEN_SHA256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Build WebAssembly module
+              working-directory: core
+              run: cargo build --locked --release -p rentnerpdf-wasm --target wasm32-unknown-unknown
+
+            - name: Install verified wasm-bindgen
+              shell: bash
+              run: |
+                  archive="wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl"
+                  curl --fail --silent --show-error --location \
+                    --output "$RUNNER_TEMP/$archive.tar.gz" \
+                    "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/$archive.tar.gz"
+                  echo "$WASM_BINDGEN_SHA256  $RUNNER_TEMP/$archive.tar.gz" | sha256sum --check --strict
+                  tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
+                  install -m 0755 "$RUNNER_TEMP/$archive/wasm-bindgen" "$RUNNER_TEMP/wasm-bindgen"
+
+            - name: Generate JavaScript bindings
+              run: '"$RUNNER_TEMP/wasm-bindgen" --target web --out-dir wasm-out core/target/wasm32-unknown-unknown/release/rentnerpdf_wasm.wasm'
+
+            - name: Upload WebAssembly package files
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: wasm
+                  path: wasm-out
+                  if-no-files-found: error
+                  retention-days: 7
+
+    packages:
+        name: assemble packages
+        needs: [native, wasm]
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Build TypeScript package
+              run: bun run build:ts
+
+            - name: Download native bindings
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: native-*
+                  path: artifacts/native
+                  merge-multiple: true
+
+            - name: Download WebAssembly package files
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: wasm
+                  path: artifacts/wasm
+
+            - name: Assemble and pack all packages
+              run: bun .github/scripts/release/assemble-packages.ts --native artifacts/native --wasm artifacts/wasm --out packages --require-all
+
+            - name: Dry-run npm publication
+              shell: bash
+              run: |
+                  for tarball in packages/tarballs/*.tgz; do
+                    npm publish --dry-run --ignore-scripts "$tarball"
+                  done
+
+            - name: Upload packages
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: packages
+                  path: |
+                      packages/index.json
+                      packages/tarballs
+                  if-no-files-found: error
+                  retention-days: 7
+
+    consumer:
+        name: consumer ${{ matrix.target }}
+        needs: packages
+        runs-on: ${{ matrix.host }}
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - target: linux-x64-gnu
+                      host: ubuntu-latest
+                      managers: npm pnpm yarn bun
+                      runtimes: node bun
+                      wasm: true
+                    - target: linux-arm64-gnu
+                      host: ubuntu-24.04-arm
+                      managers: npm pnpm yarn bun
+                      runtimes: node bun
+                    - target: linux-x64-musl
+                      host: ubuntu-latest
+                      managers: npm pnpm
+                      runtimes: node
+                      docker: node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+                    - target: linux-arm64-musl
+                      host: ubuntu-24.04-arm
+                      managers: npm pnpm
+                      runtimes: node
+                      docker: node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+                    - target: win32-x64-msvc
+                      host: windows-latest
+                      managers: npm pnpm yarn bun
+                      runtimes: node bun
+                    - target: win32-arm64-msvc
+                      host: windows-11-arm
+                      managers: npm pnpm yarn bun
+                      runtimes: node bun
+                    - target: darwin-arm64
+                      host: macos-latest
+                      managers: npm pnpm yarn bun
+                      runtimes: node bun
+                    # Intel macOS: x64 Node.js under Rosetta 2 on an Apple silicon runner.
+                    - target: darwin-x64
+                      host: macos-latest
+                      managers: npm pnpm
+                      runtimes: node
+                      node-architecture: x64
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  architecture: ${{ matrix.node-architecture }}
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Download packages
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: packages
+                  path: packages
+
+            - name: Install and run native package
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+                  MANAGERS: ${{ matrix.managers }}
+                  RUNTIMES: ${{ matrix.runtimes }}
+                  DOCKER_IMAGE: ${{ matrix.docker }}
+              run: |
+                  args=(--index packages/index.json --expect-target "$TARGET")
+                  for manager in $MANAGERS; do args+=(--manager "$manager"); done
+                  for runtime in $RUNTIMES; do args+=(--runtime "$runtime"); done
+                  if [ -n "$DOCKER_IMAGE" ]; then args+=(--docker-image "$DOCKER_IMAGE"); fi
+                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}"
+
+            - name: Install and run WebAssembly package
+              if: matrix.wasm
+              shell: bash
+              env:
+                  MANAGERS: ${{ matrix.managers }}
+                  RUNTIMES: ${{ matrix.runtimes }}
+              run: |
+                  args=(--index packages/index.json --wasm)
+                  for manager in $MANAGERS; do args+=(--manager "$manager"); done
+                  for runtime in $RUNTIMES; do args+=(--runtime "$runtime"); done
+                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}"
