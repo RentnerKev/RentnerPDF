@@ -1,0 +1,117 @@
+// Runs one library on one scenario in a fresh process and prints the result as
+// the last stdout line (`RESULT <json>`). Started by run.ts, never imported.
+import { writeFile } from 'node:fs/promises'
+import { do_not_optimize, measure } from 'mitata'
+import { libraries } from '../adapters/index.ts'
+import type { Renderer } from '../adapters/Types/adapter.ts'
+import { loadAssets } from '../lib/assets.ts'
+import { parseChildArgs } from '../lib/child-args.ts'
+import { summarize } from '../lib/stats.ts'
+import { scenarios } from '../scenarios/index.ts'
+import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type { MemoryPeaks, WarmResult } from './Types/result.ts'
+
+const forceGc = (): (() => void) | undefined => {
+    if (typeof Bun !== 'undefined') return () => Bun.gc(true)
+    return globalThis.gc
+}
+
+const maxRssBytes = (): number =>
+    typeof process.resourceUsage === 'function'
+        ? process.resourceUsage().maxRSS * 1024
+        : Number.NaN
+
+const trackMemory = () => {
+    let heapUsedBytes = 0
+    let externalBytes = 0
+    let arrayBuffersBytes = 0
+    return {
+        sample: () => {
+            const usage = process.memoryUsage()
+            heapUsedBytes = Math.max(heapUsedBytes, usage.heapUsed)
+            externalBytes = Math.max(externalBytes, usage.external)
+            arrayBuffersBytes = Math.max(arrayBuffersBytes, usage.arrayBuffers)
+        },
+        peaks: (): MemoryPeaks => ({
+            maxRssBytes: maxRssBytes(),
+            heapUsedBytes,
+            externalBytes,
+            arrayBuffersBytes,
+        }),
+    }
+}
+
+const warmRun = async (
+    renderer: Renderer,
+    scenario: Scenario,
+    setupMs: number,
+    quick: boolean,
+    out: string | undefined,
+): Promise<WarmResult> => {
+    const memory = trackMemory()
+    const firstStart = performance.now()
+    const first = await renderer.render(scenario)
+    const firstRenderMs = performance.now() - firstStart
+    memory.sample()
+    if (out) await writeFile(out, first)
+
+    const gc = forceGc()
+    const stats = await measure(
+        async () => {
+            do_not_optimize(await renderer.render(scenario))
+        },
+        { gc: gc ?? false, min_cpu_time: quick ? 250e6 : 2e9 },
+    )
+    memory.sample()
+
+    const documents = quick ? 20 : 200
+    const batchStart = performance.now()
+    for (let index = 0; index < documents; index += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- sequential throughput is the measured quantity
+        do_not_optimize(await renderer.render(scenario))
+        memory.sample()
+    }
+    const batchSeconds = (performance.now() - batchStart) / 1000
+
+    return {
+        setupMs,
+        firstRenderMs,
+        warm: summarize(stats.samples.map((ns) => ns / 1e6)),
+        throughput: { documents, docsPerSecond: documents / batchSeconds },
+        memory: memory.peaks(),
+        outputBytes: first.byteLength,
+        gcBetweenSamples: gc !== undefined,
+    }
+}
+
+const main = async (): Promise<void> => {
+    const args = parseChildArgs(process.argv.slice(2))
+    const scenario = scenarios[args.scenario]
+    const setupStart = performance.now()
+    const adapter = await libraries[args.library].load()
+    const renderer = await adapter.setup(await loadAssets())
+    const setupMs = performance.now() - setupStart
+
+    if (args.mode === 'once') {
+        do_not_optimize(await renderer.render(scenario))
+        process.stdout.write('RESULT {}\n')
+        return
+    }
+    const result = await warmRun(
+        renderer,
+        scenario,
+        setupMs,
+        args.quick,
+        args.out,
+    )
+    process.stdout.write(`RESULT ${JSON.stringify(result)}\n`)
+}
+
+try {
+    await main()
+} catch (error) {
+    process.stderr.write(
+        `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    )
+    process.exitCode = 1
+}

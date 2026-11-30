@@ -1,0 +1,29 @@
+{
+    "name": "@rentnerkev/pdf-benchmarks",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Benchmark harness that compares RentnerPDF with other PDF libraries",
+    "license": "MIT",
+    "type": "module",
+    "scripts": {
+        "bench": "bun src/run.ts",
+        "report": "bun src/report.ts",
+        "typecheck": "tsc --noEmit -p tsconfig.json",
+        "test": "bun test",
+        "check": "bun run typecheck && bun run test"
+    },
+    "dependencies": {
+        "@react-pdf/renderer": "4.9.2",
+        "mitata": "1.0.34",
+        "pdfmake": "0.3.15",
+        "react": "19.3.1",
+        "unpdf": "2.2.3"
+    },
+    "devDependencies": {
+        "@types/bun": "1.4.5",
+        "@types/node": "26.6.11",
+        "@types/pdfmake": "0.3.5",
+        "@types/react": "19.3.3",
+        "typescript": "7.0.2"
+    }
+}
