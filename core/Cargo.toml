@@ -33,6 +33,11 @@ icu_segmenter = { version = "2.3", default-features = false, features = ["compil
 icu_properties = { version = "2.3", default-features = false, features = ["compiled_data", "unicode_bidi"] }
 # Bidi levels (UAX #9) with ICU's data instead of its own tables.
 unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
+# Flexbox, grid and block sizing on our own box tree through the low-level
+# API (D-03); fragmentation stays ours. `calc` resolves `calc(100% - 20mm)`.
+taffy = { version = "0.16.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc"] }
+# Property tests for pagination (dev-dependency); without fork/timeout/bit-set.
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # PDF writer (D-20): krilla main pinned until 0.9 is released.
 krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false }
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.

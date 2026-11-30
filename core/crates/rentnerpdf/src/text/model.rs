@@ -167,6 +167,35 @@ pub(crate) struct ShapedParagraph {
     pub(crate) paragraphs: Vec<BidiParagraph>,
 }
 
+impl ShapedParagraph {
+    /// The glyphs of one cluster, in paint order.
+    pub(crate) fn cluster_glyphs(&self, cluster: &Cluster) -> &[Glyph] {
+        self.glyphs.get(cluster.glyphs.clone()).unwrap_or(&[])
+    }
+}
+
+/// A shaped paragraph that layout breaks into lines at any width: shaping
+/// does not depend on the line width, so measuring min-content, max-content
+/// and heights for many widths shapes the text once.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct ShapedText {
+    pub(crate) paragraph: ShapedParagraph,
+    /// Ascent and descent of the paragraph's primary font per em: the strut
+    /// every line box encloses.
+    pub(crate) strut_ascent: f32,
+    pub(crate) strut_descent: f32,
+}
+
+/// The lines of a [`ShapedText`] at one line width.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct LineLayout {
+    pub(crate) lines: Vec<Line>,
+    /// Width of the widest line without hanging white space.
+    pub(crate) width: f32,
+    /// Sum of the line heights.
+    pub(crate) height: f32,
+}
+
 /// A run's part of a line, positioned in visual order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LineFragment {
@@ -290,8 +319,13 @@ pub struct Paragraph {
 }
 
 impl Paragraph {
-    pub(crate) fn empty() -> Self {
-        Self::default()
+    pub(crate) fn new(shaped: ShapedParagraph, layout: LineLayout) -> Self {
+        Self {
+            shaped,
+            lines: layout.lines,
+            width: layout.width,
+            height: layout.height,
+        }
     }
 
     /// The text after white space processing; ranges index into it.
@@ -320,10 +354,7 @@ impl Paragraph {
     /// The glyphs of one cluster, in paint order.
     #[must_use]
     pub fn cluster_glyphs(&self, cluster: &Cluster) -> &[Glyph] {
-        self.shaped
-            .glyphs
-            .get(cluster.glyphs.clone())
-            .unwrap_or(&[])
+        self.shaped.cluster_glyphs(cluster)
     }
 
     #[must_use]

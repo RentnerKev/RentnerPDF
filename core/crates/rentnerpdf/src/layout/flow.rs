@@ -1,0 +1,225 @@
+//! What pagination needs from a sized box: how it fragments, its edges and
+//! the break rules that apply before and after it.
+//!
+//! Fragmentation per formatting context (D-03, v1):
+//!
+//! | Box                                   | Mode       | Breaks                                  |
+//! | ------------------------------------- | ---------- | --------------------------------------- |
+//! | Block container, flex column, page    | `Children` | Between children; children fragment     |
+//! | Text node                             | `Lines`    | Between lines; widows/orphans           |
+//! | Flex row, grid                        | `Bands`    | Between flex lines / grid rows (atomic) |
+//! | Explicit `height`/`max-height`, empty | `Atomic`   | Never; moves or is forced whole         |
+//!
+//! Positions come from the continuous layout: the space between two
+//! siblings is the difference of their Taffy positions, so collapsed
+//! margins, gaps and `justify-content` survive fragmentation unchanged.
+
+use super::tree::{BoxId, BoxKind, BoxTree, Break};
+use crate::style::LengthOrAuto;
+
+/// Positions closer than this (in points) are equal.
+pub(super) const EPSILON: f32 = 0.01;
+
+/// A flex line or grid row: its items are painted whole and never split.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Band {
+    /// Top and bottom relative to the container's border box.
+    pub(super) top: f32,
+    pub(super) bottom: f32,
+    pub(super) items: Box<[BoxId]>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) enum Mode {
+    #[default]
+    Atomic,
+    Lines,
+    /// In-flow children sorted by their position.
+    Children(Box<[BoxId]>),
+    Bands(Box<[Band]>),
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Flow {
+    pub(super) mode: Mode,
+    /// Top border and padding: part of the first fragment only.
+    pub(super) head: f32,
+    /// Space after the content (bottom padding and border, and any height
+    /// beyond the content): part of the last fragment only.
+    pub(super) tail: f32,
+    pub(super) height: f32,
+    /// Break rules at the box's edges, including those its first and last
+    /// child propagate (CSS Fragmentation 3, §3.1).
+    pub(super) break_before: Break,
+    pub(super) break_after: Break,
+    /// `position: relative` offset, applied when painting.
+    pub(super) offset: (f32, f32),
+}
+
+impl BoxTree {
+    /// Classifies every box after sizing. Children come after their parents
+    /// in the arena, so a reverse pass sees each child before its parent.
+    pub(super) fn compute_flows(&mut self) {
+        for index in (0..self.nodes.len()).rev() {
+            let flow = self.classify(index);
+            self.nodes[index].flow = flow;
+        }
+    }
+
+    fn classify(&self, index: usize) -> Flow {
+        let node = &self.nodes[index];
+        let layout = &node.layout;
+        let head = layout.border.top + layout.padding.top;
+        let height = layout.size.height;
+        let mut flow = Flow {
+            head,
+            height,
+            break_before: node.breaks.before,
+            break_after: node.breaks.after,
+            offset: self.relative_offset(index),
+            ..Flow::default()
+        };
+        if node.is_hidden() {
+            return flow;
+        }
+        let definite_height =
+            !node.style.size.height.is_auto() || !node.style.max_size.height.is_auto();
+        let is_root = node.parent.is_none();
+        let content_end = match &node.kind {
+            BoxKind::Text(leaf) => {
+                if leaf.lines.lines.is_empty() || definite_height {
+                    return flow;
+                }
+                flow.mode = Mode::Lines;
+                head + leaf.lines.height
+            }
+            BoxKind::Container => {
+                let mut children: Vec<BoxId> = node
+                    .children
+                    .iter()
+                    .copied()
+                    .filter(|child| {
+                        let child = self.node(*child);
+                        !child.is_hidden() && !child.is_out_of_flow()
+                    })
+                    .collect();
+                if children.is_empty() || (definite_height && !is_root) {
+                    return flow;
+                }
+                let vertical_flow = match node.style.display {
+                    taffy::Display::Flex => matches!(
+                        node.style.flex_direction,
+                        taffy::FlexDirection::Column | taffy::FlexDirection::ColumnReverse
+                    ),
+                    taffy::Display::Grid => false,
+                    _ => true,
+                };
+                if vertical_flow {
+                    // Reversed and reordered flex columns place items by position.
+                    children.sort_by(|a, b| {
+                        self.node(*a)
+                            .layout
+                            .location
+                            .y
+                            .total_cmp(&self.node(*b).layout.location.y)
+                    });
+                    let (Some(first), Some(last)) = (children.first(), children.last()) else {
+                        return flow;
+                    };
+                    let (first, last) = (self.node(*first), self.node(*last));
+                    flow.break_before = flow.break_before.max(first.flow.break_before);
+                    flow.break_after = flow.break_after.max(last.flow.break_after);
+                    let end = last.layout.location.y + last.layout.size.height;
+                    flow.mode = Mode::Children(children.into_boxed_slice());
+                    end
+                } else {
+                    let bands = self.bands(&children);
+                    let end = bands.last().map_or(head, |band| band.bottom);
+                    flow.mode = Mode::Bands(bands.into_boxed_slice());
+                    end
+                }
+            }
+        };
+        flow.tail = (height - content_end).max(0.0);
+        flow
+    }
+
+    /// Groups items into bands of overlapping vertical extent: the lines of
+    /// a wrapping flex row, the rows of a grid (rows joined by spanning items).
+    fn bands(&self, items: &[BoxId]) -> Vec<Band> {
+        /// A band being collected; items keep their layout order index.
+        struct Pending {
+            top: f32,
+            bottom: f32,
+            items: Vec<(usize, BoxId)>,
+        }
+        let extent = |id: BoxId| {
+            let layout = &self.node(id).layout;
+            (layout.location.y, layout.location.y + layout.size.height)
+        };
+        let mut sorted: Vec<(usize, BoxId)> = items.iter().copied().enumerate().collect();
+        sorted.sort_by(|(_, a), (_, b)| extent(*a).0.total_cmp(&extent(*b).0));
+        let mut bands: Vec<Pending> = Vec::new();
+        for (order, id) in sorted {
+            let (top, bottom) = extent(id);
+            match bands.last_mut() {
+                Some(band) if top < band.bottom - EPSILON => {
+                    band.bottom = band.bottom.max(bottom);
+                    band.items.push((order, id));
+                }
+                _ => bands.push(Pending {
+                    top,
+                    bottom,
+                    items: vec![(order, id)],
+                }),
+            }
+        }
+        bands
+            .into_iter()
+            .map(|mut band| {
+                // Items paint in layout order within a band.
+                band.items.sort_by_key(|(order, _)| *order);
+                Band {
+                    top: band.top,
+                    bottom: band.bottom,
+                    items: band.items.into_iter().map(|(_, id)| id).collect(),
+                }
+            })
+            .collect()
+    }
+
+    /// `top`/`left` (or `bottom`/`right`) of a relatively positioned box,
+    /// against its parent's content box.
+    fn relative_offset(&self, index: usize) -> (f32, f32) {
+        let node = &self.nodes[index];
+        let (Some(inset), Some(parent)) = (&node.relative, node.parent) else {
+            return (0.0, 0.0);
+        };
+        let parent = &self.node(parent).layout;
+        let basis_width = parent.size.width
+            - parent.padding.left
+            - parent.padding.right
+            - parent.border.left
+            - parent.border.right;
+        let basis_height = parent.size.height
+            - parent.padding.top
+            - parent.padding.bottom
+            - parent.border.top
+            - parent.border.bottom;
+        let resolve = |side: LengthOrAuto, basis: f32| match side {
+            LengthOrAuto::Auto => None,
+            LengthOrAuto::Length(length) => {
+                let value = length.resolve(basis, node.font_size);
+                value.is_finite().then_some(value)
+            }
+        };
+        let [top, right, bottom, left] = *inset;
+        let dx = resolve(left, basis_width)
+            .or_else(|| resolve(right, basis_width).map(|right| -right))
+            .unwrap_or(0.0);
+        let dy = resolve(top, basis_height)
+            .or_else(|| resolve(bottom, basis_height).map(|bottom| -bottom))
+            .unwrap_or(0.0);
+        (dx, dy)
+    }
+}

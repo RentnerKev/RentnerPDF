@@ -8,31 +8,30 @@
 use std::ops::Range;
 
 use super::breaking::{Measure, break_lines};
-use super::fonts::Face;
-use super::model::{Line, LineFragment, Paragraph, ShapedParagraph};
+use super::model::{Line, LineFragment, LineLayout, ShapedParagraph, ShapedText};
 use super::style::{ParagraphStyle, TextAlign};
 
-pub(crate) fn lay_out(
-    shaped: ShapedParagraph,
-    primary: &Face,
-    style: &ParagraphStyle,
-) -> Paragraph {
+/// Breaks `text` into lines of at most `max_width` and aligns them. Only
+/// `font_size`, `line_height` and `text_align` of `style` matter here; the
+/// rest went into shaping.
+pub(crate) fn lay_out(text: &ShapedText, style: &ParagraphStyle, max_width: f32) -> LineLayout {
+    let shaped = &text.paragraph;
     let measure = Measure::new(&shaped.clusters);
     let line_height = style.line_height.resolve(style.font_size);
     let strut = half_leading_box(
-        primary.ascent * style.font_size,
-        primary.descent * style.font_size,
+        text.strut_ascent * style.font_size,
+        text.strut_descent * style.font_size,
         line_height,
     );
-    let mut lines: Vec<Line> = break_lines(&shaped, style.max_width)
+    let mut lines: Vec<Line> = break_lines(shaped, max_width)
         .into_iter()
-        .map(|clusters| assemble(&shaped, &measure, clusters, strut, line_height))
+        .map(|clusters| assemble(shaped, &measure, clusters, strut, line_height))
         .collect();
 
     let widest = lines.iter().map(|line| line.width).fold(0.0, f32::max);
     // Without a line width, lines align within the widest line.
-    let box_width = if style.max_width.is_finite() {
-        style.max_width
+    let box_width = if max_width.is_finite() {
+        max_width
     } else {
         widest
     };
@@ -42,8 +41,7 @@ pub(crate) fn lay_out(
         line.top = top;
         top += line.height;
     }
-    Paragraph {
-        shaped,
+    LineLayout {
         lines,
         width: widest,
         height: top,
@@ -167,4 +165,16 @@ fn align(align: TextAlign, rtl: bool, box_width: f32, width: f32) -> f32 {
         (TextAlign::Right, _) | (TextAlign::Start, true) | (TextAlign::End, false) => free,
         (TextAlign::Center, _) => free / 2.0,
     }
+}
+
+/// Width of the widest line when breaking at `max_width`, without
+/// assembling the lines: `0.0` gives the min-content width (the widest
+/// unbreakable segment), infinity the max-content width.
+pub(crate) fn widest_line(text: &ShapedText, max_width: f32) -> f32 {
+    let shaped = &text.paragraph;
+    let measure = Measure::new(&shaped.clusters);
+    break_lines(shaped, max_width)
+        .into_iter()
+        .map(|clusters| measure.width(clusters.start, clusters.end))
+        .fold(0.0, f32::max)
 }

@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use super::model::{Cluster, Line, Paragraph};
+use super::model::{Cluster, Line, ShapedText};
 use crate::display::{Fill, GlyphRun};
 
 /// A positioned glyph; lengths are per em, so they scale with the font size.
@@ -16,10 +16,10 @@ pub(crate) struct ShapedGlyph {
     pub(crate) y_offset: f32,
 }
 
-impl Paragraph {
-    /// One glyph run per visible fragment of `line`, in visual order, with the
-    /// paragraph's left edge at `x`, the line's baseline at `baseline` and the
-    /// text color `fill`.
+impl ShapedText {
+    /// One glyph run per visible fragment of `line` (a line of this text), in
+    /// visual order, with the paragraph's left edge at `x`, the line's
+    /// baseline at `baseline` and the text color `fill`.
     /// Every run carries the text of its clusters, so right-to-left runs keep
     /// a logical text mapping while their glyphs are in paint order.
     pub(crate) fn glyph_runs(
@@ -29,7 +29,7 @@ impl Paragraph {
         baseline: f32,
         fill: Fill,
     ) -> Vec<GlyphRun> {
-        let shaped = &self.shaped;
+        let shaped = &self.paragraph;
         let mut runs = Vec::with_capacity(line.fragments.len());
         for fragment in &line.fragments {
             let (Some(run), Some(first), Some(last)) = (
@@ -49,7 +49,8 @@ impl Paragraph {
             let mut push_cluster = |cluster: &Cluster| {
                 let range = cluster.text.start - text.start..cluster.text.end - text.start;
                 glyphs.extend(
-                    self.cluster_glyphs(cluster)
+                    shaped
+                        .cluster_glyphs(cluster)
                         .iter()
                         .map(|glyph| ShapedGlyph {
                             id: glyph.id,

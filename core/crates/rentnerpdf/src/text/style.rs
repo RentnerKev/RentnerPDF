@@ -1,7 +1,6 @@
 //! Paragraph styles: the resolved CSS properties the text pipeline reads.
 //!
-//! The interim layout uses the defaults; the `className` and layout steps of
-//! Phase 1 pass resolved styles.
+//! Layout fills them from the resolved `className` and typed styles.
 
 use crate::error::{Error, ErrorCode};
 
@@ -90,6 +89,9 @@ pub struct ParagraphStyle {
     /// Language as a BCP 47 tag, for example `de-DE`; selects
     /// language-specific glyph forms while shaping.
     pub language: Option<String>,
+    /// Extra space after every cluster in points, as CSS `letter-spacing`.
+    /// Non-zero spacing turns off optional ligatures, as CSS requires.
+    pub letter_spacing: f32,
 }
 
 impl Default for ParagraphStyle {
@@ -105,6 +107,7 @@ impl Default for ParagraphStyle {
             direction: TextDirection::Auto,
             max_width: f32::INFINITY,
             language: None,
+            letter_spacing: 0.0,
         }
     }
 }
@@ -133,6 +136,12 @@ impl ParagraphStyle {
         }
         if self.max_width.is_nan() || self.max_width < 0.0 {
             return invalid(format!("line width {} pt is invalid", self.max_width));
+        }
+        if !self.letter_spacing.is_finite() {
+            return invalid(format!(
+                "letter spacing {} pt is invalid",
+                self.letter_spacing
+            ));
         }
         Ok(())
     }

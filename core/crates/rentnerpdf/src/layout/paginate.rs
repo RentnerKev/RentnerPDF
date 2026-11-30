@@ -1,0 +1,662 @@
+//! Pagination with the region protocol from Spike A (D-03).
+//!
+//! Every box answers "place as much of yourself as fits on this page" with
+//! [`Step::Done`], [`Step::Split`] and a continuation, or [`Step::Wrap`]
+//! (nothing fits, move to the next page). Each page template is filled page
+//! by page from the previous page's continuation.
+//!
+//! Rules:
+//!
+//! - Guaranteed progress: on a page without content every box places
+//!   something, forcing oversized content with a `ForcedOversize`
+//!   diagnostic, so pagination always terminates.
+//! - Fragments of a split box are sliced (`box-decoration-break: slice`):
+//!   the top border and padding belong to the first fragment, the bottom
+//!   ones to the last; other fragments reach the bottom of the page.
+//! - Spacing between siblings (collapsed margins, gaps) that adjoins an
+//!   unforced break is truncated; after a forced break it is kept (CSS
+//!   Fragmentation 3, §5.2).
+//! - `break-before-page`/`break-after-page` force breaks except at the top
+//!   of a page and after the last box; when a box cannot start on a page,
+//!   the break moves back over `break-after-avoid` (`keep-with-next`) and
+//!   `break-before-avoid` boundaries, so a heading follows its paragraph
+//!   (unless the heading is the first content of its page);
+//!   `break-inside-avoid` keeps a box on one page if it fits on one (forced
+//!   breaks inside it still apply); paragraphs keep at least `orphans` lines
+//!   before and `widows` lines after a break.
+
+use std::ops::Range;
+
+use super::flow::{Band, EPSILON, Mode};
+use super::tree::{BoxId, BoxTree, Break, PageTemplate};
+use crate::error::{Error, ErrorCode};
+use crate::limits::Limits;
+
+/// Why content moved to another page or overflowed it ("wrap diagnostics").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WrapReason {
+    /// The box moved because the next one could not start on the page.
+    KeepWithNext,
+    /// A `break-inside-avoid` box moved to keep it on one page.
+    KeepTogether,
+    /// A `break-inside-avoid` box is taller than the space an empty page
+    /// leaves for it and was split.
+    KeepTogetherTooTall,
+    /// Lines moved (or a split broke the rules) because of widows and orphans.
+    WidowsOrphans,
+    /// The box did not fit in the rest of the page and moved.
+    DoesNotFit,
+    /// Content taller than an empty page was placed anyway and overflows it.
+    ForcedOversize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Diagnostic {
+    /// Index of the page in the output.
+    pub(crate) page: usize,
+    pub(crate) node: BoxId,
+    pub(crate) reason: WrapReason,
+}
+
+/// A positioned piece of a box on one page; coordinates are points from
+/// the page's top left corner, `x` and `y` the box's border-box origin.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Fragment {
+    pub(crate) node: BoxId,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) height: f32,
+    pub(crate) kind: FragmentKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum FragmentKind {
+    /// Background and borders of (part of) a box; `first` and `last` say
+    /// whether the fragment carries the box's top and bottom edges.
+    Box { first: bool, last: bool },
+    /// Lines of a paragraph; `y` is the top of the first of them.
+    Lines { lines: Range<usize>, forced: bool },
+    /// A box painted whole with its subtree.
+    Atomic { forced: bool },
+    /// An absolutely positioned box, painted whole with its subtree on the
+    /// page where its containing block starts.
+    Positioned,
+}
+
+pub(crate) struct Page {
+    pub(crate) template: usize,
+    pub(crate) fragments: Vec<Fragment>,
+}
+
+pub(crate) struct Pagination {
+    pub(crate) pages: Vec<Page>,
+    pub(crate) diagnostics: Vec<Diagnostic>,
+}
+
+/// Where a box continues on the next page.
+#[derive(Debug, Clone, PartialEq)]
+enum Cont {
+    /// A block flow or flex column: the next child and that child's own
+    /// continuation if it was split.
+    Children {
+        index: usize,
+        child: Option<Box<Cont>>,
+    },
+    /// A paragraph: the next line.
+    Lines { next: usize },
+    /// A flex row or grid: the next band.
+    Bands { next: usize },
+}
+
+enum Step {
+    Done,
+    Split(Cont),
+    Wrap,
+}
+
+/// A child that finished on the current page in this call.
+struct Finished {
+    index: usize,
+    /// State before the child (and the space above it).
+    checkpoint: Checkpoint,
+    /// Whether the child may move to the next page for a keep rule.
+    movable: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Checkpoint {
+    fragments: usize,
+    y: f32,
+    placed: usize,
+}
+
+/// Paginates every page template of `tree`.
+///
+/// # Errors
+///
+/// [`ErrorCode::LimitExceeded`] beyond `limits.max_pages` pages.
+pub(super) fn paginate(tree: &BoxTree, limits: &Limits) -> Result<Pagination, Error> {
+    let mut paginator = Paginator {
+        tree,
+        page: 0,
+        top: 0.0,
+        bottom: 0.0,
+        y: 0.0,
+        placed: 0,
+        unforced_top: false,
+        forced_break: false,
+        shift: 0.0,
+        fragments: Vec::new(),
+        diagnostics: Vec::new(),
+    };
+    let mut pages: Vec<Page> = Vec::new();
+    for (index, template) in tree.templates.iter().enumerate() {
+        let mut cont = None;
+        let mut first = true;
+        let mut after_forced_break = false;
+        loop {
+            if pages.len() >= limits.max_pages {
+                return Err(Error::new(
+                    ErrorCode::LimitExceeded,
+                    format!("layout needs more than {} pages", limits.max_pages),
+                ));
+            }
+            paginator.start_page(pages.len(), template, !first && !after_forced_break);
+            let step = paginator.place(template.root, 0.0, cont.take(), 0.0);
+            let progressed = paginator.placed > 0;
+            after_forced_break = std::mem::take(&mut paginator.forced_break);
+            pages.push(Page {
+                template: index,
+                fragments: std::mem::take(&mut paginator.fragments),
+            });
+            match step {
+                // Nothing was left for this page: no empty last page.
+                Step::Done if !progressed && !first => {
+                    pages.pop();
+                    let page = pages.len();
+                    paginator
+                        .diagnostics
+                        .retain(|diagnostic| diagnostic.page != page);
+                    break;
+                }
+                Step::Done => break,
+                Step::Split(next) if progressed => cont = Some(next),
+                Step::Split(_) | Step::Wrap => {
+                    return Err(Error::new(
+                        ErrorCode::Internal,
+                        format!("pagination made no progress on page {}", pages.len()),
+                    ));
+                }
+            }
+            first = false;
+        }
+    }
+    Ok(Pagination {
+        pages,
+        diagnostics: paginator.diagnostics,
+    })
+}
+
+struct Paginator<'t> {
+    tree: &'t BoxTree,
+    /// Index of the page being filled.
+    page: usize,
+    /// The content area of the page.
+    top: f32,
+    bottom: f32,
+    y: f32,
+    /// Lines and atomic boxes placed on the page; boxes that only started
+    /// do not count, so "nothing placed yet" decides when to force content.
+    placed: usize,
+    /// The page follows an unforced break: spacing at its top is dropped.
+    unforced_top: bool,
+    /// Set when a forced break ends the page.
+    forced_break: bool,
+    /// Vertical offset of enclosing relatively positioned boxes.
+    shift: f32,
+    fragments: Vec<Fragment>,
+    diagnostics: Vec<Diagnostic>,
+}
+
+impl Paginator<'_> {
+    fn start_page(&mut self, page: usize, template: &PageTemplate, unforced_top: bool) {
+        self.page = page;
+        self.top = template.content_top;
+        self.bottom = template.content_bottom;
+        self.y = template.content_top;
+        self.placed = 0;
+        self.unforced_top = unforced_top;
+        self.forced_break = false;
+        self.shift = 0.0;
+    }
+
+    fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            fragments: self.fragments.len(),
+            y: self.y,
+            placed: self.placed,
+        }
+    }
+
+    /// Undoes placement when content moves to the next page; the diagnostics
+    /// that explain the move stay.
+    fn retreat(&mut self, checkpoint: Checkpoint) {
+        self.fragments.truncate(checkpoint.fragments);
+        self.y = checkpoint.y;
+        self.placed = checkpoint.placed;
+    }
+
+    fn note(&mut self, node: BoxId, reason: WrapReason) {
+        self.diagnostics.push(Diagnostic {
+            page: self.page,
+            node,
+            reason,
+        });
+    }
+
+    fn fits(&self, height: f32) -> bool {
+        self.y + height <= self.bottom + EPSILON
+    }
+
+    fn at_page_top(&self) -> bool {
+        self.y <= self.top + EPSILON
+    }
+
+    /// Adds the space before a box unless it adjoins an unforced break.
+    fn space(&mut self, spacing: f32) {
+        if !(self.unforced_top && self.at_page_top()) {
+            self.y += spacing;
+        }
+    }
+
+    /// Starts a box fragment at the current position; returns its index.
+    fn open_box(&mut self, node: BoxId, x: f32, first: bool) -> usize {
+        self.fragments.push(Fragment {
+            node,
+            x,
+            y: self.y + self.shift,
+            height: 0.0,
+            kind: FragmentKind::Box { first, last: false },
+        });
+        self.fragments.len() - 1
+    }
+
+    /// Ends a box fragment at the current position (`last`) or, when the
+    /// box continues, at the bottom of the page.
+    fn close_box(&mut self, index: usize, last: bool) {
+        let end = if last {
+            self.y
+        } else {
+            self.bottom.max(self.y)
+        } + self.shift;
+        if let Some(fragment) = self.fragments.get_mut(index) {
+            fragment.height = (end - fragment.y).max(0.0);
+            if let FragmentKind::Box { last: is_last, .. } = &mut fragment.kind {
+                *is_last = last;
+            }
+        }
+    }
+
+    /// Absolutely positioned boxes go with the first fragment of their
+    /// containing block.
+    fn place_hoisted(&mut self, node: BoxId, x: f32, top: f32) {
+        for hoisted in &self.tree.node(node).hoisted {
+            let id = BoxId::from_node(*hoisted);
+            let child = self.tree.node(id);
+            if child.is_hidden() {
+                continue;
+            }
+            self.fragments.push(Fragment {
+                node: id,
+                x: x + child.layout.location.x,
+                y: top + child.layout.location.y,
+                height: child.layout.size.height,
+                kind: FragmentKind::Positioned,
+            });
+        }
+    }
+
+    /// Places a box (or its continuation) with its border-box left edge at
+    /// `x`. `tail` is the space that must stay free below the box if it
+    /// finishes on this page: the bottom edges of the ancestors it is the
+    /// last child of.
+    fn place(&mut self, id: BoxId, x: f32, cont: Option<Cont>, tail: f32) -> Step {
+        let node = self.tree.node(id);
+        let flow = &node.flow;
+        let (dx, dy) = flow.offset;
+        let x = x + dx;
+        if cont.is_none() && node.breaks.avoid_inside && flow.mode != Mode::Atomic {
+            let needed = flow.height + tail;
+            if !self.fits(needed) {
+                if needed <= self.bottom - self.top + EPSILON && self.placed > 0 {
+                    self.note(id, WrapReason::KeepTogether);
+                    return Step::Wrap;
+                }
+                // Taller than the space an empty page leaves for it: split.
+                self.note(id, WrapReason::KeepTogetherTooTall);
+            }
+        }
+        self.shift += dy;
+        let step = match &flow.mode {
+            Mode::Atomic => self.place_atomic(id, x, tail),
+            Mode::Lines => self.place_lines(id, x, cont, tail),
+            Mode::Children(children) => self.place_children(id, x, children, cont, tail),
+            Mode::Bands(bands) => self.place_bands(id, x, bands, cont, tail),
+        };
+        self.shift -= dy;
+        step
+    }
+
+    fn place_atomic(&mut self, id: BoxId, x: f32, tail: f32) -> Step {
+        let height = self.tree.node(id).flow.height;
+        let fits = self.fits(height + tail);
+        if !fits {
+            if self.placed > 0 {
+                self.note(id, WrapReason::DoesNotFit);
+                return Step::Wrap;
+            }
+            self.note(id, WrapReason::ForcedOversize);
+        }
+        self.fragments.push(Fragment {
+            node: id,
+            x,
+            y: self.y + self.shift,
+            height,
+            kind: FragmentKind::Atomic { forced: !fits },
+        });
+        self.y += height;
+        self.placed += 1;
+        Step::Done
+    }
+
+    fn place_lines(&mut self, id: BoxId, x: f32, cont: Option<Cont>, tail: f32) -> Step {
+        let node = self.tree.node(id);
+        let Some(leaf) = node.text() else {
+            return self.place_atomic(id, x, tail);
+        };
+        let lines = &leaf.lines.lines;
+        let (start, fresh) = match cont {
+            Some(Cont::Lines { next }) => (next, false),
+            _ => (0, true),
+        };
+        let box_index = self.open_box(id, x, fresh);
+        if fresh {
+            self.y += node.flow.head;
+        }
+        let remaining = lines.len().saturating_sub(start);
+        let available = self.bottom - self.y;
+        let mut fit = 0;
+        let mut used = 0.0;
+        for line in lines.iter().skip(start) {
+            if used + line.height > available + EPSILON {
+                break;
+            }
+            used += line.height;
+            fit += 1;
+        }
+        let own_tail = node.flow.tail;
+        let take = if fit == remaining && used + own_tail + tail <= available + EPSILON {
+            remaining
+        } else {
+            let widows = usize::from(node.breaks.widows);
+            let orphans = usize::from(node.breaks.orphans);
+            let allowed = fit.min(remaining.saturating_sub(widows));
+            if allowed >= orphans.max(1) {
+                if allowed < fit {
+                    self.note(id, WrapReason::WidowsOrphans);
+                }
+                allowed
+            } else if self.placed == 0 {
+                // Nothing else is on the page: break the rules rather than
+                // make no progress.
+                if fit == 0 || fit == remaining {
+                    self.note(id, WrapReason::ForcedOversize);
+                } else {
+                    self.note(id, WrapReason::WidowsOrphans);
+                }
+                fit.max(1).min(remaining)
+            } else {
+                let reason = if fit == 0 {
+                    WrapReason::DoesNotFit
+                } else {
+                    WrapReason::WidowsOrphans
+                };
+                self.note(id, reason);
+                return Step::Wrap;
+            }
+        };
+        let end = start + take;
+        let height: f32 = lines[start..end].iter().map(|line| line.height).sum();
+        self.fragments.push(Fragment {
+            node: id,
+            x,
+            y: self.y + self.shift,
+            height,
+            kind: FragmentKind::Lines {
+                lines: start..end,
+                forced: fit == 0,
+            },
+        });
+        self.y += height;
+        self.placed += 1;
+        if end >= lines.len() {
+            self.y += own_tail;
+            self.close_box(box_index, true);
+            Step::Done
+        } else {
+            self.close_box(box_index, false);
+            Step::Split(Cont::Lines { next: end })
+        }
+    }
+
+    /// The space before child `index` in the continuous layout.
+    fn spacing(&self, head: f32, children: &[BoxId], index: usize) -> f32 {
+        let child = &self.tree.node(children[index]).layout;
+        let previous_bottom = match index.checked_sub(1) {
+            Some(previous) => {
+                let previous = &self.tree.node(children[previous]).layout;
+                previous.location.y + previous.size.height
+            }
+            None => head,
+        };
+        child.location.y - previous_bottom
+    }
+
+    fn place_children(
+        &mut self,
+        id: BoxId,
+        x: f32,
+        children: &[BoxId],
+        cont: Option<Cont>,
+        tail: f32,
+    ) -> Step {
+        let flow = &self.tree.node(id).flow;
+        let (mut index, mut child_cont, fresh) = match cont {
+            Some(Cont::Children { index, child }) => (index, child.map(|child| *child), false),
+            _ => (0, None, true),
+        };
+        let top = self.y + self.shift;
+        let box_index = self.open_box(id, x, fresh);
+        if fresh {
+            self.y += flow.head;
+        }
+        // Children finished in this call, so a break can move back over
+        // `avoid` breaks before them.
+        let mut finished: Vec<Finished> = Vec::new();
+        let step = loop {
+            let Some(&child) = children.get(index) else {
+                self.y += flow.tail;
+                self.close_box(box_index, true);
+                break Step::Done;
+            };
+            let child_node = self.tree.node(child);
+            let is_last = index + 1 == children.len();
+            let child_tail = if is_last { flow.tail + tail } else { 0.0 };
+            let child_fresh = child_cont.is_none();
+            // Taken before the spacing, so a child that moves on leaves none behind.
+            let checkpoint = self.checkpoint();
+            if child_fresh {
+                if child_node.flow.break_before == Break::Page && self.placed > 0 {
+                    self.forced_break = true;
+                    self.close_box(box_index, false);
+                    break Step::Split(Cont::Children { index, child: None });
+                }
+                self.space(self.spacing(flow.head, children, index));
+            }
+            let was_empty = self.placed == 0;
+            let resume = child_cont.clone();
+            let child_x = x + child_node.layout.location.x;
+            match self.place(child, child_x, child_cont.take(), child_tail) {
+                Step::Done => {
+                    finished.push(Finished {
+                        index,
+                        checkpoint,
+                        // Moving the first content of a page gains nothing.
+                        movable: child_fresh && !was_empty,
+                    });
+                    let next = children.get(index + 1).map(|next| self.tree.node(*next));
+                    if let Some(next) = next
+                        && child_node.flow.break_after.max(next.flow.break_before) == Break::Page
+                    {
+                        self.forced_break = true;
+                        self.close_box(box_index, false);
+                        break Step::Split(Cont::Children {
+                            index: index + 1,
+                            child: None,
+                        });
+                    }
+                    index += 1;
+                }
+                Step::Split(rest) => {
+                    self.close_box(box_index, false);
+                    break Step::Split(Cont::Children {
+                        index,
+                        child: Some(Box::new(rest)),
+                    });
+                }
+                Step::Wrap if !child_fresh => {
+                    // A continuation that cannot go on keeps its state.
+                    self.retreat(checkpoint);
+                    self.close_box(box_index, false);
+                    break Step::Split(Cont::Children {
+                        index,
+                        child: resume.map(Box::new),
+                    });
+                }
+                Step::Wrap => {
+                    self.retreat(checkpoint);
+                    let target = self.move_back(children, &finished, index);
+                    if finished.iter().any(|done| done.index < target) || !fresh {
+                        self.close_box(box_index, false);
+                        break Step::Split(Cont::Children {
+                            index: target,
+                            child: None,
+                        });
+                    }
+                    break Step::Wrap;
+                }
+            }
+        };
+        if fresh && !matches!(step, Step::Wrap) {
+            self.place_hoisted(id, x, top);
+        }
+        step
+    }
+
+    /// The first child for the next page when child `index` cannot start
+    /// on this one: the break moves back over `avoid` breaks (keep with
+    /// next, break before avoid) while the child before it can move, and
+    /// placement is undone back to there.
+    fn move_back(&mut self, children: &[BoxId], finished: &[Finished], index: usize) -> usize {
+        let mut target = index;
+        while let Some(previous) = finished.iter().rev().find(|done| done.index + 1 == target) {
+            let between = self
+                .tree
+                .node(children[previous.index])
+                .flow
+                .break_after
+                .max(self.tree.node(children[target]).flow.break_before);
+            if between != Break::Avoid || !previous.movable {
+                break;
+            }
+            target = previous.index;
+            self.retreat(previous.checkpoint);
+            self.note(children[target], WrapReason::KeepWithNext);
+        }
+        target
+    }
+
+    fn place_bands(
+        &mut self,
+        id: BoxId,
+        x: f32,
+        bands: &[Band],
+        cont: Option<Cont>,
+        tail: f32,
+    ) -> Step {
+        let flow = &self.tree.node(id).flow;
+        let (start, fresh) = match cont {
+            Some(Cont::Bands { next }) => (next, false),
+            _ => (0, true),
+        };
+        let top = self.y + self.shift;
+        let box_index = self.open_box(id, x, fresh);
+        if fresh {
+            self.y += flow.head;
+        }
+        let mut placed_any = false;
+        for (index, band) in bands.iter().enumerate().skip(start) {
+            let previous_bottom = match index.checked_sub(1).and_then(|i| bands.get(i)) {
+                Some(previous) => previous.bottom,
+                None => flow.head,
+            };
+            let before_spacing = self.y;
+            self.space(band.top - previous_bottom);
+            let height = band.bottom - band.top;
+            let needed = if index + 1 == bands.len() {
+                height + flow.tail + tail
+            } else {
+                height
+            };
+            let fits = self.fits(needed);
+            if !fits {
+                if self.placed > 0 {
+                    self.note(
+                        band.items.first().copied().unwrap_or(id),
+                        WrapReason::DoesNotFit,
+                    );
+                    self.y = before_spacing;
+                    if placed_any || !fresh {
+                        self.close_box(box_index, false);
+                        return Step::Split(Cont::Bands { next: index });
+                    }
+                    return Step::Wrap;
+                }
+                self.note(
+                    band.items.first().copied().unwrap_or(id),
+                    WrapReason::ForcedOversize,
+                );
+            }
+            for &item in &band.items {
+                let item_node = self.tree.node(item);
+                let (dx, dy) = item_node.flow.offset;
+                self.fragments.push(Fragment {
+                    node: item,
+                    x: x + item_node.layout.location.x + dx,
+                    y: self.y + self.shift + dy + (item_node.layout.location.y - band.top),
+                    height: item_node.layout.size.height,
+                    kind: FragmentKind::Atomic { forced: !fits },
+                });
+            }
+            self.y += height;
+            self.placed += 1;
+            placed_any = true;
+        }
+        self.y += flow.tail;
+        self.close_box(box_index, true);
+        if fresh {
+            self.place_hoisted(id, x, top);
+        }
+        Step::Done
+    }
+}

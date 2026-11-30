@@ -3,9 +3,10 @@
 //! with IR paths. `strict` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and
 //! `UNSUPPORTED_CLASS` into errors.
 //!
-//! The interim layout reads page padding and background plus the inherited
-//! text properties, which feed the text pipeline's [`ParagraphStyle`]; Phase 1
-//! step 4 extends the output with the box tree.
+//! Layout reads the computed style of every node (box, flex, grid and paging
+//! properties), the inherited font size and color that resolve `em` lengths
+//! and `currentColor`, and the inherited text properties, which feed the text
+//! pipeline's [`ParagraphStyle`].
 
 use std::collections::HashSet;
 use std::sync::{Arc, LazyLock};
@@ -15,7 +16,7 @@ use super::color::Rgba;
 use super::computed::ComputedStyle;
 use super::decl::{
     Direction, FontStyle as SpecifiedFontStyle, LineHeight as SpecifiedLineHeight,
-    TextAlign as SpecifiedTextAlign,
+    TextAlign as SpecifiedTextAlign, TextTransform,
 };
 use super::inline;
 use super::units::Length;
@@ -27,6 +28,10 @@ use crate::warning::{Warning, WarningCode};
 
 /// Tailwind's preflight sets `line-height: 1.5` on the root element.
 const ROOT_LINE_HEIGHT: f32 = 1.5;
+
+/// CSS initial values of `widows` and `orphans`.
+const DEFAULT_WIDOWS: u16 = 2;
+const DEFAULT_ORPHANS: u16 = 2;
 
 /// The style of a node without `className` and `style`.
 static UNSTYLED: LazyLock<Arc<ComputedStyle>> = LazyLock::new(Arc::default);
@@ -40,8 +45,26 @@ pub(crate) struct PageStyle {
     /// Page padding (the page margins) in points.
     pub(crate) padding: Sides,
     pub(crate) background: Option<Rgba>,
-    /// Styles of the page's text nodes in document order.
-    pub(crate) texts: Vec<TextStyle>,
+    /// The page box: display, gaps and alignment for its children.
+    pub(crate) node: NodeStyle,
+    /// Styles of the page's content nodes in document order (pre-order:
+    /// a view, then its subtree, then its next sibling).
+    pub(crate) nodes: Vec<NodeStyle>,
+}
+
+/// What layout needs from one node's style.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct NodeStyle {
+    pub(crate) computed: Arc<ComputedStyle>,
+    /// The node's font size in points; `em` lengths resolve against it.
+    pub(crate) font_size: f32,
+    /// The node's `color`; `currentColor` borders and backgrounds use it.
+    pub(crate) color: Rgba,
+    /// Inherited `widows` and `orphans` (CSS Fragmentation 3).
+    pub(crate) widows: u16,
+    pub(crate) orphans: u16,
+    /// Inherited text properties of a text node; `None` for views and pages.
+    pub(crate) text: Option<TextStyle>,
 }
 
 /// Resolved lengths per side, in points.
@@ -62,14 +85,15 @@ pub(crate) enum LineHeight {
 }
 
 /// Inherited text properties of one text node. `paragraph` carries the
-/// family, weight, slant, size and alignment; layout adds the line width and
-/// language and resolves `line_height`. Letter spacing and `text-transform`
-/// reach the text pipeline with Phase 1 step 4.
+/// family, weight, slant, size, alignment and letter spacing; layout adds
+/// the line width and language, resolves `line_height` and applies
+/// `text_transform` to the text before shaping.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TextStyle {
     pub(crate) paragraph: ParagraphStyle,
     pub(crate) line_height: LineHeight,
     pub(crate) color: Rgba,
+    pub(crate) text_transform: TextTransform,
 }
 
 /// Inherited properties as CSS computes them: a unitless line height
@@ -83,6 +107,11 @@ struct Inherited {
     line_height: InheritedLineHeight,
     text_align: Option<SpecifiedTextAlign>,
     color: Rgba,
+    /// `letter-spacing` in points: `em` resolves where it is specified.
+    letter_spacing: f32,
+    text_transform: TextTransform,
+    widows: u16,
+    orphans: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -129,6 +158,26 @@ impl Inherited {
             line_height,
             text_align: style.text_align.or(self.text_align),
             color,
+            // Percentages refer to the font size (CSS Text 4).
+            letter_spacing: style.letter_spacing.map_or(self.letter_spacing, |spacing| {
+                let points = spacing.resolve(font_size, font_size);
+                if points.is_finite() { points } else { 0.0 }
+            }),
+            text_transform: style.text_transform.unwrap_or(self.text_transform),
+            // `widows-0` is invalid CSS; the class parser only accepts counts from 1.
+            widows: style.widows.unwrap_or(self.widows).max(1),
+            orphans: style.orphans.unwrap_or(self.orphans).max(1),
+        }
+    }
+
+    fn node_style(&self, computed: Arc<ComputedStyle>, text: Option<TextStyle>) -> NodeStyle {
+        NodeStyle {
+            computed,
+            font_size: self.font_size,
+            color: self.color,
+            widows: self.widows,
+            orphans: self.orphans,
+            text,
         }
     }
 
@@ -156,6 +205,7 @@ impl Inherited {
                     TextAlign::Start
                 }
             },
+            letter_spacing: self.letter_spacing,
             ..ParagraphStyle::default()
         };
         TextStyle {
@@ -168,11 +218,12 @@ impl Inherited {
                 InheritedLineHeight::Points(points) => LineHeight::Points(points),
             },
             color: self.color,
+            text_transform: self.text_transform,
         }
     }
 }
 
-/// Styles every page and text node of `document`.
+/// Styles every page and content node of `document`.
 ///
 /// # Errors
 ///
@@ -197,6 +248,10 @@ pub(crate) fn style_document(
         line_height: InheritedLineHeight::Multiplier(ROOT_LINE_HEIGHT),
         text_align: None,
         color: Rgba::BLACK,
+        letter_spacing: 0.0,
+        text_transform: TextTransform::None,
+        widows: DEFAULT_WIDOWS,
+        orphans: DEFAULT_ORPHANS,
     };
     let count = document.pages.len();
     let mut pages = Vec::with_capacity(count);
@@ -232,12 +287,13 @@ pub(crate) fn style_document(
             .background_color
             .map(|color| color.resolve(inherited.color))
             .filter(|color| color.a > 0.0);
-        let mut texts = Vec::new();
-        styler.children(&page.children, &path, &inherited, &mut texts)?;
+        let mut nodes = Vec::new();
+        styler.children(&page.children, &path, &inherited, &mut nodes)?;
         pages.push(PageStyle {
             padding,
             background,
-            texts,
+            node: inherited.node_style(style, None),
+            nodes,
         });
     }
     Ok((DocumentStyles { pages }, styler.warnings))
@@ -257,7 +313,7 @@ impl Styler<'_> {
         children: &[Node],
         parent_path: &str,
         parent: &Inherited,
-        texts: &mut Vec<TextStyle>,
+        nodes: &mut Vec<NodeStyle>,
     ) -> Result<(), Error> {
         let count = children.len();
         for (index, child) in children.iter().enumerate() {
@@ -272,7 +328,8 @@ impl Styler<'_> {
                         &path,
                     )?;
                     let inherited = parent.child(&style);
-                    self.children(&view.children, &path, &inherited, texts)?;
+                    nodes.push(inherited.node_style(style, None));
+                    self.children(&view.children, &path, &inherited, nodes)?;
                 }
                 Node::Text(text) => {
                     let style = self.node(
@@ -281,7 +338,9 @@ impl Styler<'_> {
                         &context,
                         &path,
                     )?;
-                    texts.push(parent.child(&style).text_style());
+                    let inherited = parent.child(&style);
+                    let text = inherited.text_style();
+                    nodes.push(inherited.node_style(style, Some(text)));
                 }
             }
         }
