@@ -29,11 +29,15 @@ pub struct NativeEngine {
 
 #[napi]
 impl NativeEngine {
-    /// Creates an engine; the first font is the default font.
+    /// Creates an engine. The first font's family is the default family;
+    /// `defaultFonts` (the bundled Noto Sans family) serve the families
+    /// `fonts` does not define.
     #[napi(constructor)]
-    pub fn new(fonts: Vec<Uint8Array>) -> Result<Self> {
+    pub fn new(fonts: Vec<Uint8Array>, default_fonts: Option<Vec<Uint8Array>>) -> Result<Self> {
+        let copy = |fonts: &[Uint8Array]| fonts.iter().map(|font| font.to_vec()).collect();
         let options = rentnerpdf::EngineOptions {
-            fonts: fonts.iter().map(|font| font.to_vec()).collect(),
+            fonts: copy(&fonts),
+            default_fonts: default_fonts.as_deref().map(copy).unwrap_or_default(),
             ..rentnerpdf::EngineOptions::default()
         };
         rentnerpdf::Engine::new(options)

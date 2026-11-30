@@ -5,10 +5,17 @@ export type DocumentInput = Omit<Document, 'v'> & { v?: number }
 
 export interface EngineOptions {
     /**
-     * TrueType or OpenType font files. The first one is the default font
-     * until RentnerPDF ships its own default font (D-21).
+     * TrueType or OpenType font files. The first font's family is the default
+     * family; every font also serves as fallback for characters the others
+     * lack. A family defined here replaces the bundled font of the same name.
      */
     fonts?: readonly Uint8Array[]
+    /**
+     * Registers the bundled Noto Sans family (Regular, Bold, Italic, Bold
+     * Italic; Latin, Greek, Cyrillic). It is the default family when `fonts`
+     * is empty. Defaults to `true`.
+     */
+    defaultFont?: boolean
 }
 
 export interface Engine {

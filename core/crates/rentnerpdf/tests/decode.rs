@@ -1,6 +1,6 @@
 mod common;
 
-use common::{engine, fixture};
+use common::{engine, fixture, noto_sans};
 use rentnerpdf::{Engine, EngineOptions, Error, ErrorCode, Limits};
 
 fn render_error(input: &str) -> Error {
@@ -11,8 +11,9 @@ fn render_error(input: &str) -> Error {
 
 fn limited(limits: Limits) -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![fixture("fonts/NotoSans-Regular.ttf")],
+        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         limits,
+        ..EngineOptions::default()
     })
     .expect("engine")
 }

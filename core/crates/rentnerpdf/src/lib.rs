@@ -15,7 +15,7 @@ pub mod ir;
 mod layout;
 mod limits;
 mod pdf;
-mod text;
+pub mod text;
 
 pub use engine::{Engine, EngineOptions};
 pub use error::{Error, ErrorCode};

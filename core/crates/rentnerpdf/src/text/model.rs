@@ -1,0 +1,345 @@
+//! The paragraph model: RentnerPDF's own representation of shaped and broken
+//! text. No third-party type appears here (D-04), so the shaping front end
+//! can change without touching line breaking, layout or the PDF writer.
+
+use std::ops::Range;
+
+use super::analysis::{BidiParagraph, ScriptTag};
+use super::fonts::FontId;
+
+/// A positioned glyph. Lengths are per em, so they scale with the run's size.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Glyph {
+    pub(crate) id: u32,
+    pub(crate) advance: f32,
+    pub(crate) x_offset: f32,
+    pub(crate) y_offset: f32,
+}
+
+impl Glyph {
+    /// Glyph index in the run's font.
+    #[must_use]
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Horizontal advance per em.
+    #[must_use]
+    pub fn advance(&self) -> f32 {
+        self.advance
+    }
+
+    /// Horizontal offset per em.
+    #[must_use]
+    pub fn x_offset(&self) -> f32 {
+        self.x_offset
+    }
+
+    /// Vertical offset per em; positive moves up.
+    #[must_use]
+    pub fn y_offset(&self) -> f32 {
+        self.y_offset
+    }
+}
+
+/// Text shaped with one font, size, bidi level and script.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Run {
+    pub(crate) font: FontId,
+    pub(crate) size: f32,
+    pub(crate) level: u8,
+    pub(crate) script: ScriptTag,
+    /// Clusters of this run, in logical order.
+    pub(crate) clusters: Range<usize>,
+    /// Ascender and descender of the font at `size`, in points.
+    pub(crate) ascent: f32,
+    pub(crate) descent: f32,
+}
+
+impl Run {
+    #[must_use]
+    pub fn font(&self) -> FontId {
+        self.font
+    }
+
+    /// Font size in points.
+    #[must_use]
+    pub fn size(&self) -> f32 {
+        self.size
+    }
+
+    /// Resolved bidi embedding level.
+    #[must_use]
+    pub fn level(&self) -> u8 {
+        self.level
+    }
+
+    #[must_use]
+    pub fn is_rtl(&self) -> bool {
+        self.level % 2 == 1
+    }
+
+    /// ISO 15924 script tag, for example `Latn` or `Arab`.
+    #[must_use]
+    pub fn script(&self) -> &str {
+        std::str::from_utf8(&self.script).unwrap_or("Zzzz")
+    }
+
+    /// Indices of the run's clusters in [`Paragraph::clusters`].
+    #[must_use]
+    pub fn clusters(&self) -> Range<usize> {
+        self.clusters.clone()
+    }
+}
+
+/// The smallest unit placed on a line: a contiguous text range and the glyphs
+/// shaped from it (a grapheme cluster, or several for a ligature). The text
+/// range of every glyph feeds ToUnicode and ActualText in the PDF.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cluster {
+    pub(crate) text: Range<usize>,
+    /// Glyphs in paint (left-to-right) order.
+    pub(crate) glyphs: Range<usize>,
+    /// Advance in points.
+    pub(crate) advance: f32,
+    pub(crate) run: usize,
+    /// UAX #14 soft wrap opportunity before this cluster.
+    pub(crate) break_before: bool,
+    /// A forced line break (`\n`) follows this cluster; it is the `\n` itself.
+    pub(crate) hard_break: bool,
+    /// White space that hangs at a line end and does not count for its width.
+    pub(crate) hanging: bool,
+}
+
+impl Cluster {
+    /// Byte range in [`Paragraph::text`].
+    #[must_use]
+    pub fn text(&self) -> Range<usize> {
+        self.text.clone()
+    }
+
+    /// Indices of the cluster's glyphs in [`Paragraph::glyphs`], paint order.
+    #[must_use]
+    pub fn glyphs(&self) -> Range<usize> {
+        self.glyphs.clone()
+    }
+
+    /// Advance in points.
+    #[must_use]
+    pub fn advance(&self) -> f32 {
+        self.advance
+    }
+
+    /// Index of the cluster's run in [`Paragraph::runs`].
+    #[must_use]
+    pub fn run(&self) -> usize {
+        self.run
+    }
+
+    /// Whether a line may wrap before this cluster (UAX #14 soft wrap
+    /// opportunity); a line always ends after a forced break.
+    #[must_use]
+    pub fn break_before(&self) -> bool {
+        self.break_before
+    }
+
+    /// Whether this cluster is a forced line break.
+    #[must_use]
+    pub fn is_hard_break(&self) -> bool {
+        self.hard_break
+    }
+
+    /// Whether this cluster is white space that hangs at a line end.
+    #[must_use]
+    pub fn is_hanging(&self) -> bool {
+        self.hanging
+    }
+}
+
+/// Shaping output before line breaking.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct ShapedParagraph {
+    pub(crate) text: String,
+    /// Runs in logical order; their clusters tile `text` without gaps.
+    pub(crate) runs: Vec<Run>,
+    pub(crate) clusters: Vec<Cluster>,
+    pub(crate) glyphs: Vec<Glyph>,
+    pub(crate) paragraphs: Vec<BidiParagraph>,
+}
+
+/// A run's part of a line, positioned in visual order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineFragment {
+    pub(crate) run: usize,
+    /// Clusters in logical order; right-to-left runs paint them reversed.
+    pub(crate) clusters: Range<usize>,
+    /// Left edge relative to the line's left edge, in points.
+    pub(crate) x: f32,
+    pub(crate) width: f32,
+}
+
+impl LineFragment {
+    /// Index of the fragment's run in [`Paragraph::runs`].
+    #[must_use]
+    pub fn run(&self) -> usize {
+        self.run
+    }
+
+    /// Indices of the fragment's clusters, in logical order.
+    #[must_use]
+    pub fn clusters(&self) -> Range<usize> {
+        self.clusters.clone()
+    }
+
+    /// Left edge relative to [`Line::x`], in points.
+    #[must_use]
+    pub fn x(&self) -> f32 {
+        self.x
+    }
+
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.width
+    }
+}
+
+/// One line box. Vertical positions are relative to the paragraph's top.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Line {
+    /// Clusters in logical order, including hanging spaces and the break.
+    pub(crate) clusters: Range<usize>,
+    pub(crate) text: Range<usize>,
+    /// Left edge of the content after alignment.
+    pub(crate) x: f32,
+    /// Width of the content without hanging white space.
+    pub(crate) width: f32,
+    pub(crate) top: f32,
+    pub(crate) height: f32,
+    /// Distance from the line's top to its baseline.
+    pub(crate) baseline: f32,
+    pub(crate) rtl: bool,
+    /// Visible content in visual (left-to-right) order.
+    pub(crate) fragments: Vec<LineFragment>,
+}
+
+impl Line {
+    /// Indices of the line's clusters in logical order, including trailing
+    /// white space and a closing forced break.
+    #[must_use]
+    pub fn clusters(&self) -> Range<usize> {
+        self.clusters.clone()
+    }
+
+    /// Byte range of the line in [`Paragraph::text`].
+    #[must_use]
+    pub fn text(&self) -> Range<usize> {
+        self.text.clone()
+    }
+
+    /// Left edge of the content after alignment, in points from the
+    /// paragraph's left edge.
+    #[must_use]
+    pub fn x(&self) -> f32 {
+        self.x
+    }
+
+    /// Width of the content without hanging white space, in points.
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.width
+    }
+
+    /// Top of the line box, in points from the paragraph's top.
+    #[must_use]
+    pub fn top(&self) -> f32 {
+        self.top
+    }
+
+    /// Height of the line box in points.
+    #[must_use]
+    pub fn height(&self) -> f32 {
+        self.height
+    }
+
+    /// Distance from the top of the line box to the baseline, in points.
+    #[must_use]
+    pub fn baseline(&self) -> f32 {
+        self.baseline
+    }
+
+    /// Whether the line's bidi paragraph is right-to-left.
+    #[must_use]
+    pub fn is_rtl(&self) -> bool {
+        self.rtl
+    }
+
+    /// Visible content in visual order.
+    #[must_use]
+    pub fn fragments(&self) -> &[LineFragment] {
+        &self.fragments
+    }
+}
+
+/// A shaped paragraph broken into lines.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Paragraph {
+    pub(crate) shaped: ShapedParagraph,
+    pub(crate) lines: Vec<Line>,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+}
+
+impl Paragraph {
+    pub(crate) fn empty() -> Self {
+        Self::default()
+    }
+
+    /// The text after white space processing; ranges index into it.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.shaped.text
+    }
+
+    /// Runs in logical order.
+    #[must_use]
+    pub fn runs(&self) -> &[Run] {
+        &self.shaped.runs
+    }
+
+    /// Clusters in logical order; their text ranges tile [`Paragraph::text`].
+    #[must_use]
+    pub fn clusters(&self) -> &[Cluster] {
+        &self.shaped.clusters
+    }
+
+    #[must_use]
+    pub fn glyphs(&self) -> &[Glyph] {
+        &self.shaped.glyphs
+    }
+
+    /// The glyphs of one cluster, in paint order.
+    #[must_use]
+    pub fn cluster_glyphs(&self, cluster: &Cluster) -> &[Glyph] {
+        self.shaped
+            .glyphs
+            .get(cluster.glyphs.clone())
+            .unwrap_or(&[])
+    }
+
+    #[must_use]
+    pub fn lines(&self) -> &[Line] {
+        &self.lines
+    }
+
+    /// Width of the widest line without hanging white space, in points.
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.width
+    }
+
+    /// Sum of the line heights in points.
+    #[must_use]
+    pub fn height(&self) -> f32 {
+        self.height
+    }
+}

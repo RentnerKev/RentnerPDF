@@ -3,8 +3,12 @@
 
 /** A native engine with its registered fonts; safe to share between renders. */
 export declare class NativeEngine {
-  /** Creates an engine; the first font is the default font. */
-  constructor(fonts: Array<Uint8Array>)
+  /**
+   * Creates an engine. The first font's family is the default family;
+   * `defaultFonts` (the bundled Noto Sans family) serve the families
+   * `fonts` does not define.
+   */
+  constructor(fonts: Array<Uint8Array>, defaultFonts?: Array<Uint8Array> | undefined | null)
   /** Renders UTF-8 IR JSON on the calling thread. */
   renderSync(input: Uint8Array): Buffer
   /**

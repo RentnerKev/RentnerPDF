@@ -11,7 +11,8 @@
     "files": [
         "dist",
         "README.md",
-        "LICENSE"
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.md"
     ],
     "exports": {
         ".": {
@@ -28,14 +29,14 @@
         "build": "bun run build:native && bun run build:ts",
         "build:native": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts --release",
         "build:native:debug": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts",
-        "build:ts": "bun scripts/clean-dist.ts && tsc && bun scripts/copy-native-types.ts",
+        "build:ts": "bun scripts/clean-dist.ts && tsc && bun scripts/copy-native-types.ts && bun scripts/copy-default-fonts.ts",
         "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.type-tests.json && bun run typecheck:automation",
         "typecheck:automation": "tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p .github/tests/tsconfig.json",
         "test": "bun test",
         "lint": "oxlint --deny-warnings web/src scripts .github/scripts .github/tests benchmarks/src",
         "lint:fix": "oxlint --fix --deny-warnings web/src scripts .github/scripts .github/tests benchmarks/src",
-        "format": "bun fmt web/src scripts .github docs fixtures benchmarks/src benchmarks/package.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md README.md SECURITY.md package.json tsconfig.json tsconfig.type-tests.json .oxlintrc.json bunfig.toml cliff.toml && bun run rust:format",
-        "format:check": "bun fmt --check web/src scripts .github docs fixtures benchmarks/src benchmarks/package.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md README.md SECURITY.md package.json tsconfig.json tsconfig.type-tests.json .oxlintrc.json bunfig.toml cliff.toml && bun run rust:format:check",
+        "format": "bun fmt web/src scripts .github docs fixtures benchmarks/src benchmarks/package.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json .oxlintrc.json bunfig.toml cliff.toml && bun run rust:format",
+        "format:check": "bun fmt --check web/src scripts .github docs fixtures benchmarks/src benchmarks/package.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json .oxlintrc.json bunfig.toml cliff.toml && bun run rust:format:check",
         "bench:install": "bun install --cwd benchmarks --frozen-lockfile",
         "bench": "bun run --cwd benchmarks bench",
         "bench:report": "bun run --cwd benchmarks report",

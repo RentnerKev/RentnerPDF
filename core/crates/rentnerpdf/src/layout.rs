@@ -1,62 +1,57 @@
-//! Interim layout: text lines stacked top to bottom, continuing on a new page
-//! when a page is full. Phase 1 step 4 replaces it with block/flex layout and
-//! the region protocol from Spike A (D-03); the display list stays.
+//! Interim layout: text paragraphs stacked top to bottom at the full page
+//! width, continuing on a new page when a line does not fit. Phase 1 step 4
+//! replaces it with block/flex layout and the region protocol from Spike A
+//! (D-03); the display list stays.
 
-use crate::display::{DisplayItem, DisplayList, DisplayPage, GlyphRun};
+use crate::display::{DisplayItem, DisplayList, DisplayPage};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, Node, Orientation, Page, TextNode};
 use crate::limits::Limits;
-use crate::text::{FontRegistry, shape};
-
-/// 16 px, the browser default font size.
-const FONT_SIZE: f32 = 12.0;
-/// Tailwind's preflight line height.
-const LINE_HEIGHT: f32 = 1.5;
+use crate::text::{FontRegistry, ParagraphStyle, Typesetter};
 
 pub(crate) fn layout(
     document: &Document,
     fonts: &FontRegistry,
     limits: &Limits,
 ) -> Result<DisplayList, Error> {
+    let mut typesetter = Typesetter::new(fonts);
     let mut pages = Vec::with_capacity(document.pages.len());
     for (index, page) in document.pages.iter().enumerate() {
         let path = format!("pages[{index}]");
         let mut texts = Vec::new();
-        collect_texts(&page.children, &path, &mut texts);
+        collect_texts(
+            &page.children,
+            &path,
+            document.meta.lang.as_deref(),
+            &mut texts,
+        );
         let (width, height) = dimensions(page);
         let mut flow = Flow::new(width, height);
-        for (text_path, text) in texts {
-            let font = fonts.default_font().ok_or_else(|| {
-                Error::new(
-                    ErrorCode::FontNotFound,
-                    "no font is registered; pass font files to the engine",
-                )
-                .at(text_path.clone())
-            })?;
-            let face = fonts.face(font).ok_or_else(|| {
-                Error::new(ErrorCode::Internal, "registered font is missing").at(text_path.clone())
-            })?;
-            let line_height = FONT_SIZE * LINE_HEIGHT;
-            // CSS half-leading: the font's ascent + descent box is centred in the line.
-            let half_leading = (line_height - (face.ascent + face.descent) * FONT_SIZE) / 2.0;
-            for line in text.text.split('\n') {
-                let line = line.strip_suffix('\r').unwrap_or(line);
-                if flow.y + line_height > height && !flow.items.is_empty() {
+        for text in texts {
+            // Defaults until `className` styles arrive (Phase 1 step 3).
+            let style = ParagraphStyle {
+                max_width: width,
+                language: text.lang.map(str::to_owned),
+                ..ParagraphStyle::default()
+            };
+            let paragraph = typesetter
+                .paragraph(&text.node.text, &style)
+                .map_err(|error| error.at(text.path.clone()))?;
+            for line in paragraph.lines() {
+                // A line that does not fit moves to a new page, unless the page
+                // is still empty: then it overflows, so layout always progresses.
+                if flow.y + line.height() > height && flow.y > 0.0 {
                     push_page(&mut pages, flow.finish(), limits)?;
                     flow = Flow::new(width, height);
                 }
-                if !line.is_empty() {
-                    let glyphs = shape(face, line).map_err(|error| error.at(text_path.clone()))?;
-                    flow.items.push(DisplayItem::Glyphs(GlyphRun {
-                        font,
-                        size: FONT_SIZE,
-                        x: 0.0,
-                        baseline: flow.y + half_leading + face.ascent * FONT_SIZE,
-                        text: line.to_owned(),
-                        glyphs,
-                    }));
-                }
-                flow.y += line_height;
+                let baseline = flow.y + line.baseline();
+                flow.items.extend(
+                    paragraph
+                        .glyph_runs(line, 0.0, baseline)
+                        .into_iter()
+                        .map(DisplayItem::Glyphs),
+                );
+                flow.y += line.height();
             }
         }
         push_page(&mut pages, flow.finish(), limits)?;
@@ -72,13 +67,32 @@ fn dimensions(page: &Page) -> (f32, f32) {
     }
 }
 
-/// Text nodes in document order with their IR paths.
-fn collect_texts<'a>(children: &'a [Node], parent: &str, out: &mut Vec<(String, &'a TextNode)>) {
+/// A text node with its IR path and inherited language.
+struct TextItem<'a> {
+    path: String,
+    node: &'a TextNode,
+    lang: Option<&'a str>,
+}
+
+/// Text nodes in document order; `lang` is inherited from views and the
+/// document metadata.
+fn collect_texts<'a>(
+    children: &'a [Node],
+    parent: &str,
+    lang: Option<&'a str>,
+    out: &mut Vec<TextItem<'a>>,
+) {
     for (index, node) in children.iter().enumerate() {
         let path = format!("{parent}.children[{index}]");
         match node {
-            Node::Text(text) => out.push((path, text)),
-            Node::View(view) => collect_texts(&view.children, &path, out),
+            Node::Text(text) => out.push(TextItem {
+                path,
+                node: text,
+                lang: text.lang.as_deref().or(lang),
+            }),
+            Node::View(view) => {
+                collect_texts(&view.children, &path, view.lang.as_deref().or(lang), out);
+            }
         }
     }
 }

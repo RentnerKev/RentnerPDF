@@ -6,16 +6,44 @@ use std::path::PathBuf;
 
 use rentnerpdf::{Engine, EngineOptions};
 
+fn read(path: PathBuf) -> Vec<u8> {
+    std::fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
+
 pub fn fixture(path: &str) -> Vec<u8> {
-    let full = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../fixtures")
-        .join(path);
-    std::fs::read(&full).unwrap_or_else(|error| panic!("read {}: {error}", full.display()))
+    read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../fixtures")
+            .join(path),
+    )
+}
+
+/// A file of the Noto Sans family bundled with the npm package, for example
+/// `NotoSans-Bold.ttf`.
+pub fn noto_sans(file: &str) -> Vec<u8> {
+    read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../web/src/fonts")
+            .join(file),
+    )
+}
+
+/// The four bundled Noto Sans faces in the order the npm package registers them.
+pub fn noto_sans_family() -> Vec<Vec<u8>> {
+    [
+        "NotoSans-Regular.ttf",
+        "NotoSans-Bold.ttf",
+        "NotoSans-Italic.ttf",
+        "NotoSans-BoldItalic.ttf",
+    ]
+    .into_iter()
+    .map(noto_sans)
+    .collect()
 }
 
 pub fn engine() -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![fixture("fonts/NotoSans-Regular.ttf")],
+        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         ..EngineOptions::default()
     })
     .expect("Noto Sans is a valid font")
@@ -32,4 +60,67 @@ pub fn page_count(pdf: &[u8]) -> usize {
 
 pub fn contains(pdf: &[u8], needle: &str) -> bool {
     String::from_utf8_lossy(pdf).contains(needle)
+}
+
+/// An engine with the given user fonts and default fonts.
+pub fn engine_with(fonts: Vec<Vec<u8>>, default_fonts: Vec<Vec<u8>>) -> Engine {
+    Engine::new(EngineOptions {
+        fonts,
+        default_fonts,
+        ..EngineOptions::default()
+    })
+    .expect("valid fonts")
+}
+
+/// `fixtures/text/corpus.json`, shared with the Parley oracle.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Corpus {
+    pub font_size: f32,
+    pub fonts: Vec<String>,
+    pub samples: Vec<Sample>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct Sample {
+    pub name: String,
+    pub text: String,
+    pub language: Option<String>,
+    pub width: f32,
+}
+
+pub fn corpus() -> Corpus {
+    serde_json::from_slice(&fixture("text/corpus.json")).expect("valid corpus")
+}
+
+/// An engine with the corpus fonts: Noto Sans, Noto Naskh Arabic, Noto Sans Hebrew.
+pub fn corpus_engine(corpus: &Corpus) -> Engine {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    engine_with(
+        corpus
+            .fonts
+            .iter()
+            .map(|path| read(root.join(path)))
+            .collect(),
+        Vec::new(),
+    )
+}
+
+impl Sample {
+    pub fn style(&self, font_size: f32) -> rentnerpdf::text::ParagraphStyle {
+        rentnerpdf::text::ParagraphStyle {
+            font_size,
+            max_width: self.width,
+            language: self.language.clone(),
+            ..rentnerpdf::text::ParagraphStyle::default()
+        }
+    }
+}
+
+/// The text of a line without trailing white space and forced break.
+pub fn line_text<'a>(
+    paragraph: &'a rentnerpdf::text::Paragraph,
+    line: &rentnerpdf::text::Line,
+) -> &'a str {
+    paragraph.text()[line.text()].trim_end()
 }

@@ -24,6 +24,15 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # Text stack (D-04): shaping, with read-fonts' font model re-exported by harfrust.
 harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
+# Grapheme clusters and line break opportunities (UAX #29, #14) without the
+# dictionary/LSTM data for Thai, Lao, Khmer and Myanmar (WASM size, D-04).
+# The 2.3 requirement (locked at 2.4) keeps core/oracles/text resolvable:
+# parley_engine 0.13 pins icu_segmenter ~2.3.0 and both share one graph there.
+icu_segmenter = { version = "2.3", default-features = false, features = ["compiled_data"] }
+# Scripts (UAX #24) and the bidi classes unicode-bidi reads (one Unicode version).
+icu_properties = { version = "2.3", default-features = false, features = ["compiled_data", "unicode_bidi"] }
+# Bidi levels (UAX #9) with ICU's data instead of its own tables.
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
 # PDF writer (D-20): krilla main pinned until 0.9 is released.
 krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false }
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.

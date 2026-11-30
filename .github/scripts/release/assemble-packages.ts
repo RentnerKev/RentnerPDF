@@ -153,7 +153,7 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
 
     const main = mainManifest(raw, manifest, targets)
     const mainDirectory = stageDirectory(options.outDirectory, manifest.name)
-    for (const file of ['README.md', 'LICENSE'])
+    for (const file of ['README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md'])
         copyFileSync(join(root, file), join(mainDirectory, file))
     cpSync(join(root, 'dist'), join(mainDirectory, 'dist'), { recursive: true })
     writeManifest(mainDirectory, main)

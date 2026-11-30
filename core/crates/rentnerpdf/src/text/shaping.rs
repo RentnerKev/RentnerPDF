@@ -1,0 +1,366 @@
+//! Itemization, font fallback and shaping with harfrust.
+//!
+//! The text is split into segments of one bidi level and script (and at every
+//! forced break). Within a segment, each grapheme takes the first font of the
+//! paragraph's font chain that covers it; consecutive graphemes with the same
+//! font form a run, and every run is shaped once with its neighbors as
+//! shaping context. Per-script fallback lists come later (D-04).
+
+use std::collections::HashMap;
+use std::ops::Range;
+use std::str::FromStr;
+
+use harfrust::{Buffer, Direction, Language, ShapeOptions, ShapePlan, ShaperFont, Tag};
+
+use super::analysis::{Analysis, COMMON, ScriptTag};
+use super::fonts::{Face, FontId, FontRegistry};
+use super::model::{Cluster, Glyph, Run, ShapedParagraph};
+use super::style::ParagraphStyle;
+use crate::error::{Error, ErrorCode};
+
+/// Shape plans kept per render. A document with many languages could create
+/// many plans; beyond this bound plans are built per run instead of cached.
+const MAX_PLANS: usize = 256;
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct PlanKey {
+    font: FontId,
+    rtl: bool,
+    script: ScriptTag,
+    language: Option<Language>,
+}
+
+/// Shaping state reused across the paragraphs of one render.
+#[derive(Default)]
+pub(crate) struct Shaper {
+    scratch: Scratch,
+    analysis: Analysis,
+}
+
+/// The shape plan cache and harfrust's buffer.
+#[derive(Default)]
+struct Scratch {
+    plans: HashMap<PlanKey, ShapePlan>,
+    buffer: Buffer,
+}
+
+/// What every run of one paragraph shares.
+struct RunContext<'a> {
+    fonts: &'a FontRegistry,
+    analysis: &'a Analysis,
+    text: &'a str,
+    size: f32,
+    language: Option<Language>,
+}
+
+impl Shaper {
+    /// Shapes `text` (already white-space processed) with the font chain;
+    /// `chain` must not be empty.
+    pub(crate) fn shape(
+        &mut self,
+        fonts: &FontRegistry,
+        text: String,
+        chain: &[FontId],
+        style: &ParagraphStyle,
+    ) -> Result<ShapedParagraph, Error> {
+        let Self { scratch, analysis } = self;
+        analysis.analyze(&text, style.direction);
+        let primary = *chain
+            .first()
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
+        let context = RunContext {
+            fonts,
+            analysis,
+            text: &text,
+            size: style.font_size,
+            language: style
+                .language
+                .as_deref()
+                .and_then(|language| Language::from_str(language).ok()),
+        };
+        let mut paragraph = ShapedParagraph {
+            paragraphs: analysis.paragraphs.clone(),
+            ..ShapedParagraph::default()
+        };
+        let count = analysis.chars.len();
+        // Byte range of the current line of input, the shaping context.
+        let mut input_line = 0..line_end(&text, 0);
+        let mut start = 0;
+        while start < count {
+            if analysis.chars[start] == '\n' {
+                push_hard_break(&context, &mut paragraph, start, primary)?;
+                start += 1;
+                let next = analysis.offsets[start];
+                input_line = next..line_end(&text, next);
+                continue;
+            }
+            let level = analysis.levels[start];
+            let script = analysis.scripts[start];
+            let mut end = start + 1;
+            while end < count
+                && analysis.chars[end] != '\n'
+                && analysis.levels[end] == level
+                && analysis.scripts[end] == script
+            {
+                end += 1;
+            }
+            let segment = Segment {
+                level,
+                script,
+                input_line: input_line.clone(),
+            };
+            let mut run_start = start;
+            let mut run_font: Option<FontId> = None;
+            let mut grapheme = start;
+            while grapheme < end {
+                let mut grapheme_end = grapheme + 1;
+                while grapheme_end < end && !analysis.grapheme_start[grapheme_end] {
+                    grapheme_end += 1;
+                }
+                let font = select_font(
+                    fonts,
+                    chain,
+                    primary,
+                    run_font,
+                    &analysis.chars[grapheme..grapheme_end],
+                );
+                if let Some(current) = run_font
+                    && current != font
+                {
+                    let run = run_start..grapheme;
+                    shape_run(&context, scratch, &mut paragraph, current, run, &segment)?;
+                    run_start = grapheme;
+                }
+                run_font = Some(font);
+                grapheme = grapheme_end;
+            }
+            if let Some(font) = run_font {
+                let run = run_start..end;
+                shape_run(&context, scratch, &mut paragraph, font, run, &segment)?;
+            }
+            start = end;
+        }
+        paragraph.text = text;
+        Ok(paragraph)
+    }
+}
+
+/// Bidi level, script and shaping context of consecutive runs.
+struct Segment {
+    level: u8,
+    script: ScriptTag,
+    input_line: Range<usize>,
+}
+
+fn line_end(text: &str, from: usize) -> usize {
+    text[from..]
+        .find('\n')
+        .map_or(text.len(), |index| from + index)
+}
+
+fn face(fonts: &FontRegistry, id: FontId) -> Result<&Face, Error> {
+    fonts
+        .face(id)
+        .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))
+}
+
+/// The first font of the chain that covers the grapheme. A grapheme of only
+/// default-ignorable characters stays in the current run; one no font covers
+/// takes the primary font and renders as `.notdef`.
+fn select_font(
+    fonts: &FontRegistry,
+    chain: &[FontId],
+    primary: FontId,
+    current: Option<FontId>,
+    grapheme: &[char],
+) -> FontId {
+    if grapheme
+        .iter()
+        .all(|&c| super::analysis::is_default_ignorable(c))
+    {
+        return current.unwrap_or(primary);
+    }
+    chain
+        .iter()
+        .copied()
+        .find(|&id| fonts.face(id).is_some_and(|face| face.covers(grapheme)))
+        .unwrap_or(primary)
+}
+
+/// A forced break becomes a cluster without glyphs in a run of its own, so the
+/// clusters keep tiling the text.
+fn push_hard_break(
+    context: &RunContext<'_>,
+    paragraph: &mut ShapedParagraph,
+    index: usize,
+    font: FontId,
+) -> Result<(), Error> {
+    let face = face(context.fonts, font)?;
+    let analysis = context.analysis;
+    let run = paragraph.runs.len();
+    let cluster = paragraph.clusters.len();
+    let glyph = paragraph.glyphs.len();
+    paragraph.clusters.push(Cluster {
+        text: analysis.offsets[index]..analysis.offsets[index + 1],
+        glyphs: glyph..glyph,
+        advance: 0.0,
+        run,
+        break_before: analysis.break_before[index],
+        hard_break: true,
+        hanging: true,
+    });
+    paragraph.runs.push(Run {
+        font,
+        size: context.size,
+        level: analysis.levels[index],
+        script: COMMON,
+        clusters: cluster..cluster + 1,
+        ascent: face.ascent * context.size,
+        descent: face.descent * context.size,
+    });
+    Ok(())
+}
+
+/// Shapes the characters `chars` with one font and appends the run with its
+/// clusters in logical order.
+fn shape_run(
+    context: &RunContext<'_>,
+    scratch: &mut Scratch,
+    paragraph: &mut ShapedParagraph,
+    font: FontId,
+    chars: Range<usize>,
+    segment: &Segment,
+) -> Result<(), Error> {
+    let Scratch { plans, buffer } = scratch;
+    let (analysis, text) = (context.analysis, context.text);
+    let face = face(context.fonts, font)?;
+    let bytes = analysis.offsets[chars.start]..analysis.offsets[chars.end];
+    let rtl = segment.level % 2 == 1;
+    let direction = if rtl {
+        Direction::RightToLeft
+    } else {
+        Direction::LeftToRight
+    };
+    let script = harfrust::Script::from_iso15924_tag(Tag::new(&segment.script));
+    let key = PlanKey {
+        font,
+        rtl,
+        script: segment.script,
+        language: context.language.clone(),
+    };
+    if !plans.contains_key(&key) && plans.len() < MAX_PLANS {
+        let plan = ShapePlan::new(
+            &face.shaper,
+            direction,
+            script,
+            context.language.as_ref(),
+            &[],
+        );
+        plans.insert(key.clone(), plan);
+    }
+    let uncached;
+    let plan = match plans.get(&key) {
+        Some(plan) => plan,
+        None => {
+            uncached = ShapePlan::new(
+                &face.shaper,
+                direction,
+                script,
+                context.language.as_ref(),
+                &[],
+            );
+            &uncached
+        }
+    };
+
+    buffer.clear();
+    buffer.push_str(&text[bytes.clone()]);
+    buffer.set_pre_context(&text[segment.input_line.start..bytes.start]);
+    buffer.set_post_context(&text[bytes.end..segment.input_line.end]);
+    buffer.set_direction(direction);
+    buffer.set_script(script);
+    buffer.set_language(context.language.clone());
+    harfrust::shape(
+        &ShaperFont::new(&face.shaper),
+        buffer,
+        ShapeOptions::new().plan(Some(plan)),
+    )
+    .map_err(|error| Error::new(ErrorCode::Internal, format!("shaping failed: {error:?}")))?;
+
+    // harfrust returns right-to-left glyphs in visual order; walk them in
+    // logical order and group them by cluster (a byte offset in the run).
+    let infos = buffer.glyph_infos();
+    let positions = buffer.glyph_positions();
+    let count = infos.len();
+    let logical = |index: usize| if rtl { count - 1 - index } else { index };
+    let per_em = 1.0 / face.units_per_em;
+    let run = paragraph.runs.len();
+    let first_cluster = paragraph.clusters.len();
+    let mut index = 0;
+    while index < count {
+        let cluster_start = infos[logical(index)].cluster;
+        let glyph_start = paragraph.glyphs.len();
+        let mut advance = 0.0;
+        while index < count && infos[logical(index)].cluster == cluster_start {
+            let glyph = logical(index);
+            let position = &positions[glyph];
+            let glyph = Glyph {
+                id: infos[glyph].glyph_id,
+                advance: position.x_advance as f32 * per_em,
+                x_offset: position.x_offset as f32 * per_em,
+                y_offset: position.y_offset as f32 * per_em,
+            };
+            advance += glyph.advance;
+            paragraph.glyphs.push(glyph);
+            index += 1;
+        }
+        if rtl {
+            // Keep a cluster's glyphs in paint order.
+            paragraph.glyphs[glyph_start..].reverse();
+        }
+        let start = bytes.start + cluster_start as usize;
+        let end = if index < count {
+            bytes.start + infos[logical(index)].cluster as usize
+        } else {
+            bytes.end
+        };
+        let first_char = analysis
+            .char_at(start)
+            .filter(|_| start < end && end <= bytes.end)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::Internal,
+                    format!("shaping returned an invalid cluster {start}..{end}"),
+                )
+            })?;
+        paragraph.clusters.push(Cluster {
+            text: start..end,
+            glyphs: glyph_start..paragraph.glyphs.len(),
+            advance: advance * context.size,
+            run,
+            break_before: analysis.break_before[first_char],
+            hard_break: false,
+            hanging: text[start..end].chars().all(is_hanging_space),
+        });
+    }
+    paragraph.runs.push(Run {
+        font,
+        size: context.size,
+        level: segment.level,
+        script: segment.script,
+        clusters: first_cluster..paragraph.clusters.len(),
+        ascent: face.ascent * context.size,
+        descent: face.descent * context.size,
+    });
+    Ok(())
+}
+
+/// Spaces that hang at a line end under `white-space: normal`/`pre-line`:
+/// the space (tabs are collapsed into it) and the other breaking space
+/// separators. No-break spaces never end a line, so they are not listed.
+fn is_hanging_space(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '\u{1680}' | '\u{2000}'..='\u{2006}' | '\u{2008}'..='\u{200A}' | '\u{205F}' | '\u{3000}'
+    )
+}
