@@ -1,0 +1,8 @@
+[install]
+# Same supply-chain policy as the root package.
+minimumReleaseAge = 86400
+linker = "isolated"
+globalStore = false
+
+[test]
+root = "src/tests"

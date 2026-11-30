@@ -26,7 +26,7 @@ Deliverables:
 
 Exit: all D-xx decisions in [README](README.md#decision-register) are Accepted or explicitly deferred; spike code is deleted or promoted deliberately.
 
-Status (30.11.2026): repository skeleton, CI, security workflows and the distribution proof are done; all six spikes are merged and the decision gate is passed (every D-xx is Accepted). The spike code was deleted; the reports in [`spikes/`](spikes/) link to commit `0ce7af5`, where it can still be reproduced. Still open: the benchmark harness with S1/S2 for two competitor libraries.
+Status (30.11.2026): repository skeleton, CI, security workflows and the distribution proof are done; all six spikes are merged and the decision gate is passed (every D-xx is Accepted). The spike code was deleted; the reports in [`spikes/`](spikes/) link to commit `0ce7af5`, where it can still be reproduced. The benchmark harness in [`benchmarks/`](../../benchmarks/README.md) runs S1/S2 against React-PDF and pdfmake with the correctness gate; RentnerPDF joins it as an adapter in Phase 1. With it, all Phase 0 deliverables are done.
 
 ## Phase 1 – `0.1.0` "Boxes, text and the authoring API"
 

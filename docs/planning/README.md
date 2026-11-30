@@ -56,4 +56,3 @@ Status values: **Proposed** (recommendation written, awaiting discussion), **Acc
 1. Is a dedicated benchmark machine available, or should public numbers come from a fixed cloud instance type?
 2. Default font family for D-21 (for example Inter or Noto Sans) – can be decided in Phase 1.
 3. The first public npm publication (bootstrap of all packages and Trusted Publishers) needs a separate, explicit approval. The distribution proof (`platforms.yml`) is ready; nothing is published.
-4. The Phase 0 benchmark harness (S1/S2 against two competitor libraries) is not built yet: finish it before Phase 1 starts, or build it alongside Phase 1?

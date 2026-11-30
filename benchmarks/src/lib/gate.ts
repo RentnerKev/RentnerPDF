@@ -1,0 +1,121 @@
+import { spawnSync } from 'node:child_process'
+import { extractText, getDocumentProxy } from 'unpdf'
+import type { GateCheck, GateResult } from '../measure/Types/result.ts'
+import type { Scenario } from '../scenarios/Types/scenario.ts'
+
+const standard14 =
+    /\/BaseFont\s*\/(?:[A-Z]{6}\+)?(?:Helvetica|Times|Courier|Symbol|ZapfDingbats)\b/g
+
+export interface FontInfo {
+    readonly embeddedFontFiles: number
+    readonly standard14: readonly string[]
+}
+
+/**
+ * Scans the uncompressed PDF objects for font programs. Font dictionaries are
+ * not inside object streams in the outputs measured here; a library that
+ * compresses them needs a real PDF parser instead.
+ */
+export const fontInfo = (bytes: Uint8Array): FontInfo => {
+    const text = new TextDecoder('latin1').decode(bytes)
+    return {
+        embeddedFontFiles: text.match(/\/FontFile[23]?\b/g)?.length ?? 0,
+        standard14: [...new Set(text.match(standard14) ?? [])],
+    }
+}
+
+const compact = (value: string): string => value.replace(/\s+/g, '')
+
+/** Strings from `expected` that the extracted text does not contain, ignoring whitespace. */
+export const missingStrings = (
+    text: string,
+    expected: readonly string[],
+): string[] => {
+    const haystack = compact(text)
+    return expected.filter((value) => !haystack.includes(compact(value)))
+}
+
+const check = (
+    name: string,
+    passed: boolean,
+    detail: string,
+    required = true,
+): GateCheck => ({
+    name,
+    status: passed ? 'passed' : 'failed',
+    required,
+    detail,
+})
+
+export const gateResult = (checks: readonly GateCheck[]): GateResult => ({
+    passed: checks.every(
+        (entry) => !entry.required || entry.status !== 'failed',
+    ),
+    checks,
+})
+
+/** `qpdf --check` when qpdf is on the PATH; exit code 3 means warnings only. */
+export const qpdfCheck = (path: string): GateCheck => {
+    const result = spawnSync('qpdf', ['--check', path], { encoding: 'utf8' })
+    if (result.error) {
+        return {
+            name: 'qpdf',
+            status: 'skipped',
+            required: true,
+            detail: 'qpdf not found on PATH',
+        }
+    }
+    const ok = result.status === 0 || result.status === 3
+    return check(
+        'qpdf',
+        ok,
+        ok ? `exit ${result.status}` : result.stdout.trim(),
+    )
+}
+
+export const runGate = async (
+    bytes: Uint8Array,
+    path: string,
+    scenario: Scenario,
+): Promise<GateResult> => {
+    // pdf.js may detach the buffer it receives, so it gets a real copy
+    // (`Buffer#slice` would share memory with the caller's bytes).
+    const pdf = await getDocumentProxy(new Uint8Array(bytes))
+    const { totalPages, text } = await extractText(pdf, { mergePages: true })
+    const missing = missingStrings(text, scenario.expectedText)
+    const lost = missingStrings(text, scenario.allText)
+    const fonts = fontInfo(bytes)
+    return gateResult([
+        check(
+            'header',
+            new TextDecoder('latin1').decode(bytes.subarray(0, 5)) === '%PDF-',
+            'file starts with %PDF-',
+        ),
+        check(
+            'pages',
+            totalPages === scenario.pages,
+            `${totalPages} of ${scenario.pages} expected`,
+        ),
+        check(
+            'text',
+            missing.length === 0,
+            missing.length === 0
+                ? `${scenario.expectedText.length} key strings found`
+                : `missing: ${missing.join(' | ')}`,
+        ),
+        check(
+            'fonts',
+            fonts.embeddedFontFiles > 0 && fonts.standard14.length === 0,
+            `${fonts.embeddedFontFiles} embedded font program(s)${fonts.standard14.length > 0 ? `, standard 14: ${fonts.standard14.join(', ')}` : ''}`,
+        ),
+        check(
+            'text-fidelity',
+            lost.length === 0,
+            lost.length === 0
+                ? `all ${scenario.allText.length} strings extractable`
+                : `${lost.length} of ${scenario.allText.length} strings not extractable, e.g. ${lost.slice(0, 3).join(' | ')}`,
+            false,
+        ),
+        qpdfCheck(path),
+    ])
+}

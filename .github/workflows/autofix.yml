@@ -41,6 +41,7 @@ jobs:
               run: |
                   git ls-files -z -- \
                     web/src scripts docs \
+                    benchmarks/src benchmarks/package.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md \
                     README.md SECURITY.md package.json tsconfig.json tsconfig.type-tests.json \
                     .oxlintrc.json bunfig.toml cliff.toml \
                     ':(glob,exclude)**/dist/**' ':(glob,exclude)**/node_modules/**' \

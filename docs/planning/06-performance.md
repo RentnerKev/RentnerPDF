@@ -95,7 +95,7 @@ PDFKit, jsPDF, pdfmake, React-PDF, pdf-lib (where its low-level model can expres
 | B. Dedicated bare-metal or fixed cloud machine for public numbers + CI regression tracking with an instruction-counting service (for example CodSpeed) | Stable public numbers, deterministic PR regression signals | Machine cost/maintenance; service dependency                           |
 | C. Only local developer machines                                                                                                                       | Zero cost                                                  | Not reproducible, not credible                                         |
 
-**Recommendation:** B. PR-level regression tracking with CodSpeed's CPU simulation (instruction counts with a cache model, deterministic, free credits for OSI-licensed non-commercial projects) for Rust benchmarks written with divan, plus its Node integration (tinybench/vitest) for the binding layer. Syscalls are excluded from the simulation, so I/O-heavy effects and multithreaded scaling still need the dedicated machine. Public comparison numbers come from that machine with documented specs, re-run for every minor release. Everyone can reproduce locally with `bun run bench -- --scenario s2`.
+**Recommendation:** B. PR-level regression tracking with CodSpeed's CPU simulation (instruction counts with a cache model, deterministic, free credits for OSI-licensed non-commercial projects) for Rust benchmarks written with divan, plus its Node integration (tinybench/vitest) for the binding layer. Syscalls are excluded from the simulation, so I/O-heavy effects and multithreaded scaling still need the dedicated machine. Public comparison numbers come from that machine with documented specs, re-run for every minor release. Everyone can reproduce locally with `bun run bench:install && bun run bench --scenario s2`.
 
 ### D-13 – Performance budgets
 
@@ -103,6 +103,6 @@ After Phase 0 establishes baselines, CI enforces budgets for selected metrics (f
 
 ### Publication
 
-- `benchmarks/` directory in this repository with its own `package.json` (competitor libraries stay out of the main package's dependencies), scenario data, adapters, runner and report generator.
+- `benchmarks/` directory in this repository with its own `package.json` (competitor libraries stay out of the main package's dependencies), scenario data, adapters, runner and report generator. Phase 0 built it for S1/S2 with React-PDF and pdfmake ([usage and method](../../benchmarks/README.md)); further scenarios and libraries are added as the engine grows.
 - Results page on the documentation site with charts, methodology, raw JSON downloads and a changelog of methodology changes.
 - Each published result links the exact commit of the benchmark code that produced it.
