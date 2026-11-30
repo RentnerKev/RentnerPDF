@@ -1,0 +1,50 @@
+[package]
+name = "text-stack"
+description = "Spike B: compares Parley's engine with an own pipeline for RentnerPDF text layout."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["parley", "own", "pdf", "complex-scripts"]
+# Dictionary-based line breaking for Thai, Lao, Khmer, Myanmar and CJK.
+complex-scripts = ["parley_engine?/complex-scripts"]
+parley = ["dep:parley_engine", "dep:fontique"]
+own = ["dep:harfrust", "dep:skrifa", "dep:icu_segmenter", "dep:icu_properties", "dep:unicode-bidi"]
+pdf = ["dep:krilla"]
+
+[dependencies]
+hypher = { workspace = true }
+parley_engine = { workspace = true, optional = true }
+fontique = { workspace = true, optional = true }
+harfrust = { workspace = true, optional = true }
+skrifa = { workspace = true, optional = true }
+icu_segmenter = { workspace = true, optional = true }
+icu_properties = { workspace = true, optional = true }
+unicode-bidi = { workspace = true, optional = true }
+krilla = { workspace = true, optional = true }
+
+[[bin]]
+name = "bench"
+required-features = ["parley", "own"]
+
+[[bin]]
+name = "corpus-report"
+required-features = ["parley", "own"]
+
+[[bin]]
+name = "render-corpus"
+required-features = ["parley", "own", "pdf"]
+
+[[test]]
+name = "corpus"
+required-features = ["parley", "own", "pdf"]
+
+[[test]]
+name = "breaking"
+required-features = ["own"]
+
+[lints]
+workspace = true
