@@ -108,3 +108,32 @@ jobs:
 
             - name: Check package contents
               run: bun run pack:check
+
+    benchmarks:
+        name: benchmarks
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install harness dependencies
+              working-directory: benchmarks
+              run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Typecheck and test the harness
+              # The tests render every scenario with every adapter and run the correctness gate.
+              working-directory: benchmarks
+              run: bun run check
+
+            - name: Smoke-run the harness
+              # Hosted runners are too noisy for comparable numbers (D-12); this only proves the pipeline.
+              working-directory: benchmarks
+              run: bun run bench --quick --runtime bun --cold-runs 1

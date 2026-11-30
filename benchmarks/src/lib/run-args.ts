@@ -1,0 +1,99 @@
+import { isLibraryId, libraryIds } from '../adapters/index.ts'
+import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { Runtime } from '../measure/Types/result.ts'
+import { isScenarioId, scenarioIds } from '../scenarios/index.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+
+export interface RunArgs {
+    readonly scenarios: readonly ScenarioId[]
+    readonly libraries: readonly LibraryId[]
+    readonly runtimes: readonly Runtime[]
+    readonly quick: boolean
+    readonly coldRuns: number
+    readonly out?: string
+}
+
+const isRuntime = (value: string): value is Runtime =>
+    value === 'bun' || value === 'node'
+
+const list = <T extends string>(
+    raw: string | undefined,
+    all: readonly T[],
+    guard: (value: string) => value is T,
+    label: string,
+): readonly T[] => {
+    if (raw === undefined) return all
+    return raw.split(',').map((value) => {
+        const trimmed = value.trim()
+        if (!guard(trimmed)) throw new Error(`unknown ${label}: ${trimmed}`)
+        return trimmed
+    })
+}
+
+export const usage = `Usage: bun run bench [options]
+
+  --scenario s1,s2           scenarios to run (default: all)
+  --library react-pdf,pdfmake libraries to run (default: all)
+  --runtime bun,node         runtimes to use (default: all on the PATH)
+  --cold-runs <n>            fresh processes per cold-start measurement (default: 10, quick: 3)
+  --quick                    short measurement for smoke tests; numbers are not comparable
+  --out <file>               result file (default: results/<timestamp>.json)
+`
+
+export const parseRunArgs = (
+    args: readonly string[],
+    availableRuntimes: readonly Runtime[],
+): RunArgs => {
+    const values = new Map<string, string>()
+    for (let index = 0; index < args.length; index += 1) {
+        const arg = args[index] ?? ''
+        if (arg === '--quick') continue
+        if (!arg.startsWith('--'))
+            throw new Error(`unexpected argument: ${arg}`)
+        const value = args[index + 1]
+        if (value === undefined || value.startsWith('--')) {
+            throw new Error(`missing value for ${arg}`)
+        }
+        values.set(arg.slice(2), value)
+        index += 1
+    }
+    const known = new Set([
+        'scenario',
+        'library',
+        'runtime',
+        'cold-runs',
+        'out',
+    ])
+    for (const key of values.keys()) {
+        if (!known.has(key)) throw new Error(`unknown option: --${key}`)
+    }
+    const quick = args.includes('--quick')
+    const coldRuns = Number(values.get('cold-runs') ?? (quick ? 3 : 10))
+    if (!Number.isInteger(coldRuns) || coldRuns < 1) {
+        throw new Error('--cold-runs must be a positive integer')
+    }
+    const out = values.get('out')
+    return {
+        scenarios: list(
+            values.get('scenario'),
+            scenarioIds,
+            isScenarioId,
+            'scenario',
+        ),
+        libraries: list(
+            values.get('library'),
+            libraryIds,
+            isLibraryId,
+            'library',
+        ),
+        runtimes: list(
+            values.get('runtime'),
+            availableRuntimes,
+            isRuntime,
+            'runtime',
+        ),
+        quick,
+        coldRuns,
+        ...(out ? { out } : {}),
+    }
+}

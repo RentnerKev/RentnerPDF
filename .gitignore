@@ -21,3 +21,6 @@ core/target/
 
 # Staged npm packages from pack:packages
 packages/
+
+# Benchmark results and output PDFs (published results link their commit instead)
+benchmarks/results/

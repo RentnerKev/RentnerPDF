@@ -30,6 +30,9 @@ jobs:
                   bun-version: 1.4.5
             - name: Audit resolved locked dependencies
               run: bun audit --audit-level=high
+            - name: Audit benchmark harness dependencies
+              working-directory: benchmarks
+              run: bun audit --audit-level=high
 
     cargo:
         name: Cargo deny

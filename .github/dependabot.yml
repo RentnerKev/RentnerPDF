@@ -21,6 +21,27 @@ updates:
       commit-message:
           prefix: deps
 
+    # Benchmark harness: competitor libraries pinned exactly, kept out of the product graph.
+    - package-ecosystem: bun
+      directory: /benchmarks
+      schedule:
+          interval: daily
+          time: '03:00'
+          timezone: Europe/Berlin
+      cooldown:
+          default-days: 1
+      groups:
+          routine-updates:
+              applies-to: version-updates
+              patterns: ['*']
+              update-types: [minor, patch]
+      open-pull-requests-limit: 10
+      labels:
+          - dependencies
+          - bun
+      commit-message:
+          prefix: deps
+
     - package-ecosystem: cargo
       directory: /core
       schedule:
