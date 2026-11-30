@@ -1,0 +1,22 @@
+{
+    "description": "Test fonts for bidi and font fallback. Unhinted TTF files from the official Noto release repository at a pinned commit; SIL Open Font License 1.1 (OFL.txt). Noto Sans itself is the bundled default font in web/src/fonts.",
+    "repository": "https://github.com/notofonts/notofonts.github.io",
+    "commit": "7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444",
+    "files": [
+        {
+            "name": "NotoSansHebrew-Regular.ttf",
+            "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444/fonts/NotoSansHebrew/unhinted/ttf/NotoSansHebrew-Regular.ttf",
+            "sha256": "04272f5600d0ec816d31d0df73b23aa8d3501ea359ebe820da31c11ffcf00853"
+        },
+        {
+            "name": "NotoNaskhArabic-Regular.ttf",
+            "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444/fonts/NotoNaskhArabic/unhinted/ttf/NotoNaskhArabic-Regular.ttf",
+            "sha256": "c34fdbd98af4dbc45ca192a23d2eeb77032add83086f5fe32957d23b3f36b221"
+        },
+        {
+            "name": "OFL.txt",
+            "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444/fonts/LICENSE",
+            "sha256": "f2095b08bed08b23a6fe26112fcd679a2bee3f002eef077eb05d215ed1051bd8"
+        }
+    ]
+}

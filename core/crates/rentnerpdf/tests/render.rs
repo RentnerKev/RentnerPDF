@@ -1,6 +1,7 @@
 mod common;
 
 use common::{contains, engine, fixture, page_count};
+use rentnerpdf::text::ParagraphStyle;
 use rentnerpdf::{Engine, EngineOptions, ErrorCode};
 
 #[test]
@@ -49,6 +50,27 @@ fn overflowing_text_continues_on_new_pages_of_the_same_size() {
     );
     let pdf = engine().render(input.as_bytes()).expect("render");
     assert_eq!(page_count(&pdf), 4);
+}
+
+#[test]
+fn long_paragraphs_wrap_to_the_page_width_and_continue_on_new_pages() {
+    let words = vec!["Rechnungsposition"; 400].join(" ");
+    let style = ParagraphStyle {
+        max_width: 419.53,
+        ..ParagraphStyle::default()
+    };
+    let lines = engine()
+        .layout_paragraph(&words, &style)
+        .expect("layout")
+        .lines()
+        .len();
+    // 18 pt per line: an A5 page (595.28 pt) holds 33 lines.
+    assert!(lines > 33, "{lines} lines");
+    let input = format!(
+        r#"{{"v":0,"pages":[{{"size":"A5","children":[{{"t":"text","text":"{words}"}}]}}]}}"#
+    );
+    let pdf = engine().render(input.as_bytes()).expect("render");
+    assert_eq!(page_count(&pdf), lines.div_ceil(33));
 }
 
 #[test]

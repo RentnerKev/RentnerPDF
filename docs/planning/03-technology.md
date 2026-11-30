@@ -123,6 +123,13 @@ Without system fonts (WASM, serverless, deterministic output), a "hello world" n
 
 **Recommendation:** B for a minimal Latin default (files, not compiled into the binary, so WASM size is unaffected), plus C later for broader script coverage. System font loading (`loadSystemFonts()`) exists as an explicit opt-in in native builds only.
 
+**Decision (30.11.2026):** B with **Noto Sans** (Phase 1 step 2). The main package ships Regular, Bold, Italic and Bold Italic as unhinted TTF files (version 2.015, 1.75 MB, 0.92 MB gzip; Latin, Greek, Cyrillic) in `dist/fonts/` with the OFL text, from `web/src/fonts/`. The files are unmodified upstream files from [notofonts/notofonts.github.io](https://github.com/notofonts/notofonts.github.io) at a pinned commit; `sources.json` records their URLs and SHA-256 hashes, the tests verify them, and `THIRD_PARTY_NOTICES.md` carries the notice. Behavior:
+
+- `createEngine()` registers the family as _default fonts_ unless `createEngine({ defaultFont: false })`. The family serves text when no user font is given and backs up user fonts for characters they lack.
+- User fonts win for the families they define: a user font whose family is "Noto Sans" replaces the whole bundled family. The first user font's family is the default family; generic names such as `sans-serif` resolve to it.
+- The engine reads family (name ID 16, else 1), weight (`usWeightClass`) and slant from each font and selects faces with a CSS font-matching subset (family, then `font-style`, then `font-weight`); synthetic bold/italic and variable axes are not supported yet.
+- The test suites use the bundled Regular instead of a separate fixture copy.
+
 ## Supporting tools
 
 | Purpose                 | Choice                                                         | Notes                                                                             |

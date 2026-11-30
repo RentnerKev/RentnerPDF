@@ -11,7 +11,9 @@ const fixture = (path: string): Uint8Array =>
         readFileSync(new URL(`../../../../fixtures/${path}`, import.meta.url)),
     )
 
-const font = fixture('fonts/NotoSans-Regular.ttf')
+const font = new Uint8Array(
+    readFileSync(new URL('../../fonts/NotoSans-Regular.ttf', import.meta.url)),
+)
 const fixtureDocument = (path: string): DocumentInput =>
     JSON.parse(new TextDecoder().decode(fixture(path))) as DocumentInput
 
@@ -49,8 +51,8 @@ describe('createEngine', () => {
         expect(() => engine.renderSync(invalid)).toThrow(RentnerPdfError)
     })
 
-    test('text needs a font', async () => {
-        const engine = await createEngine()
+    test('text needs a font without the default font', async () => {
+        const engine = await createEngine({ defaultFont: false })
         expect(() => engine.renderSync(hello)).toThrow(
             expect.objectContaining({
                 code: 'FONT_NOT_FOUND',
