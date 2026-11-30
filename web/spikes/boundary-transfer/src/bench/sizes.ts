@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -82,11 +82,12 @@ export function decoderSizes(): CodeSize[] {
                 join(wasmSizeDir, variant, 'transfer_wasm_bg.wasm'),
             ),
     )
-    sizes.push({
-        name: 'transfer_napi.node (all decoders)',
-        kind: 'native-addon',
-        bytes: statSync(nativeAddon).size,
-        gzip: gzipSync(readFileSync(nativeAddon), { level: 9 }).byteLength,
-    })
+    sizes.push(
+        measureFile(
+            'transfer_napi.node (all decoders)',
+            'native-addon',
+            nativeAddon,
+        ),
+    )
     return sizes
 }
