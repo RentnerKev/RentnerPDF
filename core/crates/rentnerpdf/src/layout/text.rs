@@ -1,0 +1,152 @@
+//! Text leaves: a text node's paragraph, shaped once while the tree is built
+//! and broken into lines for every width the layout algorithms ask about.
+
+use taffy::AvailableSpace;
+
+use super::paint_style::fill;
+use crate::display::Fill;
+use crate::error::Error;
+use crate::style::{LineHeight, TextStyle, TextTransform};
+use crate::text::{
+    FontRegistry, LineHeight as TextLineHeight, LineLayout, ParagraphStyle, ShapedText, Typesetter,
+};
+
+/// Lines may be this much (in points) wider than the box and still count as
+/// fitting, as in line breaking, so a width measured from the same advances
+/// never wraps through rounding.
+const WIDTH_TOLERANCE: f32 = 1e-3;
+
+pub(crate) struct TextLeaf {
+    shaped: ShapedText,
+    style: ParagraphStyle,
+    pub(super) fill: Fill,
+    min_content: f32,
+    max_content: f32,
+    max_content_height: f32,
+    /// The lines at the final content width, set after sizing.
+    pub(super) lines: LineLayout,
+}
+
+impl TextLeaf {
+    pub(super) fn new(
+        typesetter: &mut Typesetter<'_>,
+        fonts: &FontRegistry,
+        text: &str,
+        text_style: &TextStyle,
+        language: Option<&str>,
+    ) -> Result<Self, Error> {
+        let style = paragraph_style(text_style, language, fonts);
+        let transformed = transform(text, text_style.text_transform);
+        // A zero font size draws nothing, as in CSS.
+        let shaped = if style.font_size > 0.0 {
+            typesetter.shape(transformed.as_deref().unwrap_or(text), &style)?
+        } else {
+            ShapedText::default()
+        };
+        let max_content_layout = shaped.lines_at(&style, f32::INFINITY);
+        Ok(Self {
+            min_content: shaped.min_content_width(),
+            max_content: max_content_layout.width,
+            max_content_height: max_content_layout.height,
+            fill: fill(text_style.color),
+            lines: LineLayout::default(),
+            shaped,
+            style,
+        })
+    }
+
+    pub(super) fn shaped(&self) -> &ShapedText {
+        &self.shaped
+    }
+
+    /// Taffy's measure function: the content size for the known dimensions
+    /// and the available space. Taffy passes known dimensions of the border
+    /// box but the available space of the content box, so with a known width
+    /// the content width is the available one.
+    pub(super) fn measure(
+        &self,
+        known: taffy::Size<Option<f32>>,
+        available: taffy::Size<AvailableSpace>,
+    ) -> taffy::Size<f32> {
+        let width = match (known.width, available.width) {
+            (Some(_), AvailableSpace::Definite(content)) => content,
+            (Some(width), _) => width,
+            (None, AvailableSpace::MinContent) => self.min_content,
+            (None, AvailableSpace::MaxContent) => self.max_content,
+            (None, AvailableSpace::Definite(width)) => {
+                width.min(self.max_content).max(self.min_content)
+            }
+        };
+        let height = known.height.unwrap_or_else(|| self.height_at(width));
+        taffy::Size { width, height }
+    }
+
+    fn height_at(&self, width: f32) -> f32 {
+        if width + WIDTH_TOLERANCE >= self.max_content {
+            self.max_content_height
+        } else {
+            self.shaped.lines_at(&self.style, width).height
+        }
+    }
+
+    /// Breaks the lines for the final content width.
+    pub(super) fn set_width(&mut self, width: f32) {
+        self.lines = self.shaped.lines_at(&self.style, width.max(0.0));
+    }
+}
+
+/// `text-transform` with Unicode's full case mappings (`ß` becomes `SS`);
+/// language-specific mappings such as the Turkish dotted `i` are not
+/// applied yet. `capitalize` uppercases the first letter or digit of every
+/// word, a word starting after white space. `None` keeps the text.
+fn transform(text: &str, transform: TextTransform) -> Option<String> {
+    match transform {
+        TextTransform::None => None,
+        TextTransform::Uppercase => Some(text.to_uppercase()),
+        TextTransform::Lowercase => Some(text.to_lowercase()),
+        TextTransform::Capitalize => {
+            let mut out = String::with_capacity(text.len());
+            let mut word_start = true;
+            for character in text.chars() {
+                if character.is_whitespace() {
+                    word_start = true;
+                    out.push(character);
+                } else if word_start && character.is_alphanumeric() {
+                    word_start = false;
+                    out.extend(character.to_uppercase());
+                } else {
+                    if character.is_alphanumeric() {
+                        word_start = false;
+                    }
+                    out.push(character);
+                }
+            }
+            Some(out)
+        }
+    }
+}
+
+/// The text pipeline's style for a text node: its class and typed styles plus
+/// the language. `line-height: normal` uses the ascent and descent of the
+/// paragraph's primary font, as browsers do.
+fn paragraph_style(
+    text: &TextStyle,
+    language: Option<&str>,
+    fonts: &FontRegistry,
+) -> ParagraphStyle {
+    let mut style = ParagraphStyle {
+        language: language.map(str::to_owned),
+        ..text.paragraph.clone()
+    };
+    style.line_height = match text.line_height {
+        LineHeight::Points(points) => TextLineHeight::Points(points),
+        LineHeight::Normal => fonts
+            .font_chain(&style)
+            .first()
+            .and_then(|primary| fonts.face(*primary))
+            .map_or(TextLineHeight::default(), |face| {
+                TextLineHeight::Points((face.ascent + face.descent) * style.font_size)
+            }),
+    };
+    style
+}

@@ -128,7 +128,7 @@ impl Engine {
     pub fn render_detailed(&self, input: &[u8]) -> Result<RenderOutput, Error> {
         let document = decode(input, &self.limits)?;
         let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
-        let display = layout(&document, &styles, &self.fonts, &self.limits)?;
+        let display = layout(&document, &styles, &self.fonts, &self.limits)?.display;
         let page_count = display.pages.len();
         let pdf = write(&display, &self.fonts, &document.meta)?;
         Ok(RenderOutput {

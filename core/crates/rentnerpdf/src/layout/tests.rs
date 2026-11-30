@@ -1,0 +1,155 @@
+//! Pagination internals (colocated, see 08 – Testing): scenarios that read
+//! page fragments and wrap diagnostics, and the property tests with random
+//! documents (Spike A follow-up). What reaches the PDF is tested through the
+//! public API in `tests/layout.rs`.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test code asserts invariants"
+)]
+
+mod invariants;
+mod properties;
+mod scenarios;
+
+use std::path::PathBuf;
+use std::sync::LazyLock;
+
+use super::flow::EPSILON;
+use super::paginate::{Fragment, FragmentKind, Pagination, WrapReason, paginate};
+use super::tree::{BoxId, BoxTree};
+use crate::decode::decode;
+use crate::limits::Limits;
+use crate::style::{StyleSystem, style_document};
+use crate::text::{FontOrigin, FontRegistry};
+
+/// Noto Sans regular and bold from the npm package's bundled fonts.
+static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/fonts");
+    let mut fonts = FontRegistry::default();
+    for file in ["NotoSans-Regular.ttf", "NotoSans-Bold.ttf"] {
+        let data = std::fs::read(directory.join(file)).expect("bundled font");
+        fonts.register(data, FontOrigin::User).expect("valid font");
+    }
+    fonts
+});
+
+static STYLES: LazyLock<StyleSystem> = LazyLock::new(StyleSystem::new);
+
+/// A laid-out and paginated document.
+struct Laid {
+    tree: BoxTree,
+    pagination: Pagination,
+}
+
+/// One line or atomic box on a page: the units pagination places.
+#[derive(Debug, Clone, Copy)]
+struct Unit<'a> {
+    page: usize,
+    /// Position among the page's units.
+    order: usize,
+    fragment: &'a Fragment,
+}
+
+fn lay_out(json: &str) -> Laid {
+    try_lay_out(json, &Limits::default()).unwrap_or_else(|error| panic!("layout failed: {error}"))
+}
+
+fn try_lay_out(json: &str, limits: &Limits) -> Result<Laid, crate::Error> {
+    let document = decode(json.as_bytes(), limits)?;
+    let (styles, _) = style_document(&document, &STYLES, false)?;
+    let mut tree = BoxTree::build(&document, &styles, &FONTS)?;
+    tree.compute_sizes();
+    tree.compute_flows();
+    let pagination = paginate(&tree, limits)?;
+    Ok(Laid { tree, pagination })
+}
+
+impl Laid {
+    fn page_count(&self) -> usize {
+        self.pagination.pages.len()
+    }
+
+    /// The node at an IR path such as `pages[0].children[1]`.
+    fn node(&self, path: &str) -> BoxId {
+        (0..self.tree.nodes.len())
+            .map(|index| BoxId::from_node(taffy::NodeId::from(index)))
+            .find(|id| self.tree.path(*id) == path)
+            .unwrap_or_else(|| panic!("no node at {path}"))
+    }
+
+    fn units(&self) -> Vec<Unit<'_>> {
+        let mut units = Vec::new();
+        for (page, fragments) in self.pagination.pages.iter().enumerate() {
+            let mut order = 0;
+            for fragment in &fragments.fragments {
+                if matches!(
+                    fragment.kind,
+                    FragmentKind::Lines { .. } | FragmentKind::Atomic { .. }
+                ) {
+                    units.push(Unit {
+                        page,
+                        order,
+                        fragment,
+                    });
+                    order += 1;
+                }
+            }
+        }
+        units
+    }
+
+    /// Whether `ancestor` is `node` or one of its ancestors.
+    fn contains(&self, ancestor: BoxId, node: BoxId) -> bool {
+        let mut current = Some(node);
+        while let Some(id) = current {
+            if id == ancestor {
+                return true;
+            }
+            current = self.tree.node(id).parent;
+        }
+        false
+    }
+
+    /// Units that belong to `node`: its own and its descendants'.
+    fn units_of(&self, node: BoxId) -> Vec<Unit<'_>> {
+        self.units()
+            .into_iter()
+            .filter(|unit| self.contains(node, unit.fragment.node))
+            .collect()
+    }
+
+    /// Pages that hold units of `node`, in order and without repeats.
+    fn pages_of(&self, node: BoxId) -> Vec<usize> {
+        let mut pages: Vec<usize> = self.units_of(node).iter().map(|unit| unit.page).collect();
+        pages.dedup();
+        pages
+    }
+
+    /// Line ranges of a text node, per fragment.
+    fn line_fragments(&self, node: BoxId) -> Vec<(usize, std::ops::Range<usize>)> {
+        self.units()
+            .iter()
+            .filter(|unit| unit.fragment.node == node)
+            .filter_map(|unit| match &unit.fragment.kind {
+                FragmentKind::Lines { lines, .. } => Some((unit.page, lines.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn has_diagnostic(&self, node: BoxId, reason: WrapReason) -> bool {
+        self.pagination
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.node == node && diagnostic.reason == reason)
+    }
+}
+
+fn assert_close(actual: f32, expected: f32) {
+    assert!(
+        (actual - expected).abs() <= EPSILON,
+        "expected {expected}, got {actual}"
+    );
+}

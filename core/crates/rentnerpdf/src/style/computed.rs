@@ -76,12 +76,11 @@ impl<T> Corners<T> {
 
 /// The specified style of one node: what its class list and typed `style`
 /// set. `None` means "not set": styling applies inheritance and initial
-/// values. Phase 1 step 4 (block and flex layout) reads the box properties;
-/// the interim layout uses padding, colors and text properties.
+/// values. Layout reads the box, flex, grid, paging and text properties.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[allow(
     dead_code,
-    reason = "box, flex, grid and paging properties are read by the block and flex layout (Phase 1 step 4) and pagination (Phase 2)"
+    reason = "opacity, radii, text decoration, wrapping and table properties wait for display-list paths and groups, the text pipeline and tables"
 )]
 pub(crate) struct ComputedStyle {
     pub(crate) display: Option<Display>,

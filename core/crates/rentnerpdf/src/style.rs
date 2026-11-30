@@ -27,8 +27,17 @@ mod variant;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
-pub(crate) use color::Rgba;
-pub(crate) use document::{DocumentStyles, LineHeight, PageStyle, TextStyle, style_document};
+pub(crate) use color::{Color, Rgba};
+pub(crate) use computed::{ComputedStyle, Edges};
+pub(crate) use decl::{
+    Align, BorderStyle, BreakBetween, BreakInside, Display, Distribute, FlexDirection, FlexWrap,
+    GridLine, GridTemplate, LengthOrAuto, Overflow, Position, Size, TextTransform, Track,
+    TrackBreadth,
+};
+pub(crate) use document::{
+    DocumentStyles, LineHeight, NodeStyle, PageStyle, TextStyle, style_document,
+};
+pub(crate) use units::Length;
 
 use class_list::{ClassList, parse_class_list};
 use theme::Theme;

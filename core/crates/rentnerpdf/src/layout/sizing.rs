@@ -1,0 +1,230 @@
+//! Sizing: Taffy's block, flexbox and grid algorithms run on the box tree
+//! through the low-level API (`LayoutPartialTree`, `CacheTree`, the
+//! container traits and `LayoutContainingBlock`), with text leaves measured
+//! by the text pipeline. Each page template is laid out once at its content
+//! width with unlimited height; pagination fragments that result.
+
+use taffy::{
+    AvailableSpace, BlockContext, CacheTree, LayoutBlockContainer, LayoutContainingBlock,
+    LayoutFlexboxContainer, LayoutGridContainer, LayoutInput, LayoutOutput, LayoutPartialTree,
+    NodeId, RunMode, TraversePartialTree, TraverseTree, compute_block_layout,
+    compute_cached_layout, compute_flexbox_layout, compute_grid_layout, compute_hidden_layout,
+    compute_leaf_layout, compute_oof_layout, compute_root_layout,
+};
+
+use super::tree::{BoxId, BoxKind, BoxTree};
+
+/// Children of a node as Taffy ids.
+pub(super) struct ChildIds<'a>(std::slice::Iter<'a, BoxId>);
+
+impl Iterator for ChildIds<'_> {
+    type Item = NodeId;
+
+    fn next(&mut self) -> Option<NodeId> {
+        self.0.next().copied().map(NodeId::from)
+    }
+}
+
+impl BoxTree {
+    fn by_node(&self, node: NodeId) -> &super::tree::BoxNode {
+        &self.nodes[usize::from(node)]
+    }
+
+    fn by_node_mut(&mut self, node: NodeId) -> &mut super::tree::BoxNode {
+        &mut self.nodes[usize::from(node)]
+    }
+
+    /// Lays out every page template, then breaks each text leaf into lines
+    /// at its final content width.
+    pub(super) fn compute_sizes(&mut self) {
+        for index in 0..self.templates.len() {
+            let template = &self.templates[index];
+            let (root, width) = (template.root, template.width);
+            compute_root_layout(
+                self,
+                root.into(),
+                taffy::Size {
+                    width: AvailableSpace::Definite(width),
+                    height: AvailableSpace::MaxContent,
+                },
+            );
+        }
+        for node in &mut self.nodes {
+            let layout = &node.layout;
+            let content_width = layout.size.width
+                - layout.padding.left
+                - layout.padding.right
+                - layout.border.left
+                - layout.border.right;
+            if let BoxKind::Text(leaf) = &mut node.kind {
+                leaf.set_width(content_width);
+            }
+        }
+    }
+
+    fn compute_node(
+        &mut self,
+        node: NodeId,
+        inputs: LayoutInput,
+        block_ctx: Option<&mut BlockContext<'_>>,
+    ) -> LayoutOutput {
+        // An ancestor with `display: none` hides the whole subtree.
+        if inputs.run_mode == RunMode::PerformHiddenLayout {
+            return compute_hidden_layout(self, node);
+        }
+        compute_cached_layout(self, node, inputs, |tree, node, inputs| {
+            let has_children = tree.child_count(node) > 0;
+            let display = tree.by_node(node).style.display;
+            let mut output = match (display, has_children) {
+                (taffy::Display::None, _) => compute_hidden_layout(tree, node),
+                (taffy::Display::Block, true) => {
+                    compute_block_layout(tree, node, inputs, block_ctx)
+                }
+                (taffy::Display::FlowRoot, true) => compute_block_layout(tree, node, inputs, None),
+                (taffy::Display::Flex, true) => compute_flexbox_layout(tree, node, inputs),
+                (taffy::Display::Grid, true) => compute_grid_layout(tree, node, inputs),
+                (_, false) => {
+                    let calc = &tree.calc;
+                    let entry = tree.by_node(node);
+                    let resolve = |handle, basis| calc.resolve(handle, basis);
+                    match &entry.kind {
+                        BoxKind::Text(leaf) => compute_leaf_layout(
+                            inputs,
+                            &entry.style,
+                            resolve,
+                            |known, available| leaf.measure(known, available),
+                        ),
+                        // An empty box is as large as its padding, borders and sizes.
+                        BoxKind::Container => {
+                            compute_leaf_layout(inputs, &entry.style, resolve, |_, _| {
+                                taffy::Size::ZERO
+                            })
+                        }
+                    }
+                }
+            };
+            // Absolutely positioned boxes whose containing block this node is.
+            if inputs.run_mode == RunMode::PerformLayout {
+                compute_oof_layout(tree, node, &mut output);
+            }
+            output
+        })
+    }
+}
+
+impl TraversePartialTree for BoxTree {
+    type ChildIter<'a> = ChildIds<'a>;
+
+    fn child_ids(&self, parent: NodeId) -> Self::ChildIter<'_> {
+        ChildIds(self.by_node(parent).children.iter())
+    }
+
+    fn child_count(&self, parent: NodeId) -> usize {
+        self.by_node(parent).children.len()
+    }
+
+    fn get_child_id(&self, parent: NodeId, index: usize) -> NodeId {
+        self.by_node(parent).children[index].into()
+    }
+}
+
+impl TraverseTree for BoxTree {}
+
+impl LayoutPartialTree for BoxTree {
+    type CoreContainerStyle<'a> = &'a taffy::Style;
+    type CustomIdent = String;
+
+    fn get_core_container_style(&self, node: NodeId) -> Self::CoreContainerStyle<'_> {
+        &self.by_node(node).style
+    }
+
+    fn resolve_calc_value(&self, value: taffy::CalcHandle, basis: f32) -> f32 {
+        self.calc.resolve(value, basis)
+    }
+
+    fn set_unrounded_layout(&mut self, node: NodeId, layout: &taffy::Layout) {
+        self.by_node_mut(node).layout = *layout;
+    }
+
+    fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
+        self.compute_node(node, inputs, None)
+    }
+}
+
+impl CacheTree for BoxTree {
+    fn cache_get(&self, node: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
+        self.by_node(node).cache.get(inputs)
+    }
+
+    fn cache_store(&mut self, node: NodeId, inputs: &LayoutInput, output: LayoutOutput) {
+        self.by_node_mut(node).cache.store(inputs, output);
+    }
+
+    fn cache_clear(&mut self, node: NodeId) {
+        self.by_node_mut(node).cache.clear();
+    }
+}
+
+impl LayoutContainingBlock for BoxTree {
+    type OofItemStyle<'a> = &'a taffy::Style;
+
+    fn get_oof_item_style(&self, node: NodeId) -> Self::OofItemStyle<'_> {
+        &self.by_node(node).style
+    }
+
+    fn clear_hoisted_children(&mut self, node: NodeId) {
+        self.by_node_mut(node).hoisted.clear();
+    }
+
+    fn add_hoisted_children(&mut self, node: NodeId, hoisted: &[NodeId]) {
+        self.by_node_mut(node).hoisted.extend_from_slice(hoisted);
+    }
+}
+
+impl LayoutBlockContainer for BoxTree {
+    type BlockContainerStyle<'a> = &'a taffy::Style;
+    type BlockItemStyle<'a> = &'a taffy::Style;
+
+    fn get_block_container_style(&self, node: NodeId) -> Self::BlockContainerStyle<'_> {
+        &self.by_node(node).style
+    }
+
+    fn get_block_child_style(&self, child: NodeId) -> Self::BlockItemStyle<'_> {
+        &self.by_node(child).style
+    }
+
+    fn compute_block_child_layout(
+        &mut self,
+        node: NodeId,
+        inputs: LayoutInput,
+        block_ctx: Option<&mut BlockContext<'_>>,
+    ) -> LayoutOutput {
+        self.compute_node(node, inputs, block_ctx)
+    }
+}
+
+impl LayoutFlexboxContainer for BoxTree {
+    type FlexboxContainerStyle<'a> = &'a taffy::Style;
+    type FlexboxItemStyle<'a> = &'a taffy::Style;
+
+    fn get_flexbox_container_style(&self, node: NodeId) -> Self::FlexboxContainerStyle<'_> {
+        &self.by_node(node).style
+    }
+
+    fn get_flexbox_child_style(&self, child: NodeId) -> Self::FlexboxItemStyle<'_> {
+        &self.by_node(child).style
+    }
+}
+
+impl LayoutGridContainer for BoxTree {
+    type GridContainerStyle<'a> = &'a taffy::Style;
+    type GridItemStyle<'a> = &'a taffy::Style;
+
+    fn get_grid_container_style(&self, node: NodeId) -> Self::GridContainerStyle<'_> {
+        &self.by_node(node).style
+    }
+
+    fn get_grid_child_style(&self, child: NodeId) -> Self::GridItemStyle<'_> {
+        &self.by_node(child).style
+    }
+}

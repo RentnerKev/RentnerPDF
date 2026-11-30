@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::str::FromStr;
 
-use harfrust::{Buffer, Direction, Language, ShapeOptions, ShapePlan, ShaperFont, Tag};
+use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, ShaperFont, Tag};
 
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fonts::{Face, FontId, FontRegistry};
@@ -28,7 +28,12 @@ struct PlanKey {
     rtl: bool,
     script: ScriptTag,
     language: Option<Language>,
+    /// Optional ligatures are off with letter spacing (CSS Text 3, §8.2).
+    ligatures: bool,
 }
+
+/// Optional ligature features, turned off when letters are spaced.
+const OPTIONAL_LIGATURES: [&[u8; 4]; 4] = [b"liga", b"clig", b"dlig", b"hlig"];
 
 /// Shaping state reused across the paragraphs of one render.
 #[derive(Default)]
@@ -51,6 +56,7 @@ struct RunContext<'a> {
     text: &'a str,
     size: f32,
     language: Option<Language>,
+    letter_spacing: f32,
 }
 
 impl Shaper {
@@ -77,6 +83,7 @@ impl Shaper {
                 .language
                 .as_deref()
                 .and_then(|language| Language::from_str(language).ok()),
+            letter_spacing: style.letter_spacing,
         };
         let mut paragraph = ShapedParagraph {
             paragraphs: analysis.paragraphs.clone(),
@@ -247,6 +254,15 @@ fn shape_run(
         rtl,
         script: segment.script,
         language: context.language.clone(),
+        ligatures: context.letter_spacing == 0.0,
+    };
+    let features: Vec<Feature> = if key.ligatures {
+        Vec::new()
+    } else {
+        OPTIONAL_LIGATURES
+            .iter()
+            .map(|tag| Feature::new(Tag::new(tag), 0, ..))
+            .collect()
     };
     if !plans.contains_key(&key) && plans.len() < MAX_PLANS {
         let plan = ShapePlan::new(
@@ -254,7 +270,7 @@ fn shape_run(
             direction,
             script,
             context.language.as_ref(),
-            &[],
+            &features,
         );
         plans.insert(key.clone(), plan);
     }
@@ -267,7 +283,7 @@ fn shape_run(
                 direction,
                 script,
                 context.language.as_ref(),
-                &[],
+                &features,
             );
             &uncached
         }
@@ -318,6 +334,14 @@ fn shape_run(
             // Keep a cluster's glyphs in paint order.
             paragraph.glyphs[glyph_start..].reverse();
         }
+        // Letter spacing widens every cluster that draws glyphs.
+        let mut spacing = 0.0;
+        if context.letter_spacing != 0.0
+            && let Some(last) = paragraph.glyphs[glyph_start..].last_mut()
+        {
+            last.advance += context.letter_spacing / context.size;
+            spacing = context.letter_spacing;
+        }
         let start = bytes.start + cluster_start as usize;
         let end = if index < count {
             bytes.start + infos[logical(index)].cluster as usize
@@ -336,7 +360,7 @@ fn shape_run(
         paragraph.clusters.push(Cluster {
             text: start..end,
             glyphs: glyph_start..paragraph.glyphs.len(),
-            advance: advance * context.size,
+            advance: advance * context.size + spacing,
             run,
             break_before: analysis.break_before[first_char],
             hard_break: false,

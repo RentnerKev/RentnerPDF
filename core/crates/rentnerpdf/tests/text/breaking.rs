@@ -183,3 +183,35 @@ fn layout_is_deterministic() {
     let style = width(180.0);
     assert_eq!(layout(LOREM, &style), layout(LOREM, &style));
 }
+
+#[test]
+fn letter_spacing_widens_every_cluster_and_turns_off_ligatures() {
+    let plain = layout("office", &ParagraphStyle::default());
+    let spaced = layout(
+        "office",
+        &ParagraphStyle {
+            letter_spacing: 2.0,
+            ..ParagraphStyle::default()
+        },
+    );
+    // Without ligatures every letter is its own cluster.
+    assert_eq!(spaced.clusters().len(), 6);
+    assert!(plain.clusters().len() <= 6);
+    let widths = |paragraph: &Paragraph| paragraph.lines()[0].width();
+    let glyphs: f32 = spaced
+        .clusters()
+        .iter()
+        .map(|cluster| {
+            spaced
+                .cluster_glyphs(cluster)
+                .iter()
+                .map(|glyph| glyph.advance() * 12.0)
+                .sum::<f32>()
+        })
+        .sum();
+    // Cluster advances and glyph advances agree, spacing included.
+    assert!((advance(&spaced, 0..6) - glyphs).abs() < 1e-3);
+    assert!((widths(&spaced) - advance(&spaced, 0..6)).abs() < 1e-3);
+    // Six times 2 pt, plus whatever the dropped ligatures were narrower by.
+    assert!(widths(&spaced) > widths(&plain) + 11.9);
+}
