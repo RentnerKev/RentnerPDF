@@ -1,0 +1,454 @@
+//! Small CSS value helpers: top-level splitting, `var()` substitution and a
+//! linear `calc()` evaluator. No general CSS engine.
+
+use crate::units::{Dimension, Length, Unit, UnitContext, parse_unit, split_number};
+
+/// Maximum nesting of parentheses inside one value.
+const MAX_VALUE_DEPTH: usize = 16;
+
+/// A numeric CSS value: a plain number or a (linear) length.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Quantity {
+    Number(f32),
+    Length(Length),
+}
+
+/// Splits `text` at `separator` outside of `()`, `[]` and quotes.
+pub(crate) fn split_top_level(text: &str, separator: char) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut quote: Option<char> = None;
+    let mut start = 0;
+    for (index, character) in text.char_indices() {
+        match (quote, character) {
+            (Some(open), _) if character == open => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(character),
+            (None, '(' | '[') => depth += 1,
+            (None, ')' | ']') => depth = depth.saturating_sub(1),
+            (None, _) if depth == 0 && character == separator => {
+                if let Some(part) = text.get(start..index) {
+                    parts.push(part);
+                }
+                start = index + character.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    if let Some(part) = text.get(start..) {
+        parts.push(part);
+    }
+    parts
+}
+
+/// Splits at whitespace outside of `()`, `[]` and quotes; drops empty parts.
+pub(crate) fn split_whitespace_top_level(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut quote: Option<char> = None;
+    let mut start: Option<usize> = None;
+    for (index, character) in text.char_indices() {
+        let separator = quote.is_none() && depth == 0 && character.is_whitespace();
+        match (quote, character) {
+            (Some(open), _) if character == open => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(character),
+            (None, '(' | '[') => depth += 1,
+            (None, ')' | ']') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        match (separator, start) {
+            (true, Some(begin)) => {
+                if let Some(part) = text.get(begin..index) {
+                    parts.push(part);
+                }
+                start = None;
+            }
+            (false, None) => start = Some(index),
+            _ => {}
+        }
+    }
+    if let Some(part) = start.and_then(|begin| text.get(begin..)) {
+        parts.push(part);
+    }
+    parts
+}
+
+/// Returns the content of `name(...)` when `text` is exactly one such call.
+pub(crate) fn function_arguments<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let text = text.trim();
+    let prefix_end = name.len();
+    let (prefix, rest) = text.split_at_checked(prefix_end)?;
+    if !prefix.eq_ignore_ascii_case(name) {
+        return None;
+    }
+    let inner = rest.strip_prefix('(')?.strip_suffix(')')?;
+    // Reject `f(a) g(b)`: the first `(` must close at the very end.
+    let mut depth = 1usize;
+    for character in inner.chars() {
+        match character {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(inner)
+}
+
+/// Error from `var()` substitution.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VarError {
+    /// A referenced variable is undefined and has no fallback.
+    Undefined(String),
+    /// Reference chain is cyclic or deeper than the limit.
+    TooDeep,
+    /// Unbalanced parentheses.
+    Malformed,
+}
+
+/// Replaces `var(--name, fallback)` and Tailwind's `--theme(--name, fallback)`
+/// with resolved values. `lookup` returns the raw (unresolved) value of a variable.
+pub(crate) fn substitute_vars<'a>(
+    text: &str,
+    lookup: &dyn Fn(&str) -> Option<&'a str>,
+    max_depth: usize,
+) -> Result<String, VarError> {
+    substitute_vars_at(text, lookup, max_depth, &mut Vec::new())
+}
+
+fn substitute_vars_at<'a>(
+    text: &str,
+    lookup: &dyn Fn(&str) -> Option<&'a str>,
+    remaining_depth: usize,
+    stack: &mut Vec<String>,
+) -> Result<String, VarError> {
+    if !text.contains("var(") && !text.contains("--theme(") {
+        return Ok(text.to_owned());
+    }
+    let mut output = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, name_len)) = find_var_call(rest) {
+        output.push_str(before.0);
+        let after_name = rest.get(before.1 + name_len..).ok_or(VarError::Malformed)?;
+        let close = matching_paren(after_name).ok_or(VarError::Malformed)?;
+        let arguments = after_name.get(..close).ok_or(VarError::Malformed)?;
+        let (name, fallback) = match arguments.split_once(',') {
+            Some((name, fallback)) => (name.trim(), Some(fallback.trim())),
+            None => (arguments.trim(), None),
+        };
+        let resolved = match lookup(name) {
+            Some(raw) if raw.trim() != "initial" => {
+                if stack.iter().any(|entry| entry == name) || remaining_depth == 0 {
+                    return Err(VarError::TooDeep);
+                }
+                stack.push(name.to_owned());
+                let value = substitute_vars_at(raw, lookup, remaining_depth - 1, stack);
+                stack.pop();
+                value?
+            }
+            _ => match fallback {
+                Some(fallback) if remaining_depth > 0 => {
+                    substitute_vars_at(fallback, lookup, remaining_depth - 1, stack)?
+                }
+                Some(_) => return Err(VarError::TooDeep),
+                None => return Err(VarError::Undefined(name.to_owned())),
+            },
+        };
+        output.push_str(&resolved);
+        rest = after_name.get(close + 1..).ok_or(VarError::Malformed)?;
+    }
+    output.push_str(rest);
+    Ok(output)
+}
+
+/// Finds the next `var(` or `--theme(` call; returns the text before it, its
+/// byte offset and the length of the function name including `(`.
+fn find_var_call(text: &str) -> Option<((&str, usize), usize)> {
+    let var_index = text.find("var(").filter(|&index| {
+        // `--theme(` must not match as `var(`; `--var(` is not a CSS function either.
+        index == 0
+            || !text
+                .as_bytes()
+                .get(index - 1)
+                .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
+    });
+    let theme_index = text.find("--theme(");
+    let (index, len) = match (var_index, theme_index) {
+        (Some(var), Some(theme)) if theme < var => (theme, "--theme(".len()),
+        (Some(var), _) => (var, "var(".len()),
+        (None, Some(theme)) => (theme, "--theme(".len()),
+        (None, None) => return None,
+    };
+    Some(((text.get(..index)?, index), len))
+}
+
+/// Index of the `)` closing an already opened parenthesis.
+fn matching_paren(text: &str) -> Option<usize> {
+    let mut depth = 1usize;
+    for (index, character) in text.char_indices() {
+        match character {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Token<'a> {
+    Value(Quantity),
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Comma,
+    Open,
+    Close,
+    Function(&'a str),
+}
+
+/// Evaluates a number, dimension or `calc()`/`min()`/`max()`/`clamp()` expression.
+/// Lengths stay linear (`pt + % + em`); `min`/`max`/`clamp` need absolute arguments.
+#[must_use]
+pub fn eval_quantity(text: &str, units: &UnitContext) -> Option<Quantity> {
+    let tokens = tokenize(text.trim(), units)?;
+    let mut parser = ExpressionParser {
+        tokens: &tokens,
+        position: 0,
+        depth: 0,
+    };
+    let value = parser.sum()?;
+    (parser.position == tokens.len()).then_some(value)
+}
+
+fn tokenize<'a>(text: &'a str, units: &UnitContext) -> Option<Vec<Token<'a>>> {
+    let mut tokens = Vec::new();
+    let mut rest = text;
+    while let Some(character) = rest.chars().next() {
+        let previous_is_value = matches!(tokens.last(), Some(Token::Value(_) | Token::Close));
+        if character.is_whitespace() {
+            rest = rest.trim_start();
+            continue;
+        }
+        let starts_number = character.is_ascii_digit()
+            || character == '.'
+            || (matches!(character, '+' | '-')
+                && !previous_is_value
+                && rest
+                    .get(1..)
+                    .and_then(|after| after.chars().next())
+                    .is_some_and(|next| next.is_ascii_digit() || next == '.'));
+        if starts_number {
+            let (value, after_number) = split_number(rest)?;
+            let unit_len = after_number
+                .find(|candidate: char| !(candidate.is_ascii_alphabetic() || candidate == '%'))
+                .unwrap_or(after_number.len());
+            let (unit_text, after_unit) = after_number.split_at_checked(unit_len)?;
+            let quantity = match parse_unit(unit_text)? {
+                Unit::Number => Quantity::Number(value),
+                Unit::Fr => return None,
+                unit => Quantity::Length(Dimension { value, unit }.to_length(units)?),
+            };
+            tokens.push(Token::Value(quantity));
+            rest = after_unit;
+            continue;
+        }
+        if character.is_ascii_alphabetic() {
+            let ident_len = rest
+                .find(|candidate: char| !(candidate.is_ascii_alphanumeric() || candidate == '-'))
+                .unwrap_or(rest.len());
+            let (ident, after_ident) = rest.split_at_checked(ident_len)?;
+            if let Some(after_paren) = after_ident.strip_prefix('(') {
+                tokens.push(Token::Function(ident));
+                rest = after_paren;
+            } else {
+                let value = match ident.to_ascii_lowercase().as_str() {
+                    "infinity" => f32::INFINITY,
+                    "pi" => std::f32::consts::PI,
+                    "e" => std::f32::consts::E,
+                    _ => return None,
+                };
+                tokens.push(Token::Value(Quantity::Number(value)));
+                rest = after_ident;
+            }
+            continue;
+        }
+        let token = match character {
+            '+' => Token::Plus,
+            '-' => Token::Minus,
+            '*' => Token::Star,
+            '/' => Token::Slash,
+            ',' => Token::Comma,
+            '(' => Token::Open,
+            ')' => Token::Close,
+            _ => return None,
+        };
+        tokens.push(token);
+        rest = rest.get(character.len_utf8()..)?;
+    }
+    Some(tokens)
+}
+
+struct ExpressionParser<'t, 'a> {
+    tokens: &'t [Token<'a>],
+    position: usize,
+    depth: usize,
+}
+
+impl<'a> ExpressionParser<'_, 'a> {
+    fn peek(&self) -> Option<Token<'a>> {
+        self.tokens.get(self.position).copied()
+    }
+
+    fn next(&mut self) -> Option<Token<'a>> {
+        let token = self.peek();
+        self.position += 1;
+        token
+    }
+
+    fn sum(&mut self) -> Option<Quantity> {
+        let mut value = self.product()?;
+        while let Some(token @ (Token::Plus | Token::Minus)) = self.peek() {
+            self.position += 1;
+            let right = self.product()?;
+            let right = if token == Token::Minus {
+                negate(right)
+            } else {
+                right
+            };
+            value = match (value, right) {
+                (Quantity::Number(left), Quantity::Number(right)) => Quantity::Number(left + right),
+                (Quantity::Length(left), Quantity::Length(right)) => Quantity::Length(left + right),
+                _ => return None,
+            };
+        }
+        Some(value)
+    }
+
+    fn product(&mut self) -> Option<Quantity> {
+        let mut value = self.unary()?;
+        while let Some(token @ (Token::Star | Token::Slash)) = self.peek() {
+            self.position += 1;
+            let right = self.unary()?;
+            value = match (token, value, right) {
+                (Token::Star, Quantity::Number(left), Quantity::Number(right)) => {
+                    Quantity::Number(left * right)
+                }
+                (Token::Star, Quantity::Length(length), Quantity::Number(factor))
+                | (Token::Star, Quantity::Number(factor), Quantity::Length(length)) => {
+                    Quantity::Length(scale_length(length, factor))
+                }
+                (Token::Slash, Quantity::Number(left), Quantity::Number(right)) if right != 0.0 => {
+                    Quantity::Number(left / right)
+                }
+                (Token::Slash, Quantity::Length(length), Quantity::Number(divisor))
+                    if divisor != 0.0 =>
+                {
+                    Quantity::Length(length.scale(1.0 / divisor))
+                }
+                _ => return None,
+            };
+        }
+        Some(value)
+    }
+
+    fn unary(&mut self) -> Option<Quantity> {
+        if self.peek() == Some(Token::Minus) {
+            self.position += 1;
+            return self.unary().map(negate);
+        }
+        self.primary()
+    }
+
+    fn primary(&mut self) -> Option<Quantity> {
+        match self.next()? {
+            Token::Value(value) => Some(value),
+            Token::Open => self.nested(|parser| parser.sum()),
+            Token::Function(name) => {
+                let name = name.to_ascii_lowercase();
+                self.nested(|parser| parser.function(&name))
+            }
+            _ => None,
+        }
+    }
+
+    fn nested(&mut self, parse: impl FnOnce(&mut Self) -> Option<Quantity>) -> Option<Quantity> {
+        self.depth += 1;
+        if self.depth > MAX_VALUE_DEPTH {
+            return None;
+        }
+        let value = parse(self)?;
+        self.depth -= 1;
+        (self.next()? == Token::Close).then_some(value)
+    }
+
+    fn function(&mut self, name: &str) -> Option<Quantity> {
+        let mut arguments = vec![self.sum()?];
+        while self.peek() == Some(Token::Comma) {
+            self.position += 1;
+            arguments.push(self.sum()?);
+        }
+        match (name, arguments.as_slice()) {
+            ("calc", [value]) => Some(*value),
+            ("min", values) if !values.is_empty() => fold_absolute(values, f32::min),
+            ("max", values) if !values.is_empty() => fold_absolute(values, f32::max),
+            ("clamp", [low, value, high]) => {
+                let value = fold_absolute(&[*low, *value], f32::max)?;
+                fold_absolute(&[value, *high], f32::min)
+            }
+            _ => None,
+        }
+    }
+}
+
+fn negate(value: Quantity) -> Quantity {
+    match value {
+        Quantity::Number(number) => Quantity::Number(-number),
+        Quantity::Length(length) => Quantity::Length(length.scale(-1.0)),
+    }
+}
+
+/// `infinity * 1px` keeps only the infinite component instead of producing NaN.
+fn scale_length(length: Length, factor: f32) -> Length {
+    if factor.is_infinite() {
+        let component = |value: f32| if value == 0.0 { 0.0 } else { value * factor };
+        Length {
+            pt: component(length.pt),
+            percent: component(length.percent),
+            em: component(length.em),
+        }
+    } else {
+        length.scale(factor)
+    }
+}
+
+fn fold_absolute(values: &[Quantity], combine: fn(f32, f32) -> f32) -> Option<Quantity> {
+    let mut numbers = Vec::with_capacity(values.len());
+    let mut lengths = Vec::with_capacity(values.len());
+    for value in values {
+        match value {
+            Quantity::Number(number) => numbers.push(*number),
+            Quantity::Length(length) if length.is_absolute() => lengths.push(length.pt),
+            Quantity::Length(_) => return None,
+        }
+    }
+    match (numbers.is_empty(), lengths.is_empty()) {
+        (false, true) => numbers.into_iter().reduce(combine).map(Quantity::Number),
+        (true, false) => lengths
+            .into_iter()
+            .reduce(combine)
+            .map(|pt| Quantity::Length(Length::pt(pt))),
+        _ => None,
+    }
+}
