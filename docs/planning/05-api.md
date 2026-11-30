@@ -78,6 +78,18 @@ Own-runtime features beyond plain JSX:
 - **Lightweight context:** `createContext` / `useContext` with React-compatible naming, without React. Context must be read before the first `await` in an async component (documented constraint).
 - **Dev runtime:** `jsx-dev-runtime` records file/line for error messages; production builds use `jsx-runtime` automatically.
 
+Implementation details settled in Phase 1 step 5a (`web/src/jsx`, `web/src/components`, `web/src/ir/factories.ts`):
+
+- **Entry points:** `@rentnerkev/pdf/jsx-runtime` exports `jsx`, `jsxs` and `Fragment`; `@rentnerkev/pdf/jsx-dev-runtime` exports `jsxDEV` and `Fragment`. Both export the `JSX` namespace: no intrinsic elements, `key` is accepted and ignored, and `ElementType` allows `async` components. `jsx(type, props)` checks `props` against the component, so code without a JSX transform (the benchmark harness) calls it directly.
+- **Elements and factories:** an element is a plain object `{ $$typeof, type, props, source? }` (`isElement()`). Rendering evaluates the built-in components `Document`, `Page`, `View` and `Text` into the factories `document()`, `page()`, `view()` and `text()`; unset props are left out and the IR is identical to factory-built IR. `renderToIr(element)` / `renderToIrSync(element)` return it for logging and snapshots. `text('Hello')` and `text({ className }, 'Hello')` are both accepted.
+- **Evaluation:** synchronous until a component returns a promise. Async siblings start together and keep document order; promises are valid children. `renderSync()` and `renderToIrSync()` fail with `INVALID_DOCUMENT` and name the async component.
+- **Context:** `createContext(defaultValue)`; provide with `<Ctx value>` or `<Ctx.Provider value>`. `useContext` throws outside rendering and after the first `await` of an async component; the elements an async component returns still see its providers.
+- **Tree rules (IR v0):** the root renders exactly one `Document`; its children are `Page`s; `Page` and `View` contain `View` and `Text`. Text belongs inside `Text`; whitespace-only text between boxes is ignored, like collapsible white space between CSS blocks. `Text` concatenates strings and numbers, including those returned by components. Nested elements inside `Text` fail with `INVALID_DOCUMENT` until inline runs (`Span`) arrive. Violations are `INVALID_DOCUMENT` errors with the JSX source of the offending element.
+- **Errors:** errors thrown by components propagate unchanged. They and RentnerPDF's own evaluation errors get a `componentStack` property (innermost first, with JSX locations), like React's component stack.
+- **Source locations:** the dev runtime keeps the `{ fileName, lineNumber, columnNumber }` that TypeScript (`react-jsxdev`), esbuild/Vite and Babel pass. Bun's transpiler passes none, so the dev runtime captures the call site with `Error.captureStackTrace` (about 0.2 µs per element in Bun) and parses it only when an error or warning needs it. Bun uses the dev runtime for `"jsx": "react-jsxdev"` or a pragma without a `jsx` setting, and the production runtime for `"jsx": "react-jsx"`. Engine errors and warnings with an IR path get the `source` of the deepest element along that path (`RentnerPdfError.source`, `RenderWarning.source`). The production runtime records nothing.
+- **Engine:** `render`, `renderDetailed` and `renderSync` accept an element or an IR document (`RenderInput`). The convenience `render()` creates the default engine (bundled Noto Sans, default options) on first use and reuses it; a failed creation is retried on the next call.
+- **Shared prop types:** `DocumentProps<TNode>`, `PageProps<TNode>`, `ViewProps<TNode>` and `TextProps<TNode>` (`web/src/components/Types/props.ts`) are generic over the node type; the `…Attributes` types are the same props without children and are what the factories take. A type test asserts that the non-node props do not depend on `TNode`, so the React components of Phase 3 reuse them.
+
 ### React components
 
 ```tsx
@@ -281,10 +293,12 @@ interface EngineOptions {
     backend?: 'auto' | 'native' | 'wasm'
 }
 
+type RenderInput = PdfElement | DocumentInput // elements are evaluated to the IR first
+
 interface Engine extends Disposable {
-    render(doc: DocumentInput, options?: RenderOptions): Promise<Uint8Array>
+    render(doc: RenderInput, options?: RenderOptions): Promise<Uint8Array>
     renderDetailed(
-        doc: DocumentInput,
+        doc: RenderInput,
         options?: RenderOptions,
     ): Promise<RenderResult> // pdf, pageCount, warnings (Phase 1); timings, wrap diagnostics later
     renderToStream(
@@ -295,7 +309,7 @@ interface Engine extends Disposable {
         docs: Iterable<DocumentInput> | AsyncIterable<DocumentInput>,
         options?: BatchOptions,
     ): AsyncIterable<RenderResult>
-    renderSync(doc: DocumentInput, options?: RenderOptions): Uint8Array // native only, for scripts/CLIs
+    renderSync(doc: RenderInput, options?: RenderOptions): Uint8Array // native only, for scripts/CLIs; synchronous components only
     registerFont(font: FontSource): void
 }
 
@@ -315,7 +329,7 @@ declare function renderToPdf(
 
 // Convenience for scripts: lazily creates and reuses a default engine.
 declare function render(
-    doc: DocumentInput,
+    doc: RenderInput,
     options?: RenderOptions,
 ): Promise<Uint8Array>
 ```

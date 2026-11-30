@@ -33,4 +33,41 @@ describe('toRentnerPdfError', () => {
         expect(toRentnerPdfError(unrelated)).toBe(unrelated)
         expect(toRentnerPdfError('text')).toBe('text')
     })
+
+    test('adds the JSX source of the path', () => {
+        const source = {
+            fileName: 'invoice.tsx',
+            lineNumber: 12,
+            columnNumber: 9,
+        }
+        const paths: string[] = []
+        const error = toRentnerPdfError(
+            new Error('FONT_NOT_FOUND: no font (at pages[0].children[1])'),
+            (path) => {
+                paths.push(path)
+                return source
+            },
+        )
+        expect(paths).toEqual(['pages[0].children[1]'])
+        expect(error).toMatchObject({
+            code: 'FONT_NOT_FOUND',
+            path: 'pages[0].children[1]',
+            source,
+            message: 'no font (at pages[0].children[1], invoice.tsx:12:9)',
+        })
+    })
+})
+
+describe('RentnerPdfError', () => {
+    test('formats path and source locations', () => {
+        const source = { fileName: 'a.tsx', lineNumber: 3 }
+        expect(
+            new RentnerPdfError('INVALID_DOCUMENT', 'bad', undefined, {
+                source,
+            }),
+        ).toMatchObject({ message: 'bad (at a.tsx:3)', source })
+        const plain = new RentnerPdfError('INTERNAL', 'boom')
+        expect(plain.message).toBe('boom')
+        expect(Object.keys(plain)).not.toContain('source')
+    })
 })

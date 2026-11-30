@@ -1,0 +1,21 @@
+import type { PdfElement } from '../jsx/Types/element.ts'
+import type { HostName } from './Types/host.ts'
+
+const hosts = new WeakMap<object, HostName>()
+
+/** Creates a built-in component; rendering builds its IR node from the props. */
+export function host<P>(name: HostName): (props: P) => PdfElement {
+    const component = (_props: P): PdfElement => {
+        throw new TypeError(
+            `<${name}> is a built-in RentnerPDF component; use it in JSX or with jsx() instead of calling it`,
+        )
+    }
+    Object.defineProperty(component, 'name', { value: name })
+    hosts.set(component, name)
+    return component
+}
+
+/** Returns the built-in component's name, or `undefined` for other types. */
+export function hostName(type: unknown): HostName | undefined {
+    return typeof type === 'function' ? hosts.get(type) : undefined
+}

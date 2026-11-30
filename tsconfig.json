@@ -20,6 +20,12 @@
         "inlineSources": true,
         "skipLibCheck": true,
         "rewriteRelativeImportExtensions": true,
+        "jsx": "react-jsxdev",
+        "jsxImportSource": "@rentnerkev/pdf",
+        "paths": {
+            "@rentnerkev/pdf/jsx-runtime": ["./web/src/jsx-runtime.ts"],
+            "@rentnerkev/pdf/jsx-dev-runtime": ["./web/src/jsx-dev-runtime.ts"]
+        },
         "types": ["node"]
     },
     "include": ["web/src"],

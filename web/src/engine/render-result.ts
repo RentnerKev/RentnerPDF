@@ -2,6 +2,7 @@ import type {
     NativeRenderResult,
     NativeWarning,
 } from '../native/binding.generated.js'
+import type { SourceLocator } from './Types/errors.ts'
 import type {
     RenderResult,
     RenderWarning,
@@ -19,28 +20,33 @@ const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
 const isWarningCode = (value: string): value is RentnerPdfWarningCode =>
     warningCodes.has(value)
 
-const toWarning = ({
-    code,
-    message,
-    path,
-    class: className,
-    suggestion,
-}: NativeWarning): RenderWarning => {
+const toWarning = (
+    { code, message, path, class: className, suggestion }: NativeWarning,
+    locate: SourceLocator | undefined,
+): RenderWarning => {
     if (!isWarningCode(code)) {
         throw new TypeError(`unknown warning code from the engine: ${code}`)
     }
+    const source = path === undefined ? undefined : locate?.(path)
     return {
         code,
         message,
         ...(path === undefined ? {} : { path }),
         ...(className === undefined ? {} : { class: className }),
         ...(suggestion === undefined ? {} : { suggestion }),
+        ...(source === undefined ? {} : { source }),
     }
 }
 
-/** Converts the binding's result; absent optional fields stay absent. */
-export const toRenderResult = (native: NativeRenderResult): RenderResult => ({
+/**
+ * Converts the binding's result; absent optional fields stay absent. `locate`
+ * adds the JSX source of each warning's node.
+ */
+export const toRenderResult = (
+    native: NativeRenderResult,
+    locate?: SourceLocator,
+): RenderResult => ({
     pdf: native.pdf,
     pageCount: native.pageCount,
-    warnings: native.warnings.map(toWarning),
+    warnings: native.warnings.map((warning) => toWarning(warning, locate)),
 })
