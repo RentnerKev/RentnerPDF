@@ -1,0 +1,122 @@
+# 10 – Roadmap to 1.0.0
+
+Status: **Accepted (30.11.2026)**, revised for React/Tailwind DX and the publication gate. Phases are ordered by dependency and risk, not by calendar. Durations depend on available capacity and are deliberately not promised; every phase has exit criteria instead. Version labels (`0.1.0`, …) mark milestones; whether a milestone is published is a separate maintainer decision.
+
+Guiding rules:
+
+- **Publication gate.** No public npm (or crates.io) publication – including `0.0.x` bootstrap packages and Trusted Publisher setup – without the maintainer's explicit approval for that specific publication. Until then, distribution is verified with tarballs, dry runs and a local registry.
+- **Risk first.** The hardest unknowns (pagination model, text stack, transfer cost, React integration, distribution of 10 packages) are attacked in Phase 0 with throwaway spikes before any public API is fixed.
+- **DX from day one.** JSX and `className` are the primary API from Phase 1, not a later layer; the React integration and full Tailwind tooling follow in Phase 3.
+- **Architecture for standards from day one.** Semantic roles, alt text, language tags and embedded-font-only output are part of the IR from Phase 1, even though PDF/UA and PDF/A output arrive later. Retrofitting them would be expensive.
+- **Benchmarks from day one.** The harness exists before the first optimization, so every phase can show measured progress (and regressions).
+
+## Phase 0 – Foundations and decision spikes
+
+Deliverables:
+
+- Repository skeleton per [04 – Architecture](04-architecture.md#d-05--repository-layout), CI baseline (lint, format, tests), autofix.ci, security workflows.
+- Distribution proof **without public publication:** a trivial native function built for all 8 targets plus WASM; packed tarballs installed with npm, pnpm, Yarn and Bun on each OS from a local registry (Verdaccio in a disposable Kiri container) and from tarball files; `npm publish --dry-run` for every package; the OIDC release workflow tested up to, but not including, the publish step. Bootstrapping the real npm packages and Trusted Publishers waits for explicit approval.
+- Spike A – **Pagination model:** flow + table fragmentation with continuation state, Taffy integration for flex/grid inside the custom tree.
+- Spike B – **Text stack:** compare the candidate stacks from [03 – Technology](03-technology.md#d-04--text-layout-stack) on shaping correctness, line breaking, hyphenation hooks, binary size and speed.
+- Spike C – **Boundary transfer:** JSON, JSON + columnar data channel, compact binary IR, plus MessagePack and direct N-API conversion as references; 1k/100k-node documents and S2/S4/S8/S12-like inputs, native and WASM, end to end (see [04](04-architecture.md#d-06--bindings-and-boundary-transfer)).
+- Spike E – **React integration:** own JSX runtime vs element walker vs `react-dom/static` markup (custom reconciler as reference if time permits): overhead, JS heap, hooks/context/`use()`/Suspense correctness, markup details (see [05](05-api.md#d-09--react-integration)).
+- Spike F – **`className` and Tailwind tooling:** parser prototype for a representative utility set (spacing, sizing, flex/grid, colors incl. `oklch()`, typography, arbitrary values, variants), `themeFromCss()` on a real Tailwind v4 theme, IntelliSense with `@rentnerkev/pdf/tailwind.css` in a Bun-only project and in a TanStack Start project, `tailwind-merge` v3 compatibility tests.
+- Spike D – **PDF backend capability check:** produce PDF/A-3b with an embedded XML attachment, a tagged PDF/UA-1 document, subset fonts and an SVG through the chosen writer; validate with veraPDF. Measure peak memory for 100/1,000/5,000 pages, verify that krilla compiles and runs on `wasm32-unknown-unknown`, and select the pinned krilla revision (until 0.9 is released).
+- Benchmark harness with S1/S2 for two competitor libraries.
+
+Exit: all D-xx decisions in [README](README.md#decision-register) are Accepted or explicitly deferred; spike code is deleted or promoted deliberately.
+
+## Phase 1 – `0.1.0` "Boxes, text and the authoring API"
+
+- IR v0 with semantic fields (role, alt, lang) already present.
+- Own JSX runtime (lazy elements) and factories; core components (`Document`, `Page`, `View`, `Text`, `Image`).
+- `className` core subset (spacing, sizing, flex, grid basics, colors, typography, arbitrary values, last-class-wins) with the built-in Tailwind default theme; typed `style` objects; units; block and flex layout, basic grid.
+- Paragraphs: shaping, greedy line breaking, alignment, font families/weights/styles, kerning/ligatures.
+- Multi-page flow with automatic page breaks, page sizes, margins, explicit breaks.
+- Font loading from bytes (TTF/OTF/TTC), subsetting via the PDF backend, default font.
+- Node/Bun native for all targets, WASM build, `render()` / `renderSync()`.
+- Benchmarks S1–S3 published internally.
+
+Exit: invoice-like documents without tables render correctly; visual and snapshot suites green on all platforms; determinism check green.
+
+## Phase 2 – `0.2.0` "Business documents"
+
+- Tables: column sizing (fixed, fr, auto), multi-page with repeated header/footer rows, row splitting rules, col/row spans, zebra styles.
+- Business-document paging features: per-page table footers, running subtotals and carried-forward rows ("Übertrag"), wrap diagnostics in `renderDetailed()`.
+- Header/footer, page templates (first/odd/even/last), `pageNumber`/`totalPages`/`marker`.
+- Images: JPEG passthrough, PNG (alpha), WebP, GIF (first frame); fit modes; caching.
+- SVG, links, internal anchors, bookmarks/outline, document metadata.
+- Letterhead/stationery: use a page of an existing PDF as page background (krilla's `pdf` feature embeds existing pages). Common in German business correspondence; evaluate effort here.
+- Keep-together, keep-with-next, widows/orphans, break-before/after.
+
+Exit: invoice, report and 10k-row table corpus pass; S4/S5 benchmarks run against all competitors.
+
+## Phase 3 – `0.3.0` "React and Tailwind developer experience"
+
+- React integration per Spike E (`@rentnerkev/pdf/react`, `renderToPdf`, hooks, context, `use()`/Suspense), with the same component names and prop types as the own runtime.
+- Own runtime: async components, `createContext`/`useContext`, dev runtime with source locations.
+- Full `className` coverage per support matrix: variants (`first:`, `last:`, `odd:`, `even:`, `rtl:`, `print:`), modifiers (opacity, important, negative), arbitrary properties, print utilities, warnings/strict mode.
+- Themes and tokens (D-22): `themeFromCss()`/`themeFromCssFile()`, JS overrides, `--rentner-*` tokens; `@rentnerkev/pdf/tailwind.css` for IntelliSense; `@rentnerkev/pdf/tailwind-merge` config.
+- Framework integration (D-23): recipes for Node, Bun, TanStack Start, Next.js; consumer tests in a temporary copy of the TanstackDummy reference project; Vite plugin only if needed.
+- Error codes with node paths, JSX source locations and React component stacks.
+- `docs/usage.md`, first recipes, playground alpha (WASM).
+
+Exit: a React developer builds a DIN 5008 invoice in an existing TanStack Start project from the docs alone, with IntelliSense, `cn()` and shared tokens working; migration notes from React-PDF exist; S14 shows the React-path overhead.
+
+## Phase 4 – `0.4.0` "Performance"
+
+- Engine-scoped caches (fonts, shaped runs, styles, images), engine thread pool, `renderMany()`, `renderToStream()`.
+- Resource limits and cancellation (D-14).
+- Profiling pass on all scenarios with focus on S8 (mass generation), S12 (large business document), S13 (event-loop blocking) and peak RAM; allocation audit; binary-size work.
+- Browser preview helpers as candidates: `usePdf()` hook / preview component on the WASM build in a Web Worker; watch-mode dev preview.
+- First public benchmark report (06), CI budgets (D-13). Publishing the report is independent of npm releases.
+
+Exit: public, reproducible benchmark page; budgets enforced in CI.
+
+## Phase 5 – `0.5.0` "Standards"
+
+- PDF/A-2b/2u/3b output (subject to the D-20 capability check in Spike D), output intents, XMP metadata.
+- Embedded files with relationship metadata; ZUGFeRD/Factur-X attachment recipe (the XML itself is provided by the caller). Factur-X needs krilla's custom XMP schema support, which is only on krilla `main` today.
+- Tagged PDF with PDF/UA-1 output from the semantic IR; reading order, table header associations, artifacts for headers/footers, alt text enforcement in `strict` mode.
+- veraPDF and Mustang validation in CI.
+
+Exit: corpus documents validate as PDF/A-3b and PDF/UA-1; a ZUGFeRD EN 16931 sample validates with Mustang.
+
+## Phase 6 – `0.6.0` "Typography and i18n"
+
+- Bidi/RTL, complex scripts, font fallback chains, emoji/color fonts, variable fonts.
+- Hyphenation (language-aware), justification, optional optimal (Knuth–Plass-style) line breaking.
+- Locale-aware number formatting is **not** an engine concern; documented as caller responsibility.
+
+Exit: typography corpus (S6) passes text round trip and visual checks.
+
+## Phase 7 – `0.9.x` "Release candidate"
+
+- API review and freeze; IR schema v1 with forward-compatibility rules.
+- Security review, extended fuzzing campaign, soak tests (release preparation only).
+- Complete docs, recipes, migration guides (React-PDF, pdfmake, PDFKit), compatibility matrix, documented limits.
+- Rust crate publication decision (D-18).
+
+Exit: no open P0/P1 issues; all platforms and runtimes green; benchmark report current.
+
+## `1.0.0`
+
+- Stable TypeScript API and IR v1 under SemVer.
+- Supported runtimes/platforms as listed in [09 – Delivery](09-delivery.md#supported-platforms-v1-target).
+- PDF/A and PDF/UA-1 output, ZUGFeRD-ready attachments.
+- Published benchmarks and methodology.
+
+## After 1.0 (candidates, prioritized by user demand)
+
+| Feature                                                  | Notes                                                                                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Digital signatures (PAdES B-B/B-T)                       | Incremental update with signature placeholder; signer callback for HSM/KMS; separate optional package to keep crypto out of the core |
+| Table of contents with page references, cross-references | Needs multi-pass layout (convergence loop)                                                                                           |
+| AcroForm fields                                          | Fillable forms in generated documents                                                                                                |
+| Prepared templates (`engine.prepare`)                    | Only if benchmarks show resolve/transfer dominate batches                                                                            |
+| True incremental streaming                               | Flush page content while laying out; only if measurements show a real benefit                                                        |
+| PDF 2.0 / PDF/UA-2                                       | Once tooling and validator support are mature                                                                                        |
+| Merging/importing arbitrary existing PDFs                | Beyond letterhead backgrounds (Phase 2); requires a robust PDF reader; separate module                                               |
+| WASM threads                                             | Opt-in build for cross-origin-isolated pages                                                                                         |
+| CLI and other language bindings                          | The JSON IR makes a CLI and Python bindings cheap                                                                                    |
+| E-invoice XML generation                                 | Separate package (for example `@rentnerkev/e-invoice`); EN 16931 validation is its own domain                                        |

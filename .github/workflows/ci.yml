@@ -1,0 +1,110 @@
+name: CI
+
+on:
+    push:
+        branches:
+            - main
+    pull_request:
+        branches:
+            - main
+    workflow_dispatch:
+
+concurrency:
+    group: ci-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    BUN_VERSION: 1.4.5
+    CARGO_TERM_COLOR: always
+    # Cargo >= 1.97 fails the build on any warning, including Clippy lints.
+    CARGO_BUILD_WARNINGS: deny
+
+jobs:
+    rust:
+        name: rust
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              # Installs the channel, components and targets from core/rust-toolchain.toml.
+              run: rustup toolchain install
+
+            - name: Check formatting
+              working-directory: core
+              run: cargo fmt --all --check
+
+            - name: Lint
+              working-directory: core
+              run: cargo clippy --locked --workspace --all-targets
+
+            - name: Test
+              working-directory: core
+              run: cargo test --locked --workspace
+
+            - name: Build documentation
+              working-directory: core
+              env:
+                  RUSTDOCFLAGS: -D warnings
+              run: cargo doc --locked --workspace --no-deps
+
+            - name: Build WebAssembly binding
+              working-directory: core
+              run: cargo build --locked -p rentnerpdf-wasm --target wasm32-unknown-unknown
+
+    quality:
+        name: quality
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Typecheck
+              run: bun run typecheck
+
+            - name: Lint
+              run: bun run lint
+
+            - name: Check formatting
+              run: bun run format:check
+
+            - name: Build native binding and package
+              run: bun run build
+
+            - name: Check generated binding drift
+              # The napi-rs loader and typings are committed; a build must not change them.
+              run: |
+                  git diff --exit-code -- web/src/native
+                  test -z "$(git ls-files --others --exclude-standard -- web/src/native)"
+
+            - name: Test package
+              run: bun run test
+
+            - name: Test automation
+              run: bun run test:automation
+
+            - name: Check package contents
+              run: bun run pack:check

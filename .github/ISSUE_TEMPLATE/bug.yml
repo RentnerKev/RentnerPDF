@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a reproducible rendering, layout, styling or integration problem.
+labels: [bug]
+body:
+    - type: input
+      id: version
+      attributes:
+          label: Package version and runtime
+          placeholder: '@rentnerkev/pdf 0.1.0, Node.js 24.11 (or Bun 1.4.5)'
+      validations:
+          required: true
+    - type: input
+      id: environment
+      attributes:
+          label: Operating system, CPU architecture and backend
+          placeholder: Linux x64 (glibc), native; or Chrome 142, WASM
+      validations:
+          required: true
+    - type: textarea
+      id: reproduction
+      attributes:
+          label: Minimal reproduction
+          description: Include the smallest document/component that shows the problem and, if possible, the resulting PDF. Use placeholder data only; never include secrets or personal data.
+      validations:
+          required: true
+    - type: textarea
+      id: expected
+      attributes:
+          label: Expected and actual behavior
+      validations:
+          required: true

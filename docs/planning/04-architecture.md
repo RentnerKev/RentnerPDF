@@ -1,0 +1,200 @@
+# 04 – System architecture
+
+Status: D-05 **Accepted** (hybrid layout with `web/` and `core/`); D-03 and D-11 **Accepted** (D-03 validated by Spike A); D-06 **Proposed (revised)**: transfer spike extended. Decisions: D-03 (layout and pagination model), D-05 (repository layout), D-06 (bindings and transfer), D-11 (memory model).
+
+## Overview
+
+```text
+ TypeScript (web/)                                Rust (core/)
+┌──────────────────────────────┐   one call    ┌──────────────────────────────────────────────────────────┐
+│ Own JSX · React (static) ·   │──────────────▶│ Binding (napi-rs | wasm)                                 │
+│ factories · className        │  IR + asset   │   decode IR, validate, enforce limits, map errors        │
+│                              │  buffers      ├──────────────────────────────────────────────────────────┤
+│ Engine wrapper (Promise,     │               │ Engine (caches: fonts, shaped runs, styles, images)      │
+│ AbortSignal, streams)        │◀──────────────│                                                          │
+└──────────────────────────────┘  PDF bytes    │ 1 Resolve   IR → arena tree, computed styles, assets     │
+                                               │ 2 Text      itemize → shape (parallel) → break lines     │
+                                               │ 3 Layout    measure → fragment into pages (regions)      │
+                                               │ 4 Paint     fragments → display list per page            │
+                                               │ 5 Write     display list → PDF (fonts, images, tags)     │
+                                               └──────────────────────────────────────────────────────────┘
+```
+
+Key boundaries:
+
+- **IR (input contract):** versioned, JSON-compatible document description. Independent of TypeScript and of internal Rust types.
+- **Fragment tree (layout output):** positioned boxes per page. Independent of the PDF writer.
+- **Display list (paint output):** glyph runs, paths, images, links, structure tags per page. The only thing the PDF backend sees. This keeps the PDF library replaceable and allows future outputs (PNG previews, SVG) without touching layout.
+
+## D-05 – Repository layout
+
+Rentner-Rules (hybrid profile) prescribe one root JS/TS manifest, TypeScript under `web/`, Rust under `core/`, and allow a Cargo workspace for real crate boundaries. RentnerPDF has real boundaries: the engine library and two binding `cdylib`s with different dependencies.
+
+```text
+RentnerPDF/
+├── package.json              # @rentnerkev/pdf: exports, scripts, optionalDependencies
+├── bun.lock
+├── bunfig.toml               # [fmt], [test] root = web/src/tests
+├── tsconfig.json             # + tsconfig.type-tests.json
+├── .oxlintrc.json
+├── cliff.toml
+├── web/
+│   └── src/
+│       ├── index.ts          # public entry
+│       ├── engine/           # Engine wrapper, backend loader (native/WASM), errors
+│       ├── nodes/            # factories, components, public types, ir.generated.ts
+│       ├── jsx/              # jsx-runtime, jsx-dev-runtime, element resolution
+│       ├── react/            # React components + renderToPdf (react-dom/static)
+│       ├── tailwind/         # tailwind.css theme, tailwind-merge config, themeFromCss bindings
+│       ├── node/             # node:fs helpers (fontFromFile, renderToFile)
+│       ├── ai.ts             # ecosystem documentation helpers
+│       └── tests/
+├── core/
+│   ├── Cargo.toml            # virtual workspace (resolver 3), shared deps and lints
+│   ├── Cargo.lock
+│   ├── rust-toolchain.toml
+│   ├── deny.toml
+│   ├── crates/
+│   │   ├── rentnerpdf/       # engine library (all layout/text/PDF logic)
+│   │   ├── rentnerpdf-napi/  # Node-API binding (cdylib)
+│   │   └── rentnerpdf-wasm/  # WASM binding (cdylib), per D-06
+│   └── fuzz/                 # cargo-fuzz targets (not a workspace member)
+├── npm/                      # platform package manifests (napi-rs layout)
+├── tests/
+│   ├── fixtures/             # shared IR contract fixtures + corpus assets
+│   └── visual/               # approved reference renders
+├── benchmarks/               # own package.json (competitor libraries isolated)
+├── playground/               # own package.json (Vite + WASM), like sibling packages
+├── docs/
+│   ├── usage.md
+│   └── planning/
+└── .github/
+```
+
+| Option                                                                     | Pros                                                                               | Cons                                                                                   |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| A. Rentner-Rules hybrid default (`web/` + `core/`, root manifest) as above | Consistent with the conventions, no special case, one entry point for all commands | `web/` is a slightly odd name for a Node/Bun library                                   |
+| B. napi-rs default (Cargo and TS mixed at the root, `src/` + `src/lib.rs`) | Matches napi-rs templates                                                          | Mixes languages in one tree, violates the hybrid rules                                 |
+| C. Full monorepo (`packages/*`, `crates/*`, several `package.json`)        | Scales to many packages                                                            | Duplicate manifests without a real need; platform packages are generated, not authored |
+
+**Recommendation:** A. Start with three crates; split the engine crate only when compile times or a genuine reuse case justify it (for example a standalone `rentnerpdf-ir` for a CLI or Python binding).
+
+Module layout inside `rentnerpdf` (Rust profile: `name.rs` + `name/`):
+
+```text
+src/
+├── lib.rs        # facade: Engine, RenderOptions, Error
+├── engine.rs     # caches, thread pool, render pipeline orchestration
+├── ir.rs         # ir/ (serde types, decode, validate, limits, versioning)
+├── style.rs      # style/ (computed style, units, className parser, variants, theme, CSS @theme reader, colors)
+├── markup.rs     # markup/ (parser for the React static-render dialect, D-09 option D)
+├── fonts.rs      # fonts/ (registry, matching, fallback)
+├── text.rs       # text/ (itemize, shape, line breaking, hyphenation)
+├── layout.rs     # layout/ (arena tree, flow, flex/grid adapter, table, pagination)
+├── images.rs     # images/ (sniffing, decoding, passthrough, cache)
+├── svg.rs
+├── paint.rs      # paint/ (display list)
+├── pdf.rs        # pdf/ (display list → PDF writer)
+└── error.rs
+```
+
+## Document IR (the contract)
+
+- **Owner:** Rust serde types are authoritative (Rust validates). TypeScript types for the raw IR are generated from them and committed as `web/src/nodes/ir.generated.ts`; CI checks drift. Public ergonomic TS types are hand-written and type-checked against the generated IR types.
+- **Shape:** `{ v: 1, meta, theme?, pages: [...], assets: [...] }` with nodes like `{ t: 'view', cls?, style?, role?, c: [...] }` (`cls` carries the `className` string). Short keys keep the payload small; the TS API hides them.
+- **Assets:** fonts and images are not inlined. The IR references them by index; bytes travel as separate buffers (zero-copy in native). Content hashes key the engine caches.
+- **Evolution:** a schema version field; unknown optional fields are ignored, unknown node types are an error unless marked optional. Wide integers do not occur (coordinates are `f32`/`f64` in points; counts are bounded by limits).
+- **Semantics included from v0:** `role` (h1–h6, p, list, table header, figure, artifact), `alt`, `lang`, `id` (anchors). Required later for PDF/UA; free to carry now.
+
+## D-03 – Layout and pagination model
+
+The defining feature of a document engine is **fragmentation**: content that does not fit must continue on the next page with correct semantics (table headers repeat, lines do not split mid-glyph, keep-together is honored). Browser engines treat this as an afterthought; React-PDF lays out on an infinite canvas and slices afterwards. Taffy (the obvious flexbox/grid candidate) has no fragmentation support (see [03 – Technology](03-technology.md)).
+
+| Option                                                                                                              | Pros                                                                                                    | Cons                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| A. Taffy only: lay out on an infinite page, slice at page boundaries                                                | Little custom code                                                                                      | Wrong results for repeated headers, keep rules, row splitting, page-relative sizes; the React-PDF problem class |
+| B. Custom fragmentation-aware engine; Taffy's flexbox/grid algorithms run inside our own tree via its low-level API | Correct pagination semantics where documents need them; reuse of a well-tested flex/grid implementation | Integration work; flex/grid fragmentation needs explicit rules                                                  |
+| C. Fully custom engine including flexbox and grid                                                                   | Total control                                                                                           | Re-implementing CSS flex/grid is a multi-year correctness effort                                                |
+
+**Recommendation:** B.
+
+Model:
+
+1. **Measure:** intrinsic sizes (min/max-content) per node, cached by (node, constraints).
+2. **Fragment:** every breakable formatting context implements a region protocol: given the remaining space on the current page, it returns `Full(size)`, `Partial(size, continuation)` or `Wrap` (nothing fits, move to the next page). This is the proven model of QuestPDF ("space plans") and Typst ("regions").
+3. **Guaranteed progress:** if content cannot fit an empty page, a documented fallback applies (scale/clip/force-split) with a warning, so pagination always terminates.
+
+Fragmentation rules per formatting context (v1):
+
+| Context                          | Breaks                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flow (block)                     | Between children; children fragment recursively                                                                                             |
+| Paragraph                        | Between lines; widows/orphans honored                                                                                                       |
+| Table                            | Between rows; header/footer rows repeat; a row splits only if it is taller than a page (or when allowed explicitly)                         |
+| Flex column                      | Between items when sizes do not depend on the available block size (laid out once at full height, split at item boundaries)                 |
+| Flex row / grid                  | Between lines/rows; a line taller than a page fragments its items in parallel (sidebar + main continuing together) – post-0.2 if too costly |
+| Image, SVG, canvas, `keep` group | Atomic                                                                                                                                      |
+
+Header/footer and page counters: headers and footers are measured first (with placeholder widths for page numbers), the body is paginated into the remaining content box, then headers/footers are painted with final values. If a header's height changes after resolution (for example a running `marker`), a bounded re-run fixes it.
+
+## D-11 – Memory model
+
+| Concern               | Approach                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Per-render structures | Index-based arena (`Vec`-backed, `u32` ids) for the node and fragment trees; dropped as a whole after the render. No `Rc`/`RefCell` graphs                                                                                                                                                                                   |
+| Strings               | Interned family names, `className` strings and repeated texts; text content borrowed from the decoded IR where possible                                                                                                                                                                                                      |
+| Fonts                 | Shared `Arc<[u8]>` buffers parsed zero-copy; one subset per font per document                                                                                                                                                                                                                                                |
+| Caches                | Engine-scoped, immutable entries behind cheap clones, bounded by entry count or bytes (LRU), observable via `engine.stats()`                                                                                                                                                                                                 |
+| Images                | Encoded bytes cached by content hash; decoded pixels only kept while needed                                                                                                                                                                                                                                                  |
+| Output                | Preallocated `Vec<u8>` handed to JS without copy (native)                                                                                                                                                                                                                                                                    |
+| Large documents       | Layout fragments and display lists are released as soon as a page is handed to the writer, so layout memory stays bounded. krilla currently keeps the whole document until `finish()` (peak ~3–4× output size); streaming output into `io::Write` is an upstream contribution target, measured in Spike D (S11: 5,000 pages) |
+| WASM                  | Linear memory grows and never shrinks; long-lived WASM engines keep their peak. The wrapper offers `engine.dispose()` and documents recreation for bursty workloads                                                                                                                                                          |
+
+The allocator for native builds (system vs mimalloc) is a measured decision in Phase 4, not an assumption.
+
+## Concurrency model
+
+- **Native:** `render()` returns a Promise immediately; work runs on an engine-owned Rust thread pool (sized by `threads`, default = available cores). Inside a render, shaping, subsetting, image work and stream compression run in parallel; pagination is sequential. `renderMany()` schedules whole documents on the same pool with bounded admission (backpressure), so N concurrent requests cannot oversubscribe the machine.
+- **WASM:** single-threaded by default. The browser wrapper offers a Web Worker helper so rendering never blocks the UI thread. A threaded WASM build requires cross-origin isolation and is post-1.0.
+- **Cancellation:** `AbortSignal` sets an atomic flag checked at page and paragraph granularity.
+
+## D-06 – Bindings and boundary transfer
+
+Native first, WASM as the universal fallback. Two questions: which binding toolchain for WASM, and how the IR crosses the boundary.
+
+Binding toolchain options:
+
+| Option                                                                                                                                        | Pros                                                                                                                               | Cons                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. napi-rs v3 for native **and** its WASI targets (`wasm32-wasip1-threads`, threadless `wasm32-wasip1` with a `workerd` entry since mid-2026) | One binding codebase; napi-rs generates loaders, platform packages and a WASM fallback for unsupported platforms (StackBlitz etc.) | Threaded build needs `SharedArrayBuffer` (COOP/COEP) in browsers; the threadless Workers path is only months old and napi-rs itself lists edge isolates as "host-specific"; WASI shim adds size |
+| B. napi-rs v3 for native + a thin wasm-bindgen crate for `wasm32-unknown-unknown`                                                             | Proven in browsers and Cloudflare Workers without isolation headers (takumi and resvg-js use exactly this split); usually smaller  | Two binding crates (both thin; the engine is shared)                                                                                                                                            |
+| C. WASM everywhere, no native packages                                                                                                        | One artifact, trivial distribution                                                                                                 | Slower, no real multithreading in Node/Bun, 4 GB memory ceiling; contradicts the native-first positioning                                                                                       |
+
+Relevant facts (research 30.11.2026):
+
+- napi-rs v3 is current (`napi` 3.16.x, `@napi-rs/cli` 3.11.x). Returning a `Vec<u8>` as `Buffer` is zero-copy; borrowed input slices are only valid during a synchronous call, so async renders copy assets once into the engine's content-addressed cache (repeated renders reference them by hash and pay no copy).
+- `AsyncTask` runs on the libuv threadpool and an `AbortSignal` only cancels work that has not started. RentnerPDF therefore uses its own pool and a cooperative cancellation flag (see [concurrency](#concurrency-model)).
+- Bun implements Node-API itself; napi-rs rates Bun "best effort" and has open reports. Bun gets its own non-optional CI lane. `bun build --compile` only embeds `.node` files reached through a literal `require()`, so the loader needs a static-path variant for single-file executables.
+- Deno loads Node-API addons from npm with `nodeModulesDir` and `--allow-ffi`. Deno Deploy should use the WASM build.
+- Cloudflare Workers: 64 MiB uncompressed script size (since 04.09.2026), 128 MB memory per isolate shared by JS and WASM, WASM must be imported as a module. Vercel Edge has 1–4 MB gzip limits and Vercel itself now recommends the Node.js runtime, so it is not a design target.
+
+Transfer options (Spike C measures them; revised 30.11.2026 to include more efficient alternatives):
+
+| Option                                | Idea                                                                                                                                                                | Pros                                                                                                       | Cons                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| a. JSON                               | `JSON.stringify` → `serde_json` with borrowed strings                                                                                                               | Simplest, engine-native stringify is very fast, debuggable, same path native/WASM                          | Text size; numbers and repeated strings re-parsed                                                     |
+| b. JSON + columnar data channel       | Structure as JSON; large tabular data (`Table data`, running totals) as columns: numbers in typed arrays (zero-copy buffers), strings in one UTF-8 buffer + offsets | Removes the bulk of large business documents from JSON; small, self-contained addition; still one IR model | Two encodings to keep in sync for tables only                                                         |
+| c. Compact binary IR                  | Own tag/length encoding with a string table, written by our JS encoder via `TextEncoder.encodeInto` into a reusable buffer; zero-copy decode in Rust                | Smallest payload, fastest decode, interns repeated `className` strings                                     | A JS-implemented encoder can lose against native `JSON.stringify`; more code; needs a debug dump tool |
+| d. MessagePack (for example msgpackr) | Off-the-shelf binary                                                                                                                                                | Known quantity                                                                                             | A dependency (violates zero-deps); measured as a reference only                                       |
+| e. Direct N-API object conversion     | napi-rs reads JS objects field by field                                                                                                                             | No intermediate format                                                                                     | Thousands of N-API calls for large trees; native-only; reference only                                 |
+| f. React markup (React path only)     | Custom-element markup from `react-dom/static`, parsed in Rust                                                                                                       | Required by D-09 option D anyway                                                                           | Text format; measured as part of Spike E                                                              |
+
+Rules that keep the architecture simple:
+
+- **One IR model.** Every encoding decodes into the same Rust types behind one decoder interface; layout never knows how the document arrived.
+- **Measure end to end:** JS tree construction + encoding + crossing + decoding, native and WASM, on S2, S4, S8 and S12 (see [06](06-performance.md)), plus JS heap peak and code size.
+- **Decision rule:** pick the simplest option within ~10 % of the fastest. A binary format (c) is only adopted if it wins at least ~20 % end to end on large documents.
+
+There is no authoritative napi-rs benchmark for large trees. Indirect evidence (oxc-parser serializes its AST as a JSON string by default and offers a faster experimental raw-buffer transfer) suggests serialization cost dominates boundary cost for large payloads, so it must be measured with our own documents. In WASM, strings additionally need UTF-16 → UTF-8 encoding into linear memory, which favors byte-oriented formats; Spike C quantifies this.
+
+**Recommendation:** binding option B; transfer **a + b** as the expected outcome (JSON for structure, columnar channel for bulk table data), with c only if the decision rule triggers. Assets always travel as separate buffers. Phase 0 includes a one-day check of option A's threadless WASI build on Cloudflare Workers (size, startup, correctness); if it matches wasm-bindgen, drop the second binding crate.

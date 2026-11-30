@@ -1,0 +1,351 @@
+# 05 – TypeScript API, JSX/React and styling
+
+Status: **Proposed (revised 30.11.2026)** after maintainer feedback: React and Tailwind-style `className` styling are central to the developer experience; a full React integration with hooks and context was evaluated; the own JSX runtime stays. Decisions: D-07 (API layers), D-08 (styling), D-22 (themes and design tokens), D-09 (React integration), D-10 (dynamic page content), D-23 (framework integration).
+
+## Design principles
+
+1. **It feels like React with Tailwind.** Components, props, `className`, `clsx`/`tailwind-merge`, Tailwind IntelliSense, hooks and context in React projects. A React developer should be productive without reading a styling manual.
+2. **The idiomatic path is the fast path.** Performance never requires an uglier API: `className` strings are parsed and cached in Rust, documents cross the boundary once, and benchmarks measure the documented JSX/React + `className` usage, not hand-tuned raw IR.
+3. **One boundary crossing per document.** The JS side produces a serializable document (the IR, see [04](04-architecture.md#document-ir-the-contract)) and hands it to Rust once.
+4. **Everything is data.** The IR can be logged, snapshot-tested, cached and later produced from other languages.
+5. **Typed first.** Every prop, unit and token is typed; Rust validation reports precise node paths and, in development, JSX source locations.
+6. **No runtime dependencies.** The main package has zero `dependencies`. React integration uses the app's own `react`/`react-dom` as optional peer dependencies.
+
+## D-07 – API layers
+
+| Layer                                                      | Who uses it                                                                                     | Dependencies                                 |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Own JSX runtime** (`jsxImportSource: '@rentnerkev/pdf'`) | Node/Bun services without React, maximum performance, zero dependencies                         | None                                         |
+| **React components** (`@rentnerkev/pdf/react`)             | React, TanStack Start, Next.js projects: hooks, context, Suspense, the app's existing JSX setup | App's `react` + `react-dom` (optional peers) |
+| **Factories** (`view({ className }, [...])`)               | Programmatic generation, other tools, tests; the canonical builder both JSX paths compile to    | None                                         |
+| **`canvas` node**                                          | Custom vector drawing (charts, barcodes) inside a laid-out box                                  | None                                         |
+
+**Recommendation:** JSX (own runtime and React) is the primary documented API; factories are the low-level layer underneath. No fluent builder. Both JSX paths use the **same component names and prop types** (`Document`, `Page`, `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, …), so switching between them is an import change.
+
+### Own JSX runtime
+
+```tsx
+/** @jsxImportSource @rentnerkev/pdf */
+import {
+    createEngine,
+    Document,
+    Page,
+    View,
+    Text,
+    Table,
+    PageNumber,
+    TotalPages,
+} from '@rentnerkev/pdf'
+
+const engine = await createEngine({ fonts, theme })
+
+function Invoice({ data }: { data: InvoiceData }) {
+    return (
+        <Document title={`Invoice ${data.number}`} lang="de-DE">
+            <Page
+                size="A4"
+                className="px-[20mm] py-[15mm]"
+                footer={
+                    <Text className="text-xs text-right text-muted">
+                        Page <PageNumber /> of <TotalPages />
+                    </Text>
+                }
+            >
+                <View className="flex flex-row items-start justify-between mb-8">
+                    <Text role="h1" className="text-2xl font-bold text-brand">
+                        Invoice
+                    </Text>
+                </View>
+                <Table
+                    data={data.items}
+                    columns={invoiceColumns}
+                    repeatHeader
+                    className="text-sm odd:bg-gray-50"
+                />
+            </Page>
+        </Document>
+    )
+}
+
+const pdf: Uint8Array = await engine.render(<Invoice data={data} />)
+```
+
+Own-runtime features beyond plain JSX:
+
+- **Lazy element tree:** components are evaluated during `render()`, which allows `async` components (load data inside a component).
+- **Lightweight context:** `createContext` / `useContext` with React-compatible naming, without React. Context must be read before the first `await` in an async component (documented constraint).
+- **Dev runtime:** `jsx-dev-runtime` records file/line for error messages; production builds use `jsx-runtime` automatically.
+
+### React components
+
+```tsx
+// Normal React file: no pragma, the project's existing tsconfig/Vite setup.
+import { createContext, use, useContext } from 'react'
+import {
+    Document,
+    Page,
+    View,
+    Text,
+    Table,
+    renderToPdf,
+} from '@rentnerkev/pdf/react'
+import { cn } from '@/lib/cn' // clsx + tailwind-merge
+
+const BrandContext = createContext({ accent: 'text-brand' })
+
+function Heading({
+    children,
+    className,
+}: {
+    children: React.ReactNode
+    className?: string
+}) {
+    const brand = useContext(BrandContext)
+    return (
+        <Text
+            role="h1"
+            className={cn('text-2xl font-bold', brand.accent, className)}
+        >
+            {children}
+        </Text>
+    )
+}
+
+function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
+    const data = use(invoice) // Suspense-based data loading works
+    return (
+        <Document title={`Invoice ${data.number}`} lang="de-DE">
+            <Page size="A4" className="px-[20mm] py-[15mm]">
+                <Heading className={data.overdue ? 'text-red-600' : undefined}>
+                    Invoice
+                </Heading>
+                <Table
+                    data={data.items}
+                    columns={invoiceColumns}
+                    repeatHeader
+                />
+            </Page>
+        </Document>
+    )
+}
+
+const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, { engine })
+```
+
+### Factories
+
+```ts
+import { document, page, view, text } from '@rentnerkev/pdf'
+
+const doc = document({ title: 'Report' }, [
+    page({ size: 'A4' }, [view({ className: 'flex gap-4' }, [text('Hello')])]),
+])
+```
+
+### Core node set (v1 target)
+
+| Component                            | Purpose                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `Document`                           | Metadata (title, author, lang, keywords), standard selection                                            |
+| `Page` / `Section`                   | Size, orientation, margins, header/footer, template variants (first, odd/even, last)                    |
+| `View`                               | Generic box: block, flex or grid container                                                              |
+| `Text`, `Span`                       | Paragraphs and inline runs                                                                              |
+| `Image`, `Svg`                       | Raster and vector assets                                                                                |
+| `Table` (+ `Row`, `Cell`)            | Element-based or data-driven tables; multi-page with repeated header/footer rows, spans, running totals |
+| `List`                               | Ordered/unordered lists                                                                                 |
+| `Link`, `Anchor`                     | External URLs and internal destinations                                                                 |
+| `PageBreak`, `Keep`                  | Explicit breaks, keep-together groups                                                                   |
+| `PageNumber`, `TotalPages`, `Marker` | Dynamic content evaluated in Rust (D-10)                                                                |
+| `Canvas`                             | Recorded vector drawing commands                                                                        |
+
+## D-08 – Styling: `className` with Tailwind semantics
+
+`tw` is replaced by **`className`**, exactly as in React with Tailwind CSS. Class strings are parsed in Rust following **Tailwind CSS v4 naming and semantics**; typed `style` objects remain available and win over `className` (like inline styles).
+
+| Option                                                                        | Pros                                                                                                                                                   | Cons                                                                |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| A. `className` with Tailwind v4 semantics, parsed in Rust, plus typed `style` | Feels like React + Tailwind; works with `clsx`, `cva`, `tailwind-merge` and Tailwind IntelliSense out of the box; zero JS dependencies; cached parsing | We must implement and document a large utility surface              |
+| B. Run the real Tailwind compiler in JS and parse generated CSS               | Exact Tailwind behavior                                                                                                                                | Heavy dependency, CSS engine needed in Rust anyway, slow cold start |
+| C. Typed style objects only                                                   | Simple                                                                                                                                                 | Not what React/Tailwind developers expect                           |
+
+**Recommendation:** A.
+
+Semantics:
+
+- **Units like the browser:** `px` = 1/96 in = 0.75 pt, `rem` = root font size (default 16 px = 12 pt, configurable). Default Tailwind spacing (`p-4` = 1 rem) therefore renders like in a browser at 100 % zoom. Print units are valid everywhere: `w-[42mm]`, `text-[10pt]`, `mt-[1cm]`.
+- **Arbitrary values and properties:** `w-[42mm]`, `bg-[#0f766e]`, `grid-cols-[30mm_1fr_auto]`, `text-(--color-brand)` (v4 variable shorthand resolved against theme tokens), and a safe subset of arbitrary properties such as `[orphans:3]`.
+- **Modifiers:** opacity (`bg-brand/50`), negative values (`-mt-2`), important (`p-4!`, legacy `!p-4`).
+- **Variants with a meaning on paper:** `first:`, `last:`, `odd:`, `even:`, `only:`, `rtl:`, `ltr:`, `print:` (always active). Interactive/screen variants (`hover:`, `focus:`, `dark:`, `sm:` …) never match; they are ignored with a warning, so components shared with a web UI still render.
+- **Print utilities:** Tailwind's own `break-before-page`, `break-after-avoid`, `break-inside-avoid`, `hyphens-auto`, plus RentnerPDF utilities registered for IntelliSense: `keep-with-next`, `widows-*`, `orphans-*`, `repeat-header`.
+- **Conflict resolution:** for the same CSS property, the **last class wins**. This matches what `tailwind-merge` produces, so output is identical with or without `twMerge`.
+- **Unsupported utilities** (for example shadows with blur, transitions) produce a warning with a suggestion; `strict: true` turns warnings into errors. A support matrix is generated from the parser's own tables, so documentation cannot drift.
+- **Performance:** class strings are interned and parsed once per engine; resolved styles are shared. Repeated templates (10,000 table rows with the same classes) pay the parse cost once.
+
+Tooling compatibility (verified against current docs on 30.11.2026):
+
+| Tool                           | How it works with RentnerPDF                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tailwind CSS IntelliSense**  | `className` is in the extension's default `classAttributes`. The extension needs an installed `tailwindcss` package and a CSS entry file with `@import "tailwindcss"`. React+Tailwind projects already have both: add `@import "@rentnerkev/pdf/tailwind.css"` (like the sibling packages). Node/Bun-only projects add `tailwindcss` as a dev dependency and a small `pdf.css` used only by the editor; `tailwindCSS.experimental.configFile` points to it if auto-detection fails |
+| **clsx / cn / cva**            | They return strings, so they just work. IntelliSense inside those calls uses the extension's `tailwindCSS.classFunctions` setting                                                                                                                                                                                                                                                                                                                                                  |
+| **tailwind-merge**             | v3 supports Tailwind v4.0–4.3; custom colors in `--color-*` need no configuration. RentnerPDF exports a plain config object (`@rentnerkev/pdf/tailwind-merge`) for `extendTailwindMerge` that registers the print utilities – no dependency on tailwind-merge in our package                                                                                                                                                                                                       |
+| **Prettier/Bun class sorting** | Order does not change our semantics beyond "last wins" for conflicts, same as with `twMerge`                                                                                                                                                                                                                                                                                                                                                                                       |
+
+`@rentnerkev/pdf/tailwind.css` contains a Tailwind v4 `@theme` with RentnerPDF defaults and `@utility` stubs for the print utilities. It exists for editors and theme sharing; no Tailwind build step is ever needed to render PDFs.
+
+## D-22 – Themes and design tokens
+
+| Option                                                                                                       | Pros                                                    | Cons                                                                     |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A. JS theme object only (`createEngine({ theme })`)                                                          | Simple, typed                                           | Duplicates tokens that already live in the app's Tailwind CSS            |
+| B. Tailwind v4 CSS `@theme` as the source of truth, read by RentnerPDF (`themeFromCss()`), plus JS overrides | One token source for the web app, IntelliSense and PDFs | Needs a small CSS parser for `@theme` blocks and CSS color/length values |
+| C. Require the Tailwind compiler to resolve the theme                                                        | Exact                                                   | Heavy dependency                                                         |
+
+**Recommendation:** B with A as override layer:
+
+1. Built-in default: the Tailwind v4 default theme (colors, spacing, type scale, radii, fonts).
+2. `themeFromCss(cssText)` (and `themeFromCssFile(path)` in `@rentnerkev/pdf/node`, following relative `@import`s): reads `@theme` blocks, including `--color-*: initial` resets and the sibling packages' `--rentner-*` semantic tokens.
+3. `createEngine({ theme: { … } })` for explicit overrides.
+
+Color handling: Tailwind v4's default palette uses `oklch()`. The engine parses hex, `rgb()`, `hsl()`, `oklch()`, `oklab()` and simple `color-mix()`, converts to sRGB with documented gamut mapping, and supports alpha (transparency is forbidden in PDF/A-1; PDF/A-2+ allows it, and the validator reports conflicts). CMYK output is out of scope for 1.0.
+
+## D-09 – React integration
+
+The maintainer asked for a comparison of a full React integration (hooks, context) with the simple adapter. Four options:
+
+|               | A. Own JSX runtime                                        | B. Element walker (Satori-style)                         | C. Custom reconciler (`react-reconciler`)                                                                                                                                                  | D. Static React rendering (`react-dom/static`)                                                                                                                                                       |
+| ------------- | --------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How           | Own `jsx()` builds lazy elements, evaluated in `render()` | Walk React elements, call function components directly   | Host config builds IR nodes; React runs a real render                                                                                                                                      | React renders our components to a restricted custom-element markup (`<rpdf-view class="…">`) via `prerender`/`prerenderToNodeStream`; Rust parses it                                                 |
+| Hooks         | Own `useContext` only                                     | None (calling hooks outside React throws)                | All                                                                                                                                                                                        | All (state = initial state; effects never run, which suits documents)                                                                                                                                |
+| Context       | Own lightweight context                                   | No                                                       | Yes                                                                                                                                                                                        | Yes                                                                                                                                                                                                  |
+| Async data    | `async` components                                        | No                                                       | Suspense possible, needs custom waiting logic                                                                                                                                              | `use()` + Suspense; `prerender` waits for all data                                                                                                                                                   |
+| Dependencies  | None                                                      | `react` (types/element shape)                            | `react` + `react-reconciler` pinned to the exact React minor                                                                                                                               | App's `react` + `react-dom` (already present in React apps)                                                                                                                                          |
+| Compatibility | Ours                                                      | Element `$$typeof` changed in React 19; otherwise stable | `react-reconciler` is officially experimental; versions are tied to React minors (React 19.2 changed `createContainer`'s parameters); mismatch errors are a known pain in custom renderers | Public, stable React 19 API; works across 19.x minors; Web Streams (Bun, browser, edge) and Node streams                                                                                             |
+| Performance   | Fastest (no framework overhead)                           | Fast                                                     | Fiber per element, retained fiber tree                                                                                                                                                     | React's optimized server renderer + fast Rust parsing of a tiny markup dialect; overhead to measure                                                                                                  |
+| Constraints   | Not React                                                 | Not React                                                | Maintenance burden                                                                                                                                                                         | Non-primitive props are omitted by React's SSR for custom elements, so our components serialize props explicitly; binary assets go through a per-render registry (via context), never through markup |
+
+**Recommendation:** **A + D.** Keep the own JSX runtime as the zero-dependency, maximum-performance path, and make D the React integration: real hooks, context, `use()`/Suspense and the app's existing React setup, using only stable public React APIs. B is dropped (D covers React projects fully; A covers projects without React). C is rejected because of the `react-reconciler` version coupling, unless Spike E shows that D's markup round trip is not viable.
+
+Spike E measures A, B and D (C as a reference if time permits) on S2 (invoice) and S4 (10,000-row table): end-to-end time, JS heap peak, React overhead share, correctness of context/`use()`/Suspense, and the markup details (comments, boundary markers, whitespace, `style` handling on custom elements).
+
+### Data-driven tables: keeping DX and performance together
+
+Rendering 10,000 rows as 60,000 React elements costs time in any React-based approach. `Table` therefore also accepts `data` + `columns` in both JSX paths:
+
+```tsx
+const invoiceColumns = [
+    { key: 'name', header: 'Item', width: '1fr' },
+    { key: 'qty', header: 'Qty', width: '15mm', align: 'right' },
+    { key: 'amountCents', header: 'Amount', width: '30mm', align: 'right', format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }, sum: true },
+] satisfies TableColumn<Item>[]
+
+<Table data={items} columns={invoiceColumns} repeatHeader runningTotals={{ carryForwardLabel: 'Carried forward', broughtForwardLabel: 'Brought forward' }} className="text-sm odd:bg-gray-50" />
+```
+
+Rows travel as compact data (see D-06), cells are rendered natively in Rust, and custom cell components remain possible for columns that need them. This keeps the React API natural while large business documents stay fast.
+
+## D-10 – Dynamic page content
+
+Placeholder nodes evaluated in Rust (`PageNumber`, `TotalPages`, `Marker` like CSS `string-set`) plus page template variants (first/odd/even/last). No per-page JS callbacks (they would cross the boundary per page and break parallelism). Running subtotals and carried-forward rows use the same mechanism with integer minor units supplied by the caller (no floating-point money); formatting in Rust is a small pattern formatter, not a locale database. A two-pass JS callback mode can be added later if real cases need it.
+
+## Engine API
+
+```ts
+interface EngineOptions {
+    fonts?: FontSource[]
+    defaultFont?: string | false
+    theme?: Theme // from themeFromCss() and/or an object
+    rootFontSize?: number // px, default 16
+    strict?: boolean // warnings become errors
+    threads?: number | 'auto' // native only
+    cache?: { shapedRunsMax?: number; imageBytesMax?: number }
+    limits?: Limits // see 07 – Security
+    backend?: 'auto' | 'native' | 'wasm'
+}
+
+interface Engine extends Disposable {
+    render(doc: DocumentInput, options?: RenderOptions): Promise<Uint8Array>
+    renderDetailed(
+        doc: DocumentInput,
+        options?: RenderOptions,
+    ): Promise<RenderResult> // pdf, pageCount, warnings, timings, wrap diagnostics
+    renderToStream(
+        doc: DocumentInput,
+        options?: RenderOptions,
+    ): ReadableStream<Uint8Array>
+    renderMany(
+        docs: Iterable<DocumentInput> | AsyncIterable<DocumentInput>,
+        options?: BatchOptions,
+    ): AsyncIterable<RenderResult>
+    renderSync(doc: DocumentInput, options?: RenderOptions): Uint8Array // native only, for scripts/CLIs
+    registerFont(font: FontSource): void
+}
+
+interface RenderOptions {
+    signal?: AbortSignal
+    standard?: 'pdf-a-2b' | 'pdf-a-2u' | 'pdf-a-3b' | 'pdf-ua-1' // final list after the D-20 capability check (Spike D)
+    compression?: 'fast' | 'balanced' | 'small' // krilla currently has a fixed level; needs an upstream option
+    deterministic?: boolean
+    attachments?: Attachment[] // e.g. ZUGFeRD/Factur-X XML
+}
+
+// React path (from @rentnerkev/pdf/react)
+declare function renderToPdf(
+    element: React.ReactNode,
+    options: RenderOptions & { engine?: Engine },
+): Promise<Uint8Array>
+
+// Convenience for scripts: lazily creates and reuses a default engine.
+declare function render(
+    doc: DocumentInput,
+    options?: RenderOptions,
+): Promise<Uint8Array>
+```
+
+Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` helpers live in `@rentnerkev/pdf/node` so browser/edge bundles never touch the file system.
+
+## Errors and warnings
+
+- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `UNBREAKABLE_CONTENT`, `ABORTED`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path).
+- Warnings (unsupported class, ignored variant, clipped overflow, missing glyph fallback) in `renderDetailed()`; `strict` promotes them to errors.
+- Panics never crash the host: native panics become `INTERNAL` errors; a panicked WASM instance is discarded and recreated.
+
+## D-23 – Integration into existing projects
+
+Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js project takes one install and no build configuration in the common case.
+
+| Environment                  | Integration                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js / Bun services       | `bun add @rentnerkev/pdf`; own JSX runtime via per-file pragma or a `jsxImportSource` in a dedicated tsconfig for a `pdf/` folder; return `new Response(pdf, { headers: { 'content-type': 'application/pdf' } })` from `Bun.serve`, Hono, Express, Fastify                                                                                                                        |
+| React projects (server side) | `@rentnerkev/pdf/react` with the project's existing JSX config; components live next to the app's components and reuse `cn()`, tokens and context                                                                                                                                                                                                                                 |
+| TanStack Start               | Render inside a server function or server route that returns a `Response`; the native addon must stay out of client bundles and be kept external in the SSR/Nitro build. Verified in Phase 3 against a copy of the TanstackDummy reference project (TanStack Start 1.169, React 19.3, Tailwind 4.3, Vite 8, Nitro 3, Bun 1.4) for the Node, Bun and Cloudflare deployment presets |
+| Next.js                      | Server-side rendering in route handlers; package listed in `serverExternalPackages` (to verify)                                                                                                                                                                                                                                                                                   |
+| Browser (React SPA)          | WASM build in a Web Worker; a small `usePdf()` hook/preview component is a Phase 4+ candidate                                                                                                                                                                                                                                                                                     |
+| Cloudflare Workers           | WASM via the `workerd` export condition                                                                                                                                                                                                                                                                                                                                           |
+
+| Option                                                                                                                                                               | Pros                                                                               | Cons                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| A. Documentation and recipes only                                                                                                                                    | No extra API surface                                                               | Users hit bundler pitfalls (native addon in client/SSR bundles) themselves |
+| B. Recipes + a tiny optional Vite plugin (`@rentnerkev/pdf/vite`) that keeps the package SSR-external and gives a clear error if it is imported into a client bundle | Fixes the most common pitfall for Vite-based stacks (TanStack Start, React Router) | One more entry point to maintain                                           |
+| C. Framework-specific adapters                                                                                                                                       | Polished per framework                                                             | Maintenance across fast-moving frameworks                                  |
+
+**Recommendation:** B, decided in Phase 3 after testing whether the default Vite/Nitro behavior already handles the native addon correctly. If it does, stay with A.
+
+## Reusable templates
+
+- **v1:** components (own runtime or React). Styles, fonts and images are cached per engine, so repeated renders of the same template are cheap.
+- **Post-1.0 option:** `engine.prepare(template)` pre-resolves static parts in Rust; only if benchmarks show resolve/transfer dominating batches.
+- **Post-1.0 option:** stored JSON templates with data bindings for non-developer workflows.
+
+## Package entry points
+
+| Subpath                                           | Content                                                                                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@rentnerkev/pdf`                                 | Engine, components, factories, `createContext`/`useContext`, types. Conditional exports select native (`node`, `bun`, `deno`) or WASM (`browser`, `workerd`) |
+| `@rentnerkev/pdf/jsx-runtime`, `/jsx-dev-runtime` | Own automatic JSX runtime                                                                                                                                    |
+| `@rentnerkev/pdf/react`                           | React components and `renderToPdf` (optional peers `react`, `react-dom` ≥ 19)                                                                                |
+| `@rentnerkev/pdf/node`                            | `fontFromFile()`, `themeFromCssFile()`, `renderToFile()`                                                                                                     |
+| `@rentnerkev/pdf/wasm`                            | Explicit WASM entry (manual initialization, custom `.wasm` URL)                                                                                              |
+| `@rentnerkev/pdf/tailwind.css`                    | Tailwind v4 `@theme` defaults and print `@utility` stubs for IntelliSense and theme sharing                                                                  |
+| `@rentnerkev/pdf/tailwind-merge`                  | Config object for `extendTailwindMerge` (no dependency)                                                                                                      |
+| `@rentnerkev/pdf/vite`                            | Optional Vite plugin, only if D-23 selects option B                                                                                                          |
+| `@rentnerkev/pdf/ai`                              | Ecosystem documentation helpers                                                                                                                              |

@@ -1,0 +1,14 @@
+[package]
+name = "rentnerpdf"
+description = "Native-speed PDF engine core for RentnerPDF."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+# Published once the IR and core API stabilize (D-18).
+publish = false
+
+[lints]
+workspace = true

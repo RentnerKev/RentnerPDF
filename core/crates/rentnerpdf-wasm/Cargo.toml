@@ -1,0 +1,20 @@
+[package]
+name = "rentnerpdf-wasm"
+description = "WebAssembly binding for the RentnerPDF engine (browsers, Cloudflare Workers)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rentnerpdf.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true
