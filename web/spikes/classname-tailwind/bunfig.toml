@@ -1,0 +1,19 @@
+# Spike-local Bun settings; mirrors the repository root install policy.
+[install]
+# Newly published versions must be at least one day old before installation.
+minimumReleaseAge = 86400
+linker = "isolated"
+globalStore = false
+
+[test]
+root = "tests"
+
+[fmt]
+semi = false
+singleQuote = true
+trailingComma = "all"
+tabWidth = 4
+useTabs = false
+printWidth = 80
+sortPackageJson = false
+ignorePatterns = ["**/node_modules/**", "**/bun.lock"]

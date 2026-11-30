@@ -1,0 +1,12 @@
+{
+    "name": "pdf-service-example",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@rentnerkev/pdf": "file:../pdf-package"
+    },
+    "devDependencies": {
+        "tailwindcss": "4.3.5"
+    }
+}

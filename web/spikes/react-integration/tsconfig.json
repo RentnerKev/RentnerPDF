@@ -1,0 +1,26 @@
+{
+    "compilerOptions": {
+        "target": "ES2023",
+        "lib": ["ES2023"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "moduleDetection": "force",
+        "allowImportingTsExtensions": true,
+        "noEmit": true,
+        "isolatedModules": true,
+        "verbatimModuleSyntax": true,
+        "jsx": "react-jsx",
+        "strict": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noFallthroughCasesInSwitch": true,
+        "noUncheckedIndexedAccess": true,
+        "skipLibCheck": true,
+        "types": ["bun", "node"],
+        "paths": {
+            "@rentnerkev/pdf/jsx-runtime": ["./src/own/jsx-runtime.ts"],
+            "@rentnerkev/pdf/jsx-dev-runtime": ["./src/own/jsx-dev-runtime.ts"]
+        }
+    },
+    "include": ["src", "scripts"]
+}
