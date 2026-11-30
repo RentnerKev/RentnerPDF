@@ -1,5 +1,9 @@
 # RentnerPDF
 
+<p align="center">
+    <img src="assets/readme/banner.png" alt="RentnerPDF, a React PDF generator" width="100%">
+</p>
+
 > Native speed. TypeScript simplicity.
 
 <p>

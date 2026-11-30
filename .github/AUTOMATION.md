@@ -39,4 +39,4 @@ OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practic
 
 ## Release banner
 
-The sibling packages publish a project-branded release banner from `.github/assets/release-banners/`. RentnerPDF has no banner yet; it is added together with the release workflow (maintainer step: provide or approve a RentnerPDF banner in the sibling style).
+RentnerPDF uses the [shared RentnerKev release banner](assets/release-banners/new-release-banner.png). The [release notes script](scripts/release/update-notes.ts) will upload it as `release-banner.png` and embed it in the release notes when the release workflow runs.
