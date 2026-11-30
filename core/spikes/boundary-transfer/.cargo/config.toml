@@ -1,0 +1,3 @@
+[build]
+# Keep spike output inside the ignored core/target directory.
+target-dir = "../../target/spikes/boundary-transfer"

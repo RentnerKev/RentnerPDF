@@ -1,0 +1,28 @@
+[package]
+name = "transfer-wasm"
+description = "Spike C: wasm-bindgen entry points for each boundary transfer candidate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["json", "columnar", "binary", "msgpack"]
+# Decoder features; size builds enable one at a time to measure code size.
+json = ["transfer-ir/json"]
+columnar = ["json", "transfer-ir/columnar"]
+binary = ["transfer-ir/binary"]
+msgpack = ["transfer-ir/msgpack"]
+
+[dependencies]
+transfer-ir.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true
