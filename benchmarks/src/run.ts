@@ -3,7 +3,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { libraries } from './adapters/index.ts'
+import { libraries, unsupportedReason } from './adapters/index.ts'
 import type { LibraryId } from './adapters/Types/adapter.ts'
 import { childArgv } from './lib/child-args.ts'
 import { runChild } from './lib/child-process.ts'
@@ -29,6 +29,12 @@ const childScript = fileURLToPath(
     new URL('./measure/child.ts', import.meta.url),
 )
 const resultsDir = join(root, 'results')
+
+const recordStatus = (record: RunRecord): string => {
+    if (record.unsupported) return `not supported: ${record.unsupported}\n`
+    if (record.error) return `error: ${record.error}\n`
+    return 'done\n'
+}
 
 const failure = (stderr: string, code: number | null): string =>
     stderr.trim().split(/\r?\n/).slice(-3).join(' ') || `exit code ${code}`
@@ -57,6 +63,10 @@ const measureOne = async (
     args: RunArgs,
 ): Promise<RunRecord> => {
     const base = { library, scenario, runtime }
+    const unsupported = unsupportedReason(library, scenario)
+    if (unsupported) return { ...base, unsupported }
+    const unavailable = libraries[library].unavailable?.()
+    if (unavailable) return { ...base, error: unavailable }
     const out = join(resultsDir, 'out', `${library}-${scenario}-${runtime}.pdf`)
     const warmOutcome = await runChild(
         runtime,
@@ -103,8 +113,11 @@ const main = async (): Promise<void> => {
 
     const libraryInfo: LibraryInfo[] = await Promise.all(
         args.libraries.map(async (id) => {
-            const { packageName } = libraries[id]
-            const size = await installSize(root, packageName)
+            const library = libraries[id]
+            const { packageName } = library
+            const size = library.installSize
+                ? await library.installSize()
+                : await installSize(root, packageName)
             return {
                 id,
                 packageName,
@@ -128,9 +141,7 @@ const main = async (): Promise<void> => {
                     args,
                 )
                 records.push(record)
-                process.stdout.write(
-                    record.error ? `error: ${record.error}\n` : 'done\n',
-                )
+                process.stdout.write(recordStatus(record))
             }
         }
     }
@@ -148,7 +159,12 @@ const main = async (): Promise<void> => {
     const report = markdownReport(results)
     await writeFile(join(resultsDir, 'report.md'), report)
     process.stdout.write(`\n${report}\nResults: ${file}\n`)
-    if (records.some((record) => record.error || !record.gate?.passed)) {
+    if (
+        records.some(
+            (record) =>
+                record.error || (!record.unsupported && !record.gate?.passed),
+        )
+    ) {
         process.exitCode = 1
     }
 }

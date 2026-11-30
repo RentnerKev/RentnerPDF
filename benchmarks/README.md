@@ -7,13 +7,15 @@ Benchmark harness from [06 – Performance](../docs/planning/06-performance.md).
 | S1       | Hello world, one page                                       |
 | S2       | One-page invoice: logo, address block, 20-row table, footer |
 
-Libraries: React-PDF and pdfmake (versions pinned in `package.json`). RentnerPDF joins as an adapter once the engine renders documents (Phase 1).
+Libraries: React-PDF and pdfmake (versions pinned in `package.json`) and RentnerPDF itself. RentnerPDF is not published yet, so its adapter loads the package built in this repository (`dist/` and the native binary from `bun run build`); its install size is that build. Scenarios it cannot render yet are reported as "not supported" instead of failing: S2 needs images, flex layout and tables (Phase 1 step 4 and Phase 2).
 
 ## Run
 
 ```sh
 bun run bench:install          # once, from the repository root
+bun run build                  # release build of RentnerPDF for its adapter
 bun run bench                  # all scenarios, libraries and runtimes on the PATH
+bun run bench --quick --library rentnerpdf --scenario s1
 bun run bench --scenario s2 --library pdfmake --runtime node
 bun run bench --quick          # smoke test; numbers are not comparable
 bun run bench:report           # re-render results/report.md from results/latest.json

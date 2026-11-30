@@ -72,7 +72,11 @@ describe('platform packages', () => {
             cpu: ['x64'],
             libc: ['musl'],
             main: 'rentnerpdf.linux-x64-musl.node',
-            files: ['rentnerpdf.linux-x64-musl.node', 'LICENSE'],
+            files: [
+                'rentnerpdf.linux-x64-musl.node',
+                'LICENSE',
+                'THIRD-PARTY-NOTICES.md',
+            ],
             engines: { node: '>=22.14.0' },
         })
         expect(
@@ -124,6 +128,7 @@ describe('wasm package', () => {
         })
         expect(manifest.exports).toHaveProperty(['./rentnerpdf_wasm_bg.wasm'])
         expect(manifest.files).toContain('rentnerpdf_wasm_bg.wasm')
+        expect(manifest.files).toContain('THIRD-PARTY-NOTICES.md')
     })
 })
 

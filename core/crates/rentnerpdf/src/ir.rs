@@ -4,7 +4,15 @@
 //! `web/src/ir/ir.generated.ts` from them (feature `typescript`). Lengths are
 //! PDF points (1/72 in). v0 grows with Phase 1; it is not stable before 1.0.
 
+mod style;
+
 use serde::Deserialize;
+
+pub use style::{
+    AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
+    FlexWrap, FontStyle, JustifyContent, LineHeight, Style, StyleLength, TextAlign, TextDecoration,
+    TextTransform,
+};
 
 /// IR version this engine reads.
 pub const IR_VERSION: u32 = 0;
@@ -49,9 +57,29 @@ pub struct Page {
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Orientation>", optional))]
     pub orientation: Orientation,
+    /// Tailwind CSS v4 utility classes for the page box, for example `p-page`
+    /// for the page margins or `bg-paper`.
+    #[serde(rename = "className")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub class_name: Option<String>,
+    /// Typed style properties; they win over `className` like inline styles.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub style: Option<Style>,
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
     pub children: Vec<Node>,
+}
+
+impl Page {
+    /// Width and height in points with the orientation applied.
+    #[must_use]
+    pub fn dimensions(&self) -> (f32, f32) {
+        let (width, height) = self.size.dimensions();
+        match self.orientation {
+            Orientation::Portrait => (width, height),
+            Orientation::Landscape => (height, width),
+        }
+    }
 }
 
 /// A named paper size or explicit dimensions in points (portrait).
@@ -138,6 +166,11 @@ pub struct ViewNode {
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
     pub children: Vec<Node>,
+    /// Tailwind CSS v4 utility classes, for example `flex gap-4`.
+    #[serde(rename = "className")]
+    pub class_name: Option<String>,
+    /// Typed style properties; they win over `className` like inline styles.
+    pub style: Option<Style>,
     /// Structure role for tagged PDF, for example `section` (used from Phase 5).
     pub role: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
@@ -150,6 +183,11 @@ pub struct ViewNode {
 #[serde(deny_unknown_fields)]
 pub struct TextNode {
     pub text: String,
+    /// Tailwind CSS v4 utility classes, for example `text-sm text-gray-600`.
+    #[serde(rename = "className")]
+    pub class_name: Option<String>,
+    /// Typed style properties; they win over `className` like inline styles.
+    pub style: Option<Style>,
     /// Structure role for tagged PDF, for example `h1` or `p` (used from Phase 5).
     pub role: Option<String>,
     /// Language of this text as a BCP 47 tag.

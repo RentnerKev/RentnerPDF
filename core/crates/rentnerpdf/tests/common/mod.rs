@@ -33,3 +33,46 @@ pub fn page_count(pdf: &[u8]) -> usize {
 pub fn contains(pdf: &[u8], needle: &str) -> bool {
     String::from_utf8_lossy(pdf).contains(needle)
 }
+
+/// Decompressed FlateDecode streams (page content, fonts, …) as text.
+pub fn streams(pdf: &[u8]) -> Vec<String> {
+    const START: &[u8] = b">>
+stream
+";
+    let mut out = Vec::new();
+    let mut position = 0;
+    while let Some(offset) = find(&pdf[position..], START) {
+        let header_end = position + offset;
+        let body_start = header_end + START.len();
+        let Some(length) = find(&pdf[body_start..], b"endstream") else {
+            break;
+        };
+        let dictionary = pdf[..header_end]
+            .windows(2)
+            .rposition(|window| window == b"<<")
+            .map_or(&pdf[..0], |start| &pdf[start..header_end]);
+        if find(dictionary, b"/FlateDecode").is_some()
+            && let Ok(data) =
+                miniz_oxide::inflate::decompress_to_vec_zlib(&pdf[body_start..body_start + length])
+        {
+            out.push(String::from_utf8_lossy(&data).into_owned());
+        }
+        position = body_start + length;
+    }
+    out
+}
+
+/// The non-empty content streams of the pages, in page order; krilla starts
+/// each with `q` and the y-flip transform.
+pub fn page_contents(pdf: &[u8]) -> Vec<String> {
+    streams(pdf)
+        .into_iter()
+        .filter(|stream| stream.starts_with("q 1 0 0 -1 0 "))
+        .collect()
+}
+
+fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}

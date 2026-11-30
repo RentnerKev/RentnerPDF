@@ -33,7 +33,8 @@ const list = <T extends string>(
 export const usage = `Usage: bun run bench [options]
 
   --scenario s1,s2           scenarios to run (default: all)
-  --library react-pdf,pdfmake libraries to run (default: all)
+  --library react-pdf,pdfmake,rentnerpdf
+                             libraries to run (default: all)
   --runtime bun,node         runtimes to use (default: all on the PATH)
   --cold-runs <n>            fresh processes per cold-start measurement (default: 10, quick: 3)
   --quick                    short measurement for smoke tests; numbers are not comparable

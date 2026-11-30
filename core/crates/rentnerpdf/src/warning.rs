@@ -1,0 +1,145 @@
+//! Warnings: problems the engine works around, reported by
+//! [`Engine::render_detailed`](crate::Engine::render_detailed).
+
+use std::fmt;
+
+/// Stable warning category; bindings expose it as the warning `code`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum WarningCode {
+    /// Not a utility class RentnerPDF knows; may carry a "did you mean".
+    UnknownClass,
+    /// A known utility or typed style property with an invalid value
+    /// (`w-[42xx]`, `text-(--undefined)`).
+    InvalidValue,
+    /// A real Tailwind utility or variant RentnerPDF does not implement (yet),
+    /// usually with advice (`space-x-4`: use `gap-x-*`).
+    UnsupportedClass,
+    /// An interactive, screen or responsive variant that never matches on
+    /// paper (`hover:`, `dark:`, `sm:`); the class is ignored.
+    IgnoredVariant,
+    /// A Tailwind utility without a meaning on paper (`cursor-pointer`).
+    NoEffect,
+}
+
+impl WarningCode {
+    /// The code as written in bindings and documentation, for example `UNKNOWN_CLASS`.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::UnknownClass => "UNKNOWN_CLASS",
+            Self::InvalidValue => "INVALID_VALUE",
+            Self::UnsupportedClass => "UNSUPPORTED_CLASS",
+            Self::IgnoredVariant => "IGNORED_VARIANT",
+            Self::NoEffect => "NO_EFFECT",
+        }
+    }
+
+    /// Whether `strict` mode turns this warning into an
+    /// [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass) error.
+    /// `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared
+    /// with a web UI also render in strict mode.
+    #[must_use]
+    pub fn is_strict_error(self) -> bool {
+        matches!(
+            self,
+            Self::UnknownClass | Self::InvalidValue | Self::UnsupportedClass
+        )
+    }
+}
+
+impl fmt::Display for WarningCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// A warning with a stable code, a message and, where known, the IR path of
+/// the node (for example `pages[0].children[2]`, or `….style.paddingTop` for a
+/// typed style property) and the offending class.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Warning {
+    code: WarningCode,
+    message: String,
+    path: Option<String>,
+    class: Option<String>,
+    suggestion: Option<String>,
+}
+
+impl Warning {
+    pub(crate) fn new(code: WarningCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            path: None,
+            class: None,
+            suggestion: None,
+        }
+    }
+
+    pub(crate) fn at(mut self, path: impl Into<String>) -> Self {
+        self.path = Some(path.into());
+        self
+    }
+
+    pub(crate) fn with_class(mut self, class: impl Into<String>) -> Self {
+        self.class = Some(class.into());
+        self
+    }
+
+    pub(crate) fn with_suggestion(mut self, suggestion: Option<String>) -> Self {
+        self.suggestion = suggestion;
+        self
+    }
+
+    #[must_use]
+    pub fn code(&self) -> WarningCode {
+        self.code
+    }
+
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        self.path.as_deref()
+    }
+
+    /// The class token the warning is about, for example `pading-4`.
+    #[must_use]
+    pub fn class(&self) -> Option<&str> {
+        self.class.as_deref()
+    }
+
+    /// A replacement class, for example `p-4` for `pading-4`.
+    #[must_use]
+    pub fn suggestion(&self) -> Option<&str> {
+        self.suggestion.as_deref()
+    }
+
+    /// The text of this warning without its code and path, as used in the
+    /// message of a `strict` mode error.
+    pub(crate) fn detail(&self) -> String {
+        let mut text = match &self.class {
+            Some(class) => format!("`{class}`: {}", self.message),
+            None => self.message.clone(),
+        };
+        if let Some(suggestion) = &self.suggestion {
+            text.push_str(&format!("; did you mean `{suggestion}`?"));
+        }
+        text
+    }
+}
+
+/// `CODE: `class`: message; did you mean `x`? (at path)`.
+impl fmt::Display for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.code, self.detail())?;
+        if let Some(path) = &self.path {
+            write!(f, " (at {path})")?;
+        }
+        Ok(())
+    }
+}

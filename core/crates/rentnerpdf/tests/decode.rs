@@ -13,6 +13,7 @@ fn limited(limits: Limits) -> Engine {
     Engine::new(EngineOptions {
         fonts: vec![fixture("fonts/NotoSans-Regular.ttf")],
         limits,
+        ..EngineOptions::default()
     })
     .expect("engine")
 }

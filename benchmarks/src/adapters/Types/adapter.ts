@@ -1,6 +1,7 @@
-import type { Scenario } from '../../scenarios/Types/scenario.ts'
+import type { InstallSize } from '../../lib/install-size.ts'
+import type { Scenario, ScenarioId } from '../../scenarios/Types/scenario.ts'
 
-export type LibraryId = 'react-pdf' | 'pdfmake'
+export type LibraryId = 'react-pdf' | 'pdfmake' | 'rentnerpdf'
 
 export interface FontFile {
     readonly path: string
@@ -32,4 +33,13 @@ export interface Library {
     readonly packageName: string
     /** Loads only this library, so a child process never pays for the others. */
     load(): Promise<Adapter>
+    /** Scenarios the library cannot render yet, with the reason for the report. */
+    readonly unsupported?: Partial<Record<ScenarioId, string>>
+    /**
+     * Why the library cannot run on this machine (for example a missing local
+     * build); `undefined` when it can.
+     */
+    unavailable?(): string | undefined
+    /** Install size for libraries that are not installed from npm. */
+    installSize?(): Promise<InstallSize>
 }

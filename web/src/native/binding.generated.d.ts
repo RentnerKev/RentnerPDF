@@ -4,7 +4,7 @@
 /** A native engine with its registered fonts; safe to share between renders. */
 export declare class NativeEngine {
   /** Creates an engine; the first font is the default font. */
-  constructor(fonts: Array<Uint8Array>)
+  constructor(fonts: Array<Uint8Array>, options?: NativeEngineOptions | undefined | null)
   /** Renders UTF-8 IR JSON on the calling thread. */
   renderSync(input: Uint8Array): Buffer
   /**
@@ -12,7 +12,38 @@ export declare class NativeEngine {
    * because borrowed JavaScript memory is only valid during the call.
    */
   render(input: Uint8Array): Promise<Buffer>
+  /**
+   * Renders like `render` on the libuv thread pool and also returns the
+   * page count and the warnings.
+   */
+  renderDetailed(input: Uint8Array): Promise<NativeRenderResult>
 }
 
 /** Returns the version of the native RentnerPDF engine. */
 export declare function engineVersion(): string
+
+/** Options for a native engine besides its fonts. */
+export interface NativeEngineOptions {
+  /** Unknown classes, invalid values and unsupported utilities become errors. */
+  strict?: boolean
+}
+
+/** The result of `renderDetailed`. */
+export interface NativeRenderResult {
+  pdf: Buffer
+  pageCount: number
+  warnings: Array<NativeWarning>
+}
+
+/** A warning from `renderDetailed`. */
+export interface NativeWarning {
+  /** Stable code such as `UNKNOWN_CLASS`. */
+  code: string
+  message: string
+  /** IR path of the node, for example `pages[0].children[2]`. */
+  path?: string
+  /** The class the warning is about. */
+  class?: string
+  /** A replacement class ("did you mean"). */
+  suggestion?: string
+}

@@ -30,9 +30,12 @@ fn rendering_is_deterministic_across_renders_and_engines() {
 
 #[test]
 fn contract_fixture_uses_every_page_setting() {
-    let pdf = engine()
-        .render(&fixture("ir/contract.json"))
+    let output = engine()
+        .render_detailed(&fixture("ir/contract.json"))
         .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(output.page_count, 3);
+    let pdf = output.pdf;
     assert_eq!(page_count(&pdf), 3);
     // A5 landscape, custom size and the A4 default.
     assert!(contains(&pdf, "/MediaBox[0 0 595.28 419.53]"));

@@ -1,7 +1,8 @@
 //! RentnerPDF engine core.
 //!
 //! The engine turns a document description (the [IR](ir)) into PDF bytes:
-//! decode and validate, lay out into a display list, write with krilla.
+//! decode and validate, style (`className` with Tailwind semantics and typed
+//! `style`), lay out into a display list, write with krilla.
 //! Bindings for Node-API and WebAssembly live in their own crates and only
 //! adapt this API.
 #![forbid(unsafe_code)]
@@ -15,11 +16,14 @@ pub mod ir;
 mod layout;
 mod limits;
 mod pdf;
+mod style;
 mod text;
+mod warning;
 
-pub use engine::{Engine, EngineOptions};
+pub use engine::{Engine, EngineOptions, RenderOutput};
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
+pub use warning::{Warning, WarningCode};
 
 /// Returns the version of the engine crate.
 ///

@@ -1,5 +1,6 @@
 import { nativeBinding } from '../native/loader.ts'
 import { toRentnerPdfError } from './errors.ts'
+import { toRenderResult } from './render-result.ts'
 import type { DocumentInput, Engine, EngineOptions } from './Types/engine.ts'
 
 /** IR version written by this package; must match `rentnerpdf::ir::IR_VERSION`. */
@@ -22,7 +23,9 @@ export async function createEngine(
     const { NativeEngine } = nativeBinding()
     let native: InstanceType<typeof NativeEngine>
     try {
-        native = new NativeEngine([...(options.fonts ?? [])])
+        native = new NativeEngine([...(options.fonts ?? [])], {
+            strict: options.strict ?? false,
+        })
     } catch (error) {
         return rethrow(error)
     }
@@ -30,6 +33,15 @@ export async function createEngine(
         render: async (document) => {
             try {
                 return await native.render(encode(document))
+            } catch (error) {
+                return rethrow(error)
+            }
+        },
+        renderDetailed: async (document) => {
+            try {
+                return toRenderResult(
+                    await native.renderDetailed(encode(document)),
+                )
             } catch (error) {
                 return rethrow(error)
             }

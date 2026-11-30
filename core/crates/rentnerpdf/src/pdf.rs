@@ -3,15 +3,18 @@
 
 use std::ops::Range;
 
+use krilla::color::rgb;
 use krilla::error::KrillaError;
-use krilla::geom::Point;
+use krilla::geom::{PathBuilder, Point, Rect};
 use krilla::metadata::Metadata;
+use krilla::num::NormalizedF32;
 use krilla::page::PageSettings;
-use krilla::surface::Location;
+use krilla::paint::{Fill as PdfFill, FillRule};
+use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
 use krilla::{Document as PdfDocument, SerializeSettings};
 
-use crate::display::{DisplayItem, DisplayList};
+use crate::display::{DisplayItem, DisplayList, Fill, FilledRect};
 use crate::error::{Error, ErrorCode};
 use crate::ir::Meta;
 use crate::text::{FontRegistry, ShapedGlyph};
@@ -60,11 +63,13 @@ pub(crate) fn write(
         let mut surface = pdf_page.surface();
         for item in &page.items {
             match item {
+                DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
                 DisplayItem::Glyphs(run) => {
                     let face = fonts.face(run.font).ok_or_else(|| {
                         Error::new(ErrorCode::Internal, "font missing at write time")
                     })?;
                     let glyphs: Vec<PdfGlyph<'_>> = run.glyphs.iter().map(PdfGlyph).collect();
+                    surface.set_fill(Some(pdf_fill(run.fill)));
                     surface.draw_glyphs(
                         Point::from_xy(run.x, run.baseline),
                         &glyphs,
@@ -87,6 +92,29 @@ pub(crate) fn write(
         };
         Error::new(code, format!("PDF serialization failed: {error:?}"))
     })
+}
+
+/// 8-bit DeviceRGB, like the colors of a browser's PDF output.
+fn pdf_fill(fill: Fill) -> PdfFill {
+    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    PdfFill {
+        paint: rgb::Color::new(channel(fill.r), channel(fill.g), channel(fill.b)).into(),
+        opacity: NormalizedF32::new(fill.opacity.clamp(0.0, 1.0)).unwrap_or(NormalizedF32::ONE),
+        rule: FillRule::NonZero,
+    }
+}
+
+fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
+    // Empty or invalid rectangles draw nothing.
+    let Some(bounds) = Rect::from_xywh(rect.x, rect.y, rect.width, rect.height) else {
+        return;
+    };
+    let mut builder = PathBuilder::new();
+    builder.push_rect(bounds);
+    if let Some(path) = builder.finish() {
+        surface.set_fill(Some(pdf_fill(rect.fill)));
+        surface.draw_path(&path);
+    }
 }
 
 fn metadata(meta: &Meta) -> Metadata {

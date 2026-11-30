@@ -67,6 +67,12 @@ const wasmFiles = [
     'rentnerpdf_wasm_bg.wasm.d.ts',
 ] as const
 
+/**
+ * License files every package ships: the project license and the notices for
+ * third-party material compiled into the engine (Tailwind's default theme).
+ */
+export const legalFiles = ['LICENSE', 'THIRD-PARTY-NOTICES.md'] as const
+
 /** Files the WebAssembly package ships, as produced by `wasm-bindgen --target web`. */
 export function wasmPackageFiles(): readonly string[] {
     return wasmFiles
@@ -157,7 +163,7 @@ export function platformManifest(
         cpu: [target.cpu],
         ...(target.libc ? { libc: [target.libc] } : {}),
         main: binary,
-        files: [binary, 'LICENSE'],
+        files: [binary, ...legalFiles],
         ...(root.engines?.node ? { engines: { node: root.engines.node } } : {}),
     }
 }
@@ -206,7 +212,7 @@ export function wasmManifest(root: RootManifest): Record<string, unknown> {
             './rentnerpdf_wasm_bg.wasm': './rentnerpdf_wasm_bg.wasm',
             './package.json': './package.json',
         },
-        files: [...wasmFiles, 'LICENSE'],
+        files: [...wasmFiles, ...legalFiles],
         sideEffects: false,
     }
 }

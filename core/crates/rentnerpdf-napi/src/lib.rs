@@ -21,6 +21,35 @@ pub fn engine_version() -> String {
     rentnerpdf::engine_version().to_owned()
 }
 
+/// Options for a native engine besides its fonts.
+#[napi(object)]
+pub struct NativeEngineOptions {
+    /// Unknown classes, invalid values and unsupported utilities become errors.
+    pub strict: Option<bool>,
+}
+
+/// A warning from `renderDetailed`.
+#[napi(object)]
+pub struct NativeWarning {
+    /// Stable code such as `UNKNOWN_CLASS`.
+    pub code: String,
+    pub message: String,
+    /// IR path of the node, for example `pages[0].children[2]`.
+    pub path: Option<String>,
+    /// The class the warning is about.
+    pub class: Option<String>,
+    /// A replacement class ("did you mean").
+    pub suggestion: Option<String>,
+}
+
+/// The result of `renderDetailed`.
+#[napi(object)]
+pub struct NativeRenderResult {
+    pub pdf: Buffer,
+    pub page_count: u32,
+    pub warnings: Vec<NativeWarning>,
+}
+
 /// A native engine with its registered fonts; safe to share between renders.
 #[napi]
 pub struct NativeEngine {
@@ -31,9 +60,10 @@ pub struct NativeEngine {
 impl NativeEngine {
     /// Creates an engine; the first font is the default font.
     #[napi(constructor)]
-    pub fn new(fonts: Vec<Uint8Array>) -> Result<Self> {
+    pub fn new(fonts: Vec<Uint8Array>, options: Option<NativeEngineOptions>) -> Result<Self> {
         let options = rentnerpdf::EngineOptions {
             fonts: fonts.iter().map(|font| font.to_vec()).collect(),
+            strict: options.and_then(|options| options.strict).unwrap_or(false),
             ..rentnerpdf::EngineOptions::default()
         };
         rentnerpdf::Engine::new(options)
@@ -61,6 +91,16 @@ impl NativeEngine {
             input: input.to_vec(),
         })
     }
+
+    /// Renders like `render` on the libuv thread pool and also returns the
+    /// page count and the warnings.
+    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
+    pub fn render_detailed(&self, input: Uint8Array) -> AsyncTask<RenderDetailedTask> {
+        AsyncTask::new(RenderDetailedTask {
+            engine: Arc::clone(&self.inner),
+            input: input.to_vec(),
+        })
+    }
 }
 
 pub struct RenderTask {
@@ -80,5 +120,40 @@ impl Task for RenderTask {
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
         Ok(output.into())
+    }
+}
+
+pub struct RenderDetailedTask {
+    engine: Arc<rentnerpdf::Engine>,
+    input: Vec<u8>,
+}
+
+impl Task for RenderDetailedTask {
+    type Output = rentnerpdf::RenderOutput;
+    type JsValue = NativeRenderResult;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        self.engine
+            .render_detailed(&self.input)
+            .map_err(|error| to_napi(&error))
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        let warnings = output
+            .warnings
+            .iter()
+            .map(|warning| NativeWarning {
+                code: warning.code().as_str().to_owned(),
+                message: warning.message().to_owned(),
+                path: warning.path().map(str::to_owned),
+                class: warning.class().map(str::to_owned),
+                suggestion: warning.suggestion().map(str::to_owned),
+            })
+            .collect();
+        Ok(NativeRenderResult {
+            page_count: u32::try_from(output.page_count).unwrap_or(u32::MAX),
+            pdf: output.pdf.into(),
+            warnings,
+        })
     }
 }

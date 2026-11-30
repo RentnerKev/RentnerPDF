@@ -185,6 +185,13 @@ Semantics:
 - **Unsupported utilities** (for example shadows with blur, transitions) produce a warning with a suggestion. `strict: true` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render in strict mode. A support matrix is generated from the parser's own tables, so documentation cannot drift.
 - **Performance:** class strings are interned and parsed once per engine (bounded cache keyed by the whole class string); computed styles are memoized per relevant context and shared. Repeated templates (10,000 table rows with the same classes) pay the parse cost once.
 
+Implementation details settled in Phase 1 step 3 (`core/crates/rentnerpdf/src/style`):
+
+- **Typed `style`:** camelCase CSS properties on pages, views and text nodes (`paddingTop`, `fontSize`, `color`, …). Numbers are points; strings are CSS values (`'5mm'`, `'1rem'`, `'calc(100% - 20mm)'`, `'oklch(…)'`, `var(--token)`); unitless properties take numbers (`lineHeight` as a multiplier, `fontWeight`, `opacity`, `flexGrow`, `widows`). Shorthands apply before longhands (`padding`, then `paddingTop`). Like inline styles in CSS, typed properties come after all normal class rules and before `!important` class rules; they set plain properties, so an important `text-sm!` still brings its paired line height. Unknown properties and wrong enum values are `INVALID_DOCUMENT`; invalid string values are `INVALID_VALUE` warnings at `….style.<property>`.
+- **Warnings:** each carries `code`, `message`, the node `path` and, for classes, `class` and an optional `suggestion`. A problem that repeats (the same class on 10,000 rows) is reported once, at its first node. Unknown variants (`foo:`) are `UNKNOWN_CLASS`; Tailwind variants with a paper meaning that are not implemented yet (`nth-*:`, `not-*:`, `*-of-type:`, arbitrary `[&>p]:`) are `UNSUPPORTED_CLASS`. A class token over 512 bytes is `INVALID_VALUE`; a `className` over 16 KiB or 512 classes is a `LIMIT_EXCEEDED` error (`Limits`). `strict` errors use the code `UNSUPPORTED_CLASS` with the warning's text.
+- **Cache:** up to 8,192 distinct class strings per engine; further strings are parsed on every use. The built-in theme is built once per process.
+- **Root values:** the root font size is 16 px (`rootFontSize` follows with app themes in Phase 3), the root line height 1.5 (Tailwind's preflight) and the root color black.
+
 Tooling compatibility (verified against current docs on 30.11.2026):
 
 | Tool                           | How it works with RentnerPDF                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -215,6 +222,8 @@ Override order: Tailwind default → `tailwind.css` → paper tokens → app CSS
 Paper tokens: the sibling packages default to a dark UI (for example `--rentner-surface: #181a1f`), which would print dark boxes on white paper. The engine therefore sets plain custom properties (not `@theme`, so they never reach the web app): `--rentner-surface: #ffffff`, `--rentner-control: #f9fafb`, `--rentner-foreground: #111827`, `--rentner-muted: #6b7280`, `--rentner-border: #e5e7eb`. An app that keeps dark tokens on `:root` gets paper colors in PDFs and can still override them in `.rentner-pdf`.
 
 **Decision (30.11.2026):** Accepted, refined by [Spike F](spikes/f-classname-tailwind.md) as described above; the maintainer agreed to the paper values and the `.rentner-pdf` default scope.
+
+Built-in default since Phase 1 step 3: `theme.css` of Tailwind v4.3.5 (embedded unchanged, notice in `THIRD-PARTY-NOTICES.md`), the additive tokens `--color-paper`, `--color-ink` and `--spacing-page: 20mm`, and the paper values above, read by a minimal `@theme`/`:root` reader. The `tailwind.css` file, `themeFromCss()`, JS overrides and the clipping option arrive in Phase 3.
 
 Color handling: Tailwind v4's default palette uses `oklch()`. The engine parses hex, `rgb()`, `hsl()`, `oklch()`, `oklab()` and simple `color-mix()` with its own CSS Color 4 code (no color crate in shipped code), converts to sRGB with CSS gamut mapping by default (clipping as an option), and supports alpha (transparency is forbidden in PDF/A-1; PDF/A-2+ allows it, and the validator reports conflicts). CMYK output is out of scope for 1.0.
 
@@ -277,7 +286,7 @@ interface Engine extends Disposable {
     renderDetailed(
         doc: DocumentInput,
         options?: RenderOptions,
-    ): Promise<RenderResult> // pdf, pageCount, warnings, timings, wrap diagnostics
+    ): Promise<RenderResult> // pdf, pageCount, warnings (Phase 1); timings, wrap diagnostics later
     renderToStream(
         doc: DocumentInput,
         options?: RenderOptions,

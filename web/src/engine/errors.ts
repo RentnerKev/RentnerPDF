@@ -3,6 +3,7 @@ export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'
     | 'FONT_NOT_FOUND'
     | 'UNSUPPORTED_FONT'
+    | 'UNSUPPORTED_CLASS'
     | 'LIMIT_EXCEEDED'
     | 'INTERNAL'
 
@@ -10,6 +11,7 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'INVALID_DOCUMENT',
     'FONT_NOT_FOUND',
     'UNSUPPORTED_FONT',
+    'UNSUPPORTED_CLASS',
     'LIMIT_EXCEEDED',
     'INTERNAL',
 ])

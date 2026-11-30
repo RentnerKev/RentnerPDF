@@ -11,6 +11,10 @@ pub struct Limits {
     pub max_nodes: usize,
     /// Nesting depth of content nodes below a page.
     pub max_depth: usize,
+    /// Bytes of one `className` string.
+    pub max_class_name_bytes: usize,
+    /// Classes in one `className` string.
+    pub max_classes: usize,
 }
 
 impl Default for Limits {
@@ -22,6 +26,8 @@ impl Default for Limits {
             // serde_json stops at 128 nested JSON values; a node level uses two
             // (object and `children` array), so deeper trees fail during parsing.
             max_depth: 60,
+            max_class_name_bytes: 16 * 1024,
+            max_classes: 512,
         }
     }
 }

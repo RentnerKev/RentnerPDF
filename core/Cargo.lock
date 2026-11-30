@@ -521,6 +521,7 @@ version = "0.0.0"
 dependencies = [
  "harfrust",
  "krilla",
+ "miniz_oxide",
  "serde",
  "serde_json",
  "ts-rs",
