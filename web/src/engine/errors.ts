@@ -1,11 +1,10 @@
-/** Stable error codes shared with the Rust engine (`rentnerpdf::ErrorCode`). */
-export type RentnerPdfErrorCode =
-    | 'INVALID_DOCUMENT'
-    | 'FONT_NOT_FOUND'
-    | 'UNSUPPORTED_FONT'
-    | 'UNSUPPORTED_CLASS'
-    | 'LIMIT_EXCEEDED'
-    | 'INTERNAL'
+import { formatSource } from '../jsx/source.ts'
+import type { SourceLocation } from '../jsx/Types/element.ts'
+import type {
+    RentnerPdfErrorCode,
+    RentnerPdfErrorOptions,
+    SourceLocator,
+} from './Types/errors.ts'
 
 const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'INVALID_DOCUMENT',
@@ -18,17 +17,44 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
 
 const isCode = (value: string): value is RentnerPdfErrorCode => codes.has(value)
 
+const location = (
+    path: string | undefined,
+    source: SourceLocation | undefined,
+): string | undefined => {
+    if (source === undefined) return path
+    const file = formatSource(source)
+    return path === undefined ? file : `${path}, ${file}`
+}
+
 export class RentnerPdfError extends Error {
     override readonly name = 'RentnerPdfError'
+    /**
+     * JSX source of the offending element. Set when the document was written
+     * in JSX and compiled with the development runtime (`jsx-dev-runtime`).
+     */
+    declare readonly source?: SourceLocation
+    /**
+     * Components that were rendering when the error occurred, innermost
+     * first, like React's component stack. Errors thrown by your components
+     * get the same property.
+     */
+    declare componentStack?: string
 
     constructor(
         readonly code: RentnerPdfErrorCode,
         message: string,
         /** IR path of the offending node, for example `pages[0].children[2]`. */
         readonly path?: string,
-        options?: ErrorOptions,
+        options?: RentnerPdfErrorOptions,
     ) {
-        super(path === undefined ? message : `${message} (at ${path})`, options)
+        const at = location(path, options?.source)
+        super(at === undefined ? message : `${message} (at ${at})`, options)
+        if (options?.source !== undefined) {
+            Object.defineProperty(this, 'source', {
+                value: options.source,
+                enumerable: true,
+            })
+        }
     }
 }
 
@@ -37,12 +63,22 @@ const enginePattern = /^([A-Z_]+): ([\s\S]*?)(?: \(at ([^()]+)\))?$/
 
 /**
  * Turns an error thrown by a binding into a {@link RentnerPdfError}; other
- * errors are returned unchanged.
+ * errors are returned unchanged. `locate` adds the JSX source of the node at
+ * the error's path.
  */
-export function toRentnerPdfError(error: unknown): unknown {
+export function toRentnerPdfError(
+    error: unknown,
+    locate?: SourceLocator,
+): unknown {
     if (!(error instanceof Error)) return error
     const match = enginePattern.exec(error.message)
     const [, code = '', message = '', path] = match ?? []
     if (!isCode(code)) return error
-    return new RentnerPdfError(code, message, path, { cause: error })
+    const source = path === undefined ? undefined : locate?.(path)
+    return new RentnerPdfError(
+        code,
+        message,
+        path,
+        source === undefined ? { cause: error } : { cause: error, source },
+    )
 }

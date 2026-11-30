@@ -6,5 +6,10 @@
         "types": ["bun", "node"]
     },
     "include": ["web/src", "scripts"],
-    "exclude": ["dist", "node_modules", "web/src/tests/**/*.test.ts"]
+    "exclude": [
+        "dist",
+        "node_modules",
+        "web/src/tests/**/*.test.ts",
+        "web/src/tests/**/*.test.tsx"
+    ]
 }

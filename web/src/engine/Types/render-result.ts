@@ -1,3 +1,5 @@
+import type { SourceLocation } from '../../jsx/Types/element.ts'
+
 /**
  * Stable warning codes shared with the Rust engine (`rentnerpdf::WarningCode`).
  * With `strict: true`, `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS`
@@ -24,6 +26,8 @@ export interface RenderWarning {
     readonly class?: string
     /** A replacement class, for example `p-4`. */
     readonly suggestion?: string
+    /** JSX source of the node (development JSX runtime only). */
+    readonly source?: SourceLocation
 }
 
 export interface RenderResult {
