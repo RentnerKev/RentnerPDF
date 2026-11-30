@@ -1,0 +1,246 @@
+{
+  "payloads": [
+    {
+      "scenario": "nodes-1k",
+      "candidate": "json",
+      "documents": 1,
+      "bytes": 114310
+    },
+    {
+      "scenario": "nodes-1k",
+      "candidate": "json-bytes",
+      "documents": 1,
+      "bytes": 114310
+    },
+    {
+      "scenario": "nodes-1k",
+      "candidate": "columnar",
+      "documents": 1,
+      "bytes": 114310
+    },
+    {
+      "scenario": "nodes-1k",
+      "candidate": "binary",
+      "documents": 1,
+      "bytes": 73530
+    },
+    {
+      "scenario": "nodes-1k",
+      "candidate": "msgpack",
+      "documents": 1,
+      "bytes": 101936
+    },
+    {
+      "scenario": "nodes-100k",
+      "candidate": "json",
+      "documents": 1,
+      "bytes": 11526711
+    },
+    {
+      "scenario": "nodes-100k",
+      "candidate": "json-bytes",
+      "documents": 1,
+      "bytes": 11526711
+    },
+    {
+      "scenario": "nodes-100k",
+      "candidate": "columnar",
+      "documents": 1,
+      "bytes": 11526711
+    },
+    {
+      "scenario": "nodes-100k",
+      "candidate": "binary",
+      "documents": 1,
+      "bytes": 7424830
+    },
+    {
+      "scenario": "nodes-100k",
+      "candidate": "msgpack",
+      "documents": 1,
+      "bytes": 10267430
+    },
+    {
+      "scenario": "s2-invoice",
+      "candidate": "json",
+      "documents": 1,
+      "bytes": 2622
+    },
+    {
+      "scenario": "s2-invoice",
+      "candidate": "json-bytes",
+      "documents": 1,
+      "bytes": 2622
+    },
+    {
+      "scenario": "s2-invoice",
+      "candidate": "columnar",
+      "documents": 1,
+      "bytes": 2903
+    },
+    {
+      "scenario": "s2-invoice",
+      "candidate": "binary",
+      "documents": 1,
+      "bytes": 2086
+    },
+    {
+      "scenario": "s2-invoice",
+      "candidate": "msgpack",
+      "documents": 1,
+      "bytes": 2087
+    },
+    {
+      "scenario": "s4-table",
+      "candidate": "json",
+      "documents": 1,
+      "bytes": 956985
+    },
+    {
+      "scenario": "s4-table",
+      "candidate": "json-bytes",
+      "documents": 1,
+      "bytes": 956985
+    },
+    {
+      "scenario": "s4-table",
+      "candidate": "columnar",
+      "documents": 1,
+      "bytes": 1028686
+    },
+    {
+      "scenario": "s4-table",
+      "candidate": "binary",
+      "documents": 1,
+      "bytes": 1011805
+    },
+    {
+      "scenario": "s4-table",
+      "candidate": "msgpack",
+      "documents": 1,
+      "bytes": 866624
+    },
+    {
+      "scenario": "s12-ledger",
+      "candidate": "json",
+      "documents": 1,
+      "bytes": 2506962
+    },
+    {
+      "scenario": "s12-ledger",
+      "candidate": "json-bytes",
+      "documents": 1,
+      "bytes": 2506962
+    },
+    {
+      "scenario": "s12-ledger",
+      "candidate": "columnar",
+      "documents": 1,
+      "bytes": 2768312
+    },
+    {
+      "scenario": "s12-ledger",
+      "candidate": "binary",
+      "documents": 1,
+      "bytes": 2751393
+    },
+    {
+      "scenario": "s12-ledger",
+      "candidate": "msgpack",
+      "documents": 1,
+      "bytes": 2236755
+    },
+    {
+      "scenario": "s8-batch",
+      "candidate": "json",
+      "documents": 1000,
+      "bytes": 2688738
+    },
+    {
+      "scenario": "s8-batch",
+      "candidate": "json-bytes",
+      "documents": 1000,
+      "bytes": 2688738
+    },
+    {
+      "scenario": "s8-batch",
+      "candidate": "columnar",
+      "documents": 1000,
+      "bytes": 2970937
+    },
+    {
+      "scenario": "s8-batch",
+      "candidate": "binary",
+      "documents": 1000,
+      "bytes": 2153937
+    },
+    {
+      "scenario": "s8-batch",
+      "candidate": "msgpack",
+      "documents": 1000,
+      "bytes": 2152121
+    }
+  ],
+  "code": [
+    {
+      "name": "json",
+      "kind": "js-encoder",
+      "bytes": 64,
+      "gzip": 83
+    },
+    {
+      "name": "columnar",
+      "kind": "js-encoder",
+      "bytes": 871,
+      "gzip": 522
+    },
+    {
+      "name": "binary",
+      "kind": "js-encoder",
+      "bytes": 2275,
+      "gzip": 1031
+    },
+    {
+      "name": "msgpack",
+      "kind": "js-encoder",
+      "bytes": 42258,
+      "gzip": 15484
+    },
+    {
+      "name": "baseline",
+      "kind": "wasm-decoder",
+      "bytes": 16622,
+      "gzip": 7554
+    },
+    {
+      "name": "json",
+      "kind": "wasm-decoder",
+      "bytes": 121188,
+      "gzip": 48687
+    },
+    {
+      "name": "columnar",
+      "kind": "wasm-decoder",
+      "bytes": 126186,
+      "gzip": 50728
+    },
+    {
+      "name": "binary",
+      "kind": "wasm-decoder",
+      "bytes": 61439,
+      "gzip": 25806
+    },
+    {
+      "name": "msgpack",
+      "kind": "wasm-decoder",
+      "bytes": 215962,
+      "gzip": 51134
+    },
+    {
+      "name": "transfer_napi.node (all decoders)",
+      "kind": "native-addon",
+      "bytes": 691200,
+      "gzip": 279688
+    }
+  ]
+}

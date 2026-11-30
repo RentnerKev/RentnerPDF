@@ -1,0 +1,128 @@
+[
+  {
+    "input": "nodes-1k",
+    "bytes": 114310,
+    "parser": "serde_json",
+    "medianMs": 0.1578,
+    "p95Ms": 0.2232
+  },
+  {
+    "input": "nodes-1k",
+    "bytes": 114310,
+    "parser": "sonic-rs",
+    "medianMs": 0.14129999999999998,
+    "p95Ms": 0.2276
+  },
+  {
+    "input": "nodes-1k",
+    "bytes": 114310,
+    "parser": "simd-json",
+    "medianMs": 0.14459999999999998,
+    "p95Ms": 0.2121
+  },
+  {
+    "input": "nodes-100k",
+    "bytes": 11526711,
+    "parser": "serde_json",
+    "medianMs": 18.619699999999998,
+    "p95Ms": 24.137999999999998
+  },
+  {
+    "input": "nodes-100k",
+    "bytes": 11526711,
+    "parser": "sonic-rs",
+    "medianMs": 17.608800000000002,
+    "p95Ms": 24.1155
+  },
+  {
+    "input": "nodes-100k",
+    "bytes": 11526711,
+    "parser": "simd-json",
+    "medianMs": 27.450599999999998,
+    "p95Ms": 34.5776
+  },
+  {
+    "input": "s2-invoice",
+    "bytes": 2622,
+    "parser": "serde_json",
+    "medianMs": 0.0056,
+    "p95Ms": 0.0085
+  },
+  {
+    "input": "s2-invoice",
+    "bytes": 2622,
+    "parser": "sonic-rs",
+    "medianMs": 0.0052,
+    "p95Ms": 0.0078
+  },
+  {
+    "input": "s2-invoice",
+    "bytes": 2622,
+    "parser": "simd-json",
+    "medianMs": 0.0056,
+    "p95Ms": 0.0084
+  },
+  {
+    "input": "s4-table",
+    "bytes": 956985,
+    "parser": "serde_json",
+    "medianMs": 0.791,
+    "p95Ms": 1.1538
+  },
+  {
+    "input": "s4-table",
+    "bytes": 956985,
+    "parser": "sonic-rs",
+    "medianMs": 0.6283000000000001,
+    "p95Ms": 0.9143
+  },
+  {
+    "input": "s4-table",
+    "bytes": 956985,
+    "parser": "simd-json",
+    "medianMs": 1.1135,
+    "p95Ms": 1.6542
+  },
+  {
+    "input": "s12-ledger",
+    "bytes": 2506962,
+    "parser": "serde_json",
+    "medianMs": 2.6484,
+    "p95Ms": 4.9264
+  },
+  {
+    "input": "s12-ledger",
+    "bytes": 2506962,
+    "parser": "sonic-rs",
+    "medianMs": 2.2296,
+    "p95Ms": 3.7193
+  },
+  {
+    "input": "s12-ledger",
+    "bytes": 2506962,
+    "parser": "simd-json",
+    "medianMs": 4.753699999999999,
+    "p95Ms": 7.9235
+  },
+  {
+    "input": "s8-batch",
+    "bytes": 2688738,
+    "parser": "serde_json",
+    "medianMs": 6.4193999999999996,
+    "p95Ms": 8.915700000000001
+  },
+  {
+    "input": "s8-batch",
+    "bytes": 2688738,
+    "parser": "sonic-rs",
+    "medianMs": 5.914199999999999,
+    "p95Ms": 7.8347
+  },
+  {
+    "input": "s8-batch",
+    "bytes": 2688738,
+    "parser": "simd-json",
+    "medianMs": 6.4913,
+    "p95Ms": 10.409
+  }
+]
