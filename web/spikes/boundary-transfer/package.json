@@ -1,0 +1,27 @@
+{
+    "name": "@rentnerkev/pdf-spike-boundary-transfer",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Spike C (D-06): measures how the document IR crosses from JavaScript to Rust.",
+    "license": "MIT",
+    "type": "module",
+    "scripts": {
+        "build": "bun src/build.ts",
+        "verify:ir": "bun src/verify.ts && node src/verify.ts",
+        "bench": "bun src/bench/run.ts",
+        "report": "bun src/bench/report.ts",
+        "fixtures": "bun src/fixtures.ts",
+        "typecheck": "tsc --noEmit",
+        "lint": "oxlint -c ../../../.oxlintrc.json --deny-warnings src",
+        "format": "bun fmt src package.json tsconfig.json bunfig.toml",
+        "format:check": "bun fmt --check src package.json tsconfig.json bunfig.toml",
+        "check": "bun run typecheck && bun run lint && bun run format:check"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.6",
+        "mitata": "1.0.34",
+        "msgpackr": "2.1.4",
+        "oxlint": "^1.94.0",
+        "typescript": "7.0.2"
+    }
+}
