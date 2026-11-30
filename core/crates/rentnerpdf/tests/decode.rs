@@ -1,0 +1,112 @@
+mod common;
+
+use common::{engine, fixture};
+use rentnerpdf::{Engine, EngineOptions, Error, ErrorCode, Limits};
+
+fn render_error(input: &str) -> Error {
+    engine()
+        .render(input.as_bytes())
+        .expect_err("invalid input")
+}
+
+fn limited(limits: Limits) -> Engine {
+    Engine::new(EngineOptions {
+        fonts: vec![fixture("fonts/NotoSans-Regular.ttf")],
+        limits,
+    })
+    .expect("engine")
+}
+
+#[test]
+fn malformed_json_is_an_invalid_document() {
+    let error = render_error("{\"v\":0,");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert!(error.message().contains("line 1"), "{error}");
+}
+
+#[test]
+fn unknown_fields_and_node_kinds_are_rejected() {
+    let unknown_field = render_error(r#"{"v":0,"pages":[],"colour":"red"}"#);
+    assert_eq!(unknown_field.code(), ErrorCode::InvalidDocument);
+    assert!(
+        unknown_field.message().contains("colour"),
+        "{unknown_field}"
+    );
+
+    let unknown_node = render_error(r#"{"v":0,"pages":[{"children":[{"t":"table"}]}]}"#);
+    assert_eq!(unknown_node.code(), ErrorCode::InvalidDocument);
+    assert!(unknown_node.message().contains("table"), "{unknown_node}");
+}
+
+#[test]
+fn other_ir_versions_are_rejected_with_their_path() {
+    let error = render_error(r#"{"v":1,"pages":[]}"#);
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("v"));
+    assert_eq!(
+        error.to_string(),
+        "INVALID_DOCUMENT: IR version 1 is not supported, this engine reads version 0 (at v)"
+    );
+}
+
+#[test]
+fn custom_page_sizes_must_be_valid_pdf_boxes() {
+    let error = render_error(r#"{"v":0,"pages":[{},{"size":{"width":2,"height":100}}]}"#);
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("pages[1].size"));
+}
+
+#[test]
+fn node_count_and_depth_limits_report_the_first_offending_node() {
+    let nodes = limited(Limits {
+        max_nodes: 2,
+        ..Limits::default()
+    })
+    .render(br#"{"v":0,"pages":[{"children":[{"t":"view"},{"t":"view"},{"t":"view"}]}]}"#)
+    .expect_err("too many nodes");
+    assert_eq!(nodes.code(), ErrorCode::LimitExceeded);
+    assert_eq!(nodes.path(), Some("pages[0].children[2]"));
+
+    let depth = limited(Limits {
+        max_depth: 2,
+        ..Limits::default()
+    })
+    .render(br#"{"v":0,"pages":[{"children":[{"t":"view","children":[{"t":"view","children":[{"t":"view"}]}]}]}]}"#)
+    .expect_err("too deep");
+    assert_eq!(depth.code(), ErrorCode::LimitExceeded);
+    assert_eq!(
+        depth.path(),
+        Some("pages[0].children[0].children[0].children[0]")
+    );
+}
+
+#[test]
+fn input_size_and_page_limits_apply_before_and_after_layout() {
+    let input = limited(Limits {
+        max_input_bytes: 10,
+        ..Limits::default()
+    })
+    .render(&fixture("ir/hello.json"))
+    .expect_err("input too large");
+    assert_eq!(input.code(), ErrorCode::LimitExceeded);
+
+    let declared = limited(Limits {
+        max_pages: 1,
+        ..Limits::default()
+    })
+    .render(br#"{"v":0,"pages":[{},{}]}"#)
+    .expect_err("too many declared pages");
+    assert_eq!(declared.code(), ErrorCode::LimitExceeded);
+
+    let lines = vec!["Line"; 100].join("\\n");
+    let overflow = limited(Limits {
+        max_pages: 2,
+        ..Limits::default()
+    })
+    .render(
+        format!(r#"{{"v":0,"pages":[{{"children":[{{"t":"text","text":"{lines}"}}]}}]}}"#)
+            .as_bytes(),
+    )
+    .expect_err("overflow pages exceed the limit");
+    assert_eq!(overflow.code(), ErrorCode::LimitExceeded);
+}

@@ -1,0 +1,10 @@
+{
+    "v": 0,
+    "meta": { "title": "Hello world", "lang": "en" },
+    "pages": [
+        {
+            "size": "A4",
+            "children": [{ "t": "text", "text": "Hello, world!" }]
+        }
+    ]
+}

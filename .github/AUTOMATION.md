@@ -8,7 +8,7 @@ Repository auto-merge is enabled. Actions default to read-only permissions; only
 
 CI has two required jobs:
 
-- `rust` checks formatting, Clippy (warnings denied via `CARGO_BUILD_WARNINGS`), tests including doctests, rustdoc (warnings denied) and the `wasm32-unknown-unknown` build of the WebAssembly binding with the toolchain pinned in `core/rust-toolchain.toml`.
+- `rust` checks formatting, Clippy over all features (warnings denied via `CARGO_BUILD_WARNINGS`), tests including doctests, that `web/src/ir/ir.generated.ts` matches the Rust IR types, rustdoc (warnings denied) and the `wasm32-unknown-unknown` build of the WebAssembly binding with the toolchain pinned in `core/rust-toolchain.toml`.
 - `quality` checks TypeScript types (package, type tests and automation), Oxlint, Bun and rustfmt formatting, builds the native Linux binding and the package, verifies that the committed napi-rs typings in `web/src/native/` match a fresh build, and runs the package tests, the automation tests in `.github/tests` and the packaging dry run.
 
 The `benchmarks` job is not required. It installs the harness in `benchmarks/` with its own lockfile, typechecks it, renders every scenario with every competitor adapter through the correctness gate, and smoke-runs the harness on Bun. Hosted runners are too noisy for comparable numbers (D-12), so it only proves the pipeline; it catches adapters broken by competitor updates.

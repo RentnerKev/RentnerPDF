@@ -10,5 +10,20 @@ authors.workspace = true
 # Published once the IR and core API stabilize (D-18).
 publish = false
 
+[features]
+# Derives the TypeScript IR declarations; used by examples/generate-ir-types.rs.
+typescript = ["dep:ts-rs"]
+
+[dependencies]
+harfrust.workspace = true
+krilla.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[[example]]
+name = "generate-ir-types"
+required-features = ["typescript"]
+
 [lints]
 workspace = true

@@ -205,6 +205,6 @@ There is no authoritative napi-rs benchmark for large trees. Indirect evidence (
 
 - The structure is `JSON.stringify` of the IR objects, decoded by serde visitors with borrowed strings (a node's `t` comes first).
 - `Table data` columns travel in the columnar channel, referenced from the JSON as `{at, len}`: text cells as one UTF-8 buffer with UTF-16 end offsets, integer minor units in one `Float64Array`. Assets stay separate buffers.
-- On WASM the JSON travels as UTF-8 bytes; the native string transport is a binding detail decided in Phase 1.
+- On WASM the JSON travels as UTF-8 bytes; the native string transport is a binding detail decided in Phase 1. Phase 1 starts with UTF-8 bytes on both bindings (one encoder path, `TextEncoder`); Phase 4 re-measures a string transport for Node.js.
 - The compact binary IR (c) stays the documented upgrade path. Phase 4 re-measures S8, S11 and S12 with the real pipeline; switch when boundary transfer exceeds about 5 % of end-to-end render time or the S13 event-loop budget.
 - The one-day WASI check of option A did not run in Phase 0; it moves to Phase 1 together with the WASM build.
