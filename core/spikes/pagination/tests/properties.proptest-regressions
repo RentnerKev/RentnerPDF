@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc dae56de5abe167f3da02c6217d0a1543be41177e5286782a03ea49ff4e468b79 # shrinks to shapes = [Keep([Block([Flex([Text(0)]), PageBreak])])]
