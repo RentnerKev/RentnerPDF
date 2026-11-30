@@ -17,7 +17,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
 
 > [!IMPORTANT]
-> RentnerPDF is in **Phase 0** (foundations and decision spikes). There is no npm release yet and the API below is the planned target, not working code.
+> RentnerPDF has finished its **Phase 0** decisions: the architecture is set, the engine itself is not built yet. There is no npm release yet and the API below is the planned target, not working code.
 
 ## Planned features
 

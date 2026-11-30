@@ -26,6 +26,8 @@ Deliverables:
 
 Exit: all D-xx decisions in [README](README.md#decision-register) are Accepted or explicitly deferred; spike code is deleted or promoted deliberately.
 
+Status (30.11.2026): repository skeleton, CI, security workflows and the distribution proof are done; all six spikes are merged and the decision gate is passed (every D-xx is Accepted). The spike code was deleted; the reports in [`spikes/`](spikes/) link to commit `0ce7af5`, where it can still be reproduced. Still open: the benchmark harness with S1/S2 for two competitor libraries.
+
 ## Phase 1 – `0.1.0` "Boxes, text and the authoring API"
 
 - IR v0 with semantic fields (role, alt, lang) already present.
@@ -34,7 +36,8 @@ Exit: all D-xx decisions in [README](README.md#decision-register) are Accepted o
 - Paragraphs: shaping, greedy line breaking, alignment, font families/weights/styles, kerning/ligatures.
 - Multi-page flow with automatic page breaks, page sizes, margins, explicit breaks.
 - Font loading from bytes (TTF/OTF/TTC), subsetting via the PDF backend, default font.
-- Node/Bun native for all targets, WASM build, `render()` / `renderSync()`.
+- Node/Bun native for all targets, WASM build, `render()` / `renderSync()`; the one-day check of napi-rs's threadless WASI target on Cloudflare Workers moves here from Phase 0 (D-06).
+- Spike follow-ups: the pagination property tests (generators and invariants, Spike A) become part of the layout code; a separate test workspace runs `parley_engine` as a differential oracle against our text pipeline (Spike B).
 - Benchmarks S1–S3 published internally.
 
 Exit: invoice-like documents without tables render correctly; visual and snapshot suites green on all platforms; determinism check green.

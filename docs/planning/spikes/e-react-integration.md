@@ -1,6 +1,9 @@
 # Spike E – React integration
 
-Decisions: **D-09 – React integration** and **D-07 – API layers** ([05 – API](../05-api.md#d-09--react-integration)). Date: 30.11.2026.
+Decisions: **D-09 – React integration** and **D-07 – API layers** ([05 – API](../05-api.md#d-09--react-integration)). Date: 30.11.2026. Status: **Accepted** at the decision gate.
+
+> [!NOTE]
+> The spike code was deleted at the Phase 0 decision gate. Code links point to commit [`0ce7af5`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52), where the reproduce steps below still work.
 
 ## Question
 
@@ -12,14 +15,14 @@ Is the recommended combination viable and fast enough?
 
 ## Setup
 
-| Item       | Value                                                                                                                                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript | [`web/spikes/react-integration`](../../../web/spikes/react-integration) with its own `package.json`, `bun.lock`, `bunfig.toml` and `tsconfig.json`                                                                              |
-| Rust       | [`core/spikes/react-integration`](../../../core/spikes/react-integration): standalone Cargo workspace (`rpdf-spike-markup` library, `rpdf-spike-napi` Node-API cdylib), target directory `core/target/spikes/react-integration` |
-| React      | 19.3.1 (latest 19.x) and 19.0.0 (npm aliases `react-19-0`/`react-dom-19-0`, redirected at bundle time because react-dom refuses a mismatched `react`)                                                                           |
-| Runtimes   | Node.js 25.8.2 (bundles built with `Bun.build`, Node cannot run TSX) and Bun 1.4.5 (TS sources and the same bundles)                                                                                                            |
-| Toolchain  | TypeScript 7.0.2, Rust 1.99.1 (`core/rust-toolchain.toml`), napi 3.16.3, release profile with LTO and `codegen-units = 1`                                                                                                       |
-| Machine    | Windows 11 Pro (10.0.26300), 12th Gen Intel Core i7-1255U (10 cores / 12 threads), 24 GB RAM; a shared development laptop (see [measurement caveats](#measurement-caveats))                                                     |
+| Item       | Value                                                                                                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | [`web/spikes/react-integration`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/web/spikes/react-integration) with its own `package.json`, `bun.lock`, `bunfig.toml` and `tsconfig.json`                                                                              |
+| Rust       | [`core/spikes/react-integration`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/core/spikes/react-integration): standalone Cargo workspace (`rpdf-spike-markup` library, `rpdf-spike-napi` Node-API cdylib), target directory `core/target/spikes/react-integration` |
+| React      | 19.3.1 (latest 19.x) and 19.0.0 (npm aliases `react-19-0`/`react-dom-19-0`, redirected at bundle time because react-dom refuses a mismatched `react`)                                                                                                                                                         |
+| Runtimes   | Node.js 25.8.2 (bundles built with `Bun.build`, Node cannot run TSX) and Bun 1.4.5 (TS sources and the same bundles)                                                                                                                                                                                          |
+| Toolchain  | TypeScript 7.0.2, Rust 1.99.1 (`core/rust-toolchain.toml`), napi 3.16.3, release profile with LTO and `codegen-units = 1`                                                                                                                                                                                     |
+| Machine    | Windows 11 Pro (10.0.26300), 12th Gen Intel Core i7-1255U (10 cores / 12 threads), 24 GB RAM; a shared development laptop (see [measurement caveats](#measurement-caveats))                                                                                                                                   |
 
 Reproduce (from `web/spikes/react-integration`):
 
@@ -41,7 +44,7 @@ bun run clean    # removes dist/ and core/target/spikes/react-integration
 | Rust            | Zero-copy tokenizer and parser for the markup dialect, JSON decoder for A/B, one prototype IR, one normalization/validation pass (anonymous text boxes, table structure, indices) shared by both inputs, Node-API binding loaded with `process.dlopen` in Node and Bun                                              |
 | Scenarios       | S2-like invoice (logo, two address blocks, 20-row element table, footer with page placeholders) and S4-like ledger with 10,000 rows, element-based (`Row`/`Cell`) and data-driven (`Table data/columns`). Own-runtime and React versions share one body; a test asserts that they differ only in pragma and imports |
 
-The markup dialect is documented in [`markup.rs`](../../../core/spikes/react-integration/crates/rpdf-spike-markup/src/markup.rs). Example (React 19.3.1 output, shortened):
+The markup dialect is documented in [`markup.rs`](https://github.com/RentnerKev/RentnerPDF/blob/0ce7af500f0fd8b22a126f305cb916d5ff47ed52/core/spikes/react-integration/crates/rpdf-spike-markup/src/markup.rs). Example (React 19.3.1 output, shortened):
 
 ```html
 <rpdf-document title="Invoice 2026-0815" lang="de-DE" author="Example Supplier GmbH"><rpdf-page size="A4" class="px-[20mm] py-[15mm] text-[10pt]"><rpdf-slot name="footer"><rpdf-text class="text-xs text-right text-gray-500">Page <rpdf-page-number></rpdf-page-number> of <rpdf-total-pages></rpdf-total-pages></rpdf-text></rpdf-slot><rpdf-view class="flex flex-row items-start justify-between mb-8"><rpdf-image asset="0" alt="Example Supplier GmbH logo" class="w-[40mm]"></rpdf-image>…<rpdf-text class="text-sm">No. <!-- -->2026-0815</rpdf-text>…<rpdf-table columns="[{&quot;key&quot;:&quot;position&quot;,…}]" repeat-header="" class="text-sm odd:bg-gray-50">…</rpdf-table></rpdf-page></rpdf-document>

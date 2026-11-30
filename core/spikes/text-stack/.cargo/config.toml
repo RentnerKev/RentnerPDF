@@ -1,4 +1,0 @@
-# Keep spike build output inside the ignored core/target directory,
-# separate from the production workspace.
-[build]
-target-dir = "../../target/spikes/text-stack"

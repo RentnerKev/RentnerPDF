@@ -1,6 +1,6 @@
 # 04 – System architecture
 
-Status: D-05 **Accepted** (hybrid layout with `web/` and `core/`); D-03 and D-11 **Accepted** (D-03 validated by Spike A); D-06 **Proposed (revised)**: transfer spike extended. Decisions: D-03 (layout and pagination model), D-05 (repository layout), D-06 (bindings and transfer), D-11 (memory model).
+Status: D-03, D-05, D-06 and D-11 **Accepted** (30.11.2026; D-03 validated by Spike A, D-06 decided by Spike C). Decisions: D-03 (layout and pagination model), D-05 (repository layout), D-06 (bindings and transfer), D-11 (memory model).
 
 ## Overview
 
@@ -126,16 +126,18 @@ Model:
 
 Fragmentation rules per formatting context (v1):
 
-| Context                          | Breaks                                                                                                                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Flow (block)                     | Between children; children fragment recursively                                                                                             |
-| Paragraph                        | Between lines; widows/orphans honored                                                                                                       |
-| Table                            | Between rows; header/footer rows repeat; a row splits only if it is taller than a page (or when allowed explicitly)                         |
-| Flex column                      | Between items when sizes do not depend on the available block size (laid out once at full height, split at item boundaries)                 |
-| Flex row / grid                  | Between lines/rows; a line taller than a page fragments its items in parallel (sidebar + main continuing together) – post-0.2 if too costly |
-| Image, SVG, canvas, `keep` group | Atomic                                                                                                                                      |
+| Context                          | Breaks                                                                                                                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flow (block)                     | Between children; children fragment recursively                                                                                                                                                     |
+| Paragraph                        | Between lines; widows/orphans honored                                                                                                                                                               |
+| Table                            | Between rows; header/footer rows repeat; a row splits only if it is taller than a page (or when allowed explicitly)                                                                                 |
+| Flex column                      | Between items when sizes do not depend on the available block size (laid out once at full height, split at item boundaries)                                                                         |
+| Flex row / grid                  | Between lines/rows; each line is atomic in v1 and a line taller than a page is forced with a diagnostic. Fragmenting a line's items in parallel (sidebar + main continuing together) comes after v1 |
+| Image, SVG, canvas, `keep` group | Atomic                                                                                                                                                                                              |
 
 Header/footer and page counters: headers and footers are measured first (with placeholder widths for page numbers), the body is paginated into the remaining content box, then headers/footers are painted with final values. If a header's height changes after resolution (for example a running `marker`), a bounded re-run fixes it.
+
+**Decision (30.11.2026):** Accepted. [Spike A](spikes/a-pagination.md) implemented the region protocol with continuation state and Taffy 0.16's low-level API on our own tree: repeated table headers, running totals, keep rules, widows/orphans and "page x of y" fit the model, and 5,000 random documents passed all invariants (termination, completeness, order, totals). The property-test generators and invariants become part of the layout code in Phase 1, including the wrap-diagnostics invariants; `renderDetailed()` exposes the diagnostics in Phase 2.
 
 ## D-11 – Memory model
 
@@ -198,3 +200,11 @@ Rules that keep the architecture simple:
 There is no authoritative napi-rs benchmark for large trees. Indirect evidence (oxc-parser serializes its AST as a JSON string by default and offers a faster experimental raw-buffer transfer) suggests serialization cost dominates boundary cost for large payloads, so it must be measured with our own documents. In WASM, strings additionally need UTF-16 → UTF-8 encoding into linear memory, which favors byte-oriented formats; Spike C quantifies this.
 
 **Recommendation:** binding option B; transfer **a + b** as the expected outcome (JSON for structure, columnar channel for bulk table data), with c only if the decision rule triggers. Assets always travel as separate buffers. Phase 0 includes a one-day check of option A's threadless WASI build on Cloudflare Workers (size, startup, correctness); if it matches wasm-bindgen, drop the second binding crate.
+
+**Decision (30.11.2026):** Accepted: binding option B and transfer **b** ([Spike C](spikes/c-boundary-transfer.md)).
+
+- The structure is `JSON.stringify` of the IR objects, decoded by serde visitors with borrowed strings (a node's `t` comes first).
+- `Table data` columns travel in the columnar channel, referenced from the JSON as `{at, len}`: text cells as one UTF-8 buffer with UTF-16 end offsets, integer minor units in one `Float64Array`. Assets stay separate buffers.
+- On WASM the JSON travels as UTF-8 bytes; the native string transport is a binding detail decided in Phase 1.
+- The compact binary IR (c) stays the documented upgrade path. Phase 4 re-measures S8, S11 and S12 with the real pipeline; switch when boundary transfer exceeds about 5 % of end-to-end render time or the S13 event-loop budget.
+- The one-day WASI check of option A did not run in Phase 0; it moves to Phase 1 together with the WASM build.

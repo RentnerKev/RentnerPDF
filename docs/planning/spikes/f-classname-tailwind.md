@@ -1,6 +1,9 @@
 # Spike F – `className` and Tailwind tooling
 
-Status: **Spike result – awaiting maintainer decision (30.11.2026).** Decisions: [D-08](../05-api.md#d-08--styling-classname-with-tailwind-semantics) (styling) and [D-22](../05-api.md#d-22--themes-and-design-tokens) (themes and design tokens). Prototype quality: the code under `core/spikes/` and `web/spikes/` answers the questions below and is not meant to ship as is.
+Status: **Accepted (30.11.2026).** Decisions: [D-08](../05-api.md#d-08--styling-classname-with-tailwind-semantics) (styling) and [D-22](../05-api.md#d-22--themes-and-design-tokens) (themes and design tokens). Prototype quality: the spike code answered the questions below and was not meant to ship as is.
+
+> [!NOTE]
+> The spike code was deleted at the Phase 0 decision gate. Code links point to commit [`0ce7af5`](https://github.com/RentnerKev/RentnerPDF/tree/0ce7af500f0fd8b22a126f305cb916d5ff47ed52), where the reproduce steps below still work.
 
 ## Answers
 
@@ -223,12 +226,12 @@ Apps with their own config spread `rentnerPdfMergeConfig.extend.classGroups` int
 | Uncached parse at ~3 µs per row could matter for documents with many unique class strings             | String cache, per-token cache and IR string interning; optimize allocations in Phase 1 if benchmarks show it     |
 | Gamut mapping choice changes some saturated colors slightly                                           | Default CSS Color 4 mapping; for the Tailwind palette it is visually identical to clipping (max deltaEOK 0.0024) |
 
-## Open questions for the maintainer
+## Maintainer answers (30.11.2026)
 
-1. Responsive variants on paper: keep "never match, warn" (current D-08 text) or evaluate `sm:`/`md:`/… against the page content width like a printing browser?
-2. Paper defaults for the shared `--rentner-*` tokens and the default scope selector name (`.rentner-pdf`): agreed values?
-3. Additive tokens in `tailwind.css` (`bg-paper`, `text-ink`, `p-page`): keep, rename or drop?
-4. Should `IGNORED_VARIANT` and `NO_EFFECT` count as errors in `strict` mode, or only `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS`?
+1. Responsive variants on paper: keep "never match, warn" (current D-08 text) or evaluate `sm:`/`md:`/… against the page content width like a printing browser? **Answer:** never match, warn (`IGNORED_VARIANT`).
+2. Paper defaults for the shared `--rentner-*` tokens and the default scope selector name (`.rentner-pdf`): agreed values? **Answer:** agreed as prototyped in `paper-tokens.css`, with `.rentner-pdf` as the default scope.
+3. Additive tokens in `tailwind.css` (`bg-paper`, `text-ink`, `p-page`): keep, rename or drop? **Answer:** keep.
+4. Should `IGNORED_VARIANT` and `NO_EFFECT` count as errors in `strict` mode, or only `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS`? **Answer:** only those three; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings.
 
 ## Cleanup
 
