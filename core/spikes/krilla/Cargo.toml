@@ -1,0 +1,33 @@
+# Spike D: krilla capability check. Standalone workspace, not part of core/Cargo.toml.
+[package]
+name = "krilla-spike"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "krilla-spike-cli"
+path = "src/main.rs"
+
+[features]
+rayon = ["krilla/rayon"]
+
+[dependencies]
+# krilla main (2026-11-29): custom XMP schemas for Factur-X are not in 0.8.2.
+krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false, features = ["raster-images", "simple-text"] }
+krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e" }
+png = "0.18"
+jpeg-encoder = "0.6"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2.130"
+
+[profile.release]
+lto = true
+codegen-units = 1
