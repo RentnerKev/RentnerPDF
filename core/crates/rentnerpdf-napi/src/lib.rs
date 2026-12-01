@@ -7,6 +7,9 @@
 //! (`renderMarkup`, D-09). Asynchronous renders run on the engine's own
 //! render threads (concurrency model), not on the libuv pool; a
 //! `NativeCancelToken` cancels them. Panics become `INTERNAL` errors.
+//! `close()` drops the binding's engine handle: later calls fail with
+//! `ENGINE_CLOSED`, renders already on the render threads hold their own
+//! handle until they finish, and the engine is freed with the last one.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -17,6 +20,16 @@ use napi_derive::napi;
 
 fn to_napi(error: &rentnerpdf::Error) -> Error {
     Error::new(Status::GenericFailure, error.to_string())
+}
+
+fn closed() -> Error {
+    Error::new(
+        Status::GenericFailure,
+        format!(
+            "{}: the engine is closed; create a new engine",
+            rentnerpdf::ErrorCode::EngineClosed
+        ),
+    )
 }
 
 /// Runs `render` and turns a panic into an `INTERNAL` error, so a bug in
@@ -136,6 +149,14 @@ impl Format {
 #[must_use]
 pub fn engine_version() -> String {
     rentnerpdf::engine_version().to_owned()
+}
+
+/// The IR version this engine reads; the TypeScript layer refuses an
+/// engine that reads another version than it writes.
+#[napi]
+#[must_use]
+pub fn ir_version() -> u32 {
+    rentnerpdf::ir::IR_VERSION
 }
 
 /// Cancels the renders it is passed to: they stop at their next page or
@@ -373,23 +394,27 @@ pub struct NativeEngineStats {
 }
 
 /// A native engine with its registered fonts and its threads; safe to
-/// share between renders.
+/// share between renders until `close()`.
 #[napi]
 pub struct NativeEngine {
-    inner: Arc<rentnerpdf::Engine>,
+    /// `None` once closed.
+    inner: Option<Arc<rentnerpdf::Engine>>,
 }
 
 /// What a render job takes to its render thread: owned copies of the
-/// JavaScript buffers.
+/// JavaScript buffers, and the engine's fonts at the time of the call, so a
+/// font registered while the job waits for a thread does not change it.
 struct Job {
     input: Vec<u8>,
     assets: Vec<Vec<u8>>,
     format: Format,
     cancel: Option<rentnerpdf::CancelToken>,
+    fonts: rentnerpdf::FontSet,
 }
 
 impl Job {
     fn new(
+        engine: &rentnerpdf::Engine,
         input: &Uint8Array,
         assets: Option<&[Uint8Array]>,
         format: Format,
@@ -400,6 +425,7 @@ impl Job {
             assets: copy_assets(assets),
             format,
             cancel: cancel.map(|cancel| cancel.token.clone()),
+            fonts: engine.fonts(),
         }
     }
 
@@ -409,8 +435,9 @@ impl Job {
             assets,
             format,
             cancel,
+            fonts,
         } = self;
-        guarded(|| engine.render_detailed(format.input(&input, assets, cancel)))
+        guarded(|| engine.render_detailed(format.input(&input, assets, cancel).with_fonts(fonts)))
     }
 }
 
@@ -460,40 +487,65 @@ impl NativeEngine {
         };
         rentnerpdf::Engine::new(options)
             .map(|engine| Self {
-                inner: Arc::new(engine),
+                inner: Some(Arc::new(engine)),
             })
             .map_err(|error| to_napi(&error))
+    }
+
+    /// Registers another font for the renders called from now on; renders
+    /// already called keep their fonts. The default family stays that of
+    /// the engine's first font.
+    #[napi]
+    pub fn register_font(&self, font: Uint8Array) -> Result<()> {
+        let engine = self.engine()?;
+        guarded(|| engine.register_font(font.to_vec()))
+    }
+
+    /// Drops this handle to the engine: later calls fail with
+    /// `ENGINE_CLOSED`. Renders already called keep the engine alive until
+    /// they settle (cancel them with their tokens to stop them sooner);
+    /// then its caches and threads are freed. Closing twice does nothing.
+    #[napi]
+    pub fn close(&mut self) {
+        self.inner = None;
+    }
+
+    /// Whether `close()` was called.
+    #[napi(getter)]
+    pub fn closed(&self) -> bool {
+        self.inner.is_none()
     }
 
     /// `INVALID_THEME` warnings for the parts of the theme the engine
     /// could not read.
     #[napi]
-    pub fn theme_warnings(&self) -> Vec<NativeWarning> {
-        self.inner
+    pub fn theme_warnings(&self) -> Result<Vec<NativeWarning>> {
+        Ok(self
+            .engine()?
             .theme_warnings()
             .iter()
             .map(native_warning)
-            .collect()
+            .collect())
     }
 
     /// The engine's thread count.
     #[napi(getter)]
-    pub fn threads(&self) -> u32 {
-        u32::try_from(self.inner.threads()).unwrap_or(u32::MAX)
+    pub fn threads(&self) -> Result<u32> {
+        Ok(u32::try_from(self.engine()?.threads()).unwrap_or(u32::MAX))
     }
 
     /// Cache sizes and hit counts, and the renders in progress.
     #[napi]
-    pub fn stats(&self) -> NativeEngineStats {
-        let stats = self.inner.stats();
-        NativeEngineStats {
+    pub fn stats(&self) -> Result<NativeEngineStats> {
+        let stats = self.engine()?.stats();
+        Ok(NativeEngineStats {
             shaped_runs: stats.shaped_runs as f64,
             shaped_run_hits: stats.shaped_run_hits as f64,
             shaped_run_misses: stats.shaped_run_misses as f64,
             image_cache_bytes: stats.image_cache_bytes as f64,
             renders_active: stats.renders_active as f64,
             renders_queued: stats.renders_queued as f64,
-        }
+        })
     }
 
     /// Renders UTF-8 IR JSON on the calling thread; `assets` are the
@@ -504,8 +556,9 @@ impl NativeEngine {
         input: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
     ) -> Result<Buffer> {
+        let engine = self.engine()?;
         let input = Format::Json.input(&input, copy_assets(assets.as_deref()), None);
-        guarded(|| self.inner.render(input)).map(Buffer::from)
+        guarded(|| engine.render(input)).map(Buffer::from)
     }
 
     /// Renders React markup (`@rentnerkev/pdf/react`) on the calling
@@ -517,8 +570,9 @@ impl NativeEngine {
         assets: Option<Vec<Uint8Array>>,
         channel: Option<NativeDataChannel>,
     ) -> Result<Buffer> {
+        let engine = self.engine()?;
         let input = Format::markup(channel).input(&markup, copy_assets(assets.as_deref()), None);
-        guarded(|| self.inner.render(input)).map(Buffer::from)
+        guarded(|| engine.render(input)).map(Buffer::from)
     }
 
     /// Renders UTF-8 IR JSON on the engine's render threads. The input
@@ -532,7 +586,13 @@ impl NativeEngine {
         assets: Option<Vec<Uint8Array>>,
         cancel: Option<ClassInstance<'_, NativeCancelToken>>,
     ) -> Result<Object<'env>> {
-        let job = Job::new(&input, assets.as_deref(), Format::Json, cancel.as_ref());
+        let job = Job::new(
+            self.engine()?,
+            &input,
+            assets.as_deref(),
+            Format::Json,
+            cancel.as_ref(),
+        );
         self.spawn_pdf(env, job)
     }
 
@@ -546,7 +606,13 @@ impl NativeEngine {
         assets: Option<Vec<Uint8Array>>,
         cancel: Option<ClassInstance<'_, NativeCancelToken>>,
     ) -> Result<Object<'env>> {
-        let job = Job::new(&input, assets.as_deref(), Format::Json, cancel.as_ref());
+        let job = Job::new(
+            self.engine()?,
+            &input,
+            assets.as_deref(),
+            Format::Json,
+            cancel.as_ref(),
+        );
         self.spawn_detailed(env, job)
     }
 
@@ -561,7 +627,13 @@ impl NativeEngine {
         cancel: Option<ClassInstance<'_, NativeCancelToken>>,
     ) -> Result<Object<'env>> {
         let format = Format::markup(channel);
-        let job = Job::new(&markup, assets.as_deref(), format, cancel.as_ref());
+        let job = Job::new(
+            self.engine()?,
+            &markup,
+            assets.as_deref(),
+            format,
+            cancel.as_ref(),
+        );
         self.spawn_pdf(env, job)
     }
 
@@ -576,16 +648,28 @@ impl NativeEngine {
         cancel: Option<ClassInstance<'_, NativeCancelToken>>,
     ) -> Result<Object<'env>> {
         let format = Format::markup(channel);
-        let job = Job::new(&markup, assets.as_deref(), format, cancel.as_ref());
+        let job = Job::new(
+            self.engine()?,
+            &markup,
+            assets.as_deref(),
+            format,
+            cancel.as_ref(),
+        );
         self.spawn_detailed(env, job)
     }
 }
 
 impl NativeEngine {
+    /// The engine, or `ENGINE_CLOSED` after `close()`.
+    fn engine(&self) -> Result<&Arc<rentnerpdf::Engine>> {
+        self.inner.as_ref().ok_or_else(closed)
+    }
+
     /// Renders `job` on a render thread; the promise resolves with the PDF.
     fn spawn_pdf<'env>(&self, env: &'env Env, job: Job) -> Result<Object<'env>> {
+        let engine = self.engine()?;
         let (deferred, promise) = env.create_deferred()?;
-        self.inner.spawn(move |engine| match job.render(engine) {
+        engine.spawn(move |engine| match job.render(engine) {
             Ok(output) => deferred.resolve(move |_| Ok(Buffer::from(output.pdf))),
             Err(error) => deferred.reject(error),
         });
@@ -595,8 +679,9 @@ impl NativeEngine {
     /// Renders `job` on a render thread; the promise resolves with the
     /// detailed result.
     fn spawn_detailed<'env>(&self, env: &'env Env, job: Job) -> Result<Object<'env>> {
+        let engine = self.engine()?;
         let (deferred, promise) = env.create_deferred()?;
-        self.inner.spawn(move |engine| match job.render(engine) {
+        engine.spawn(move |engine| match job.render(engine) {
             Ok(output) => deferred.resolve(move |_| Ok(render_result(output))),
             Err(error) => deferred.reject(error),
         });

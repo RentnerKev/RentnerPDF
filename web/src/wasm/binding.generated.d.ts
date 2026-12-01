@@ -79,8 +79,9 @@ export class Engine {
      */
     registerDefaultFont(data: Uint8Array | number[]): void;
     /**
-     * Registers a TrueType or OpenType font; the first one's family is the
-     * default family.
+     * Registers a TrueType or OpenType font, also after renders: later
+     * renders use it. The family of the engine's first font is the
+     * default family; later fonts never change it.
      */
     registerFont(data: Uint8Array | number[]): void;
     /**
@@ -167,6 +168,12 @@ export class EngineOptions {
 export function engineVersion(): string;
 
 /**
+ * The IR version this engine reads; the TypeScript layer refuses an
+ * engine that reads another version than it writes.
+ */
+export function irVersion(): number;
+
+/**
  * The IR path of every element of React markup with a `debug` attribute
  * (development builds), so engine errors, warnings and diagnostics can be
  * traced back to components. Invalid markup gives the paths read before
@@ -202,6 +209,7 @@ export interface InitOutput {
     readonly engineoptions_set_strict: (a: number, b: number) => void;
     readonly engineoptions_shapedRunsMax: (a: number) => number;
     readonly engineoptions_strict: (a: number) => number;
+    readonly irVersion: () => number;
     readonly markupDebugPaths: (a: number, b: number) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

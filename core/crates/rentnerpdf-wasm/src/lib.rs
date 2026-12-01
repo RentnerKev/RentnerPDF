@@ -18,6 +18,14 @@ pub fn engine_version() -> String {
     rentnerpdf::engine_version().to_owned()
 }
 
+/// The IR version this engine reads; the TypeScript layer refuses an
+/// engine that reads another version than it writes.
+#[wasm_bindgen(js_name = irVersion)]
+#[must_use]
+pub fn ir_version() -> u32 {
+    rentnerpdf::ir::IR_VERSION
+}
+
 fn to_js(error: &rentnerpdf::Error) -> JsError {
     JsError::new(&error.to_string())
 }
@@ -257,10 +265,11 @@ impl Engine {
         .map_err(|error| to_js(&error))
     }
 
-    /// Registers a TrueType or OpenType font; the first one's family is the
-    /// default family.
+    /// Registers a TrueType or OpenType font, also after renders: later
+    /// renders use it. The family of the engine's first font is the
+    /// default family; later fonts never change it.
     #[wasm_bindgen(js_name = registerFont)]
-    pub fn register_font(&mut self, data: Vec<u8>) -> Result<(), JsError> {
+    pub fn register_font(&self, data: Vec<u8>) -> Result<(), JsError> {
         self.inner
             .register_font(data)
             .map_err(|error| to_js(&error))
@@ -269,7 +278,7 @@ impl Engine {
     /// Registers a default font (such as the bundled Noto Sans family); it
     /// serves its family only while no `registerFont` font defines it.
     #[wasm_bindgen(js_name = registerDefaultFont)]
-    pub fn register_default_font(&mut self, data: Vec<u8>) -> Result<(), JsError> {
+    pub fn register_default_font(&self, data: Vec<u8>) -> Result<(), JsError> {
         self.inner
             .register_default_font(data)
             .map_err(|error| to_js(&error))

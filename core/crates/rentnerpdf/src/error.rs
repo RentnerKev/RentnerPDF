@@ -30,6 +30,10 @@ pub enum ErrorCode {
     StandardViolation,
     /// A bug in the engine or one of its dependencies.
     Internal,
+    /// A binding's engine was used after `close()`. The Rust engine has no
+    /// closed state of its own (it is dropped); the code keeps one list of
+    /// codes for both bindings and the TypeScript API.
+    EngineClosed,
 }
 
 impl ErrorCode {
@@ -47,6 +51,7 @@ impl ErrorCode {
             Self::Aborted => "ABORTED",
             Self::StandardViolation => "STANDARD_VIOLATION",
             Self::Internal => "INTERNAL",
+            Self::EngineClosed => "ENGINE_CLOSED",
         }
     }
 }

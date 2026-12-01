@@ -14,7 +14,7 @@ export declare class NativeCancelToken {
 
 /**
  * A native engine with its registered fonts and its threads; safe to
- * share between renders.
+ * share between renders until `close()`.
  */
 export declare class NativeEngine {
   /**
@@ -23,6 +23,21 @@ export declare class NativeEngine {
    * `fonts` does not define. Threads start with the first render.
    */
   constructor(fonts: Array<Uint8Array>, defaultFonts?: Array<Uint8Array> | undefined | null, options?: NativeEngineOptions | undefined | null)
+  /**
+   * Registers another font for the renders called from now on; renders
+   * already called keep their fonts. The default family stays that of
+   * the engine's first font.
+   */
+  registerFont(font: Uint8Array): void
+  /**
+   * Drops this handle to the engine: later calls fail with
+   * `ENGINE_CLOSED`. Renders already called keep the engine alive until
+   * they settle (cancel them with their tokens to stop them sooner);
+   * then its caches and threads are freed. Closing twice does nothing.
+   */
+  close(): void
+  /** Whether `close()` was called. */
+  get closed(): boolean
   /**
    * `INVALID_THEME` warnings for the parts of the theme the engine
    * could not read.
@@ -61,6 +76,12 @@ export declare class NativeEngine {
 
 /** Returns the version of the native RentnerPDF engine. */
 export declare function engineVersion(): string
+
+/**
+ * The IR version this engine reads; the TypeScript layer refuses an
+ * engine that reads another version than it writes.
+ */
+export declare function irVersion(): number
 
 /**
  * The IR path of every element of React markup with a `debug` attribute
