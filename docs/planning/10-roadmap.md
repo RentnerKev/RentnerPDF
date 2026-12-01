@@ -238,6 +238,8 @@ Status (01.12.2026) – Phase 6a scripts and fonts ([API](05-api.md#scripts-dire
 
 Moved on from 6a: language-specific CJK font selection and per-script fallback lists, synthetic bold/italic, vertical text, sbix/SVG emoji tests (no OFL test font), a second, independent extractor (pdf.js) for the round trip, viewer spot checks of right-to-left copy and paste (release checklist), and hyphenation in right-to-left runs (Phase 6b leaves right-to-left runs without hyphens; the painter would place a hyphen at the left end of the last word).
 
+Status (01.12.2026): **complete.** The exit criterion passes on `main` (PRs #44 and #45): every `s6-*` document of the typography corpus (bidi, complex scripts, fonts, line breaking) round-trips its text through hayro in `tests/typography.rs` and matches its visual baseline, display-list snapshot, determinism and native-vs-WebAssembly parity checks. Open for the maintainer: the build size of the Thai/Lao/Khmer/Myanmar line-break dictionaries (WebAssembly gzip +26 %) and the LPPL-only Dutch hyphenation patterns (behind `hyphenation-dutch`).
+
 ## Phase 7 – `0.9.x` "Release candidate"
 
 - API review and freeze; IR schema v1 with forward-compatibility rules.
