@@ -1,0 +1,368 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Rechnung RE-2026-0042",
+        "author": "Beispiel GmbH",
+        "subject": "Rechnung für Leistungen im November 2026",
+        "keywords": ["Rechnung", "DIN 5008", "Beispiel"],
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "pt-[45mm] pr-[20mm] pb-[30mm] pl-[25mm] text-[10pt] leading-[1.35] text-gray-900",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "absolute left-[5mm] border-t-[0.5pt] border-gray-400 top-[105mm] w-[5mm]"
+                },
+                {
+                    "t": "view",
+                    "className": "absolute left-[5mm] border-t-[0.5pt] border-gray-400 top-[148.5mm] w-[8mm]"
+                },
+                {
+                    "t": "view",
+                    "className": "absolute left-[5mm] border-t-[0.5pt] border-gray-400 top-[210mm] w-[5mm]"
+                },
+                {
+                    "t": "view",
+                    "className": "absolute top-[15mm] left-[25mm] right-[20mm] flex flex-row items-end justify-between border-b-2 border-blue-800 pb-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Beispiel GmbH",
+                            "className": "text-2xl font-bold tracking-wide text-blue-800 uppercase",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "IT-Systeme · Netzwerke · Service\nMusterstraße 1 · 12345 Musterstadt",
+                            "className": "text-right text-[8pt] leading-snug text-gray-600"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "-ml-[5mm] h-[45mm] w-[85mm] px-[5mm]",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[17.7mm] flex-col justify-end pb-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Beispiel GmbH · Musterstraße 1 · 12345 Musterstadt",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Musterkunde AG\nAbteilung Einkauf\nz. Hd. Frau Erika Mustermann\nBeispielweg 23\n54321 Beispielstadt",
+                                    "className": "h-[27.3mm]"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "ml-[20mm] grid flex-1 grid-cols-[28mm_1fr] gap-x-2 pt-[5mm] text-[8pt] leading-normal",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Rechnungsnummer",
+                                    "className": "text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "RE-2026-0042"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Kundennummer",
+                                    "className": "text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "K-10007"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Rechnungsdatum",
+                                    "className": "text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "01.12.2026"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Leistungszeitraum",
+                                    "className": "text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "01.11.–30.11.2026"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Ansprechpartner",
+                                    "className": "text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Max Mustermann"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Telefon",
+                                    "className": "text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "+49 000 000000-0"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Rechnung RE-2026-0042",
+                    "className": "mt-[8.46mm] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "text",
+                    "text": "Sehr geehrte Frau Mustermann,",
+                    "className": "mt-[4.23mm]"
+                },
+                {
+                    "t": "text",
+                    "text": "vielen Dank für Ihren Auftrag. Für die im November 2026 erbrachten Leistungen berechnen wir Ihnen die folgenden Positionen. Die Leistungen wurden in Ihren Geschäftsräumen und per Fernwartung erbracht.",
+                    "className": "mt-[4.23mm]"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[4.23mm] text-[9pt]",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2 border-b border-gray-900 pb-1 font-bold",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Beschreibung",
+                                    "className": "flex-1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Menge",
+                                    "className": "w-[14mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Einzelpreis",
+                                    "className": "w-[24mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Gesamt",
+                                    "className": "w-[24mm] text-right"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Wartung der Serverumgebung (Monatspauschale)",
+                                    "className": "flex-1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1",
+                                    "className": "w-[14mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "480,00 €",
+                                    "className": "w-[24mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "480,00 €",
+                                    "className": "w-[24mm] text-right"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Einrichtung Arbeitsplatz-PC inkl. Datenübernahme",
+                                    "className": "flex-1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "w-[14mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "95,00 €",
+                                    "className": "w-[24mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "285,00 €",
+                                    "className": "w-[24mm] text-right"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Firewall-Lizenz, Laufzeit 12 Monate",
+                                    "className": "flex-1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1",
+                                    "className": "w-[14mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "349,00 €",
+                                    "className": "w-[24mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "349,00 €",
+                                    "className": "w-[24mm] text-right"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Anfahrtspauschale",
+                                    "className": "flex-1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "2",
+                                    "className": "w-[14mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "35,00 €",
+                                    "className": "w-[24mm] text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "70,00 €",
+                                    "className": "w-[24mm] text-right"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 ml-auto flex w-[70mm] flex-col gap-1 text-[9pt]",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-between",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Nettobetrag"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1.184,00 €"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-between",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Umsatzsteuer 19 %"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "224,96 €"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-between border-t border-gray-900 pt-1 font-bold",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Rechnungsbetrag"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1.408,96 €"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Bitte überweisen Sie den Rechnungsbetrag bis zum 15.12.2026 unter Angabe der Rechnungsnummer auf das unten genannte Konto. Bei Fragen zu dieser Rechnung erreichen Sie uns werktags von 8 bis 17 Uhr.",
+                    "className": "mt-[4.23mm]"
+                },
+                {
+                    "t": "text",
+                    "text": "Mit freundlichen Grüßen",
+                    "className": "mt-[4.23mm]"
+                },
+                {
+                    "t": "text",
+                    "text": "Beispiel GmbH\n\n\nMax Mustermann",
+                    "className": "mt-[4.23mm]"
+                },
+                {
+                    "t": "view",
+                    "className": "absolute right-[20mm] bottom-[10mm] left-[25mm] grid grid-cols-3 gap-4 border-t-[0.5pt] border-gray-400 pt-2 text-[7pt] leading-snug text-gray-600",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Beispiel GmbH\nMusterstraße 1\n12345 Musterstadt"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Telefon +49 000 000000-0\ninfo@example.com\nwww.example.com"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Beispielbank\nIBAN DE00 0000 0000 0000 0000 00\nBIC XXXXDEXXXXX"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

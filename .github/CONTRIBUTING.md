@@ -39,6 +39,18 @@ bun run test
 bun run test:automation
 ```
 
+### Rendering output: corpus, snapshots, visual and determinism suites
+
+The documents in `web/src/tests/corpus` (written with the public JSX API, placeholder data only) are the output corpus. `bun run fixtures:generate` writes their IR to `fixtures/documents/*.json`, which the Rust suites read; `bun run test` fails when the committed files drift from the JSX. `bun run rust:test` runs all three suites; to run or update one:
+
+| Suite                                                                 | Run                        | Update after an intended change |
+| --------------------------------------------------------------------- | -------------------------- | ------------------------------- |
+| Display-list snapshots (`core/crates/rentnerpdf/tests/snapshots/`)    | `bun run test:snapshots`   | `bun run test:snapshots:update` |
+| Visual regression with hayro (`core/crates/rentnerpdf/tests/visual/`) | `bun run test:visual`      | `bun run test:visual:update`    |
+| Determinism (repeated renders, engines, threads)                      | `bun run test:determinism` | –                               |
+
+The update commands set `RENTNERPDF_UPDATE_SNAPSHOTS=1` or `RENTNERPDF_UPDATE_BASELINES=1`; they rewrite only what changed and remove stale files. Review the snapshot diff and look at the new baseline PNGs before committing them. A failing visual run writes `actual`, `expected` and `diff` PNGs per page to `core/target/tmp/visual/<document>/`; CI uploads them as the `visual-diff-<os>` artifact. `cd core && cargo run --example render-documents -- <dir>` renders the corpus to PDF files for a look in real viewers.
+
 For changes to the text pipeline (`core/crates/rentnerpdf/src/text`), also run the Parley differential oracle with `cd core/oracles/text && cargo run --locked`. It compares cluster mapping, glyphs, bidi levels and line breaks with `parley_engine` on `fixtures/text/corpus.json` and runs in CI as the `text oracle` job.
 
 `bun run verify` runs the complete local suite, including the WASM build and packaging check. CI remains the source of required merge checks. If repository automation formats your changes, review its commit before merging. Long-running benchmarks and soak tests are reserved for release preparation or an explicit request.

@@ -1,0 +1,258 @@
+//! Display-list snapshots of the corpus documents in `fixtures/documents`:
+//! every page's rectangles and glyph runs as readable text in
+//! `tests/snapshots/<document>.txt`, so layout changes show up as line diffs
+//! in reviews. The display list is internal (the boundary between layout and
+//! the PDF writer), hence a colocated test. Fonts are the bundled Noto Sans
+//! family registered as default fonts, like `createEngine()`.
+//!
+//! `RENTNERPDF_UPDATE_SNAPSHOTS=1` (`bun run test:snapshots:update`) rewrites
+//! changed snapshots and removes stale ones instead of failing.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+
+use super::STYLES;
+use crate::display::{DisplayItem, DisplayList, Fill};
+use crate::layout::layout;
+use crate::limits::Limits;
+use crate::style::style_document;
+use crate::text::{FontOrigin, FontRegistry};
+
+const UPDATE_VARIABLE: &str = "RENTNERPDF_UPDATE_SNAPSHOTS";
+/// Unchanged lines shown around each change in a failure message.
+const CONTEXT: usize = 2;
+
+/// The four bundled Noto Sans faces, in the npm package's order.
+static FAMILY: LazyLock<FontRegistry> = LazyLock::new(|| {
+    let directory = manifest().join("../../../web/src/fonts");
+    let mut fonts = FontRegistry::default();
+    for file in [
+        "NotoSans-Regular.ttf",
+        "NotoSans-Bold.ttf",
+        "NotoSans-Italic.ttf",
+        "NotoSans-BoldItalic.ttf",
+    ] {
+        let data = std::fs::read(directory.join(file)).expect("bundled font");
+        fonts
+            .register(data, FontOrigin::Default)
+            .expect("valid font");
+    }
+    fonts
+});
+
+fn manifest() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn color(fill: Fill) -> String {
+    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let mut text = format!(
+        "#{:02x}{:02x}{:02x}",
+        channel(fill.r),
+        channel(fill.g),
+        channel(fill.b)
+    );
+    if fill.opacity < 1.0 {
+        let _ = write!(text, "/{:.0}%", fill.opacity * 100.0);
+    }
+    text
+}
+
+/// One line per display item; lengths in points with two decimals.
+fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
+    let faces: Vec<_> = fonts.infos().collect();
+    let mut out = format!(
+        "{name}: {} page{}\n",
+        list.pages.len(),
+        if list.pages.len() == 1 { "" } else { "s" }
+    );
+    for (index, page) in list.pages.iter().enumerate() {
+        let _ = writeln!(
+            out,
+            "\npage {}: {:.2} x {:.2}",
+            index + 1,
+            page.width,
+            page.height
+        );
+        for item in &page.items {
+            match item {
+                DisplayItem::Rect(rect) => {
+                    let _ = writeln!(
+                        out,
+                        "  rect {:.2} {:.2} {:.2}x{:.2} {}",
+                        rect.x,
+                        rect.y,
+                        rect.width,
+                        rect.height,
+                        color(rect.fill)
+                    );
+                }
+                DisplayItem::Glyphs(run) => {
+                    let face = faces.get(run.font.index()).map_or_else(
+                        || format!("font {}", run.font.index()),
+                        |face| {
+                            format!("{} {} {:?}", face.family(), face.weight(), face.style())
+                                .to_lowercase()
+                        },
+                    );
+                    let width: f32 = run.glyphs.iter().map(|glyph| glyph.advance).sum();
+                    let _ = writeln!(
+                        out,
+                        "  text {:.2} {:.2} w={:.2} {face} {:.2}pt {} {:?}",
+                        run.x,
+                        run.baseline,
+                        width * run.size,
+                        run.size,
+                        color(run.fill),
+                        run.text
+                    );
+                }
+            }
+        }
+    }
+    out
+}
+
+fn snapshot(json: &[u8], name: &str) -> String {
+    let limits = Limits::default();
+    let document = crate::decode::decode(json, &limits).expect("valid corpus document");
+    let (styles, _) = style_document(&document, &STYLES, false).expect("styles");
+    let output = layout(&document, &styles, &FAMILY, &limits).expect("layout");
+    dump(name, &output.display, &FAMILY)
+}
+
+/// A line diff (longest common subsequence) with [`CONTEXT`] lines around changes.
+fn diff(expected: &str, actual: &str) -> String {
+    let old: Vec<&str> = expected.lines().collect();
+    let new: Vec<&str> = actual.lines().collect();
+    // lengths[i][j]: common subsequence length of old[i..] and new[j..].
+    let mut lengths = vec![vec![0_u32; new.len() + 1]; old.len() + 1];
+    for i in (0..old.len()).rev() {
+        for j in (0..new.len()).rev() {
+            lengths[i][j] = if old[i] == new[j] {
+                lengths[i + 1][j + 1] + 1
+            } else {
+                lengths[i + 1][j].max(lengths[i][j + 1])
+            };
+        }
+    }
+    let mut lines: Vec<(char, &str)> = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < old.len() || j < new.len() {
+        if i < old.len() && j < new.len() && old[i] == new[j] {
+            lines.push((' ', old[i]));
+            i += 1;
+            j += 1;
+        } else if i < old.len() && (j == new.len() || lengths[i + 1][j] >= lengths[i][j + 1]) {
+            lines.push(('-', old[i]));
+            i += 1;
+        } else {
+            lines.push(('+', new[j]));
+            j += 1;
+        }
+    }
+    let changed: Vec<usize> = (0..lines.len()).filter(|&k| lines[k].0 != ' ').collect();
+    let mut out = String::new();
+    let mut last_shown = None;
+    for (k, (sign, line)) in lines.iter().enumerate() {
+        let near = changed.iter().any(|&change| change.abs_diff(k) <= CONTEXT);
+        if !near {
+            continue;
+        }
+        if last_shown.is_some_and(|last: usize| last + 1 < k) || (last_shown.is_none() && k > 0) {
+            out.push_str("  ...\n");
+        }
+        let _ = writeln!(out, "{sign} {line}");
+        last_shown = Some(k);
+    }
+    out
+}
+
+fn corpus() -> Vec<(String, Vec<u8>)> {
+    let directory = manifest().join("../../../fixtures/documents");
+    let mut documents: Vec<(String, Vec<u8>)> = std::fs::read_dir(&directory)
+        .expect("fixtures/documents")
+        .map(|entry| entry.expect("directory entry").path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .map(|path| {
+            let name = path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .expect("UTF-8 file name")
+                .to_owned();
+            (name, std::fs::read(&path).expect("corpus document"))
+        })
+        .collect();
+    documents.sort();
+    assert!(!documents.is_empty(), "no corpus documents");
+    documents
+}
+
+fn stale_snapshots(directory: &Path, names: &[&str]) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut stale: Vec<PathBuf> = entries
+        .map(|entry| entry.expect("directory entry").path())
+        .filter(|path| {
+            path.file_stem()
+                .and_then(|stem| stem.to_str())
+                .is_none_or(|stem| !names.contains(&stem))
+        })
+        .collect();
+    stale.sort();
+    stale
+}
+
+#[test]
+fn display_lists_match_the_snapshots() {
+    let update = std::env::var_os(UPDATE_VARIABLE).is_some_and(|value| value == "1");
+    let directory = manifest().join("tests/snapshots");
+    let documents = corpus();
+    let mut failures = Vec::new();
+    for (name, json) in &documents {
+        let actual = snapshot(json, name);
+        let path = directory.join(format!("{name}.txt"));
+        let expected = std::fs::read_to_string(&path).ok();
+        if expected.as_deref() == Some(actual.as_str()) {
+            continue;
+        }
+        if update {
+            std::fs::create_dir_all(&directory).expect("create tests/snapshots");
+            std::fs::write(&path, &actual).expect("write snapshot");
+            continue;
+        }
+        failures.push(match expected {
+            Some(expected) => format!("{name}.txt\n{}", diff(&expected, &actual)),
+            None => format!("{name}.txt is missing"),
+        });
+    }
+    let names: Vec<&str> = documents.iter().map(|(name, _)| name.as_str()).collect();
+    for stale in stale_snapshots(&directory, &names) {
+        if update {
+            std::fs::remove_file(&stale).expect("remove stale snapshot");
+        } else {
+            failures.push(format!("stale snapshot {}", stale.display()));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "display-list snapshots differ (- snapshot, + actual):\n\n{}\nIf the change is intended, \
+         run `bun run test:snapshots:update` (or set {UPDATE_VARIABLE}=1) and commit the snapshots.",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn the_snapshot_diff_shows_changed_lines_with_context() {
+    let expected = "a\nb\nc\nd\ne\nf\ng\n";
+    let actual = "a\nb\nc\nD\ne\nf\ng\nh\n";
+    assert_eq!(
+        diff(expected, actual),
+        "  ...\n  b\n  c\n- d\n+ D\n  e\n  f\n  g\n+ h\n"
+    );
+}

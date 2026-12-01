@@ -1,0 +1,199 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Page sizes",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "bg-sky-50 p-[10mm]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "flex flex-col gap-1 border-2 border-gray-800 bg-white p-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "A5 portrait",
+                            "className": "text-xl font-bold",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "419.53 × 595.28 pt, padding 10mm, bg-sky-50",
+                            "className": "text-xs text-gray-600"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "A5",
+            "orientation": "landscape",
+            "className": "bg-emerald-50 p-[10mm]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "flex flex-col gap-1 border-2 border-gray-800 bg-white p-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "A5 landscape",
+                            "className": "text-xl font-bold",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "595.28 × 419.53 pt, orientation landscape",
+                            "className": "text-xs text-gray-600"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "Letter",
+            "className": "bg-amber-50 px-[1in] py-[0.75in]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "flex flex-col gap-1 border-2 border-gray-800 bg-white p-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "US Letter",
+                            "className": "text-xl font-bold",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "612 × 792 pt, padding 1in × 0.75in",
+                            "className": "text-xs text-gray-600"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": {
+                "width": 300,
+                "height": 200
+            },
+            "className": "bg-rose-50 p-4",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "flex flex-col gap-1 border-2 border-gray-800 bg-white p-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "300 × 200 pt",
+                            "className": "text-xl font-bold",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Explicit size in points",
+                            "className": "text-xs text-gray-600"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": {
+                "width": 300,
+                "height": 200
+            },
+            "className": "bg-violet-50 p-4 text-xs",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Continues on a second page of the same size",
+                    "className": "mb-2 font-bold"
+                },
+                {
+                    "t": "text",
+                    "text": "Line 1 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 2 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 3 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 4 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 5 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 6 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 7 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 8 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 9 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 10 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 11 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 12 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 13 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 14 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 15 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 16 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 17 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 18 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 19 of a template that overflows its page."
+                },
+                {
+                    "t": "text",
+                    "text": "Line 20 of a template that overflows its page."
+                }
+            ]
+        }
+    ]
+}

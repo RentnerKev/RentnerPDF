@@ -1,0 +1,274 @@
+flex-grid: 1 page
+
+page 1: 595.28 x 841.89
+  rect 0.00 0.00 595.28x841.89 #ffffff
+  text 34.02 53.00 w=115.43 noto sans 700 normal 18.00pt #101828 "Flex and grid"
+  text 34.02 76.51 w=82.50 noto sans 700 normal 9.00pt #6a7282 "JUSTIFY CONTENT"
+  rect 34.02 83.52 527.25x22.50 #f3f4f6
+  rect 37.02 86.52 61.43x16.50 #dff2fe
+  rect 37.02 86.52 61.43x0.75 #0069a8
+  rect 37.02 102.27 61.43x0.75 #0069a8
+  rect 37.02 86.52 0.75x16.50 #0069a8
+  rect 97.69 86.52 0.75x16.50 #0069a8
+  text 43.77 98.26 w=47.93 noto sans 400 normal 9.00pt #024a70 "justify-start"
+  rect 98.44 86.52 19.35x16.50 #dff2fe
+  rect 98.44 86.52 19.35x0.75 #0069a8
+  rect 98.44 102.27 19.35x0.75 #0069a8
+  rect 98.44 86.52 0.75x16.50 #0069a8
+  rect 117.04 86.52 0.75x16.50 #0069a8
+  text 105.19 98.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
+  rect 117.79 86.52 19.19x16.50 #dff2fe
+  rect 117.79 86.52 19.19x0.75 #0069a8
+  rect 117.79 102.27 19.19x0.75 #0069a8
+  rect 117.79 86.52 0.75x16.50 #0069a8
+  rect 136.23 86.52 0.75x16.50 #0069a8
+  text 124.54 98.26 w=5.69 noto sans 400 normal 9.00pt #024a70 "C"
+  rect 34.02 110.52 527.25x22.50 #f3f4f6
+  rect 243.95 113.52 68.85x16.50 #dff2fe
+  rect 243.95 113.52 68.85x0.75 #0069a8
+  rect 243.95 129.27 68.85x0.75 #0069a8
+  rect 243.95 113.52 0.75x16.50 #0069a8
+  rect 312.05 113.52 0.75x16.50 #0069a8
+  text 250.70 125.26 w=55.35 noto sans 400 normal 9.00pt #024a70 "justify-center"
+  rect 312.80 113.52 19.35x16.50 #dff2fe
+  rect 312.80 113.52 19.35x0.75 #0069a8
+  rect 312.80 129.27 19.35x0.75 #0069a8
+  rect 312.80 113.52 0.75x16.50 #0069a8
+  rect 331.40 113.52 0.75x16.50 #0069a8
+  text 319.55 125.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
+  rect 332.15 113.52 19.19x16.50 #dff2fe
+  rect 332.15 113.52 19.19x0.75 #0069a8
+  rect 332.15 129.27 19.19x0.75 #0069a8
+  rect 332.15 113.52 0.75x16.50 #0069a8
+  rect 350.58 113.52 0.75x16.50 #0069a8
+  text 338.90 125.26 w=5.69 noto sans 400 normal 9.00pt #024a70 "C"
+  rect 34.02 137.52 527.25x22.50 #f3f4f6
+  rect 461.70 140.52 58.02x16.50 #dff2fe
+  rect 461.70 140.52 58.02x0.75 #0069a8
+  rect 461.70 156.27 58.02x0.75 #0069a8
+  rect 461.70 140.52 0.75x16.50 #0069a8
+  rect 518.98 140.52 0.75x16.50 #0069a8
+  text 468.45 152.26 w=44.52 noto sans 400 normal 9.00pt #024a70 "justify-end"
+  rect 519.73 140.52 19.35x16.50 #dff2fe
+  rect 519.73 140.52 19.35x0.75 #0069a8
+  rect 519.73 156.27 19.35x0.75 #0069a8
+  rect 519.73 140.52 0.75x16.50 #0069a8
+  rect 538.33 140.52 0.75x16.50 #0069a8
+  text 526.48 152.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
+  rect 539.08 140.52 19.19x16.50 #dff2fe
+  rect 539.08 140.52 19.19x0.75 #0069a8
+  rect 539.08 156.27 19.19x0.75 #0069a8
+  rect 539.08 140.52 0.75x16.50 #0069a8
+  rect 557.51 140.52 0.75x16.50 #0069a8
+  text 545.83 152.26 w=5.69 noto sans 400 normal 9.00pt #024a70 "C"
+  rect 34.02 164.52 527.25x22.50 #f3f4f6
+  rect 37.02 167.52 78.50x16.50 #dff2fe
+  rect 37.02 167.52 78.50x0.75 #0069a8
+  rect 37.02 183.27 78.50x0.75 #0069a8
+  rect 37.02 167.52 0.75x16.50 #0069a8
+  rect 114.76 167.52 0.75x16.50 #0069a8
+  text 43.77 179.26 w=65.00 noto sans 400 normal 9.00pt #024a70 "justify-between"
+  rect 317.62 167.52 19.35x16.50 #dff2fe
+  rect 317.62 167.52 19.35x0.75 #0069a8
+  rect 317.62 183.27 19.35x0.75 #0069a8
+  rect 317.62 167.52 0.75x16.50 #0069a8
+  rect 336.22 167.52 0.75x16.50 #0069a8
+  text 324.37 179.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
+  rect 539.08 167.52 19.19x16.50 #dff2fe
+  rect 539.08 167.52 19.19x0.75 #0069a8
+  rect 539.08 183.27 19.19x0.75 #0069a8
+  rect 539.08 167.52 0.75x16.50 #0069a8
+  rect 557.51 167.52 0.75x16.50 #0069a8
+  text 545.83 179.26 w=5.69 noto sans 400 normal 9.00pt #024a70 "C"
+  rect 34.02 191.52 527.25x22.50 #f3f4f6
+  rect 105.38 194.52 72.54x16.50 #dff2fe
+  rect 105.38 194.52 72.54x0.75 #0069a8
+  rect 105.38 210.27 72.54x0.75 #0069a8
+  rect 105.38 194.52 0.75x16.50 #0069a8
+  rect 177.17 194.52 0.75x16.50 #0069a8
+  text 112.13 206.26 w=59.04 noto sans 400 normal 9.00pt #024a70 "justify-around"
+  rect 314.64 194.52 19.35x16.50 #dff2fe
+  rect 314.64 194.52 19.35x0.75 #0069a8
+  rect 314.64 210.27 19.35x0.75 #0069a8
+  rect 314.64 194.52 0.75x16.50 #0069a8
+  rect 333.24 194.52 0.75x16.50 #0069a8
+  text 321.39 206.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
+  rect 470.71 194.52 19.19x16.50 #dff2fe
+  rect 470.71 194.52 19.19x0.75 #0069a8
+  rect 470.71 210.27 19.19x0.75 #0069a8
+  rect 470.71 194.52 0.75x16.50 #0069a8
+  rect 489.15 194.52 0.75x16.50 #0069a8
+  text 477.46 206.26 w=5.69 noto sans 400 normal 9.00pt #024a70 "C"
+  rect 34.02 218.52 527.25x22.50 #f3f4f6
+  rect 140.48 221.52 68.87x16.50 #dff2fe
+  rect 140.48 221.52 68.87x0.75 #0069a8
+  rect 140.48 237.27 68.87x0.75 #0069a8
+  rect 140.48 221.52 0.75x16.50 #0069a8
+  rect 208.59 221.52 0.75x16.50 #0069a8
+  text 147.23 233.26 w=55.37 noto sans 400 normal 9.00pt #024a70 "justify-evenly"
+  rect 312.80 221.52 19.35x16.50 #dff2fe
+  rect 312.80 221.52 19.35x0.75 #0069a8
+  rect 312.80 237.27 19.35x0.75 #0069a8
+  rect 312.80 221.52 0.75x16.50 #0069a8
+  rect 331.40 221.52 0.75x16.50 #0069a8
+  text 319.55 233.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
+  rect 435.62 221.52 19.19x16.50 #dff2fe
+  rect 435.62 221.52 19.19x0.75 #0069a8
+  rect 435.62 237.27 19.19x0.75 #0069a8
+  rect 435.62 221.52 0.75x16.50 #0069a8
+  rect 454.05 221.52 0.75x16.50 #0069a8
+  text 442.37 233.26 w=5.69 noto sans 400 normal 9.00pt #024a70 "C"
+  text 34.02 259.51 w=60.59 noto sans 700 normal 9.00pt #6a7282 "ALIGN ITEMS"
+  rect 34.02 266.52 127.31x51.02 #fffbeb
+  rect 37.02 269.52 51.85x24.00 #ffba00
+  text 40.02 285.01 w=45.85 noto sans 400 normal 9.00pt #101828 "items-start"
+  rect 91.86 269.52 11.85x12.00 #e17100
+  text 94.86 279.01 w=5.85 noto sans 400 normal 9.00pt #ffffff "B"
+  rect 167.33 266.52 127.31x51.02 #fffbeb
+  rect 170.33 280.03 59.27x24.00 #ffba00
+  text 173.33 295.52 w=53.27 noto sans 400 normal 9.00pt #101828 "items-center"
+  rect 232.60 286.03 11.85x12.00 #e17100
+  text 235.60 295.52 w=5.85 noto sans 400 normal 9.00pt #ffffff "B"
+  rect 300.64 266.52 127.31x51.02 #fffbeb
+  rect 303.64 290.54 48.44x24.00 #ffba00
+  text 306.64 306.03 w=42.44 noto sans 400 normal 9.00pt #101828 "items-end"
+  rect 355.08 302.54 11.85x12.00 #e17100
+  text 358.08 312.03 w=5.85 noto sans 400 normal 9.00pt #ffffff "B"
+  rect 433.95 266.52 127.31x51.02 #fffbeb
+  rect 436.95 269.52 61.58x45.02 #ffba00
+  text 439.95 285.01 w=55.58 noto sans 400 normal 9.00pt #101828 "items-stretch"
+  rect 501.53 269.52 11.85x45.02 #e17100
+  text 504.53 279.01 w=5.85 noto sans 400 normal 9.00pt #ffffff "B"
+  text 34.02 336.03 w=154.05 noto sans 700 normal 9.00pt #6a7282 "WRAP, GROW, SHRINK AND BASIS"
+  rect 34.02 343.04 527.25x0.75 #99a1af
+  rect 34.02 385.79 527.25x0.75 #99a1af
+  rect 34.02 343.04 0.75x43.50 #99a1af
+  rect 560.51 343.04 0.75x43.50 #99a1af
+  rect 37.77 346.79 68.03x16.50 #dff2fe
+  rect 37.77 346.79 68.03x0.75 #0069a8
+  rect 37.77 362.54 68.03x0.75 #0069a8
+  rect 37.77 346.79 0.75x16.50 #0069a8
+  rect 105.05 346.79 0.75x16.50 #0069a8
+  text 44.52 358.53 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 1"
+  rect 108.80 346.79 68.03x16.50 #dff2fe
+  rect 108.80 346.79 68.03x0.75 #0069a8
+  rect 108.80 362.54 68.03x0.75 #0069a8
+  rect 108.80 346.79 0.75x16.50 #0069a8
+  rect 176.08 346.79 0.75x16.50 #0069a8
+  text 115.55 358.53 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 2"
+  rect 179.83 346.79 68.03x16.50 #dff2fe
+  rect 179.83 346.79 68.03x0.75 #0069a8
+  rect 179.83 362.54 68.03x0.75 #0069a8
+  rect 179.83 346.79 0.75x16.50 #0069a8
+  rect 247.11 346.79 0.75x16.50 #0069a8
+  text 186.58 358.53 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 3"
+  rect 250.86 346.79 68.03x16.50 #dff2fe
+  rect 250.86 346.79 68.03x0.75 #0069a8
+  rect 250.86 362.54 68.03x0.75 #0069a8
+  rect 250.86 346.79 0.75x16.50 #0069a8
+  rect 318.14 346.79 0.75x16.50 #0069a8
+  text 257.61 358.53 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 4"
+  rect 321.89 346.79 68.03x16.50 #dff2fe
+  rect 321.89 346.79 68.03x0.75 #0069a8
+  rect 321.89 362.54 68.03x0.75 #0069a8
+  rect 321.89 346.79 0.75x16.50 #0069a8
+  rect 389.17 346.79 0.75x16.50 #0069a8
+  text 328.64 358.53 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 5"
+  rect 392.92 346.79 68.03x16.50 #dff2fe
+  rect 392.92 346.79 68.03x0.75 #0069a8
+  rect 392.92 362.54 68.03x0.75 #0069a8
+  rect 392.92 346.79 0.75x16.50 #0069a8
+  rect 460.20 346.79 0.75x16.50 #0069a8
+  text 399.67 358.53 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 6"
+  rect 463.95 346.79 68.03x16.50 #dff2fe
+  rect 463.95 346.79 68.03x0.75 #0069a8
+  rect 463.95 362.54 68.03x0.75 #0069a8
+  rect 463.95 346.79 0.75x16.50 #0069a8
+  rect 531.24 346.79 0.75x16.50 #0069a8
+  text 470.70 358.53 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 7"
+  rect 37.77 366.29 68.03x16.50 #dff2fe
+  rect 37.77 366.29 68.03x0.75 #0069a8
+  rect 37.77 382.04 68.03x0.75 #0069a8
+  rect 37.77 366.29 0.75x16.50 #0069a8
+  rect 105.05 366.29 0.75x16.50 #0069a8
+  text 44.52 378.03 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 8"
+  rect 108.80 366.29 68.03x16.50 #dff2fe
+  rect 108.80 366.29 68.03x0.75 #0069a8
+  rect 108.80 382.04 68.03x0.75 #0069a8
+  rect 108.80 366.29 0.75x16.50 #0069a8
+  rect 176.08 366.29 0.75x16.50 #0069a8
+  text 115.55 378.03 w=27.28 noto sans 400 normal 9.00pt #024a70 "Item 9"
+  rect 179.83 366.29 68.03x16.50 #dff2fe
+  rect 179.83 366.29 68.03x0.75 #0069a8
+  rect 179.83 382.04 68.03x0.75 #0069a8
+  rect 179.83 366.29 0.75x16.50 #0069a8
+  rect 247.11 366.29 0.75x16.50 #0069a8
+  text 186.58 378.03 w=32.43 noto sans 400 normal 9.00pt #024a70 "Item 10"
+  rect 250.86 366.29 68.03x16.50 #dff2fe
+  rect 250.86 366.29 68.03x0.75 #0069a8
+  rect 250.86 382.04 68.03x0.75 #0069a8
+  rect 250.86 366.29 0.75x16.50 #0069a8
+  rect 318.14 366.29 0.75x16.50 #0069a8
+  text 257.61 378.03 w=32.43 noto sans 400 normal 9.00pt #024a70 "Item 11"
+  rect 321.89 366.29 68.03x16.50 #dff2fe
+  rect 321.89 366.29 68.03x0.75 #0069a8
+  rect 321.89 382.04 68.03x0.75 #0069a8
+  rect 321.89 366.29 0.75x16.50 #0069a8
+  rect 389.17 366.29 0.75x16.50 #0069a8
+  text 328.64 378.03 w=32.43 noto sans 400 normal 9.00pt #024a70 "Item 12"
+  rect 392.92 366.29 68.03x16.50 #dff2fe
+  rect 392.92 366.29 68.03x0.75 #0069a8
+  rect 392.92 382.04 68.03x0.75 #0069a8
+  rect 392.92 366.29 0.75x16.50 #0069a8
+  rect 460.20 366.29 0.75x16.50 #0069a8
+  text 399.67 378.03 w=32.43 noto sans 400 normal 9.00pt #024a70 "Item 13"
+  rect 463.95 366.29 68.03x16.50 #dff2fe
+  rect 463.95 366.29 68.03x0.75 #0069a8
+  rect 463.95 382.04 68.03x0.75 #0069a8
+  rect 463.95 366.29 0.75x16.50 #0069a8
+  rect 531.24 366.29 0.75x16.50 #0069a8
+  text 470.70 378.03 w=32.43 noto sans 400 normal 9.00pt #024a70 "Item 14"
+  rect 34.02 391.04 260.46x30.00 #a4f4cf
+  text 37.02 403.53 w=21.41 noto sans 400 normal 9.00pt #101828 "grow"
+  rect 297.48 391.04 175.75x30.00 #00d492
+  text 300.48 403.53 w=38.07 noto sans 400 normal 9.00pt #101828 "basis-1/3"
+  rect 476.22 391.04 85.04x30.00 #009966
+  text 479.22 403.53 w=43.02 noto sans 400 normal 9.00pt #ffffff "w-[30mm]"
+  text 479.22 415.53 w=34.33 noto sans 400 normal 9.00pt #ffffff "shrink-0"
+  rect 34.02 425.54 527.25x45.00 #f3f4f6
+  rect 167.33 428.54 260.62x18.00 #ddd6ff
+  text 240.16 441.03 w=114.97 noto sans 400 normal 9.00pt #101828 "w-1/2 in a centered column"
+  rect 240.71 449.54 113.86x18.00 #a684ff
+  text 246.71 462.03 w=101.86 noto sans 400 normal 9.00pt #ffffff "mx-auto max-w-[60mm]"
+  text 34.02 489.03 w=116.85 noto sans 700 normal 9.00pt #6a7282 "GRID TRACKS AND SPANS"
+  rect 34.02 496.04 349.50x24.00 #ffe4e6
+  text 40.02 511.53 w=43.49 noto sans 400 normal 9.00pt #101828 "col-span-2"
+  rect 389.51 496.04 171.75x54.00 #ffa1ad
+  text 395.51 511.53 w=47.28 noto sans 400 normal 9.00pt #101828 "row-span-2"
+  rect 34.02 526.04 171.75x24.00 #ffccd3
+  text 40.02 541.53 w=14.04 noto sans 400 normal 9.00pt #101828 "cell"
+  rect 211.77 526.04 171.75x24.00 #ffccd3
+  text 217.77 541.53 w=14.04 noto sans 400 normal 9.00pt #101828 "cell"
+  rect 34.02 554.54 527.25x0.75 #d1d5dc
+  rect 34.02 600.29 527.25x0.75 #d1d5dc
+  text 34.02 567.78 w=27.85 noto sans 700 normal 9.00pt #101828 "30mm"
+  text 128.06 567.78 w=12.65 noto sans 700 normal 9.00pt #101828 "1fr"
+  text 530.77 567.78 w=20.77 noto sans 700 normal 9.00pt #101828 "auto"
+  text 34.02 582.78 w=45.49 noto sans 400 normal 9.00pt #101828 "Fixed track"
+  text 128.06 582.78 w=380.93 noto sans 400 normal 9.00pt #101828 "A fractional track takes the remaining width and wraps longer text onto further lines when"
+  text 128.06 594.78 w=34.27 noto sans 400 normal 9.00pt #101828 "needed."
+  text 530.77 582.78 w=30.49 noto sans 400 normal 9.00pt #101828 "12,00 €"
+  text 34.02 619.53 w=157.81 noto sans 700 normal 9.00pt #6a7282 "BORDERS, PADDING AND OPACITY"
+  rect 34.02 626.54 54.89x3.00 #155dfc
+  rect 34.02 657.56 54.89x3.00 #155dfc
+  rect 34.02 626.54 3.00x34.02 #155dfc
+  rect 85.91 626.54 3.00x34.02 #155dfc
+  text 43.02 645.03 w=36.89 noto sans 400 normal 9.00pt #101828 "border-4"
+  rect 97.91 626.54 63.32x3.00 #fb2c36
+  rect 97.91 626.54 1.50x34.02 #101828
+  text 105.41 645.03 w=49.82 noto sans 400 normal 9.00pt #101828 "mixed sides"
+  rect 170.23 626.54 76.45x34.02 #155dfc/50%
+  text 176.23 642.03 w=64.45 noto sans 400 normal 9.00pt #101828 "bg-blue-600/50"
+  rect 255.68 626.54 62.49x34.02 #101828
+  text 267.68 645.03 w=38.49 noto sans 400 normal 9.00pt #ffffff "px-4 py-3"
+  rect 527.25 626.54 34.02x34.02 #7ccf00

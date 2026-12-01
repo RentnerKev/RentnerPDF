@@ -1,0 +1,307 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Typography",
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "p-[15mm] text-sm text-gray-900",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Typografie",
+                    "className": "text-3xl leading-tight font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Schriftgrade, Schnitte, Farben und Absatzformate aus className und style.",
+                    "className": "mt-1 text-gray-600"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Schriftgrade",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "text-xs: Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+                            "className": "text-xs"
+                        },
+                        {
+                            "t": "text",
+                            "text": "text-sm: Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+                            "className": "text-sm"
+                        },
+                        {
+                            "t": "text",
+                            "text": "text-base: Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+                            "className": "text-base"
+                        },
+                        {
+                            "t": "text",
+                            "text": "text-lg: Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+                            "className": "text-lg"
+                        },
+                        {
+                            "t": "text",
+                            "text": "text-xl: Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+                            "className": "text-xl"
+                        },
+                        {
+                            "t": "text",
+                            "text": "text-2xl: Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+                            "className": "text-2xl"
+                        },
+                        {
+                            "t": "text",
+                            "text": "text-3xl: Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+                            "className": "text-3xl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Schnitte",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row flex-wrap gap-x-6 gap-y-1 text-base",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Regular 400",
+                                    "className": "font-normal"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Bold 700",
+                                    "className": "font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Italic 400",
+                                    "className": "italic"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Bold Italic 700",
+                                    "className": "font-bold italic"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "style-Objekt",
+                                    "style": {
+                                        "fontWeight": 700,
+                                        "fontStyle": "italic"
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Farben",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row flex-wrap gap-x-4 font-bold",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "red-600",
+                                    "className": "text-red-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "orange-600",
+                                    "className": "text-orange-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "amber-600",
+                                    "className": "text-amber-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "green-700",
+                                    "className": "text-green-700"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "sky-600",
+                                    "className": "text-sky-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "indigo-600",
+                                    "className": "text-indigo-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "fuchsia-600",
+                                    "className": "text-fuchsia-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "gray-500",
+                                    "className": "text-gray-500"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "oklch()",
+                                    "style": {
+                                        "color": "oklch(45% 0.2 300)"
+                                    }
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "#0f766e",
+                                    "className": "text-[#0f766e]"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Laufweite und Großschreibung",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "tracking-tighter: Laufweite verringert",
+                            "className": "tracking-tighter"
+                        },
+                        {
+                            "t": "text",
+                            "text": "tracking-normal: Laufweite normal",
+                            "className": "tracking-normal"
+                        },
+                        {
+                            "t": "text",
+                            "text": "tracking-widest: Laufweite erhöht",
+                            "className": "tracking-widest"
+                        },
+                        {
+                            "t": "text",
+                            "text": "letterSpacing 0.2em",
+                            "style": {
+                                "letterSpacing": "0.2em"
+                            }
+                        },
+                        {
+                            "t": "text",
+                            "text": "uppercase: straße und maß",
+                            "className": "uppercase"
+                        },
+                        {
+                            "t": "text",
+                            "text": "LOWERCASE: GROSSE BUCHSTABEN",
+                            "className": "lowercase"
+                        },
+                        {
+                            "t": "text",
+                            "text": "capitalize: jedes wort beginnt groß",
+                            "className": "capitalize"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Ausrichtung und Zeilenhöhe",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-3 gap-4 text-xs",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "text-left leading-tight: Ein Absatz mit mehreren Zeilen, damit die Zeilenhöhe sichtbar wird.",
+                                    "className": "text-left leading-tight"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "text-center leading-normal: Ein Absatz mit mehreren Zeilen, damit die Zeilenhöhe sichtbar wird.",
+                                    "className": "text-center leading-normal"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "text-right leading-loose: Ein Absatz mit mehreren Zeilen, damit die Zeilenhöhe sichtbar wird.",
+                                    "className": "text-right leading-loose"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": "Erzwungene Zeilenumbrüche:\nzweite Zeile\n  dritte Zeile mit führenden Leerzeichen",
+                            "className": "mt-1 text-xs leading-[14pt]"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Fließtext",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Die Schifffahrtsgesellschaft prüft die Auflagen für Ladeflächen und Kühlräume. Ligaturen wie fi, fl und ff sowie Unterschneidungen wie AV, Te und Yo werden von der Formung übernommen; Umlaute (ä, ö, ü, Ä, Ö, Ü) und das ß bleiben als Text kopierbar. Ziffern: 0123456789, Preise: 1.234,56 €, Datum: 01.12.2026.",
+                            "className": "text-justify",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "An English paragraph tagged with its own language: the quick brown fox jumps over the lazy dog, then files a flawless office report.",
+                            "className": "text-gray-700 italic",
+                            "role": "p",
+                            "lang": "en-GB"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
