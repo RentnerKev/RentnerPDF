@@ -8,6 +8,8 @@ A DIN 5008 invoice as React components next to the app's own components, with th
 bun add @rentnerkev/pdf clsx tailwind-merge
 ```
 
+Before the first npm release, add the packed tarballs instead of `@rentnerkev/pdf` ([install from source](../usage.md#install)).
+
 ## Configuration
 
 Add the plugin to `vite.config.ts`, before the framework plugins:
@@ -65,7 +67,7 @@ export const cn = (...inputs: ClassValue[]): string => twMerge(clsx(inputs))
 }
 ```
 
-For completions in `cn()` and the table props, add to `.vscode/settings.json`: `"tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"]` and `"tailwindCSS.classAttributes": ["class", "className", "rowClassName", "headerClassName", "cellClassName"]`.
+For completions in `cn()` and the table props, add to `.vscode/settings.json`: `"tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"]` and `"tailwindCSS.classAttributes": ["class", "className", "rowClassName", "headerClassName", "cellClassName"]`. The `className` keys inside objects (data-table `columns`, `footer`, `runningTotals`) need `"tailwindCSS.experimental.classRegex": ["[cC]lassName:\\s*['\"]([^'\"]*)"]` as well.
 
 ## The engine
 
@@ -182,32 +184,38 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
 
 ## Server route
 
+`src/server/invoice-pdf.ts` renders the document into a response:
+
+```ts
+import { renderToPdf } from '@rentnerkev/pdf/react'
+import { createElement } from 'react'
+import { InvoiceDocument } from '../pdf/invoice.tsx'
+import { pdfEngine } from './pdf-engine.ts'
+
+export async function invoicePdfResponse(number: string): Promise<Response> {
+    const pdf = await renderToPdf(
+        createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
+        { engine: await pdfEngine(), timeoutMs: 10_000 },
+    )
+    return new Response(pdf, {
+        headers: {
+            'content-type': 'application/pdf',
+            'content-disposition': `inline; filename="${number}.pdf"`,
+        },
+    })
+}
+```
+
 `src/routes/api/invoices/$number.ts` answers `GET /api/invoices/RE-2026-0042`:
 
 ```ts
 import { createFileRoute } from '@tanstack/react-router'
-import { renderToPdf } from '@rentnerkev/pdf/react'
-import { createElement } from 'react'
-import { InvoiceDocument } from '../../../pdf/invoice.tsx'
-import { pdfEngine } from '../../../server/pdf-engine.ts'
+import { invoicePdfResponse } from '../../../server/invoice-pdf.ts'
 
 export const Route = createFileRoute('/api/invoices/$number')({
     server: {
         handlers: {
-            GET: async ({ params }) => {
-                const pdf = await renderToPdf(
-                    createElement(InvoiceDocument, {
-                        invoice: loadInvoice(params.number),
-                    }),
-                    { engine: await pdfEngine(), timeoutMs: 10_000 },
-                )
-                return new Response(pdf, {
-                    headers: {
-                        'content-type': 'application/pdf',
-                        'content-disposition': `inline; filename="${params.number}.pdf"`,
-                    },
-                })
-            },
+            GET: ({ params }) => invoicePdfResponse(params.number),
         },
     },
 })
@@ -219,6 +227,7 @@ The same response from a server function the page calls (`createServerFn` handle
 
 ```ts
 import { createServerFn } from '@tanstack/react-start'
+import { invoicePdfResponse } from '../server/invoice-pdf.ts'
 
 export const getInvoicePdf = createServerFn({ method: 'GET' })
     .validator((number: string) => number)
@@ -227,6 +236,7 @@ export const getInvoicePdf = createServerFn({ method: 'GET' })
 
 ## Deployment
 
-- `vite build` with the preset you deploy (`node-server`, `bun`, or `NITRO_PRESET=…`) on the platform you run on: Nitro copies the platform binary installed in the build environment.
+- `vite build` with the preset you deploy (`node-server`, `bun`, or `NITRO_PRESET=…`) on the platform you run on: Nitro copies the platform binary installed in the build environment. `NITRO_PRESET` applies only when the config sets no `preset`.
+- Run each output with its own runtime: `node-server` with Node.js, `bun` with Bun. The plugin keeps `react-dom` external, and Bun resolves `react-dom/server` to `server.bun.js`, which the `node-server` output does not contain (`Cannot find package 'react-dom'`).
 - Cloudflare and other edge presets are not supported yet (see [Cloudflare Workers](cloudflare-workers.md)).
 - Run the server with `NODE_ENV=production`: React's development build renders several times slower.

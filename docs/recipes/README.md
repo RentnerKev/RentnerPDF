@@ -3,7 +3,7 @@
 Short, runnable setups for the common server stacks (decision D-23 in [05 – API](../planning/05-api.md#d-23--integration-into-existing-projects)). Each recipe lists the install, the configuration and the one pitfall that matters there.
 
 > [!NOTE]
-> RentnerPDF is pre-release and not on npm yet. The commands show the published setup; until then, build the packages from source (see the [README](../../README.md#development)).
+> RentnerPDF is pre-release and not on npm yet. The commands show the published setup; until then, build the packages from source and install the packed tarballs in place of `@rentnerkev/pdf` (see [Install](../usage.md#install) in the usage guide).
 
 | Stack                                        | Recipe                                      | Configuration                                 | Verified                                     |
 | -------------------------------------------- | ------------------------------------------- | --------------------------------------------- | -------------------------------------------- |

@@ -638,4 +638,4 @@ What changed:
 - The footer is `Page footer` with `PageNumber`/`TotalPages` instead of an absolutely positioned `fixed` view with a `render` function.
 - Fonts and the logo are bytes, read once; the engine is created once and reused.
 
-S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths; S1–S5 compare RentnerPDF with React-PDF and pdfmake.
+S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths (React adds about 0.4 ms, about 12 %, to a 3.2 ms render; [indicative numbers](planning/10-roadmap.md#phase-3--030-react-and-tailwind-developer-experience)); S1–S5 compare RentnerPDF with React-PDF and pdfmake.
