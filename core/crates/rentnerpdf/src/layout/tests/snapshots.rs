@@ -38,20 +38,19 @@ static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
         .expect("thread pool")
 });
 
-/// The four bundled Noto Sans faces, in the npm package's order.
+/// The corpus fonts (`fixtures/fonts/corpus.json`) as user fonts: the four
+/// bundled Noto Sans faces, then the fonts of the S6 typography documents.
 static FAMILY: LazyLock<FontRegistry> = LazyLock::new(|| {
-    let directory = manifest().join("../../../web/src/fonts");
+    let root = manifest().join("../../..");
+    let file: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root.join("fixtures/fonts/corpus.json")).expect("corpus fonts"),
+    )
+    .expect("corpus fonts JSON");
     let mut fonts = FontRegistry::default();
-    for file in [
-        "NotoSans-Regular.ttf",
-        "NotoSans-Bold.ttf",
-        "NotoSans-Italic.ttf",
-        "NotoSans-BoldItalic.ttf",
-    ] {
-        let data = std::fs::read(directory.join(file)).expect("bundled font");
-        fonts
-            .register(data, FontOrigin::Default)
-            .expect("valid font");
+    for path in file["fonts"].as_array().into_iter().flatten() {
+        let path = path.as_str().expect("font path");
+        let data = std::fs::read(root.join(path)).expect("corpus font");
+        fonts.register(data, FontOrigin::User).expect("valid font");
     }
     fonts
 });

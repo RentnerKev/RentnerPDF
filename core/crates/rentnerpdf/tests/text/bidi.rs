@@ -131,3 +131,72 @@ fn arabic_is_shaped_right_to_left_with_joining_forms() {
         .collect();
     assert!(!alone.is_empty(), "isolated forms differ from joined forms");
 }
+
+/// Glyph ids of the cluster starting at byte `offset`.
+fn glyphs_at(paragraph: &Paragraph, offset: usize) -> Vec<u32> {
+    let cluster = paragraph
+        .clusters()
+        .iter()
+        .find(|cluster| cluster.text().start == offset)
+        .expect("cluster");
+    paragraph
+        .cluster_glyphs(cluster)
+        .iter()
+        .map(|glyph| glyph.id())
+        .collect()
+}
+
+#[test]
+fn brackets_mirror_in_right_to_left_runs() {
+    let rtl = ParagraphStyle {
+        direction: TextDirection::Rtl,
+        ..width(300.0)
+    };
+    let text = "(שלום)";
+    let paragraph = layout(text, &rtl);
+    let latin = layout("(a)", &width(300.0));
+    // The opening parenthesis of a right-to-left run draws the closing glyph.
+    assert_eq!(glyphs_at(&paragraph, 0), glyphs_at(&latin, 2));
+    assert_eq!(glyphs_at(&paragraph, text.len() - 1), glyphs_at(&latin, 0));
+    // Painted from the right: the opening one is the rightmost cluster.
+    assert!(cluster_x(&paragraph, 0) > cluster_x(&paragraph, text.len() - 1));
+}
+
+#[test]
+fn closing_punctuation_ends_up_left_in_right_to_left_lines() {
+    let rtl = ParagraphStyle {
+        direction: TextDirection::Rtl,
+        ..width(300.0)
+    };
+    let text = "כמו 1,234 [בסוגריים].";
+    let paragraph = layout(text, &rtl);
+    let period = text.len() - 1;
+    let bracket = text.find('[').expect("bracket");
+    let word = text.find("כמו").expect("word");
+    assert!(cluster_x(&paragraph, period) < cluster_x(&paragraph, bracket));
+    assert!(cluster_x(&paragraph, bracket) < cluster_x(&paragraph, word));
+    // The number keeps its left-to-right order.
+    let number = text.find("1,234").expect("number");
+    assert!(cluster_x(&paragraph, number) < cluster_x(&paragraph, number + 2));
+}
+
+#[test]
+fn lines_break_in_logical_order_and_reorder_per_line() {
+    let rtl = ParagraphStyle {
+        direction: TextDirection::Rtl,
+        ..width(70.0)
+    };
+    let text = "אחת שתיים שלוש ארבע חמש";
+    let paragraph = layout(text, &rtl);
+    assert!(paragraph.lines().len() > 1);
+    // The first line holds the first words of the text, read from the right.
+    let first = &paragraph.lines()[0];
+    assert_eq!(first.text().start, 0);
+    let second_word = text.find("שתיים").expect("second word");
+    assert!(first.text().contains(&second_word));
+    assert!(cluster_x(&paragraph, 0) > cluster_x(&paragraph, second_word));
+    for line in paragraph.lines() {
+        assert!(line.is_rtl());
+        assert!((line.x() + line.width() - 70.0).abs() < 1e-3);
+    }
+}

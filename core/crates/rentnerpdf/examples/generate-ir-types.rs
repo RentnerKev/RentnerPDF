@@ -7,13 +7,13 @@ use std::path::Path;
 
 use rentnerpdf::ir::{
     AlignItems, AlignSelf, Bookmark, BorderStyle, BreakBetween, BreakInside, CellNode,
-    ChannelRange, CustomPageSize, DataChannel, Display, Document, FlexDirection, FlexWrap,
-    FontStyle, ImageNode, JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect,
-    MarkerSet, Meta, NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation,
-    Page, PageNumberField, PageNumberStyle, PageNumbering, PageScope, PageSize, PageVariant,
-    Placeholder, RowChild, RowNode, RunningTotals, Style, StyleLength, SvgNode, TableChild,
-    TableColumn, TableFooter, TableNode, TextAlign, TextContent, TextDecoration, TextNode,
-    TextPart, TextTransform, TotalPagesField, VerticalAlign, ViewNode,
+    ChannelRange, CustomPageSize, DataChannel, Dir, Display, Document, FlexDirection, FlexWrap,
+    FontStretch, FontStyle, ImageNode, JustifyContent, Letterhead, LineHeight, MarkerField,
+    MarkerSelect, MarkerSet, Meta, NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition,
+    Orientation, Page, PageNumberField, PageNumberStyle, PageNumbering, PageScope, PageSize,
+    PageVariant, Placeholder, RowChild, RowNode, RunningTotals, Style, StyleLength, SvgNode,
+    TableChild, TableColumn, TableFooter, TableNode, TextAlign, TextContent, TextDecoration,
+    TextNode, TextPart, TextTransform, TotalPagesField, VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -31,6 +31,7 @@ fn main() -> std::io::Result<()> {
         NamedPageSize::decl(&config),
         CustomPageSize::decl(&config),
         Orientation::decl(&config),
+        Dir::decl(&config),
         Node::decl(&config),
         ViewNode::decl(&config),
         TextNode::decl(&config),
@@ -60,6 +61,7 @@ fn main() -> std::io::Result<()> {
         Style::decl(&config),
         StyleLength::decl(&config),
         LineHeight::decl(&config),
+        FontStretch::decl(&config),
         Display::decl(&config),
         FlexDirection::decl(&config),
         FlexWrap::decl(&config),

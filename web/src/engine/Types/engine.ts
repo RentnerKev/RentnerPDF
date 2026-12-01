@@ -35,8 +35,9 @@ export interface EngineOptions {
     defaultFont?: boolean
     /**
      * Turns the warnings `UNKNOWN_CLASS`, `INVALID_VALUE` and
-     * `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `IGNORED_VARIANT`
-     * and `NO_EFFECT` stay warnings, so components shared with a web UI also
+     * `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors and
+     * `MISSING_GLYPH` into a `FONT_NOT_FOUND` error. `IGNORED_VARIANT` and
+     * `NO_EFFECT` stay warnings, so components shared with a web UI also
      * render in strict mode.
      */
     strict?: boolean

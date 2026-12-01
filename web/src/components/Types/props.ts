@@ -4,6 +4,7 @@
 // between the paths is an import change. The `…Attributes` types are the
 // props without children; the factories take them.
 import type {
+    Dir,
     TableColumn as IrTableColumn,
     MarkerSelect,
     NumberFormat,
@@ -66,6 +67,12 @@ export interface DocumentAttributes {
     readonly keywords?: readonly string[]
     /** Natural language of the document as a BCP 47 tag, for example `de-DE`. */
     readonly lang?: string
+    /**
+     * Base direction of every page, like `dir` on HTML's root element:
+     * `'rtl'` for Arabic or Hebrew documents. Nodes inherit it unless they
+     * set their own `dir`.
+     */
+    readonly dir?: Dir
     /** The application that created the content, for example `Billing 4.2`. */
     readonly creator?: string
     /**
@@ -145,6 +152,13 @@ export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
     /** Language of this subtree as a BCP 47 tag. */
     readonly lang?: string
     /**
+     * Base direction of this subtree, as HTML's `dir`: text direction and
+     * `text-start`/`text-end`, flex rows, grid and table columns, logical
+     * sides (`ps-*`, `ms-*`) and the `rtl:`/`ltr:` variants. `'auto'` takes
+     * the direction of the first strong character of the text inside.
+     */
+    readonly dir?: Dir
+    /**
      * Sets running markers where the box starts, like CSS `string-set`:
      * `<Marker name="customer" />` in a header or footer shows the value
      * on every page.
@@ -172,6 +186,11 @@ export interface TextAttributes extends BoxAttributes, NavigationAttributes {
     readonly role?: string
     /** Language of this text as a BCP 47 tag. */
     readonly lang?: string
+    /**
+     * Base direction of this text; `'auto'` detects it for every line of
+     * input (as without any `dir`).
+     */
+    readonly dir?: Dir
     /** Replacement text for assistive technology. */
     readonly alt?: string
     /**
@@ -392,6 +411,8 @@ export interface CellAttributes extends BoxAttributes {
     readonly role?: string
     /** Language of this cell as a BCP 47 tag. */
     readonly lang?: string
+    /** Base direction of this cell's content. */
+    readonly dir?: Dir
 }
 
 export interface KeepAttributes extends ViewAttributes {

@@ -1,7 +1,8 @@
 //! Visual regression (D-15): every corpus document in `fixtures/documents` is
-//! rendered with the bundled Noto Sans family (like `createEngine()`),
-//! rasterized with the pure-Rust renderer hayro and compared with the approved
-//! baselines in `tests/visual/<document>/page-<n>.png`.
+//! rendered with the corpus fonts (`fixtures/fonts/corpus.json`: Noto Sans,
+//! then the S6 script, emoji and variable fonts), rasterized with the
+//! pure-Rust renderer hayro and compared with the approved baselines in
+//! `tests/visual/<document>/page-<n>.png`.
 //!
 //! - Pages are rasterized at 1 px per point (72 dpi) on white and compared as
 //!   RGB. hayro runs on the scalar SIMD level, so a PDF rasterizes to the same

@@ -1,0 +1,78 @@
+s6-fonts: 1 page
+
+page 1: 595.28 x 841.89
+  text 42.52 65.31 w=62.10 noto sans 700 normal 22.50pt #101828 "Fonts"
+  rect 42.52 96.14 510.24x0.75 #d1d5dc
+  text 42.52 92.14 w=99.83 noto sans 700 normal 9.00pt #6a7282 "Fallback per character"
+  text 42.52 114.13 w=34.20 noto sans 400 normal 12.00pt #101828 "Latin, "
+  text 76.72 114.13 w=56.52 noto sans 400 normal 12.00pt #101828 "Ελληνικά, "
+  text 133.24 114.13 w=71.59 noto sans 400 normal 12.00pt #101828 "Кириллица, "
+  text 255.69 114.13 w=15.22 noto naskh arabic 400 normal 12.00pt #101828 "العر"
+  text 252.39 114.13 w=3.30 noto naskh arabic 400 normal 12.00pt #101828 "ب"
+  text 248.07 114.13 w=4.32 noto naskh arabic 400 normal 12.00pt #101828 "ي"
+  text 242.64 114.13 w=5.42 noto naskh arabic 400 normal 12.00pt #101828 "ة"
+  text 239.43 114.13 w=3.22 noto sans 400 normal 12.00pt #101828 ","
+  text 236.31 114.13 w=3.12 noto sans 400 normal 12.00pt #101828 " "
+  text 204.83 114.13 w=31.48 noto sans hebrew 400 normal 12.00pt #101828 "עברית"
+  text 270.90 114.13 w=6.34 noto sans 400 normal 12.00pt #101828 ", "
+  text 277.24 114.13 w=22.67 noto sans devanagari 400 normal 12.00pt #101828 "हिन\u{94d}दी"
+  text 299.91 114.13 w=6.34 noto sans 400 normal 12.00pt #101828 ", "
+  text 306.24 114.13 w=18.08 noto sans thai 400 normal 12.00pt #101828 "ไทย"
+  text 324.33 114.13 w=6.34 noto sans 400 normal 12.00pt #101828 ", "
+  text 330.66 114.13 w=24.00 noto sans sc 400 normal 12.00pt #101828 "中文"
+  text 354.66 114.13 w=3.12 noto sans 400 normal 12.00pt #101828 " "
+  text 357.78 114.13 w=24.65 noto sans 400 normal 12.00pt #101828 "and "
+  text 382.43 114.13 w=14.94 noto color emoji 400 normal 12.00pt #101828 "😀"
+  text 397.37 114.13 w=103.72 noto sans 400 normal 12.00pt #101828 " in one paragraph."
+  rect 42.52 146.02 510.24x0.75 #d1d5dc
+  text 42.52 142.01 w=81.72 noto sans 700 normal 9.00pt #6a7282 "Font family stacks"
+  text 42.52 163.42 w=202.20 open sans 400 normal 12.00pt #101828 "Open Sans Regular 400 – Noto Sans "
+  text 244.72 163.42 w=4.13 noto sans 400 normal 12.00pt #101828 "f"
+  text 248.85 163.42 w=34.58 open sans 400 normal 12.00pt #101828 "ills in: "
+  text 283.43 163.42 w=32.77 noto sans 400 normal 12.00pt #101828 "fjqkyz"
+  text 42.52 184.42 w=283.13 noto sans 400 normal 12.00pt #101828 "An unknown family falls back to the default family."
+  rect 42.52 214.27 510.24x0.75 #d1d5dc
+  text 42.52 210.26 w=51.22 noto sans 700 normal 9.00pt #6a7282 "Color emoji"
+  text 42.52 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "😀"
+  text 61.20 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 65.10 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "👍🏽"
+  text 83.77 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 87.67 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "👩\u{200d}💻"
+  text 106.35 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 110.25 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "👨\u{200d}👩\u{200d}👧\u{200d}👦"
+  text 128.93 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 132.83 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "🇩🇪"
+  text 151.50 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 155.40 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "1\u{fe0f}\u{20e3}"
+  text 174.08 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 177.98 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "❤\u{fe0f}"
+  text 196.66 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 200.56 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "🎉"
+  text 219.23 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 223.13 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "🚀"
+  text 241.81 234.34 w=3.90 noto sans 400 normal 15.00pt #101828 " "
+  text 245.71 234.34 w=18.68 noto color emoji 400 normal 15.00pt #101828 "✅"
+  text 526.04 256.37 w=26.72 noto sans hebrew 400 normal 12.00pt #101828 "שלום"
+  text 522.92 256.37 w=3.12 noto sans 400 normal 12.00pt #101828 " "
+  text 507.97 256.37 w=14.94 noto color emoji 400 normal 12.00pt #101828 "🎉"
+  text 504.85 256.37 w=3.12 noto sans 400 normal 12.00pt #101828 " "
+  text 479.65 256.37 w=25.20 noto sans hebrew 400 normal 12.00pt #101828 "עולם"
+  rect 42.52 286.76 510.24x0.75 #d1d5dc
+  text 42.52 282.76 w=153.40 noto sans 700 normal 9.00pt #6a7282 "One variable font, many instances"
+  text 42.52 306.25 w=56.10 open sans 400 normal wght=300 13.50pt #101828 "Light 300"
+  text 110.62 306.25 w=74.61 open sans 400 normal 13.50pt #101828 "Regular 400"
+  text 197.23 306.25 w=79.67 open sans 400 normal wght=500 13.50pt #101828 "Medium 500"
+  text 288.90 306.25 w=87.82 open sans 400 normal wght=600 13.50pt #101828 "SemiBold 600"
+  text 388.71 306.25 w=56.76 open sans 400 normal wght=700 13.50pt #101828 "Bold 700"
+  text 457.47 306.25 w=94.85 open sans 400 normal wght=800 13.50pt #101828 "ExtraBold 800"
+  text 42.52 330.25 w=52.14 open sans 400 normal wdth=75 13.50pt #101828 "Condensed"
+  text 106.66 330.25 w=95.87 open sans 400 normal wdth=87.5 wght=700 13.50pt #101828 "Bold Condensed"
+  text 214.53 330.25 w=120.48 open sans 400 normal wght=650 13.50pt #101828 "Settings: wght 650"
+  text 347.01 330.25 w=75.14 open sans 400 normal wdth=75 wght=350 13.50pt #101828 "Light Condensed"
+
+outline
+  "Fonts" page 1 42.52 42.52
+    "Fallback per character" page 1 42.52 82.64
+    "Font family stacks" page 1 42.52 132.52
+    "Color emoji" page 1 42.52 200.77
+    "One variable font, many instances" page 1 42.52 273.26

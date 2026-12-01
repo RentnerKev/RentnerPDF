@@ -6,6 +6,8 @@ import type { SourceLocation } from '../../jsx/Types/element.ts'
  * become `UNSUPPORTED_CLASS` errors; `IGNORED_VARIANT` and `NO_EFFECT` stay
  * warnings. `INVALID_THEME` (`Engine.themeWarnings`) marks a part of the app
  * theme the engine could not read; it never becomes an error.
+ * `MISSING_GLYPH` lists characters of a text node no registered font covers
+ * (they draw as empty boxes); `strict` makes it a `FONT_NOT_FOUND` error.
  */
 export type RentnerPdfWarningCode =
     | 'UNKNOWN_CLASS'
@@ -14,6 +16,7 @@ export type RentnerPdfWarningCode =
     | 'IGNORED_VARIANT'
     | 'NO_EFFECT'
     | 'INVALID_THEME'
+    | 'MISSING_GLYPH'
 
 /** A problem the engine worked around, for example an unknown class. */
 export interface RenderWarning {
