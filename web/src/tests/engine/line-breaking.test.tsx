@@ -33,7 +33,7 @@ const same = (a: Uint8Array, b: Uint8Array): boolean =>
 describe('line breaking', () => {
     test('classes and typed style give the same PDF', async () => {
         const engine = await createEngine()
-        for (const [className, style] of [
+        const cases = [
             [
                 'hyphens-auto text-justify text-pretty',
                 {
@@ -44,11 +44,16 @@ describe('line breaking', () => {
             ],
             ['text-balance', { textWrapStyle: 'balance' }],
             ['hyphens-none', { hyphens: 'none' }],
-        ] as const) {
-            const fromClasses = await engine.renderDetailed(
-                paragraph({ className }),
-            )
-            const fromStyle = await engine.render(paragraph({ style }))
+        ] as const
+        const results = await Promise.all(
+            cases.map(async ([className, style]) => ({
+                fromClasses: await engine.renderDetailed(
+                    paragraph({ className }),
+                ),
+                fromStyle: await engine.render(paragraph({ style })),
+            })),
+        )
+        for (const { fromClasses, fromStyle } of results) {
             expect(fromClasses.warnings).toEqual([])
             expect(same(fromClasses.pdf, fromStyle)).toBe(true)
         }
