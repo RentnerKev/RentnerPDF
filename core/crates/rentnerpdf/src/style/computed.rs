@@ -7,8 +7,8 @@ use super::color::Color;
 use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
-    NumericVariant, Overflow, OverflowWrap, Position, Side, Size, TextAlign, TextDecorationLine,
-    TextOverflow, TextTransform, WhiteSpace, WordBreak,
+    NumericVariant, ObjectFit, ObjectPosition, Overflow, OverflowWrap, Position, Side, Size,
+    TextAlign, TextDecorationLine, TextOverflow, TextTransform, WhiteSpace, WordBreak,
 };
 use super::units::Length;
 
@@ -142,6 +142,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) widows: Option<u16>,
     pub(crate) orphans: Option<u16>,
     pub(crate) repeat_header: Option<bool>,
+    pub(crate) object_fit: Option<ObjectFit>,
+    pub(crate) object_position: Option<ObjectPosition>,
 }
 
 impl ComputedStyle {
@@ -209,6 +211,8 @@ impl ComputedStyle {
             Decl::Widows(value) => self.widows = Some(*value),
             Decl::Orphans(value) => self.orphans = Some(*value),
             Decl::RepeatHeader(value) => self.repeat_header = Some(*value),
+            Decl::ObjectFit(value) => self.object_fit = Some(*value),
+            Decl::ObjectPosition(value) => self.object_position = Some(*value),
         }
     }
 }

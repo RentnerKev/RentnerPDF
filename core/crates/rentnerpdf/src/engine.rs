@@ -2,6 +2,7 @@
 
 use crate::decode::decode;
 use crate::error::Error;
+use crate::images;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::pdf::write;
@@ -24,6 +25,59 @@ pub struct EngineOptions {
     /// `UNSUPPORTED_CLASS` into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass)
     /// errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings.
     pub strict: bool,
+}
+
+/// What [`Engine::render`] renders: UTF-8 IR JSON and the asset buffers its
+/// nodes reference by index (image nodes' `asset`). Assets travel next to the
+/// JSON, never inside it (D-06).
+///
+/// ```
+/// use rentnerpdf::RenderInput;
+///
+/// let json = br#"{"v":0,"pages":[{}]}"#;
+/// let plain = RenderInput::from(json);
+/// let with_assets = RenderInput::new(json).with_assets(vec![vec![0x89, b'P', b'N', b'G']]);
+/// assert_eq!(plain.ir(), with_assets.ir());
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenderInput<'a> {
+    ir: &'a [u8],
+    assets: Vec<Vec<u8>>,
+}
+
+impl<'a> RenderInput<'a> {
+    /// IR JSON without assets.
+    #[must_use]
+    pub fn new(ir: &'a [u8]) -> Self {
+        Self {
+            ir,
+            assets: Vec::new(),
+        }
+    }
+
+    /// The asset buffers, in the order image nodes' `asset` indices refer to.
+    #[must_use]
+    pub fn with_assets(mut self, assets: Vec<Vec<u8>>) -> Self {
+        self.assets = assets;
+        self
+    }
+
+    #[must_use]
+    pub fn ir(&self) -> &[u8] {
+        self.ir
+    }
+
+    #[must_use]
+    pub fn assets(&self) -> &[Vec<u8>] {
+        &self.assets
+    }
+}
+
+/// IR JSON without assets, for example `&json` or `json.as_bytes()`.
+impl<'a, T: AsRef<[u8]> + ?Sized> From<&'a T> for RenderInput<'a> {
+    fn from(ir: &'a T) -> Self {
+        Self::new(ir.as_ref())
+    }
 }
 
 /// The result of [`Engine::render_detailed`].
@@ -106,16 +160,17 @@ impl Engine {
         Typesetter::new(&self.fonts).paragraph(text, style)
     }
 
-    /// Renders an IR document given as UTF-8 JSON to PDF bytes.
+    /// Renders an IR document given as UTF-8 JSON, with the asset buffers
+    /// its image nodes reference, to PDF bytes.
     ///
-    /// The same input and fonts always produce the same bytes.
+    /// The same input, assets and fonts always produce the same bytes.
     ///
     /// # Errors
     ///
     /// Returns an [`Error`] with a stable [`ErrorCode`](crate::ErrorCode) for invalid
-    /// input, missing or unsupported fonts, exceeded limits and, in `strict`
-    /// mode, class and style problems.
-    pub fn render(&self, input: &[u8]) -> Result<Vec<u8>, Error> {
+    /// input, missing or unsupported fonts, unsupported images, exceeded
+    /// limits and, in `strict` mode, class and style problems.
+    pub fn render<'a>(&self, input: impl Into<RenderInput<'a>>) -> Result<Vec<u8>, Error> {
         self.render_detailed(input).map(|output| output.pdf)
     }
 
@@ -125,12 +180,17 @@ impl Engine {
     /// # Errors
     ///
     /// The same errors as [`Engine::render`].
-    pub fn render_detailed(&self, input: &[u8]) -> Result<RenderOutput, Error> {
-        let document = decode(input, &self.limits)?;
+    pub fn render_detailed<'a>(
+        &self,
+        input: impl Into<RenderInput<'a>>,
+    ) -> Result<RenderOutput, Error> {
+        let RenderInput { ir, assets } = input.into();
+        let document = decode(ir, &assets, &self.limits)?;
+        let images = images::load(&document, assets, &self.limits)?;
         let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
-        let display = layout(&document, &styles, &self.fonts, &self.limits)?.display;
+        let display = layout(&document, &styles, &self.fonts, &images, &self.limits)?.display;
         let page_count = display.pages.len();
-        let pdf = write(&display, &self.fonts, &document.meta)?;
+        let pdf = write(&display, &self.fonts, &images, &document.meta)?;
         Ok(RenderOutput {
             pdf,
             page_count,

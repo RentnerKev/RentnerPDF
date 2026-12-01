@@ -12,6 +12,9 @@ pub enum ErrorCode {
     FontNotFound,
     /// A font file could not be parsed or embedded.
     UnsupportedFont,
+    /// An image asset is not a PNG, JPEG, GIF or WebP file the engine can
+    /// read, or its pixels cannot be decoded.
+    UnsupportedImage,
     /// In `strict` mode: an unknown class, an invalid value or an
     /// unsupported utility (see [`WarningCode::is_strict_error`](crate::WarningCode::is_strict_error)).
     UnsupportedClass,
@@ -29,6 +32,7 @@ impl ErrorCode {
             Self::InvalidDocument => "INVALID_DOCUMENT",
             Self::FontNotFound => "FONT_NOT_FOUND",
             Self::UnsupportedFont => "UNSUPPORTED_FONT",
+            Self::UnsupportedImage => "UNSUPPORTED_IMAGE",
             Self::UnsupportedClass => "UNSUPPORTED_CLASS",
             Self::LimitExceeded => "LIMIT_EXCEEDED",
             Self::Internal => "INTERNAL",

@@ -31,8 +31,8 @@ pub(crate) use color::{Color, Rgba};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Display, Distribute, FlexDirection, FlexWrap,
-    GridLine, GridTemplate, LengthOrAuto, Overflow, Position, Size, TextTransform, Track,
-    TrackBreadth,
+    GridLine, GridTemplate, LengthOrAuto, ObjectFit, ObjectPosition, Overflow, Position, Size,
+    TextTransform, Track, TrackBreadth,
 };
 pub(crate) use document::{
     DocumentStyles, LineHeight, NodeStyle, PageStyle, TextStyle, style_document,

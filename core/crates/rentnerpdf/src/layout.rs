@@ -2,7 +2,8 @@
 //!
 //! 1. `tree`: the box tree, one node per page and IR node in an index arena
 //!    (D-11), with Taffy styles converted from the computed styles
-//!    (`taffy_style`) and every text node shaped once (`text`).
+//!    (`taffy_style`), every text node shaped once (`text`) and image nodes
+//!    as replaced boxes sized from their headers (`image`).
 //! 2. `sizing`: Taffy's block, flexbox and grid algorithms on that tree
 //!    through the low-level API; text leaves are measured by the text
 //!    pipeline (min-content, max-content, height for a width). Each page
@@ -14,6 +15,7 @@
 //! 5. `paint`: page fragments become the display list.
 
 mod flow;
+mod image;
 mod paginate;
 mod paint;
 mod paint_style;
@@ -26,6 +28,7 @@ pub(crate) use paginate::WrapReason;
 
 use crate::display::DisplayList;
 use crate::error::Error;
+use crate::images::Images;
 use crate::ir::Document;
 use crate::limits::Limits;
 use crate::style::DocumentStyles;
@@ -69,9 +72,10 @@ pub(crate) fn layout(
     document: &Document,
     styles: &DocumentStyles,
     fonts: &FontRegistry,
+    images: &Images,
     limits: &Limits,
 ) -> Result<LayoutOutput, Error> {
-    let mut tree = BoxTree::build(document, styles, fonts)?;
+    let mut tree = BoxTree::build(document, styles, fonts, images)?;
     tree.compute_sizes();
     tree.compute_flows();
     let pagination = paginate(&tree, limits)?;

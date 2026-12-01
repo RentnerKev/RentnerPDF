@@ -4,8 +4,8 @@
 use super::color::{Color, parse_color};
 use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridTemplate, LengthOrAuto, LineHeight, Side, Size,
-    TextAlign, TextDecorationLine, TextTransform,
+    FlexDirection, FlexWrap, FontStyle, GridTemplate, LengthOrAuto, LineHeight, ObjectFit,
+    ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform,
 };
 use super::theme::{Theme, parse_font_family, parse_line_height};
 use super::units::Length;
@@ -33,6 +33,7 @@ pub(crate) fn declarations(style: &ir::Style, theme: &Theme) -> (Vec<Decl>, Vec<
     builder.paint(style);
     builder.text(style);
     builder.paging(style);
+    builder.images(style);
     (builder.decls, builder.issues)
 }
 
@@ -449,6 +450,32 @@ impl Builder<'_> {
         });
         self.property("orphans", style.orphans, |_, lines| {
             line_count(lines).map(|lines| vec![Decl::Orphans(lines)])
+        });
+    }
+
+    fn images(&mut self, style: &ir::Style) {
+        self.property("objectFit", style.object_fit, |_, fit| {
+            Ok(vec![Decl::ObjectFit(match fit {
+                ir::ObjectFit::Fill => ObjectFit::Fill,
+                ir::ObjectFit::Contain => ObjectFit::Contain,
+                ir::ObjectFit::Cover => ObjectFit::Cover,
+                ir::ObjectFit::None => ObjectFit::None,
+                ir::ObjectFit::ScaleDown => ObjectFit::ScaleDown,
+            })])
+        });
+        self.property("objectPosition", style.object_position, |_, position| {
+            let (x, y) = match position {
+                ir::ObjectPosition::Center => (0.5, 0.5),
+                ir::ObjectPosition::Top => (0.5, 0.0),
+                ir::ObjectPosition::Bottom => (0.5, 1.0),
+                ir::ObjectPosition::Left => (0.0, 0.5),
+                ir::ObjectPosition::Right => (1.0, 0.5),
+                ir::ObjectPosition::TopLeft => (0.0, 0.0),
+                ir::ObjectPosition::TopRight => (1.0, 0.0),
+                ir::ObjectPosition::BottomLeft => (0.0, 1.0),
+                ir::ObjectPosition::BottomRight => (1.0, 1.0),
+            };
+            Ok(vec![Decl::ObjectPosition(ObjectPosition { x, y })])
         });
     }
 }
