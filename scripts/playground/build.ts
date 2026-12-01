@@ -7,6 +7,7 @@ import {
     rm,
     writeFile,
 } from 'node:fs/promises'
+import type { BunPlugin } from 'bun'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compileCss } from './tailwind.ts'
@@ -14,19 +15,52 @@ import type { PlaygroundBuildOptions } from './Types/playground.ts'
 
 // Builds the playground into one static directory:
 //
-//   index.html, app.js, app.css    the React app (web/playground/src)
-//   lib/                           @rentnerkev/pdf for browsers (web/src),
-//   lib/pkg/                       its WebAssembly engine next to it, and
-//   fonts/                         the default fonts at ../fonts from lib/
-//   examples/                      the example documents as source text
+//   index.html, app.css     the page and its styles (web/playground/src)
+//   lib/main.js             the React app
+//   lib/render-worker.js    the Web Worker that renders on WebAssembly
+//   lib/index.js, lib/jsx-runtime.js, lib/jsx-dev-runtime.js
+//                           @rentnerkev/pdf for the editor's documents
+//   lib/chunk-*.js          modules these entries share
+//   lib/pkg/                the WebAssembly engine next to the chunks
+//   fonts/                  the default fonts at ../fonts from lib/
+//   examples/               the example documents as source text
 //
-// The app keeps `@rentnerkev/pdf` external: the page's import map loads
-// lib/ once for the app and for the editor's documents.
+// One build with code splitting: the app, the worker and the package
+// entries share their modules, so the app and the editor's documents
+// (which import @rentnerkev/pdf through the page's import map) use one
+// instance of the package, and React exists once.
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const playground = resolve(root, 'web/playground')
 const wasmPackage = resolve(root, 'web/src/wasm/pkg')
 const wasmFiles = ['rentnerpdf_wasm.js', 'rentnerpdf_wasm_bg.wasm'] as const
+
+/** The package entries the import map exposes to the editor's documents. */
+const libraryEntries = ['index.ts', 'jsx-runtime.ts', 'jsx-dev-runtime.ts']
+
+/** Package specifiers the app and the worker import, built from source. */
+const packageSources: Readonly<Record<string, string>> = {
+    '@rentnerkev/pdf': 'index.ts',
+    '@rentnerkev/pdf/jsx-runtime': 'jsx-runtime.ts',
+    '@rentnerkev/pdf/jsx-dev-runtime': 'jsx-dev-runtime.ts',
+    '@rentnerkev/pdf/react': 'react.ts',
+    '@rentnerkev/pdf/worker': 'worker.ts',
+}
+
+const packageSource: BunPlugin = {
+    name: 'rentnerpdf-source',
+    setup(build) {
+        build.onResolve(
+            { filter: /^@rentnerkev\/pdf(\/[a-z-]+)?$/ },
+            ({ path }) => {
+                const file = packageSources[path]
+                return file === undefined
+                    ? undefined
+                    : { path: resolve(root, 'web/src', file) }
+            },
+        )
+    },
+}
 
 /** The default output directory (git-ignored). */
 export const defaultOutDir = resolve(playground, 'dist')
@@ -46,29 +80,20 @@ const sourceFiles = async (directory: string): Promise<string[]> => {
         .map((entry) => join(entry.parentPath, entry.name))
 }
 
-async function buildLibrary(outDir: string): Promise<void> {
+async function buildScripts(outDir: string): Promise<void> {
     const result = await Bun.build({
-        entrypoints: ['index.ts', 'jsx-runtime.ts', 'jsx-dev-runtime.ts'].map(
-            (file) => resolve(root, 'web/src', file),
-        ),
+        entrypoints: [
+            ...libraryEntries.map((file) => resolve(root, 'web/src', file)),
+            resolve(playground, 'src/main.tsx'),
+            resolve(playground, 'src/render-worker.ts'),
+        ],
         outdir: resolve(outDir, 'lib'),
+        naming: { entry: '[name].[ext]', chunk: 'chunk-[hash].[ext]' },
         target: 'browser',
         format: 'esm',
         splitting: true,
-        throw: false,
-    })
-    if (!result.success) throw failed('library', result.logs)
-}
-
-async function buildApp(outDir: string): Promise<void> {
-    const result = await Bun.build({
-        entrypoints: [resolve(playground, 'src/main.tsx')],
-        outdir: outDir,
-        naming: 'app.[ext]',
-        target: 'browser',
-        format: 'esm',
         minify: true,
-        external: ['@rentnerkev/pdf', '@rentnerkev/pdf/*'],
+        plugins: [packageSource],
         define: { 'process.env.NODE_ENV': '"production"' },
         jsx: {
             runtime: 'automatic',
@@ -77,7 +102,7 @@ async function buildApp(outDir: string): Promise<void> {
         },
         throw: false,
     })
-    if (!result.success) throw failed('app', result.logs)
+    if (!result.success) throw failed('scripts', result.logs)
 }
 
 /** Copies `files` from the directory `from` into the directory `to`. */
@@ -126,8 +151,7 @@ export async function buildPlayground({
     const out = resolve(outDir)
     await rm(out, { recursive: true, force: true })
     await mkdir(out, { recursive: true })
-    await buildLibrary(out)
-    await buildApp(out)
+    await buildScripts(out)
     const sources = await Promise.all(
         [
             ...(await sourceFiles(resolve(playground, 'src'))),

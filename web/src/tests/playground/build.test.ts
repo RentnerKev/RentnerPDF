@@ -1,14 +1,17 @@
 // The playground build (`bun run playground:build`) and its local server:
-// the browser bundle of @rentnerkev/pdf must load its WebAssembly engine and
-// the default fonts from next to itself, and the server must serve the
-// files with the right types and transpile only for its own page.
+// the browser bundle of @rentnerkev/pdf and the render worker must load the
+// WebAssembly engine and the default fonts from next to themselves, the app
+// and the editor's documents must share one instance of the package, and
+// the server must serve the files with the right types and transpile only
+// for its own page.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { readdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { buildPlayground } from '../../../../scripts/playground/build.ts'
 import { servePlayground } from '../../../../scripts/playground/serve.ts'
+import { createWorkerEngine } from '../../worker.ts'
 
 let base: string
 let outDir: string
@@ -34,8 +37,9 @@ describe('buildPlayground', () => {
     test('writes the app, the library, its engine, fonts and examples', () => {
         for (const file of [
             'index.html',
-            'app.js',
             'app.css',
+            'lib/main.js',
+            'lib/render-worker.js',
             'lib/index.js',
             'lib/jsx-runtime.js',
             'lib/jsx-dev-runtime.js',
@@ -52,10 +56,42 @@ describe('buildPlayground', () => {
         }
     })
 
-    test('keeps @rentnerkev/pdf out of the app bundle', async () => {
-        const app = await Bun.file(join(outDir, 'app.js')).text()
-        expect(app).toContain('"@rentnerkev/pdf"')
-        expect(app).not.toContain('rentnerpdf.element')
+    test('the app and the import map entries share one @rentnerkev/pdf', async () => {
+        const lib = join(outDir, 'lib')
+        const scripts = (await readdir(lib)).filter((file) =>
+            file.endsWith('.js'),
+        )
+        const withElements: string[] = []
+        for (const file of scripts) {
+            // oxlint-disable-next-line no-await-in-loop -- a few small files
+            const code = await Bun.file(join(lib, file)).text()
+            if (code.includes('rentnerpdf.element')) withElements.push(file)
+        }
+        // One shared chunk defines the elements; no entry has its own copy.
+        expect(withElements).toHaveLength(1)
+        expect(withElements[0]).toStartWith('chunk-')
+        const page = await Bun.file(join(outDir, 'index.html')).text()
+        expect(page).toContain('src="/lib/main.js"')
+        expect(page).toContain('"@rentnerkev/pdf": "/lib/index.js"')
+    })
+
+    test('the built render worker renders with the engine next to it', async () => {
+        const worker = new Worker(
+            pathToFileURL(join(outDir, 'lib/render-worker.js')).href,
+        )
+        const engine = await createWorkerEngine({ worker })
+        try {
+            const result = await engine.renderDetailed({
+                pages: [{ children: [{ t: 'text', text: 'From the worker' }] }],
+            })
+            expect(engine.backend).toBe('wasm')
+            expect(result.pageCount).toBe(1)
+            expect(new TextDecoder().decode(result.pdf.subarray(0, 5))).toBe(
+                '%PDF-',
+            )
+        } finally {
+            engine.terminate()
+        }
     })
 
     test('the browser bundle renders with the WebAssembly engine next to it', async () => {
