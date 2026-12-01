@@ -3,7 +3,12 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MAX_IMPORT_DEPTH, themeFromCssFile } from '../../node.ts'
+import {
+    MAX_IMPORT_DEPTH,
+    MAX_THEME_BYTES,
+    MAX_THEME_FILE_BYTES,
+    themeFromCssFile,
+} from '../../node.ts'
 
 // A throwaway project: an app entry that imports Tailwind, the RentnerPDF
 // tokens, a RentnerKev package's theme (a copy of fixtures/themes/rentner-table
@@ -143,6 +148,60 @@ describe('themeFromCssFile', () => {
         expect(theme.warnings.map(({ message }) => message)).toEqual([
             expect.stringContaining('nest deeper than'),
         ])
+    })
+
+    test('skips a file larger than the per-file limit', async () => {
+        const token = ':root { --rentner-surface: #ffffff }'
+        write('app/large/big.css', token.padEnd(MAX_THEME_FILE_BYTES + 1, ' '))
+        write('app/large/ok.css', token.padEnd(MAX_THEME_FILE_BYTES, ' '))
+        write('app/large/entry.css', "@import './big.css'; @import './ok.css';")
+        const theme = await themeFromCssFile(
+            join(project, 'app/large/entry.css'),
+        )
+        expect(paths(theme)).toEqual(['large/ok.css', 'large/entry.css'])
+        expect(
+            theme.warnings.map(({ message, path }) => [message, path]),
+        ).toEqual([
+            [
+                `the file has ${MAX_THEME_FILE_BYTES + 1} bytes; themes read at most ${MAX_THEME_FILE_BYTES} bytes per file and ${MAX_THEME_BYTES} in all, so it is skipped`,
+                expect.stringMatching(/large\/big\.css$/),
+            ],
+        ])
+    })
+
+    test('stops at the limit for all files of a theme', async () => {
+        const files = MAX_THEME_BYTES / MAX_THEME_FILE_BYTES
+        const imports: string[] = []
+        for (let index = 0; index < files; index += 1) {
+            write(
+                `app/budget/${index}.css`,
+                `:root { --part-${index}: 1 }`.padEnd(
+                    MAX_THEME_FILE_BYTES,
+                    ' ',
+                ),
+            )
+            imports.push(`@import './${index}.css';`)
+        }
+        write('app/budget/entry.css', imports.join(' '))
+        const theme = await themeFromCssFile(
+            join(project, 'app/budget/entry.css'),
+        )
+        // The entry's own bytes count too, so the last full-size file no longer fits.
+        expect(paths(theme)).toEqual([
+            ...Array.from(
+                { length: files - 1 },
+                (_, index) => `budget/${index}.css`,
+            ),
+            'budget/entry.css',
+        ])
+        expect(theme.warnings).toHaveLength(1)
+        expect(theme.warnings[0]?.message).toStartWith('the file has ')
+        expect(theme.warnings[0]?.path).toEndWith(`budget/${files - 1}.css`)
+        const bytes = theme.stylesheets.reduce(
+            (sum, { css }) => sum + Buffer.byteLength(css),
+            0,
+        )
+        expect(bytes).toBeLessThanOrEqual(MAX_THEME_BYTES)
     })
 
     test('the entry file must exist', async () => {

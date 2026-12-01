@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from 'node:fs/promises'
+import { open, realpath, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { RenderWarning } from '../engine/Types/render-result.ts'
@@ -63,6 +63,44 @@ const packageRoot = async (file: string): Promise<string> => {
     return dirname(file)
 }
 
+/** A file's text and byte count, or its size when it is larger than allowed. */
+type LimitedRead =
+    | { readonly css: string; readonly bytes: number }
+    | { readonly tooLarge: string }
+
+/**
+ * Reads a file through one handle, so the size check and the read see the
+ * same file: at most `limit` bytes, plus one to notice a file that grew
+ * after its size was taken.
+ */
+const readLimited = async (
+    file: string,
+    limit: number,
+): Promise<LimitedRead> => {
+    const handle = await open(file, 'r')
+    try {
+        const { size } = await handle.stat()
+        if (size > limit) return { tooLarge: `${size} bytes` }
+        const buffer = Buffer.allocUnsafe(limit + 1)
+        let read = 0
+        while (read < buffer.length) {
+            // oxlint-disable-next-line no-await-in-loop -- each read continues where the previous one stopped
+            const { bytesRead } = await handle.read(
+                buffer,
+                read,
+                buffer.length - read,
+                read,
+            )
+            if (bytesRead === 0) break
+            read += bytesRead
+        }
+        if (read > limit) return { tooLarge: `more than ${limit} bytes` }
+        return { css: buffer.toString('utf8', 0, read), bytes: read }
+    } finally {
+        await handle.close()
+    }
+}
+
 const errorText = (error: unknown): string =>
     error instanceof Error ? error.message : String(error)
 
@@ -122,19 +160,22 @@ async function readTheme(
     reader.visited.add(file)
     reader.stack.push(file)
     const path = display(file)
-    const size = (await stat(file)).size
-    if (size > MAX_THEME_FILE_BYTES || reader.bytes + size > MAX_THEME_BYTES) {
+    const read = await readLimited(
+        file,
+        Math.min(MAX_THEME_FILE_BYTES, MAX_THEME_BYTES - reader.bytes),
+    )
+    if ('tooLarge' in read) {
         reader.warnings.push(
             themeWarning(
-                `the file has ${size} bytes; themes read at most ${MAX_THEME_FILE_BYTES} bytes per file and ${MAX_THEME_BYTES} in all, so it is skipped`,
+                `the file has ${read.tooLarge}; themes read at most ${MAX_THEME_FILE_BYTES} bytes per file and ${MAX_THEME_BYTES} in all, so it is skipped`,
                 path,
             ),
         )
         reader.stack.pop()
         return
     }
-    reader.bytes += size
-    const css = await readFile(file, 'utf8')
+    const { css } = read
+    reader.bytes += read.bytes
     for (const cssImport of cssImports(css)) {
         if (!appliesToPrint(cssImport.media)) continue
         // oxlint-disable-next-line no-await-in-loop -- imports are read one after another in CSS order
