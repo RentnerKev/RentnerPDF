@@ -46,8 +46,12 @@ jobs:
                       scenarios: s1,s2,s3,s5
                     - group: s4
                       scenarios: s4
-                    - group: large
-                      scenarios: s11,s12
+                    # S11 runs alone: a library that runs out of memory on
+                    # 5,000 pages can take hours to fail.
+                    - group: s11
+                      scenarios: s11
+                    - group: s12
+                      scenarios: s12
                     - group: load
                       scenarios: s8,s9
                     - group: server
