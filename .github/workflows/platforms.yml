@@ -166,6 +166,10 @@ jobs:
             - name: Generate JavaScript bindings
               run: '"$RUNNER_TEMP/wasm-bindgen" --target web --out-dir wasm-out core/target/wasm32-unknown-unknown/release/rentnerpdf_wasm.wasm'
 
+            - name: Check generated binding typings
+              # web/src/wasm/binding.generated.d.ts types the package's WASM loader.
+              run: cmp wasm-out/rentnerpdf_wasm.d.ts web/src/wasm/binding.generated.d.ts
+
             - name: Upload WebAssembly package files
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:

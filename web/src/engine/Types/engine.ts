@@ -1,5 +1,7 @@
 import type { DocumentInput } from '../../ir/Types/input.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
+import type { WasmModuleSource } from '../../wasm/loader.ts'
+import type { BackendChoice, BackendName } from './backend.ts'
 import type { RenderResult } from './render-result.ts'
 
 /**
@@ -29,12 +31,29 @@ export interface EngineOptions {
      * render in strict mode.
      */
     strict?: boolean
+    /**
+     * The engine implementation. `auto` (the default) uses the native addon
+     * when it loads for this platform and falls back to the WebAssembly
+     * engine from `@rentnerkev/pdf-wasm`; `native` and `wasm` use only that
+     * backend. Both render the same documents to the same bytes.
+     */
+    backend?: BackendChoice
+    /**
+     * WebAssembly backend: the compiled module (`rentnerpdf_wasm_bg.wasm`)
+     * as bytes, a `WebAssembly.Module` or a URL, for runtimes that cannot
+     * read it next to the package's JavaScript (Cloudflare Workers import it
+     * as a module). Only the first WebAssembly engine of a process loads it.
+     */
+    wasmModule?: WasmModuleSource
 }
 
 export interface Engine {
+    /** The backend this engine renders with. */
+    readonly backend: BackendName
     /**
-     * Evaluates the components, then renders off the event loop (native:
-     * libuv thread pool). Components may be `async`.
+     * Evaluates the components, then renders: off the event loop on the
+     * native backend (libuv thread pool); on the calling thread on the
+     * WebAssembly backend. Components may be `async`.
      */
     render(input: RenderInput): Promise<Uint8Array>
     /** Renders like `render` and also returns the page count and warnings. */

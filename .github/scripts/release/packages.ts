@@ -169,8 +169,10 @@ export function platformManifest(
 }
 
 /**
- * Publishable main manifest: development-only fields are removed and the
- * staged platform packages become exact-version optional dependencies.
+ * Publishable main manifest: development-only fields are removed, the
+ * staged platform packages become exact-version optional dependencies and
+ * the WebAssembly package an exact-version optional peer, so pnpm and Yarn
+ * let the main package import it where the consumer installs it.
  */
 export function mainManifest(
     raw: Record<string, unknown>,
@@ -185,6 +187,7 @@ export function mainManifest(
         packageManager: _packageManager,
         ...published
     } = raw
+    const wasm = `${root.napi.packageName}-wasm`
     return {
         ...published,
         optionalDependencies: Object.fromEntries(
@@ -193,6 +196,8 @@ export function mainManifest(
                 root.version,
             ]),
         ),
+        peerDependencies: { [wasm]: root.version },
+        peerDependenciesMeta: { [wasm]: { optional: true } },
     }
 }
 

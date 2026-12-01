@@ -29,6 +29,7 @@ export type {
 export { createEngine } from './engine/create-engine.ts'
 export { RentnerPdfError } from './engine/errors.ts'
 export { render } from './engine/render.ts'
+export type { BackendChoice, BackendName } from './engine/Types/backend.ts'
 export type {
     Engine,
     EngineOptions,
@@ -74,6 +75,7 @@ export type {
     PdfNode,
     SourceLocation,
 } from './jsx/Types/element.ts'
+export type { WasmModuleSource } from './wasm/loader.ts'
 
 /** Returns the version of the native RentnerPDF engine. */
 export function engineVersion(): string {

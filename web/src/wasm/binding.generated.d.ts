@@ -1,0 +1,122 @@
+/* tslint:disable */
+/* eslint-disable */
+
+/** The result of `renderDetailed`: plain data, nothing to free. */
+export interface RenderResult {
+    pdf: Uint8Array;
+    pageCount: number;
+    warnings: RenderWarning[];
+}
+
+/** A warning from `renderDetailed`. */
+export interface RenderWarning {
+    /** Stable code such as `UNKNOWN_CLASS`. */
+    code: string;
+    message: string;
+    /** IR path of the node, for example `pages[0].children[2]`. */
+    path?: string;
+    /** The class the warning is about. */
+    class?: string;
+    /** A replacement class ("did you mean"). */
+    suggestion?: string;
+}
+
+
+
+/**
+ * An engine with its registered fonts.
+ */
+export class Engine {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Creates an engine without fonts; register them with `registerFont`.
+     */
+    constructor(options?: EngineOptions | null);
+    /**
+     * Registers a default font (such as the bundled Noto Sans family); it
+     * serves its family only while no `registerFont` font defines it.
+     */
+    registerDefaultFont(data: Uint8Array | number[]): void;
+    /**
+     * Registers a TrueType or OpenType font; the first one's family is the
+     * default family.
+     */
+    registerFont(data: Uint8Array | number[]): void;
+    /**
+     * Renders like `render` and also returns the page count and warnings
+     * as a plain object.
+     */
+    renderDetailed(input: Uint8Array | number[], assets?: Uint8Array[] | null): RenderResult;
+    /**
+     * Renders UTF-8 IR JSON to PDF bytes; `assets` are the buffers image
+     * nodes reference by index.
+     */
+    render(input: Uint8Array | number[], assets?: Uint8Array[] | null): Uint8Array;
+}
+
+/**
+ * Options for a new [`Engine`] besides its fonts.
+ */
+export class EngineOptions {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor();
+    /**
+     * Unknown classes, invalid values and unsupported utilities become
+     * `UNSUPPORTED_CLASS` errors.
+     */
+    strict: boolean;
+}
+
+/**
+ * Returns the version of the RentnerPDF engine.
+ */
+export function engineVersion(): string;
+
+export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
+
+export interface InitOutput {
+    readonly memory: WebAssembly.Memory;
+    readonly __wbg_engine_free: (a: number, b: number) => void;
+    readonly __wbg_engineoptions_free: (a: number, b: number) => void;
+    readonly engineVersion: () => [number, number];
+    readonly engine_new: (a: number) => [number, number, number];
+    readonly engine_registerDefaultFont: (a: number, b: number, c: number) => [number, number];
+    readonly engine_registerFont: (a: number, b: number, c: number) => [number, number];
+    readonly engine_render: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly engine_renderDetailed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly engineoptions_new: () => number;
+    readonly engineoptions_set_strict: (a: number, b: number) => void;
+    readonly engineoptions_strict: (a: number) => number;
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __externref_drop_slice: (a: number, b: number) => void;
+    readonly __wbindgen_start: () => void;
+}
+
+export type SyncInitInput = BufferSource | WebAssembly.Module;
+
+/**
+ * Instantiates the given `module`, which can either be bytes or
+ * a precompiled `WebAssembly.Module`.
+ *
+ * @param {{ module: SyncInitInput }} module - Passing `SyncInitInput` directly is deprecated.
+ *
+ * @returns {InitOutput}
+ */
+export function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput;
+
+/**
+ * If `module_or_path` is {RequestInfo} or {URL}, makes a request and
+ * for everything else, calls `WebAssembly.instantiate` directly.
+ *
+ * @param {{ module_or_path: InitInput | Promise<InitInput> }} module_or_path - Passing `InitInput` directly is deprecated.
+ *
+ * @returns {Promise<InitOutput>}
+ */
+export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;

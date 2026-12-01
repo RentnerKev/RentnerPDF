@@ -170,6 +170,16 @@ export const fontWeightIsNumeric = {
 
 export const strictOptions = { strict: true } satisfies EngineOptions
 
+export const wasmOptions = {
+    backend: 'wasm',
+    wasmModule: new Uint8Array(),
+} satisfies EngineOptions
+
+export const unknownBackend = {
+    // @ts-expect-error -- backends are auto, native and wasm.
+    backend: 'gpu',
+} satisfies EngineOptions
+
 export const warning = {
     code: 'UNKNOWN_CLASS',
     message: 'unknown class',

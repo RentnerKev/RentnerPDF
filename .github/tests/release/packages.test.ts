@@ -115,6 +115,18 @@ describe('main package', () => {
         })
         expect(manifest.exports).toEqual(raw.exports)
     })
+
+    test('declares the WebAssembly package as an optional exact peer', () => {
+        const manifest = mainManifest(raw, root, [
+            nativeTarget('x86_64-unknown-linux-gnu'),
+        ])
+        expect(manifest.peerDependencies).toEqual({
+            '@rentnerkev/pdf-wasm': '1.2.3',
+        })
+        expect(manifest.peerDependenciesMeta).toEqual({
+            '@rentnerkev/pdf-wasm': { optional: true },
+        })
+    })
 })
 
 describe('wasm package', () => {

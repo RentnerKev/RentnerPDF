@@ -1,11 +1,12 @@
 import type { DocumentInput } from '../ir/Types/input.ts'
 import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
-import { nativeBinding } from '../native/loader.ts'
+import { createBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { toRenderResult } from './render-result.ts'
+import type { Backend } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
 
@@ -25,27 +26,36 @@ const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)
 }
 
-/** Creates an engine with its fonts; reuse it for every render. */
+/**
+ * Creates an engine with its fonts; reuse it for every render. The engine
+ * runs natively where the addon loads and on WebAssembly otherwise (see
+ * `EngineOptions.backend`).
+ */
 export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
-    const { NativeEngine } = nativeBinding()
     const defaultFonts =
         options.defaultFont === false ? [] : await loadDefaultFonts()
-    let native: InstanceType<typeof NativeEngine>
+    let backend: Backend
     try {
-        native = new NativeEngine([...(options.fonts ?? [])], defaultFonts, {
-            strict: options.strict ?? false,
-        })
+        backend = await createBackend(
+            options.backend ?? 'auto',
+            {
+                fonts: options.fonts ?? [],
+                defaultFonts,
+                strict: options.strict ?? false,
+            },
+            options.wasmModule,
+        )
     } catch (error) {
         return rethrow(error)
     }
     return {
+        backend: backend.name,
         render: async (input) => {
             const { document, locate } = await prepare(input)
             try {
-                const { ir, assets } = encodeDocument(document)
-                return await native.render(ir, assets)
+                return await backend.render(encodeDocument(document))
             } catch (error) {
                 return rethrow(error, locate)
             }
@@ -53,9 +63,8 @@ export async function createEngine(
         renderDetailed: async (input) => {
             const { document, locate } = await prepare(input)
             try {
-                const { ir, assets } = encodeDocument(document)
                 return toRenderResult(
-                    await native.renderDetailed(ir, assets),
+                    await backend.renderDetailed(encodeDocument(document)),
                     locate,
                 )
             } catch (error) {
@@ -65,8 +74,7 @@ export async function createEngine(
         renderSync: (input) => {
             const { document, locate } = prepareSync(input)
             try {
-                const { ir, assets } = encodeDocument(document)
-                return native.renderSync(ir, assets)
+                return backend.renderSync(encodeDocument(document))
             } catch (error) {
                 return rethrow(error, locate)
             }

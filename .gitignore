@@ -18,6 +18,8 @@ core/target/
 # Native binaries built locally; released binaries ship in platform packages.
 *.node
 *.wasm
+# wasm-bindgen output of `bun run build:wasm`; released in @rentnerkev/pdf-wasm.
+web/src/wasm/pkg/
 
 # Staged npm packages from pack:packages
 packages/

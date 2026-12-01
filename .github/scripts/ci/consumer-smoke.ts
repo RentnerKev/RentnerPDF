@@ -140,13 +140,18 @@ function smokeSource(wasm: boolean): string {
     return [
         "import { readFile } from 'node:fs/promises'",
         "import { createRequire } from 'node:module'",
+        "import { createEngine } from '@rentnerkev/pdf'",
         "import init, { engineVersion } from '@rentnerkev/pdf-wasm'",
         'const require = createRequire(import.meta.url)',
         "const wasm = await readFile(require.resolve('@rentnerkev/pdf-wasm/rentnerpdf_wasm_bg.wasm'))",
         'await init({ module_or_path: wasm })',
         'const actual = engineVersion()',
         'if (actual !== process.argv[2]) throw new Error(`engineVersion ${actual}, expected ${process.argv[2]}`)',
-        'console.log(`wasm engineVersion ${actual}`)',
+        '// The main package finds the WebAssembly package on its own.',
+        "const engine = await createEngine({ backend: 'wasm' })",
+        "const pdf = engine.renderSync({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
+        "if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') throw new Error('no PDF from the WebAssembly engine')",
+        'console.log(`wasm engineVersion ${actual}, ${pdf.length} PDF bytes`)',
         '',
     ].join('\n')
 }
@@ -155,12 +160,15 @@ function writeProject(
     project: string,
     manager: Manager,
     registry: string,
-    dependency: PackageIndexEntry,
+    dependencies: readonly PackageIndexEntry[],
     wasm: boolean,
 ): void {
+    const versions = Object.fromEntries(
+        dependencies.map((entry) => [entry.name, entry.version]),
+    )
     writeFileSync(
         join(project, 'package.json'),
-        `${JSON.stringify({ name: 'rentnerpdf-consumer', private: true, type: 'module', dependencies: { [dependency.name]: dependency.version } }, null, 4)}\n`,
+        `${JSON.stringify({ name: 'rentnerpdf-consumer', private: true, type: 'module', dependencies: versions }, null, 4)}\n`,
     )
     writeFileSync(join(project, 'smoke.mjs'), smokeSource(wasm))
     const config = registryConfig(manager, registry)
@@ -244,11 +252,18 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
         readFileSync(options.index, 'utf8'),
         validPackageIndex,
     )
-    const dependencyName = options.wasm
-        ? '@rentnerkev/pdf-wasm'
-        : '@rentnerkev/pdf'
-    const dependency = entries.find((entry) => entry.name === dependencyName)
-    if (!dependency) throw new Error(`${dependencyName} is not staged`)
+    // The WebAssembly smoke installs the main package next to the
+    // WebAssembly package, as a consumer without a native binary would.
+    const names = options.wasm
+        ? ['@rentnerkev/pdf', '@rentnerkev/pdf-wasm']
+        : ['@rentnerkev/pdf']
+    const dependencies = names.map((name) => {
+        const entry = entries.find((candidate) => candidate.name === name)
+        if (!entry) throw new Error(`${name} is not staged`)
+        return entry
+    })
+    const [dependency] = dependencies
+    if (!dependency) throw new Error('No package to install')
     const registry = await startLocalRegistry(
         entries,
         join(dirname(options.index), 'tarballs'),
@@ -264,7 +279,7 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
                 project,
                 manager,
                 registry.url,
-                dependency,
+                dependencies,
                 options.wasm,
             )
             const install = installCommand(manager)
