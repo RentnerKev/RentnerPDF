@@ -69,6 +69,22 @@ function Invoice({ items }: { items: readonly [string, number][] }) {
     )
 }
 
+/** The message of the `INVALID_DOCUMENT` error that rendering `node` on a page throws. */
+function invalidMessage(node: unknown): string {
+    try {
+        renderToIrSync(
+            <Document>
+                <Page>{node}</Page>
+            </Document>,
+        )
+    } catch (error) {
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error).toHaveProperty('code', 'INVALID_DOCUMENT')
+        return error instanceof Error ? error.message : ''
+    }
+    throw new Error('expected an error')
+}
+
 describe('Table, Row and Cell', () => {
     test('evaluate to the same IR as the factories', () => {
         const items: [string, number][] = [
@@ -152,27 +168,11 @@ describe('Table, Row and Cell', () => {
     })
 
     test('rows belong to tables and cells to rows', () => {
-        const render = (node: unknown) => () =>
-            renderToIrSync(
-                <Document>
-                    <Page>{node}</Page>
-                </Document>,
-            )
-        const message = (node: unknown): string => {
-            try {
-                render(node)()
-            } catch (error) {
-                expect(error).toBeInstanceOf(RentnerPdfError)
-                expect(error).toHaveProperty('code', 'INVALID_DOCUMENT')
-                return error instanceof Error ? error.message : ''
-            }
-            throw new Error('expected an error')
-        }
-        expect(message(<Row />)).toContain(
+        expect(invalidMessage(<Row />)).toContain(
             '<Row> must be a direct child of <Table>; found it inside <Page>',
         )
         expect(
-            message(
+            invalidMessage(
                 <Table>
                     <Cell />
                 </Table>,
@@ -181,14 +181,14 @@ describe('Table, Row and Cell', () => {
             '<Cell> must be a direct child of <Row>; found it inside <Table>',
         )
         expect(
-            message(
+            invalidMessage(
                 <Table>
                     <View />
                 </Table>,
             ),
         ).toContain('<Table> children are <Row> elements; found <View>')
         expect(
-            message(
+            invalidMessage(
                 <Table>
                     <Row>
                         <Text>x</Text>
@@ -197,7 +197,7 @@ describe('Table, Row and Cell', () => {
             ),
         ).toContain('<Row> children are <Cell> elements; found <Text>')
         expect(
-            message(
+            invalidMessage(
                 <Table>
                     <Row>
                         <Cell>
@@ -207,7 +207,7 @@ describe('Table, Row and Cell', () => {
                 </Table>,
             ),
         ).toContain('Text must be inside <Text>')
-        expect(message(<Table>loose text</Table>)).toContain(
+        expect(invalidMessage(<Table>loose text</Table>)).toContain(
             'Text must be inside <Text>',
         )
     })

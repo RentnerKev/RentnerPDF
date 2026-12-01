@@ -181,9 +181,12 @@ export const textInRow = {
             children: [
                 {
                     t: 'table',
-                    // @ts-expect-error -- rows hold cells only.
                     children: [
-                        { t: 'row', children: [{ t: 'text', text: 'x' }] },
+                        {
+                            t: 'row',
+                            // @ts-expect-error -- rows hold cells only.
+                            children: [{ t: 'text', text: 'x' }],
+                        },
                     ],
                 },
             ],
