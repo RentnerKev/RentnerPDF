@@ -1,7 +1,8 @@
 //! Property tests: random documents (nested views, flex rows and columns,
 //! grids, fixed-height boxes, paragraphs of 0–60 words, keep and break
-//! classes, small pages) must satisfy every invariant in `invariants`, and
-//! appending content must never reduce the page count.
+//! classes, tables with header and footer rows, row spans, row break
+//! classes and running totals, small pages) must satisfy every invariant
+//! in `invariants`, and appending content must never reduce the page count.
 //!
 //! CI runs 64 cases per property. Run more locally, preferably in release:
 //!
@@ -63,6 +64,45 @@ const BREAK_CLASSES: &[&str] = &[
     "widows-1 orphans-1",
 ];
 
+const ROW_CLASSES: &[&str] = &["", "", "odd:bg-[#eee]", "py-[2pt] border-b"];
+
+const ROW_BREAKS: &[&str] = &[
+    "",
+    "",
+    "",
+    "",
+    "keep-with-next",
+    "break-before-avoid",
+    "break-before-page",
+    "break-after-page",
+];
+
+const TABLE_CLASSES: &[&str] = &["", "gap-y-[2pt] gap-x-[3pt]", "border p-[2pt]", "mt-[6pt]"];
+
+#[derive(Debug, Clone)]
+struct RowSpec {
+    /// Words per cell.
+    cells: Vec<usize>,
+    class: &'static str,
+    breaks: &'static str,
+    /// The first cell spans two rows.
+    row_span: bool,
+    /// Value of the last cell, in minor units.
+    value: i32,
+}
+
+#[derive(Debug, Clone)]
+struct TableSpec {
+    columns: usize,
+    header: Vec<RowSpec>,
+    body: Vec<RowSpec>,
+    footer: Vec<RowSpec>,
+    repeat_header: bool,
+    repeat_footer: bool,
+    totals: bool,
+    class: &'static str,
+}
+
 #[derive(Debug, Clone, Copy)]
 enum Layout {
     Block,
@@ -87,6 +127,7 @@ enum Item {
         breaks: &'static str,
         children: Vec<Item>,
     },
+    Table(TableSpec),
 }
 
 #[derive(Debug, Clone)]
@@ -111,8 +152,57 @@ fn text() -> impl Strategy<Value = Item> {
         })
 }
 
+fn row_spec(columns: usize, spans: bool) -> impl Strategy<Value = RowSpec> {
+    (
+        prop::collection::vec(0..14usize, columns),
+        prop::sample::select(ROW_CLASSES),
+        prop::sample::select(ROW_BREAKS),
+        prop::bool::weighted(if spans { 0.15 } else { 0.0 }),
+        -500..5000i32,
+    )
+        .prop_map(|(cells, class, breaks, row_span, value)| RowSpec {
+            cells,
+            class,
+            breaks,
+            row_span,
+            value,
+        })
+}
+
+fn table() -> impl Strategy<Value = Item> {
+    (1..4usize).prop_flat_map(|columns| {
+        (
+            prop::collection::vec(row_spec(columns, false), 0..3),
+            prop::collection::vec(row_spec(columns, true), 0..40),
+            prop::collection::vec(row_spec(columns, false), 0..2),
+            any::<bool>(),
+            prop::bool::weighted(0.8),
+            prop::bool::weighted(0.5),
+            prop::sample::select(TABLE_CLASSES),
+        )
+            .prop_map(
+                move |(header, body, footer, repeat_header, repeat_footer, totals, class)| {
+                    Item::Table(TableSpec {
+                        columns,
+                        header,
+                        body,
+                        footer,
+                        repeat_header,
+                        repeat_footer,
+                        totals,
+                        class,
+                    })
+                },
+            )
+    })
+}
+
+fn leaf() -> impl Strategy<Value = Item> {
+    prop_oneof![6 => text(), 1 => table()]
+}
+
 fn item() -> impl Strategy<Value = Item> {
-    text().prop_recursive(3, 40, 6, |inner| {
+    leaf().prop_recursive(3, 40, 6, |inner| {
         (
             prop_oneof![
                 4 => Just(Layout::Block),
@@ -200,7 +290,74 @@ fn item_json(item: &Item, breaks_apply: bool, out: &mut String) {
             }
             out.push_str("]}");
         }
+        Item::Table(table) => table_json(table, breaks_apply, out),
     }
+}
+
+/// A table whose last column is summed when it has running totals.
+fn table_json(table: &TableSpec, breaks_apply: bool, out: &mut String) {
+    let mut columns = Vec::new();
+    for col in 0..table.columns {
+        if col + 1 == table.columns {
+            columns.push(
+                r#"{"width":"auto","sum":true,"align":"right","format":{"minorUnits":2,"decimal":",","group":"."}}"#
+                    .to_owned(),
+            );
+        } else {
+            columns.push(r#"{"width":"1fr"}"#.to_owned());
+        }
+    }
+    let totals = if table.totals {
+        r#","runningTotals":{"carryForwardLabel":"Übertrag","broughtForwardLabel":"Übertrag","className":"font-bold"}"#
+    } else {
+        ""
+    };
+    out.push_str(&format!(
+        r#"{{"t":"table","className":"{}","cellClassName":"px-[2pt]","repeatHeader":{},"repeatFooter":{},"columns":[{}]{totals},"children":["#,
+        table.class,
+        table.repeat_header,
+        table.repeat_footer,
+        columns.join(",")
+    ));
+    let sections = [
+        (&table.header, r#","header":true"#),
+        (&table.body, ""),
+        (&table.footer, r#","footer":true"#),
+    ];
+    let mut first = true;
+    for (rows, section) in sections {
+        for row in rows {
+            if !first {
+                out.push(',');
+            }
+            first = false;
+            let breaks = if breaks_apply { row.breaks } else { "" };
+            out.push_str(&format!(
+                r#"{{"t":"row"{section},"className":"{} {breaks}","children":["#,
+                row.class
+            ));
+            for (index, count) in row.cells.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                let span = if index == 0 && row.row_span {
+                    r#","rowSpan":2"#
+                } else {
+                    ""
+                };
+                if index + 1 == row.cells.len() && index > 0 {
+                    out.push_str(&format!(r#"{{"t":"cell"{span},"value":{}}}"#, row.value));
+                } else {
+                    out.push_str(&format!(
+                        r#"{{"t":"cell"{span},"children":[{{"t":"text","text":"{}"}}]}}"#,
+                        words(*count)
+                    ));
+                }
+            }
+            out.push_str("]}");
+        }
+    }
+    out.push_str("]}");
 }
 
 fn document_json(templates: &[Template]) -> String {

@@ -5,7 +5,7 @@ use super::color::{Color, parse_color};
 use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridTemplate, LengthOrAuto, LineHeight, ObjectFit,
-    ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform,
+    ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform, VerticalAlign,
 };
 use super::theme::{Theme, parse_font_family, parse_line_height};
 use super::units::Length;
@@ -34,6 +34,7 @@ pub(crate) fn declarations(style: &ir::Style, theme: &Theme) -> (Vec<Decl>, Vec<
     builder.text(style);
     builder.paging(style);
     builder.images(style);
+    builder.tables(style);
     (builder.decls, builder.issues)
 }
 
@@ -476,6 +477,21 @@ impl Builder<'_> {
                 ir::ObjectPosition::BottomRight => (1.0, 1.0),
             };
             Ok(vec![Decl::ObjectPosition(ObjectPosition { x, y })])
+        });
+    }
+
+    fn tables(&mut self, style: &ir::Style) {
+        self.property("verticalAlign", style.vertical_align, |_, align| {
+            Ok(vec![Decl::VerticalAlign(match align {
+                ir::VerticalAlign::Baseline => VerticalAlign::Baseline,
+                ir::VerticalAlign::Top => VerticalAlign::Top,
+                ir::VerticalAlign::Middle => VerticalAlign::Middle,
+                ir::VerticalAlign::Bottom => VerticalAlign::Bottom,
+                ir::VerticalAlign::TextTop => VerticalAlign::TextTop,
+                ir::VerticalAlign::TextBottom => VerticalAlign::TextBottom,
+                ir::VerticalAlign::Sub => VerticalAlign::Sub,
+                ir::VerticalAlign::Super => VerticalAlign::Super,
+            })])
         });
     }
 }

@@ -12,6 +12,7 @@ use taffy::{
     compute_leaf_layout, compute_oof_layout, compute_root_layout,
 };
 
+use super::table::compute_table_layout;
 use super::tree::{BoxId, BoxKind, BoxTree};
 
 /// Children of a node as Taffy ids.
@@ -74,7 +75,11 @@ impl BoxTree {
         }
         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
             let has_children = tree.child_count(node) > 0;
-            let display = tree.by_node(node).style.display;
+            let entry = tree.by_node(node);
+            let display = entry.style.display;
+            if matches!(entry.kind, BoxKind::Table(_)) && display != taffy::Display::None {
+                return compute_table_layout(tree, node, inputs);
+            }
             let mut output = match (display, has_children) {
                 (taffy::Display::None, _) => compute_hidden_layout(tree, node),
                 (taffy::Display::Block, true) => {
@@ -106,7 +111,7 @@ impl BoxTree {
                             })
                         }
                         // An empty box is as large as its padding, borders and sizes.
-                        BoxKind::Container => {
+                        BoxKind::Container | BoxKind::Table(_) => {
                             compute_leaf_layout(inputs, &entry.style, resolve, |_, _| {
                                 taffy::Size::ZERO
                             })

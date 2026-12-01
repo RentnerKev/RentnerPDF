@@ -93,6 +93,9 @@ pub struct Style {
     pub object_fit: Option<ObjectFit>,
     /// Where an image sits in its content box when it does not fill it.
     pub object_position: Option<ObjectPosition>,
+    /// Vertical alignment of a table cell's content (rows pass theirs to
+    /// their cells); cells default to `middle`, as in HTML.
+    pub vertical_align: Option<VerticalAlign>,
 }
 
 /// `object-fit` of an image.
@@ -237,6 +240,23 @@ pub enum TextAlign {
     Justify,
     Start,
     End,
+}
+
+/// `vertical-align`. Table cells align their content at the top, middle or
+/// bottom of the row; the other keywords align it like `baseline`, which
+/// is the top for now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum VerticalAlign {
+    Baseline,
+    Top,
+    Middle,
+    Bottom,
+    TextTop,
+    TextBottom,
+    Sub,
+    Super,
 }
 
 /// The line of `text-decoration` (`text-decoration-line`).

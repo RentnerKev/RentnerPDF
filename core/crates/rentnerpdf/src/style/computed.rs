@@ -8,7 +8,8 @@ use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
     NumericVariant, ObjectFit, ObjectPosition, Overflow, OverflowWrap, Position, Side, Size,
-    TextAlign, TextDecorationLine, TextOverflow, TextTransform, WhiteSpace, WordBreak,
+    TextAlign, TextDecorationLine, TextOverflow, TextTransform, VerticalAlign, WhiteSpace,
+    WordBreak,
 };
 use super::units::Length;
 
@@ -144,6 +145,7 @@ pub(crate) struct ComputedStyle {
     pub(crate) repeat_header: Option<bool>,
     pub(crate) object_fit: Option<ObjectFit>,
     pub(crate) object_position: Option<ObjectPosition>,
+    pub(crate) vertical_align: Option<VerticalAlign>,
 }
 
 impl ComputedStyle {
@@ -213,6 +215,7 @@ impl ComputedStyle {
             Decl::RepeatHeader(value) => self.repeat_header = Some(*value),
             Decl::ObjectFit(value) => self.object_fit = Some(*value),
             Decl::ObjectPosition(value) => self.object_position = Some(*value),
+            Decl::VerticalAlign(value) => self.vertical_align = Some(*value),
         }
     }
 }

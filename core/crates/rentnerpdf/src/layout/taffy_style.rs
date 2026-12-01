@@ -39,6 +39,9 @@ pub(super) enum NodeRole {
     /// An image: a replaced element with Tailwind's preflight
     /// `max-width: 100%`, so it never overflows its container by default.
     Image,
+    /// A table row or cell: placed by the table algorithm, so margins and
+    /// absolute positioning have no effect.
+    TablePart,
 }
 
 pub(super) struct StyleInput<'a> {
@@ -260,11 +263,11 @@ fn display(style: &ComputedStyle, role: NodeRole) -> taffy::Display {
             taffy::Display::None
         }
         NodeRole::Text | NodeRole::Image => taffy::Display::Block,
-        NodeRole::Root { .. } | NodeRole::Container => match specified {
+        NodeRole::Root { .. } | NodeRole::Container | NodeRole::TablePart => match specified {
             Some(Display::Flex | Display::InlineFlex) => taffy::Display::Flex,
             Some(Display::Grid | Display::InlineGrid) => taffy::Display::Grid,
             // A hidden page still produces its page.
-            Some(Display::None) if matches!(role, NodeRole::Container) => taffy::Display::None,
+            Some(Display::None) if !matches!(role, NodeRole::Root { .. }) => taffy::Display::None,
             // The page box is the root element and establishes a block
             // formatting context, so its children's margins stay inside it.
             _ if matches!(role, NodeRole::Root { .. }) => taffy::Display::FlowRoot,
@@ -373,6 +376,14 @@ pub(super) fn convert(input: &StyleInput<'_>, calc: &mut CalcTable) -> taffy::St
         start: placement(style.grid_row_start),
         end: placement(style.grid_row_end),
     };
+
+    if input.role == NodeRole::TablePart {
+        if out.position == taffy::Position::Absolute {
+            out.position = taffy::Position::Static;
+            out.inset = Rect::auto();
+        }
+        out.margin = Rect::zero();
+    }
 
     if input.role == NodeRole::Image {
         out.item_is_replaced = true;

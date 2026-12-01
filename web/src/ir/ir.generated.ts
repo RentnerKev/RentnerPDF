@@ -31,7 +31,7 @@ export type CustomPageSize = { width: number, height: number, };
 
 export type Orientation = "portrait" | "landscape";
 
-export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode;
+export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode | { "t": "table" } & TableNode;
 
 export type ViewNode = { children?: Array<Node>, 
 /**
@@ -97,6 +97,162 @@ style?: Style,
  */
 role?: string, };
 
+export type TableNode = { children?: Array<TableChild>, 
+/**
+ * Column descriptions in order. Columns without one (or tables
+ * without `columns`) are `auto`; the column count is the larger of
+ * this list and the widest row.
+ */
+columns?: Array<TableColumn>, 
+/**
+ * Classes every cell gets before its own `className`, including the
+ * cells of generated running-total rows, for example `px-2 py-1`.
+ */
+cellClassName?: string, 
+/**
+ * Repeat the header rows at the top of every page the table spans.
+ * Default `true`.
+ */
+repeatHeader?: boolean, 
+/**
+ * Repeat the footer rows at the bottom of every page the table spans.
+ * Default `true`; with `false` they appear once, after the last body row.
+ */
+repeatFooter?: boolean, 
+/**
+ * Carried-forward and brought-forward rows with the running sums of
+ * the `sum` columns at every page break of the table.
+ */
+runningTotals?: RunningTotals, 
+/**
+ * Tailwind CSS v4 utility classes of the table box, for example `text-sm`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, 
+/**
+ * Structure role for tagged PDF (used from Phase 5).
+ */
+role?: string, 
+/**
+ * Language of this subtree as a BCP 47 tag.
+ */
+lang?: string, };
+
+export type TableChild = { "t": "row" } & RowNode;
+
+export type TableColumn = { 
+/**
+ * Points as a number, or `"auto"` (default; sized by the content),
+ * a fraction of the free space such as `"1fr"`, a CSS length such as
+ * `"30mm"`, or a percentage of the table width. A column is never
+ * narrower than its longest word.
+ */
+width?: StyleLength, 
+/**
+ * Default text alignment of the column's cells; a cell's own classes win.
+ */
+align?: TextAlign, 
+/**
+ * Sum the cells' `value`s in the running totals.
+ */
+sum?: boolean, 
+/**
+ * How the cells' `value`s and the running sums are written.
+ */
+format?: NumberFormat, };
+
+export type NumberFormat = { 
+/**
+ * Digits after the decimal separator, 0 to 18. Default 0.
+ */
+minorUnits?: number, 
+/**
+ * Decimal separator. Default `.`.
+ */
+decimal?: string, 
+/**
+ * Thousands separator. Default none.
+ */
+group?: string, 
+/**
+ * Text before the number, after the sign.
+ */
+prefix?: string, 
+/**
+ * Text after the number.
+ */
+suffix?: string, };
+
+export type RunningTotals = { 
+/**
+ * Label of the row at the bottom of a page, for example `Übertrag`.
+ */
+carryForwardLabel: string, 
+/**
+ * Label of the row at the top of the next page.
+ */
+broughtForwardLabel: string, 
+/**
+ * Classes of both generated rows, for example `font-semibold bg-gray-100`.
+ */
+className?: string, };
+
+export type RowNode = { children?: Array<RowChild>, 
+/**
+ * A header row: placed before the body rows and repeated on every page.
+ */
+header?: boolean, 
+/**
+ * A footer row: placed after the body rows and repeated on every page.
+ */
+footer?: boolean, 
+/**
+ * Tailwind CSS v4 utility classes. `odd:`, `even:`, `first:` and
+ * `last:` count rows within their header, body or footer section.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, };
+
+export type RowChild = { "t": "cell" } & CellNode;
+
+export type CellNode = { children?: Array<Node>, 
+/**
+ * Columns the cell spans, 1 to 1,000. Default 1.
+ */
+colSpan?: number, 
+/**
+ * Rows the cell spans within its section, 1 to 65,534. Default 1.
+ */
+rowSpan?: number, 
+/**
+ * A number in integer minor units (for example cents), at most
+ * 2^53 - 1 in magnitude. A cell without children shows it with its
+ * column's `format`; `sum` columns add it to the running totals.
+ */
+value?: number, 
+/**
+ * Tailwind CSS v4 utility classes, for example `px-2 align-top`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, 
+/**
+ * Structure role for tagged PDF, for example `th` (used from Phase 5).
+ */
+role?: string, 
+/**
+ * Language of this cell as a BCP 47 tag.
+ */
+lang?: string, };
+
 export type Style = { display?: Display, width?: StyleLength, height?: StyleLength, minWidth?: StyleLength, minHeight?: StyleLength, maxWidth?: StyleLength, maxHeight?: StyleLength, padding?: StyleLength, paddingTop?: StyleLength, paddingRight?: StyleLength, paddingBottom?: StyleLength, paddingLeft?: StyleLength, margin?: StyleLength, marginTop?: StyleLength, marginRight?: StyleLength, marginBottom?: StyleLength, marginLeft?: StyleLength, flexDirection?: FlexDirection, flexWrap?: FlexWrap, flexGrow?: number, flexShrink?: number, flexBasis?: StyleLength, alignItems?: AlignItems, alignSelf?: AlignSelf, justifyContent?: JustifyContent, gap?: StyleLength, rowGap?: StyleLength, columnGap?: StyleLength, 
 /**
  * A CSS track list, for example `"30mm 1fr auto"` or `"repeat(3, 1fr)"`.
@@ -126,7 +282,12 @@ objectFit?: ObjectFit,
 /**
  * Where an image sits in its content box when it does not fill it.
  */
-objectPosition?: ObjectPosition, };
+objectPosition?: ObjectPosition, 
+/**
+ * Vertical alignment of a table cell's content (rows pass theirs to
+ * their cells); cells default to `middle`, as in HTML.
+ */
+verticalAlign?: VerticalAlign, };
 
 export type StyleLength = number | string;
 
@@ -161,3 +322,5 @@ export type BreakInside = "auto" | "avoid" | "avoid-page" | "avoid-column";
 export type ObjectFit = "fill" | "contain" | "cover" | "none" | "scale-down";
 
 export type ObjectPosition = "center" | "top" | "bottom" | "left" | "right" | "top left" | "top right" | "bottom left" | "bottom right";
+
+export type VerticalAlign = "baseline" | "top" | "middle" | "bottom" | "text-top" | "text-bottom" | "sub" | "super";

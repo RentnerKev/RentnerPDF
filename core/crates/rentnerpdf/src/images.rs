@@ -113,6 +113,19 @@ impl Loader<'_> {
                 Node::View(view) => self.children(&view.children)?,
                 Node::Image(image) => self.image(image.asset)?,
                 Node::Text(_) => {}
+                Node::Table(table) => {
+                    for (row_index, crate::ir::TableChild::Row(row)) in
+                        table.children.iter().enumerate()
+                    {
+                        self.path.push(row_index);
+                        for (cell_index, cell) in crate::table::row_cells(row).enumerate() {
+                            self.path.push(cell_index);
+                            self.children(&cell.children)?;
+                            self.path.pop();
+                        }
+                        self.path.pop();
+                    }
+                }
             }
             self.path.pop();
         }

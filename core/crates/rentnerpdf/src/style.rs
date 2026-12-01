@@ -32,10 +32,10 @@ pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Display, Distribute, FlexDirection, FlexWrap,
     GridLine, GridTemplate, LengthOrAuto, ObjectFit, ObjectPosition, Overflow, Position, Size,
-    TextTransform, Track, TrackBreadth,
+    TextTransform, Track, TrackBreadth, VerticalAlign,
 };
 pub(crate) use document::{
-    DocumentStyles, LineHeight, NodeStyle, PageStyle, TextStyle, style_document,
+    ColumnWidth, DocumentStyles, LineHeight, NodeStyle, PageStyle, TextStyle, style_document,
 };
 pub(crate) use units::Length;
 

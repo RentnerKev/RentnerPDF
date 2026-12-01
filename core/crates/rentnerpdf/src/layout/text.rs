@@ -19,6 +19,7 @@ const WIDTH_TOLERANCE: f32 = 1e-3;
 pub(crate) struct TextLeaf {
     shaped: ShapedText,
     style: ParagraphStyle,
+    transform: TextTransform,
     pub(super) fill: Fill,
     min_content: f32,
     max_content: f32,
@@ -52,7 +53,37 @@ impl TextLeaf {
             lines: LineLayout::default(),
             shaped,
             style,
+            transform: text_style.text_transform,
         })
+    }
+
+    /// The same paragraph style with another text, broken into lines at
+    /// `width`: running sums shaped after pagination.
+    pub(super) fn with_text(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        text: &str,
+        width: f32,
+    ) -> Result<Self, Error> {
+        let transformed = transform(text, self.transform);
+        let shaped = if self.style.font_size > 0.0 {
+            typesetter.shape(transformed.as_deref().unwrap_or(text), &self.style)?
+        } else {
+            ShapedText::default()
+        };
+        let max_content_layout = shaped.lines_at(&self.style, f32::INFINITY);
+        let mut leaf = Self {
+            min_content: shaped.min_content_width(),
+            max_content: max_content_layout.width,
+            max_content_height: max_content_layout.height,
+            fill: self.fill,
+            lines: LineLayout::default(),
+            shaped,
+            style: self.style.clone(),
+            transform: self.transform,
+        };
+        leaf.set_width(width);
+        Ok(leaf)
     }
 
     pub(super) fn shaped(&self) -> &ShapedText {

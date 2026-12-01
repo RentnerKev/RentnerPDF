@@ -19,6 +19,7 @@ mod layout;
 mod limits;
 mod pdf;
 mod style;
+mod table;
 pub mod text;
 mod warning;
 

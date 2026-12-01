@@ -6,10 +6,11 @@
 use std::path::Path;
 
 use rentnerpdf::ir::{
-    AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, CustomPageSize, Display,
-    Document, FlexDirection, FlexWrap, FontStyle, ImageNode, JustifyContent, LineHeight, Meta,
-    NamedPageSize, Node, ObjectFit, ObjectPosition, Orientation, Page, PageSize, Style,
-    StyleLength, TextAlign, TextDecoration, TextNode, TextTransform, ViewNode,
+    AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, CellNode, CustomPageSize,
+    Display, Document, FlexDirection, FlexWrap, FontStyle, ImageNode, JustifyContent, LineHeight,
+    Meta, NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
+    PageSize, RowChild, RowNode, RunningTotals, Style, StyleLength, TableChild, TableColumn,
+    TableNode, TextAlign, TextDecoration, TextNode, TextTransform, VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -27,6 +28,14 @@ fn main() -> std::io::Result<()> {
         ViewNode::decl(&config),
         TextNode::decl(&config),
         ImageNode::decl(&config),
+        TableNode::decl(&config),
+        TableChild::decl(&config),
+        TableColumn::decl(&config),
+        NumberFormat::decl(&config),
+        RunningTotals::decl(&config),
+        RowNode::decl(&config),
+        RowChild::decl(&config),
+        CellNode::decl(&config),
         Style::decl(&config),
         StyleLength::decl(&config),
         LineHeight::decl(&config),
@@ -45,6 +54,7 @@ fn main() -> std::io::Result<()> {
         BreakInside::decl(&config),
         ObjectFit::decl(&config),
         ObjectPosition::decl(&config),
+        VerticalAlign::decl(&config),
     ];
     let mut output = String::from(
         "// Generated from core/crates/rentnerpdf/src/ir.rs by `bun run ir:generate`. Do not edit.\n",
