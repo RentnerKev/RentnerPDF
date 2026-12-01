@@ -1,4 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { totalmem } from 'node:os'
 import type { Runtime } from '../measure/Types/result.ts'
 
 export interface ChildOutcome {
@@ -9,6 +11,43 @@ export interface ChildOutcome {
     readonly wallMs: number
     /** The signal that ended the child: the timeout, or the OS on out-of-memory. */
     readonly signal: NodeJS.Signals | null
+    /** Set when the harness stopped the child at its memory limit. */
+    readonly memoryLimitBytes?: number
+}
+
+/**
+ * A child may use three quarters of the machine's memory. A library that
+ * runs out of memory on a large document (S11) is stopped there and
+ * reported, instead of taking the runner and every other result with it.
+ */
+export const childMemoryLimitBytes = (): number => Math.floor(totalmem() * 0.75)
+
+/** Resident memory of a process from `/proc` (Linux); `undefined` elsewhere. */
+export const residentBytes = (pid: number): number | undefined => {
+    try {
+        const status = readFileSync(`/proc/${pid}/status`, 'utf8')
+        const kib = /^VmRSS:\s+(\d+) kB$/m.exec(status)?.[1]
+        return kib === undefined ? undefined : Number(kib) * 1024
+    } catch {
+        return undefined
+    }
+}
+
+/** Kills `child` once its resident memory passes `limitBytes`. */
+const watchMemory = (
+    child: ChildProcess,
+    limitBytes: number,
+    onLimit: () => void,
+): (() => void) => {
+    const timer = setInterval(() => {
+        const pid = child.pid
+        const rss = pid === undefined ? undefined : residentBytes(pid)
+        if (rss === undefined || rss <= limitBytes) return
+        clearInterval(timer)
+        onLimit()
+        child.kill('SIGKILL')
+    }, 1_000)
+    return () => clearInterval(timer)
 }
 
 const command = (runtime: Runtime, script: string): [string, string[]] =>
@@ -34,20 +73,30 @@ export const runChild = (
         })
         let stdout = ''
         let stderr = ''
+        let stopped = false
+        const limitBytes = childMemoryLimitBytes()
+        const unwatch = watchMemory(child, limitBytes, () => {
+            stopped = true
+        })
         child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
             stdout += chunk
         })
         child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
             stderr += chunk
         })
-        child.once('error', reject)
+        child.once('error', (error) => {
+            unwatch()
+            reject(error)
+        })
         child.once('close', (code, signal) => {
+            unwatch()
             resolve({
                 code,
                 stdout,
                 stderr,
                 wallMs: performance.now() - start,
                 signal,
+                ...(stopped ? { memoryLimitBytes: limitBytes } : {}),
             })
         })
     })

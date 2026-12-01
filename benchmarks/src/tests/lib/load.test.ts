@@ -21,6 +21,7 @@ import type {
 } from '../../measure/Types/result.ts'
 import { massRuns } from '../../orchestrate/mass.ts'
 import { failure } from '../../orchestrate/paths.ts'
+import { residentBytes } from '../../lib/child-process.ts'
 import { invoiceScenario } from '../../scenarios/invoice.ts'
 import { massScenario } from '../../scenarios/load.ts'
 
@@ -209,6 +210,21 @@ describe('child failures', () => {
         expect(failure({ ...outcome, signal: 'SIGTERM' })).toBe(
             'killed by SIGTERM after 120 min (timeout or out of memory)',
         )
+        expect(
+            failure({
+                ...outcome,
+                signal: 'SIGKILL',
+                memoryLimitBytes: 12 * 1024 ** 3,
+            }),
+        ).toBe(
+            "stopped after 120 min at the harness's memory limit (12.0 GiB RSS, three quarters of the machine)",
+        )
+    })
+
+    test('read resident memory from /proc where it exists', () => {
+        const rss = residentBytes(process.pid)
+        if (process.platform === 'linux') expect(rss).toBeGreaterThan(0)
+        else expect(rss).toBeUndefined()
     })
 
     test('quote the last stderr lines, else the exit code', () => {

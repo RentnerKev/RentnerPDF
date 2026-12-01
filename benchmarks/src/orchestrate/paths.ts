@@ -28,6 +28,11 @@ export const childTimeoutMs = (large: boolean): number =>
 /** Why a child failed: the last stderr lines, the signal or the exit code. */
 export const failure = (outcome: ChildOutcome): string => {
     const stderr = outcome.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
+    if (outcome.memoryLimitBytes !== undefined) {
+        const gib = (outcome.memoryLimitBytes / 1024 ** 3).toFixed(1)
+        const minutes = (outcome.wallMs / 60_000).toFixed(0)
+        return `stopped after ${minutes} min at the harness's memory limit (${gib} GiB RSS, three quarters of the machine)`
+    }
     if (outcome.signal !== null) {
         const minutes = (outcome.wallMs / 60_000).toFixed(0)
         const killed = `killed by ${outcome.signal} after ${minutes} min (timeout or out of memory)`

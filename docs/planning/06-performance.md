@@ -61,7 +61,7 @@ Implemented in the harness (Phase 4 round 1, details in the [harness README](../
 - **S8:** distinct invoices in the S2 layout (number, customer, quantities and prices per index); 1,000 invoices at 1, 2, 4, 8 and 16 workers for the scaling curve, 10,000 with one worker per logical core. React-PDF, pdfmake and the WebAssembly engine run in a `worker_threads` pool with one engine per worker (rule 4); the native engine keeps that many `render()` calls in flight on one engine, which renders off the event loop. It switches to `renderMany()` once the engine thread pool lands. Every output gets a cheap PDF check; the first and last invoice of each batch pass the gate.
 - **S9:** the S2 invoice with N calls in flight in one process, no worker pools for any library.
 - **S10:** no scenario of its own: the variant `rentnerpdf-wasm` runs every scenario, and the report compares it with the native engine, plus the WebAssembly linear memory after the last render.
-- **S11:** the S3 report at 5,000 pages; crashes and out-of-memory are reported with their message (stability).
+- **S11:** the S3 report at 5,000 pages; crashes and out-of-memory are reported with their message (stability). On Linux the harness stops a child at three quarters of the machine's memory.
 - **S13:** 8 `/invoice` requests in flight for 10 s against `node:http` (Node.js) or `Bun.serve` (Bun), a `/health` probe every 10 ms; the server measures a 1 ms timer-drift probe in every runtime and `monitorEventLoopDelay` on Node.js. Bun implements `monitorEventLoopDelay` too, but its numbers are not verified against Node's, so the drift probe compares runtimes. The React path also runs S13.
 
 ### Libraries
