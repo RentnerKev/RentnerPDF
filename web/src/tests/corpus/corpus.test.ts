@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createEngine } from '../../index.ts'
 import { fixture, fixtureDocument } from '../fixtures.ts'
 import { corpusDocuments } from './documents.tsx'
+import { corpusTheme } from './theme.ts'
 import { corpusWire } from './wire.ts'
 
 // The corpus documents are the source of fixtures/documents, which the Rust
@@ -46,7 +47,11 @@ describe('corpus documents', () => {
         })
 
         test('renders without warnings', async () => {
-            const engine = await createEngine({ strict: true })
+            const engine = await createEngine({
+                strict: true,
+                theme: corpusTheme,
+            })
+            expect(engine.themeWarnings).toEqual([])
             const result = await engine.renderDetailed(element)
             expect(result.warnings).toEqual([])
             expect(result.pageCount).toBeGreaterThan(0)
@@ -54,8 +59,8 @@ describe('corpus documents', () => {
 
         test('renders byte-identical PDFs from JSX, IR, repeated, concurrent and synchronous renders', async () => {
             const [engine, other] = await Promise.all([
-                createEngine({ backend: 'native' }),
-                createEngine({ backend: 'native' }),
+                createEngine({ backend: 'native', theme: corpusTheme }),
+                createEngine({ backend: 'native', theme: corpusTheme }),
             ])
             const expected = await engine.render(element)
             const variants = [

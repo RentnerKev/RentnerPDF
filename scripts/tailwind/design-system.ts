@@ -54,7 +54,9 @@ export const loadDesignSystem = (
 /** Every class IntelliSense suggests, sorted and without duplicates. */
 export const tailwindClassList = async (): Promise<string[]> => {
     const designSystem = await loadDesignSystem()
-    return [...new Set(designSystem.getClassList().map(([name]) => name))].sort()
+    return [
+        ...new Set(designSystem.getClassList().map(([name]) => name)),
+    ].toSorted()
 }
 
 /**
@@ -74,7 +76,7 @@ export const tailwindVariantList = async (): Promise<string[]> => {
             ? [`${variant.name}${separator}[x]`]
             : [variant.name]
     })
-    return [...new Set(names)].sort()
+    return [...new Set(names)].toSorted()
 }
 
 /** Where the variant list is committed for the Rust coverage check. */

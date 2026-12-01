@@ -42,9 +42,7 @@ export type ThemeVariables = Readonly<Record<`--${string}`, string | number>>
  * stylesheet applies before every override, in list order.
  */
 export type ThemeInput =
-    | Theme
-    | ThemeVariables
-    | readonly (Theme | ThemeVariables)[]
+    Theme | ThemeVariables | readonly (Theme | ThemeVariables)[]
 
 export interface ThemeFromCssOptions {
     /**

@@ -29,13 +29,22 @@ export function buildMergeFixture(): MergeFixture {
             tailwindMerge: packageJson.devDependencies['tailwind-merge'],
             clsx: packageJson.devDependencies.clsx,
         },
-        cases: mergeCases.map(({ name, input, needsThemeConfig }) => ({
-            name,
-            input,
-            ...(needsThemeConfig === undefined ? {} : { needsThemeConfig }),
-            merged: twMerge(clsx(input)),
-            mergedWithConfig: appTwMerge(clsx(input)),
-        })),
+        cases: mergeCases.map(({ name, input, needsThemeConfig }) =>
+            needsThemeConfig === undefined
+                ? {
+                      name,
+                      input,
+                      merged: twMerge(clsx(input)),
+                      mergedWithConfig: appTwMerge(clsx(input)),
+                  }
+                : {
+                      name,
+                      input,
+                      needsThemeConfig,
+                      merged: twMerge(clsx(input)),
+                      mergedWithConfig: appTwMerge(clsx(input)),
+                  },
+        ),
     }
 }
 

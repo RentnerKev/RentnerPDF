@@ -49,7 +49,10 @@ const parsePrelude = (prelude: string): CssImport | undefined => {
         return undefined
     }
     const media = rest
-        .replace(/\b(?:layer|supports|source|theme|prefix)\((?:[^()]|\([^()]*\))*\)/gi, ' ')
+        .replace(
+            /\b(?:layer|supports|source|theme|prefix)\((?:[^()]|\([^()]*\))*\)/gi,
+            ' ',
+        )
         .replace(/\blayer\b/gi, ' ')
         .trim()
         .replace(/\s+/g, ' ')
@@ -80,12 +83,17 @@ export function cssImports(css: string): CssImport[] {
             depth === 0 &&
             character === '@' &&
             css.slice(index + 1, index + 7).toLowerCase() === 'import' &&
-            (isSpace(css[index + 7]) || css[index + 7] === '"' || css[index + 7] === "'" || css[index + 7] === 'u')
+            (isSpace(css[index + 7]) ||
+                css[index + 7] === '"' ||
+                css[index + 7] === "'" ||
+                css[index + 7] === 'u')
         ) {
             let end = index + 7
             while (end < css.length && css[end] !== ';' && css[end] !== '{') {
-                if (css[end] === '"' || css[end] === "'") end = skipString(css, end)
-                else if (css[end] === '/' && css[end + 1] === '*') end = skipComment(css, end)
+                if (css[end] === '"' || css[end] === "'")
+                    end = skipString(css, end)
+                else if (css[end] === '/' && css[end + 1] === '*')
+                    end = skipComment(css, end)
                 else end += 1
             }
             const parsed = parsePrelude(css.slice(index + 7, end))
@@ -103,15 +111,29 @@ export const appliesToPrint = (media: string): boolean =>
     media === '' ||
     media
         .split(',')
-        .map((query) => query.trim().toLowerCase().replace(/^only\s+/, ''))
+        .map((query) =>
+            query
+                .trim()
+                .toLowerCase()
+                .replace(/^only\s+/, ''),
+        )
         .some((query) => query === 'print' || query === 'all')
 
 /** How `themeFromCssFile()` treats an import specifier. */
 export function importKind({ specifier, url }: CssImport): ImportKind {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(specifier) && !/^[a-z]:[\\/]/i.test(specifier)) {
-        return specifier.toLowerCase().startsWith('file:') ? 'refused' : 'skipped'
+    if (
+        /^[a-z][a-z0-9+.-]*:/i.test(specifier) &&
+        !/^[a-z]:[\\/]/i.test(specifier)
+    ) {
+        return specifier.toLowerCase().startsWith('file:')
+            ? 'refused'
+            : 'skipped'
     }
-    if (specifier.startsWith('/') || specifier.startsWith('\\') || /^[a-z]:[\\/]/i.test(specifier)) {
+    if (
+        specifier.startsWith('/') ||
+        specifier.startsWith('\\') ||
+        /^[a-z]:[\\/]/i.test(specifier)
+    ) {
         return 'refused'
     }
     if (specifier.startsWith('./') || specifier.startsWith('../')) {

@@ -11,7 +11,10 @@ import {
 import { notoSans } from '../fixtures.ts'
 
 const fixtureCss = (path: string): string =>
-    readFileSync(new URL(`../../../../fixtures/${path}`, import.meta.url), 'utf8')
+    readFileSync(
+        new URL(`../../../../fixtures/${path}`, import.meta.url),
+        'utf8',
+    )
 
 const app = themeFromCss(fixtureCss('themes/tanstack-dummy-styles.css'), {
     source: 'web/src/styles.css',
@@ -41,23 +44,30 @@ describe.each(backends)('themes on the %s backend', (backend) => {
         // not followed by themeFromCss() (themeFromCssFile() would).
         expect(themed.themeWarnings).toHaveLength(8)
         for (const { code, path, message } of themed.themeWarnings) {
-            expect([code, path]).toEqual(['INVALID_THEME', 'web/src/styles.css'])
-            expect(message).toMatch(/^`@import '@rentnerkev\/\w+\/tailwind\.css'`/)
+            expect([code, path]).toEqual([
+                'INVALID_THEME',
+                'web/src/styles.css',
+            ])
+            expect(message).toMatch(
+                /^`@import '@rentnerkev\/\w+\/tailwind\.css'`/,
+            )
         }
         const plain = await engine()
-        for (const [token, value] of [
+        const pairs = [
             ['bg-primary', 'bg-[#2563eb]'],
             ['bg-rentner-accent', 'bg-[#2563eb]'],
             ['bg-rentner-surface', 'bg-[#ffffff]'],
             ['bg-paper', 'bg-[#ffffff]'],
-        ] as const) {
-            expect(
+        ] as const
+        const results = await Promise.all(
+            pairs.map(async ([token, value]) =>
                 same(
                     await themed.render(box(token)),
                     await plain.render(box(value)),
                 ),
-            ).toBe(true)
-        }
+            ),
+        )
+        expect(results).toEqual(pairs.map(() => true))
     })
 
     test('scopes and JS overrides come last', async () => {
@@ -88,7 +98,10 @@ describe.each(backends)('themes on the %s backend', (backend) => {
         const plain = await engine()
         // `h-10` = 2.5rem: 50px at 20px per rem.
         expect(
-            same(await large.render(box('')), await plain.render(box('h-[50px]'))),
+            same(
+                await large.render(box('')),
+                await plain.render(box('h-[50px]')),
+            ),
         ).toBe(true)
     })
 

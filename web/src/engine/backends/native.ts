@@ -3,7 +3,6 @@ import type { NativeBinding } from '../../native/loader.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
 import type { Backend, BackendOptions } from '../Types/backend.ts'
 
-
 const nativeTheme = ({
     stylesheets,
     variables,

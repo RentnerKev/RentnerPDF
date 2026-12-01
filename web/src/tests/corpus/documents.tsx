@@ -2,7 +2,8 @@
 // IR is committed as `fixtures/documents/<name>.json`, with the image files
 // of a document listed in `<name>.assets.json` (`bun run fixtures:generate`),
 // for the Rust snapshot, visual and determinism suites. The columnar channel
-// of data tables is committed as `fixtures/channel/<name>.<buffer>`.
+// of data tables is committed as `fixtures/channel/<name>.<buffer>`. Every
+// corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
 import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
@@ -12,6 +13,7 @@ import { PageSizes } from './documents/page-sizes.tsx'
 import { PageTemplates } from './documents/page-templates.tsx'
 import { Pagination } from './documents/pagination.tsx'
 import { Tables } from './documents/tables.tsx'
+import { Themes } from './documents/themes.tsx'
 import { Typography } from './documents/typography.tsx'
 import type { CorpusDocument } from './Types/corpus.ts'
 
@@ -60,6 +62,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'navigation',
         covers: 'internal and external links, anchors, nested heading bookmarks, explicit and suppressed bookmarks, a link split across pages, creator and creation date',
         element: <Navigation />,
+    },
+    {
+        name: 'themes',
+        covers: 'design tokens from the corpus theme: app @theme colors (oklch, color-mix), a title size with paired values, a gutter narrowed by a JS override, RentnerTable tokens through the .rentner-pdf scope and @media print instead of dark :root values',
+        element: <Themes />,
     },
     {
         name: 'data-table',

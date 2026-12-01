@@ -342,15 +342,27 @@ fn js_overrides_follow_theme_rules() {
             ("--color-brand".into(), " #0f766e ".into()),
             ("--rentner-surface".into(), "initial".into()),
             ("color".into(), "red".into()),
+            ("--text-*".into(), "red".into()),
         ],
         ..ThemeOptions::default()
     });
+    let options = ThemeOptions::default();
+    let messages: Vec<String> = issues
+        .iter()
+        .map(|issue| {
+            let warning = issue.warning(&options);
+            format!("{} {}", warning.path().unwrap_or("-"), warning.message())
+        })
+        .collect();
     assert_eq!(
-        issues,
-        [ThemeIssue::InvalidVariable {
-            name: "color".into()
-        }]
+        messages,
+        [
+            "theme.variables `color` is ignored: theme variables are custom properties such as `--color-brand`",
+            "theme.variables `--text-*` resets a namespace and only accepts `initial`",
+        ]
     );
+    // The rejected reset leaves the text sizes alone.
+    assert!(system.theme().text("sm").is_some());
     assert_eq!(background(&system, "bg-brand"), "#0f766e");
     assert_eq!(issue(&system, "bg-white").code, WarningCode::InvalidValue);
     assert!(system.theme().var("--rentner-surface").is_none());

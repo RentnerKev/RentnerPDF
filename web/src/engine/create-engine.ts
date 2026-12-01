@@ -70,7 +70,9 @@ export async function createEngine(
     }
     const themeWarnings = Object.freeze([
         ...theme.warnings,
-        ...backend.themeWarnings.map((warning) => toWarning(warning, undefined)),
+        ...backend.themeWarnings.map((warning) =>
+            toWarning(warning, undefined),
+        ),
     ])
     return {
         backend: backend.name,

@@ -42,6 +42,11 @@ SVG, link and letterhead input since Phase 2:
 - **Links:** `href` accepts `#id` and the `http`, `https`, `mailto` and `tel` schemes only; `javascript:`, `file:`, `data:` and relative paths are `INVALID_DOCUMENT`.
 - **Letterheads:** PDFs are parsed by hayro-syntax (pure Rust, fuzzed upstream); encrypted files are rejected; only the selected page's content and resources are copied into the output.
 
+Theme input since Phase 3 (D-22):
+
+- **Theme CSS (`themeFromCss()`, `EngineOptions.theme`):** read by a hand-written Rust reader that never fetches anything and never panics: at most 4 MiB and 50,000 custom properties per stylesheet (the rest is ignored), 16 levels of `@layer`/`@media` nesting, 256 stylesheets, 10,000 JS overrides, 32 scope selectors of at most 256 bytes, 32 levels of `var()` references (cycles are detected). Every problem is an `INVALID_THEME` warning, never an error. Property tests (`style/tests/theme_properties.rs`, proptest) feed arbitrary text and CSS token soup to the reader and the theme builder and check that well-formed declarations are read exactly and that the layers resolve in the documented order; a deterministic smoke fuzzer runs next to them. The cargo-fuzz target for the reader joins the fuzzing setup above.
+- **Theme files (`themeFromCssFile()`, `@rentnerkev/pdf/node` only):** reads the file the integrator names and follows only relative `.css` imports that stay inside a root directory (default: the entry's directory, after resolving symlinks) and `.css` files of `@rentnerkev/*` packages, resolved like Node from the importing file and confined to their package directory. URLs and other packages are never read; absolute paths and `file:` URLs are refused; each file is read once, cycles are cut. Limits: 64 files, 16 levels of imports, 4 MiB per file, 16 MiB in all. Refused imports are warnings; only a missing entry file throws.
+
 Wall-clock limits are not enforced inside the engine (non-deterministic). Callers use `AbortSignal`; the engine checks a cancellation flag at page and paragraph granularity.
 
 ## Rust-side rules

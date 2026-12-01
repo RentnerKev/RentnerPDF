@@ -140,7 +140,13 @@ impl Theme {
             issues.push(ThemeIssue::TooManyVariables);
         }
         for (name, value) in options.variables.iter().take(MAX_VARIABLES) {
-            if css::is_custom_property(name) {
+            let reset = name == "--*" || name.ends_with("-*");
+            if reset && !value.trim().eq_ignore_ascii_case("initial") {
+                issues.push(ThemeIssue::Css {
+                    origin: Origin::Variables,
+                    issue: css::CssIssue::InvalidReset { name: name.clone() },
+                });
+            } else if css::is_custom_property(name) {
                 source.apply_variable(name, value);
             } else {
                 issues.push(ThemeIssue::InvalidVariable {

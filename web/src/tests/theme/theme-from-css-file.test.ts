@@ -8,7 +8,9 @@ import { MAX_IMPORT_DEPTH, themeFromCssFile } from '../../node.ts'
 // A throwaway project: an app entry that imports Tailwind, the RentnerPDF
 // tokens, a RentnerKev package's theme (a copy of fixtures/themes/rentner-table
 // in node_modules), local files and files it must not read.
-const fixtures = fileURLToPath(new URL('../../../../fixtures/', import.meta.url))
+const fixtures = fileURLToPath(
+    new URL('../../../../fixtures/', import.meta.url),
+)
 let project: string
 
 const write = (path: string, css: string): void => {
@@ -27,7 +29,10 @@ beforeAll(() => {
         { recursive: true },
     )
     write('outside.css', ':root { --outside: 1 }')
-    write('app/src/tokens.css', "@import './nested/radius.css';\n:root { --rentner-surface: #fafafa }")
+    write(
+        'app/src/tokens.css',
+        "@import './nested/radius.css';\n:root { --rentner-surface: #fafafa }",
+    )
     write('app/src/nested/radius.css', '@theme { --radius-card: 6px; }')
     write('app/src/print.css', '.rentner-pdf { --rentner-border: #cccccc }')
     write('app/src/screen.css', ':root { --rentner-border: #000000 }')
@@ -63,7 +68,9 @@ afterAll(() => {
 
 describe('themeFromCssFile', () => {
     test('reads imported files before the importer, once each', async () => {
-        const theme = await themeFromCssFile(join(project, 'app/src/styles.css'))
+        const theme = await themeFromCssFile(
+            join(project, 'app/src/styles.css'),
+        )
         expect(paths(theme)).toEqual([
             'node_modules/@rentnerkev/table/theme.css',
             'node_modules/@rentnerkev/table/tailwind.css',
@@ -76,13 +83,16 @@ describe('themeFromCssFile', () => {
         ])
         expect(
             theme.stylesheets.every(
-                ({ scopes }) => scopes.length === 1 && scopes[0] === '.rentner-pdf',
+                ({ scopes }) =>
+                    scopes.length === 1 && scopes[0] === '.rentner-pdf',
             ),
         ).toBe(true)
     })
 
     test('warns about the imports it refuses', async () => {
-        const theme = await themeFromCssFile(join(project, 'app/src/styles.css'))
+        const theme = await themeFromCssFile(
+            join(project, 'app/src/styles.css'),
+        )
         const messages = theme.warnings.map(({ code, message }) => {
             expect(code).toBe('INVALID_THEME')
             return message
@@ -90,12 +100,24 @@ describe('themeFromCssFile', () => {
         expect(messages).toHaveLength(6)
         const has = (text: string) =>
             messages.some((message) => message.includes(text))
-        expect(has("'./cycle-a.css'` is not followed: it imports a file that is already being read")).toBe(true)
-        expect(has("'../../outside.css'` is not followed: it leaves")).toBe(true)
-        expect(has("'./secret.txt'` is not followed: only .css files")).toBe(true)
+        expect(
+            has(
+                "'./cycle-a.css'` is not followed: it imports a file that is already being read",
+            ),
+        ).toBe(true)
+        expect(has("'../../outside.css'` is not followed: it leaves")).toBe(
+            true,
+        )
+        expect(has("'./secret.txt'` is not followed: only .css files")).toBe(
+            true,
+        )
         expect(has("'./missing.css'` is not followed")).toBe(true)
-        expect(has("'/etc/hosts.css'` is not followed: absolute paths")).toBe(true)
-        expect(has("'@rentnerkev/unknown/theme.css'` is not followed")).toBe(true)
+        expect(has("'/etc/hosts.css'` is not followed: absolute paths")).toBe(
+            true,
+        )
+        expect(has("'@rentnerkev/unknown/theme.css'` is not followed")).toBe(
+            true,
+        )
     })
 
     test('a wider root allows imports outside the entry directory', async () => {

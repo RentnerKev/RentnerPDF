@@ -39,7 +39,11 @@ export function normalizeTheme(
         throw new TypeError('rootFontSize must be a number of CSS pixels')
     }
     const parts: readonly (Theme | ThemeVariables)[] =
-        input === undefined ? [] : Array.isArray(input) ? input : [input as Theme | ThemeVariables]
+        input === undefined
+            ? []
+            : Array.isArray(input)
+              ? input
+              : [input as Theme | ThemeVariables]
     const stylesheets: BackendTheme['stylesheets'][number][] = []
     const variables: [string, string][] = []
     const warnings: RenderWarning[] = []

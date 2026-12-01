@@ -6,14 +6,14 @@
 
 mod common;
 
-use common::{corpus_documents, default_engine};
+use common::{corpus_documents, documents_engine};
 
 const REPEATS: usize = 3;
 const THREADS: usize = 4;
 
 #[test]
 fn repeated_renders_with_one_engine_are_byte_identical() {
-    let engine = default_engine();
+    let engine = documents_engine();
     for document in corpus_documents() {
         let first = engine.render(document.input()).expect("renders");
         for _ in 1..REPEATS {
@@ -28,8 +28,8 @@ fn repeated_renders_with_one_engine_are_byte_identical() {
 
 #[test]
 fn separate_engines_produce_identical_bytes() {
-    let first = default_engine();
-    let second = default_engine();
+    let first = documents_engine();
+    let second = documents_engine();
     for document in corpus_documents() {
         assert!(
             first.render(document.input()).expect("renders")
@@ -42,7 +42,7 @@ fn separate_engines_produce_identical_bytes() {
 
 #[test]
 fn concurrent_renders_on_one_engine_produce_identical_bytes() {
-    let engine = default_engine();
+    let engine = documents_engine();
     let documents = corpus_documents();
     let expected: Vec<Vec<u8>> = documents
         .iter()
@@ -82,7 +82,7 @@ fn concurrent_renders_on_one_engine_produce_identical_bytes() {
 
 #[test]
 fn renders_carry_no_time_or_random_identifiers() {
-    let engine = default_engine();
+    let engine = documents_engine();
     for document in corpus_documents() {
         let pdf = engine.render(document.input()).expect("renders");
         let text = String::from_utf8_lossy(&pdf);

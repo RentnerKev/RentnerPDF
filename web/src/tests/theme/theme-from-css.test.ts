@@ -7,6 +7,9 @@ import {
 } from '../../theme/css-imports.ts'
 import { normalizeTheme } from '../../theme/normalize.ts'
 
+const kind = (specifier: string, url = false) =>
+    importKind({ specifier, url, media: '' })
+
 describe('themeFromCss', () => {
     test('keeps the CSS with the default scope as plain, frozen data', () => {
         const css = '@theme { --color-brand: #0f766e; }'
@@ -100,8 +103,6 @@ describe('cssImports', () => {
     })
 
     test('classifies specifiers', () => {
-        const kind = (specifier: string, url = false) =>
-            importKind({ specifier, url, media: '' })
         expect(kind('./a.css')).toBe('relative')
         expect(kind('../a.css')).toBe('relative')
         expect(kind('a.css', true)).toBe('relative')

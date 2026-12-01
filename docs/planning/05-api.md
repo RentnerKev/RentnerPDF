@@ -255,9 +255,14 @@ Implementation details settled in Phase 1 step 3 (`core/crates/rentnerpdf/src/st
 - **Typed `style`:** camelCase CSS properties on pages, views and text nodes (`paddingTop`, `fontSize`, `color`, …). Numbers are points; strings are CSS values (`'5mm'`, `'1rem'`, `'calc(100% - 20mm)'`, `'oklch(…)'`, `var(--token)`); unitless properties take numbers (`lineHeight` as a multiplier, `fontWeight`, `opacity`, `flexGrow`, `widows`). Shorthands apply before longhands (`padding`, then `paddingTop`). Like inline styles in CSS, typed properties come after all normal class rules and before `!important` class rules; they set plain properties, so an important `text-sm!` still brings its paired line height. Unknown properties and wrong enum values are `INVALID_DOCUMENT`; invalid string values are `INVALID_VALUE` warnings at `….style.<property>`.
 - **Warnings:** each carries `code`, `message`, the node `path` and, for classes, `class` and an optional `suggestion`. A problem that repeats (the same class on 10,000 rows) is reported once, at its first node. Unknown variants (`foo:`) are `UNKNOWN_CLASS`; Tailwind variants with a paper meaning that are not implemented yet (`nth-*:`, `not-*:`, `*-of-type:`, arbitrary `[&>p]:`) are `UNSUPPORTED_CLASS`. A class token over 512 bytes is `INVALID_VALUE`; a `className` over 16 KiB or 512 classes is a `LIMIT_EXCEEDED` error (`Limits`). `strict` errors use the code `UNSUPPORTED_CLASS` with the warning's text.
 - **Cache:** up to 8,192 distinct class strings per engine; further strings are parsed on every use. The built-in theme is built once per process.
-- **Root values:** the root font size is 16 px (`rootFontSize` follows with app themes in Phase 3), the root line height 1.5 (Tailwind's preflight) and the root color black.
+- **Root values:** the root font size is 16 px (`createEngine({ rootFontSize })` since Phase 3), the root line height 1.5 (Tailwind's preflight) and the root color black.
 
-Tooling compatibility (verified against current docs on 30.11.2026):
+Settled in Phase 3 round 1 (coverage and tooling):
+
+- **Support matrix:** [`docs/tailwind-support.md`](../tailwind-support.md) is generated from the utility and variant tables (`bun run support-matrix:update`); `cargo test` fails when it drifts. It also classifies every class Tailwind CSS IntelliSense suggests for Tailwind 4.3.5 plus `tailwind.css` (23,521 classes, committed as `fixtures/classname/tailwind-classes.txt` with the variant list next to it): none is unknown. Each class is **rendered**, **parsed with rendering planned** (accepted without a warning but not yet applied by layout or paint: rounded corners, `opacity-*`, text decoration, white space and word breaking, numeric font variants, text overflow, dashed/dotted/double borders), **unsupported with advice** (`UNSUPPORTED_CLASS`) or **without effect on paper** (`NO_EFFECT`). New: `flex-1/2` fractions (`flex: 50%`), `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`; advice for safe and last-baseline alignment (`items-center-safe`, `items-baseline-last`, …), `content-baseline`, `justify-baseline`, `invisible`, `collapse`, `inline-table`; `visible`, `isolate` and `isolation-auto` have no effect.
+- **Drift guards:** `web/src/tests/tailwind` fails when the embedded Tailwind `theme.css`, the class and variant lists or the tailwind-merge fixture differ from the installed `tailwindcss` and `tailwind-merge`; `bun run fixtures:tailwind` regenerates them. `__unstable__loadDesignSystem` is only used there and in `scripts/tailwind`, never at runtime.
+
+Tooling compatibility (verified against current docs on 30.11.2026; IntelliSense re-verified on 01.12.2026 with `bun run intellisense:check`, see [IntelliSense setup](#intellisense-setup)):
 
 | Tool                           | How it works with RentnerPDF                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -266,7 +271,25 @@ Tooling compatibility (verified against current docs on 30.11.2026):
 | **tailwind-merge**             | v3 supports Tailwind v4.0–4.3; custom colors in `--color-*` need no configuration. RentnerPDF exports a plain config object (`@rentnerkev/pdf/tailwind-merge`) for `extendTailwindMerge` that registers the print utilities – no dependency on tailwind-merge in our package                                                                                                                                                                                                       |
 | **Prettier/Bun class sorting** | Order does not change our semantics beyond "last wins" for conflicts, same as with `twMerge`                                                                                                                                                                                                                                                                                                                                                                                       |
 
-`@rentnerkev/pdf/tailwind.css` contains additive `@theme default` tokens only (`--color-paper`, `--color-ink`, `--spacing-page`, which give `bg-paper`, `text-ink` and `p-page`), value keys for `widows-*`/`orphans-*`, and `@utility` stubs that give browsers the closest CSS (`keep-with-next` → `break-after: avoid`). It never redefines Tailwind's or the app's tokens. It exists for editors and theme sharing; no Tailwind build step is ever needed to render PDFs, and the engine compiles the same file into its default theme.
+`@rentnerkev/pdf/tailwind.css` contains additive `@theme default` tokens only (`--color-paper`, `--color-ink`, `--spacing-page`, which give `bg-paper`, `text-ink` and `p-page`), value keys for `widows-*`/`orphans-*`, and `@utility` stubs that give browsers the closest CSS (`keep-with-next` → `break-after: avoid`, `repeat-header` → `display: table-header-group`, `widows-*`/`orphans-*` → `widows`/`orphans`). It never redefines Tailwind's or the app's tokens (tested against Tailwind's `theme.css`). It exists for editors and theme sharing; no Tailwind build step is ever needed to render PDFs, and the engine compiles the same file into its default theme. Its source is `core/crates/rentnerpdf/assets/theme/tailwind.css`; the build copies it to `dist/tailwind.css`.
+
+`@rentnerkev/pdf/tailwind-merge` exports `rentnerPdfMergeConfig` (plain data and validator functions, no tailwind-merge import), `isLineCount` and the `RentnerPdfClassGroupId` type: `extendTailwindMerge<RentnerPdfClassGroupId>(rentnerPdfMergeConfig)` dedupes `widows-*`, `orphans-*`, `repeat-header` and `keep-with-next` against `break-after-*`. The fixture `fixtures/classname/tailwind-merge.json` (tailwind-merge 3.7.1, 54 class lists) keeps the Rust cascade and `twMerge` in agreement.
+
+### IntelliSense setup
+
+Verified on 01.12.2026 by driving `@tailwindcss/language-server` 0.16.0 (the server inside the VS Code extension) with `bun run intellisense:check`, in temporary projects that are deleted afterwards:
+
+| Scenario | Setup | First completion | Suggestions | Checked |
+| --- | --- | --- | --- | --- |
+| (a) Bun-only service: `tailwindcss` 4.3.5 dev dependency, editor-only `pdf.css` with both imports and an app `@theme` token, own JSX runtime | 0.2 s (cached install) | 3.4–3.8 s | 23,918 | Completion in `className`, inside `cn('…')` and in `rowClassName`: `keep-with-next`, `repeat-header`, `widows-2`, `orphans-3`, `break-inside-avoid`, `bg-paper`, `text-ink`, `p-page`, `w-full`, `text-red-600`, `bg-gray-50`; hover `.keep-with-next { break-after: avoid; }` and `.widows-2 { widows: 2; }`; no diagnostics |
+| (b) Copy of TanstackDummy (`f681dbd9`, TanStack Start 1.169, Tailwind 4.3.5) with one added `@import '@rentnerkev/pdf/tailwind.css'` in `web/src/styles.css` | 9.5–14.8 s (shallow clone and full `bun install`) | 3.4–3.6 s | 26,090 (with the sibling packages' utilities) | Same as (a) |
+
+Windows 11, Intel Core i7-1255U; other builds ran in parallel, so the times vary.
+
+- **React/Tailwind projects** (TanStack Start, Next.js, Vite): add `@import '@rentnerkev/pdf/tailwind.css';` after `@import 'tailwindcss';` in the existing CSS entry. Nothing else; auto-detection finds the entry.
+- **Bun/Node services without a web frontend:** `bun add -d tailwindcss` and an editor-only `pdf.css` with `@import 'tailwindcss'; @import '@rentnerkev/pdf/tailwind.css';` plus the app's `@theme` tokens. No build step reads it; `themeFromCssFile('pdf.css')` shares its tokens with the engine. If the extension does not find it, point `tailwindCSS.experimental.configFile` to it.
+- **`cn()`/`clsx()`/`twMerge()`:** `className` is in the extension's default `tailwindCSS.classAttributes`; for class strings inside helper calls add `"tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"]` to the workspace settings (`.vscode/settings.json`). Props such as `rowClassName` need an entry in `tailwindCSS.classAttributes` (`["class", "className", "rowClassName", "headerClassName"]`).
+- **Startup:** the language server indexes the workspace once after it starts; until then completion is empty (measured: 3.4–3.8 s for the first completion). This is the same in every Tailwind project.
 
 ## D-22 – Themes and design tokens
 
@@ -288,7 +311,31 @@ Paper tokens: the sibling packages default to a dark UI (for example `--rentner-
 
 **Decision (30.11.2026):** Accepted, refined by [Spike F](spikes/f-classname-tailwind.md) as described above; the maintainer agreed to the paper values and the `.rentner-pdf` default scope.
 
-Built-in default since Phase 1 step 3: `theme.css` of Tailwind v4.3.5 (embedded unchanged, notice in `THIRD_PARTY_NOTICES.md`), the additive tokens `--color-paper`, `--color-ink` and `--spacing-page: 20mm`, and the paper values above, read by a minimal `@theme`/`:root` reader. The `tailwind.css` file, `themeFromCss()`, JS overrides and the clipping option arrive in Phase 3.
+Built-in default since Phase 1 step 3: `theme.css` of Tailwind v4.3.5 (embedded unchanged, notice in `THIRD_PARTY_NOTICES.md`), the additive tokens `--color-paper`, `--color-ink` and `--spacing-page: 20mm`, and the paper values above. Since Phase 3 round 1 the additive tokens come from the shipped `tailwind.css`, and app themes are read (the clipping option follows).
+
+Implementation details settled in Phase 3 round 1:
+
+```ts
+import { createEngine, themeFromCss } from '@rentnerkev/pdf'
+import { themeFromCssFile } from '@rentnerkev/pdf/node'
+
+const engine = await createEngine({
+    theme: [
+        await themeFromCssFile('src/styles.css'), // follows ./ and @rentnerkev/* imports
+        themeFromCss(pdfCss, { scopes: ['.rentner-pdf', '.invoice'] }),
+        { '--color-brand': '#0f766e' }, // JS overrides, applied last
+    ],
+    rootFontSize: 16,
+})
+engine.themeWarnings // INVALID_THEME warnings; [] for a sound theme
+```
+
+- **`themeFromCss(css, { scopes, source })`** returns plain, frozen data (`{ stylesheets, warnings }`); the Rust engine reads the CSS when the engine is created, so native and WebAssembly behave the same. `scopes` defaults to `['.rentner-pdf']` (`DEFAULT_THEME_SCOPES`); `[]` reads `@theme` and `:root` only; selectors compare with collapsed whitespace, and a rule whose selector list contains a scope counts as scope. `source` names the CSS in warnings. Imports are not followed; relative and `@rentnerkev/*` imports produce a warning that points to `themeFromCssFile()`.
+- **What the reader takes:** `@theme` blocks at the top level with any options (`default`, `inline`, `reference`, `static`); custom properties on `:root`, `html`, `:host` and the scopes; the same inside `@layer` blocks and `@media` blocks whose query list contains `print` or `all` (up to 16 levels); `!important` is dropped. Everything else (`@utility`, `@keyframes`, `@supports`, other `@media`, style rules, nested rules) is skipped. Like Tailwind, a `@theme default` declaration never replaces a value a non-default `@theme` declaration set; `--name: initial` removes a variable; `--namespace-*: initial` removes a namespace (keeping `--font-weight-*` for `--font-*`, `--text-shadow-*` for `--text-*` and Tailwind's other exceptions); `--*: initial` removes every theme variable, also those of `tailwind.css` (paper tokens stay, they are no theme variables). `var()` and `--theme()` resolve with fallbacks, up to 32 levels.
+- **Override order, as resolved:** JS overrides → scope tokens → `:root` tokens → `@theme` variables (built-in, then app, in source order) → paper tokens. Only `@theme` variables and JS overrides define utilities (`--color-brand` → `bg-brand`); `:root` and scope tokens change the value of a theme variable of the same name and feed `var()`, as in the browser. JS overrides follow `@theme` rules (`'initial'`, `'--color-*': 'initial'`); every stylesheet applies before every override, whatever the list order in `createEngine({ theme })`.
+- **Garbage never fails:** malformed CSS, invalid token values (`--color-brand: nope`), undefined variables without fallback, cycles, unusable scopes, non-custom-property overrides, an invalid `rootFontSize` (1–1000 px) and exceeded limits become `INVALID_THEME` warnings in `engine.themeWarnings` (Rust: `Engine::theme_warnings()`), with the stylesheet's `source` (or `theme.stylesheets[<index>]`), `theme.variables` or `rootFontSize` as path. `strict` does not turn them into errors. Limits: 4 MiB and 50,000 custom properties per stylesheet, 256 stylesheets, 10,000 overrides, 32 scopes of at most 256 bytes.
+- **`themeFromCssFile(path, { scopes, root })`** (`@rentnerkev/pdf/node`) reads the file and, depth-first before it, what it imports: relative `.css` imports inside `root` (default: the entry's directory; symlinks resolved), and `.css` files of `@rentnerkev/*` packages, resolved like Node from the importing file and confined to their package. `tailwindcss` and `@rentnerkev/pdf/tailwind.css` are built in; other packages and URLs are never read; absolute paths and `file:` URLs are refused with a warning; imports with a media query apply only for `print`/`all`. Each file is read once (cycles are cut with a warning); at most 64 files, 16 levels of imports, 4 MiB per file and 16 MiB in all ([07 – Security](07-security.md)). A missing entry file throws; everything else is a warning in `theme.warnings`.
+- **Bindings:** `NativeEngine(fonts, defaultFonts, { strict, imageCacheBytes, theme: { stylesheets, variables, rootFontSize } })` and `themeWarnings()`; WebAssembly `EngineOptions.addThemeStylesheet(css, scopes, source)`, `addThemeVariable(name, value)`, `rootFontSize` and `Engine.themeWarnings()`. Engines without a theme share the process-wide built-in theme; a themed engine builds its own once, when it is created (THEMED_ENGINE_TIME).
 
 Color handling: Tailwind v4's default palette uses `oklch()`. The engine parses hex, `rgb()`, `hsl()`, `oklch()`, `oklab()` and simple `color-mix()` with its own CSS Color 4 code (no color crate in shipped code), converts to sRGB with CSS gamut mapping by default (clipping as an option), and supports alpha (transparency is forbidden in PDF/A-1; PDF/A-2+ allows it, and the validator reports conflicts). CMYK output is out of scope for 1.0.
 
@@ -337,7 +384,7 @@ Placeholder nodes evaluated in Rust (`PageNumber`, `TotalPages`, `Marker` like C
 interface EngineOptions {
     fonts?: FontSource[]
     defaultFont?: string | false
-    theme?: Theme // from themeFromCss() and/or an object
+    theme?: ThemeInput // themeFromCss() / themeFromCssFile() results, JS overrides, or a list of both
     rootFontSize?: number // px, default 16
     strict?: boolean // warnings become errors, except IGNORED_VARIANT and NO_EFFECT
     threads?: number | 'auto' // native only
@@ -351,6 +398,7 @@ type RenderInput = PdfElement | DocumentInput // elements are evaluated to the I
 
 interface Engine extends Disposable {
     readonly backend: 'native' | 'wasm'
+    readonly themeWarnings: readonly RenderWarning[] // INVALID_THEME, Phase 3
     render(doc: RenderInput, options?: RenderOptions): Promise<Uint8Array>
     renderDetailed(
         doc: RenderInput,

@@ -17,6 +17,12 @@ import type { DesignSystem } from '../../../../scripts/tailwind/Types/design-sys
 // Tailwind CSS IntelliSense and Tailwind builds see it.
 let designSystem: DesignSystem
 
+const read = (path: string) => ({
+    path,
+    base: '.',
+    content: readFileSync(path, 'utf8'),
+})
+
 const committed = (path: string): string =>
     readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
 
@@ -26,7 +32,9 @@ beforeAll(async () => {
 
 describe('tailwind.css', () => {
     test('registers the print utilities and tokens for IntelliSense', () => {
-        const classes = new Set(designSystem.getClassList().map(([name]) => name))
+        const classes = new Set(
+            designSystem.getClassList().map(([name]) => name),
+        )
         for (const name of [
             'keep-with-next',
             'repeat-header',
@@ -88,15 +96,14 @@ describe('tailwind.css', () => {
                     loadStylesheet: (
                         id: string,
                         base: string,
-                    ) => Promise<{ path: string; base: string; content: string }>
+                    ) => Promise<{
+                        path: string
+                        base: string
+                        content: string
+                    }>
                 },
             ) => Promise<{ build: (candidates: string[]) => string }>
         }
-        const read = (path: string) => ({
-            path,
-            base: '.',
-            content: readFileSync(path, 'utf8'),
-        })
         const require = createRequire(import.meta.url)
         const compiler = await compile(
             `@import 'tailwindcss';\n@import '@rentnerkev/pdf/tailwind.css';`,
@@ -105,7 +112,13 @@ describe('tailwind.css', () => {
                 loadStylesheet: async (id) =>
                     id === '@rentnerkev/pdf/tailwind.css'
                         ? read(tailwindCssPath)
-                        : read(require.resolve(id === 'tailwindcss' ? 'tailwindcss/index.css' : id)),
+                        : read(
+                              require.resolve(
+                                  id === 'tailwindcss'
+                                      ? 'tailwindcss/index.css'
+                                      : id,
+                              ),
+                          ),
             },
         )
         const css = compiler.build(['keep-with-next', 'p-4'])

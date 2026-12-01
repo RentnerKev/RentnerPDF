@@ -15,17 +15,15 @@ export type ClassDefinition =
  * additional class group id type.
  */
 export type RentnerPdfClassGroupId =
-    | 'rentnerpdf-widows'
-    | 'rentnerpdf-orphans'
-    | 'rentnerpdf-repeat-header'
+    'rentnerpdf-widows' | 'rentnerpdf-orphans' | 'rentnerpdf-repeat-header'
 
 /** The config object for `extendTailwindMerge`. */
 export interface RentnerPdfMergeConfig {
     readonly extend: {
         readonly classGroups: {
-            readonly [group in
-                | RentnerPdfClassGroupId
-                | 'break-after']: readonly ClassDefinition[]
+            readonly [
+                group in RentnerPdfClassGroupId | 'break-after'
+            ]: readonly ClassDefinition[]
         }
     }
 }

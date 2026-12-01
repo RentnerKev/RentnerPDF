@@ -3,11 +3,7 @@ import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { RenderWarning } from '../engine/Types/render-result.ts'
 import { appliesToPrint, cssImports, importKind } from './css-imports.ts'
-import {
-    themeScopes,
-    themeStylesheet,
-    themeWarning,
-} from './theme-from-css.ts'
+import { themeScopes, themeStylesheet, themeWarning } from './theme-from-css.ts'
 import type { CssImport } from './Types/css-imports.ts'
 import type {
     Theme,
@@ -55,6 +51,7 @@ const packageRoot = async (file: string): Promise<string> => {
     let directory = dirname(file)
     for (let level = 0; level < 8; level += 1) {
         try {
+            // oxlint-disable-next-line no-await-in-loop -- each level is checked only when the one below has no package.json
             await stat(join(directory, 'package.json'))
             return directory
         } catch {
@@ -140,6 +137,7 @@ async function readTheme(
     const css = await readFile(file, 'utf8')
     for (const cssImport of cssImports(css)) {
         if (!appliesToPrint(cssImport.media)) continue
+        // oxlint-disable-next-line no-await-in-loop -- imports are read one after another in CSS order
         const resolved = await resolveImport(cssImport, file, root)
         if (resolved === undefined) continue
         if (typeof resolved === 'string') {
@@ -174,6 +172,7 @@ async function readTheme(
             )
             continue
         }
+        // oxlint-disable-next-line no-await-in-loop -- an import's files come before the next import's
         await readTheme(reader, resolved.file, resolved.root, depth + 1)
     }
     reader.stylesheets.push(themeStylesheet(css, reader.scopes, path))

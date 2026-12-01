@@ -1,0 +1,36 @@
+themes: 1 page
+
+page 1: 419.53 x 595.28
+  rect 0.00 0.00 419.53x595.28 #fdfcf8
+  rect 56.69 56.69 306.14x55.20 #00786f
+  text 70.87 86.44 w=89.50 noto sans 700 normal 21.00pt #ffffff "Angebot"
+  text 70.87 100.38 w=114.58 noto sans 400 normal 9.00pt #e4eeed "Design-Tokens aus der App"
+  rect 56.69 126.07 306.14x77.85 #fdfcf8
+  rect 56.69 126.07 306.14x0.75 #d6d3d1
+  rect 56.69 203.16 306.14x0.75 #d6d3d1
+  rect 56.69 126.07 0.75x77.85 #d6d3d1
+  rect 362.09 126.07 0.75x77.85 #d6d3d1
+  text 71.62 152.56 w=111.34 noto sans 700 normal 10.50pt #00786f "Projekt Musterkunde"
+  text 71.62 170.56 w=267.45 noto sans 400 normal 10.50pt #57534e "Die Farben folgen dem Papier-Scope statt der dunklen"
+  text 71.62 185.56 w=82.71 noto sans 400 normal 10.50pt #57534e "Web-Oberfläche."
+  rect 56.69 218.09 306.14x21.75 #e4eeed
+  rect 56.69 239.09 306.14x0.75 #d6d3d1
+  text 62.69 232.66 w=56.00 noto sans 400 normal 10.50pt #1f2937 "Konzeption"
+  text 264.66 232.66 w=6.01 noto sans 400 normal 10.50pt #1f2937 "1"
+  text 306.44 232.66 w=50.40 noto sans 400 normal 10.50pt #1f2937 "1.200,00 €"
+  rect 56.69 260.84 306.14x0.75 #d6d3d1
+  text 62.69 254.41 w=56.61 noto sans 400 normal 10.50pt #1f2937 "Umsetzung"
+  text 264.66 254.41 w=6.01 noto sans 400 normal 10.50pt #1f2937 "3"
+  text 306.44 254.41 w=50.40 noto sans 400 normal 10.50pt #1f2937 "3.600,00 €"
+  rect 56.69 261.59 306.14x21.75 #e4eeed
+  rect 56.69 282.59 306.14x0.75 #d6d3d1
+  text 62.69 276.16 w=121.68 noto sans 400 normal 10.50pt #1f2937 "Abnahme und Übergabe"
+  text 264.66 276.16 w=6.01 noto sans 400 normal 10.50pt #1f2937 "1"
+  text 315.26 276.16 w=41.58 noto sans 400 normal 10.50pt #1f2937 "450,00 €"
+  rect 56.69 297.51 306.14x27.00 #b45309/10%
+  text 70.87 315.08 w=106.34 noto sans 700 normal 10.50pt #b45309 "Gültig bis 31.12.2026"
+  text 56.69 346.00 w=259.88 noto sans 400 normal 9.00pt #111827 "Seitenrand p-page (20mm), Abstände gutter (5mm aus der JS-"
+  text 56.69 358.00 w=73.34 noto sans 400 normal 9.00pt #111827 "Überschreibung)."
+
+outline
+  "Angebot" page 1 70.87 65.69
