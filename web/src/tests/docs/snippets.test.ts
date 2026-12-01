@@ -20,7 +20,7 @@ import {
     syncSnippets,
 } from '../../../../scripts/docs/snippets.ts'
 import { createElement } from 'react'
-import type { Engine, RenderResult } from '../../index.ts'
+import type { DocumentInput, Engine, RenderResult } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import { pageCount } from '../fixtures.ts'
 
@@ -48,6 +48,8 @@ const modules = [
     'usage/standards.tsx',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
+    'migration/pdfmake.ts',
+    'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
 ] as const
 
@@ -269,6 +271,65 @@ describe('migration snippets', () => {
         )
         expect(result.warnings).toEqual([])
         expect(result.pageCount).toBe(1)
+    })
+})
+
+describe('pdfmake migration snippets', () => {
+    test('definition, content and table examples render', async () => {
+        const module = 'migration/pdfmake.ts'
+        const engine = exported<Engine>(module, 'engine')
+        const results = await Promise.all(
+            ['confirmation', 'brochure', 'order'].map((name) =>
+                engine.renderDetailed(exported<DocumentInput>(module, name)),
+            ),
+        )
+        for (const result of results) {
+            expect(isPdf(result.pdf)).toBe(true)
+            expect(result.warnings).toEqual([])
+        }
+        expect(exported<number>(module, 'pages')).toBe(3)
+        const pdf = exported<Uint8Array>(module, 'pdf')
+        expect(readFileSync(join(workspace, 'order-confirmation.pdf'))).toEqual(
+            Buffer.from(pdf),
+        )
+        const response = exported<Response>(module, 'response')
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(pdf)
+    })
+
+    test('the factory invoice renders on one page without warnings', async () => {
+        const module = 'migration/pdfmake.ts'
+        const invoiceDocument = exported<(invoice: unknown) => DocumentInput>(
+            module,
+            'invoiceDocument',
+        )
+        const result = await exported<Engine>(module, 'engine').renderDetailed(
+            invoiceDocument(exported('migration/invoice.tsx', 'sampleInvoice')),
+        )
+        expect(result.warnings).toEqual([])
+        expect(result.pageCount).toBe(1)
+        expect(exported<Uint8Array>(module, 'invoicePdf')).toEqual(result.pdf)
+    })
+})
+
+describe('PDFKit migration snippets', () => {
+    test('the letter and the graphics render without warnings', () => {
+        expect(cleanResult('migration/pdfkit.tsx').pageCount).toBe(1)
+        expect(
+            cleanResult('migration/pdfkit.tsx', 'graphicsResult').pageCount,
+        ).toBe(1)
+    })
+
+    test('the statement repeats its table over three pages', async () => {
+        const module = 'migration/pdfkit.tsx'
+        const result = await exported<Engine>(module, 'engine').renderDetailed(
+            exported(module, 'statement'),
+        )
+        expect(result.warnings).toEqual([])
+        expect(result.pageCount).toBe(3)
+        expect(exported<Uint8Array>(module, 'pdf')).toEqual(result.pdf)
+        expect(readFileSync(join(workspace, 'statement.pdf'))).toEqual(
+            Buffer.from(result.pdf),
+        )
     })
 })
 
