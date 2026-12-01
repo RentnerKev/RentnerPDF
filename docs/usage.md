@@ -1138,10 +1138,10 @@ for await (const { pdf } of engine.renderMany(
 - **Images:** pass the same buffer for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
 - **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds about 0.03 ms to an invoice, React about 0.4 ms (S14 in [benchmarks](../benchmarks/README.md); indicative numbers in the [roadmap](planning/10-roadmap.md#phase-3--030-react-and-tailwind-developer-experience)).
 - **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is a few percent, as shaping is a small part of a render.
-- **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker for large documents.
+- **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker: `createWorkerEngine()` and `serveRenderWorker()` from `@rentnerkev/pdf/worker`, and `usePdf()` or `<PdfPreview>` from `@rentnerkev/pdf/react` for live previews ([API](planning/05-api.md#browser-preview-phase-4-round-2)).
 
 ## Playground
 
-`bun run playground:dev` builds a local web app, serves it on `http://127.0.0.1:4173` and rebuilds it on changes; `bun run playground:build` writes a static build to `web/playground/dist`. It is a JSX editor with examples (invoice, report, data table, factories), a live PDF preview rendered by the WebAssembly engine in the browser, and the render's warnings and wrap diagnostics. It needs `bun run build:wasm` first. It runs locally only.
+`bun run playground:dev` builds a local web app, serves it on `http://127.0.0.1:4173` and rebuilds it on changes; `bun run playground:build` writes a static build to `web/playground/dist`. It is a JSX editor with examples (invoice, report, data table, factories), a live PDF preview rendered by the WebAssembly engine in a Web Worker (`usePdf` with `createWorkerEngine`), and the render's warnings and wrap diagnostics. It needs `bun run build:wasm` first. It runs locally only.
 
-The editor holds one module that imports from `@rentnerkev/pdf` (own JSX runtime and factories; not `@rentnerkev/pdf/react` or other packages) and has a default export: a `Document` element, a factory document or a component without props. The local server only transpiles the TSX; rendering happens in the browser.
+The editor holds one module that imports from `@rentnerkev/pdf` (own JSX runtime and factories; not `@rentnerkev/pdf/react` or other packages) and has a default export: a `Document` element, a factory document or a component without props. The local server only transpiles the TSX; the module is evaluated on the page and rendered in the worker, so the editor stays responsive during large renders.

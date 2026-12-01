@@ -1,3 +1,4 @@
+import type { RenderInput } from '@rentnerkev/pdf'
 import type { ChangeEvent, KeyboardEvent } from 'react'
 import type {
     Problem,
@@ -9,12 +10,24 @@ import type { PlaygroundExample } from './examples.ts'
 /** Where the current source is in the transpile and render pipeline. */
 export type RenderStatus = 'loading' | 'rendering' | 'done' | 'failed'
 
+/**
+ * The editor's module: `idle` before the first source, `loading` while it
+ * is transpiled and imported, `ready` with its document or `failed`.
+ */
+export interface DocumentModuleState {
+    readonly status: 'idle' | 'loading' | 'ready' | 'failed'
+    /** The latest document; it stays while newer input fails. */
+    readonly document?: RenderInput
+    /** Syntax errors or the error thrown while loading the latest source. */
+    readonly problems: readonly Problem[]
+}
+
 /** The rendered document: the latest PDF stays visible while new input fails. */
 export interface DocumentRenderState {
     readonly status: RenderStatus
     readonly problems: readonly Problem[]
     readonly stats?: RenderStats
-    /** Blob URL of the latest successful PDF. */
+    /** Object URL of the latest successful PDF. */
     readonly pdfUrl?: string
 }
 

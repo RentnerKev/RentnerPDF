@@ -1,59 +1,64 @@
-import { useEffect, useState } from 'react'
-import { renderSource } from '../../../lib/document/render.ts'
-import type { DocumentRenderState } from '../Types/playground.ts'
+import { type UsePdfState, usePdf } from '@rentnerkev/pdf/react'
+import { playgroundRenderer, renderTime } from '../../../lib/document/engine.ts'
+import { errorProblem, resultProblems } from '../../../lib/document/problems.ts'
+import type {
+    DocumentModuleState,
+    DocumentRenderState,
+    RenderStatus,
+} from '../Types/playground.ts'
+import { useDocumentModule } from './useDocumentModule.ts'
 
-const pdfBlobUrl = (pdf: Uint8Array): string =>
-    URL.createObjectURL(
-        new Blob([pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
-    )
+const statusOf = (
+    module: DocumentModuleState,
+    pdf: UsePdfState,
+): RenderStatus => {
+    switch (module.status) {
+        case 'idle':
+            return 'loading'
+        case 'loading':
+            return 'rendering'
+        case 'failed':
+            return 'failed'
+        case 'ready':
+            return pdf.status === 'done' || pdf.status === 'failed'
+                ? pdf.status
+                : 'rendering'
+    }
+}
 
 /**
- * Renders `source` whenever it changes. Results of an older source that
- * finish late are dropped; the latest PDF stays visible while new input
- * fails, and its blob URL is revoked once a newer one replaces it.
+ * Turns `source` into a document on the page and renders it in the Web
+ * Worker with `usePdf`, so the editor stays responsive. The latest PDF
+ * stays visible while newer input fails.
  */
 export function useDocumentRender(source: string): DocumentRenderState {
-    const [render, setRender] = useState<DocumentRenderState>({
-        status: 'loading',
-        problems: [],
+    const module = useDocumentModule(source)
+    // The source is debounced already; render each new document at once.
+    const { state: pdf } = usePdf(module.document, {
+        engine: playgroundRenderer,
+        debounceMs: 0,
     })
-    const { pdfUrl } = render
+    const status = statusOf(module, pdf)
+    const problems =
+        module.status === 'failed'
+            ? module.problems
+            : pdf.status === 'failed'
+              ? [errorProblem(pdf.error)]
+              : resultProblems(pdf)
 
-    useEffect(() => {
-        if (source === '') return
-        let current = true
-        setRender((previous) => ({ ...previous, status: 'rendering' }))
-        const run = async () => {
-            const { pdf, stats, problems } = await renderSource(source)
-            if (!current) return
-            if (pdf === undefined) {
-                setRender((previous) => ({
-                    ...previous,
-                    status: 'failed',
-                    problems,
-                }))
-                return
-            }
-            const url = pdfBlobUrl(pdf)
-            setRender({
-                status: 'done',
-                problems,
-                pdfUrl: url,
-                ...(stats === undefined ? {} : { stats }),
-            })
-        }
-        void run()
-        return () => {
-            current = false
-        }
-    }, [source])
-
-    useEffect(
-        () => () => {
-            if (pdfUrl !== undefined) URL.revokeObjectURL(pdfUrl)
-        },
-        [pdfUrl],
-    )
-
-    return render
+    return {
+        status,
+        problems,
+        ...(pdf.pdf === undefined
+            ? {}
+            : {
+                  stats: {
+                      pageCount: pdf.pageCount ?? 0,
+                      bytes: pdf.pdf.byteLength,
+                      milliseconds: renderTime(pdf.pdf),
+                      backend: 'wasm',
+                  },
+              }),
+        ...(pdf.url === undefined ? {} : { pdfUrl: pdf.url }),
+    }
 }
