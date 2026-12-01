@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -89,4 +91,42 @@ test('serves only indexed tarballs and read requests', async () => {
         method: 'PUT',
     })
     expect(write.status).toBe(405)
+})
+
+test('relays packages it does not stage to an upstream registry', async () => {
+    const requested: string[] = []
+    const upstream = createServer((request, response) => {
+        requested.push(`${request.url} ${request.headers.accept}`)
+        if (request.url === '/@rentnerkev%2ftable')
+            response
+                .writeHead(200, { 'content-type': 'application/json' })
+                .end('{"name":"@rentnerkev/table"}')
+        else response.writeHead(404).end()
+    })
+    await new Promise<void>((done) => upstream.listen(0, '127.0.0.1', done))
+    const { port } = upstream.address() as AddressInfo
+    const relaying = await startLocalRegistry(
+        [entry],
+        directory,
+        `http://127.0.0.1:${port}/`,
+    )
+    try {
+        const relayed = await fetch(`${relaying.url}/@rentnerkev%2ftable`, {
+            headers: { accept: 'application/vnd.npm.install-v1+json' },
+        })
+        expect(relayed.status).toBe(200)
+        expect(await relayed.json()).toEqual({ name: '@rentnerkev/table' })
+        expect((await fetch(`${relaying.url}/left-pad`)).status).toBe(404)
+        const staged = await fetch(`${relaying.url}/@rentnerkev/pdf`)
+        expect(((await staged.json()) as { name: string }).name).toBe(
+            '@rentnerkev/pdf',
+        )
+        expect(requested).toEqual([
+            '/@rentnerkev%2ftable application/vnd.npm.install-v1+json',
+            '/left-pad */*',
+        ])
+    } finally {
+        await relaying.close()
+        await new Promise((done) => upstream.close(done))
+    }
 })

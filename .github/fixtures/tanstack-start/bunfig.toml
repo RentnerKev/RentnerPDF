@@ -1,0 +1,5 @@
+[install]
+# Same supply-chain gate as the repository: versions must be a day old.
+minimumReleaseAge = 86400
+linker = "isolated"
+globalStore = false

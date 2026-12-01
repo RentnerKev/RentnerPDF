@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+@import '@rentnerkev/pdf/tailwind.css';
+
+/* App tokens shared by the web UI and the PDFs. */
+@theme {
+    --color-brand: #0f766e;
+    --color-brand-muted: #ccfbf1;
+}

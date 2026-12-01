@@ -5,9 +5,12 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 
-// Minimal read-only npm registry for consumer tests. It serves only the staged
+// Minimal read-only npm registry for consumer tests. It serves the staged
 // RentnerPDF packages from packages/index.json, so npm, pnpm, Yarn and Bun can
 // resolve optional platform dependencies exactly as from the public registry.
+// With an upstream registry, it relays the metadata of every other package
+// (for projects that already use other packages of the scope); tarball URLs in
+// those documents still point at the upstream registry.
 
 export interface LocalRegistry {
     url: string
@@ -79,9 +82,29 @@ export function packument(
     }
 }
 
+/** The metadata URL of a package on a registry (`@scope%2fname`). */
+export const upstreamUrl = (upstream: string, name: string): string =>
+    `${upstream.replace(/\/+$/, '')}/${name.replace('/', '%2f')}`
+
+async function relay(
+    upstream: string,
+    name: string,
+    accept: string | undefined,
+): Promise<{ status: number; type: string; body: string }> {
+    const response = await fetch(upstreamUrl(upstream, name), {
+        headers: { accept: accept ?? 'application/json' },
+    })
+    return {
+        status: response.status,
+        type: response.headers.get('content-type') ?? 'application/json',
+        body: await response.text(),
+    }
+}
+
 export async function startLocalRegistry(
     entries: readonly PackageIndexEntry[],
     tarballDirectory: string,
+    upstream?: string,
 ): Promise<LocalRegistry> {
     const tarballs = readTarballs(entries, tarballDirectory)
     let baseUrl = ''
@@ -107,7 +130,18 @@ export async function startLocalRegistry(
                 .end(tarball.bytes)
             return
         }
-        const document = packument(entries, tarballs, path.slice(1), baseUrl)
+        const name = path.slice(1)
+        const document = packument(entries, tarballs, name, baseUrl)
+        if (!document && upstream !== undefined) {
+            relay(upstream, name, request.headers.accept).then(
+                ({ status, type, body }) =>
+                    response
+                        .writeHead(status, { 'content-type': type })
+                        .end(body),
+                () => response.writeHead(502).end(),
+            )
+            return
+        }
         if (!document) {
             response
                 .writeHead(404, { 'content-type': 'application/json' })
