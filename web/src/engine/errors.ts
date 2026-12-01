@@ -17,6 +17,7 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'ABORTED',
     'STANDARD_VIOLATION',
     'INTERNAL',
+    'ENGINE_CLOSED',
 ])
 
 const isCode = (value: string): value is RentnerPdfErrorCode => codes.has(value)

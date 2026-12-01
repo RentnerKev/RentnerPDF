@@ -81,6 +81,7 @@ export type {
     CacheOptions,
     Engine,
     EngineOptions,
+    FontSource,
     RenderInput,
 } from './engine/Types/engine.ts'
 export type { Limits, LimitsInput } from './engine/Types/limits.ts'
@@ -125,12 +126,27 @@ export {
 } from './ir/factories.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
+// The IR types that component props use, so props can be typed without
+// the `ir` namespace.
 export type {
+    Dir,
     FacturX,
     FacturXLevel,
     HeaderScope,
+    MarkerSelect,
+    NumberFormat,
+    Orientation,
+    PageNumberStyle,
+    PageNumbering,
+    PageScope,
+    PageSize,
     Relationship,
+    RunningTotals,
     Standard,
+    Style,
+    StyleLength,
+    TableFooter,
+    TextAlign,
 } from './ir/ir.generated.ts'
 export type {
     AttachmentInput,

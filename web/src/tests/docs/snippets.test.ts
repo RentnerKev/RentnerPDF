@@ -150,6 +150,8 @@ describe('usage snippets', () => {
         expect(exported<string>(module, 'cancelled')).toBe('ABORTED')
         expect(exported<Uint8Array>(module, 'inTime')).toEqual(pdf)
         expect(exported<number>(module, 'batchPages')).toBe(3)
+        cleanResult(module, 'greeting')
+        expect(exported<string>(module, 'closedCode')).toBe('ENGINE_CLOSED')
     })
 
     test('a streamed response carries the PDF', async () => {

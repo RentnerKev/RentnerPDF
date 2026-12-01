@@ -1,3 +1,4 @@
+/// <reference lib="esnext.disposable" preserve="true" />
 import type { DocumentInput } from '../../ir/Types/input.ts'
 import type { ThemeInput } from '../../theme/Types/theme.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
@@ -20,13 +21,17 @@ import type { PdfBytes, RenderResult, RenderWarning } from './render-result.ts'
  */
 export type RenderInput = PdfElement | DocumentInput
 
+/** The bytes of a TrueType or OpenType font file (the first font of a collection). */
+export type FontSource = Uint8Array | ArrayBuffer
+
 export interface EngineOptions {
     /**
      * TrueType or OpenType font files. The first font's family is the default
      * family; every font also serves as fallback for characters the others
      * lack. A family defined here replaces the bundled font of the same name.
+     * `Engine.registerFont` adds fonts later.
      */
-    fonts?: readonly Uint8Array[]
+    fonts?: readonly FontSource[]
     /**
      * Registers the bundled Noto Sans family (Regular, Bold, Italic, Bold
      * Italic; Latin, Greek, Cyrillic). It is the default family when `fonts`
@@ -168,4 +173,30 @@ export interface Engine {
     ): ReadableStream<Uint8Array<ArrayBuffer>>
     /** Cache sizes and hit counts, and the renders in progress. */
     stats(): EngineStats
+    /**
+     * Registers another font file, also while renders run. A render uses
+     * the fonts the engine has when its document reaches the engine (after
+     * its components are evaluated), so renders already there keep their
+     * output and later ones use the new font. It works like a font appended
+     * to `EngineOptions.fonts`, except that the default family never
+     * changes: a new family comes last in the fallback chain, a font of a
+     * family registered before adds a face to it (a bold face, say), and a
+     * family of the bundled Noto Sans replaces it. Rejects with
+     * `UNSUPPORTED_FONT` or `LIMIT_EXCEEDED` (`limits.maxFontBytes`) and
+     * leaves the fonts unchanged.
+     */
+    registerFont(font: FontSource): Promise<void>
+    /**
+     * Closes the engine. From the call on, renders, batches, `registerFont`
+     * and `stats` fail with `ENGINE_CLOSED`; renders in progress are
+     * cancelled and reject with `ABORTED` (with the `ENGINE_CLOSED` error as
+     * `cause`), native ones at their next page or paragraph. Resolves once
+     * they have stopped and the engine's memory, caches and threads are
+     * released; calling it again returns the same promise.
+     */
+    close(): Promise<void>
+    /** For `using engine = …`: starts `close()` without waiting for it. */
+    [Symbol.dispose](): void
+    /** For `await using engine = …`: `close()`. */
+    [Symbol.asyncDispose](): Promise<void>
 }

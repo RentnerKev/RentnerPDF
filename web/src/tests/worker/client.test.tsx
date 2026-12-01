@@ -1,7 +1,8 @@
 // `createWorkerEngine` against a worker served over a MessageChannel with a
 // fake backend: options cross as plain data, the IR and the PDF are
 // transferred while the caller's bytes are copied, errors come back with
-// code, IR path and JSX source, and signals and terminate() cancel.
+// code, IR path and JSX source, signals and close() cancel, and fonts
+// registered later take their turn with the renders.
 import { afterEach, describe, expect, test } from 'bun:test'
 import { Document, Page, Text } from '../../components/components.ts'
 import { RentnerPdfError } from '../../engine/errors.ts'
@@ -315,14 +316,70 @@ describe('createWorkerEngine', () => {
         expect(new TextDecoder().decode(await next)).toBe('%PDF-render 2')
     })
 
-    test('terminate() rejects pending and later renders with ABORTED', async () => {
+    test('close() rejects pending renders with ABORTED and later calls with ENGINE_CLOSED', async () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })
         const pending = settle(engine.render(hello))
-        engine.terminate()
-        expect(await pending).toMatchObject({ code: 'ABORTED' })
+        const waiting = settle(engine.renderDetailed(hello))
+        const closing = engine.close()
+        expect(engine.close()).toBe(closing)
+        await closing
+        for (const error of [await pending, await waiting]) {
+            expect(error).toMatchObject({ code: 'ABORTED' })
+            expect((error as Error).cause).toMatchObject({
+                code: 'ENGINE_CLOSED',
+            })
+        }
         expect(await settle(engine.renderDetailed(hello))).toMatchObject({
-            code: 'ABORTED',
+            code: 'ENGINE_CLOSED',
         })
+        expect(
+            await settle(engine.registerFont(new Uint8Array([1]))),
+        ).toMatchObject({ code: 'ENGINE_CLOSED' })
+    })
+
+    test('close() stops the worker; Symbol.asyncDispose closes too', async () => {
+        let stopped = 0
+        const worker = serve()
+        const port = Object.assign(worker.port, {
+            terminate: () => {
+                stopped += 1
+            },
+        })
+        {
+            await using engine = await createWorkerEngine({ worker: port })
+            await engine.render(hello)
+        }
+        expect(stopped).toBe(1)
+    })
+
+    test('registerFont() takes its turn with the renders and copies the bytes', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const font = new Uint8Array([7, 8, 9])
+        const before = engine.render(hello)
+        const registered = engine.registerFont(font.buffer)
+        const after = engine.render(hello)
+        await Promise.all([before, registered, after])
+        expect(worker.log.fonts).toHaveLength(1)
+        expect([...worker.log.fonts[0]!]).toEqual([7, 8, 9])
+        expect(worker.log.fonts[0]).not.toBe(font)
+        expect(font.byteLength).toBe(3)
+        expect(worker.log.documents).toHaveLength(2)
+        await engine.close()
+    })
+
+    test('registerFont() failures are RentnerPdfErrors', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const error = await settle(
+            engine.registerFont(new TextEncoder().encode('not a font')),
+        )
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error).toMatchObject({ code: 'UNSUPPORTED_FONT' })
+        expect(
+            await settle(engine.registerFont('font.ttf' as never)),
+        ).toBeInstanceOf(TypeError)
+        await engine.close()
     })
 })

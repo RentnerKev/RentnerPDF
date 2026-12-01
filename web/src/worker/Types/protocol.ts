@@ -27,6 +27,11 @@ export type WorkerRequestBody =
           readonly detailed: boolean
           readonly document: EncodedDocument
       }
+    | {
+          readonly type: 'registerFont'
+          /** A copy of the caller's font file. */
+          readonly font: Uint8Array
+      }
 
 /** A request as it is posted: the body with the protocol and its id. */
 export type WorkerRequest = WorkerRequestBody & {
@@ -53,6 +58,7 @@ export type WorkerReply =
           readonly type: 'renderedDetailed'
           readonly result: BackendRenderResult
       }
+    | { readonly type: 'fontRegistered' }
 
 /** The worker's answer to the request with the same `id`. */
 export type WorkerResponse = (

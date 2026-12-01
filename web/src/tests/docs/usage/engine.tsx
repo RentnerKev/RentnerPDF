@@ -105,11 +105,42 @@ export const download = (): Response =>
     })
 // #endregion stream
 
+// #region lifecycle
+// Fonts can come later, for example a font uploaded by a tenant: renders
+// that reach the engine afterwards use it, renders already running keep
+// their fonts, and documents that do not use it keep their bytes.
+await engine.registerFont(await readFile('fonts/NotoSansHebrew-Regular.ttf'))
+const greeting = await engine.renderDetailed(
+    <Document title="Greeting" lang="he">
+        <Page size="A4" className="p-page">
+            <Text>שלום</Text>
+        </Page>
+    </Document>,
+)
+
+// close() releases the engine (memory, caches, threads, the WebAssembly
+// instance): renders still running reject with ABORTED, later calls with
+// ENGINE_CLOSED. `await using` closes it at the end of the scope.
+let closedCode = ''
+{
+    await using scoped = await createEngine()
+    await scoped.render(letter)
+    await scoped.close()
+    try {
+        await scoped.render(letter)
+    } catch (error) {
+        if (error instanceof RentnerPdfError) closedCode = error.code // 'ENGINE_CLOSED'
+    }
+}
+// #endregion lifecycle
+
 export {
     backend,
     batchPages,
     cancelled,
+    closedCode,
     diagnostics,
+    greeting,
     inTime,
     pageCount,
     pdf,

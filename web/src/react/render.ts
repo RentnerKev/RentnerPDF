@@ -6,7 +6,7 @@
 import { createElement, type ErrorInfo, type ReactNode } from 'react'
 import { abortedError, deadline, raceAbort } from '../engine/abort.ts'
 import { toRentnerPdfError, RentnerPdfError } from '../engine/errors.ts'
-import { backendOf } from '../engine/markup.ts'
+import { type EngineInternals, internalsOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
 import { toRenderResult } from '../engine/render-result.ts'
 import type {
@@ -197,29 +197,23 @@ const engineError = (
     return withComponentStack(converted, stack)
 }
 
-const prepare = async (
-    element: ReactNode,
-    options: RenderToPdfOptions,
-    signal: AbortSignal,
-): Promise<{ backend: Backend; rendered: RenderedMarkup }> => {
-    const engine = options.engine ?? (await getDefaultEngine())
-    const backend = backendOf(engine)
-    return { backend, rendered: await renderToMarkup(element, { signal }) }
-}
-
 /**
  * Runs a whole React path render (React, then the engine) under one
- * signal: `options.signal` and `timeoutMs` cancel either phase.
+ * signal: `options.signal`, `timeoutMs` and closing the engine cancel
+ * either phase. A closed engine refuses the render with `ENGINE_CLOSED`.
  */
-const withDeadline = async <T>(
+const withEngine = async <T>(
     options: RenderToPdfOptions,
-    run: (signal: AbortSignal) => Promise<T>,
+    run: (engine: EngineInternals, signal: AbortSignal) => Promise<T>,
 ): Promise<T> => {
     checkTimeout(options.timeoutMs)
     if (options.signal?.aborted === true) throw aborted(options.signal.reason)
+    const engine = internalsOf(options.engine ?? (await getDefaultEngine()))
     const limit = deadline(options.signal, options.timeoutMs)
     try {
-        return await run(limit.signal)
+        return await engine.lifecycle.run(limit.signal, (signal) =>
+            run(engine, signal),
+        )
     } finally {
         limit.clear()
     }
@@ -242,10 +236,10 @@ export async function renderToPdf(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
-    return withDeadline(options, async (signal) => {
-        const { backend, rendered } = await prepare(element, options, signal)
+    return withEngine(options, async ({ backend, lifecycle }, signal) => {
+        const rendered = await renderToMarkup(element, { signal })
         try {
-            const pdf = backend.renderMarkup(rendered, signal)
+            const pdf = lifecycle.track(backend.renderMarkup(rendered, signal))
             return pdfBytes(await raceAbort(pdf, signal))
         } catch (error) {
             throw engineError(error, rendered, backend)
@@ -261,10 +255,12 @@ export async function renderToPdfDetailed(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
-    return withDeadline(options, async (signal) => {
-        const { backend, rendered } = await prepare(element, options, signal)
+    return withEngine(options, async ({ backend, lifecycle }, signal) => {
+        const rendered = await renderToMarkup(element, { signal })
         try {
-            const result = backend.renderMarkupDetailed(rendered, signal)
+            const result = lifecycle.track(
+                backend.renderMarkupDetailed(rendered, signal),
+            )
             return toRenderResult(await raceAbort(result, signal))
         } catch (error) {
             throw engineError(error, rendered, backend)
