@@ -23,6 +23,9 @@
 //!    out again with the new values (at most [`MAX_PASSES`] times).
 //! 6. `paint`: page fragments become the display list; running sums of
 //!    tables are shaped for each page in between (`table`).
+//! 7. `structure`: tagged documents get a structure tree, built from the
+//!    box tree in document order once it exists; painting marks every item
+//!    as the content of a box or as an artifact.
 
 mod fields;
 mod flow;
@@ -32,6 +35,7 @@ mod paint;
 mod paint_style;
 mod regions;
 mod sizing;
+mod structure;
 mod table;
 mod taffy_style;
 mod template;
@@ -51,6 +55,7 @@ use flow::EPSILON;
 use paginate::{Pagination, paginate};
 use paint::paint;
 use regions::{RegionPaint, paint_regions};
+use structure::Tagging;
 use template::{Area, Place};
 use tree::BoxTree;
 
@@ -88,9 +93,19 @@ pub(crate) fn layout(
         mut pagination,
         facts,
         regions,
+        tagging,
     } = run(document, styles, text, parallel, assets)?;
     let texts = table::shape_totals(&tree, &mut pagination, text)?;
-    let display = paint(&tree, &pagination, &texts, regions, &facts, text)?;
+    let mut display = paint(
+        &tree,
+        &pagination,
+        &texts,
+        regions,
+        &facts,
+        text,
+        tagging.as_ref(),
+    )?;
+    display.structure = tagging.map(|tagging| tagging.structure);
     let diagnostics = pagination
         .diagnostics
         .iter()
@@ -114,6 +129,8 @@ struct Run {
     pagination: Pagination,
     facts: Facts,
     regions: RegionPaint,
+    /// The structure tree of a tagged document.
+    tagging: Option<Tagging>,
 }
 
 /// Builds, sizes and paginates `document`, again while headers, footers or
@@ -126,6 +143,9 @@ fn run(
     assets: &Assets,
 ) -> Result<Run, Error> {
     let mut tree = BoxTree::build(document, styles, text, parallel, assets)?;
+    let tagging = document
+        .is_tagged()
+        .then(|| structure::build(&tree, document.meta.lang.as_deref()));
     let mut typesetter = Typesetter::new(text);
     // The height kept for each header and footer; it only grows, so the
     // passes converge.
@@ -162,7 +182,13 @@ fn run(
         let pagination = paginate(&tree, &reserved, text.limits, text.cancel)?;
         let facts = fields::collect(&tree, &pagination);
         let pending = tree.pending_body_fields(&facts);
-        let regions = paint_regions(&mut tree, &pagination, &facts, &mut typesetter)?;
+        let regions = paint_regions(
+            &mut tree,
+            &pagination,
+            &facts,
+            &mut typesetter,
+            tagging.as_ref(),
+        )?;
         let mut again = !pending.is_empty();
         for (height, needed) in reserved.iter_mut().zip(&regions.heights) {
             if *needed > *height + EPSILON {
@@ -176,6 +202,7 @@ fn run(
                 pagination,
                 facts,
                 regions,
+                tagging,
             });
         }
         tree.apply_body_fields(pending, &mut typesetter)?;

@@ -1,0 +1,505 @@
+//! Tagged PDF and PDF/UA-1: the structure tree of every node kind, reading
+//! order, artifacts, links, alt text rules, strict mode and determinism,
+//! checked in the PDF objects (krilla writes structure elements as plain
+//! dictionaries) and the decompressed page content.
+mod common;
+#[path = "tagging/structure.rs"]
+mod structure;
+
+use common::{contains, engine, fixture, noto_sans};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, RenderInput, Threads, WarningCode};
+use structure::{all, outline};
+
+/// A tagged document of 300 × 200 pt pages with these pages' JSON.
+fn tagged(pages: &[&str]) -> String {
+    format!(
+        r#"{{"v":0,"meta":{{"title":"Report","lang":"en"}},"tagged":true,"pages":[{}]}}"#,
+        pages.join(",")
+    )
+}
+
+/// A 300 × 200 pt page with the given children (JSON).
+fn page(children: &str) -> String {
+    format!(r#"{{"size":{{"width":300,"height":200}},"className":"p-4","children":[{children}]}}"#)
+}
+
+fn render(json: &str) -> Vec<u8> {
+    engine().render(json).expect("render")
+}
+
+fn render_with_image(json: &str) -> Vec<u8> {
+    engine()
+        .render(RenderInput::new(json.as_bytes()).with_assets(vec![fixture("images/rgb.png")]))
+        .expect("render")
+}
+
+/// The decompressed content streams of the pages; in tagged documents
+/// they start with marked content instead of krilla's y-flip.
+fn page_contents(pdf: &[u8]) -> Vec<String> {
+    common::streams(pdf)
+        .into_iter()
+        .filter(|stream| stream.contains("q 1 0 0 -1 0 "))
+        .collect()
+}
+
+fn strict_engine() -> Engine {
+    Engine::new(EngineOptions {
+        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
+        strict: true,
+        ..EngineOptions::default()
+    })
+    .expect("engine")
+}
+
+#[test]
+fn texts_are_paragraphs_and_headings_in_document_order() {
+    // `order` moves the heading below the paragraph on the page; the
+    // reading order stays the document order.
+    let pdf = render(&tagged(&[&page(
+        r#"{"t":"view","className":"flex flex-col","children":[
+            {"t":"text","role":"h2","text":"Results","className":"order-2"},
+            {"t":"text","text":"First paragraph.","className":"order-1"},
+            {"t":"text","role":"caption","text":"Table 1"},
+            {"t":"text","role":"blockquote","text":"Quoted."},
+            {"t":"text","role":"code","text":"let x = 1;"},
+            {"t":"text","alt":"five stars","text":"*****"},
+            {"t":"text","role":"presentation","text":"Plain"}
+        ]}"#,
+    )]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(H2{T=Results}(mc) P(mc) Caption(mc) BlockQuote(mc) Code(mc) \
+         P{Alt=five stars}(mc) mc)"
+    );
+}
+
+#[test]
+fn a_paragraph_split_over_pages_stays_one_element() {
+    let long = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(40);
+    let pdf = render(&tagged(&[&page(&format!(
+        r#"{{"t":"text","role":"h1","text":"Title"}},{{"t":"text","text":"{long}"}}"#
+    ))]));
+    assert!(common::page_count(&pdf) >= 2, "the text spans pages");
+    let paragraphs = all(&pdf, "P");
+    assert_eq!(paragraphs.len(), 1, "{paragraphs:?}");
+    // One marked-content sequence per page the paragraph is on.
+    let count = paragraphs[0].matches("mc").count();
+    assert_eq!(count, common::page_count(&pdf), "{}", paragraphs[0]);
+}
+
+#[test]
+fn views_with_roles_group_their_content() {
+    let pdf = render(&tagged(&[&page(
+        r#"{"t":"view","role":"section","lang":"de","children":[
+            {"t":"text","role":"h1","text":"Bericht"},
+            {"t":"view","role":"article","children":[{"t":"text","text":"Inhalt"}]},
+            {"t":"view","children":[{"t":"text","text":"Ohne Rolle","lang":"en"}]},
+            {"t":"view","role":"h2","className":"flex","children":[{"t":"text","text":"Teil"},{"t":"text","text":"zwei"}]},
+            {"t":"view","role":"div","children":[{"t":"text","text":"Box"}]},
+            {"t":"view","role":"part","children":[{"t":"text","text":"Part"}]},
+            {"t":"view","role":"blockquote","children":[{"t":"text","text":"Zitat"}]}
+        ]}"#,
+    )]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Sect{Lang=de}(H1{T=Bericht}(mc) Art(P(mc)) P{Lang=en}(mc) \
+         H2{T=Teil zwei}(mc mc) Div(P(mc)) Part(P(mc)) BlockQuote(P(mc))))"
+    );
+}
+
+#[test]
+fn lists_have_items_labels_and_bodies() {
+    let item = |label: &str, text: &str| {
+        format!(
+            r#"{{"t":"view","role":"listitem","className":"flex","children":[{{"t":"text","role":"label","text":"{label}"}},{{"t":"text","text":"{text}"}}]}}"#
+        )
+    };
+    let pdf = render(&tagged(&[&page(&format!(
+        r#"{{"t":"view","role":"list","children":[{},{},{{"t":"text","text":"Loose"}}]}},{{"t":"text","role":"label","text":"Not in a list"}}"#,
+        item("1.", "First"),
+        item("2.", "Second")
+    ))]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(L{ListNumbering=None}(LI(Lbl(mc) LBody(P(mc))) LI(Lbl(mc) LBody(P(mc))) \
+         LI(LBody(P(mc)))) P(mc))"
+    );
+}
+
+#[test]
+fn images_are_figures_with_alt_text_and_decorative_ones_artifacts() {
+    let pdf = render_with_image(&tagged(&[&page(
+        r#"{"t":"image","asset":0,"alt":"Company logo","className":"w-8"},
+           {"t":"image","asset":0,"alt":"","className":"w-8"},
+           {"t":"image","asset":0,"role":"artifact","className":"w-8"},
+           {"t":"view","role":"figure","alt":"Sales chart","children":[
+               {"t":"text","text":"Q1"},{"t":"image","asset":0,"className":"w-8"}]},
+           {"t":"view","role":"artifact","children":[{"t":"text","text":"Decoration"}]}"#,
+    )]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Figure{Alt=Company logo}(mc) Figure{Alt=Sales chart}(mc mc))"
+    );
+    let content = page_contents(&pdf).join("\n");
+    // The logo, the figure's text and its image are real content; the two
+    // decorative images (one run) and the decorative text are artifacts.
+    assert_eq!(content.matches("<</MCID").count(), 3, "{content}");
+    assert_eq!(
+        content.matches("/Artifact<</Type/Layout>>BDC").count(),
+        2,
+        "{content}"
+    );
+}
+
+#[test]
+fn tables_tag_sections_header_scopes_spans_and_fill_rows() {
+    let cell =
+        |text: &str| format!(r#"{{"t":"cell","children":[{{"t":"text","text":"{text}"}}]}}"#);
+    let pdf = render(&tagged(&[&page(&format!(
+        r#"{{"t":"table","children":[
+            {{"t":"row","header":true,"children":[{},{},{}]}},
+            {{"t":"row","children":[{{"t":"cell","role":"th","children":[{{"t":"text","text":"Tea"}}]}},{{"t":"cell","value":250}},{{"t":"cell","rowSpan":2,"children":[{{"t":"text","text":"Note"}}]}}]}},
+            {{"t":"row","children":[{{"t":"cell","colSpan":2,"children":[{{"t":"text","text":"Both"}}]}}]}},
+            {{"t":"row","children":[{}]}},
+            {{"t":"row","footer":true,"children":[{{"t":"cell","role":"th","scope":"both","children":[{{"t":"text","text":"Sum"}}]}},{{"t":"cell","value":250}}]}}
+        ]}}"#,
+        cell("Item"),
+        cell("Price"),
+        cell("Remark"),
+        cell("Short")
+    ))]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Table(\
+         THead(TR(TH{Scope=Column}(mc) TH{Scope=Column}(mc) TH{Scope=Column}(mc))) \
+         TBody(TR(TH{Scope=Row}(mc) TD(mc) TD{RowSpan=2}(mc)) TR(TD{ColSpan=2}(mc)) TR(TD(mc) TD TD)) \
+         TFoot(TR(TH{Scope=Both}(mc) TD(mc) TD))))"
+    );
+}
+
+#[test]
+fn a_presentation_table_has_no_table_structure() {
+    let pdf = render(&tagged(&[&page(
+        r#"{"t":"table","role":"presentation","children":[
+            {"t":"row","children":[{"t":"cell","children":[{"t":"text","text":"Left"}]},{"t":"cell","children":[{"t":"text","text":"Right"}]}]}
+        ]}"#,
+    )]));
+    assert_eq!(outline(&pdf), "Document{Lang=en}(P(mc) P(mc))");
+}
+
+#[test]
+fn repeated_header_rows_and_running_totals_are_artifacts() {
+    let rows: Vec<String> = (0..30)
+        .map(|index| {
+            format!(
+                r#"{{"t":"row","children":[{{"t":"cell","children":[{{"t":"text","text":"Row {index}"}}]}},{{"t":"cell","value":100}}]}}"#
+            )
+        })
+        .collect();
+    let pdf = render(&tagged(&[&page(&format!(
+        r#"{{"t":"table","columns":[{{}},{{"sum":true}}],"runningTotals":{{"carryForwardLabel":"Carried","broughtForwardLabel":"Brought"}},"children":[
+            {{"t":"row","header":true,"children":[{{"t":"cell","children":[{{"t":"text","text":"Item"}}]}},{{"t":"cell","children":[{{"t":"text","text":"Amount"}}]}}]}},
+            {}
+        ]}}"#,
+        rows.join(",")
+    ))]));
+    let pages = common::page_count(&pdf);
+    assert!(pages >= 2, "the table spans pages");
+    // The header cells hold the content of their first page only.
+    assert_eq!(
+        all(&pdf, "THead"),
+        ["THead(TR(TH{Scope=Column}(mc) TH{Scope=Column}(mc)))"]
+    );
+    assert_eq!(all(&pdf, "TD").len(), 60, "every body cell once");
+    let later = page_contents(&pdf)[1].clone();
+    assert!(
+        later.contains("/Artifact<</Type/Pagination>>BDC"),
+        "the repeated header and the running totals: {later}"
+    );
+    assert!(
+        !contains(&pdf, "Carried)"),
+        "running totals stay out of the structure"
+    );
+}
+
+#[test]
+fn data_tables_get_the_same_structure() {
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&fixture("documents/data-table.json")).expect("corpus JSON");
+    json["tagged"] = serde_json::Value::Bool(true);
+    let ir = serde_json::to_vec(&json).expect("JSON");
+    let assets = common::fixture_assets("documents/data-table");
+    let pdf = common::documents_engine()
+        .render(RenderInput::new(&ir).with_assets(assets))
+        .expect("render");
+    let heads = all(&pdf, "THead");
+    assert!(!heads.is_empty());
+    assert!(
+        heads
+            .iter()
+            .all(|head| head.starts_with("THead(TR(TH{Scope=Column}(mc)")),
+        "{heads:?}"
+    );
+    assert!(
+        all(&pdf, "TBody")
+            .iter()
+            .all(|body| body.contains("TR(TD(mc)"))
+    );
+}
+
+#[test]
+fn headers_footers_page_numbers_and_backgrounds_are_artifacts() {
+    let pdf = render(&tagged(&[
+        r##"{"size":{"width":300,"height":200},"className":"p-4 bg-gray-100",
+        "header":{"t":"text","text":"Running title","className":"border-b"},
+        "footer":{"t":"text","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages"}]},
+        "children":[{"t":"text","text":"Body","className":"bg-yellow-100"}]}"##,
+    ]));
+    assert_eq!(outline(&pdf), "Document{Lang=en}(P(mc))");
+    let content = &page_contents(&pdf)[0];
+    for artifact in [
+        "/Subtype/Header",
+        "/Subtype/Footer",
+        "/Type/Background",
+        "/Type/Layout",
+    ] {
+        assert!(content.contains(artifact), "{artifact} in {content}");
+    }
+}
+
+#[test]
+fn links_are_link_elements_with_their_annotations() {
+    let pdf = render(&tagged(&[
+        r##"{"size":{"width":300,"height":200},"className":"p-4",
+        "footer":{"t":"view","href":"https://example.com/imprint","children":[{"t":"text","text":"Imprint"}]},
+        "children":[
+            {"t":"view","href":"https://example.com","children":[{"t":"text","text":"Visit example.com"}]},
+            {"t":"view","href":"#end","className":"w-8 h-8 bg-gray-200"},
+            {"t":"text","text":"End","id":"end"}
+        ]}"##,
+    ]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Link{Alt=Visit example.com}(mc annot) Link{Alt=#end}(annot) P(mc) \
+         Link{Alt=Imprint}(annot))"
+    );
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/Contents(Visit example.com)"),
+        "annotations describe the link"
+    );
+    assert_eq!(
+        text.matches("/StructParent ").count(),
+        3,
+        "every annotation is tagged"
+    );
+}
+
+#[test]
+fn text_in_another_language_gets_a_span_in_a_cell() {
+    let pdf = render(&tagged(&[&page(
+        r#"{"t":"table","children":[{"t":"row","children":[{"t":"cell","children":[{"t":"text","text":"Danke","lang":"de"}]}]}]}"#,
+    )]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Table(TBody(TR(TD(Span{Lang=de}(mc))))))"
+    );
+}
+
+#[test]
+fn pdf_ua_1_writes_its_identification() {
+    let json = r#"{"v":0,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[{"t":"text","text":"Hello"}]}]}"#;
+    let pdf = render(json);
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("/MarkInfo<</Marked true"));
+    assert!(text.contains("/ViewerPreferences<</DisplayDocTitle true>>"));
+    assert!(
+        text.contains("pdfuaid:part>1<"),
+        "PDF/UA identification in the XMP"
+    );
+    assert!(
+        text.contains("/Outlines"),
+        "PDF/UA needs an outline, even an empty one"
+    );
+    assert_eq!(outline(&pdf), "Document{Lang=en}(P(mc))");
+}
+
+#[test]
+fn pdf_ua_1_combines_with_pdf_a() {
+    let json = r#"{"v":0,"meta":{"title":"Report","lang":"en","creationDate":"2026-12-01"},"standards":["pdf-a-3b","pdf-ua-1"],"pages":[{"children":[{"t":"text","role":"h1","text":"Hello"}]}]}"#;
+    let pdf = render(json);
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("pdfaid:part>3<"), "PDF/A identification");
+    assert!(text.contains("pdfuaid:part>1<"), "PDF/UA identification");
+    assert_eq!(outline(&pdf), "Document{Lang=en}(H1{T=Hello}(mc))");
+
+    let twice = r#"{"v":0,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1","pdf-ua-1"],"pages":[{}]}"#;
+    let error = engine().render(twice).expect_err("selected twice");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("standards[1]"));
+}
+
+#[test]
+fn pdf_ua_1_needs_title_language_alt_text_and_no_letterhead() {
+    let without = |meta: &str| {
+        format!(
+            r#"{{"v":0,"meta":{meta},"standards":["pdf-ua-1"],"pages":[{{"children":[{{"t":"text","text":"Hi"}}]}}]}}"#
+        )
+    };
+    let error = engine()
+        .render(&without(r#"{"lang":"en"}"#))
+        .expect_err("no title");
+    assert_eq!(error.code(), ErrorCode::StandardViolation);
+    assert_eq!(error.path(), Some("meta.title"));
+    let error = engine()
+        .render(&without(r#"{"title":"T"}"#))
+        .expect_err("no lang");
+    assert_eq!(error.code(), ErrorCode::StandardViolation);
+    assert_eq!(error.path(), Some("meta.lang"));
+
+    let image = r#"{"v":0,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[{"t":"view","children":[{"t":"image","asset":0}]}]}]}"#;
+    let error = engine()
+        .render(RenderInput::new(image.as_bytes()).with_assets(vec![fixture("images/rgb.png")]))
+        .expect_err("no alt");
+    assert_eq!(error.code(), ErrorCode::StandardViolation);
+    assert_eq!(error.path(), Some("pages[0].children[0].children[0]"));
+
+    let letterhead = r#"{"v":0,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"letterhead":{"asset":0}}]}"#;
+    let error = engine()
+        .render(
+            RenderInput::new(letterhead.as_bytes())
+                .with_assets(vec![fixture("pdf/letterhead.pdf")]),
+        )
+        .expect_err("letterhead");
+    assert_eq!(error.code(), ErrorCode::StandardViolation);
+    assert_eq!(error.path(), Some("pages[0].letterhead"));
+}
+
+#[test]
+fn missing_alt_text_warns_and_strict_mode_rejects_it() {
+    let json = tagged(&[&page(
+        r#"{"t":"image","asset":0,"className":"w-8"},{"t":"view","role":"figure","children":[{"t":"image","asset":0,"className":"w-8"}]}"#,
+    )]);
+    let input = || RenderInput::new(json.as_bytes()).with_assets(vec![fixture("images/rgb.png")]);
+    let output = engine().render_detailed(input()).expect("render");
+    let warnings: Vec<_> = output
+        .warnings
+        .iter()
+        .map(|warning| {
+            (
+                warning.code(),
+                warning.path().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            (
+                WarningCode::MissingAltText,
+                "pages[0].children[0]".to_owned()
+            ),
+            (
+                WarningCode::MissingAltText,
+                "pages[0].children[1]".to_owned()
+            ),
+        ],
+        "the figure's alt covers the image inside it"
+    );
+    let error = strict_engine().render(input()).expect_err("strict");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("pages[0].children[0]"));
+
+    // Untagged documents never ask for alt text.
+    let untagged = json.replace(r#""tagged":true"#, r#""tagged":false"#);
+    let output = strict_engine()
+        .render_detailed(
+            RenderInput::new(untagged.as_bytes()).with_assets(vec![fixture("images/rgb.png")]),
+        )
+        .expect("untagged");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+}
+
+#[test]
+fn unknown_roles_warn_once_and_strict_mode_rejects_them() {
+    let json = tagged(&[&page(
+        r#"{"t":"text","role":"heading","text":"A"},{"t":"text","role":"heading","text":"B"},{"t":"image","asset":0,"alt":"x","role":"section","className":"w-8"}"#,
+    )]);
+    let input = || RenderInput::new(json.as_bytes()).with_assets(vec![fixture("images/rgb.png")]);
+    let output = engine().render_detailed(input()).expect("render");
+    let roles: Vec<_> = output
+        .warnings
+        .iter()
+        .filter(|warning| warning.code() == WarningCode::UnknownRole)
+        .map(|warning| warning.path().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(
+        roles,
+        ["pages[0].children[0].role", "pages[0].children[2].role"]
+    );
+    assert_eq!(
+        outline(&output.pdf),
+        "Document{Lang=en}(P(mc) P(mc) Figure{Alt=x}(mc))"
+    );
+    let error = strict_engine().render(input()).expect_err("strict");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("pages[0].children[0].role"));
+}
+
+#[test]
+fn untagged_documents_have_no_structure() {
+    let document = |tagged: &str| {
+        format!(
+            r#"{{"v":0,"meta":{{"title":"T","lang":"en"}}{tagged},"pages":[{{"children":[{{"t":"text","role":"h1","text":"Hi"}},{{"t":"view","href":"https://example.com","children":[{{"t":"text","text":"Link"}}]}}]}}]}}"#
+        )
+    };
+    let plain = render(&document(""));
+    assert!(!contains(&plain, "/StructTreeRoot"));
+    assert!(!contains(&plain, "/MarkInfo"));
+    assert!(
+        !contains(&plain, "/Contents("),
+        "no annotation descriptions"
+    );
+    assert!(
+        page_contents(&plain)
+            .iter()
+            .all(|content| !content.contains("BDC"))
+    );
+    assert_eq!(render(&document(r#","tagged":false"#)), plain);
+    assert_eq!(render(&document(r#","standards":[]"#)), plain);
+}
+
+#[test]
+fn tagged_output_is_deterministic() {
+    let long = "Lorem ipsum dolor sit amet. ".repeat(200);
+    let json = tagged(&[&page(&format!(
+        r#"{{"t":"text","role":"h1","text":"Title"}},{{"t":"text","text":"{long}"}},{{"t":"view","href":"https://example.com","children":[{{"t":"text","text":"Link"}}]}}"#
+    ))]);
+    let with_threads = |threads: usize| {
+        Engine::new(EngineOptions {
+            fonts: vec![noto_sans("NotoSans-Regular.ttf")],
+            threads: Threads::Count(std::num::NonZeroUsize::new(threads).expect("non-zero")),
+            ..EngineOptions::default()
+        })
+        .expect("engine")
+        .render(json.as_bytes())
+        .expect("render")
+    };
+    let one = with_threads(1);
+    assert_eq!(with_threads(4), one);
+    assert_eq!(with_threads(1), one);
+}
+
+#[test]
+fn the_markup_path_reads_the_tagging_fields() {
+    let markup = br#"<rpdf-document title="Report" lang="en" standards="[&quot;pdf-ua-1&quot;]" tagged=""><rpdf-page><rpdf-view role="figure" alt="Chart"><rpdf-text>Q1</rpdf-text></rpdf-view><rpdf-table><rpdf-row header=""><rpdf-cell scope="both"><rpdf-text>Item</rpdf-text></rpdf-cell></rpdf-row></rpdf-table></rpdf-page></rpdf-document>"#;
+    let json = r#"{"v":0,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],"tagged":true,"pages":[{"children":[{"t":"view","role":"figure","alt":"Chart","children":[{"t":"text","text":"Q1"}]},{"t":"table","children":[{"t":"row","header":true,"children":[{"t":"cell","scope":"both","children":[{"t":"text","text":"Item"}]}]}]}]}]}"#;
+    let from_markup = engine()
+        .render(RenderInput::markup(markup))
+        .expect("markup");
+    assert_eq!(from_markup, render(json));
+    assert_eq!(
+        outline(&from_markup),
+        "Document{Lang=en}(Figure{Alt=Chart}(mc) Table(THead(TR(TH{Scope=Both}(mc)))))"
+    );
+}

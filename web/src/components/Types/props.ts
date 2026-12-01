@@ -5,6 +5,7 @@
 // props without children; the factories take them.
 import type {
     FacturX,
+    HeaderScope,
     TableColumn as IrTableColumn,
     MarkerSelect,
     NumberFormat,
@@ -81,11 +82,22 @@ export interface DocumentAttributes {
     readonly creationDate?: Date | string
     /**
      * Standards the PDF conforms to: `'pdf-a-2b'`, `'pdf-a-2u'`,
-     * `'pdf-a-3b'` or `'pdf-a-3u'`, or a list with at most one of each
-     * family. The engine validates the document while writing it; what the
-     * standard forbids fails the render with `STANDARD_VIOLATION`.
+     * `'pdf-a-3b'`, `'pdf-a-3u'` or `'pdf-ua-1'` (accessible PDF), or a list
+     * with at most one of each family. The engine validates the document
+     * while writing it; what the standard forbids fails the render with
+     * `STANDARD_VIOLATION`. PDF/UA-1 implies `tagged` and needs `title`,
+     * `lang` and alt text for every image and figure that is not
+     * decorative.
      */
     readonly standard?: Standard | readonly Standard[]
+    /**
+     * Writes a tagged PDF: a structure tree in reading order with
+     * headings, paragraphs, lists, tables and their header cells, figures
+     * with alt text and links, and headers, footers, page numbers and
+     * decoration marked as artifacts, so screen readers and reflow work.
+     * Default `false`; `standard: 'pdf-ua-1'` implies it.
+     */
+    readonly tagged?: boolean
     /**
      * Files embedded in the PDF, such as the XML of an electronic invoice:
      * `{ name: 'factur-x.xml', src: xml, mimeType: 'text/xml',
@@ -121,6 +133,65 @@ export interface AttachmentAttributes {
      */
     readonly modificationDate?: Date | string
 }
+
+/** Heading roles; the text of a heading is its outline entry too. */
+export type HeadingRole = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+
+/**
+ * Structure roles of a `Text` in tagged PDF: a paragraph (`p`, the
+ * default), a heading, `caption`, `blockquote`, `code`, `label` (the
+ * bullet or number of a list item), `presentation` (part of the enclosing
+ * element) or `artifact` (decoration, left out of the structure).
+ */
+export type TextRole =
+    | 'p'
+    | HeadingRole
+    | 'caption'
+    | 'blockquote'
+    | 'code'
+    | 'label'
+    | 'presentation'
+    | 'none'
+    | 'artifact'
+
+/**
+ * Structure roles of a `View`: grouping (`section`, `article`, `part`,
+ * `div`, `blockquote`), a `figure` described by `alt`, a `list` of
+ * `listitem`s, a `caption`, or a text role for a view whose texts form one
+ * paragraph or heading. Without a role a view has no element of its own.
+ */
+export type ViewRole =
+    | 'section'
+    | 'article'
+    | 'part'
+    | 'div'
+    | 'blockquote'
+    | 'caption'
+    | 'figure'
+    | 'list'
+    | 'listitem'
+    | 'label'
+    | 'p'
+    | HeadingRole
+    | 'code'
+    | 'presentation'
+    | 'none'
+    | 'artifact'
+
+/**
+ * Structure roles of an `Image` or `Svg`: a `figure` (the default, needs
+ * `alt`) or `artifact` for decoration; `alt=""` marks it decorative too.
+ */
+export type ImageRole = 'figure' | 'artifact' | 'presentation' | 'none'
+
+/**
+ * Structure roles of a `Table`: a data `table` (the default) or
+ * `presentation` for a table that only arranges content.
+ */
+export type TableRole = 'table' | 'presentation' | 'none' | 'artifact'
+
+/** Structure roles of a `Cell`: a header (`th`) or data (`td`) cell. */
+export type CellRole = 'th' | 'td'
 
 export interface PageAttributes extends BoxAttributes {
     /** `A3`, `A4`, `A5`, `Letter`, `Legal` or `{ width, height }` in points. */
@@ -185,8 +256,10 @@ export interface TextMarkerAssignment {
 }
 
 export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
-    /** Structure role for tagged PDF, for example `section` (used from Phase 5). */
-    readonly role?: string
+    /** Structure role for tagged PDF, for example `section` or `figure`. */
+    readonly role?: ViewRole
+    /** Replacement text for assistive technology: describes a `figure`. */
+    readonly alt?: string
     /** Language of this subtree as a BCP 47 tag. */
     readonly lang?: string
     /**
@@ -213,8 +286,8 @@ export interface AnchorAttributes {
 }
 
 export interface TextAttributes extends BoxAttributes, NavigationAttributes {
-    /** Structure role for tagged PDF, for example `h1` or `p` (used from Phase 5). */
-    readonly role?: string
+    /** Structure role for tagged PDF, for example `h1`; default `p`. */
+    readonly role?: TextRole
     /** Language of this text as a BCP 47 tag. */
     readonly lang?: string
     /** Replacement text for assistive technology. */
@@ -265,10 +338,14 @@ export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
      * network.
      */
     readonly src: ImageSource
-    /** Replacement text for assistive technology. */
+    /**
+     * Replacement text for assistive technology; `""` marks a decorative
+     * image. Tagged documents warn about images without it (`strict` and
+     * PDF/UA-1: an error).
+     */
     readonly alt?: string
-    /** Structure role for tagged PDF, for example `artifact` for a decorative image (used from Phase 5). */
-    readonly role?: string
+    /** Structure role for tagged PDF: `figure` (default) or `artifact` for decoration. */
+    readonly role?: ImageRole
 }
 
 export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
@@ -278,10 +355,14 @@ export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
      * `data:` URLs, and text uses the engine's fonts.
      */
     readonly src: SvgSource
-    /** Replacement text for assistive technology. */
+    /**
+     * Replacement text for assistive technology; `""` marks a decorative
+     * graphic. Tagged documents warn about SVGs without it (`strict` and
+     * PDF/UA-1: an error).
+     */
     readonly alt?: string
-    /** Structure role for tagged PDF, for example `artifact` for a decorative graphic (used from Phase 5). */
-    readonly role?: string
+    /** Structure role for tagged PDF: `figure` (default) or `artifact` for decoration. */
+    readonly role?: ImageRole
 }
 
 /**
@@ -299,7 +380,12 @@ export type TableColumnLayout = Pick<
  * Props of both element and data-driven tables. Tables set no markers; a
  * `View` around the table can.
  */
-export interface TableBaseAttributes extends Omit<ViewAttributes, 'marker'> {
+export interface TableBaseAttributes extends Omit<
+    ViewAttributes,
+    'marker' | 'role' | 'alt'
+> {
+    /** Structure role for tagged PDF: `table` (default) or `presentation` for layout. */
+    readonly role?: TableRole
     /** Classes every cell gets before its own, for example `px-2 py-1`. */
     readonly cellClassName?: string
     /** Repeat the header rows on every page the table spans (default `true`). */
@@ -433,8 +519,17 @@ export interface CellAttributes extends BoxAttributes {
      * it with its column's `format`; `sum` columns add it up.
      */
     readonly value?: number
-    /** Structure role for tagged PDF, for example `th` (used from Phase 5). */
-    readonly role?: string
+    /**
+     * Structure role for tagged PDF: `th` for a header cell, `td` for a
+     * data cell. Cells of header rows default to `th`, others to `td`.
+     */
+    readonly role?: CellRole
+    /**
+     * The cells a header cell applies to: `col` (the default in header
+     * rows), `row` (the default elsewhere, for `role="th"` in body rows)
+     * or `both`.
+     */
+    readonly scope?: HeaderScope
     /** Language of this cell as a BCP 47 tag. */
     readonly lang?: string
 }

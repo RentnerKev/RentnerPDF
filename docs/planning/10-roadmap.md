@@ -181,7 +181,7 @@ Moved on from round 2: krilla-svg without krilla's `simple-text` and usvg's syst
 
 Exit: corpus documents validate as PDF/A-3b and PDF/UA-1; a ZUGFeRD EN 16931 sample validates with Mustang.
 
-Status (01.12.2026) – PDF/A and ZUGFeRD (tagged PDF and PDF/UA-1 in a parallel branch); details in [05 – API](05-api.md#standards-and-attachments-phase-5):
+Status (01.12.2026) – PDF/A and ZUGFeRD; details in [05 – API](05-api.md#standards-and-attachments-phase-5):
 
 - **PDF/A-2b, 2u, 3b, 3u:** `<Document standard="pdf-a-3b">` (IR `standards`, at most one per family) through krilla's validators at the pinned revision: sRGB output intent with krilla's CC0 ICC profile, `pdfaid` in the XMP metadata, ICC-based colors. What a standard forbids fails with the new error code `STANDARD_VIOLATION` and the IR path, never with a file that claims a conformance it lacks: a missing `creationDate` (the engine never reads the clock), letterheads, attachments in PDF/A-2 (it allows only PDF/A files, which the engine cannot verify), characters without a glyph, fonts that forbid embedding, SVG gradients that need PostScript. Documents without a standard keep their bytes.
 - **Attachments:** `attachments` (IR field, `Document` prop, factory, React path) with MIME type, description, `relationship` (`/AFRelationship` in PDF/A-3) and an opt-in `modificationDate` (PDF/A-3 falls back to `creationDate`); the bytes travel as asset buffers of their own.
@@ -190,6 +190,14 @@ Status (01.12.2026) – PDF/A and ZUGFeRD (tagged PDF and PDF/UA-1 in a parallel
 - **Tests:** Rust behaviour tests (conformance parts, output intent, XMP, attachments with every relationship, Factur-X descriptor, every refused feature, determinism), TypeScript tests (props, factory, encoder buffers, errors, React parity), the WebAssembly parity test with a PDF/A-3b invoice, and checked snippets in the usage guide and the recipe. The visual and determinism suites are unchanged.
 
 Moved on from the PDF/A part: flattening letterheads for PDF/A (drawing another PDF's page needs a content check krilla does not do), accepting PDF/A files as attachments in PDF/A-2, PDF/A-1 and PDF/A-4, ZUGFeRD 1.0/2.0 XMP schemas, generic custom XMP properties, `registerFont` (fonts feed the engine's shaped-run and SVG caches and the render threads share the registry; adding fonts while renders run needs a locked registry or a new engine, and `createEngine({ fonts })` covers the need today), `Disposable` on the engine (lifecycle work outside the standards scope: the Node-API class, both backends and the worker engine's `terminate()` should share one disposal model; a small follow-up PR), and `RenderOptions.compression` (krilla has a fixed level; needs an upstream option). `RenderOptions.standard`, `attachments` and `deterministic` are settled: the first two are `Document` props, and every render is deterministic.
+
+Status (01.12.2026) – tagged PDF and PDF/UA-1 ([05 – API](05-api.md#tagged-pdf-and-pdfua-1-phase-5), [design](04-architecture.md#d-03--layout-and-pagination-model)):
+
+- **Output:** `tagged` and the standard `pdf-ua-1` write a structure tree in document order from the IR's roles: paragraphs, `H1`–`H6`, sections, lists with labels and bodies, figures with alt text, tables with `THead`/`TBody`/`TFoot`, `Scope`, spans and regular rows (data tables included), links with their annotations, `Lang` where it changes. Headers, footers, page numbers, backgrounds, decoration, repeated header rows and running totals are artifacts; a node split over pages stays one element. PDF/UA-1 requires title and language, sets `DisplayDocTitle`, writes the XMP identification and refuses letterheads.
+- **Alt text and roles:** missing alt text is `MISSING_ALT_TEXT` (warning), `INVALID_DOCUMENT` in `strict` mode and `STANDARD_VIOLATION` in PDF/UA-1; `alt=""` and `role="artifact"` mark decoration; unknown roles are `UNKNOWN_ROLE`.
+- **Validation:** all corpus documents, rendered as PDF/UA-1 (letterheads left out, as for PDF/A), pass veraPDF 1.30.4's PDF/UA-1 profile in the `Standards` workflow (`--flavour ua1`); a new `accessibility` corpus document is PDF/UA-1 itself, so the snapshot, visual, determinism, React and WebAssembly parity suites cover tagged output. Rust tests read the structure tree back from the PDF for every node kind.
+
+Moved on: inline structure (`Span`, `Link`, `Em`, `Strong` in a paragraph) with inline text runs, `Note`/`Reference`/`TOC`/`Formula`, `Headers` for irregular tables, list numbering detection, figure `BBox`, PDF/A-2a/3a on top of the PDF/A work, and PDF/UA-2 (after 1.0).
 
 ## Phase 6 – `0.6.0` "Typography and i18n"
 

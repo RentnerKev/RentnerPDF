@@ -95,7 +95,7 @@ impl CellContent {
 
 /// What an open element has collected so far.
 enum State {
-    /// The document's fields; pages are added as they end.
+    /// The document's fields and options; pages are added as they end.
     Document(Box<Document>),
     Page {
         page: Box<Page>,

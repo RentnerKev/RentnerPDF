@@ -9,8 +9,9 @@ use std::collections::BTreeMap;
 use super::fields::Facts;
 use super::paginate::Pagination;
 use super::paint::{PagePaint, paint_subtree};
+use super::structure::Tagging;
 use super::tree::{BoxId, BoxKind, BoxTree};
-use crate::display::Position;
+use crate::display::{ArtifactKind, Position};
 use crate::error::Error;
 use crate::ir::RegionKind;
 use crate::text::Typesetter;
@@ -25,7 +26,8 @@ pub(super) struct RegionPaint {
     pub(super) positions: BTreeMap<BoxId, Position>,
 }
 
-/// Lays out and paints the header and footer of every page.
+/// Lays out and paints the header and footer of every page; in tagged
+/// documents (`tags`) as header and footer artifacts.
 ///
 /// # Errors
 ///
@@ -35,6 +37,7 @@ pub(super) fn paint_regions(
     pagination: &Pagination,
     facts: &Facts,
     typesetter: &mut Typesetter<'_>,
+    tags: Option<&Tagging>,
 ) -> Result<RegionPaint, Error> {
     let mut heights = vec![0.0_f32; tree.regions.len()];
     let mut positions = BTreeMap::new();
@@ -55,11 +58,21 @@ pub(super) fn paint_regions(
             if let Some(max) = heights.get_mut(region) {
                 *max = max.max(height);
             }
-            let y = match entry.kind {
-                RegionKind::Header => template.content_top,
-                RegionKind::Footer => template.content_bottom - height,
+            let (y, artifact) = match entry.kind {
+                RegionKind::Header => (template.content_top, ArtifactKind::Header),
+                RegionKind::Footer => (template.content_bottom - height, ArtifactKind::Footer),
             };
-            paint_subtree(tree, index, entry.root, 0.0, y, &mut positions, &mut paint);
+            paint_subtree(
+                tree,
+                index,
+                entry.root,
+                0.0,
+                y,
+                &mut positions,
+                tags,
+                Some(artifact),
+                &mut paint,
+            );
         }
         pages.push(paint);
     }

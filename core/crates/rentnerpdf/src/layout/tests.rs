@@ -123,6 +123,7 @@ impl Laid {
             regions,
             &self.facts,
             text_context(&FONTS, &Limits::default()),
+            None,
         )
         .expect("paint")
     }

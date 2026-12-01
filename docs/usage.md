@@ -17,6 +17,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Page templates and placeholders](#page-templates-and-placeholders)
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
 - [PDF/A and attachments](#pdfa-and-attachments)
+- [Accessibility: tagged PDF and PDF/UA-1](#accessibility-tagged-pdf-and-pdfua-1)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
 - [Limits](#limits)
 - [Performance](#performance)
@@ -909,7 +910,7 @@ const navigation = (
 
 ## PDF/A and attachments
 
-`standard` makes the PDF conform to PDF/A-2b, 2u, 3b or 3u (`'pdf-a-2b'` … `'pdf-a-3u'`): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, letterheads (pages of other PDFs), characters no font covers, attachments in PDF/A-2, attachments without `mimeType` or `description` in PDF/A-3. `attachments` embed files, in PDF/A-3 or without a standard:
+`standard` makes the PDF conform to PDF/A-2b, 2u, 3b or 3u (`'pdf-a-2b'` … `'pdf-a-3u'`; `'pdf-ua-1'` is [accessibility](#accessibility-tagged-pdf-and-pdfua-1)): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, letterheads (pages of other PDFs), characters no font covers, attachments in PDF/A-2, attachments without `mimeType` or `description` in PDF/A-3. `attachments` embed files, in PDF/A-3 or without a standard:
 
 <!-- snippet: web/src/tests/docs/usage/standards.tsx#standards -->
 
@@ -938,6 +939,70 @@ const archived = (
 ```
 
 `relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3; `modificationDate` is optional (PDF/A-3 falls back to `creationDate`, the engine never reads the clock). For electronic invoices, `facturX={{ conformanceLevel: 'EN 16931' }}` adds the Factur-X / ZUGFeRD descriptor; see the [ZUGFeRD recipe](recipes/zugferd.md). The same props work with React and the `document()` factory.
+
+## Accessibility: tagged PDF and PDF/UA-1
+
+`tagged` on `Document` writes a structure tree, so screen readers, reflow and text export follow headings, lists and tables in reading order. `standard="pdf-ua-1"` also makes the file a PDF/UA-1 document (ISO 14289-1): tagged, with the title in the viewer's title bar and the PDF/UA identification in its metadata.
+
+<!-- snippet: web/src/tests/docs/usage/accessibility.tsx#tagged -->
+
+```tsx
+import {
+    Cell,
+    Document,
+    Image,
+    Page,
+    PageNumber,
+    Row,
+    Svg,
+    Table,
+    Text,
+    View,
+} from '@rentnerkev/pdf'
+
+const report = (
+    <Document title="Annual report" lang="en" standard="pdf-ua-1">
+        <Page
+            className="p-page"
+            footer={
+                <Text className="text-xs">
+                    Page <PageNumber />
+                </Text>
+            }
+        >
+            <Text role="h1">Annual report</Text>
+            <Text>Revenue grew in every region.</Text>
+            <Svg src={chart} alt="Bar chart: revenue rose each quarter" />
+            <Image src={logo} alt="" className="w-16" />
+            <View role="list">
+                <View role="listitem" className="flex gap-2">
+                    <Text role="label">1.</Text>
+                    <Text>The north opened two sites.</Text>
+                </View>
+            </View>
+            <Table>
+                <Row header>
+                    <Cell>Region</Cell>
+                    <Cell>Revenue</Cell>
+                </Row>
+                <Row>
+                    <Cell role="th">North</Cell>
+                    <Cell>1,200 €</Cell>
+                </Row>
+            </Table>
+            <Text lang="de">Vielen Dank.</Text>
+        </Page>
+    </Document>
+)
+```
+
+- **Reading order** is the order of your elements, not where they end up on the page (`order-*`, absolute positioning). A paragraph or table that continues on the next page stays one element.
+- **Roles:** a `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code` or `label`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` (with `alt`), `list`, `listitem` or a text role. Unknown roles are `UNKNOWN_ROLE` warnings.
+- **Images and SVGs** are figures and need `alt`. `alt=""` or `role="artifact"` marks decoration. A missing `alt` is a `MISSING_ALT_TEXT` warning, an `INVALID_DOCUMENT` error in strict mode and a `STANDARD_VIOLATION` in PDF/UA-1. A `View role="figure" alt="…"` describes a chart built from several elements.
+- **Tables:** header rows hold column headers; `<Cell role="th">` in a body row is a row header. `scope="col" | "row" | "both"` overrides that. `role="presentation"` on a `Table` that only arranges content leaves the table structure out.
+- **Artifacts:** headers, footers and their page numbers, page backgrounds, borders and backgrounds of boxes, header rows repeated on later pages and running totals are left out of the structure, as is anything with `role="artifact"`.
+- **Links** are described by their text (or the `alt` of their images); **`lang`** on any node marks text in another language.
+- **PDF/UA-1 needs** `title`, `lang`, alt text for every image that is not decorative and fonts that have every character; letterheads (embedded PDF pages) are not allowed. CI validates the output with veraPDF.
 
 ## Errors, warnings and diagnostics
 
@@ -1013,11 +1078,11 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', class: 'hover:underline', path, source, … }]
 ```
 
-Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, and `INVALID_THEME` in `engine.themeWarnings`.
+Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, `INVALID_THEME` in `engine.themeWarnings`, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. Use it in development and CI to catch typos.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into `INVALID_DOCUMENT` errors. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. Use it in development and CI to catch typos.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 

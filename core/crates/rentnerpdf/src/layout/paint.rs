@@ -5,32 +5,45 @@
 //! header and footer (painted per page by `regions`), then its content.
 //! Texts with placeholders show the values of the page they are painted on
 //! (split paragraphs: the page they start on).
+//!
+//! In tagged documents every item belongs to a [`MarkSpan`]: the content of
+//! a box (a leaf of the structure tree) or an artifact. Backgrounds,
+//! borders, the page background and letterhead, headers and footers,
+//! decorative subtrees, running totals and repeated table rows (an atomic
+//! box painted again) are artifacts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 
 use super::fields::Facts;
 use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::regions::RegionPaint;
+use super::structure::{Tagging, key};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
-    Anchor, Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem, LinkArea,
-    OutlineEntry, PageLabel, PdfPageItem, Position,
+    Anchor, ArtifactKind, Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem,
+    LinkArea, Mark, MarkSpan, OutlineEntry, PageLabel, PdfPageItem, Position,
 };
 use crate::error::Error;
 use crate::table::TotalsContent;
 use crate::text::{TextContext, Typesetter};
 
-/// Drawing items and clickable areas of one page.
+/// Drawing items, their marks and clickable areas of one page.
 #[derive(Default)]
 pub(super) struct PagePaint {
     pub(super) items: Vec<DisplayItem>,
+    pub(super) marks: Vec<MarkSpan>,
     pub(super) links: Vec<LinkArea>,
 }
 
-/// Paints box `id` with its subtree at `x`, `y` on page `page` into `out`.
+/// Paints box `id` with its subtree at `x`, `y` on page `page` into `out`;
+/// in tagged documents (`tags`) as an `artifact` of that kind.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the subtree, its place and its marks"
+)]
 pub(super) fn paint_subtree(
     tree: &BoxTree,
     page: usize,
@@ -38,20 +51,28 @@ pub(super) fn paint_subtree(
     x: f32,
     y: f32,
     positions: &mut BTreeMap<BoxId, Position>,
+    tags: Option<&Tagging>,
+    artifact: Option<ArtifactKind>,
     out: &mut PagePaint,
 ) {
+    let mut seen = HashSet::new();
     let mut painter = Painter {
         tree,
         page,
         items: std::mem::take(&mut out.items),
+        marks: std::mem::take(&mut out.marks),
         links: std::mem::take(&mut out.links),
         positions,
         texts: &[],
         overrides: Vec::new(),
         fields: None,
+        tags,
+        artifact,
+        seen: &mut seen,
     };
     painter.subtree(id, x, y);
     out.items = painter.items;
+    out.marks = painter.marks;
     out.links = painter.links;
 }
 
@@ -95,11 +116,16 @@ impl FieldPaint<'_> {
 
 /// Paints `pagination` with the pages' headers and footers in `regions`;
 /// `texts` are the shaped running sums that [`FragmentKind::Totals`]
-/// fragments index, `facts` the values of placeholders per page.
+/// fragments index, `facts` the values of placeholders per page. Tagged
+/// documents (`tags`) get marks; the caller adds the structure tree.
 ///
 /// # Errors
 ///
 /// Font errors of texts with placeholders, with their IR path.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the parts of a laid out document"
+)]
 pub(super) fn paint(
     tree: &BoxTree,
     pagination: &Pagination,
@@ -107,6 +133,7 @@ pub(super) fn paint(
     regions: RegionPaint,
     facts: &Facts,
     text: TextContext<'_>,
+    tags: Option<&Tagging>,
 ) -> Result<DisplayList, Error> {
     // The first fragment of every box with an anchor or outline entry; box
     // ids follow document order.
@@ -122,6 +149,8 @@ pub(super) fn paint(
     };
     let mut region_pages = regions.pages.into_iter();
     let mut pages = Vec::with_capacity(pagination.pages.len());
+    // Atomic boxes painted so far: painted again, they are repeated rows.
+    let mut seen = HashSet::new();
     for page in &pagination.pages {
         text.cancel.check()?;
         let region = region_pages.next().unwrap_or_default();
@@ -133,13 +162,18 @@ pub(super) fn paint(
             tree,
             page: index,
             items: Vec::new(),
+            marks: Vec::new(),
             links: Vec::new(),
             positions: &mut positions,
             texts,
             overrides: Vec::new(),
             fields: Some(&mut fields),
+            tags,
+            artifact: None,
+            seen: &mut seen,
         };
         if let Some(background) = template.background {
+            painter.mark(Mark::Artifact(ArtifactKind::Background));
             painter.rect(0.0, 0.0, template.width, template.height, background);
         }
         if let Some(letterhead) = page
@@ -147,6 +181,7 @@ pub(super) fn paint(
             .letterhead
             .and_then(|letterhead| tree.letterheads.get(letterhead))
         {
+            painter.mark(Mark::Artifact(ArtifactKind::Background));
             painter.items.push(DisplayItem::PdfPage(PdfPageItem {
                 asset: letterhead.asset,
                 page: letterhead.page,
@@ -157,12 +192,11 @@ pub(super) fn paint(
                 path: letterhead.path.clone(),
             }));
         }
-        painter.items.extend(region.items);
-        painter.links.extend(region.links);
+        painter.extend(region);
         for fragment in &page.fragments {
             painter.fragment(fragment);
         }
-        let (items, links) = (painter.items, painter.links);
+        let (items, marks, links) = (painter.items, painter.marks, painter.links);
         let label = facts
             .pages
             .get(index)
@@ -175,6 +209,7 @@ pub(super) fn paint(
             width: template.width,
             height: template.height,
             items,
+            marks,
             links,
             label,
         });
@@ -206,6 +241,7 @@ pub(super) fn paint(
         pages,
         anchors,
         outline,
+        structure: None,
     })
 }
 
@@ -214,6 +250,8 @@ struct Painter<'t, 'f> {
     /// Index of the page in the output.
     page: usize,
     items: Vec<DisplayItem>,
+    /// Tagged documents: the marks of `items`.
+    marks: Vec<MarkSpan>,
     links: Vec<LinkArea>,
     positions: &'t mut BTreeMap<BoxId, Position>,
     texts: &'t [TextLeaf],
@@ -223,9 +261,66 @@ struct Painter<'t, 'f> {
     /// Placeholders in the content; `None` for headers and footers, whose
     /// texts are set for each page before they are painted.
     fields: Option<&'t mut FieldPaint<'f>>,
+    /// The structure tree's flags; `None` for untagged documents.
+    tags: Option<&'t Tagging>,
+    /// Paints everything as this kind of artifact (headers, footers,
+    /// repeated rows, running totals).
+    artifact: Option<ArtifactKind>,
+    /// Atomic boxes painted before, on any page.
+    seen: &'t mut HashSet<BoxId>,
 }
 
 impl Painter<'_, '_> {
+    /// Starts a run of items with `mark` in tagged documents; an empty run
+    /// before it is dropped.
+    fn mark(&mut self, mark: Mark) {
+        if self.tags.is_some() {
+            self.push_span(self.items.len(), mark);
+        }
+    }
+
+    /// Starts a run with `mark` at item `start`, the end of the items so far.
+    fn push_span(&mut self, start: usize, mark: Mark) {
+        if self.marks.last().is_some_and(|last| last.start >= start) {
+            self.marks.pop();
+        }
+        if self.marks.last().is_none_or(|last| last.mark != mark) {
+            self.marks.push(MarkSpan { start, mark });
+        }
+    }
+
+    /// The mark of box `id`'s text or image.
+    fn content_mark(&self, id: BoxId) -> Mark {
+        match (self.artifact, self.tags) {
+            (Some(kind), _) => Mark::Artifact(kind),
+            (None, Some(tags)) if tags.is_artifact(id) => Mark::Artifact(ArtifactKind::Layout),
+            _ => Mark::Content(key(id)),
+        }
+    }
+
+    /// Paints with `paint` as an artifact of `kind`.
+    fn as_artifact(&mut self, kind: ArtifactKind, paint: impl FnOnce(&mut Self)) {
+        let previous = self.artifact.replace(kind);
+        paint(self);
+        self.artifact = previous;
+    }
+
+    /// Appends items painted elsewhere, such as a page's header and footer,
+    /// with their marks.
+    fn extend(&mut self, paint: PagePaint) {
+        let offset = self.items.len();
+        let count = paint.items.len();
+        for (index, span) in paint.marks.iter().enumerate() {
+            let end = paint.marks.get(index + 1).map_or(count, |next| next.start);
+            if span.start >= end {
+                continue;
+            }
+            self.push_span(offset + span.start, span.mark);
+        }
+        self.items.extend(paint.items);
+        self.links.extend(paint.links);
+    }
+
     /// Records what a box fragment at `x`, `y` adds to navigation: the
     /// clickable area of a link and, for the box's first fragment, where
     /// its anchor and outline entry point.
@@ -239,12 +334,18 @@ impl Painter<'_, '_> {
             && width > 0.0
             && height > 0.0
         {
+            let alt = self
+                .tags
+                .and_then(|tags| tags.link_alt(id))
+                .map(str::to_owned);
             self.links.push(LinkArea {
                 x,
                 y,
                 width,
                 height,
                 target: target.clone(),
+                key: key(id),
+                alt,
             });
         }
         if first && (nav.id.is_some() || nav.bookmark.is_some()) {
@@ -312,11 +413,25 @@ impl Painter<'_, '_> {
                     self.lines(fragment.node, leaf, fragment.x, fragment.y, range);
                 }
             }
-            FragmentKind::Atomic { .. } | FragmentKind::Positioned => {
+            FragmentKind::Atomic { .. } => {
+                // A header or footer row painted again on a later page.
+                let repeated = self.tags.is_some() && !self.seen.insert(fragment.node);
+                if repeated {
+                    self.as_artifact(ArtifactKind::Pagination, |painter| {
+                        painter.subtree(fragment.node, fragment.x, fragment.y);
+                    });
+                } else {
+                    self.subtree(fragment.node, fragment.x, fragment.y);
+                }
+            }
+            FragmentKind::Positioned => {
                 self.subtree(fragment.node, fragment.x, fragment.y);
             }
             FragmentKind::Totals { texts, .. } => {
-                self.totals(fragment.node, fragment.x, fragment.y, texts.clone());
+                let texts = texts.clone();
+                self.as_artifact(ArtifactKind::Pagination, |painter| {
+                    painter.totals(fragment.node, fragment.x, fragment.y, texts);
+                });
             }
         }
     }
@@ -354,6 +469,9 @@ impl Painter<'_, '_> {
         if !decoration.is_visible() {
             return;
         }
+        self.mark(Mark::Artifact(
+            self.artifact.unwrap_or(ArtifactKind::Layout),
+        ));
         let width = node.layout.size.width;
         let border = node.layout.border;
         if let Some(background) = decoration.background {
@@ -383,6 +501,7 @@ impl Painter<'_, '_> {
         let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
             return;
         };
+        self.mark(self.content_mark(id));
         for line in lines.get(range).unwrap_or(&[]) {
             let baseline = top + (line.top - first_top) + line.baseline;
             self.items.extend(
@@ -413,6 +532,7 @@ impl Painter<'_, '_> {
             return;
         }
         let placement = leaf.placement(width, height);
+        self.mark(self.content_mark(id));
         self.items.push(DisplayItem::Image(ImageItem {
             asset: leaf.asset,
             x: content_x + placement.x,

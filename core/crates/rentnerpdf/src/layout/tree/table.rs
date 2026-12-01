@@ -11,6 +11,7 @@
 use super::{BoxId, BoxKind, Builder, NodeRole, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{RunningTotals, TableChild, TableColumn, TableNode};
+use crate::layout::structure::BoxTag;
 use crate::layout::table::{
     GeneratedCell, GeneratedRow, TableBox, TableCell, TableRow, Totals, align_factor,
 };
@@ -84,6 +85,9 @@ impl Builder<'_> {
                     cell_index,
                     BoxKind::Container,
                 )?;
+                if self.tagged {
+                    self.tree.node_mut(cell_id).tag = Some(Box::new(BoxTag::cell(cell)));
+                }
                 let cell_lang = cell.lang.as_deref().or(lang);
                 let format = table
                     .columns

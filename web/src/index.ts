@@ -26,12 +26,15 @@ export type {
     BoxAttributes,
     CellAttributes,
     CellProps,
+    CellRole,
     DataTableAttributes,
     DataTableProps,
     DocumentAttributes,
     DocumentProps,
+    HeadingRole,
     ImageAttributes,
     ImageProps,
+    ImageRole,
     KeepAttributes,
     KeepProps,
     LinkAttributes,
@@ -58,14 +61,17 @@ export type {
     TableColumnKey,
     TableColumnLayout,
     TableProps,
+    TableRole,
     TextAttributes,
     TextTableColumn,
     TextContent,
     TextMarkerAssignment,
     TextProps,
+    TextRole,
     TotalPagesProps,
     ViewAttributes,
     ViewProps,
+    ViewRole,
 } from './components/Types/props.ts'
 export { createEngine } from './engine/create-engine.ts'
 export { RentnerPdfError } from './engine/errors.ts'
@@ -122,6 +128,7 @@ export type * as ir from './ir/ir.generated.ts'
 export type {
     FacturX,
     FacturXLevel,
+    HeaderScope,
     Relationship,
     Standard,
 } from './ir/ir.generated.ts'

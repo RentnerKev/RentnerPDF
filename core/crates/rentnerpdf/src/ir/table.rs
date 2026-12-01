@@ -61,7 +61,9 @@ pub struct TableNode {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Style>,
-    /// Structure role for tagged PDF (used from Phase 5).
+    /// Structure role for tagged PDF: `table` (the default),
+    /// `presentation` for a table that only arranges content (its cells'
+    /// content belongs to the enclosing element) or `artifact`.
     pub role: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
     pub lang: Option<String>,
@@ -213,8 +215,25 @@ pub struct CellNode {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Style>,
-    /// Structure role for tagged PDF, for example `th` (used from Phase 5).
+    /// Structure role for tagged PDF: `th` for a header cell or `td` for a
+    /// data cell. Cells of header rows default to `th`, other cells to `td`.
     pub role: Option<String>,
+    /// Header cells: the cells the header applies to. Default `col` in
+    /// header rows and `row` elsewhere.
+    pub scope: Option<HeaderScope>,
     /// Language of this cell as a BCP 47 tag.
     pub lang: Option<String>,
+}
+
+/// The cells a table header cell applies to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum HeaderScope {
+    /// The cells below it in its column.
+    Col,
+    /// The cells beside it in its row.
+    Row,
+    /// Both its column and its row.
+    Both,
 }

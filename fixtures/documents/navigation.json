@@ -383,6 +383,7 @@
                     "children": [
                         {
                             "t": "svg",
+                            "alt": "Signature seal",
                             "className": "w-16",
                             "bookmark": {
                                 "title": "Signature seal",

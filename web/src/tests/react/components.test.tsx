@@ -66,6 +66,27 @@ describe('React components', () => {
         )
     })
 
+    test('tagged PDF props: standards, tagged, figure alt and header scope', async () => {
+        expect(
+            await markupOf(
+                <Document title="Report" lang="en" standard="pdf-ua-1" tagged>
+                    <Page>
+                        <View role="figure" alt="Chart" />
+                        <Table>
+                            <Row header>
+                                <Cell role="th" scope="col">
+                                    Item
+                                </Cell>
+                            </Row>
+                        </Table>
+                    </Page>
+                </Document>,
+            ),
+        ).toBe(
+            '<rpdf-document title="Report" lang="en" standards="[&quot;pdf-ua-1&quot;]" tagged=""><rpdf-page><rpdf-view role="figure" alt="Chart"></rpdf-view><rpdf-table><rpdf-row header=""><rpdf-cell role="th" scope="col">Item</rpdf-cell></rpdf-row></rpdf-table></rpdf-page></rpdf-document>',
+        )
+    })
+
     test('className and typed style: class and style-json, numbers stay points', async () => {
         expect(
             await pageMarkup(

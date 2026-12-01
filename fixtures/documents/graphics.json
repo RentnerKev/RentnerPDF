@@ -52,6 +52,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: preserveAspectRatio",
                                     "children": [
                                         {
                                             "t": "svg",
@@ -68,6 +70,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-left",
                                     "children": [
                                         {
                                             "t": "svg",
@@ -84,6 +88,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-cover object-top",
                                     "children": [
                                         {
                                             "t": "svg",
@@ -100,6 +106,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-fill",
                                     "children": [
                                         {
                                             "t": "svg",
@@ -135,6 +143,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-fill",
                                     "children": [
                                         {
                                             "t": "image",
@@ -151,6 +161,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-contain",
                                     "children": [
                                         {
                                             "t": "image",
@@ -167,6 +179,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-cover",
                                     "children": [
                                         {
                                             "t": "image",
@@ -183,6 +197,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-none",
                                     "children": [
                                         {
                                             "t": "image",
@@ -199,6 +215,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: object-scale-down",
                                     "children": [
                                         {
                                             "t": "image",
@@ -234,6 +252,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: top-left",
                                     "children": [
                                         {
                                             "t": "image",
@@ -250,6 +270,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: top",
                                     "children": [
                                         {
                                             "t": "image",
@@ -266,6 +288,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: top-right",
                                     "children": [
                                         {
                                             "t": "image",
@@ -282,6 +306,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: left",
                                     "children": [
                                         {
                                             "t": "image",
@@ -298,6 +324,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: center",
                                     "children": [
                                         {
                                             "t": "image",
@@ -314,6 +342,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: right",
                                     "children": [
                                         {
                                             "t": "image",
@@ -330,6 +360,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: bottom-left",
                                     "children": [
                                         {
                                             "t": "image",
@@ -346,6 +378,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: bottom",
                                     "children": [
                                         {
                                             "t": "image",
@@ -362,6 +396,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: bottom-right",
                                     "children": [
                                         {
                                             "t": "image",
@@ -397,6 +433,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: PNG alpha on amber",
                                     "children": [
                                         {
                                             "t": "view",
@@ -419,6 +457,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: GIF, first frame",
                                     "children": [
                                         {
                                             "t": "image",
@@ -435,6 +475,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: WebP",
                                     "children": [
                                         {
                                             "t": "image",
@@ -451,6 +493,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Test image: JPEG, object-cover",
                                     "children": [
                                         {
                                             "t": "image",
