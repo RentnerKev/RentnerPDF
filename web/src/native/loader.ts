@@ -12,7 +12,11 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
-const require = createRequire(import.meta.url)
+// Created on first use: browser bundles of the main entry replace
+// `node:module` with an empty module, so nothing may call it while loading.
+let nodeRequire: NodeJS.Require | undefined
+const require = (id: string): NativeBinding =>
+    (nodeRequire ??= createRequire(import.meta.url))(id) as NativeBinding
 
 // One literal require per platform package, so file tracers (Next.js output
 // tracing, Nitro, Vercel) see the packages and copy the installed binary.
@@ -69,11 +73,11 @@ export function loadNativeBinding(
         options.target ??
         nativeTargetName(process.platform, process.arch, isMusl())
     const candidates: (() => NativeBinding)[] = [
-        ...(libraryPath ? [() => require(libraryPath) as NativeBinding] : []),
+        ...(libraryPath ? [() => require(libraryPath)] : []),
         ...(target
             ? [
                   // A local build next to this file (`bun run build:native`).
-                  () => require(`./rentnerpdf.${target}.node`) as NativeBinding,
+                  () => require(`./rentnerpdf.${target}.node`),
               ]
             : []),
         ...(target && platformPackages[target]
