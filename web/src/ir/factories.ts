@@ -197,7 +197,8 @@ export function document(
             : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
     const { standard, attachments, facturX } = attributes
     if (standard !== undefined) {
-        result.standards = typeof standard === 'string' ? [standard] : [...standard]
+        result.standards =
+            typeof standard === 'string' ? [standard] : [...standard]
     }
     if (attachments !== undefined) {
         result.attachments = attachments.map(attachmentOf)

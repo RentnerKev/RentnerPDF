@@ -174,7 +174,10 @@ const documentFields = (
             }
             const occurrence = seen.get(src) ?? 0
             seen.set(src, occurrence + 1)
-            encoded.push({ asset: registry.attachment(src, occurrence), ...rest })
+            encoded.push({
+                asset: registry.attachment(src, occurrence),
+                ...rest,
+            })
         }
         fields.attachments = encoded
     }
