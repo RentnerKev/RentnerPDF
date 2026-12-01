@@ -3,7 +3,7 @@ import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceData, InvoiceScenario } from './Types/scenario.ts'
 
 // Placeholder parties only; no real personal or company data.
-const invoice: InvoiceData = {
+export const sampleInvoice: InvoiceData = {
     number: 'RE-2026-0001',
     date: '30.11.2026',
     customerNumber: 'K-10042',
@@ -25,32 +25,36 @@ const invoice: InvoiceData = {
     vatRatePercent: 19,
 }
 
-const view = invoiceView(invoice)
-
-export const invoiceScenario: InvoiceScenario = {
-    id: 's2',
-    kind: 'invoice',
-    title: 'One-page invoice (logo, address block, 20-row table, footer with "Page x of y")',
-    pages: 1,
-    invoice,
-    view,
-    expectedText: [
-        view.title,
-        invoice.customer.name,
-        view.rows[0]?.[1] ?? '',
-        view.rows.at(-1)?.[1] ?? '',
-        view.totals.at(-1)?.[1] ?? '',
-    ],
-    allText: [
-        view.title,
-        view.senderLine,
-        ...view.supplierLines,
-        ...view.recipientLines,
-        ...view.meta.flat(),
-        ...view.columns.map((column) => column.header),
-        ...view.rows.flat(),
-        ...view.totals.flat(),
-        view.footerLine,
-        reportPageLabel(1, 1),
-    ],
+/** The S2 scenario for `invoice`; S8 renders batches of distinct invoices. */
+export const invoiceScenarioOf = (invoice: InvoiceData): InvoiceScenario => {
+    const view = invoiceView(invoice)
+    return {
+        id: 's2',
+        kind: 'invoice',
+        title: 'One-page invoice (logo, address block, 20-row table, footer with "Page x of y")',
+        pages: 1,
+        invoice,
+        view,
+        expectedText: [
+            view.title,
+            invoice.customer.name,
+            view.rows[0]?.[1] ?? '',
+            view.rows.at(-1)?.[1] ?? '',
+            view.totals.at(-1)?.[1] ?? '',
+        ],
+        allText: [
+            view.title,
+            view.senderLine,
+            ...view.supplierLines,
+            ...view.recipientLines,
+            ...view.meta.flat(),
+            ...view.columns.map((column) => column.header),
+            ...view.rows.flat(),
+            ...view.totals.flat(),
+            view.footerLine,
+            reportPageLabel(1, 1),
+        ],
+    }
 }
+
+export const invoiceScenario: InvoiceScenario = invoiceScenarioOf(sampleInvoice)

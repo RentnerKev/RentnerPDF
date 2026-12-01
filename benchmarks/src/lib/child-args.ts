@@ -1,13 +1,13 @@
 import { isLibraryId } from '../adapters/index.ts'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
-import { isScenarioId } from '../scenarios/index.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import { isDocumentScenarioId } from '../scenarios/index.ts'
+import type { DocumentScenarioId } from '../scenarios/Types/scenario.ts'
 
 export type ChildMode = 'warm' | 'once'
 
 export interface ChildArgs {
     readonly library: LibraryId
-    readonly scenario: ScenarioId
+    readonly scenario: DocumentScenarioId
     readonly mode: ChildMode
     readonly quick: boolean
     /** Where a warm run writes its first PDF for the correctness gate. */
@@ -35,8 +35,8 @@ export const parseChildArgs = (args: readonly string[]): ChildArgs => {
     const scenario = flag(args, 'scenario') ?? ''
     const mode = flag(args, 'mode')
     if (!isLibraryId(library)) throw new Error(`unknown library: ${library}`)
-    if (!isScenarioId(scenario))
-        throw new Error(`unknown scenario: ${scenario}`)
+    if (!isDocumentScenarioId(scenario))
+        throw new Error(`unknown document scenario: ${scenario}`)
     if (mode !== 'warm' && mode !== 'once')
         throw new Error(`unknown mode: ${mode}`)
     const out = flag(args, 'out')

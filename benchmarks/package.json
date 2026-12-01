@@ -8,6 +8,8 @@
     "scripts": {
         "bench": "bun src/run.ts",
         "report": "bun src/report.ts",
+        "budgets": "bun src/budgets.ts",
+        "publish-report": "bun src/publish.ts",
         "typecheck": "tsc --noEmit -p tsconfig.json",
         "test": "bun test",
         "check": "bun run typecheck && bun run test"

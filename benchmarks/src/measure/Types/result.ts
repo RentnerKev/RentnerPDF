@@ -14,6 +14,15 @@ export interface TimeSummary {
     readonly ci95Ms: number
 }
 
+/** Latencies of a load scenario: tail percentiles instead of a CI. */
+export interface LatencySummary {
+    readonly samples: number
+    readonly p50Ms: number
+    readonly p99Ms: number
+    readonly maxMs: number
+    readonly meanMs: number
+}
+
 export interface MemoryPeaks {
     /** `process.resourceUsage().maxRSS`, in bytes. */
     readonly maxRssBytes: number
@@ -25,6 +34,11 @@ export interface MemoryPeaks {
      * millisecond during that render (libraries with `heapProbe`, S14).
      */
     readonly renderHeapBytes?: number
+    /**
+     * Linear memory of the WebAssembly engine after the last render; it
+     * never shrinks, so it is the peak (S10).
+     */
+    readonly wasmMemoryBytes?: number
 }
 
 /** What a warm child process reports on its last stdout line. */
@@ -56,12 +70,70 @@ export interface GateResult {
     readonly checks: readonly GateCheck[]
 }
 
+/** How a library renders in parallel in S8. */
+export type Parallelism = 'workers' | 'async'
+
+/** One S8 batch in its own process. */
+export interface MassPoint {
+    /** Pool workers, or concurrent `render()` calls for `async`. */
+    readonly workers: number
+    readonly parallelism: Parallelism
+    readonly documents: number
+    readonly wallMs: number
+    readonly docsPerSecond: number
+    /** User and system CPU time of the whole process (all threads) per document. */
+    readonly cpuMsPerDocument: number
+    /** `maxRSS` of the process after the batch: setup, workers and batch. */
+    readonly maxRssBytes: number
+    /** Resident memory when the pool was ready, before the batch. */
+    readonly readyRssBytes: number
+}
+
+/** One S9 level in its own process. */
+export interface ConcurrencyPoint {
+    /** Renders in flight at once. */
+    readonly concurrency: number
+    readonly documents: number
+    readonly wallMs: number
+    readonly docsPerSecond: number
+    /** Call to result, per render. */
+    readonly latency: LatencySummary
+    readonly maxRssBytes: number
+}
+
+/** What the S13 server measured while the load ran. */
+export interface ServerMeasurement {
+    readonly server: 'node:http' | 'Bun.serve'
+    /** Timer-drift probe: lateness of a 1 ms timer chain, every runtime. */
+    readonly drift: LatencySummary
+    /** `monitorEventLoopDelay` at 1 ms resolution, Node.js only. */
+    readonly eventLoopDelay?: LatencySummary
+    readonly cpuMs: number
+    readonly maxRssBytes: number
+}
+
+/** S13: the server's measurement and what the load generator saw. */
+export interface ServerResult extends ServerMeasurement {
+    readonly concurrency: number
+    readonly durationMs: number
+    readonly pdfs: number
+    readonly pdfsPerSecond: number
+    readonly invoiceLatency: LatencySummary
+    readonly health: LatencySummary
+}
+
 export interface RunRecord {
     readonly library: LibraryId
     readonly scenario: ScenarioId
     readonly runtime: Runtime
     readonly warm?: WarmResult
     readonly cold?: TimeSummary
+    /** S8: one point per worker count and batch. */
+    readonly mass?: readonly MassPoint[]
+    /** S9: one point per concurrency level. */
+    readonly concurrency?: readonly ConcurrencyPoint[]
+    /** S13. */
+    readonly server?: ServerResult
     readonly gate?: GateResult
     readonly error?: string
     /** Why the library does not render this scenario yet; nothing was measured. */
@@ -76,6 +148,16 @@ export interface LibraryInfo {
     readonly installPackages: number
 }
 
+/** Where a CI run came from, for the published report. */
+export interface CiRun {
+    readonly provider: 'github-actions'
+    readonly runUrl: string
+    /** Hosted runner image and version, such as `ubuntu24 20261124.1`. */
+    readonly image?: string
+    /** The job that produced these results. */
+    readonly job?: string
+}
+
 export interface Environment {
     readonly date: string
     readonly commit: string | null
@@ -86,6 +168,7 @@ export interface Environment {
     readonly memoryBytes: number
     readonly runtimes: Partial<Record<Runtime, string>>
     readonly quick: boolean
+    readonly ci?: CiRun
 }
 
 export interface BenchmarkResults {
