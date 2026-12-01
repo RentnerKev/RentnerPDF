@@ -4,4 +4,4 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc 5feff0f190430a4755ea0e68e7d1a37494654c52ed46455a410633addf7b61b1 # shrinks to words = [Word { width: 5.0, split: Some(0.2) }], space = 2.0, max_width = 30.0, justify = false
+cc a9a28d393f5aa9e4468f9b6aea38bf527f706ed15743ebd61ab70695789a8d26 # shrinks to words = [Word { width: 87.214165, split: None }, Word { width: 84.47148, split: None }, Word { width: 5.0, split: Some(0.56889254) }], space = 7.285314, max_width = 192.87189, justify = false

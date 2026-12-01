@@ -191,9 +191,12 @@ impl Segment<'_> {
                         *slot = Some((candidate.demerits, candidate));
                     }
                 }
-                // A line from this node only gets wider; once it does not
-                // fit, the node is done.
-                if fits && !last {
+                // The content of a line from this node only gets wider; once
+                // it does not fit, the node is done. A hyphen that does not
+                // fit is no reason: a later breakpoint has none.
+                let content_fits =
+                    self.measure.width(node.position, breakpoint) <= self.max_width + TOLERANCE;
+                if content_fits && !last {
                     kept.push(Active {
                         node: entry.node,
                         first: false,

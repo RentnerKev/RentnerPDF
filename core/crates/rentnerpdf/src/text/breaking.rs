@@ -98,6 +98,13 @@ impl Measure {
 /// Breaks the paragraph into lines of at most `max_width` points; returns the
 /// cluster range of every line in order. A forced break at the very end does
 /// not open another, empty line.
+///
+/// Every line ends at the last opportunity whose line fits. Once the
+/// content alone (without a hyphen) is wider than the line, no later
+/// opportunity fits either; a hyphenation point whose hyphen does not fit
+/// is skipped, as a later opportunity may still fit. When nothing fits, the
+/// line overflows to its first opportunity: an overlong word, or a syllable
+/// whose hyphen sticks out.
 pub(crate) fn break_lines(
     paragraph: &ShapedParagraph,
     measure: &Measure,
@@ -105,31 +112,32 @@ pub(crate) fn break_lines(
 ) -> Vec<Range<usize>> {
     let clusters = &paragraph.clusters;
     let count = clusters.len();
+    let limit = max_width + TOLERANCE;
     let mut lines = Vec::new();
     let mut start = 0;
-    let mut last_fit: Option<usize> = None;
-    for end in 1..=count {
-        let forced = clusters[end - 1].hard_break || end == count;
-        let soft = end < count && clusters[end].break_before;
-        if !(forced || soft) {
-            continue;
-        }
-        let mut width = measure.line_width(start, end);
-        if width > max_width + TOLERANCE
-            && let Some(fit) = last_fit.take()
-        {
-            lines.push(start..fit);
-            start = fit;
-            width = measure.line_width(start, end);
-        }
-        if forced || width > max_width + TOLERANCE {
-            // An overlong word overflows its own line.
-            lines.push(start..end);
-            start = end;
-            last_fit = None;
-        } else {
-            last_fit = Some(end);
-        }
+    while start < count {
+        let mut last_fit = None;
+        let mut first = None;
+        let mut end = start + 1;
+        let line_end = loop {
+            let forced = clusters[end - 1].hard_break || end == count;
+            let soft = end < count && clusters[end].break_before;
+            if forced || soft {
+                if measure.width(start, end) > limit {
+                    break last_fit.or(first).unwrap_or(end);
+                }
+                if forced {
+                    break end;
+                }
+                first.get_or_insert(end);
+                if measure.line_width(start, end) <= limit {
+                    last_fit = Some(end);
+                }
+            }
+            end += 1;
+        };
+        lines.push(start..line_end);
+        start = line_end;
     }
     lines
 }

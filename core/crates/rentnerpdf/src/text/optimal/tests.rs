@@ -148,8 +148,20 @@ fn word() -> impl Strategy<Value = Word> {
         .prop_map(|(width, split)| Word { width, split })
 }
 
+/// 96 cases, or `PROPTEST_CASES`.
+fn config() -> ProptestConfig {
+    let cases = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|cases| cases.parse().ok())
+        .unwrap_or(96);
+    ProptestConfig {
+        cases,
+        ..ProptestConfig::default()
+    }
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(96))]
+    #![proptest_config(config())]
 
     #[test]
     fn total_fit_breaks_have_the_fewest_demerits(
@@ -179,6 +191,62 @@ proptest! {
         let greedy = breaking::break_lines(&paragraph, &measure, max_width);
         let greedy = demerits(&segment, &greedy).expect("greedy breaks are valid");
         prop_assert!(found <= greedy * (1.0 + 1e-9) + 1e-9);
+    }
+}
+
+#[test]
+fn a_hyphen_that_does_not_fit_does_not_end_the_line() {
+    // The whole paragraph fits; only the line ending at the hyphenation
+    // point inside the last word is too wide with its hyphen.
+    let words = [
+        Word {
+            width: 87.2,
+            split: None,
+        },
+        Word {
+            width: 84.5,
+            split: None,
+        },
+        Word {
+            width: 5.0,
+            split: Some(0.6),
+        },
+    ];
+    let paragraph = paragraph(&words, 7.3);
+    let measure = Measure::new(&paragraph);
+    let width = 192.9;
+    assert!(measure.line_width(0, 5) > width);
+    assert!(measure.line_width(0, 6) <= width);
+    // One line: the whole paragraph.
+    let one_line = std::iter::once(0..6).collect::<Vec<_>>();
+    assert_eq!(breaking::break_lines(&paragraph, &measure, width), one_line);
+    for justify in [false, true] {
+        assert_eq!(
+            break_lines(&paragraph, &measure, width, &Options { justify }),
+            one_line
+        );
+    }
+    // Without room for the last word, the line ends before it.
+    assert_eq!(
+        breaking::break_lines(&paragraph, &measure, 185.0),
+        [0..4, 4..6]
+    );
+}
+
+#[test]
+fn a_syllable_whose_hyphen_sticks_out_overflows_less_than_the_word() {
+    let words = [Word {
+        width: 40.0,
+        split: Some(0.5),
+    }];
+    let paragraph = paragraph(&words, 3.0);
+    let measure = Measure::new(&paragraph);
+    // 20 fits 22, its hyphen does not; the word overflows by more.
+    for lines in [
+        breaking::break_lines(&paragraph, &measure, 22.0),
+        break_lines(&paragraph, &measure, 22.0, &Options { justify: false }),
+    ] {
+        assert_eq!(lines, [0..1, 1..2]);
     }
 }
 
