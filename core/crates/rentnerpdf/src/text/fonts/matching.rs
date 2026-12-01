@@ -1,10 +1,11 @@
-//! A subset of CSS font matching (CSS Fonts 4, §5.2): family names, then
-//! `font-style`, then `font-weight`. Stretch, `unicode-range`, variable axes
-//! and synthetic bold/italic are not supported yet.
+//! CSS font matching (CSS Fonts 4, §5.2): family names, then
+//! `font-stretch`, `font-style` and `font-weight`. A variable font matches
+//! every value its axes cover and becomes an instance at those values.
+//! `unicode-range` and synthetic bold/italic are not supported.
 
 use std::sync::Arc;
 
-use super::{Family, FontId, FontOrigin, FontRegistry};
+use super::{Family, FontId, FontInstance, FontOrigin, FontRegistry, Variation};
 use crate::text::style::{FontStyle, ParagraphStyle};
 
 /// CSS generic family names. Without system fonts they all resolve to the
@@ -26,18 +27,20 @@ const GENERIC_FAMILIES: [&str; 13] = [
 ];
 
 impl FontRegistry {
-    /// The faces to try for every grapheme, in priority order: the style's
-    /// families (unknown names skipped, generic names as the default family),
-    /// the default family, then every other family. Each family contributes
-    /// the face that matches the style's weight and slant. Empty when no font
-    /// is registered.
-    pub(crate) fn font_chain(&self, style: &ParagraphStyle) -> Vec<FontId> {
-        let mut chain = Vec::new();
+    /// The fonts to try for every grapheme, in priority order (the fallback
+    /// chain): the style's families (unknown names skipped, generic names as
+    /// the default family), the default family, then every other family in
+    /// registration order, user fonts before the bundled default fonts.
+    /// Each family contributes the face (or variable font instance) that
+    /// matches the style's stretch, slant and weight. Empty when no font is
+    /// registered.
+    pub(crate) fn font_chain(&self, style: &ParagraphStyle) -> Vec<FontInstance> {
+        let mut chain: Vec<FontInstance> = Vec::new();
         let mut push = |family: Option<&Family>| {
-            if let Some(face) = family.and_then(|family| self.match_face(family, style))
-                && !chain.contains(&face)
+            if let Some(instance) = family.and_then(|family| self.match_face(family, style))
+                && !chain.iter().any(|known| known.id == instance.id)
             {
-                chain.push(face);
+                chain.push(instance);
             }
         };
         let default = self.default_family();
@@ -110,51 +113,100 @@ impl FontRegistry {
         })
     }
 
-    /// CSS font matching within one family: the closest slant first, then the
-    /// closest weight; the first registered face wins a tie.
-    fn match_face(&self, family: &Family, style: &ParagraphStyle) -> Option<FontId> {
+    /// CSS font matching within one family: the closest stretch first, then
+    /// the closest slant, then the closest weight; the first registered face
+    /// wins a tie. A variable face becomes the instance at the requested
+    /// values, clamped to its axes.
+    fn match_face(&self, family: &Family, style: &ParagraphStyle) -> Option<FontInstance> {
+        let faces: Vec<(FontId, &super::Face)> = family
+            .faces
+            .iter()
+            .filter_map(|&id| Some((id, self.face(id)?)))
+            .collect();
+        let stretch = faces
+            .iter()
+            .map(|(_, face)| stretch_rank(style.font_stretch, face.capabilities.stretch))
+            .min_by(|a, b| a.total_cmp(b))?;
+        let faces: Vec<(FontId, &super::Face)> = faces
+            .into_iter()
+            .filter(|(_, face)| {
+                stretch_rank(style.font_stretch, face.capabilities.stretch).total_cmp(&stretch)
+                    == std::cmp::Ordering::Equal
+            })
+            .collect();
         let slant_order = match style.font_style {
             FontStyle::Normal => [FontStyle::Normal, FontStyle::Oblique, FontStyle::Italic],
             FontStyle::Italic => [FontStyle::Italic, FontStyle::Oblique, FontStyle::Normal],
             FontStyle::Oblique => [FontStyle::Oblique, FontStyle::Italic, FontStyle::Normal],
         };
         let slant = slant_order.into_iter().find(|&slant| {
-            family
-                .faces
+            faces
                 .iter()
-                .any(|&id| self.face(id).is_some_and(|face| face.info.style == slant))
+                .any(|(_, face)| face.capabilities.has_slant(slant))
         })?;
-        family
-            .faces
+        let (_, id, face) = faces
             .iter()
-            .filter_map(|&id| {
-                let info = &self.face(id)?.info;
-                (info.style == slant).then_some((weight_rank(style.font_weight, info.weight), id))
+            .filter(|(_, face)| face.capabilities.has_slant(slant))
+            .map(|&(id, face)| {
+                let rank = weight_rank(style.font_weight, face.capabilities.weight);
+                (rank, id, face)
             })
-            .min()
-            .map(|(_, id)| id)
+            .min_by_key(|&(rank, id, _)| (rank, id))?;
+        Some(FontInstance {
+            id,
+            variation: Variation::for_style(&face.axes, style, slant),
+        })
+    }
+}
+
+/// Orders available widths for a desired `font-stretch` percentage (CSS
+/// Fonts 4, §5.2 step 4a): a covered value first; at or below 100 % the
+/// narrower widths by closeness, then the wider ones; above 100 % the
+/// other way round. Lower is better.
+fn stretch_rank(desired: f32, (min, max): (f32, f32)) -> f32 {
+    if (min..=max).contains(&desired) {
+        return 0.0;
+    }
+    // Distances stay below 10,000 % for any sane font.
+    const SECOND: f32 = 10_000.0;
+    let narrower = max < desired;
+    let distance = if narrower {
+        desired - max
+    } else {
+        min - desired
+    };
+    let preferred = narrower == (desired <= 100.0);
+    if preferred {
+        distance
+    } else {
+        SECOND + distance
     }
 }
 
 /// Orders available weights for a desired weight (CSS Fonts 4, §5.2 step 4):
-/// an exact match first; for 400–500 heavier weights up to 500, then lighter,
-/// then heavier; below 400 lighter weights first; above 500 heavier first.
-/// Within each group the closer weight wins.
-fn weight_rank(desired: u16, available: u16) -> (u8, u16) {
-    let distance = desired.abs_diff(available);
-    let group = if available == desired {
-        0
-    } else if (400..=500).contains(&desired) {
-        if available > desired && available <= 500 {
+/// a covered weight first; for 400–500 heavier weights up to 500, then
+/// lighter, then heavier; below 400 lighter weights first; above 500 heavier
+/// first. Within each group the closer weight wins. A variable face's range
+/// counts with its closest end.
+fn weight_rank(desired: u16, (min, max): (f32, f32)) -> (u8, u32) {
+    let wanted = f32::from(desired);
+    if (min..=max).contains(&wanted) {
+        return (0, 0);
+    }
+    let available = if wanted < min { min } else { max };
+    // Ranks compare in hundredths of a weight unit.
+    let distance = ((available - wanted).abs() * 100.0).round() as u32;
+    let group = if (400.0..=500.0).contains(&wanted) {
+        if available > wanted && available <= 500.0 {
             1
-        } else if available < desired {
+        } else if available < wanted {
             2
         } else {
             3
         }
-    } else if desired < 400 {
-        if available < desired { 1 } else { 2 }
-    } else if available > desired {
+    } else if wanted < 400.0 {
+        if available < wanted { 1 } else { 2 }
+    } else if available > wanted {
         1
     } else {
         2

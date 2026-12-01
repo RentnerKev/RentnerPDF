@@ -1,4 +1,4 @@
-line-breaking: 1 page
+s6-line-breaking: 1 page
 
 page 1: 595.28 x 841.89
   text 42.52 60.75 w=135.72 noto sans 700 normal 18.00pt #101828 "Zeilenumbruch"

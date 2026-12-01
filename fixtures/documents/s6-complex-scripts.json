@@ -1,0 +1,118 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "S6 complex scripts",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "p-[15mm] text-sm text-gray-900",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Complex scripts",
+                    "className": "text-3xl leading-tight font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Arabic with vowel marks",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "مَرْحَبًا بِكُمْ فِي الْمَكْتَبَةِ الْجَدِيدَةِ",
+                            "className": "text-xl",
+                            "lang": "ar",
+                            "dir": "rtl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Hebrew with points",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "שָׁלוֹם עוֹלָם",
+                            "className": "text-xl",
+                            "lang": "he",
+                            "dir": "rtl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Devanagari",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "नमस्ते दुनिया। हिन्दी में संयुक्ताक्षर क्ष, त्र, ज्ञ और श्र जुड़ते हैं; इ की मात्रा कि और लि में व्यंजन से पहले लिखी जाती है। धर्म और कार्य में रेफ़ दिखता है।",
+                            "className": "text-base",
+                            "lang": "hi"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Thai in a narrow column",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "ภาษาไทยไม่มีการเว้นวรรคระหว่างคำแต่ตัดบรรทัดตามพจนานุกรมได้ถูกต้อง สวัสดีครับยินดีต้อนรับ",
+                            "className": "w-[42mm] bg-gray-50 text-base",
+                            "lang": "th"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Chinese in a narrow column",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "汉字排版：中文没有空格，每个字之间都可以换行，但标点符号不能出现在行首。简体中文支持测试文档。",
+                            "className": "w-[40mm] bg-gray-50 text-base",
+                            "lang": "zh-CN"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

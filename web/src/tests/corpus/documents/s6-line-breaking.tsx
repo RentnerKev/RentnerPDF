@@ -1,9 +1,9 @@
-// Line breaking quality (Phase 6b): language-aware hyphenation in the five
-// default languages (`en-GB` with the English patterns), soft hyphens with
-// `hyphens-manual` and `hyphens-none`,
-// justification (also with hyphenation, in a link and in a table cell),
-// and greedy, total-fit (`text-pretty`) and balanced (`text-balance`) breaks
-// of the same paragraph.
+// S6 typography corpus, line breaking (Phase 6b): language-aware hyphenation
+// in the five default languages (`en-GB` with the English patterns), soft
+// hyphens with `hyphens-manual` and `hyphens-none`, justification (also with
+// hyphenation, in a link and in a table cell), and greedy, total-fit
+// (`text-pretty`) and balanced (`text-balance`) breaks of the same paragraph.
+// The text round trip reads it like the other `s6-*` documents.
 import {
     Cell,
     Document,

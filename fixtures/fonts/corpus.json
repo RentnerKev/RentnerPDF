@@ -1,0 +1,16 @@
+{
+    "description": "User fonts every corpus engine registers, in this order, before the bundled default fonts; paths are relative to the repository root. Noto Sans comes first, so it stays the default family and the Latin documents render as with the bundled fonts alone; the other fonts serve the S6 typography documents through font fallback.",
+    "fonts": [
+        "web/src/fonts/NotoSans-Regular.ttf",
+        "web/src/fonts/NotoSans-Bold.ttf",
+        "web/src/fonts/NotoSans-Italic.ttf",
+        "web/src/fonts/NotoSans-BoldItalic.ttf",
+        "fixtures/fonts/NotoNaskhArabic-Regular.ttf",
+        "fixtures/fonts/NotoSansHebrew-Regular.ttf",
+        "fixtures/fonts/NotoSansDevanagari-Subset.ttf",
+        "fixtures/fonts/NotoSansThai-Regular.ttf",
+        "fixtures/fonts/NotoSansSC-Subset.otf",
+        "fixtures/fonts/NotoColorEmoji-COLRv1-Subset.ttf",
+        "fixtures/fonts/OpenSans-Variable-Subset.ttf"
+    ]
+}

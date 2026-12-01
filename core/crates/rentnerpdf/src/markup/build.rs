@@ -606,6 +606,7 @@ impl<'a> Builder<'a> {
                 style: None,
                 role: None,
                 lang: None,
+                dir: None,
                 alt: None,
                 id: None,
                 bookmark: None,

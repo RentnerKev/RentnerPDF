@@ -31,7 +31,7 @@ import {
     type Standard,
 } from '../web/src/index.ts'
 import { corpusDocuments } from '../web/src/tests/corpus/documents.tsx'
-import { corpusTheme } from '../web/src/tests/corpus/theme.ts'
+import { corpusFonts, corpusTheme } from '../web/src/tests/corpus/theme.ts'
 import { fixtureDocument } from '../web/src/tests/fixtures.ts'
 import {
     defaultToolsDirectory,
@@ -155,7 +155,8 @@ const withStandard = (
     standards: [standard],
 })
 
-const engine = await createEngine({ theme: corpusTheme })
+// The corpus engine: the S6 typography documents need the corpus fonts.
+const engine = await createEngine({ fonts: corpusFonts, theme: corpusTheme })
 let failed = false
 
 for (const flavour of selected) {

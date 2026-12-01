@@ -20,7 +20,7 @@ use std::sync::Arc;
 use super::{Inherited, NodeStyle, Styler, UNSTYLED};
 use crate::error::Error;
 use crate::ir::{self, StyleLength, TableChild, TableNode};
-use crate::style::decl::{Direction, TextAlign, Track, TrackBreadth};
+use crate::style::decl::{TextAlign, Track, TrackBreadth};
 use crate::style::units::Length;
 use crate::style::utilities::parse_track_list;
 use crate::style::variant::{Conditions, NodeContext};
@@ -73,6 +73,7 @@ impl Styler<'_> {
                 *place = Some(*row);
             }
         }
+        let direction = inherited.layout_direction();
         for (index, TableChild::Row(row)) in table.children.iter().enumerate() {
             let row_path = format!("{path}.children[{index}]");
             let context = places
@@ -80,8 +81,9 @@ impl Styler<'_> {
                 .copied()
                 .flatten()
                 .map_or_else(NodeContext::default, |place| {
-                    NodeContext::new(place.index_in_section, place.section_len, Direction::Ltr)
-                });
+                    NodeContext::new(place.index_in_section, place.section_len, direction)
+                })
+                .with_direction(direction);
             let style = self.node(
                 row.class_name.as_deref(),
                 row.style.as_ref(),
@@ -100,14 +102,17 @@ impl Styler<'_> {
                     .map_or(0, |place| place.col);
                 let class_name =
                     joined(table.cell_class_name.as_deref(), cell.class_name.as_deref());
+                let cell_direction =
+                    row_inherited.resolve_dir(cell.dir, || super::auto_direction(&cell.children));
                 let style = self.node(
                     class_name.as_deref(),
                     cell.style.as_ref(),
-                    &NodeContext::new(cell_index, count, Direction::Ltr),
+                    &NodeContext::new(cell_index, count, cell_direction.layout()),
                     &cell_path,
                 )?;
                 let cell_inherited = column_parent(&row_inherited, table, col)
                     .child(&style)
+                    .with_direction(cell_direction)
                     .with_lang(cell.lang.as_deref());
                 nodes.push(cell_inherited.node_style(style, None));
                 let format = table
@@ -146,7 +151,7 @@ impl Styler<'_> {
                 table,
                 columns,
                 totals.class_name.as_deref(),
-                &NodeContext::default(),
+                &NodeContext::default().with_direction(inherited.layout_direction()),
                 &totals_path,
                 &format!("{path}.cellClassName"),
                 inherited,
@@ -178,7 +183,7 @@ impl Styler<'_> {
             let style = self.node(
                 table.cell_class_name.as_deref(),
                 None,
-                &NodeContext::new(index, cells.len(), Direction::Ltr),
+                &NodeContext::new(index, cells.len(), inherited.layout_direction()),
                 cell_path,
             )?;
             let cell_inherited = column_parent(&row_inherited, table, cell.col).child(&style);
@@ -209,7 +214,7 @@ impl Styler<'_> {
             let header = self.data_row(
                 table,
                 table.header_class_name.as_deref(),
-                &NodeContext::new(0, 1, Direction::Ltr),
+                &NodeContext::new(0, 1, inherited.layout_direction()),
                 &row_path,
                 path,
                 inherited,
@@ -222,7 +227,7 @@ impl Styler<'_> {
         let row_path = format!("{path}.rowClassName");
         let mut shared: Vec<(Conditions, Vec<NodeStyle>)> = Vec::new();
         for row in 0..rows {
-            let context = NodeContext::new(row, rows, Direction::Ltr);
+            let context = NodeContext::new(row, rows, inherited.layout_direction());
             let conditions = context.conditions();
             let index = match shared.iter().position(|(other, _)| *other == conditions) {
                 Some(index) => index,
@@ -250,7 +255,7 @@ impl Styler<'_> {
                 count,
                 footer.class_name.as_deref(),
                 // The only row of the footer section, like an element row.
-                &NodeContext::new(0, 1, Direction::Ltr),
+                &NodeContext::new(0, 1, inherited.layout_direction()),
                 &format!("{path}.footer"),
                 &format!("{path}.cellClassName"),
                 inherited,
@@ -292,7 +297,7 @@ impl Styler<'_> {
             let style = self.node(
                 class_name.as_deref(),
                 None,
-                &NodeContext::new(col, count, Direction::Ltr),
+                &NodeContext::new(col, count, inherited.layout_direction()),
                 &format!("{path}.columns[{col}]"),
             )?;
             let cell_inherited = column_parent(&row_inherited, table, col).child(&style);

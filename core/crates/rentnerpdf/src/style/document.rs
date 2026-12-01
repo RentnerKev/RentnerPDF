@@ -23,10 +23,10 @@ use super::inline;
 use super::units::Length;
 use super::variant::NodeContext;
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, Node, Style};
+use crate::ir::{Dir, Document, Node, RowChild, Style, TableChild};
 use crate::text::{
-    FontStyle, HYPHENATION_LANGUAGES, Hyphens, ParagraphStyle, TextAlign, TextWrapStyle,
-    hyphenation_patterns,
+    FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, ParagraphStyle, TextAlign,
+    TextDirection, TextWrapStyle, first_strong_direction, hyphenation_patterns,
 };
 use crate::warning::{Warning, WarningCode};
 
@@ -81,6 +81,9 @@ pub(crate) struct NodeStyle {
     /// Inherited `widows` and `orphans` (CSS Fragmentation 3).
     pub(crate) widows: u16,
     pub(crate) orphans: u16,
+    /// The node's direction (`dir`): flex rows, grid and table columns and
+    /// block alignment run right to left for `Rtl`.
+    pub(crate) direction: Direction,
     /// Inherited text properties of a text node; `None` for views and pages.
     pub(crate) text: Option<TextStyle>,
     /// Column widths of a table node; `None` for other nodes.
@@ -123,6 +126,17 @@ struct Inherited {
     font_family: Option<Arc<[Box<str>]>>,
     font_weight: u16,
     font_style: SpecifiedFontStyle,
+    /// `font-stretch` percentage.
+    font_stretch: f32,
+    /// `font-variation-settings`; `None` is `normal`.
+    font_variations: Option<Arc<[FontVariation]>>,
+    /// The direction an ancestor's (or the node's own) `dir` set; `None`
+    /// without any `dir`, where layout runs left to right and every line of
+    /// text detects its own direction.
+    direction: Option<Direction>,
+    /// Whether the node's own `dir` is `auto`: a text node then detects its
+    /// direction per line.
+    auto_text: bool,
     font_size: f32,
     line_height: InheritedLineHeight,
     text_align: Option<SpecifiedTextAlign>,
@@ -144,6 +158,47 @@ enum InheritedLineHeight {
     Normal,
     Multiplier(f32),
     Points(f32),
+}
+
+/// A node's direction from its own or an ancestor's `dir`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct NodeDirection {
+    /// `None` without any `dir`.
+    direction: Option<Direction>,
+    /// Whether the node's own `dir` is `auto`.
+    auto: bool,
+}
+
+impl NodeDirection {
+    fn layout(self) -> Direction {
+        self.direction.unwrap_or_default()
+    }
+}
+
+/// The direction of the first strong character in the text of `nodes`
+/// (HTML's `dir="auto"` on a container): text nodes in document order,
+/// skipping subtrees with a `dir` of their own.
+fn auto_direction(nodes: &[Node]) -> Option<TextDirection> {
+    nodes.iter().find_map(|node| match node {
+        Node::Text(text) if text.dir.is_none() => first_strong_direction(&text.text.literal()),
+        Node::View(view) if view.dir.is_none() => auto_direction(&view.children),
+        Node::Table(table) if table.dir.is_none() => table_auto_direction(table),
+        Node::Text(_) | Node::View(_) | Node::Table(_) | Node::Image(_) | Node::Svg(_) => None,
+    })
+}
+
+/// [`auto_direction`] of an element table's cells; the cells of a data
+/// table are not read.
+fn table_auto_direction(table: &crate::ir::TableNode) -> Option<TextDirection> {
+    table.children.iter().find_map(|TableChild::Row(row)| {
+        row.children.iter().find_map(|RowChild::Cell(cell)| {
+            if cell.dir.is_none() {
+                auto_direction(&cell.children)
+            } else {
+                None
+            }
+        })
+    })
 }
 
 impl Inherited {
@@ -179,6 +234,13 @@ impl Inherited {
                 .or_else(|| self.font_family.clone()),
             font_weight: style.font_weight.unwrap_or(self.font_weight),
             font_style: style.font_style.unwrap_or(self.font_style),
+            font_stretch: style.font_stretch.unwrap_or(self.font_stretch),
+            font_variations: style
+                .font_variation_settings
+                .clone()
+                .or_else(|| self.font_variations.clone()),
+            direction: self.direction,
+            auto_text: false,
             font_size,
             line_height,
             text_align: style.text_align.or(self.text_align),
@@ -213,9 +275,55 @@ impl Inherited {
             color: self.color,
             widows: self.widows,
             orphans: self.orphans,
+            direction: self.layout_direction(),
             text,
             table: None,
         }
+    }
+
+    /// The direction layout and the `rtl:`/`ltr:` variants use: left to
+    /// right without any `dir`.
+    fn layout_direction(&self) -> Direction {
+        self.direction.unwrap_or_default()
+    }
+
+    /// The direction of a node with the `dir` attribute `dir`, and whether
+    /// it is `auto`. `content` gives the direction of the node's first strong
+    /// character for `auto`; without one, `auto` is left to right, as in
+    /// HTML.
+    fn resolve_dir(
+        &self,
+        dir: Option<Dir>,
+        content: impl FnOnce() -> Option<TextDirection>,
+    ) -> NodeDirection {
+        match dir {
+            None => NodeDirection {
+                direction: self.direction,
+                auto: false,
+            },
+            Some(Dir::Ltr) => NodeDirection {
+                direction: Some(Direction::Ltr),
+                auto: false,
+            },
+            Some(Dir::Rtl) => NodeDirection {
+                direction: Some(Direction::Rtl),
+                auto: false,
+            },
+            Some(Dir::Auto) => NodeDirection {
+                direction: Some(match content() {
+                    Some(TextDirection::Rtl) => Direction::Rtl,
+                    Some(TextDirection::Ltr | TextDirection::Auto) | None => Direction::Ltr,
+                }),
+                auto: true,
+            },
+        }
+    }
+
+    /// These values with the node's own direction.
+    fn with_direction(mut self, node: NodeDirection) -> Self {
+        self.direction = node.direction;
+        self.auto_text = node.auto;
+        self
     }
 
     fn text_style(&self) -> TextStyle {
@@ -230,6 +338,19 @@ impl Inherited {
             font_style: match self.font_style {
                 SpecifiedFontStyle::Normal => FontStyle::Normal,
                 SpecifiedFontStyle::Italic => FontStyle::Italic,
+            },
+            font_stretch: self.font_stretch,
+            font_variations: self
+                .font_variations
+                .as_deref()
+                .map(<[FontVariation]>::to_vec)
+                .unwrap_or_default(),
+            // Without a `dir`, or with `dir="auto"` on the text itself,
+            // every line of input detects its own direction.
+            direction: match (self.auto_text, self.direction) {
+                (true, _) | (false, None) => TextDirection::Auto,
+                (false, Some(Direction::Ltr)) => TextDirection::Ltr,
+                (false, Some(Direction::Rtl)) => TextDirection::Rtl,
             },
             font_size: self.font_size,
             text_align: match self.text_align {
@@ -285,10 +406,14 @@ pub(crate) fn style_document(
         warnings: Vec::new(),
         reported: HashSet::new(),
     };
-    let root = Inherited {
+    let mut root = Inherited {
         font_family: None,
         font_weight: 400,
         font_style: SpecifiedFontStyle::Normal,
+        font_stretch: 100.0,
+        font_variations: None,
+        direction: None,
+        auto_text: false,
         font_size: system.theme().units().root_font_size_pt,
         line_height: InheritedLineHeight::Multiplier(ROOT_LINE_HEIGHT),
         text_align: None,
@@ -301,11 +426,19 @@ pub(crate) fn style_document(
         orphans: DEFAULT_ORPHANS,
         lang: document.meta.lang.as_deref().map(Arc::from),
     };
+    // The document's `dir` is the direction of every page.
+    let direction = root.resolve_dir(document.meta.dir, || {
+        document
+            .pages
+            .iter()
+            .find_map(|page| auto_direction(&page.children))
+    });
+    root.direction = direction.direction;
     let count = document.pages.len();
     let mut pages = Vec::with_capacity(count);
     for (index, page) in document.pages.iter().enumerate() {
         let path = format!("pages[{index}]");
-        let context = NodeContext::new(index, count, Direction::Ltr);
+        let context = NodeContext::new(index, count, root.layout_direction());
         let style = styler.node(
             page.class_name.as_deref(),
             page.style.as_ref(),
@@ -340,7 +473,7 @@ pub(crate) fn style_document(
         let mut regions = Vec::new();
         for (slot, node) in page.regions() {
             let mut region_nodes = Vec::new();
-            let context = NodeContext::new(0, 1, Direction::Ltr);
+            let context = NodeContext::new(0, 1, inherited.layout_direction());
             styler.node_styles(
                 node,
                 &slot.path(index),
@@ -383,13 +516,14 @@ impl Styler<'_> {
         let count = children.len();
         for (index, child) in children.iter().enumerate() {
             let path = format!("{parent_path}.children[{index}]");
-            let context = NodeContext::new(index, count, Direction::Ltr);
+            let context = NodeContext::new(index, count, parent.layout_direction());
             self.node_styles(child, &path, &context, parent, nodes)?;
         }
         Ok(())
     }
 
-    /// Styles `node` at `path` and its subtree, in pre-order.
+    /// Styles `node` at `path` and its subtree, in pre-order. A node's own
+    /// `dir` applies to its variants and logical sides.
     fn node_styles(
         &mut self,
         child: &Node,
@@ -400,24 +534,35 @@ impl Styler<'_> {
     ) -> Result<(), Error> {
         match child {
             Node::View(view) => {
+                let direction = parent.resolve_dir(view.dir, || auto_direction(&view.children));
+                let context = context.with_direction(direction.layout());
                 let style = self.node(
                     view.class_name.as_deref(),
                     view.style.as_ref(),
-                    context,
+                    &context,
                     path,
                 )?;
-                let inherited = parent.child(&style).with_lang(view.lang.as_deref());
+                let inherited = parent
+                    .child(&style)
+                    .with_direction(direction)
+                    .with_lang(view.lang.as_deref());
                 nodes.push(inherited.node_style(style, None));
                 self.children(&view.children, path, &inherited, nodes)?;
             }
             Node::Text(text) => {
+                let direction =
+                    parent.resolve_dir(text.dir, || first_strong_direction(&text.text.literal()));
+                let context = context.with_direction(direction.layout());
                 let style = self.node(
                     text.class_name.as_deref(),
                     text.style.as_ref(),
-                    context,
+                    &context,
                     path,
                 )?;
-                let inherited = parent.child(&style).with_lang(text.lang.as_deref());
+                let inherited = parent
+                    .child(&style)
+                    .with_direction(direction)
+                    .with_lang(text.lang.as_deref());
                 if inherited.hyphens == SpecifiedHyphens::Auto {
                     self.check_hyphenation(inherited.lang.as_deref(), path)?;
                 }
@@ -441,13 +586,22 @@ impl Styler<'_> {
                 nodes.push(inherited.node_style(style, None));
             }
             Node::Table(table) => {
+                let direction = parent.resolve_dir(table.dir, || table_auto_direction(table));
+                let context = context.with_direction(direction.layout());
                 let style = self.node(
                     table.class_name.as_deref(),
                     table.style.as_ref(),
-                    context,
+                    &context,
                     path,
                 )?;
-                let inherited = parent.child(&style).with_lang(table.lang.as_deref());
+                // Cells inherit the table's direction, not `auto` itself.
+                let inherited = parent
+                    .child(&style)
+                    .with_direction(NodeDirection {
+                        auto: false,
+                        ..direction
+                    })
+                    .with_lang(table.lang.as_deref());
                 let index = nodes.len();
                 nodes.push(inherited.node_style(style, None));
                 let table_style = self.table(table, path, &inherited, nodes)?;

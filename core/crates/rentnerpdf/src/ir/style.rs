@@ -27,6 +27,16 @@ pub enum LineHeight {
     Css(String),
 }
 
+/// A `font-stretch`: a number is a percentage (`75`); a string is a CSS
+/// keyword (`"condensed"`) or percentage (`"75%"`), 50 % to 200 %.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(untagged)]
+pub enum FontStretch {
+    Percent(f32),
+    Css(String),
+}
+
 /// Typed style properties of a page, view or text node.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
@@ -79,6 +89,12 @@ pub struct Style {
     /// 1 to 1000; 400 is normal, 700 bold.
     pub font_weight: Option<u16>,
     pub font_style: Option<FontStyle>,
+    /// Width of the face: condensed or expanded faces, the `wdth` axis of
+    /// variable fonts.
+    pub font_stretch: Option<FontStretch>,
+    /// Axis positions of variable fonts as CSS `font-variation-settings`,
+    /// for example `"'wght' 650, 'GRAD' 50"`, or `"normal"`.
+    pub font_variation_settings: Option<String>,
     pub line_height: Option<LineHeight>,
     pub letter_spacing: Option<StyleLength>,
     pub text_align: Option<TextAlign>,

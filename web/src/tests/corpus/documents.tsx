@@ -9,11 +9,14 @@ import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { Graphics } from './documents/graphics.tsx'
-import { LineBreaking } from './documents/line-breaking.tsx'
 import { Navigation } from './documents/navigation.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
 import { PageTemplates } from './documents/page-templates.tsx'
 import { Pagination } from './documents/pagination.tsx'
+import { S6Bidi } from './documents/s6-bidi.tsx'
+import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
+import { S6Fonts } from './documents/s6-fonts.tsx'
+import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Typography } from './documents/typography.tsx'
@@ -29,11 +32,6 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'typography',
         covers: 'type scale, weights, italics, colors, letter spacing, case, alignment, line heights',
         element: <Typography />,
-    },
-    {
-        name: 'line-breaking',
-        covers: 'hyphenation in de, en-US, en-GB, fr, es and it, soft hyphens with hyphens-manual/none, justification (with hyphens, in a link and a table cell), greedy, text-pretty and text-balance breaks',
-        element: <LineBreaking />,
     },
     {
         name: 'flex-grid',
@@ -74,6 +72,29 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'themes',
         covers: 'design tokens from the corpus theme: app @theme colors (oklch, color-mix), a title size with paired values, a gutter narrowed by a JS override, RentnerTable tokens through the .rentner-pdf scope and @media print instead of dark :root values',
         element: <Themes />,
+    },
+    // S6 typography corpus (06 – Performance): the Rust round trip test
+    // extracts the text of every `s6-*` document and compares it with the
+    // logical input.
+    {
+        name: 's6-bidi',
+        covers: 'S6: Arabic and Hebrew paragraphs with numbers and mirrored brackets, RTL phrases in LTR text, text-start/end in both directions, dir auto per line, rtl:/ltr: variants and logical sides, an RTL flex row and table',
+        element: <S6Bidi />,
+    },
+    {
+        name: 's6-complex-scripts',
+        covers: 'S6: Arabic with vowel marks, Hebrew points, Devanagari conjuncts and i-matra, Thai dictionary line breaks, Chinese line breaks without a leading closing punctuation',
+        element: <S6ComplexScripts />,
+    },
+    {
+        name: 's6-fonts',
+        covers: 'S6: per-character fallback across scripts, font-family stacks, COLRv1 emoji sequences, one variable font at several weights and widths with font-variation-settings',
+        element: <S6Fonts />,
+    },
+    {
+        name: 's6-line-breaking',
+        covers: 'S6: hyphenation in de, en-US, en-GB, fr, es and it, soft hyphens with hyphens-manual/none, justification (with hyphens, in a link and a table cell), greedy, text-pretty and text-balance breaks',
+        element: <LineBreaking />,
     },
     {
         name: 'accessibility',

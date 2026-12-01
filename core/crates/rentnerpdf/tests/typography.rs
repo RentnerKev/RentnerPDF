@@ -1,0 +1,274 @@
+//! The S6 typography corpus (06 – Performance, Phase 6 exit): every
+//! `fixtures/documents/s6-*.json` document is rendered with the corpus
+//! engine and its text extracted from the PDF again (`common::extract`,
+//! hayro) must be the logical input: right-to-left lines, Arabic joining,
+//! Devanagari conjuncts, Thai and Chinese line breaks, emoji sequences,
+//! variable font instances, hyphenated and justified lines all copy and
+//! search as the text that was written. The visual suite checks the same
+//! documents against baselines.
+
+mod common;
+
+use common::extract::lines;
+use common::{CorpusDocument, corpus_documents, documents_engine};
+
+/// The text of every text node in document order, from the IR JSON.
+fn texts(value: &serde_json::Value, out: &mut Vec<String>) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("t").and_then(serde_json::Value::as_str) == Some("text") {
+                match object.get("text") {
+                    Some(serde_json::Value::String(text)) => out.push(text.clone()),
+                    Some(serde_json::Value::Array(parts)) => {
+                        out.push(parts.iter().filter_map(serde_json::Value::as_str).collect())
+                    }
+                    _ => {}
+                }
+            }
+            for (key, child) in object {
+                if key != "text" {
+                    texts(child, out);
+                }
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                texts(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Text as extraction may change it without changing its content: a
+/// hyphen added at a line break and a soft hyphen both extract as U+00AD
+/// (or not at all), and `uppercase` titles extract in capitals.
+fn comparable(text: &str) -> String {
+    text.chars()
+        .filter(|&c| c != '\u{AD}')
+        .collect::<String>()
+        .to_uppercase()
+}
+
+fn without_white_space(text: &str) -> String {
+    comparable(text)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect()
+}
+
+fn collapse_white_space(text: &str) -> String {
+    comparable(text)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn s6_documents() -> Vec<CorpusDocument> {
+    let documents: Vec<CorpusDocument> = corpus_documents()
+        .into_iter()
+        .filter(|document| document.name.starts_with("s6-"))
+        .collect();
+    assert!(
+        documents.len() >= 4,
+        "the S6 corpus has bidi, script, font and line-breaking documents"
+    );
+    documents
+}
+
+#[test]
+fn s6_documents_round_trip_their_logical_text() {
+    let engine = documents_engine();
+    for document in s6_documents() {
+        let name = &document.name;
+        let output = engine
+            .render_detailed(document.input())
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert!(output.warnings.is_empty(), "{name}: {:?}", output.warnings);
+        let ir: serde_json::Value = serde_json::from_slice(&document.ir).expect("IR JSON");
+        let mut expected = Vec::new();
+        texts(&ir, &mut expected);
+        let extracted = lines(&output.pdf);
+
+        // Every character in logical order: line breaks and the spaces at
+        // them aside, the PDF holds exactly the written text.
+        assert_eq!(
+            without_white_space(&extracted.concat()),
+            without_white_space(&expected.concat()),
+            "{name}: extracted text differs from the input"
+        );
+        // Each line reads in logical order, spaces included; a line may
+        // hold several text nodes on one baseline (a flex row).
+        let joined = collapse_white_space(&expected.join(""));
+        let spaced = collapse_white_space(&expected.join(" "));
+        for line in &extracted {
+            let line = collapse_white_space(line);
+            assert!(
+                spaced.contains(&line) || joined.contains(&line),
+                "{name}: the line {line:?} is not in the input"
+            );
+        }
+    }
+}
+
+#[test]
+fn right_to_left_lines_are_written_as_reversed_words() {
+    let engine = documents_engine();
+    let document = s6_documents()
+        .into_iter()
+        .find(|document| document.name == "s6-bidi")
+        .expect("s6-bidi");
+    let pdf = engine.render(document.input()).expect("render");
+    let contents = common::page_contents(&pdf).concat();
+    // krilla marks right-to-left words (glyphs in paint order) as
+    // `/ReversedChars` and multi-glyph clusters with `/ActualText`.
+    assert!(contents.contains("/ReversedChars BMC"));
+}
+
+#[test]
+fn lines_of_a_right_to_left_paragraph_extract_in_reading_order() {
+    let engine = documents_engine();
+    let document = s6_documents()
+        .into_iter()
+        .find(|document| document.name == "s6-bidi")
+        .expect("s6-bidi");
+    let pdf = engine.render(document.input()).expect("render");
+    let extracted = lines(&pdf);
+    let hebrew = extracted
+        .iter()
+        .find(|line| line.contains("שלום עולם!"))
+        .expect("Hebrew line");
+    assert!(hebrew.starts_with("שלום עולם! הגרסה 2.5 של RentnerPDF"));
+    assert!(extracted.iter().any(|line| line.ends_with("[בסוגריים].")));
+    // Arabic lines too, with numbers and Latin words in place.
+    assert!(extracted.iter().any(|line| {
+        line.starts_with("النص العربي يتصل حروفه") && line.contains("2026 والكلمات English.")
+    }));
+    assert!(extracted.iter().any(|line| line == "مرحبا بكم في المكتبة"));
+}
+
+#[test]
+fn complex_scripts_and_emoji_sequences_extract_as_written() {
+    let engine = documents_engine();
+    let extracted: Vec<String> = s6_documents()
+        .iter()
+        .flat_map(|document| lines(&engine.render(document.input()).expect("render")))
+        .collect();
+    let has = |needle: &str| extracted.iter().any(|line| line.contains(needle));
+    // Devanagari conjuncts and the i-matra drawn before its consonant.
+    assert!(has("क्ष, त्र, ज्ञ और श्र"));
+    assert!(has("कि और लि"));
+    // Thai broke between dictionary words: no line ends inside a word of
+    // the sample, and the words are complete.
+    assert!(extracted.iter().any(|line| line == "ภาษาไทยไม่มีการเว้น"));
+    // Chinese lines never start with closing punctuation.
+    let chinese: Vec<&String> = extracted
+        .iter()
+        .filter(|line| line.contains('字') || line.contains('号') || line.contains('档'))
+        .collect();
+    assert!(chinese.len() > 2, "the Chinese sample wraps");
+    for line in chinese {
+        assert!(!line.starts_with(['，', '。', '：']), "{line}");
+    }
+    // Emoji sequences stay whole.
+    assert!(has("👨\u{200d}👩\u{200d}👧\u{200d}👦"));
+    assert!(has("1\u{fe0f}\u{20e3}"));
+    assert!(has("🇩🇪"));
+}
+
+/// A one-page document with one text node.
+fn one_text(text: &str, attributes: &str) -> String {
+    format!(
+        r#"{{"v":0,"pages":[{{"children":[{{"t":"text"{attributes},"text":{}}}]}}]}}"#,
+        serde_json::to_string(text).expect("JSON string")
+    )
+}
+
+#[test]
+fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
+    let engine = common::engine();
+    let ir = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"日本 Hallo"},{"t":"text","text":"日"},{"t":"text","text":"ไทย"}]}]}"#;
+    let output = engine
+        .render_detailed(ir.as_bytes())
+        .expect("renders with .notdef");
+    let warnings: Vec<_> = output
+        .warnings
+        .iter()
+        .map(|warning| (warning.code().as_str(), warning.path().unwrap_or_default()))
+        .collect();
+    // Each character once, at the first text that has it.
+    assert_eq!(
+        warnings,
+        [
+            ("MISSING_GLYPH", "pages[0].children[0]"),
+            ("MISSING_GLYPH", "pages[0].children[2]"),
+        ]
+    );
+    assert!(output.warnings[0].message().contains("U+65E5"));
+    let strict = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        strict: true,
+        ..rentnerpdf::EngineOptions::default()
+    })
+    .expect("engine");
+    let error = strict.render(ir.as_bytes()).expect_err("strict");
+    assert_eq!(error.code(), rentnerpdf::ErrorCode::FontNotFound);
+    assert_eq!(error.path(), Some("pages[0].children[0]"));
+}
+
+#[test]
+fn bitmap_and_vector_color_emoji_render_and_extract() {
+    for font in [
+        "fonts/NotoColorEmoji-CBDT-Subset.ttf",
+        "fonts/NotoColorEmoji-COLRv1-Subset.ttf",
+    ] {
+        let engine = common::engine_with(
+            vec![
+                common::noto_sans("NotoSans-Regular.ttf"),
+                common::fixture(font),
+            ],
+            Vec::new(),
+        );
+        let output = engine
+            .render_detailed(one_text("Launch 🚀 party 🎉", "").as_bytes())
+            .expect("render");
+        assert!(output.warnings.is_empty(), "{font}: {:?}", output.warnings);
+        // krilla draws color glyphs as Type 3 glyphs.
+        assert!(common::contains(&output.pdf, "/Type3"), "{font}");
+        assert_eq!(lines(&output.pdf), ["Launch 🚀 party 🎉"], "{font}");
+    }
+}
+
+#[test]
+fn a_variable_font_embeds_one_instance_per_weight() {
+    let engine = common::engine_with(
+        vec![common::fixture("fonts/OpenSans-Variable-Subset.ttf")],
+        Vec::new(),
+    );
+    let ir = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Regular"},{"t":"text","className":"font-bold","text":"Bold"},{"t":"text","className":"font-stretch-condensed","text":"Condensed"},{"t":"text","style":{"fontVariationSettings":"'wght' 650"},"text":"Settings"}]}]}"#;
+    let output = engine.render_detailed(ir.as_bytes()).expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    let text = String::from_utf8_lossy(&output.pdf);
+    // Four instances: the default one, wght 700, wdth 75 and wght 650.
+    assert_eq!(text.matches("/FontFile2").count(), 4);
+    assert_eq!(
+        lines(&output.pdf),
+        ["Regular", "Bold", "Condensed", "Settings"]
+    );
+    // Rendering again gives the same bytes.
+    assert_eq!(engine.render(ir.as_bytes()).expect("render"), output.pdf);
+}
+
+#[test]
+fn ir_dir_reaches_the_text_and_is_validated() {
+    let engine = documents_engine();
+    let rtl = one_text("שלום world", r#","dir":"rtl","lang":"he""#);
+    let ltr = one_text("שלום world", r#","dir":"ltr""#);
+    let lines_of = |ir: &str| lines(&engine.render(ir.as_bytes()).expect("render"));
+    // Logical order either way; only the visual order differs.
+    assert_eq!(lines_of(&rtl), ["שלום world"]);
+    assert_eq!(lines_of(&ltr), ["שלום world"]);
+    let invalid = one_text("x", r#","dir":"up""#);
+    let error = engine.render(invalid.as_bytes()).expect_err("invalid dir");
+    assert_eq!(error.code(), rentnerpdf::ErrorCode::InvalidDocument);
+}

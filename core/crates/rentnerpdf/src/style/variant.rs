@@ -50,6 +50,11 @@ impl NodeContext {
         }
     }
 
+    /// The same position with the node's own direction.
+    pub(crate) fn with_direction(self, direction: Direction) -> Self {
+        Self { direction, ..self }
+    }
+
     /// Conditions that hold for this node.
     pub(crate) fn conditions(&self) -> Conditions {
         let mut bits = Conditions::PRINT;

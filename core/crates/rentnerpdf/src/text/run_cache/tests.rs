@@ -16,10 +16,14 @@ use super::{
     Lookup, MAX_CACHED_RUN_BYTES, RawGlyph, RunCache, RunKey, context_after, context_before,
 };
 use crate::text::FontId;
+use crate::text::fonts::Variation;
+
+static DEFAULT_INSTANCE: Variation = Variation::DEFAULT;
 
 fn key<'a>(text: &'a str, language: Option<&'a Language>) -> RunKey<'a> {
     RunKey {
         font: FontId::from_index(0),
+        variation: &DEFAULT_INSTANCE,
         rtl: false,
         script: *b"Latn",
         language,

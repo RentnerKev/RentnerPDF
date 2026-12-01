@@ -30,6 +30,11 @@ pub enum WarningCode {
     /// Tagged documents: an image, SVG or `figure` without `alt` that is
     /// not marked decorative (`role="artifact"` or `alt=""`).
     MissingAltText,
+    /// Characters of a text node that no registered font covers; they
+    /// draw as the font's `.notdef` glyph (usually an empty box). `strict`
+    /// turns it into a [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound)
+    /// error.
+    MissingGlyph,
 }
 
 impl WarningCode {
@@ -45,13 +50,15 @@ impl WarningCode {
             Self::InvalidTheme => "INVALID_THEME",
             Self::UnknownRole => "UNKNOWN_ROLE",
             Self::MissingAltText => "MISSING_ALT_TEXT",
+            Self::MissingGlyph => "MISSING_GLYPH",
         }
     }
 
     /// Whether `strict` mode turns this warning into an error: the class
     /// warnings into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass),
     /// `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into
-    /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument).
+    /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument),
+    /// `MISSING_GLYPH` into [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound).
     /// `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared
     /// with a web UI also render in strict mode.
     #[must_use]
@@ -63,6 +70,7 @@ impl WarningCode {
                 | Self::UnsupportedClass
                 | Self::UnknownRole
                 | Self::MissingAltText
+                | Self::MissingGlyph
         )
     }
 }

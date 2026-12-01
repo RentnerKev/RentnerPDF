@@ -1,0 +1,218 @@
+//! Font fallback with color emoji fonts, missing characters and variable
+//! font instances.
+
+use rentnerpdf::Engine;
+use rentnerpdf::text::{FontStyle, FontVariation, Paragraph, ParagraphStyle};
+
+use crate::common::{engine_with, fixture, noto_sans};
+
+const COLR: &str = "fonts/NotoColorEmoji-COLRv1-Subset.ttf";
+const CBDT: &str = "fonts/NotoColorEmoji-CBDT-Subset.ttf";
+const VARIABLE: &str = "fonts/OpenSans-Variable-Subset.ttf";
+
+/// Noto Sans (0) and the COLRv1 emoji subset (1).
+fn emoji_engine() -> Engine {
+    engine_with(
+        vec![noto_sans("NotoSans-Regular.ttf"), fixture(COLR)],
+        Vec::new(),
+    )
+}
+
+fn layout(engine: &Engine, text: &str, style: &ParagraphStyle) -> Paragraph {
+    engine.layout_paragraph(text, style).expect("layout")
+}
+
+/// Registration index of the font of the cluster starting at byte `offset`.
+fn font_at(paragraph: &Paragraph, offset: usize) -> usize {
+    let cluster = paragraph
+        .clusters()
+        .iter()
+        .find(|cluster| cluster.text().start == offset)
+        .expect("cluster");
+    paragraph.runs()[cluster.run()].font().index()
+}
+
+#[test]
+fn faces_report_color_and_variation_tables() {
+    let engine = engine_with(
+        vec![
+            noto_sans("NotoSans-Regular.ttf"),
+            fixture(COLR),
+            fixture(CBDT),
+            fixture(VARIABLE),
+        ],
+        Vec::new(),
+    );
+    let faces: Vec<_> = engine.faces().collect();
+    let color: Vec<bool> = faces.iter().map(|face| face.is_color()).collect();
+    let variable: Vec<bool> = faces.iter().map(|face| face.is_variable()).collect();
+    assert_eq!(color, [false, true, true, false]);
+    assert_eq!(variable, [false, false, false, true]);
+    assert_eq!(faces[3].family(), "Open Sans");
+    assert_eq!(faces[3].weight(), 400);
+    assert!((faces[3].stretch() - 100.0).abs() < 1e-3);
+}
+
+#[test]
+fn emoji_sequences_are_single_clusters_in_the_color_font() {
+    let engine = emoji_engine();
+    let style = ParagraphStyle::default();
+    for sequence in [
+        "👨\u{200d}👩\u{200d}👧\u{200d}👦",
+        "👩\u{200d}💻",
+        "👍🏽",
+        "🇩🇪",
+        "1\u{fe0f}\u{20e3}",
+        "❤\u{fe0f}",
+    ] {
+        let paragraph = layout(&engine, sequence, &style);
+        assert_eq!(paragraph.clusters().len(), 1, "{sequence:?}: one cluster");
+        assert_eq!(font_at(&paragraph, 0), 1, "{sequence:?}: the color font");
+        assert_eq!(paragraph.glyphs().len(), 1, "{sequence:?}: one color glyph");
+        assert!(paragraph.missing_characters().is_empty());
+    }
+}
+
+#[test]
+fn text_presentation_prefers_fonts_without_color_glyphs() {
+    let engine = emoji_engine();
+    // The emoji font comes first in the stack and covers the digit, but a
+    // digit is text: Noto Sans draws it. As a keycap it is an emoji.
+    let style = ParagraphStyle {
+        font_family: vec!["Noto Color Emoji".to_owned(), "Noto Sans".to_owned()],
+        ..ParagraphStyle::default()
+    };
+    let text = "1 1\u{fe0f}\u{20e3}";
+    let paragraph = layout(&engine, text, &style);
+    assert_eq!(font_at(&paragraph, 0), 0);
+    assert_eq!(font_at(&paragraph, 2), 1);
+    // U+FE0E asks for text presentation; no text font has the emoji, so the
+    // color font still draws it rather than leaving it empty.
+    let paragraph = layout(&engine, "😀\u{fe0e}", &ParagraphStyle::default());
+    assert_eq!(font_at(&paragraph, 0), 1);
+}
+
+#[test]
+fn emoji_inside_right_to_left_text_keep_their_place() {
+    let engine = engine_with(
+        vec![
+            noto_sans("NotoSans-Regular.ttf"),
+            fixture("fonts/NotoSansHebrew-Regular.ttf"),
+            fixture(COLR),
+        ],
+        Vec::new(),
+    );
+    let text = "שלום 🎉 עולם";
+    let paragraph = layout(&engine, text, &ParagraphStyle::default());
+    assert!(paragraph.lines()[0].is_rtl());
+    let emoji = text.find('🎉').expect("emoji");
+    assert_eq!(font_at(&paragraph, emoji), 2);
+    assert!(paragraph.missing_characters().is_empty());
+}
+
+#[test]
+fn characters_no_font_covers_are_reported() {
+    let engine = engine_with(vec![noto_sans("NotoSans-Regular.ttf")], Vec::new());
+    let paragraph = layout(&engine, "Hallo 日本 日", &ParagraphStyle::default());
+    assert_eq!(paragraph.missing_characters(), ['日', '本']);
+    assert!(
+        layout(&engine, "Hallo", &ParagraphStyle::default())
+            .missing_characters()
+            .is_empty()
+    );
+}
+
+/// The variable font alone.
+fn variable_engine() -> Engine {
+    engine_with(vec![fixture(VARIABLE)], Vec::new())
+}
+
+fn variations(paragraph: &Paragraph) -> Vec<(String, f32)> {
+    paragraph.runs()[0]
+        .variations()
+        .map(|(tag, value)| (tag.to_owned(), value))
+        .collect()
+}
+
+fn width(paragraph: &Paragraph) -> f32 {
+    paragraph.width()
+}
+
+#[test]
+fn one_variable_font_serves_every_weight_and_width() {
+    let engine = variable_engine();
+    let style = |weight: u16, stretch: f32| ParagraphStyle {
+        font_weight: weight,
+        font_stretch: stretch,
+        ..ParagraphStyle::default()
+    };
+    let text = "Bold Condensed";
+    let regular = layout(&engine, text, &style(400, 100.0));
+    assert!(variations(&regular).is_empty(), "the default instance");
+    let bold = layout(&engine, text, &style(700, 100.0));
+    assert_eq!(variations(&bold), [("wght".to_owned(), 700.0)]);
+    assert!(width(&bold) > width(&regular), "bold is wider");
+    let condensed = layout(&engine, text, &style(400, 75.0));
+    assert_eq!(variations(&condensed), [("wdth".to_owned(), 75.0)]);
+    assert!(width(&condensed) < width(&regular), "condensed is narrower");
+    // Values beyond the axes are clamped: Open Sans has wght 300–800 and
+    // wdth 75–100.
+    let clamped = layout(&engine, text, &style(950, 50.0));
+    assert_eq!(
+        variations(&clamped),
+        [("wdth".to_owned(), 75.0), ("wght".to_owned(), 800.0)]
+    );
+    // One face for all of them.
+    for paragraph in [&regular, &bold, &condensed, &clamped] {
+        assert_eq!(paragraph.runs()[0].font().index(), 0);
+    }
+}
+
+#[test]
+fn font_variation_settings_override_the_css_axes() {
+    let engine = variable_engine();
+    let style = ParagraphStyle {
+        font_weight: 700,
+        font_variations: vec![
+            FontVariation::new("wght", 650.0).expect("tag"),
+            FontVariation::new("GRAD", 50.0).expect("tag"),
+        ],
+        ..ParagraphStyle::default()
+    };
+    let paragraph = layout(&engine, "Settings", &style);
+    // `GRAD` is not an axis of the font and is ignored.
+    assert_eq!(variations(&paragraph), [("wght".to_owned(), 650.0)]);
+    assert!(FontVariation::new("toolong", 1.0).is_none());
+}
+
+#[test]
+fn a_variable_font_has_no_italic_without_an_italic_axis() {
+    let engine = variable_engine();
+    let italic = ParagraphStyle {
+        font_style: FontStyle::Italic,
+        ..ParagraphStyle::default()
+    };
+    // No synthetic slant: the upright instance draws it.
+    let paragraph = layout(&engine, "Regular", &italic);
+    assert!(variations(&paragraph).is_empty());
+}
+
+#[test]
+fn invalid_stretch_and_variation_values_are_rejected() {
+    let engine = variable_engine();
+    for style in [
+        ParagraphStyle {
+            font_stretch: 20.0,
+            ..ParagraphStyle::default()
+        },
+        ParagraphStyle {
+            font_variations: vec![FontVariation::new("wght", f32::NAN).expect("tag")],
+            ..ParagraphStyle::default()
+        },
+    ] {
+        let error = engine
+            .layout_paragraph("Bold", &style)
+            .expect_err("invalid");
+        assert_eq!(error.code(), rentnerpdf::ErrorCode::InvalidDocument);
+    }
+}

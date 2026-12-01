@@ -4,9 +4,10 @@
 //! The registry knows two origins. Fonts the caller passes are user fonts;
 //! RentnerPDF's bundled default fonts (D-21) are registered as default fonts
 //! and only serve families no user font defines. Matching faces to a style
-//! lives in [`matching`].
+//! lives in [`matching`], variable font instances in [`variation`].
 
 mod matching;
+mod variation;
 
 use std::sync::Arc;
 
@@ -16,6 +17,8 @@ use harfrust::font::name::NameId;
 
 use super::style::FontStyle;
 use crate::error::{Error, ErrorCode};
+pub(crate) use variation::Variation;
+use variation::{Axis, Capabilities};
 
 /// A registered font face: its index in registration order, user fonts and
 /// default fonts counted together.
@@ -35,12 +38,23 @@ impl FontId {
     }
 }
 
+/// A registered face at one position of its design space: the face itself
+/// for a static font, an instance for a variable font.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct FontInstance {
+    pub(crate) id: FontId,
+    pub(crate) variation: Variation,
+}
+
 /// Family, weight and style the engine read from a registered font.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FaceInfo {
     family: String,
     weight: u16,
     style: FontStyle,
+    stretch: f32,
+    variable: bool,
+    color: bool,
 }
 
 impl FaceInfo {
@@ -60,6 +74,28 @@ impl FaceInfo {
     #[must_use]
     pub fn style(&self) -> FontStyle {
         self.style
+    }
+
+    /// Width as a `font-stretch` percentage from `usWidthClass`; 100 is
+    /// normal.
+    #[must_use]
+    pub fn stretch(&self) -> f32 {
+        self.stretch
+    }
+
+    /// Whether the font has variation axes (`fvar`). Weight, style and
+    /// stretch are then those of its default instance; text selects other
+    /// instances by `font-weight`, `font-stretch` and `font-style`.
+    #[must_use]
+    pub fn is_variable(&self) -> bool {
+        self.variable
+    }
+
+    /// Whether the font has color glyphs (a `COLR`, `CBDT`, `sbix` or
+    /// `SVG ` table), such as an emoji font.
+    #[must_use]
+    pub fn is_color(&self) -> bool {
+        self.color
     }
 }
 
@@ -83,6 +119,10 @@ pub(crate) struct Face {
     pub(crate) ascent: f32,
     pub(crate) descent: f32,
     info: FaceInfo,
+    /// Variation axes; empty for a static font.
+    axes: Vec<Axis>,
+    /// The weights, widths and slants font matching can select.
+    capabilities: Capabilities,
 }
 
 /// The faces of one family from one origin.
@@ -102,7 +142,8 @@ pub(crate) struct FontRegistry {
 
 impl FontRegistry {
     /// Parses and registers a TrueType or OpenType font (first face of a
-    /// collection; the default instance of a variable font).
+    /// collection). A variable font is registered once and serves every
+    /// weight, width and slant its axes cover.
     pub(crate) fn register(&mut self, data: Vec<u8>, origin: FontOrigin) -> Result<FontId, Error> {
         let id = FontId(self.faces.len());
         let invalid = || {
@@ -141,6 +182,27 @@ impl FontRegistry {
     pub(crate) fn infos(&self) -> impl ExactSizeIterator<Item = &FaceInfo> {
         self.faces.iter().map(|face| &face.info)
     }
+
+    /// The PDF writer's font for an instance; a variable font at another
+    /// position than its default gets a font of its own, which krilla
+    /// instances when it subsets.
+    pub(crate) fn pdf_font(&self, instance: &FontInstance) -> Option<krilla::text::Font> {
+        let face = self.face(instance.id)?;
+        if instance.variation.is_default() {
+            return Some(face.pdf.clone());
+        }
+        let coordinates: Vec<(krilla::text::Tag, f32)> = instance
+            .variation
+            .values()
+            .iter()
+            .map(|value| (krilla::text::Tag::new(&value.tag), value.value))
+            .collect();
+        krilla::text::Font::new_variable(
+            krilla::Data::from(Arc::clone(&face.data)),
+            0,
+            &coordinates,
+        )
+    }
 }
 
 impl Face {
@@ -166,10 +228,21 @@ impl Face {
             Style::Italic => FontStyle::Italic,
             Style::Oblique(_) => FontStyle::Oblique,
         };
+        let stretch = attributes.width.percentage();
+        let stretch = if stretch.is_finite() && stretch > 0.0 {
+            stretch
+        } else {
+            100.0
+        };
+        let axes = variation::axes(&shaper);
+        let capabilities = Capabilities::new(f32::from(weight), stretch, style, &axes);
         let info = FaceInfo {
             family: family_name(&shaper),
             weight,
             style,
+            stretch,
+            variable: !axes.is_empty(),
+            color: has_any_table(&data, &[*b"COLR", *b"CBDT", *b"sbix", *b"SVG "]),
         };
         Self {
             shaper,
@@ -179,18 +252,58 @@ impl Face {
             ascent,
             descent,
             info,
+            axes,
+            capabilities,
         }
+    }
+
+    /// Whether the font has color glyphs.
+    pub(crate) fn is_color(&self) -> bool {
+        self.info.color
     }
 
     /// Whether the font maps every character; joiners, variation selectors
     /// and other default-ignorable characters do not count.
     pub(crate) fn covers(&self, chars: &[char]) -> bool {
-        let charmap = self.shaper.charmap();
         chars
             .iter()
             .filter(|&&c| !super::analysis::is_default_ignorable(c))
-            .all(|&c| charmap.map_unicode(c).is_some())
+            .all(|&c| self.covers_char(c))
     }
+
+    pub(crate) fn covers_char(&self, c: char) -> bool {
+        self.shaper.charmap().map_unicode(c).is_some()
+    }
+}
+
+/// Whether the first font in `data` (a font file or a collection) lists one
+/// of `tags` in its table directory.
+fn has_any_table(data: &[u8], tags: &[[u8; 4]]) -> bool {
+    let read_u32 = |at: usize| -> Option<usize> {
+        let bytes: [u8; 4] = data.get(at..at.checked_add(4)?)?.try_into().ok()?;
+        usize::try_from(u32::from_be_bytes(bytes)).ok()
+    };
+    let read_u16 = |at: usize| -> Option<usize> {
+        let bytes: [u8; 2] = data.get(at..at.checked_add(2)?)?.try_into().ok()?;
+        Some(usize::from(u16::from_be_bytes(bytes)))
+    };
+    let start = if data.starts_with(b"ttcf") {
+        // The offset table of the collection's first font.
+        match read_u32(12) {
+            Some(offset) => offset,
+            None => return false,
+        }
+    } else {
+        0
+    };
+    let Some(count) = start.checked_add(4).and_then(read_u16) else {
+        return false;
+    };
+    (0..count).any(|index| {
+        let record = start + 12 + index * 16;
+        data.get(record..record + 4)
+            .is_some_and(|tag| tags.iter().any(|wanted| wanted == tag))
+    })
 }
 
 fn family_name(font: &Font) -> String {

@@ -10,6 +10,8 @@ mod breaking;
 mod corpus;
 #[path = "text/extraction.rs"]
 mod extraction;
+#[path = "text/fallback.rs"]
+mod fallback;
 #[path = "text/fonts.rs"]
 mod fonts;
 #[path = "text/hyphenation.rs"]
@@ -20,5 +22,7 @@ mod justification;
 mod optimal;
 #[path = "text/properties.rs"]
 mod properties;
+#[path = "text/scripts.rs"]
+mod scripts;
 #[path = "text/white_space.rs"]
 mod white_space;

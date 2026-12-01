@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::units::Length;
+use crate::text::FontVariation;
 
 /// Inline base direction of a node (`rtl:`/`ltr:` variants, logical sides).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
@@ -175,6 +176,58 @@ pub(crate) enum TextAlign {
 pub(crate) enum FontStyle {
     Normal,
     Italic,
+}
+
+/// CSS `font-stretch` keywords and their percentages (CSS Fonts 4, §2.3).
+pub(crate) const FONT_STRETCH_KEYWORDS: [(&str, f32); 9] = [
+    ("ultra-condensed", 50.0),
+    ("extra-condensed", 62.5),
+    ("condensed", 75.0),
+    ("semi-condensed", 87.5),
+    ("normal", 100.0),
+    ("semi-expanded", 112.5),
+    ("expanded", 125.0),
+    ("extra-expanded", 150.0),
+    ("ultra-expanded", 200.0),
+];
+
+/// A CSS `font-stretch` value: a keyword or a percentage from 50 % to 200 %.
+pub(crate) fn parse_font_stretch(text: &str) -> Option<f32> {
+    let text = text.trim();
+    if let Some((_, percent)) = FONT_STRETCH_KEYWORDS
+        .iter()
+        .find(|(keyword, _)| keyword.eq_ignore_ascii_case(text))
+    {
+        return Some(*percent);
+    }
+    let percent: f32 = text.strip_suffix('%')?.trim().parse().ok()?;
+    (50.0..=200.0).contains(&percent).then_some(percent)
+}
+
+/// A CSS `font-variation-settings` value: `normal`, or comma-separated
+/// pairs of a quoted four-character axis tag and a number
+/// (`"wght" 650, "GRAD" 50`). `None` when it is invalid.
+pub(crate) fn parse_font_variation_settings(text: &str) -> Option<Arc<[FontVariation]>> {
+    let text = text.trim();
+    if text.eq_ignore_ascii_case("normal") {
+        return Some(Arc::from([]));
+    }
+    let mut settings: Vec<FontVariation> = Vec::new();
+    for setting in text.split(',') {
+        let setting = setting.trim();
+        let quote = setting.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let rest = &setting[1..];
+        let end = rest.find(quote)?;
+        let value: f32 = rest[end + 1..].trim().parse().ok()?;
+        if !value.is_finite() {
+            return None;
+        }
+        let variation = FontVariation::new(&rest[..end], value)?;
+        // A later value for the same axis wins, as in CSS.
+        settings.retain(|known| known.tag() != variation.tag());
+        settings.push(variation);
+    }
+    Some(Arc::from(settings))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -400,6 +453,10 @@ pub(crate) enum Decl {
     FontSize(Length),
     FontWeight(u16),
     FontStyle(FontStyle),
+    /// `font-stretch` as a percentage (50–200).
+    FontStretch(f32),
+    /// `font-variation-settings`; empty for `normal`.
+    FontVariationSettings(Arc<[FontVariation]>),
     LineHeight(LineHeight),
     LetterSpacing(Length),
     /// Emitted by every font-size utility (`text-sm`, `text-sm/6`, `text-[10pt]`).

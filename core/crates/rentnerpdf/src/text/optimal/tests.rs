@@ -16,6 +16,7 @@ use proptest::prelude::*;
 use super::{Fitness, Node, Options, Segment, break_lines};
 use crate::text::FontId;
 use crate::text::breaking::{self, Measure, TOLERANCE};
+use crate::text::fonts::Variation;
 use crate::text::model::{Cluster, Glyph, Run, ShapedParagraph};
 
 const HYPHEN: f32 = 4.0;
@@ -73,6 +74,7 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
         text,
         runs: vec![Run {
             font: FontId::from_index(0),
+            variation: Variation::default(),
             size: 1.0,
             level: 0,
             script: *b"Latn",

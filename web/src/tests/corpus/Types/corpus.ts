@@ -37,6 +37,12 @@ export interface CorpusDocument {
     readonly element: PdfElement
 }
 
+/** `fixtures/fonts/corpus.json`: the user fonts every corpus engine registers. */
+export interface CorpusFontsFile {
+    /** Font files relative to the repository root, in registration order. */
+    readonly fonts: readonly string[]
+}
+
 /** `fixtures/themes/corpus.json`: the theme every corpus engine reads. */
 export interface CorpusThemeFile {
     /** Stylesheets below `fixtures/`, with their scope selectors. */

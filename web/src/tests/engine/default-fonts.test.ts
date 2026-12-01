@@ -4,14 +4,32 @@ import { readFileSync } from 'node:fs'
 import { createEngine, type DocumentInput } from '../../index.ts'
 import { defaultFontFiles } from '../../engine/default-fonts.ts'
 
+type PinnedFile = {
+    readonly name: string
+    readonly url: string
+    readonly sha256: string
+}
+
 type FontSources = {
     readonly commit: string
-    readonly files: readonly {
+    readonly files: readonly PinnedFile[]
+    /** Test fonts cut from pinned upstream files (fixtures only). */
+    readonly subsets?: readonly {
         readonly name: string
-        readonly url: string
+        readonly source: { readonly url: string; readonly sha256: string }
+        readonly license: string
         readonly sha256: string
     }[]
+    /** License files of other upstream repositories (fixtures only). */
+    readonly licenses?: readonly PinnedFile[]
 }
+
+/** A raw file URL at a full commit hash of a public repository. */
+const pinnedUrl =
+    /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[0-9a-f]{40}\//
+
+const digest = (url: URL): string =>
+    createHash('sha256').update(read(url)).digest('hex')
 
 const read = (url: URL): Uint8Array => new Uint8Array(readFileSync(url))
 const bundled = new URL('../../fonts/', import.meta.url)
@@ -70,11 +88,28 @@ describe('font files', () => {
                 expect(file.url).toStartWith(
                     `https://raw.githubusercontent.com/notofonts/notofonts.github.io/${manifest.commit}/`,
                 )
-                const digest = createHash('sha256')
-                    .update(read(new URL(file.name, directory)))
-                    .digest('hex')
-                expect(digest).toBe(file.sha256)
+                expect(digest(new URL(file.name, directory))).toBe(file.sha256)
             })
         }
+    }
+
+    const manifest = sources(fixtures)
+    const licenses = new Set([
+        ...manifest.files.map((file) => file.name),
+        ...(manifest.licenses ?? []).map((file) => file.name),
+    ])
+    for (const subset of manifest.subsets ?? []) {
+        test(`${subset.name} is a pinned subset with its license`, () => {
+            expect(subset.source.url).toMatch(pinnedUrl)
+            expect(subset.source.sha256).toMatch(/^[0-9a-f]{64}$/)
+            expect(licenses.has(subset.license)).toBe(true)
+            expect(digest(new URL(subset.name, fixtures))).toBe(subset.sha256)
+        })
+    }
+    for (const license of manifest.licenses ?? []) {
+        test(`${license.name} matches its pinned upstream file`, () => {
+            expect(license.url).toMatch(pinnedUrl)
+            expect(digest(new URL(license.name, fixtures))).toBe(license.sha256)
+        })
     }
 })

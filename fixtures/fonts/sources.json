@@ -1,5 +1,5 @@
 {
-    "description": "Test fonts for bidi and font fallback. Unhinted TTF files from the official Noto release repository at a pinned commit; SIL Open Font License 1.1 (OFL.txt). Noto Sans itself is the bundled default font in web/src/fonts.",
+    "description": "Test fonts for bidi, complex scripts, font fallback, color emoji and variable fonts; never shipped. `files` are unmodified unhinted Noto files from the official Noto release repository at a pinned commit (license OFL.txt). `subsets` were cut from pinned upstream files with fontTools 4.60.1 (`pyftsubset <source> --layout-features=* --name-IDs=* --name-languages=* --notdef-outline --no-hinting --glyph-names` plus the listed `--text`/`--unicodes`), so only the characters of the S6 corpus and the tests remain; `licenses` are the upstream license files. All fonts are under the SIL Open Font License 1.1. Noto Sans itself is the bundled default font in web/src/fonts.",
     "repository": "https://github.com/notofonts/notofonts.github.io",
     "commit": "7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444",
     "files": [
@@ -14,9 +14,86 @@
             "sha256": "c34fdbd98af4dbc45ca192a23d2eeb77032add83086f5fe32957d23b3f36b221"
         },
         {
+            "name": "NotoSansThai-Regular.ttf",
+            "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444/fonts/NotoSansThai/unhinted/ttf/NotoSansThai-Regular.ttf",
+            "sha256": "d4303fe9c63ebb72759ca8b6d2040c8ae81689f7d08d7b91c656154382b49313"
+        },
+        {
             "name": "OFL.txt",
             "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444/fonts/LICENSE",
             "sha256": "f2095b08bed08b23a6fe26112fcd679a2bee3f002eef077eb05d215ed1051bd8"
+        }
+    ],
+    "subsets": [
+        {
+            "name": "NotoSansDevanagari-Subset.ttf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444/fonts/NotoSansDevanagari/unhinted/ttf/NotoSansDevanagari-Regular.ttf",
+                "sha256": "9c7d935139ea6a1e6ad9dbac4f6d27ece1e04bca8123c8888d00a0f9df4724cd"
+            },
+            "text": "नमस्ते दुनिया। हिन्दी में संयुक्ताक्षर क्ष, त्र, ज्ञ और श्र जुड़ते हैं; इ की मात्रा कि और लि में व्यंजन से पहले लिखी जाती है। धर्म और कार्य में रेफ़ दिखता है। ०१२३४५६७८९",
+            "unicodes": "U+0020,U+00A0,U+200C,U+200D,U+25CC",
+            "license": "OFL.txt",
+            "sha256": "d6083de3d3e19a67a582de06cfd0711645d67f82ffc9bfe8e1477e4190ba9dc9"
+        },
+        {
+            "name": "NotoSansSC-Subset.otf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf",
+                "sha256": "faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9"
+            },
+            "text": "汉字排版中文没有空格每个字之间都可以换行但标点符号不能出现在行首简体支持文档测试，。、：；！？“”（）《》",
+            "unicodes": "U+0020,U+3000",
+            "license": "OFL-NotoSansCJK.txt",
+            "sha256": "de4a9e5e31497747cf6a1eb64bc029dbb0cbd953ca4514282b9b689c7852b588"
+        },
+        {
+            "name": "NotoColorEmoji-COLRv1-Subset.ttf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/8998f5dd683424a73e2314a8c1f1e359c19e8742/fonts/Noto-COLRv1.ttf",
+                "sha256": "0ae57fe58645638523ba35f388d93739d292539a9acb84df5700c81b1e1a28d2"
+            },
+            "unicodes": "U+1F600,U+1F44D,U+1F3FD,U+1F469,U+1F468,U+1F467,U+1F466,U+1F4BB,U+1F1E9,U+1F1EA,U+0031,U+20E3,U+2764,U+FE0F,U+200D,U+1F389,U+1F680,U+2705",
+            "license": "OFL-NotoColorEmoji.txt",
+            "sha256": "05503951f85ef35a8d48e4835e60445058db8becb3d529ef2a29be677c59fd80"
+        },
+        {
+            "name": "NotoColorEmoji-CBDT-Subset.ttf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/8998f5dd683424a73e2314a8c1f1e359c19e8742/fonts/NotoColorEmoji.ttf",
+                "sha256": "72a635cb3d2f3524c51620cdde406b217204e8a6a06c6a096ff8ed4b5fd6e27b"
+            },
+            "unicodes": "U+1F389,U+1F680",
+            "license": "OFL-NotoColorEmoji.txt",
+            "sha256": "a648d67264581c40a3d6680bb7647932fc0ed5fd25252acae0bc2d4009251164"
+        },
+        {
+            "name": "OpenSans-Variable-Subset.ttf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/opensans/OpenSans%5Bwdth,wght%5D.ttf",
+                "sha256": "36643644f318a812aab2d2ed3bb98f8cf0872527f835fe9398d95fe6b9adb878"
+            },
+            "text": "Open Sans variable 0123456789 wght wdth Light Regular Medium SemiBold Bold ExtraBold Condensed Normal Settings: –’…",
+            "unicodes": "U+0020,U+00A0",
+            "license": "OFL-OpenSans.txt",
+            "sha256": "3ff5029082e0638671bbb5e0918f04b907fca5cb6a95a316221b0890070997c8"
+        }
+    ],
+    "licenses": [
+        {
+            "name": "OFL-NotoSansCJK.txt",
+            "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/LICENSE",
+            "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+        },
+        {
+            "name": "OFL-NotoColorEmoji.txt",
+            "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/8998f5dd683424a73e2314a8c1f1e359c19e8742/fonts/LICENSE",
+            "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+        },
+        {
+            "name": "OFL-OpenSans.txt",
+            "url": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/opensans/OFL.txt",
+            "sha256": "fbbbcfef55318de350562559b671360de6d597112ecc5c73881b05092db89602"
         }
     ]
 }

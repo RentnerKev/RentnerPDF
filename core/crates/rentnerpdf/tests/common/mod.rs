@@ -2,6 +2,8 @@
 // Each test binary uses a different subset of the helpers.
 #![allow(dead_code)]
 
+pub mod extract;
+
 use std::path::PathBuf;
 
 use rentnerpdf::{CacheOptions, Engine, EngineOptions, ThemeOptions, ThemeStylesheet, Threads};
@@ -100,8 +102,27 @@ pub fn corpus_theme() -> ThemeOptions {
     }
 }
 
-/// The engine of the output corpus suites: [`default_engine`] with the
-/// corpus theme.
+/// `fixtures/fonts/corpus.json`: the user fonts of every corpus engine.
+#[derive(serde::Deserialize)]
+struct CorpusFontsFile {
+    fonts: Vec<String>,
+}
+
+/// The user fonts every corpus engine registers, as
+/// `web/src/tests/corpus/theme.ts` reads them: Noto Sans first, then the
+/// fonts of the S6 typography documents.
+pub fn corpus_fonts() -> Vec<Vec<u8>> {
+    let file: CorpusFontsFile =
+        serde_json::from_slice(&fixture("fonts/corpus.json")).expect("corpus fonts");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    file.fonts
+        .iter()
+        .map(|path| read(root.join(path)))
+        .collect()
+}
+
+/// The engine of the output corpus suites: the corpus fonts, the bundled
+/// Noto Sans family as default fonts and the corpus theme.
 pub fn documents_engine() -> Engine {
     documents_engine_with(Threads::default(), CacheOptions::default())
 }
@@ -109,6 +130,7 @@ pub fn documents_engine() -> Engine {
 /// [`documents_engine`] with other threads and caches.
 pub fn documents_engine_with(threads: Threads, cache: CacheOptions) -> Engine {
     let engine = Engine::new(EngineOptions {
+        fonts: corpus_fonts(),
         default_fonts: noto_sans_family(),
         theme: corpus_theme(),
         threads,

@@ -1,6 +1,7 @@
-//! Renders IR documents to PDF files with the bundled Noto Sans family, like
-//! `createEngine()` in the npm package, and the corpus theme
-//! (`fixtures/themes/corpus.json`), which only adds tokens.
+//! Renders IR documents to PDF files with the corpus engine: the corpus fonts
+//! (`fixtures/fonts/corpus.json`) as user fonts, the bundled Noto Sans family
+//! as default fonts, like `createEngine({ fonts })` in the npm package, and
+//! the corpus theme (`fixtures/themes/corpus.json`), which only adds tokens.
 //!
 //! ```sh
 //! cargo run --example render-documents -- <output-dir> [<document.json>...]
@@ -65,6 +66,22 @@ fn assets(input: &Path) -> Result<Vec<Vec<u8>>, String> {
         .collect()
 }
 
+/// The corpus fonts, as the corpus suites read them.
+fn corpus_fonts() -> Result<Vec<Vec<u8>>, String> {
+    let manifest = repository().join("fixtures/fonts/corpus.json");
+    let file: serde_json::Value = serde_json::from_slice(&read(&manifest)?)
+        .map_err(|error| format!("{}: {error}", manifest.display()))?;
+    file["fonts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|path| {
+            let path = path.as_str().ok_or("font paths are strings")?;
+            read(&repository().join(path))
+        })
+        .collect()
+}
+
 /// The corpus theme, as the corpus suites read it.
 fn corpus_theme() -> Result<ThemeOptions, String> {
     let fixtures = repository().join("fixtures");
@@ -108,6 +125,7 @@ fn run() -> Result<usize, String> {
         .map(|file| read(&fonts.join(file)))
         .collect::<Result<_, _>>()?;
     let engine = Engine::new(EngineOptions {
+        fonts: corpus_fonts()?,
         default_fonts,
         theme: corpus_theme()?,
         ..EngineOptions::default()

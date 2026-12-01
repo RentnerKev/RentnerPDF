@@ -30,7 +30,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use harfrust::Language;
 
 use super::analysis::ScriptTag;
-use super::fonts::FontId;
+use super::fonts::{FontId, Variation};
 
 /// Default bound: about 4 MiB for typical runs of 20 characters.
 pub(crate) const DEFAULT_MAX_RUNS: usize = 16_384;
@@ -61,6 +61,8 @@ pub(super) struct RawGlyph {
 #[derive(Clone, Copy)]
 pub(super) struct RunKey<'a> {
     pub(super) font: FontId,
+    /// The variable font instance; empty for a static font.
+    pub(super) variation: &'a Variation,
     pub(super) rtl: bool,
     pub(super) script: ScriptTag,
     pub(super) language: Option<&'a Language>,
@@ -80,6 +82,10 @@ impl RunKey<'_> {
     fn hash(&self, state: &RandomState) -> u64 {
         let mut hasher = state.build_hasher();
         hasher.write_usize(self.font.index());
+        for value in self.variation.values() {
+            hasher.write(&value.tag);
+            hasher.write_u32(value.value.to_bits());
+        }
         hasher.write_u8(u8::from(self.rtl) | (u8::from(self.ligatures) << 1));
         hasher.write(&self.script);
         hasher.write(self.language.map_or("", Language::as_str).as_bytes());
@@ -93,6 +99,7 @@ impl RunKey<'_> {
 
     fn matches(&self, stored: &StoredKey) -> bool {
         self.font == stored.font
+            && *self.variation == stored.variation
             && self.rtl == stored.rtl
             && self.ligatures == stored.ligatures
             && self.script == stored.script
@@ -113,6 +120,7 @@ impl RunKey<'_> {
         text.push_str(self.post);
         StoredKey {
             font: self.font,
+            variation: self.variation.clone(),
             rtl: self.rtl,
             ligatures: self.ligatures,
             script: self.script,
@@ -125,6 +133,7 @@ impl RunKey<'_> {
 /// An owned [`RunKey`]; the context and the run share one allocation.
 struct StoredKey {
     font: FontId,
+    variation: Variation,
     rtl: bool,
     ligatures: bool,
     script: ScriptTag,

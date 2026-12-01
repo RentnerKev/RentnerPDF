@@ -37,6 +37,11 @@ export type Meta = { title?: string, author?: string, subject?: string, keywords
  */
 lang?: string, 
 /**
+ * Base direction of every page, like `dir` on HTML's root element;
+ * nodes inherit it unless they set their own.
+ */
+dir?: Dir, 
+/**
  * The application that created the content, for example `Billing 4.2`.
  * The producer is always `RentnerPDF` with its version.
  */
@@ -193,6 +198,8 @@ export type CustomPageSize = { width: number, height: number, };
 
 export type Orientation = "portrait" | "landscape";
 
+export type Dir = "ltr" | "rtl" | "auto";
+
 export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode | { "t": "svg" } & SvgNode | { "t": "table" } & TableNode;
 
 export type ViewNode = { children?: Array<Node>, 
@@ -220,6 +227,10 @@ alt?: string,
  * Language of this subtree as a BCP 47 tag.
  */
 lang?: string, 
+/**
+ * Base direction of this subtree.
+ */
+dir?: Dir, 
 /**
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
@@ -262,6 +273,10 @@ role?: string,
  * Language of this text as a BCP 47 tag.
  */
 lang?: string, 
+/**
+ * Base direction of this text; `auto` detects it per line.
+ */
+dir?: Dir, 
 /**
  * Replacement text for assistive technology.
  */
@@ -459,6 +474,10 @@ role?: string,
  */
 lang?: string, 
 /**
+ * Base direction: `rtl` places the first column at the right.
+ */
+dir?: Dir, 
+/**
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
@@ -603,7 +622,11 @@ scope?: HeaderScope,
 /**
  * Language of this cell as a BCP 47 tag.
  */
-lang?: string, };
+lang?: string, 
+/**
+ * Base direction of this cell's content.
+ */
+dir?: Dir, };
 
 export type HeaderScope = "col" | "row" | "both";
 
@@ -657,7 +680,17 @@ fontFamily?: string, fontSize?: StyleLength,
 /**
  * 1 to 1000; 400 is normal, 700 bold.
  */
-fontWeight?: number, fontStyle?: FontStyle, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, 
+fontWeight?: number, fontStyle?: FontStyle, 
+/**
+ * Width of the face: condensed or expanded faces, the `wdth` axis of
+ * variable fonts.
+ */
+fontStretch?: FontStretch, 
+/**
+ * Axis positions of variable fonts as CSS `font-variation-settings`,
+ * for example `"'wght' 650, 'GRAD' 50"`, or `"normal"`.
+ */
+fontVariationSettings?: string, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, 
 /**
  * Where words may be hyphenated; `auto` uses the patterns of the
  * node's `lang`.
@@ -685,6 +718,8 @@ verticalAlign?: VerticalAlign, };
 export type StyleLength = number | string;
 
 export type LineHeight = number | string;
+
+export type FontStretch = number | string;
 
 export type Display = "block" | "inline" | "inline-block" | "flex" | "inline-flex" | "grid" | "inline-grid" | "none";
 

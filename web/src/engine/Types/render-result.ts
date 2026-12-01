@@ -7,7 +7,9 @@ import type { SourceLocation } from '../../jsx/Types/element.ts'
  * `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT` errors;
  * `IGNORED_VARIANT` and `NO_EFFECT` stay warnings. `INVALID_THEME`
  * (`Engine.themeWarnings`) marks a part of the app theme the engine could
- * not read; it never becomes an error.
+ * not read; it never becomes an error. `MISSING_GLYPH` lists characters of
+ * a text node no registered font covers (they draw as empty boxes); `strict`
+ * makes it a `FONT_NOT_FOUND` error.
  */
 export type RentnerPdfWarningCode =
     | 'UNKNOWN_CLASS'
@@ -18,6 +20,7 @@ export type RentnerPdfWarningCode =
     | 'INVALID_THEME'
     | 'UNKNOWN_ROLE'
     | 'MISSING_ALT_TEXT'
+    | 'MISSING_GLYPH'
 
 /** A problem the engine worked around, for example an unknown class. */
 export interface RenderWarning {

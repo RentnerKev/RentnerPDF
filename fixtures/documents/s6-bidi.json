@@ -1,0 +1,375 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "S6 bidi",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "p-[15mm] text-sm text-gray-900",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Bidirectional text",
+                    "className": "text-3xl leading-tight font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Arabic paragraph (dir rtl)",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "النص العربي يتصل حروفه ببعضها، ويكتب من اليمين إلى اليسار مع الأرقام 2026 والكلمات English. الفاتورة رقم 123 بتاريخ 01.12.2026.",
+                            "className": "text-base",
+                            "lang": "ar",
+                            "dir": "rtl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Hebrew with numbers and mirrored brackets",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "שלום עולם! הגרסה 2.5 של RentnerPDF תומכת בטקסט דו-כיווני (bidi) ובמספרים כמו 1,234 [בסוגריים].",
+                            "className": "text-base",
+                            "lang": "he",
+                            "dir": "rtl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Right-to-left phrases in left-to-right text",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "The phrases «مرحبا بالعالم» and «שלום עולם» both mean hello world; the numbers 123 and ٤٥٦ stay intact."
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Start and end alignment",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col",
+                            "dir": "ltr",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Start of a line",
+                                    "className": "text-start"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "End of a line",
+                                    "className": "text-end"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "תחילת השורה",
+                                    "className": "text-start"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "סוף השורה",
+                                    "className": "text-end"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Justified right-to-left paragraph",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "הטקסט הזה מיושר לשני הצדדים: הרווחים בין המילים גדלים עד שכל שורה ממלאת את הרוחב, והשורה האחרונה נשארת צמודה להתחלה בצד ימין.",
+                            "className": "w-[80mm] text-justify",
+                            "lang": "he",
+                            "dir": "rtl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "dir auto per line of input",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "مرحبا بكم في المكتبة\nWelcome to the library",
+                            "dir": "auto"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Variants and logical sides in a flex row",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "ראשון",
+                                    "className": "border-s-4 border-sky-600 bg-sky-50 py-1 ps-2 pe-6 rtl:text-sky-800 ltr:text-red-700"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "שני",
+                                    "className": "border-s-4 border-sky-600 bg-sky-50 py-1 ps-2 pe-6 rtl:text-sky-800 ltr:text-red-700"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "שלישי",
+                                    "className": "border-s-4 border-sky-600 bg-sky-50 py-1 ps-2 pe-6 rtl:text-sky-800 ltr:text-red-700"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Right-to-left table",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "1fr"
+                                },
+                                {
+                                    "width": "20mm"
+                                },
+                                {
+                                    "width": "30mm"
+                                }
+                            ],
+                            "cellClassName": "px-[1.5mm] py-[1mm]",
+                            "className": "border-b border-gray-900",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "header": true,
+                                    "className": "border-b border-gray-900 bg-sky-800 font-bold text-white",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "text-start",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "מוצר"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "כמות"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "מחיר"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "odd:bg-gray-100",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "text-start",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "עט כדורי"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "2"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "₪ 12.50"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "odd:bg-gray-100",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "text-start",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "מחברת"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "5"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "₪ 31.00"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "odd:bg-gray-100",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "text-start",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "מחשבון"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-end",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "₪ 89.90"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -11,8 +11,13 @@ authors.workspace = true
 publish = false
 
 [features]
+default = ["line-break-dictionaries"]
 # Derives the TypeScript IR declarations; used by examples/generate-ir-types.rs.
 typescript = ["dep:ts-rs"]
+# ICU's word dictionaries for line breaking in Thai, Lao, Khmer and Myanmar
+# (about 1.8 MB); without them these scripts break at spaces only. Both
+# bindings keep the default, so native and WebAssembly output stay equal.
+line-break-dictionaries = []
 # Dutch hyphenation (63 KiB of tries). Off by default: the patterns are
 # under LPPL 1, outside the permissive license policy until reviewed.
 hyphenation-dutch = ["hypher/dutch"]

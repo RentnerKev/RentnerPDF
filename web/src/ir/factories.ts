@@ -63,6 +63,7 @@ const meta = ({
     subject,
     keywords,
     lang,
+    dir,
     creator,
     creationDate,
 }: DocumentAttributes): Meta | undefined => {
@@ -72,6 +73,7 @@ const meta = ({
     if (subject !== undefined) result.subject = subject
     if (keywords !== undefined) result.keywords = [...keywords]
     if (lang !== undefined) result.lang = lang
+    if (dir !== undefined) result.dir = dir
     if (creator !== undefined) result.creator = creator
     if (creationDate !== undefined) {
         result.creationDate = isoDate(creationDate)
@@ -263,6 +265,7 @@ export function view(
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.alt !== undefined) result.alt = attributes.alt
     if (attributes.lang !== undefined) result.lang = attributes.lang
+    if (attributes.dir !== undefined) result.dir = attributes.dir
     navigation(result, attributes)
     const markers = markersOf(attributes.marker)
     if (markers !== undefined) result.markers = markers
@@ -302,6 +305,7 @@ export function text(
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.lang !== undefined) result.lang = attributes.lang
+    if (attributes.dir !== undefined) result.dir = attributes.dir
     if (attributes.alt !== undefined) result.alt = attributes.alt
     navigation(result, attributes)
     const markers = markersOf(attributes.marker)
@@ -468,6 +472,7 @@ export function table(
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.lang !== undefined) result.lang = attributes.lang
+    if (attributes.dir !== undefined) result.dir = attributes.dir
     navigation(result, attributes)
     if (rows.length > 0) result.children = [...rows]
     return result
@@ -510,6 +515,7 @@ export function cell(
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang
+    if (attributes.dir !== undefined) result.dir = attributes.dir
     const children = isTextInput(content)
         ? [text(content)]
         : [...(content as readonly NodeInput[])]

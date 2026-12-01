@@ -526,6 +526,16 @@ impl Engine {
         cancel.check()?;
         let text = self.text_context(&cancel);
         let output = layout(&document, &styles, text, self.parallel(), &assets)?;
+        if self.strict
+            && let Some(missing) = output.warnings.first()
+        {
+            let mut error = Error::new(ErrorCode::FontNotFound, missing.message());
+            if let Some(path) = missing.path() {
+                error = error.at(path);
+            }
+            return Err(error);
+        }
+        warnings.extend(output.warnings);
         let page_count = output.display.pages.len();
         let pdf = write(&output.display, &self.fonts, &assets, &document, &cancel)?;
         Ok(RenderOutput {

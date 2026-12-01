@@ -1,6 +1,8 @@
 //! Writes a display list with krilla (D-20). krilla derives ToUnicode and
-//! ActualText from each glyph's text range, subsets the embedded fonts and
-//! embeds each image once, however often it is drawn; krilla-svg draws SVGs
+//! ActualText from each glyph's text range (and marks right-to-left words as
+//! `/ReversedChars`), subsets the embedded fonts (a variable font instance
+//! is a font of its own, instanced while subsetting), draws color glyphs as
+//! Type 3 glyphs and embeds each image once, however often it is drawn; krilla-svg draws SVGs
 //! as vectors, with their text as real text in the engine's fonts. Anchors
 //! become named destinations, links become link annotations and the outline
 //! becomes bookmarks. A document with a standard is validated by krilla
@@ -38,7 +40,7 @@ use crate::display::{
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberStyle};
-use crate::text::{FontRegistry, ShapedGlyph};
+use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 
 struct PdfGlyph<'a>(&'a ShapedGlyph);
 
@@ -104,6 +106,8 @@ pub(crate) fn write(
         .map(|index| format!("attachments[{index}]"))
         .collect();
     let mut asset_paths: Vec<&str> = Vec::new();
+    // krilla fonts of variable font instances, made once per render.
+    let mut instances: HashMap<&FontInstance, krilla::text::Font> = HashMap::new();
     // PDF/A-3 requires a modification date of every attachment.
     let file_date = source
         .standards
@@ -146,15 +150,30 @@ pub(crate) fn write(
             match item {
                 DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
                 DisplayItem::Glyphs(run) => {
-                    let face = fonts.face(run.font).ok_or_else(|| {
-                        Error::new(ErrorCode::Internal, "font missing at write time")
-                    })?;
+                    let missing = || Error::new(ErrorCode::Internal, "font missing at write time");
+                    let font = if run.font.variation.is_default() {
+                        fonts.face(run.font.id).ok_or_else(missing)?.pdf.clone()
+                    } else if let Some(font) = instances.get(&run.font) {
+                        font.clone()
+                    } else {
+                        let font = fonts.pdf_font(&run.font).ok_or_else(|| {
+                            Error::new(
+                                ErrorCode::UnsupportedFont,
+                                format!(
+                                    "font {} has no instance at the requested axis positions",
+                                    run.font.id.index()
+                                ),
+                            )
+                        })?;
+                        instances.insert(&run.font, font.clone());
+                        font
+                    };
                     let glyphs: Vec<PdfGlyph<'_>> = run.glyphs.iter().map(PdfGlyph).collect();
                     surface.set_fill(Some(pdf_fill(run.fill)));
                     surface.draw_glyphs(
                         Point::from_xy(run.x, run.baseline),
                         &glyphs,
-                        face.pdf.clone(),
+                        font,
                         &run.text,
                         run.size,
                         false,

@@ -18,7 +18,7 @@ import {
 import { backendOf } from '../../engine/markup.ts'
 import { renderToPdf } from '../../react.ts'
 import { corpusDocuments } from '../corpus/documents.tsx'
-import { corpusTheme } from '../corpus/theme.ts'
+import { corpusFonts, corpusTheme } from '../corpus/theme.ts'
 import { fixture, fixtureDocument, notoSans, pageCount } from '../fixtures.ts'
 import { Invoice as ReactInvoice } from '../react/scenarios/invoice.react.tsx'
 
@@ -98,8 +98,12 @@ const documents: [string, () => DocumentInput | typeof invoice][] = [
 describe('WebAssembly backend', () => {
     for (const [name, build] of documents) {
         test(`renders the ${name} like the native backend`, async () => {
-            // The corpus theme only adds tokens; every document uses it.
-            const [native, wasm] = await engines({ theme: corpusTheme })
+            // The corpus theme only adds tokens and the corpus fonts keep
+            // Noto Sans as the default family; every document uses both.
+            const [native, wasm] = await engines({
+                fonts: corpusFonts,
+                theme: corpusTheme,
+            })
             const expected = await native.renderDetailed(build())
             const actual = await wasm.renderDetailed(build())
             expect(actual.pageCount).toBe(expected.pageCount)

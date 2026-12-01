@@ -19,8 +19,9 @@ pub use fields::{
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
-    FlexWrap, FontStyle, Hyphens, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style,
-    StyleLength, TextAlign, TextDecoration, TextTransform, TextWrapStyle, VerticalAlign,
+    FlexWrap, FontStretch, FontStyle, Hyphens, JustifyContent, LineHeight, ObjectFit,
+    ObjectPosition, Style, StyleLength, TextAlign, TextDecoration, TextTransform, TextWrapStyle,
+    VerticalAlign,
 };
 pub use table::{
     CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,
@@ -114,6 +115,9 @@ pub struct Meta {
     pub keywords: Vec<String>,
     /// Natural language of the document as a BCP 47 tag, for example `de-DE`.
     pub lang: Option<String>,
+    /// Base direction of every page, like `dir` on HTML's root element;
+    /// nodes inherit it unless they set their own.
+    pub dir: Option<Dir>,
     /// The application that created the content, for example `Billing 4.2`.
     /// The producer is always `RentnerPDF` with its version.
     pub creator: Option<String>,
@@ -290,6 +294,23 @@ pub enum Orientation {
     Landscape,
 }
 
+/// Base direction of a subtree, as the HTML `dir` attribute: the paragraph
+/// direction of its text (where `start` alignment begins, how bidi text is
+/// ordered), the direction of flex rows, grid and table columns and logical
+/// sides (`ps-*`, `ms-*`, `start-*`), and the `rtl:`/`ltr:` variants. `auto`
+/// takes the direction of the first strong character: per line of a text
+/// node, and from the first text inside for a container. Without any `dir`,
+/// layout runs left to right and each line of text detects its own
+/// direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Dir {
+    Ltr,
+    Rtl,
+    Auto,
+}
+
 /// A content node; `t` selects the kind.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
@@ -325,6 +346,8 @@ pub struct ViewNode {
     pub alt: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
     pub lang: Option<String>,
+    /// Base direction of this subtree.
+    pub dir: Option<Dir>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
     pub id: Option<String>,
@@ -360,6 +383,8 @@ pub struct TextNode {
     pub role: Option<String>,
     /// Language of this text as a BCP 47 tag.
     pub lang: Option<String>,
+    /// Base direction of this text; `auto` detects it per line.
+    pub dir: Option<Dir>,
     /// Replacement text for assistive technology.
     pub alt: Option<String>,
     /// Anchor name that links (`#id`) and the outline point to; unique in

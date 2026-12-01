@@ -223,7 +223,7 @@ fn paragraph_style(
         LineHeight::Normal => fonts
             .font_chain(&style)
             .first()
-            .and_then(|primary| fonts.face(*primary))
+            .and_then(|primary| fonts.face(primary.id))
             .map_or(TextLineHeight::default(), |face| {
                 TextLineHeight::Points((face.ascent + face.descent) * style.font_size)
             }),

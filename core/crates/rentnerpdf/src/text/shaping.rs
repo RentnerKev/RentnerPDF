@@ -1,10 +1,12 @@
-//! Itemization, font fallback and shaping with harfrust.
+//! Itemization and shaping with harfrust.
 //!
 //! The text is split into segments of one bidi level and script (and at every
-//! forced break). Within a segment, each grapheme takes the first font of the
-//! paragraph's font chain that covers it; consecutive graphemes with the same
-//! font form a run, and every run is shaped once with its neighbors as
-//! shaping context. Per-script fallback lists come later (D-04).
+//! forced break), so every run is shaped with its own script and direction
+//! and the paragraph's language. Within a segment, each grapheme takes a font
+//! of the paragraph's fallback chain (`fallback`); consecutive graphemes
+//! with the same font form a run, and every run is shaped once with its
+//! neighbors as shaping context. A variable font is shaped at the instance
+//! font matching chose.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -13,7 +15,8 @@ use std::str::FromStr;
 use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, ShaperFont, Tag};
 
 use super::analysis::{Analysis, COMMON, ScriptTag};
-use super::fonts::{Face, FontId, FontRegistry};
+use super::fallback::Fallback;
+use super::fonts::{Face, FontInstance, FontRegistry};
 use super::model::{Cluster, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::ParagraphStyle;
@@ -23,9 +26,12 @@ use crate::error::{Error, ErrorCode};
 /// many plans; beyond this bound plans are built per run instead of cached.
 const MAX_PLANS: usize = 256;
 
+/// Variable font instances kept per render, like shape plans.
+const MAX_INSTANCES: usize = 256;
+
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct PlanKey {
-    font: FontId,
+    font: FontInstance,
     rtl: bool,
     script: ScriptTag,
     language: Option<Language>,
@@ -47,6 +53,9 @@ pub(crate) struct Shaper {
 #[derive(Default)]
 struct Scratch {
     plans: HashMap<PlanKey, ShapePlan>,
+    /// harfrust's view of variable font instances; the default instance is
+    /// the face's own font.
+    instances: HashMap<FontInstance, harfrust::Font>,
     buffer: Buffer,
     glyphs: Vec<RawGlyph>,
 }
@@ -63,21 +72,22 @@ struct RunContext<'a> {
 }
 
 impl Shaper {
-    /// Shapes `text` (already white-space processed) with the font chain;
-    /// `chain` must not be empty.
+    /// Shapes `text` (already white-space processed) with the fallback
+    /// chain; `chain` must not be empty.
     pub(crate) fn shape(
         &mut self,
         fonts: &FontRegistry,
         runs: &RunCache,
         text: String,
-        chain: &[FontId],
+        chain: &[FontInstance],
         style: &ParagraphStyle,
     ) -> Result<ShapedParagraph, Error> {
         let Self { scratch, analysis } = self;
         analysis.analyze(&text, style.direction);
-        let primary = *chain
+        let primary = chain
             .first()
             .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
+        let fallback = Fallback::new(fonts, chain);
         let context = RunContext {
             fonts,
             runs,
@@ -122,25 +132,30 @@ impl Shaper {
                 input_line: input_line.clone(),
             };
             let mut run_start = start;
-            let mut run_font: Option<FontId> = None;
+            let mut run_font: Option<usize> = None;
             let mut grapheme = start;
             while grapheme < end {
                 let mut grapheme_end = grapheme + 1;
                 while grapheme_end < end && !analysis.grapheme_start[grapheme_end] {
                     grapheme_end += 1;
                 }
-                let font = select_font(
-                    fonts,
-                    chain,
-                    primary,
-                    run_font,
+                let font = fallback.select(
                     &analysis.chars[grapheme..grapheme_end],
+                    run_font,
+                    &mut paragraph.missing,
                 );
                 if let Some(current) = run_font
                     && current != font
                 {
                     let run = run_start..grapheme;
-                    shape_run(&context, scratch, &mut paragraph, current, run, &segment)?;
+                    shape_run(
+                        &context,
+                        scratch,
+                        &mut paragraph,
+                        &chain[current],
+                        run,
+                        &segment,
+                    )?;
                     run_start = grapheme;
                 }
                 run_font = Some(font);
@@ -148,10 +163,19 @@ impl Shaper {
             }
             if let Some(font) = run_font {
                 let run = run_start..end;
-                shape_run(&context, scratch, &mut paragraph, font, run, &segment)?;
+                shape_run(
+                    &context,
+                    scratch,
+                    &mut paragraph,
+                    &chain[font],
+                    run,
+                    &segment,
+                )?;
             }
             start = end;
         }
+        paragraph.missing.sort_unstable();
+        paragraph.missing.dedup();
         paragraph.text = text;
         Ok(paragraph)
     }
@@ -170,33 +194,10 @@ fn line_end(text: &str, from: usize) -> usize {
         .map_or(text.len(), |index| from + index)
 }
 
-fn face(fonts: &FontRegistry, id: FontId) -> Result<&Face, Error> {
+fn face<'f>(fonts: &'f FontRegistry, instance: &FontInstance) -> Result<&'f Face, Error> {
     fonts
-        .face(id)
+        .face(instance.id)
         .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))
-}
-
-/// The first font of the chain that covers the grapheme. A grapheme of only
-/// default-ignorable characters stays in the current run; one no font covers
-/// takes the primary font and renders as `.notdef`.
-fn select_font(
-    fonts: &FontRegistry,
-    chain: &[FontId],
-    primary: FontId,
-    current: Option<FontId>,
-    grapheme: &[char],
-) -> FontId {
-    if grapheme
-        .iter()
-        .all(|&c| super::analysis::is_default_ignorable(c))
-    {
-        return current.unwrap_or(primary);
-    }
-    chain
-        .iter()
-        .copied()
-        .find(|&id| fonts.face(id).is_some_and(|face| face.covers(grapheme)))
-        .unwrap_or(primary)
 }
 
 /// A forced break becomes a cluster without glyphs in a run of its own, so the
@@ -205,7 +206,7 @@ fn push_hard_break(
     context: &RunContext<'_>,
     paragraph: &mut ShapedParagraph,
     index: usize,
-    font: FontId,
+    font: &FontInstance,
 ) -> Result<(), Error> {
     let face = face(context.fonts, font)?;
     let analysis = context.analysis;
@@ -223,7 +224,8 @@ fn push_hard_break(
         hyphen: false,
     });
     paragraph.runs.push(Run {
-        font,
+        font: font.id,
+        variation: font.variation.clone(),
         size: context.size,
         level: analysis.levels[index],
         script: COMMON,
@@ -240,7 +242,7 @@ fn shape_run(
     context: &RunContext<'_>,
     scratch: &mut Scratch,
     paragraph: &mut ShapedParagraph,
-    font: FontId,
+    font: &FontInstance,
     chars: Range<usize>,
     segment: &Segment,
 ) -> Result<(), Error> {
@@ -251,7 +253,8 @@ fn shape_run(
     // harfrust keeps five characters of context on each side; the key holds
     // the same, so a cached run is exactly what shaping would return.
     let key = RunKey {
-        font,
+        font: font.id,
+        variation: &font.variation,
         rtl,
         script: segment.script,
         language: context.language.as_ref(),
@@ -264,7 +267,7 @@ fn shape_run(
     let glyphs: &[RawGlyph] = match &lookup {
         Lookup::Hit(glyphs) => glyphs,
         Lookup::Miss(hash) => {
-            shape_with_harfrust(context, scratch, face, &key)?;
+            shape_with_harfrust(context, scratch, face, font, &key)?;
             if let Some(hash) = *hash {
                 context.runs.insert(hash, &key, &scratch.glyphs);
             }
@@ -335,7 +338,8 @@ fn shape_run(
         });
     }
     paragraph.runs.push(Run {
-        font,
+        font: font.id,
+        variation: font.variation.clone(),
         size: context.size,
         level: segment.level,
         script: segment.script,
@@ -352,13 +356,30 @@ fn shape_with_harfrust(
     context: &RunContext<'_>,
     scratch: &mut Scratch,
     face: &Face,
+    font: &FontInstance,
     key: &RunKey<'_>,
 ) -> Result<(), Error> {
     let Scratch {
         plans,
+        instances,
         buffer,
         glyphs,
     } = scratch;
+    let uncached_instance;
+    let shaper: &harfrust::Font = if font.variation.is_default() {
+        &face.shaper
+    } else {
+        if !instances.contains_key(font) && instances.len() < MAX_INSTANCES {
+            instances.insert(font.clone(), font.variation.instance(&face.shaper));
+        }
+        match instances.get(font) {
+            Some(instance) => instance,
+            None => {
+                uncached_instance = font.variation.instance(&face.shaper);
+                &uncached_instance
+            }
+        }
+    };
     let direction = if key.rtl {
         Direction::RightToLeft
     } else {
@@ -366,7 +387,7 @@ fn shape_with_harfrust(
     };
     let script = harfrust::Script::from_iso15924_tag(Tag::new(&key.script));
     let plan_key = PlanKey {
-        font: key.font,
+        font: font.clone(),
         rtl: key.rtl,
         script: key.script,
         language: context.language.clone(),
@@ -382,7 +403,7 @@ fn shape_with_harfrust(
     };
     if !plans.contains_key(&plan_key) && plans.len() < MAX_PLANS {
         let plan = ShapePlan::new(
-            &face.shaper,
+            shaper,
             direction,
             script,
             context.language.as_ref(),
@@ -395,7 +416,7 @@ fn shape_with_harfrust(
         Some(plan) => plan,
         None => {
             uncached = ShapePlan::new(
-                &face.shaper,
+                shaper,
                 direction,
                 script,
                 context.language.as_ref(),
@@ -413,7 +434,7 @@ fn shape_with_harfrust(
     buffer.set_script(script);
     buffer.set_language(context.language.clone());
     harfrust::shape(
-        &ShaperFont::new(&face.shaper),
+        &ShaperFont::new(shaper),
         buffer,
         ShapeOptions::new().plan(Some(plan)),
     )

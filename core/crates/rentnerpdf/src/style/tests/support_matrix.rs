@@ -89,6 +89,10 @@ fn describe(emit: Emit) -> (&'static str, bool) {
             "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
             true,
         ),
+        Emit::FontStretch => (
+            "keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis",
+            true,
+        ),
         Emit::Leading => ("`--leading-*`, `none`, spacing scale, arbitrary", true),
         Emit::Tracking => ("`--tracking-*`, arbitrary lengths", true),
         Emit::Rounded(_) => ("bare, `--radius-*`, `none`, `full`, arbitrary", false),

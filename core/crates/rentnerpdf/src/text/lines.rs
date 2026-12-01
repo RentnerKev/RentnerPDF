@@ -8,6 +8,7 @@
 
 use std::ops::Range;
 
+use super::bidi::visual_order;
 use super::breaking::{Measure, break_balanced, break_lines};
 use super::justify;
 use super::model::{Line, LineFragment, LineLayout, ShapedParagraph, ShapedText};
@@ -162,35 +163,6 @@ fn assemble(
         word_spacing: spacing,
         fragments: visual,
     }
-}
-
-/// UAX #9 rule L2: from the highest level down to the lowest odd level,
-/// reverse every maximal sequence at that level or higher. Returns the
-/// fragment indices in visual order.
-fn visual_order(levels: &[u8]) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..levels.len()).collect();
-    let (Some(&highest), Some(&lowest)) = (levels.iter().max(), levels.iter().min()) else {
-        return order;
-    };
-    let lowest_odd = lowest | 1;
-    let mut level = highest;
-    while level >= lowest_odd {
-        let mut start = 0;
-        while start < order.len() {
-            if levels[order[start]] < level {
-                start += 1;
-                continue;
-            }
-            let mut end = start;
-            while end < order.len() && levels[order[end]] >= level {
-                end += 1;
-            }
-            order[start..end].reverse();
-            start = end;
-        }
-        level -= 1;
-    }
-    order
 }
 
 /// Left edge of a line's content within `box_width`. An overflowing line is
