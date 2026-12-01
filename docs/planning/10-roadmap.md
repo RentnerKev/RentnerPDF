@@ -171,6 +171,14 @@ Moved on from round 2: krilla-svg without krilla's `simple-text` and usvg's syst
 
 Exit: corpus documents validate as PDF/A-3b and PDF/UA-1; a ZUGFeRD EN 16931 sample validates with Mustang.
 
+Status (01.12.2026) – tagged PDF and PDF/UA-1 ([05 – API](05-api.md#tagged-pdf-and-pdfua-1-phase-5), [design](04-architecture.md#d-03--layout-and-pagination-model)):
+
+- **Output:** `tagged` and the standard `pdf-ua-1` write a structure tree in document order from the IR's roles: paragraphs, `H1`–`H6`, sections, lists with labels and bodies, figures with alt text, tables with `THead`/`TBody`/`TFoot`, `Scope`, spans and regular rows (data tables included), links with their annotations, `Lang` where it changes. Headers, footers, page numbers, backgrounds, decoration, repeated header rows and running totals are artifacts; a node split over pages stays one element. PDF/UA-1 requires title and language, sets `DisplayDocTitle`, writes the XMP identification and refuses letterheads.
+- **Alt text and roles:** missing alt text is `MISSING_ALT_TEXT` (warning), `INVALID_DOCUMENT` in `strict` mode and `STANDARD_VIOLATION` in PDF/UA-1; `alt=""` and `role="artifact"` mark decoration; unknown roles are `UNKNOWN_ROLE`.
+- **Validation:** all corpus documents, rendered as PDF/UA-1 (letterheads left out, as for PDF/A), pass veraPDF 1.30.4's PDF/UA-1 profile in CI; a new `accessibility` corpus document is PDF/UA-1 itself, so the snapshot, visual, determinism, React and WebAssembly parity suites cover tagged output. Rust tests read the structure tree back from the PDF for every node kind.
+
+Moved on: inline structure (`Span`, `Link`, `Em`, `Strong` in a paragraph) with inline text runs, `Note`/`Reference`/`TOC`/`Formula`, `Headers` for irregular tables, list numbering detection, figure `BBox`, PDF/A-2a/3a on top of the PDF/A work, and PDF/UA-2 (after 1.0).
+
 ## Phase 6 – `0.6.0` "Typography and i18n"
 
 - Bidi/RTL, complex scripts, font fallback chains, emoji/color fonts, variable fonts.

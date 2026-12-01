@@ -16,6 +16,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Tables](#tables)
 - [Page templates and placeholders](#page-templates-and-placeholders)
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
+- [Accessibility: tagged PDF and PDF/UA-1](#accessibility-tagged-pdf-and-pdfua-1)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
 - [Limits](#limits)
 - [Performance](#performance)
@@ -906,6 +907,70 @@ const navigation = (
 - `Link` wraps boxes (inline links in a paragraph need inline text runs, which are not supported yet). `#id` jumps to a node with that `id` or an `Anchor`; ids also work from other documents (`contract.pdf#terms`).
 - `Text` with `role="h1"` … `"h6"` becomes a bookmark at its level. `bookmark="Title"` or `{ title, level }` adds or renames one; `false` removes it.
 
+## Accessibility: tagged PDF and PDF/UA-1
+
+`tagged` on `Document` writes a structure tree, so screen readers, reflow and text export follow headings, lists and tables in reading order. `standard="pdf-ua-1"` also makes the file a PDF/UA-1 document (ISO 14289-1): tagged, with the title in the viewer's title bar and the PDF/UA identification in its metadata.
+
+<!-- snippet: web/src/tests/docs/usage/accessibility.tsx#tagged -->
+
+```tsx
+import {
+    Cell,
+    Document,
+    Image,
+    Page,
+    PageNumber,
+    Row,
+    Svg,
+    Table,
+    Text,
+    View,
+} from '@rentnerkev/pdf'
+
+const report = (
+    <Document title="Annual report" lang="en" standard="pdf-ua-1">
+        <Page
+            className="p-page"
+            footer={
+                <Text className="text-xs">
+                    Page <PageNumber />
+                </Text>
+            }
+        >
+            <Text role="h1">Annual report</Text>
+            <Text>Revenue grew in every region.</Text>
+            <Svg src={chart} alt="Bar chart: revenue rose each quarter" />
+            <Image src={logo} alt="" className="w-16" />
+            <View role="list">
+                <View role="listitem" className="flex gap-2">
+                    <Text role="label">1.</Text>
+                    <Text>The north opened two sites.</Text>
+                </View>
+            </View>
+            <Table>
+                <Row header>
+                    <Cell>Region</Cell>
+                    <Cell>Revenue</Cell>
+                </Row>
+                <Row>
+                    <Cell role="th">North</Cell>
+                    <Cell>1,200 €</Cell>
+                </Row>
+            </Table>
+            <Text lang="de">Vielen Dank.</Text>
+        </Page>
+    </Document>
+)
+```
+
+- **Reading order** is the order of your elements, not where they end up on the page (`order-*`, absolute positioning). A paragraph or table that continues on the next page stays one element.
+- **Roles:** a `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code` or `label`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` (with `alt`), `list`, `listitem` or a text role. Unknown roles are `UNKNOWN_ROLE` warnings.
+- **Images and SVGs** are figures and need `alt`. `alt=""` or `role="artifact"` marks decoration. A missing `alt` is a `MISSING_ALT_TEXT` warning, an `INVALID_DOCUMENT` error in strict mode and a `STANDARD_VIOLATION` in PDF/UA-1. A `View role="figure" alt="…"` describes a chart built from several elements.
+- **Tables:** header rows hold column headers; `<Cell role="th">` in a body row is a row header. `scope="col" | "row" | "both"` overrides that. `role="presentation"` on a `Table` that only arranges content leaves the table structure out.
+- **Artifacts:** headers, footers and their page numbers, page backgrounds, borders and backgrounds of boxes, header rows repeated on later pages and running totals are left out of the structure, as is anything with `role="artifact"`.
+- **Links** are described by their text (or the `alt` of their images); **`lang`** on any node marks text in another language.
+- **PDF/UA-1 needs** `title`, `lang`, alt text for every image that is not decorative and fonts that have every character; letterheads (embedded PDF pages) are not allowed. CI validates the output with veraPDF.
+
 ## Errors, warnings and diagnostics
 
 ### Errors
@@ -943,17 +1008,18 @@ try {
 }
 ```
 
-| Code                | Meaning                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------- |
-| `INVALID_DOCUMENT`  | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href` |
-| `FONT_NOT_FOUND`    | Text to draw but no font registered (`defaultFont: false` without `fonts`)                   |
-| `UNSUPPORTED_FONT`  | Font bytes that cannot be read                                                               |
-| `UNSUPPORTED_IMAGE` | Image, SVG or letterhead bytes that cannot be decoded                                        |
-| `UNSUPPORTED_CLASS` | A class or value problem in `strict` mode                                                    |
-| `LIMIT_EXCEEDED`    | A [limit](#limits) was hit                                                                   |
-| `INCOMPLETE_RENDER` | The React render did not complete (an error or pending `<Suspense>` boundary)                |
-| `ABORTED`           | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render                              |
-| `INTERNAL`          | A bug in RentnerPDF; please report it                                                        |
+| Code                 | Meaning                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `INVALID_DOCUMENT`   | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href` |
+| `FONT_NOT_FOUND`     | Text to draw but no font registered (`defaultFont: false` without `fonts`)                   |
+| `UNSUPPORTED_FONT`   | Font bytes that cannot be read                                                               |
+| `UNSUPPORTED_IMAGE`  | Image, SVG or letterhead bytes that cannot be decoded                                        |
+| `UNSUPPORTED_CLASS`  | A class or value problem in `strict` mode                                                    |
+| `LIMIT_EXCEEDED`     | A [limit](#limits) was hit                                                                   |
+| `INCOMPLETE_RENDER`  | The React render did not complete (an error or pending `<Suspense>` boundary)                |
+| `ABORTED`            | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render                              |
+| `STANDARD_VIOLATION` | The document breaks its `standard`, for example PDF/UA-1 without `title` or alt text         |
+| `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack.
 
@@ -979,11 +1045,11 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', class: 'hover:underline', path, source, … }]
 ```
 
-Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, and `INVALID_THEME` in `engine.themeWarnings`.
+Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, `INVALID_THEME` in `engine.themeWarnings`, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. Use it in development and CI to catch typos.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into `INVALID_DOCUMENT` errors. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. Use it in development and CI to catch typos.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 

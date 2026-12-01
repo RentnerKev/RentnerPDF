@@ -160,7 +160,11 @@ export function Accessibility(): PdfElement {
                         </Row>
                         {months.map((row) => (
                             <Row key={row.month} className="even:bg-gray-50">
-                                <Cell role="th" className="font-semibold">
+                                <Cell
+                                    role="th"
+                                    scope="row"
+                                    className="font-semibold"
+                                >
                                     {row.month}
                                 </Cell>
                                 <Cell>{euros(row.north)}</Cell>
