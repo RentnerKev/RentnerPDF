@@ -31,23 +31,30 @@ Requirements: Node.js 22.14+ or Bun 1.4+; React 19 only for `@rentnerkev/pdf/rea
 | `@rentnerkev/pdf-<platform>` | Native engine for Windows (x64, arm64) and Linux (x64, arm64; glibc and musl), an optional dependency |
 | `@rentnerkev/pdf-wasm`       | WebAssembly engine for macOS, browsers and edge runtimes, used when no native engine loads            |
 
-Until the first release, build the packages from a clone ([requirements](../README.md#development): Bun 1.4.5, rustup, wasm-bindgen):
+Until the first release, build the packages from a clone ([requirements](../README.md#development): Bun 1.4.5 and rustup; wasm-bindgen only for the WebAssembly engine). On Windows and Linux the native engine is enough:
 
 ```sh
 bun install --frozen-lockfile
-bun run build            # native engine for this machine + TypeScript
-bun run build:wasm       # WebAssembly engine
+bun run build:native     # native engine for this machine
+bun run pack:packages    # TypeScript build + tarballs
+```
+
+For the WebAssembly engine (macOS, browsers), build it too and pass it to the assembly:
+
+```sh
+bun run build:wasm
 bun run build:ts && bun .github/scripts/release/assemble-packages.ts --native web/src/native --wasm web/src/wasm/pkg --out packages
 ```
 
-`packages/tarballs/` then holds `rentnerkev-pdf-0.0.0.tgz`, the native package of this machine (for example `rentnerkev-pdf-win32-x64-msvc-0.0.0.tgz`) and `rentnerkev-pdf-wasm-0.0.0.tgz`. Install the main package together with the engine you need:
+`packages/tarballs/` then holds `rentnerkev-pdf-0.0.0.tgz`, the native package of this machine (for example `rentnerkev-pdf-win32-x64-msvc-0.0.0.tgz`) and, with the second command, `rentnerkev-pdf-wasm-0.0.0.tgz`. Install the main package together with the engine you need:
 
 ```sh
+bun add <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.0.0.tgz
 npm install <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.0.0.tgz
 bun add <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-wasm-0.0.0.tgz   # macOS
 ```
 
-`bun run build` builds the native package for the machine it runs on; on other platforms use the WebAssembly tarball.
+`bun run build:native` builds the native package for the machine it runs on; on other platforms use the WebAssembly tarball. Bun prints a 404 warning for the native package (for example `GET https://registry.npmjs.org/@rentnerkev%2fpdf-win32-x64-msvc - 404`) because the main package's optional dependency is not on npm yet; the tarball next to it satisfies it.
 
 ## Quick start
 
@@ -562,7 +569,7 @@ const appEngine = await createEngine({
 - Override order: Tailwind default → `@rentnerkev/pdf/tailwind.css` → app CSS (`@theme`, `:root`, scopes) → JS overrides.
 - Broken CSS never throws: problems are `INVALID_THEME` warnings in `engine.themeWarnings`.
 
-**Editor support.** For completions and hovers, add `@import '@rentnerkev/pdf/tailwind.css';` after `@import 'tailwindcss';` in the app's CSS entry and set `tailwindCSS.classFunctions` (`cn`, `clsx`, `twMerge`) and `tailwindCSS.classAttributes` (`rowClassName`, `headerClassName`): see [Tailwind setup](../README.md#tailwind-setup-pre-release). `@rentnerkev/pdf/tailwind-merge` teaches `twMerge` the print utilities.
+**Editor support.** For completions and hovers, add `@import '@rentnerkev/pdf/tailwind.css';` after `@import 'tailwindcss';` in the app's CSS entry and set `tailwindCSS.classFunctions` (`cn`, `clsx`, `twMerge`), `tailwindCSS.classAttributes` (`rowClassName`, `headerClassName`, `cellClassName`) and, for `className` keys in table `columns` and factory props, `tailwindCSS.experimental.classRegex`: see [Tailwind setup](../README.md#tailwind-setup-pre-release). `@rentnerkev/pdf/tailwind-merge` teaches `twMerge` the print utilities.
 
 ## Tables
 
@@ -966,7 +973,7 @@ const pdfs = await Promise.all(
 
 - **Large tables:** use `<Table data columns>` instead of thousands of `Row`/`Cell` elements, on both JSX paths.
 - **Images:** pass the same buffer for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
-- **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds about 0.03 ms to an invoice, React about 0.4 ms (S14 in [benchmarks](../benchmarks/README.md)).
+- **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds about 0.03 ms to an invoice, React about 0.4 ms (S14 in [benchmarks](../benchmarks/README.md); indicative numbers in the [roadmap](planning/10-roadmap.md#phase-3--030-react-and-tailwind-developer-experience)).
 - **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker for large documents.
 
 ## Playground
