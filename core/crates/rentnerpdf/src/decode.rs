@@ -72,7 +72,9 @@ fn check_sizes(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<(), 
 fn check(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
     validate(document, assets, limits)?;
     crate::metadata::validate(&document.meta)?;
-    crate::navigation::validate(document)
+    crate::navigation::validate(document)?;
+    crate::attachments::validate(&document.attachments)?;
+    crate::standard::validate(document)
 }
 
 /// What validation checks every node against.
@@ -167,6 +169,9 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
             count_node(|| region_path.clone(), 1, &mut nodes, limits)?;
             check_node(node, &region_path, 1, &mut nodes, &region_bounds)?;
         }
+    }
+    for (index, attachment) in document.attachments.iter().enumerate() {
+        check_asset(attachment.asset, &format!("attachments[{index}]"), &bounds)?;
     }
     Ok(())
 }

@@ -224,7 +224,7 @@ const doc = document({ title: 'Report' }, [
 
 | Component                            | Purpose                                                                                                 |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `Document`                           | Metadata (title, author, subject, keywords, lang, creator, creation date), standard selection           |
+| `Document`                           | Metadata (title, author, subject, keywords, lang, creator, creation date), standards, attachments       |
 | `Page` / `Section`                   | Size, orientation, margins, header/footer, template variants (first, odd/even, last)                    |
 | `View`                               | Generic box: block, flex or grid container                                                              |
 | `Text`, `Span`                       | Paragraphs and inline runs                                                                              |
@@ -445,10 +445,9 @@ type BatchResult =
 
 interface RenderOptions {
     signal?: AbortSignal // Phase 4: rejects at once with ABORTED, the engine stops at its next page or paragraph
-    standard?: 'pdf-a-2b' | 'pdf-a-2u' | 'pdf-a-3b' | 'pdf-ua-1' // final list after the D-20 capability check (Spike D)
     compression?: 'fast' | 'balanced' | 'small' // krilla currently has a fixed level; needs an upstream option
-    deterministic?: boolean
-    attachments?: Attachment[] // e.g. ZUGFeRD/Factur-X XML
+    // Standards and attachments are Document props since Phase 5 (see below);
+    // output is always deterministic, so `deterministic` was dropped.
 }
 
 // React path (from @rentnerkev/pdf/react); Phase 3 round 1 implements
@@ -471,18 +470,115 @@ declare function render(
 
 Settled in Phase 4 round 1 (01.12.2026; architecture in [04](04-architecture.md#concurrency-model), limits in [07](07-security.md#d-14--resource-limits)):
 
-- **Implemented now:** `threads`, `cache.shapedRunsMax`, `limits`, `engine.threads`, `stats()`, `renderMany`, `renderToStream` and `signal` in `RenderOptions` on both backends. `standard`, `compression`, `deterministic`, `attachments`, `registerFont` and `Disposable` remain planned (Phase 5 and later); WebAssembly accepts `threads` and keeps one.
+- **Implemented now:** `threads`, `cache.shapedRunsMax`, `limits`, `engine.threads`, `stats()`, `renderMany`, `renderToStream` and `signal` in `RenderOptions` on both backends. Phase 5 moved `standard` and `attachments` to the `Document` (they describe the document, travel in the IR and work on every path, including React and `renderMany`) and dropped `deterministic` (the engine never reads the clock, so every render is deterministic). `compression` waits for an upstream krilla option; `registerFont` and `Disposable` remain planned (see the roadmap's Phase 5 status). WebAssembly accepts `threads` and keeps one.
 - **Inputs:** `renderMany` and `renderToStream` take every `RenderInput` (JSX elements are evaluated per document) rather than only `DocumentInput`.
 - **Batch results:** the plan's `AsyncIterable<RenderResult>` became `AsyncIterable<BatchResult>`: per-document errors must not end the batch, so a result is either a `RenderResult` with `index` and `ok: true`, or `{ index, ok: false, error }`. With `stopOnError: true` the first error is thrown instead, and an overload narrows the items to `BatchRendered`. The input is read only when a slot is free (an `AsyncIterable` from a database cursor works), results come in input order, and a `break`, an error or the batch `signal` cancels the documents in progress before the iteration returns.
 - **Signals:** a signal that aborts rejects the promise at once with `ABORTED` (the reason as `cause`) and cancels the native render through a cancel token; a render waiting for a thread stops when it starts. `renderSync` and WebAssembly renders block their thread, so a signal only stops them before they start. Time limits are `AbortSignal.timeout(ms)`; the React path keeps its `timeoutMs`, which now covers the engine as well.
 - **Streams:** chunks of 64 KiB of the finished PDF, `ReadableStream<Uint8Array<ArrayBuffer>>` so `new Response(stream)` type-checks like `PdfBytes`. The render starts when the stream is created; cancelling the stream cancels it. Incremental output while pages are written is post-1.0 (krilla buffers the document, D-11).
 - **Validation:** `threads` (integer 1–1024 or `'auto'`), cache sizes (integers 0 to 2³² − 1) and limits (known names, non-negative safe integers or `Infinity`) are checked by `createEngine` before an engine exists: `RangeError` for values, `TypeError` for unknown limit names.
 
+## Standards and attachments (Phase 5)
+
+Settled on 01.12.2026 (PDF/A and ZUGFeRD part of Phase 5; tagged PDF and PDF/UA-1 follow in a parallel branch with the same shape):
+
+```tsx
+<Document
+    title="Rechnung RE-2026-0042"
+    creationDate="2026-12-01T09:30:00+01:00" // required by PDF/A; the engine never reads the clock
+    standard="pdf-a-3b" // or 'pdf-a-2b' | 'pdf-a-2u' | 'pdf-a-3u', or a list with at most one per family
+    attachments={[
+        {
+            name: 'factur-x.xml',
+            src: xml, // bytes or a string (UTF-8), sent as an asset buffer of its own (D-06)
+            mimeType: 'text/xml', // required by PDF/A-3
+            description: 'Factur-X invoice', // required by PDF/A-3
+            relationship: 'Alternative', // Source | Data | Alternative | Supplement | Unspecified (default)
+            modificationDate: '2026-12-01', // opt-in; PDF/A-3 falls back to creationDate
+        },
+    ]}
+    facturX={{ conformanceLevel: 'EN 16931' }} // optional documentFileName, default factur-x.xml
+>
+```
+
+- **IR:** `Document.standards` (`["pdf-a-3b"]`), `Document.attachments` (`{ asset, name, mimeType?, description?, relationship?, modificationDate? }`) and `Document.facturX` (`{ conformanceLevel, documentFileName? }`). The factories take the same props (`document({ standard, attachments, facturX }, pages)`); the React path serializes them as JSON attributes of `rpdf-document` and puts attachment bytes into its registry. `RenderOptions` keeps `signal` only.
+- **Writer:** krilla's validators for PDF/A-2b, 2u, 3b and 3u: the output intent with krilla's sRGB ICC profile (CC0, see `THIRD_PARTY_NOTICES.md`), the `pdfaid` part and conformance in the XMP metadata, ICC-based colors. The metadata (title, author, subject, keywords, language, creator, producer, dates) goes to the info dictionary and XMP as before. Documents without a standard keep their exact bytes.
+- **Factur-X / ZUGFeRD 2.1+:** the `fx` namespace (`urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`) with `DocumentType` `INVOICE`, `DocumentFileName`, `Version` `1.0` and `ConformanceLevel`, described by a PDF/A extension schema through krilla's custom XMP schemas, which the pinned revision `e750d27` already has (no krilla bump). It needs PDF/A-3 and an attachment of that name. The engine never creates or parses the invoice XML; ZUGFeRD 1.0/2.0 schemas are not written.
+- **Errors, decided per feature** (`STANDARD_VIOLATION` with the IR path, never a file that claims a conformance it lacks): no `creationDate` (`meta.creationDate`); letterheads, since krilla cannot verify another PDF's content (`pages[i].letterhead`, also variants; flattening is a follow-up); attachments in PDF/A-2, which allows only PDF/A files the engine cannot verify (`attachments[0]`); attachments without `mimeType` or `description` in PDF/A-3; and what krilla finds while writing: characters without a glyph (`.notdef`), glyphs without Unicode in the `u` levels, fonts whose license forbids embedding, SVG gradients that need PostScript functions (at the SVG's path), strings beyond the PDF/A limits. Malformed fields are `INVALID_DOCUMENT`: two PDF/A levels, unknown standards or Factur-X levels, `facturX` without PDF/A-3 or without its attachment, attachment names that are empty, repeated or contain slashes, invalid MIME types or dates, and an attachment whose buffer a node uses.
+- **Relationships:** `/AFRelationship` and the catalog's `/AF` array exist in PDF 2.0 and PDF/A-3; krilla writes PDF 1.7 otherwise, so attachments of documents without a PDF/A-3 standard carry name, MIME type, description and date, but no relationship.
+- **Determinism:** no date is ever taken from the clock; the same input gives the same bytes with and without standards (Rust tests), and on native and WebAssembly (parity test).
+- **Validation:** veraPDF checks the corpus as PDF/A-3b and Mustang checks the ZUGFeRD recipe's invoice in the `Standards` workflow ([08 – Testing](08-testing.md)).
+
 Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` helpers live in `@rentnerkev/pdf/node` so browser/edge bundles never touch the file system.
+
+### Browser preview (Phase 4 round 2)
+
+```ts
+// @rentnerkev/pdf/worker, on the page
+declare function createWorkerEngine(
+    options: WorkerEngineOptions,
+): Promise<WorkerEngine>
+interface WorkerEngineOptions extends Omit<
+    EngineOptions,
+    'backend' | 'threads'
+> {
+    worker: RenderWorkerPort // a Worker that runs serveRenderWorker(), or a MessagePort
+}
+interface WorkerEngine {
+    readonly backend: 'wasm'
+    readonly themeWarnings: readonly RenderWarning[]
+    render(input: RenderInput, options?: RenderOptions): Promise<PdfBytes>
+    renderDetailed(
+        input: RenderInput,
+        options?: RenderOptions,
+    ): Promise<RenderResult>
+    terminate(): void // pending and later renders reject with ABORTED
+}
+// @rentnerkev/pdf/worker, in the worker module
+declare function serveRenderWorker(port?: RenderWorkerPort): void
+
+// @rentnerkev/pdf/react
+declare function usePdf(
+    document: RenderInput | null | undefined,
+    options: { engine: PdfRendererSource; debounceMs?: number }, // default 200 ms
+): { state: UsePdfState } // status, pdf, url, pageCount, warnings, diagnostics, error
+declare function PdfPreview(props: PdfPreviewProps): ReactNode // usePdf + <iframe>
+```
+
+```tsx
+// pdf.worker.ts
+import { serveRenderWorker } from '@rentnerkev/pdf/worker'
+serveRenderWorker()
+
+// InvoicePreview.tsx
+let engine: Promise<WorkerEngine> | undefined
+const pdfEngine = () =>
+    (engine ??= createWorkerEngine({
+        worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
+            type: 'module',
+        }),
+    }))
+
+export function InvoicePreview({ invoice }: { invoice: InvoiceData }) {
+    return (
+        <PdfPreview
+            document={<Invoice invoice={invoice} />}
+            engine={pdfEngine}
+            className="h-full w-full"
+        />
+    )
+}
+```
+
+- **Where it lives:** the worker helper is its own subpath, `@rentnerkev/pdf/worker`, because it is browser-only and framework-free (any UI library can use it), while the main entry stays the server engine and keeps worker code out of server bundles; it imports neither React nor the native loader (tested by bundling it for browsers). `usePdf` and `PdfPreview` live in `@rentnerkev/pdf/react`, next to the components, and use the app's `react` (still an optional peer). In Nitro-based apps (TanStack Start), a client component that previews PDFs needs `rentnerPdf({ client: 'allow' })`, as documents import `@rentnerkev/pdf` or `/react` into the client bundle.
+- **Protocol:** components are functions and cannot cross to a worker, so `render` evaluates them on the page and encodes the IR there (the same `prepareEngineOptions`, evaluation and encoder as `createEngine`); the worker receives bytes only and creates its engine from the validated, cloneable options (fonts as bytes, theme, limits, `strict`, caches, `wasmModule` with a `URL` as its string). The IR JSON and the PDF are transferred; the caller's image and font bytes are copied, so a logo reused for every preview stays usable (transferring would detach it). Errors cross in the bindings' format (`CODE: message (at path)`) and become `RentnerPdfError`s on the page, where the JSX source locator of the evaluation lives, so codes, IR paths and JSX sources are the same as with `createEngine`. Messages carry a protocol tag (`rentnerpdf-worker/1`); others are ignored.
+- **Cancellation:** the WebAssembly engine renders synchronously and cannot be interrupted without `SharedArrayBuffer` (cross-origin isolation), so the page keeps the queue: one render at a time is in the worker, in call order. An aborted `signal` rejects at once with `ABORTED`; a render that is still waiting is never posted, and a render in the worker finishes there with its result dropped. A worker that fails to load or throws outside a request rejects every pending and later render.
+- **`usePdf`:** renders when the document changes in content, not in identity (`sameDocument`: element types by identity, props and IR deeply, bytes by content), so `usePdf(<Invoice invoice={invoice} />, …)` in a component that re-renders does not loop; the document must have stayed unchanged for `debounceMs`, and a newer document aborts the render in progress through its `signal`. It returns only `state`: `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf` and its object `url` (revoked when replaced and on unmount), `pageCount`, `warnings`, `diagnostics` and the latest `error`; the previous PDF stays while a newer document renders or fails. `engine` is a renderer (any object with `renderDetailed`, so `createEngine()` engines work too), a promise of one, or a function called when a render starts, so server rendering never creates a worker; it must keep its identity. `PdfPreview` shows the URL in an `<iframe>` (a fresh frame per PDF keeps the frame's history empty) and passes other props to it.
+- **Playground:** renders with `usePdf` and the worker engine (`lib/render-worker.js`); one Bun build with code splitting gives the app, the worker and the import map's package entries shared modules, so the editor's documents and the app use one `@rentnerkev/pdf` instance and React exists once. A 30,000-row table (732 pages, 1.2 s on WebAssembly) kept the page's longest blocked stretch at about 100 ms (module import and evaluation on the page) instead of the whole render.
+- **Not yet:** React-component documents (`@rentnerkev/pdf/react` elements) in the worker engine (they need `react-dom/static` on the page and the owner-stack lookup, which is synchronous on the backend, across the worker boundary); interrupting a render inside the worker; bundler integration of the WebAssembly glue and the default fonts for browser builds (the `browser` conditional exports; until then the worker loads them next to its bundle, `pkg/` and `../fonts/`, as in the playground).
 
 ## Errors and warnings
 
-- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `INCOMPLETE_RENDER`, `UNBREAKABLE_CONTENT`, `ABORTED`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path). `INCOMPLETE_RENDER` (since Phase 3) means the React render did not complete: markup with an error or pending Suspense boundary, or postponed parts. `ABORTED` (Rust `ErrorCode::Aborted` since Phase 4) is a cancelled render: a `signal`, the React path's `timeoutMs`, a cancelled stream or batch.
+- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `INCOMPLETE_RENDER`, `UNBREAKABLE_CONTENT`, `ABORTED`, `STANDARD_VIOLATION`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path). `INCOMPLETE_RENDER` (since Phase 3) means the React render did not complete: markup with an error or pending Suspense boundary, or postponed parts. `ABORTED` (Rust `ErrorCode::Aborted` since Phase 4) is a cancelled render: a `signal`, the React path's `timeoutMs`, a cancelled stream or batch.
 - Warnings (unsupported class, ignored variant, clipped overflow, missing glyph fallback) in `renderDetailed()`; `strict` promotes them to errors, except `IGNORED_VARIANT` and `NO_EFFECT`, which stay warnings (see D-08).
 - Panics never crash the host: native panics become `INTERNAL` errors (`catch_unwind` around every render of the Node-API binding since Phase 4); a panicked WASM instance is discarded and recreated.
 
@@ -496,7 +592,7 @@ Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js pro
 | React projects (server side) | `@rentnerkev/pdf/react` with the project's existing JSX config; components live next to the app's components and reuse `cn()`, tokens and context                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | TanStack Start               | Render inside a server function or server route that returns a `Response`; the native addon must stay out of client bundles and be kept external in the SSR/Nitro build: `rentnerPdf()` from `@rentnerkev/pdf/vite` (decision below). Verified in Phase 3 round 2 with a fixture in CI (Linux, Windows; Nitro `node-server` and `bun` presets, `vite dev`) and a copy of the TanstackDummy reference project (TanStack Start 1.169, React 19.3, Tailwind 4.3, Vite 8, Nitro 3, Bun 1.4; `bun` preset and `vite dev`, the copy imports Bun-only modules); the Cloudflare preset waits for the `workerd` entry |
 | Next.js                      | `serverExternalPackages: ['@rentnerkev/pdf']` (verified with Next.js 16.4, `output: 'standalone'`). App Router route handlers run on Next.js' server-components React: the own JSX runtime there, or React components without hooks; React components with hooks in Pages Router API routes                                                                                                                                                                                                                                                                                                                  |
-| Browser (React SPA)          | WASM build in a Web Worker; a small `usePdf()` hook/preview component is a Phase 4+ candidate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Browser (React SPA)          | WASM build in a Web Worker: `createWorkerEngine()` and `serveRenderWorker()` from `@rentnerkev/pdf/worker`, `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` (Phase 4 round 2, [browser preview](#browser-preview-phase-4-round-2)); bundler integration of the WASM glue waits for the `browser` export condition                                                                                                                                                                                                                                                                                 |
 | Cloudflare Workers           | WASM via a `workerd` export condition (planned; not supported in Phase 3: the loader imports the glue by a computed specifier and reads the fonts from files)                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 | Option                                                                                                                                                               | Pros                                                                               | Cons                                                                       |
@@ -529,10 +625,11 @@ Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js pro
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `@rentnerkev/pdf`                                 | Engine, components, factories, `createContext`/`useContext`, types. Conditional exports select native (`node`, `bun`, `deno`) or WASM (`browser`, `workerd`) |
 | `@rentnerkev/pdf/jsx-runtime`, `/jsx-dev-runtime` | Own automatic JSX runtime                                                                                                                                    |
-| `@rentnerkev/pdf/react`                           | React components and `renderToPdf` (optional peers `react`, `react-dom` ≥ 19)                                                                                |
+| `@rentnerkev/pdf/react`                           | React components, `renderToPdf`, and `usePdf`/`PdfPreview` for browser previews (optional peers `react`, `react-dom` ≥ 19)                                   |
 | `@rentnerkev/pdf/node`                            | `fontFromFile()`, `themeFromCssFile()`, `renderToFile()`                                                                                                     |
 | `@rentnerkev/pdf/wasm`                            | Explicit WASM entry (manual initialization, custom `.wasm` URL)                                                                                              |
 | `@rentnerkev/pdf/tailwind.css`                    | Tailwind v4 `@theme` defaults and print `@utility` stubs for IntelliSense and theme sharing                                                                  |
 | `@rentnerkev/pdf/tailwind-merge`                  | Config object for `extendTailwindMerge` (no dependency)                                                                                                      |
 | `@rentnerkev/pdf/vite`                            | Optional Vite plugin `rentnerPdf()` (D-23 option B): Nitro `traceDeps` and a client-bundle guard                                                             |
+| `@rentnerkev/pdf/worker`                          | Browsers: `createWorkerEngine()` on the page and `serveRenderWorker()` in a Web Worker (WASM backend, Phase 4 round 2)                                       |
 | `@rentnerkev/pdf/ai`                              | Ecosystem documentation helpers                                                                                                                              |

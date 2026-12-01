@@ -5,6 +5,7 @@
 //! - `raster`: PNG, JPEG, GIF and WebP images for image nodes.
 //! - `svg`: SVG markup for SVG nodes, drawn as vectors.
 //! - `pdf`: PDF files whose pages are letterheads behind page content.
+//! - files: the bytes of attachments, embedded as they are (never cached).
 
 mod cache;
 mod pdf;
@@ -21,7 +22,7 @@ pub(crate) use svg::{SvgFonts, SvgImage};
 use crate::cancel::CancelToken;
 use crate::channel::Channel;
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, Letterhead, Node};
+use crate::ir::{Attachment, Document, Letterhead, Node};
 use crate::limits::Limits;
 use crate::text::FontRegistry;
 
@@ -31,6 +32,7 @@ pub(crate) enum Kind {
     Raster,
     Svg,
     Pdf,
+    File,
 }
 
 impl Kind {
@@ -39,6 +41,7 @@ impl Kind {
             Self::Raster => "an image",
             Self::Svg => "an SVG",
             Self::Pdf => "a letterhead PDF",
+            Self::File => "an attachment",
         }
     }
 }
@@ -49,6 +52,7 @@ pub(crate) enum Asset {
     Raster(Arc<RasterImage>),
     Svg(Arc<SvgImage>),
     Pdf(Arc<PdfAsset>),
+    File(Arc<Vec<u8>>),
 }
 
 impl Asset {
@@ -57,6 +61,7 @@ impl Asset {
             Self::Raster(_) => Kind::Raster,
             Self::Svg(_) => Kind::Svg,
             Self::Pdf(_) => Kind::Pdf,
+            Self::File(_) => Kind::File,
         }
     }
 
@@ -66,6 +71,7 @@ impl Asset {
             Self::Raster(image) => image.cost,
             Self::Svg(svg) => svg.cost,
             Self::Pdf(pdf) => pdf.cost,
+            Self::File(bytes) => bytes.len(),
         }
     }
 }
@@ -91,21 +97,29 @@ impl Assets {
     pub(crate) fn raster(&self, index: u32) -> Option<&RasterImage> {
         match self.get(index)? {
             Asset::Raster(image) => Some(image),
-            Asset::Svg(_) | Asset::Pdf(_) => None,
+            Asset::Svg(_) | Asset::Pdf(_) | Asset::File(_) => None,
         }
     }
 
     pub(crate) fn svg(&self, index: u32) -> Option<&SvgImage> {
         match self.get(index)? {
             Asset::Svg(svg) => Some(svg),
-            Asset::Raster(_) | Asset::Pdf(_) => None,
+            Asset::Raster(_) | Asset::Pdf(_) | Asset::File(_) => None,
         }
     }
 
     pub(crate) fn pdf(&self, index: u32) -> Option<&PdfAsset> {
         match self.get(index)? {
             Asset::Pdf(pdf) => Some(pdf),
-            Asset::Raster(_) | Asset::Svg(_) => None,
+            Asset::Raster(_) | Asset::Svg(_) | Asset::File(_) => None,
+        }
+    }
+
+    /// The bytes of an attachment.
+    pub(crate) fn file(&self, index: u32) -> Option<&Arc<Vec<u8>>> {
+        match self.get(index)? {
+            Asset::File(bytes) => Some(bytes),
+            Asset::Raster(_) | Asset::Svg(_) | Asset::Pdf(_) => None,
         }
     }
 }
@@ -152,6 +166,9 @@ pub(crate) fn load(
             loader.prefix = slot.path(index);
             loader.node(node)?;
         }
+    }
+    for (index, attachment) in document.attachments.iter().enumerate() {
+        loader.file(index, attachment)?;
     }
     Ok(loader.assets)
 }
@@ -228,6 +245,35 @@ impl Loader<'_> {
         .at(format!("{path}.page")))
     }
 
+    /// Takes an attachment's bytes as they are; its buffer must not be
+    /// used by a node or another attachment.
+    fn file(&mut self, position: usize, attachment: &Attachment) -> Result<(), Error> {
+        let index = attachment.asset;
+        let slot = usize::try_from(index).unwrap_or(usize::MAX);
+        let (Some(pending), Some(target)) =
+            (self.pending.get_mut(slot), self.assets.slots.get_mut(slot))
+        else {
+            return Err(Error::new(
+                ErrorCode::Internal,
+                "asset index was not validated",
+            ));
+        };
+        let Some(bytes) = pending.take() else {
+            let user = target
+                .as_ref()
+                .map_or("an attachment", |asset| asset.kind().noun());
+            return Err(Error::new(
+                ErrorCode::InvalidDocument,
+                format!(
+                    "asset {index} is already used as {user}; an attachment needs a buffer of its own"
+                ),
+            )
+            .at(format!("attachments[{position}].asset")));
+        };
+        *target = Some(Asset::File(Arc::new(bytes)));
+        Ok(())
+    }
+
     fn asset(&mut self, index: u32, kind: Kind) -> Result<(), Error> {
         let slot = usize::try_from(index).unwrap_or(usize::MAX);
         let (Some(pending), Some(target)) =
@@ -262,6 +308,7 @@ impl Loader<'_> {
             Kind::Svg => svg::read(&source, cache.svg_fonts(fonts), limits)
                 .map(|svg| Asset::Svg(Arc::new(svg))),
             Kind::Pdf => pdf::read(source).map(|pdf| Asset::Pdf(Arc::new(pdf))),
+            Kind::File => Ok(Asset::File(source)),
         };
         match self.cache.load(kind, bytes, read) {
             Ok(asset) => {

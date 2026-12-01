@@ -1,0 +1,159 @@
+// `createWorkerEngine`: the familiar render API on the page, with the
+// WebAssembly engine in a Web Worker (concurrency model in 04 –
+// Architecture). Components run on the page, because elements hold
+// functions; their IR is encoded here and crosses as bytes. Errors come
+// back in the engine's format and get their code, IR path and JSX source
+// here, where the source locator of the evaluation lives.
+import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
+import { throwIfAborted } from '../engine/abort.ts'
+import { encodeDocument } from '../engine/encode.ts'
+import { pdfBytes } from '../engine/pdf-bytes.ts'
+import {
+    engineThemeWarnings,
+    prepareEngineOptions,
+    prepareInput,
+} from '../engine/prepare.ts'
+import { toRenderResult } from '../engine/render-result.ts'
+import type { RenderInput } from '../engine/Types/engine.ts'
+import type { SourceLocator } from '../engine/Types/errors.ts'
+import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
+import { connectWorker } from './connection.ts'
+import { transferable } from './protocol.ts'
+import type { WorkerConnection } from './Types/connection.ts'
+import type { WorkerReply } from './Types/protocol.ts'
+import type {
+    RenderWorkerPort,
+    WorkerEngine,
+    WorkerEngineOptions,
+} from './Types/worker-engine.ts'
+
+const unexpected = (reply: WorkerReply): TypeError =>
+    new TypeError(`unexpected answer from the render worker: ${reply.type}`)
+
+const stop = (worker: RenderWorkerPort): void => {
+    if (worker.terminate !== undefined) worker.terminate()
+    else worker.close?.()
+}
+
+const readPdf = (reply: WorkerReply): PdfBytes => {
+    if (reply.type !== 'rendered') throw unexpected(reply)
+    return pdfBytes(reply.pdf)
+}
+
+const readResult = (
+    reply: WorkerReply,
+    locate: SourceLocator | undefined,
+): RenderResult => {
+    if (reply.type !== 'renderedDetailed') throw unexpected(reply)
+    return toRenderResult(reply.result, locate)
+}
+
+/**
+ * Evaluates and encodes `input` here, renders it in the worker and reads
+ * the answer with `read`.
+ */
+async function renderInWorker<T>(
+    connection: WorkerConnection,
+    input: RenderInput,
+    signal: AbortSignal | undefined,
+    detailed: boolean,
+    read: (reply: WorkerReply, locate: SourceLocator | undefined) => T,
+): Promise<T> {
+    throwIfAborted(signal)
+    const { document, locate } = await prepareInput(input)
+    throwIfAborted(signal)
+    try {
+        const { ir, assets } = encodeDocument(document)
+        const owned = transferable(ir)
+        const reply = await connection.request(
+            { type: 'render', detailed, document: { ir: owned, assets } },
+            [owned.buffer],
+            signal,
+        )
+        return read(reply, locate)
+    } catch (error) {
+        throw toRentnerPdfError(error, locate)
+    }
+}
+
+/**
+ * Creates an engine that renders in a Web Worker running
+ * `serveRenderWorker()`; reuse it for every render. The worker loads the
+ * WebAssembly engine and the fonts once.
+ *
+ * ```ts
+ * const engine = await createWorkerEngine({
+ *     worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
+ *         type: 'module',
+ *     }),
+ * })
+ * const pdf = await engine.render(<Invoice invoice={invoice} />, { signal })
+ * ```
+ */
+export async function createWorkerEngine({
+    worker,
+    wasmModule,
+    ...options
+}: WorkerEngineOptions): Promise<WorkerEngine> {
+    let connection: WorkerConnection
+    let themeWarnings: WorkerEngine['themeWarnings']
+    try {
+        const prepared = prepareEngineOptions(options)
+        connection = connectWorker(worker)
+        const reply = await connection.request(
+            {
+                type: 'init',
+                init: {
+                    settings: prepared.settings,
+                    defaultFont: prepared.defaultFont,
+                    ...(wasmModule === undefined
+                        ? {}
+                        : {
+                              wasmModule:
+                                  wasmModule instanceof URL
+                                      ? wasmModule.href
+                                      : wasmModule,
+                          }),
+                },
+            },
+            [],
+        )
+        if (reply.type !== 'ready') throw unexpected(reply)
+        themeWarnings = engineThemeWarnings(
+            prepared.themeWarnings,
+            reply.themeWarnings,
+        )
+    } catch (error) {
+        stop(worker)
+        throw toRentnerPdfError(error)
+    }
+
+    const terminate = (): void => {
+        connection.close(
+            new RentnerPdfError('ABORTED', 'the worker engine was terminated'),
+        )
+        stop(worker)
+    }
+
+    return {
+        backend: 'wasm',
+        themeWarnings,
+        render: (input, renderOptions) =>
+            renderInWorker(
+                connection,
+                input,
+                renderOptions?.signal,
+                false,
+                readPdf,
+            ),
+        renderDetailed: (input, renderOptions) =>
+            renderInWorker(
+                connection,
+                input,
+                renderOptions?.signal,
+                true,
+                readResult,
+            ),
+        terminate,
+    }
+}

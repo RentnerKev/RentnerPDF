@@ -522,13 +522,7 @@ impl Engine {
         let text = self.text_context(&cancel);
         let output = layout(&document, &styles, text, self.parallel(), &assets)?;
         let page_count = output.display.pages.len();
-        let pdf = write(
-            &output.display,
-            &self.fonts,
-            &assets,
-            &document.meta,
-            &cancel,
-        )?;
+        let pdf = write(&output.display, &self.fonts, &assets, &document, &cancel)?;
         Ok(RenderOutput {
             pdf,
             page_count,

@@ -46,12 +46,10 @@ const warningProblem = (warning: RenderWarning): Problem => ({
         : { suggestion: warning.suggestion }),
 })
 
-/** Theme warnings, render warnings and wrap diagnostics, in that order. */
+/** Render warnings, then wrap diagnostics. */
 export const resultProblems = (
-    themeWarnings: readonly RenderWarning[],
-    result: RenderResult,
+    result: Pick<RenderResult, 'warnings' | 'diagnostics'>,
 ): Problem[] => [
-    ...themeWarnings.map(warningProblem),
     ...result.warnings.map(warningProblem),
     ...result.diagnostics.map((diagnostic): Problem => ({
         kind: 'diagnostic',

@@ -16,6 +16,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Tables](#tables)
 - [Page templates and placeholders](#page-templates-and-placeholders)
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
+- [PDF/A and attachments](#pdfa-and-attachments)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
 - [Limits](#limits)
 - [Performance](#performance)
@@ -906,6 +907,38 @@ const navigation = (
 - `Link` wraps boxes (inline links in a paragraph need inline text runs, which are not supported yet). `#id` jumps to a node with that `id` or an `Anchor`; ids also work from other documents (`contract.pdf#terms`).
 - `Text` with `role="h1"` … `"h6"` becomes a bookmark at its level. `bookmark="Title"` or `{ title, level }` adds or renames one; `false` removes it.
 
+## PDF/A and attachments
+
+`standard` makes the PDF conform to PDF/A-2b, 2u, 3b or 3u (`'pdf-a-2b'` … `'pdf-a-3u'`): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, letterheads (pages of other PDFs), characters no font covers, attachments in PDF/A-2, attachments without `mimeType` or `description` in PDF/A-3. `attachments` embed files, in PDF/A-3 or without a standard:
+
+<!-- snippet: web/src/tests/docs/usage/standards.tsx#standards -->
+
+```tsx
+const archived = (
+    <Document
+        title="Annual report 2026"
+        lang="en-GB"
+        creationDate="2026-12-01T09:30:00+01:00" // PDF/A needs a date
+        standard="pdf-a-3b"
+        attachments={[
+            {
+                name: 'revenue.csv',
+                src: csv, // bytes, or a string embedded as UTF-8
+                mimeType: 'text/csv',
+                description: 'Monthly revenue behind the charts',
+                relationship: 'Data',
+            },
+        ]}
+    >
+        <Page className="p-page">
+            <Text role="h1">Annual report 2026</Text>
+        </Page>
+    </Document>
+)
+```
+
+`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3; `modificationDate` is optional (PDF/A-3 falls back to `creationDate`, the engine never reads the clock). For electronic invoices, `facturX={{ conformanceLevel: 'EN 16931' }}` adds the Factur-X / ZUGFeRD descriptor; see the [ZUGFeRD recipe](recipes/zugferd.md). The same props work with React and the `document()` factory.
+
 ## Errors, warnings and diagnostics
 
 ### Errors
@@ -943,17 +976,18 @@ try {
 }
 ```
 
-| Code                | Meaning                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------- |
-| `INVALID_DOCUMENT`  | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href` |
-| `FONT_NOT_FOUND`    | Text to draw but no font registered (`defaultFont: false` without `fonts`)                   |
-| `UNSUPPORTED_FONT`  | Font bytes that cannot be read                                                               |
-| `UNSUPPORTED_IMAGE` | Image, SVG or letterhead bytes that cannot be decoded                                        |
-| `UNSUPPORTED_CLASS` | A class or value problem in `strict` mode                                                    |
-| `LIMIT_EXCEEDED`    | A [limit](#limits) was hit                                                                   |
-| `INCOMPLETE_RENDER` | The React render did not complete (an error or pending `<Suspense>` boundary)                |
-| `ABORTED`           | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render                              |
-| `INTERNAL`          | A bug in RentnerPDF; please report it                                                        |
+| Code                 | Meaning                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `INVALID_DOCUMENT`   | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href` |
+| `FONT_NOT_FOUND`     | Text to draw but no font registered (`defaultFont: false` without `fonts`)                   |
+| `UNSUPPORTED_FONT`   | Font bytes that cannot be read                                                               |
+| `UNSUPPORTED_IMAGE`  | Image, SVG or letterhead bytes that cannot be decoded                                        |
+| `UNSUPPORTED_CLASS`  | A class or value problem in `strict` mode                                                    |
+| `LIMIT_EXCEEDED`     | A [limit](#limits) was hit                                                                   |
+| `INCOMPLETE_RENDER`  | The React render did not complete (an error or pending `<Suspense>` boundary)                |
+| `ABORTED`            | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render                              |
+| `STANDARD_VIOLATION` | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
+| `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack.
 
@@ -1072,10 +1106,10 @@ for await (const { pdf } of engine.renderMany(
 - **Images:** pass the same buffer for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
 - **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds about 0.03 ms to an invoice, React about 0.4 ms (S14 in [benchmarks](../benchmarks/README.md); indicative numbers in the [roadmap](planning/10-roadmap.md#phase-3--030-react-and-tailwind-developer-experience)).
 - **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is a few percent, as shaping is a small part of a render.
-- **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker for large documents.
+- **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker: `createWorkerEngine()` and `serveRenderWorker()` from `@rentnerkev/pdf/worker`, and `usePdf()` or `<PdfPreview>` from `@rentnerkev/pdf/react` for live previews ([API](planning/05-api.md#browser-preview-phase-4-round-2)).
 
 ## Playground
 
-`bun run playground:dev` builds a local web app, serves it on `http://127.0.0.1:4173` and rebuilds it on changes; `bun run playground:build` writes a static build to `web/playground/dist`. It is a JSX editor with examples (invoice, report, data table, factories), a live PDF preview rendered by the WebAssembly engine in the browser, and the render's warnings and wrap diagnostics. It needs `bun run build:wasm` first. It runs locally only.
+`bun run playground:dev` builds a local web app, serves it on `http://127.0.0.1:4173` and rebuilds it on changes; `bun run playground:build` writes a static build to `web/playground/dist`. It is a JSX editor with examples (invoice, report, data table, factories), a live PDF preview rendered by the WebAssembly engine in a Web Worker (`usePdf` with `createWorkerEngine`), and the render's warnings and wrap diagnostics. It needs `bun run build:wasm` first. It runs locally only.
 
-The editor holds one module that imports from `@rentnerkev/pdf` (own JSX runtime and factories; not `@rentnerkev/pdf/react` or other packages) and has a default export: a `Document` element, a factory document or a component without props. The local server only transpiles the TSX; rendering happens in the browser.
+The editor holds one module that imports from `@rentnerkev/pdf` (own JSX runtime and factories; not `@rentnerkev/pdf/react` or other packages) and has a default export: a `Document` element, a factory document or a component without props. The local server only transpiles the TSX; the module is evaluated on the page and rendered in the worker, so the editor stays responsive during large renders.
