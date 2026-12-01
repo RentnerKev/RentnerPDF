@@ -5,6 +5,7 @@
 //! PDF points (1/72 in). v0 grows with Phase 1; it is not stable before 1.0.
 
 mod fields;
+mod standard;
 mod style;
 mod table;
 mod template;
@@ -15,6 +16,7 @@ pub use fields::{
     MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberStyle, PageScope, Placeholder,
     TextContent, TextPart, TotalPagesField,
 };
+pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
     FlexWrap, FontStyle, Hyphens, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style,
@@ -44,6 +46,19 @@ pub struct Document {
     /// The columnar channel with the cells of data-driven tables.
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub channel: Option<DataChannel>,
+    /// Standards the PDF conforms to, at most one of each family, for
+    /// example `["pdf-a-3b"]`.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Standard>>", optional))]
+    pub standards: Vec<Standard>,
+    /// Files embedded in the PDF, in the order viewers list them.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Attachment>>", optional))]
+    pub attachments: Vec<Attachment>,
+    /// The Factur-X / ZUGFeRD descriptor in the XMP metadata.
+    #[serde(rename = "facturX")]
+    #[cfg_attr(feature = "typescript", ts(rename = "facturX", optional))]
+    pub factur_x: Option<FacturX>,
 }
 
 /// The columnar channel (D-06): the cells of all data-driven tables of a

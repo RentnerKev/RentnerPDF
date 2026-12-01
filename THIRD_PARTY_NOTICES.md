@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm packages also contain the following third-party material under its own license: the main package `@rentnerkev/pdf` ships the Noto Sans files, and the engine in the native and WebAssembly packages compiles in Tailwind's default theme, hyphenation patterns and tiny-skia. Every package ships this file.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm packages also contain the following third-party material under its own license: the main package `@rentnerkev/pdf` ships the Noto Sans files, and the engine in the native and WebAssembly packages compiles in Tailwind's default theme, hyphenation patterns, tiny-skia and the sRGB ICC profiles of PDF/A output intents. Every package ships this file.
 
 ## Noto Sans
 
@@ -89,6 +89,15 @@ SOFTWARE.
 ```
 
 The Rust features `hyphenation-dutch` and `hyphenation-full` embed further patterns, some under the LaTeX Project Public License (Dutch: LPPL 1, Copyright (C) 1996 Piet Tutelaers). The npm packages are built without them.
+
+## sRGB ICC profiles
+
+PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The profiles come with krilla (`crates/krilla/icc/` at the pinned revision `e750d27`), which compiles them into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2 and PDF/A-3) and `sRGB-v2-magic.icc`, with the matching grey profiles.
+
+| Item    | Value                                                                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
+| License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
 
 ## tiny-skia
 
