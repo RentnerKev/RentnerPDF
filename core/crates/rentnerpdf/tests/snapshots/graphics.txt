@@ -1,0 +1,129 @@
+graphics: 1 page
+
+page 1: 595.28 x 841.89
+  pdf-page 0.00 0.00 595.28x841.89 asset=7 page=0
+  text 70.87 143.30 w=152.58 noto sans 700 normal 13.50pt #000000 "Graphics on stationery"
+  text 70.87 172.13 w=50.62 noto sans 700 normal 10.50pt #005f5a "SVG chart"
+  image 70.87 181.56 340.16x170.08 asset=0
+  text 70.87 375.21 w=158.05 noto sans 700 normal 10.50pt #005f5a "SVG in boxes of another shape"
+  rect 70.87 384.64 96.00x48.00 #f3f4f6
+  image 94.87 384.64 48.00x48.00 asset=1
+  text 85.11 443.60 w=67.51 noto sans 400 normal 7.00pt #4a5565 "preserveAspectRatio"
+  rect 178.87 384.64 96.00x48.00 #f3f4f6
+  image 178.87 384.64 48.00x48.00 asset=1
+  text 210.30 443.60 w=33.12 noto sans 400 normal 7.00pt #4a5565 "object-left"
+  rect 286.87 384.64 96.00x48.00 #f3f4f6
+  image 286.87 384.64 96.00x96.00 asset=1 clip 286.87 384.64 96.00x48.00
+  text 297.06 443.60 w=75.61 noto sans 400 normal 7.00pt #4a5565 "object-cover object-top"
+  rect 394.87 384.64 96.00x48.00 #f3f4f6
+  image 394.87 384.64 96.00x48.00 asset=1
+  text 427.74 443.60 w=30.26 noto sans 400 normal 7.00pt #4a5565 "object-fill"
+  text 70.87 469.71 w=47.68 noto sans 700 normal 10.50pt #005f5a "object-fit"
+  rect 70.87 479.14 42.00x42.00 #f9fafb
+  rect 70.87 479.14 42.00x0.75 #d1d5dc
+  rect 70.87 520.39 42.00x0.75 #d1d5dc
+  rect 70.87 479.14 0.75x42.00 #d1d5dc
+  rect 112.12 479.14 0.75x42.00 #d1d5dc
+  image 71.62 479.89 40.50x40.50 asset=2
+  text 76.74 532.10 w=30.26 noto sans 400 normal 7.00pt #4a5565 "object-fill"
+  rect 124.34 479.14 42.00x42.00 #f9fafb
+  rect 124.34 479.14 42.00x0.75 #d1d5dc
+  rect 124.34 520.39 42.00x0.75 #d1d5dc
+  rect 124.34 479.14 0.75x42.00 #d1d5dc
+  rect 165.59 479.14 0.75x42.00 #d1d5dc
+  image 125.09 490.01 40.50x20.25 asset=2
+  text 121.87 532.10 w=46.94 noto sans 400 normal 7.00pt #4a5565 "object-contain"
+  rect 177.81 479.14 42.00x42.00 #f9fafb
+  rect 177.81 479.14 42.00x0.75 #d1d5dc
+  rect 177.81 520.39 42.00x0.75 #d1d5dc
+  rect 177.81 479.14 0.75x42.00 #d1d5dc
+  rect 219.06 479.14 0.75x42.00 #d1d5dc
+  image 158.31 479.89 81.00x40.50 asset=2 clip 178.56 479.89 40.50x40.50
+  text 178.67 532.10 w=40.29 noto sans 400 normal 7.00pt #4a5565 "object-cover"
+  rect 228.81 479.14 42.00x42.00 #f9fafb
+  rect 228.81 479.14 42.00x0.75 #d1d5dc
+  rect 228.81 520.39 42.00x0.75 #d1d5dc
+  rect 228.81 479.14 0.75x42.00 #d1d5dc
+  rect 270.06 479.14 0.75x42.00 #d1d5dc
+  image 234.81 492.64 30.00x15.00 asset=2
+  text 230.17 532.10 w=39.27 noto sans 400 normal 7.00pt #4a5565 "object-none"
+  rect 288.46 479.14 42.00x42.00 #f9fafb
+  rect 288.46 479.14 42.00x0.75 #d1d5dc
+  rect 288.46 520.39 42.00x0.75 #d1d5dc
+  rect 288.46 479.14 0.75x42.00 #d1d5dc
+  rect 329.71 479.14 0.75x42.00 #d1d5dc
+  image 294.46 492.64 30.00x15.00 asset=2
+  text 279.81 532.10 w=59.31 noto sans 400 normal 7.00pt #4a5565 "object-scale-down"
+  text 70.87 558.21 w=170.01 noto sans 700 normal 10.50pt #005f5a "object-position with object-none"
+  rect 76.06 567.64 36.00x0.75 #d1d5dc
+  rect 76.06 593.89 36.00x0.75 #d1d5dc
+  rect 76.06 567.64 0.75x27.00 #d1d5dc
+  rect 111.31 567.64 0.75x27.00 #d1d5dc
+  image 76.81 568.39 30.00x15.00 asset=2
+  text 82.06 605.60 w=24.01 noto sans 400 normal 7.00pt #4a5565 "top-left"
+  rect 126.96 567.64 36.00x0.75 #d1d5dc
+  rect 126.96 593.89 36.00x0.75 #d1d5dc
+  rect 126.96 567.64 0.75x27.00 #d1d5dc
+  rect 162.21 567.64 0.75x27.00 #d1d5dc
+  image 129.96 568.39 30.00x15.00 asset=2
+  text 139.42 605.60 w=11.07 noto sans 400 normal 7.00pt #4a5565 "top"
+  rect 177.85 567.64 36.00x0.75 #d1d5dc
+  rect 177.85 593.89 36.00x0.75 #d1d5dc
+  rect 177.85 567.64 0.75x27.00 #d1d5dc
+  rect 213.10 567.64 0.75x27.00 #d1d5dc
+  image 183.10 568.39 30.00x15.00 asset=2
+  text 181.26 605.60 w=29.18 noto sans 400 normal 7.00pt #4a5565 "top-right"
+  rect 228.75 567.64 36.00x0.75 #d1d5dc
+  rect 228.75 593.89 36.00x0.75 #d1d5dc
+  rect 228.75 567.64 0.75x27.00 #d1d5dc
+  rect 264.00 567.64 0.75x27.00 #d1d5dc
+  image 229.50 573.64 30.00x15.00 asset=2
+  text 241.40 605.60 w=10.69 noto sans 400 normal 7.00pt #4a5565 "left"
+  rect 279.64 567.64 36.00x0.75 #d1d5dc
+  rect 279.64 593.89 36.00x0.75 #d1d5dc
+  rect 279.64 567.64 0.75x27.00 #d1d5dc
+  rect 314.89 567.64 0.75x27.00 #d1d5dc
+  image 282.64 573.64 30.00x15.00 asset=2
+  text 287.14 605.60 w=21.00 noto sans 400 normal 7.00pt #4a5565 "center"
+  rect 330.53 567.64 36.00x0.75 #d1d5dc
+  rect 330.53 593.89 36.00x0.75 #d1d5dc
+  rect 330.53 567.64 0.75x27.00 #d1d5dc
+  rect 365.78 567.64 0.75x27.00 #d1d5dc
+  image 335.78 573.64 30.00x15.00 asset=2
+  text 340.61 605.60 w=15.86 noto sans 400 normal 7.00pt #4a5565 "right"
+  rect 381.43 567.64 36.00x0.75 #d1d5dc
+  rect 381.43 593.89 36.00x0.75 #d1d5dc
+  rect 381.43 567.64 0.75x27.00 #d1d5dc
+  rect 416.68 567.64 0.75x27.00 #d1d5dc
+  image 382.18 578.89 30.00x15.00 asset=2
+  text 380.77 605.60 w=37.32 noto sans 400 normal 7.00pt #4a5565 "bottom-left"
+  rect 432.32 567.64 36.00x0.75 #d1d5dc
+  rect 432.32 593.89 36.00x0.75 #d1d5dc
+  rect 432.32 567.64 0.75x27.00 #d1d5dc
+  rect 467.57 567.64 0.75x27.00 #d1d5dc
+  image 435.32 578.89 30.00x15.00 asset=2
+  text 438.14 605.60 w=24.37 noto sans 400 normal 7.00pt #4a5565 "bottom"
+  rect 483.22 567.64 36.00x0.75 #d1d5dc
+  rect 483.22 593.89 36.00x0.75 #d1d5dc
+  rect 483.22 567.64 0.75x27.00 #d1d5dc
+  rect 518.47 567.64 0.75x27.00 #d1d5dc
+  image 488.47 578.89 30.00x15.00 asset=2
+  text 479.98 605.60 w=42.48 noto sans 400 normal 7.00pt #4a5565 "bottom-right"
+  text 70.87 631.71 w=107.90 noto sans 700 normal 10.50pt #005f5a "Alpha, GIF and WebP"
+  rect 75.16 641.14 60.00x60.00 #ffd230
+  image 81.16 647.14 48.00x48.00 asset=3
+  text 70.87 712.10 w=68.58 noto sans 400 normal 7.00pt #4a5565 "PNG alpha on amber"
+  image 151.83 653.14 48.00x48.00 asset=4
+  text 151.45 712.10 w=48.76 noto sans 400 normal 7.00pt #4a5565 "GIF, first frame"
+  image 212.21 665.14 72.00x36.00 asset=5
+  text 238.78 712.10 w=18.86 noto sans 400 normal 7.00pt #4a5565 "WebP"
+  image 296.21 645.64 84.00x63.00 asset=6 clip 296.21 653.14 84.00x48.00
+  text 308.65 712.10 w=59.12 noto sans 400 normal 7.00pt #4a5565 "JPEG, object-cover"
+
+outline
+  "Graphics on stationery" page 1 70.87 127.56
+    "SVG chart" page 1 70.87 160.56
+    "SVG in boxes of another shape" page 1 70.87 363.64
+    "object-fit" page 1 70.87 458.14
+    "object-position with object-none" page 1 70.87 546.64
+    "Alpha, GIF and WebP" page 1 70.87 620.14

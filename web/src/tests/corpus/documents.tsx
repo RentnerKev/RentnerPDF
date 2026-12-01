@@ -1,9 +1,11 @@
-// The Phase 1 exit corpus: documents written with the public JSX API. Their
+// The output corpus: documents written with the public JSX API. Their
 // IR is committed as `fixtures/documents/<name>.json`, with the image files
 // of a document listed in `<name>.assets.json` (`bun run fixtures:generate`),
 // for the Rust snapshot, visual and determinism suites.
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
+import { Graphics } from './documents/graphics.tsx'
+import { Navigation } from './documents/navigation.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
 import { Pagination } from './documents/pagination.tsx'
 import { Typography } from './documents/typography.tsx'
@@ -34,5 +36,15 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'page-sizes',
         covers: 'named and explicit page sizes, landscape, page padding and backgrounds, overflow',
         element: <PageSizes />,
+    },
+    {
+        name: 'graphics',
+        covers: 'letterhead PDF, SVG chart and seal (preserveAspectRatio, object-*), every object-fit mode and position, PNG alpha, GIF, WebP',
+        element: <Graphics />,
+    },
+    {
+        name: 'navigation',
+        covers: 'internal and external links, anchors, nested heading bookmarks, explicit and suppressed bookmarks, a link split across pages, creator and creation date',
+        element: <Navigation />,
     },
 ]
