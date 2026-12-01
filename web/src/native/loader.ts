@@ -12,22 +12,47 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
-// Created on first use: browser bundles of the main entry replace
-// `node:module` with an empty module, so nothing may call it while loading.
+// `createRequire` is only called inside functions: browser bundles of the
+// main entry replace `node:module` with an empty module, so nothing may call
+// it while loading.
 let nodeRequire: NodeJS.Require | undefined
-const require = (id: string): NativeBinding =>
+const requireFile = (id: string): NativeBinding =>
     (nodeRequire ??= createRequire(import.meta.url))(id) as NativeBinding
 
-// One literal require per platform package, so file tracers (Next.js output
-// tracing, Nitro, Vercel) see the packages and copy the installed binary.
 // macOS has no native package (no Apple CI); it uses the WebAssembly backend.
-const platformPackages: Readonly<Record<string, () => NativeBinding>> = {
-    'win32-x64-msvc': () => require('@rentnerkev/pdf-win32-x64-msvc'),
-    'win32-arm64-msvc': () => require('@rentnerkev/pdf-win32-arm64-msvc'),
-    'linux-x64-gnu': () => require('@rentnerkev/pdf-linux-x64-gnu'),
-    'linux-x64-musl': () => require('@rentnerkev/pdf-linux-x64-musl'),
-    'linux-arm64-gnu': () => require('@rentnerkev/pdf-linux-arm64-gnu'),
-    'linux-arm64-musl': () => require('@rentnerkev/pdf-linux-arm64-musl'),
+const supportedTargets = new Set([
+    'win32-x64-msvc',
+    'win32-arm64-msvc',
+    'linux-x64-gnu',
+    'linux-x64-musl',
+    'linux-arm64-gnu',
+    'linux-arm64-musl',
+])
+
+/**
+ * Loads the platform package of a target. The literal specifiers next to a
+ * local `createRequire` let file tracers (Next.js output tracing, Nitro,
+ * Vercel) find the packages and copy the installed binary; a wrapper around
+ * `require` would hide them.
+ */
+function requirePlatformPackage(target: string): NativeBinding {
+    const require = createRequire(import.meta.url)
+    switch (target) {
+        case 'win32-x64-msvc':
+            return require('@rentnerkev/pdf-win32-x64-msvc') as NativeBinding
+        case 'win32-arm64-msvc':
+            return require('@rentnerkev/pdf-win32-arm64-msvc') as NativeBinding
+        case 'linux-x64-gnu':
+            return require('@rentnerkev/pdf-linux-x64-gnu') as NativeBinding
+        case 'linux-x64-musl':
+            return require('@rentnerkev/pdf-linux-x64-musl') as NativeBinding
+        case 'linux-arm64-gnu':
+            return require('@rentnerkev/pdf-linux-arm64-gnu') as NativeBinding
+        case 'linux-arm64-musl':
+            return require('@rentnerkev/pdf-linux-arm64-musl') as NativeBinding
+        default:
+            throw new Error(`No platform package for ${target}`)
+    }
 }
 
 let cachedBinding: NativeBinding | undefined
@@ -46,7 +71,7 @@ export function nativeTargetName(
     else if (platform === 'linux')
         name = `linux-${arch}-${musl ? 'musl' : 'gnu'}`
     else name = `${platform}-${arch}`
-    return Object.hasOwn(platformPackages, name) ? name : undefined
+    return supportedTargets.has(name) ? name : undefined
 }
 
 function isMusl(): boolean {
@@ -73,16 +98,14 @@ export function loadNativeBinding(
         options.target ??
         nativeTargetName(process.platform, process.arch, isMusl())
     const candidates: (() => NativeBinding)[] = [
-        ...(libraryPath ? [() => require(libraryPath)] : []),
+        ...(libraryPath ? [() => requireFile(libraryPath)] : []),
         ...(target
             ? [
                   // A local build next to this file (`bun run build:native`).
-                  () => require(`./rentnerpdf.${target}.node`),
+                  () => requireFile(`./rentnerpdf.${target}.node`),
               ]
             : []),
-        ...(target && platformPackages[target]
-            ? [platformPackages[target]]
-            : []),
+        ...(target ? [() => requirePlatformPackage(target)] : []),
     ]
     const failures: unknown[] = []
     for (const load of candidates) {
