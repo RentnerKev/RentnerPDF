@@ -1,0 +1,210 @@
+//! Image leaves: atomic replaced boxes like an HTML `<img>` with Tailwind's
+//! preflight (`display: block; max-width: 100%; height: auto`).
+//!
+//! The natural size comes from the image header, one image pixel per CSS
+//! pixel (0.75 pt). Layout gives the box CSS's used size of a replaced
+//! element with a natural aspect ratio (CSS 2.2 §10.3.2, §10.4, §10.6.2);
+//! `object-fit` and `object-position` place the image in the content box
+//! when it is painted.
+
+use taffy::{AvailableSpace, CalcHandle, LayoutInput, MaybeResolve, ResolveOrZero, SizingMode};
+
+use crate::style::{ComputedStyle, ObjectFit, ObjectPosition, Size};
+
+/// Points per CSS pixel.
+const PT_PER_PX: f32 = 0.75;
+
+pub(crate) struct ImageLeaf {
+    /// Index of the image in the render's asset buffers.
+    pub(super) asset: u32,
+    /// Natural width and height in points; both are positive.
+    natural: (f32, f32),
+    fit: ObjectFit,
+    position: ObjectPosition,
+    /// `width` or `max-width` is a percentage (the preflight `max-width:
+    /// 100%` included): a compressible replaced element, whose min-content
+    /// contribution is zero, so flex and grid items can shrink it
+    /// (CSS Sizing 3 §5.2.2).
+    compressible: bool,
+}
+
+/// Where the image is drawn, relative to the content box's origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Placement {
+    pub(super) x: f32,
+    pub(super) y: f32,
+    pub(super) width: f32,
+    pub(super) height: f32,
+    /// The image extends beyond the content box and must be clipped to it
+    /// (`object-cover`, `object-none`).
+    pub(super) clip: bool,
+}
+
+impl ImageLeaf {
+    pub(super) fn new(asset: u32, width_px: u32, height_px: u32, style: &ComputedStyle) -> Self {
+        let percentage = |size: Option<Size>| matches!(size, Some(Size::Length(length)) if length.percent != 0.0);
+        Self {
+            asset,
+            // Image dimensions are at most 2^32 pixels per side; f32 keeps
+            // them to 24 significant bits, more than layout needs.
+            natural: (width_px as f32 * PT_PER_PX, height_px as f32 * PT_PER_PX),
+            fit: style.object_fit.unwrap_or_default(),
+            position: style.object_position.unwrap_or(ObjectPosition::CENTER),
+            compressible: percentage(style.width)
+                || style.max_width.is_none()
+                || percentage(style.max_width),
+        }
+    }
+
+    /// The border-box size for a layout request. Sizes are border-box
+    /// (Tailwind's preflight), the aspect ratio applies to the content box.
+    pub(super) fn size(
+        &self,
+        style: &taffy::Style,
+        inputs: &LayoutInput,
+        calc: impl Fn(CalcHandle, f32) -> f32,
+    ) -> taffy::Size<f32> {
+        let parent = inputs.parent_size;
+        let edges = style.padding.resolve_or_zero(parent.width, &calc)
+            + style.border.resolve_or_zero(parent.width, &calc);
+        let inset = (edges.horizontal_axis_sum(), edges.vertical_axis_sum());
+        let content = |value: Option<f32>, inset: f32| value.map(|value| (value - inset).max(0.0));
+        let styled = inputs.sizing_mode == SizingMode::InherentSize;
+        let resolve = |value: Option<f32>| if styled { value } else { None };
+
+        let known = inputs.known_dimensions;
+        let min_width = content(
+            resolve(style.min_size.width.maybe_resolve(parent.width, &calc)),
+            inset.0,
+        )
+        .unwrap_or(0.0);
+        let max_width = content(
+            resolve(style.max_size.width.maybe_resolve(parent.width, &calc)),
+            inset.0,
+        )
+        .unwrap_or(f32::INFINITY)
+        .max(min_width);
+        let min_height = content(
+            resolve(style.min_size.height.maybe_resolve(parent.height, &calc)),
+            inset.1,
+        )
+        .unwrap_or(0.0);
+        let max_height = content(
+            resolve(style.max_size.height.maybe_resolve(parent.height, &calc)),
+            inset.1,
+        )
+        .unwrap_or(f32::INFINITY)
+        .max(min_height);
+        let width = content(known.width, inset.0).or_else(|| {
+            content(
+                resolve(style.size.width.maybe_resolve(parent.width, &calc)),
+                inset.0,
+            )
+            .map(|width| clamp(width, min_width, max_width))
+        });
+        let height = content(known.height, inset.1).or_else(|| {
+            content(
+                resolve(style.size.height.maybe_resolve(parent.height, &calc)),
+                inset.1,
+            )
+            .map(|height| clamp(height, min_height, max_height))
+        });
+
+        let (natural_width, natural_height) = self.natural;
+        let ratio = natural_width / natural_height;
+        let (width, height) = match (width, height) {
+            (Some(width), Some(height)) => (width, height),
+            (Some(width), None) => (width, clamp(width / ratio, min_height, max_height)),
+            (None, Some(height)) => (clamp(height * ratio, min_width, max_width), height),
+            (None, None)
+                if self.compressible
+                    && inputs.available_space.width == AvailableSpace::MinContent =>
+            {
+                (min_width, min_width / ratio)
+            }
+            (None, None) => constrain(
+                (natural_width, natural_height),
+                (min_width, max_width),
+                (min_height, max_height),
+            ),
+        };
+        taffy::Size {
+            width: width + inset.0,
+            height: height + inset.1,
+        }
+    }
+
+    /// Places the image in a content box of `width` × `height` points by
+    /// `object-fit` and `object-position`.
+    pub(super) fn placement(&self, width: f32, height: f32) -> Placement {
+        let (natural_width, natural_height) = self.natural;
+        let contain = (width / natural_width).min(height / natural_height);
+        let (drawn_width, drawn_height) = match self.fit {
+            ObjectFit::Fill => (width, height),
+            ObjectFit::Contain => (natural_width * contain, natural_height * contain),
+            ObjectFit::Cover => {
+                let cover = (width / natural_width).max(height / natural_height);
+                (natural_width * cover, natural_height * cover)
+            }
+            ObjectFit::None => (natural_width, natural_height),
+            ObjectFit::ScaleDown => {
+                let scale = contain.min(1.0);
+                (natural_width * scale, natural_height * scale)
+            }
+        };
+        let tolerance = super::flow::EPSILON;
+        Placement {
+            x: (width - drawn_width) * self.position.x,
+            y: (height - drawn_height) * self.position.y,
+            width: drawn_width,
+            height: drawn_height,
+            clip: drawn_width > width + tolerance || drawn_height > height + tolerance,
+        }
+    }
+}
+
+/// `value` within `min` and `max`; the minimum wins, as in CSS. Unlike
+/// `f32::clamp` it never panics.
+fn clamp(value: f32, min: f32, max: f32) -> f32 {
+    value.min(max).max(min)
+}
+
+/// The used size of a replaced element whose width and height are both
+/// `auto`: the natural size, scaled to the min/max constraints while
+/// keeping the aspect ratio where they allow it (CSS 2.2 §10.4, table at
+/// the end). Maximums are at least the minimums.
+fn constrain(
+    (width, height): (f32, f32),
+    (min_width, max_width): (f32, f32),
+    (min_height, max_height): (f32, f32),
+) -> (f32, f32) {
+    let too_wide = width > max_width;
+    let too_narrow = width < min_width;
+    let too_tall = height > max_height;
+    let too_short = height < min_height;
+    let scaled_height = |new_width: f32| new_width * height / width;
+    let scaled_width = |new_height: f32| new_height * width / height;
+    match (too_wide, too_narrow, too_tall, too_short) {
+        (false, false, false, false) => (width, height),
+        (true, _, false, false) => (max_width, scaled_height(max_width).max(min_height)),
+        (_, true, false, false) => (min_width, scaled_height(min_width).min(max_height)),
+        (false, false, true, _) => (scaled_width(max_height).max(min_width), max_height),
+        (false, false, _, true) => (scaled_width(min_height).min(max_width), min_height),
+        (true, _, true, _) => {
+            if max_width / width <= max_height / height {
+                (max_width, scaled_height(max_width).max(min_height))
+            } else {
+                (scaled_width(max_height).max(min_width), max_height)
+            }
+        }
+        (_, true, _, true) => {
+            if min_width / width <= min_height / height {
+                (scaled_width(min_height).min(max_width), min_height)
+            } else {
+                (min_width, scaled_height(min_width).min(max_height))
+            }
+        }
+        (_, true, true, _) => (min_width, max_height),
+        (true, _, _, true) => (max_width, min_height),
+    }
+}

@@ -12,17 +12,9 @@ import {
     useContext,
     View,
 } from '../../index.ts'
+import { fixtureDocument, notoSans } from '../fixtures.ts'
 
-const fixture = (path: string): Uint8Array =>
-    new Uint8Array(
-        readFileSync(new URL(`../../../../fixtures/${path}`, import.meta.url)),
-    )
-
-const font = new Uint8Array(
-    readFileSync(new URL('../../fonts/NotoSans-Regular.ttf', import.meta.url)),
-)
-const fixtureDocument = (path: string): DocumentInput =>
-    JSON.parse(new TextDecoder().decode(fixture(path))) as DocumentInput
+const font = notoSans
 
 const hello: DocumentInput = {
     meta: { title: 'Hello world' },
@@ -72,7 +64,7 @@ describe('createEngine', () => {
 
     test('async and sync rendering produce identical bytes', async () => {
         const engine = await createEngine({ fonts: [font] })
-        const contract = fixtureDocument('ir/contract.json')
+        const contract = fixtureDocument('contract')
         const asyncPdf = await engine.render(contract)
         expect(Buffer.compare(asyncPdf, engine.renderSync(contract))).toBe(0)
     })

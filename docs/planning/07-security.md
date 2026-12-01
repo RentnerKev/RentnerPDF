@@ -34,6 +34,8 @@ Every layout step must either place content or advance to the next page. If a bo
 
 **Recommendation:** B. Defaults should be roughly two orders of magnitude above typical documents (exact values after the benchmark corpus exists). `limits: 'unlimited'` exists for trusted batch jobs.
 
+Image limits since Phase 1 step 5b (`rentnerpdf::Limits`, Rust API only until `limits` reaches `createEngine` in Phase 4): `max_asset_bytes` caps the asset buffers of one render (default 256 MiB, like the IR input) and `max_image_pixels` caps one image's width × height (default 100 million, near Pillow's decompression-bomb threshold of about 89 million). The pixel count comes from the image header and is checked before anything is decoded; both are `LIMIT_EXCEEDED` errors with the node's path. krilla decodes PNGs with alpha, interlaced or 16-bit PNGs, GIFs and WebPs while writing; the png crate's default limit of 64 MiB of decoded data applies to PNGs on top, and a failing decode is `UNSUPPORTED_IMAGE`.
+
 Wall-clock limits are not enforced inside the engine (non-deterministic). Callers use `AbortSignal`; the engine checks a cancellation flag at page and paragraph granularity.
 
 ## Rust-side rules

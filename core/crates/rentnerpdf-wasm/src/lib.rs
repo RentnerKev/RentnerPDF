@@ -1,8 +1,12 @@
 //! WebAssembly binding for the RentnerPDF engine (browsers, Cloudflare Workers).
 //!
 //! Errors carry the engine's stable code as message prefix
-//! (`INVALID_DOCUMENT: …`), as in the Node-API binding.
+//! (`INVALID_DOCUMENT: …`), as in the Node-API binding. Renders run on the
+//! calling thread; assets (image bytes) travel as separate buffers next to
+//! the IR JSON (D-06) and are copied into WebAssembly memory once.
 
+use js_sys::{Array, Object, Reflect, Uint8Array};
+use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::{JsError, wasm_bindgen};
 
 /// Returns the version of the RentnerPDF engine.
@@ -14,6 +18,15 @@ pub fn engine_version() -> String {
 
 fn to_js(error: &rentnerpdf::Error) -> JsError {
     JsError::new(&error.to_string())
+}
+
+fn render_input(ir: &[u8], assets: Option<Vec<Uint8Array>>) -> rentnerpdf::RenderInput<'_> {
+    let assets = assets
+        .unwrap_or_default()
+        .iter()
+        .map(Uint8Array::to_vec)
+        .collect();
+    rentnerpdf::RenderInput::new(ir).with_assets(assets)
 }
 
 /// Options for a new [`Engine`] besides its fonts.
@@ -83,111 +96,85 @@ impl Engine {
             .map_err(|error| to_js(&error))
     }
 
-    /// Renders UTF-8 IR JSON to PDF bytes.
-    pub fn render(&self, input: &[u8]) -> Result<Vec<u8>, JsError> {
-        self.inner.render(input).map_err(|error| to_js(&error))
+    /// Renders UTF-8 IR JSON to PDF bytes; `assets` are the buffers image
+    /// nodes reference by index.
+    pub fn render(
+        &self,
+        input: &[u8],
+        assets: Option<Vec<Uint8Array>>,
+    ) -> Result<Vec<u8>, JsError> {
+        self.inner
+            .render(render_input(input, assets))
+            .map_err(|error| to_js(&error))
     }
 
-    /// Renders like `render` and also returns the page count and warnings.
-    #[wasm_bindgen(js_name = renderDetailed)]
-    pub fn render_detailed(&self, input: &[u8]) -> Result<RenderResult, JsError> {
+    /// Renders like `render` and also returns the page count and warnings
+    /// as a plain object.
+    #[wasm_bindgen(js_name = renderDetailed, unchecked_return_type = "RenderResult")]
+    pub fn render_detailed(
+        &self,
+        input: &[u8],
+        assets: Option<Vec<Uint8Array>>,
+    ) -> Result<JsValue, JsError> {
         let output = self
             .inner
-            .render_detailed(input)
+            .render_detailed(render_input(input, assets))
             .map_err(|error| to_js(&error))?;
-        Ok(RenderResult {
-            page_count: u32::try_from(output.page_count).unwrap_or(u32::MAX),
-            warnings: output.warnings.iter().map(RenderWarning::from).collect(),
-            pdf: output.pdf,
-        })
-    }
-}
-
-/// The result of `renderDetailed`.
-#[wasm_bindgen]
-pub struct RenderResult {
-    pdf: Vec<u8>,
-    page_count: u32,
-    warnings: Vec<RenderWarning>,
-}
-
-#[wasm_bindgen]
-impl RenderResult {
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    pub fn pdf(&self) -> Vec<u8> {
-        self.pdf.clone()
-    }
-
-    #[wasm_bindgen(getter, js_name = pageCount)]
-    #[must_use]
-    pub fn page_count(&self) -> u32 {
-        self.page_count
-    }
-
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    pub fn warnings(&self) -> Vec<RenderWarning> {
-        self.warnings.clone()
-    }
-}
-
-/// A warning from `renderDetailed`.
-#[wasm_bindgen]
-#[derive(Debug, Clone)]
-pub struct RenderWarning {
-    code: String,
-    message: String,
-    path: Option<String>,
-    class: Option<String>,
-    suggestion: Option<String>,
-}
-
-impl From<&rentnerpdf::Warning> for RenderWarning {
-    fn from(warning: &rentnerpdf::Warning) -> Self {
-        Self {
-            code: warning.code().as_str().to_owned(),
-            message: warning.message().to_owned(),
-            path: warning.path().map(str::to_owned),
-            class: warning.class().map(str::to_owned),
-            suggestion: warning.suggestion().map(str::to_owned),
+        let warnings = Array::new();
+        for warning in &output.warnings {
+            let object = Object::new();
+            set(&object, "code", &warning.code().as_str().into())?;
+            set(&object, "message", &warning.message().into())?;
+            for (key, value) in [
+                ("path", warning.path()),
+                ("class", warning.class()),
+                ("suggestion", warning.suggestion()),
+            ] {
+                if let Some(value) = value {
+                    set(&object, key, &value.into())?;
+                }
+            }
+            warnings.push(&object);
         }
+        let result = Object::new();
+        set(
+            &result,
+            "pdf",
+            &Uint8Array::from(output.pdf.as_slice()).into(),
+        )?;
+        let page_count = u32::try_from(output.page_count).unwrap_or(u32::MAX);
+        set(&result, "pageCount", &page_count.into())?;
+        set(&result, "warnings", &warnings.into())?;
+        Ok(result.into())
     }
 }
 
-#[wasm_bindgen]
-impl RenderWarning {
-    /// Stable code such as `UNKNOWN_CLASS`.
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    pub fn code(&self) -> String {
-        self.code.clone()
-    }
-
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    pub fn message(&self) -> String {
-        self.message.clone()
-    }
-
-    /// IR path of the node, for example `pages[0].children[2]`.
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    pub fn path(&self) -> Option<String> {
-        self.path.clone()
-    }
-
-    /// The class the warning is about.
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    pub fn class(&self) -> Option<String> {
-        self.class.clone()
-    }
-
-    /// A replacement class ("did you mean").
-    #[wasm_bindgen(getter)]
-    #[must_use]
-    pub fn suggestion(&self) -> Option<String> {
-        self.suggestion.clone()
-    }
+/// Sets a property of a plain object.
+fn set(target: &Object, key: &str, value: &JsValue) -> Result<(), JsError> {
+    Reflect::set(target, &key.into(), value)
+        .map(|_| ())
+        .map_err(|_| JsError::new("INTERNAL: cannot build the render result"))
 }
+
+#[wasm_bindgen(typescript_custom_section)]
+const RESULT_TYPES: &str = r#"
+/** The result of `renderDetailed`: plain data, nothing to free. */
+export interface RenderResult {
+    pdf: Uint8Array;
+    pageCount: number;
+    warnings: RenderWarning[];
+}
+
+/** A warning from `renderDetailed`. */
+export interface RenderWarning {
+    /** Stable code such as `UNKNOWN_CLASS`. */
+    code: string;
+    message: string;
+    /** IR path of the node, for example `pages[0].children[2]`. */
+    path?: string;
+    /** The class the warning is about. */
+    class?: string;
+    /** A replacement class ("did you mean"). */
+    suggestion?: string;
+}
+"#;

@@ -2,9 +2,9 @@
 
 use crate::style::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, Overflow, OverflowWrap,
-    Position, Side, Size, TextAlign, TextDecorationLine, TextOverflow, TextTransform, WhiteSpace,
-    WordBreak,
+    FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
+    ObjectPosition, Overflow, OverflowWrap, Position, Side, Size, TextAlign, TextDecorationLine,
+    TextOverflow, TextTransform, WhiteSpace, WordBreak,
 };
 
 /// How a functional utility turns its value into declarations.
@@ -527,6 +527,51 @@ pub(crate) const STATIC: &[Static] = &[
         "break-inside-avoid-column",
         &[Decl::BreakInside(BreakInside::AvoidColumn)],
     ),
+    // Images: `object-fit` and the `object-position` keywords.
+    utility("object-contain", &[Decl::ObjectFit(ObjectFit::Contain)]),
+    utility("object-cover", &[Decl::ObjectFit(ObjectFit::Cover)]),
+    utility("object-fill", &[Decl::ObjectFit(ObjectFit::Fill)]),
+    utility("object-none", &[Decl::ObjectFit(ObjectFit::None)]),
+    utility(
+        "object-scale-down",
+        &[Decl::ObjectFit(ObjectFit::ScaleDown)],
+    ),
+    utility(
+        "object-center",
+        &[Decl::ObjectPosition(ObjectPosition { x: 0.5, y: 0.5 })],
+    ),
+    utility(
+        "object-top",
+        &[Decl::ObjectPosition(ObjectPosition { x: 0.5, y: 0.0 })],
+    ),
+    utility(
+        "object-bottom",
+        &[Decl::ObjectPosition(ObjectPosition { x: 0.5, y: 1.0 })],
+    ),
+    utility(
+        "object-left",
+        &[Decl::ObjectPosition(ObjectPosition { x: 0.0, y: 0.5 })],
+    ),
+    utility(
+        "object-right",
+        &[Decl::ObjectPosition(ObjectPosition { x: 1.0, y: 0.5 })],
+    ),
+    utility(
+        "object-top-left",
+        &[Decl::ObjectPosition(ObjectPosition { x: 0.0, y: 0.0 })],
+    ),
+    utility(
+        "object-top-right",
+        &[Decl::ObjectPosition(ObjectPosition { x: 1.0, y: 0.0 })],
+    ),
+    utility(
+        "object-bottom-left",
+        &[Decl::ObjectPosition(ObjectPosition { x: 0.0, y: 1.0 })],
+    ),
+    utility(
+        "object-bottom-right",
+        &[Decl::ObjectPosition(ObjectPosition { x: 1.0, y: 1.0 })],
+    ),
     // RentnerPDF print utilities (registered in tailwind.css for IntelliSense).
     utility("keep-with-next", &[Decl::BreakAfter(BreakBetween::Avoid)]),
     utility("repeat-header", &[Decl::RepeatHeader(true)]),
@@ -601,7 +646,10 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
         "aspect-",
         "aspect ratios are not supported yet; use explicit w-* and h-*",
     ),
-    unsupported("object-", "set image fit on the Image component"),
+    unsupported(
+        "object-",
+        "use object-contain, object-cover, object-fill, object-none, object-scale-down or a keyword position such as object-top-left",
+    ),
     unsupported("list-", "use the List component"),
     unsupported("indent-", "text indent is not supported yet"),
     unsupported("align-", "vertical-align is not supported yet"),

@@ -6,13 +6,23 @@ import { hostName } from '../components/host.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
     DocumentAttributes,
+    ImageAttributes,
+    KeepAttributes,
     PageAttributes,
     TextAttributes,
     ViewAttributes,
 } from '../components/Types/props.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import { document, page, text, view } from '../ir/factories.ts'
-import type { Document, Node, Page } from '../ir/ir.generated.ts'
+import {
+    document,
+    image,
+    keep,
+    page,
+    pageBreak,
+    text,
+    view,
+} from '../ir/factories.ts'
+import type { DocumentInput, NodeInput, PageInput } from '../ir/Types/input.ts'
 import { isContext, runInScope } from './context.ts'
 import { Fragment, isElement } from './element.ts'
 import { formatSource, hasSource, sourceOf } from './source.ts'
@@ -314,6 +324,25 @@ function build(
                 element,
             }
             break
+        case 'Image':
+            noChildren(items, element)
+            item = {
+                kind: 'node',
+                value: image(props as ImageAttributes),
+                element,
+            }
+            break
+        case 'PageBreak':
+            noChildren(items, element)
+            item = { kind: 'node', value: pageBreak(), element }
+            break
+        case 'Keep':
+            item = {
+                kind: 'node',
+                value: keep(props as KeepAttributes, nodesOf(items, element)),
+                element,
+            }
+            break
         default: {
             const unreachable: never = name
             throw new TypeError(`Unknown built-in component ${unreachable}`)
@@ -356,8 +385,8 @@ const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
     }
 }
 
-const pagesOf = (items: readonly Item[], parent: PdfElement): Page[] => {
-    const pages: Page[] = []
+const pagesOf = (items: readonly Item[], parent: PdfElement): PageInput[] => {
+    const pages: PageInput[] = []
     for (const item of items) {
         if (item.kind === 'page') pages.push(item.value)
         else if (item.kind !== 'text' || !isBlank(item.value)) {
@@ -367,8 +396,8 @@ const pagesOf = (items: readonly Item[], parent: PdfElement): Page[] => {
     return pages
 }
 
-const nodesOf = (items: readonly Item[], parent: PdfElement): Node[] => {
-    const nodes: Node[] = []
+const nodesOf = (items: readonly Item[], parent: PdfElement): NodeInput[] => {
+    const nodes: NodeInput[] = []
     for (const item of items) {
         if (item.kind === 'node') nodes.push(item.value)
         else if (item.kind !== 'text' || !isBlank(item.value)) {
@@ -376,6 +405,19 @@ const nodesOf = (items: readonly Item[], parent: PdfElement): Node[] => {
         }
     }
     return nodes
+}
+
+/** `Image` and `PageBreak` render no children; blank text is ignored. */
+const noChildren = (items: readonly Item[], parent: PdfElement): void => {
+    const child = items.find(
+        (item) => item.kind !== 'text' || !isBlank(item.value),
+    )
+    if (child === undefined) return
+    throw invalid(
+        `<${componentName(parent.type)}> has no children; found ${describeItem(child)}`,
+        (child.kind === 'text' ? undefined : sourceOf(child.element)) ??
+            sourceOf(parent),
+    )
 }
 
 const textOf = (items: readonly Item[], parent: PdfElement): string => {
@@ -396,7 +438,7 @@ const pathSegment = /[^.[\]]+/g
 
 /** Finds the JSX source of the deepest element along an IR path. */
 const locate = (
-    root: Document,
+    root: DocumentInput,
     path: string,
     elements: WeakMap<object, PdfElement>,
 ): SourceLocation | undefined => {
@@ -462,13 +504,14 @@ export function evaluateSync(element: PdfElement): Evaluated {
 
 /**
  * Evaluates a JSX element tree to the IR document the engine renders, for
- * logging, snapshots or caching. Components may be `async`.
+ * logging, snapshots or caching. Components may be `async`. Image nodes
+ * carry their bytes in `src`; the engine sends them next to the JSON.
  */
-export async function renderToIr(element: PdfElement): Promise<Document> {
+export async function renderToIr(element: PdfElement): Promise<DocumentInput> {
     return (await evaluate(element)).document
 }
 
 /** Like {@link renderToIr}, for synchronous component trees. */
-export function renderToIrSync(element: PdfElement): Document {
+export function renderToIrSync(element: PdfElement): DocumentInput {
     return evaluateSync(element).document
 }

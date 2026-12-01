@@ -1,9 +1,10 @@
 //! Painting: page fragments become display-list items in fragment order, so
 //! a box's background and borders come before its content.
 
+use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::tree::{BoxId, BoxKind, BoxTree};
-use crate::display::{DisplayItem, DisplayList, DisplayPage, Fill, FilledRect};
+use crate::display::{Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem};
 
 pub(super) fn paint(tree: &BoxTree, pagination: &Pagination) -> DisplayList {
     let pages = pagination
@@ -119,6 +120,41 @@ impl Painter<'_> {
         }
     }
 
+    /// An image in the content box of the image box at `x`, `y`.
+    fn image(&mut self, id: BoxId, leaf: &ImageLeaf, x: f32, y: f32) {
+        let layout = &self.tree.node(id).layout;
+        let content_x = x + layout.border.left + layout.padding.left;
+        let content_y = y + layout.border.top + layout.padding.top;
+        let width = layout.size.width
+            - layout.border.left
+            - layout.border.right
+            - layout.padding.left
+            - layout.padding.right;
+        let height = layout.size.height
+            - layout.border.top
+            - layout.border.bottom
+            - layout.padding.top
+            - layout.padding.bottom;
+        if !(width > 0.0 && height > 0.0) {
+            return;
+        }
+        let placement = leaf.placement(width, height);
+        self.items.push(DisplayItem::Image(ImageItem {
+            asset: leaf.asset,
+            x: content_x + placement.x,
+            y: content_y + placement.y,
+            width: placement.width,
+            height: placement.height,
+            clip: placement.clip.then_some(Clip {
+                x: content_x,
+                y: content_y,
+                width,
+                height,
+            }),
+            path: self.tree.path(id),
+        }));
+    }
+
     /// A whole box with its in-flow and positioned descendants; `x` and `y`
     /// are its border-box origin, including its own relative offset.
     fn subtree(&mut self, id: BoxId, x: f32, y: f32) {
@@ -132,6 +168,7 @@ impl Painter<'_> {
                 let top = y + node.flow.head;
                 self.lines(id, x, top, 0..leaf.lines.lines.len());
             }
+            BoxKind::Image(leaf) => self.image(id, leaf, x, y),
             BoxKind::Container => {
                 for &child in &node.children {
                     let child_node = self.tree.node(child);

@@ -5,6 +5,7 @@ export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'
     | 'FONT_NOT_FOUND'
     | 'UNSUPPORTED_FONT'
+    | 'UNSUPPORTED_IMAGE'
     | 'UNSUPPORTED_CLASS'
     | 'LIMIT_EXCEEDED'
     | 'INTERNAL'

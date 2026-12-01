@@ -15,6 +15,11 @@ pub struct Limits {
     pub max_class_name_bytes: usize,
     /// Classes in one `className` string.
     pub max_classes: usize,
+    /// Bytes of all asset buffers of one render (images).
+    pub max_asset_bytes: usize,
+    /// Pixels (width × height) of one image, read from its header before
+    /// anything is decoded, so decompression bombs fail early.
+    pub max_image_pixels: u64,
 }
 
 impl Default for Limits {
@@ -28,6 +33,10 @@ impl Default for Limits {
             max_depth: 60,
             max_class_name_bytes: 16 * 1024,
             max_classes: 512,
+            max_asset_bytes: 256 * 1024 * 1024,
+            // About eight times a 12-megapixel photo; decoding one needs up
+            // to 4 bytes per pixel (8 for 16-bit images).
+            max_image_pixels: 100_000_000,
         }
     }
 }

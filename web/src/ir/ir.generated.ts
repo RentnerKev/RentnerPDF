@@ -31,7 +31,7 @@ export type CustomPageSize = { width: number, height: number, };
 
 export type Orientation = "portrait" | "landscape";
 
-export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode;
+export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode;
 
 export type ViewNode = { children?: Array<Node>, 
 /**
@@ -73,6 +73,30 @@ lang?: string,
  */
 alt?: string, };
 
+export type ImageNode = { 
+/**
+ * Index of the image bytes in the asset buffers passed next to the
+ * JSON; bytes never travel inside the IR (D-06).
+ */
+asset: number, 
+/**
+ * Replacement text for assistive technology.
+ */
+alt?: string, 
+/**
+ * Tailwind CSS v4 utility classes, for example `w-32 object-contain`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, 
+/**
+ * Structure role for tagged PDF, for example `artifact` for a
+ * decorative image (used from Phase 5).
+ */
+role?: string, };
+
 export type Style = { display?: Display, width?: StyleLength, height?: StyleLength, minWidth?: StyleLength, minHeight?: StyleLength, maxWidth?: StyleLength, maxHeight?: StyleLength, padding?: StyleLength, paddingTop?: StyleLength, paddingRight?: StyleLength, paddingBottom?: StyleLength, paddingLeft?: StyleLength, margin?: StyleLength, marginTop?: StyleLength, marginRight?: StyleLength, marginBottom?: StyleLength, marginLeft?: StyleLength, flexDirection?: FlexDirection, flexWrap?: FlexWrap, flexGrow?: number, flexShrink?: number, flexBasis?: StyleLength, alignItems?: AlignItems, alignSelf?: AlignSelf, justifyContent?: JustifyContent, gap?: StyleLength, rowGap?: StyleLength, columnGap?: StyleLength, 
 /**
  * A CSS track list, for example `"30mm 1fr auto"` or `"repeat(3, 1fr)"`.
@@ -94,7 +118,15 @@ fontFamily?: string, fontSize?: StyleLength,
 /**
  * 1 to 1000; 400 is normal, 700 bold.
  */
-fontWeight?: number, fontStyle?: FontStyle, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, breakBefore?: BreakBetween, breakAfter?: BreakBetween, breakInside?: BreakInside, widows?: number, orphans?: number, };
+fontWeight?: number, fontStyle?: FontStyle, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, breakBefore?: BreakBetween, breakAfter?: BreakBetween, breakInside?: BreakInside, widows?: number, orphans?: number, 
+/**
+ * How an image fills its content box.
+ */
+objectFit?: ObjectFit, 
+/**
+ * Where an image sits in its content box when it does not fill it.
+ */
+objectPosition?: ObjectPosition, };
 
 export type StyleLength = number | string;
 
@@ -125,3 +157,7 @@ export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
 export type BreakBetween = "auto" | "avoid" | "avoid-page" | "page" | "left" | "right" | "column" | "all";
 
 export type BreakInside = "auto" | "avoid" | "avoid-page" | "avoid-column";
+
+export type ObjectFit = "fill" | "contain" | "cover" | "none" | "scale-down";
+
+export type ObjectPosition = "center" | "top" | "bottom" | "left" | "right" | "top left" | "top right" | "bottom left" | "bottom right";

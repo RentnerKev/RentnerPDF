@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { document, IR_VERSION, page, text, view } from '../../index.ts'
+import {
+    document,
+    image,
+    IR_VERSION,
+    keep,
+    page,
+    pageBreak,
+    text,
+    view,
+} from '../../index.ts'
 
 describe('factories', () => {
     test('build the IR from the 05-api example', () => {
@@ -94,6 +103,51 @@ describe('factories', () => {
             t: 'text',
             text: '',
             className: 'italic',
+        })
+    })
+
+    test('image keeps its bytes and copies its attributes', () => {
+        const src = new Uint8Array([0x89, 0x50])
+        const style = { objectFit: 'cover' } as const
+        expect(image({ src })).toEqual({ t: 'image', src })
+        expect(image({ src }).src).toBe(src)
+        expect(
+            image({
+                src,
+                alt: 'Logo',
+                className: 'w-32',
+                style,
+                role: 'artifact',
+            }),
+        ).toEqual({
+            t: 'image',
+            src,
+            alt: 'Logo',
+            className: 'w-32',
+            style,
+            role: 'artifact',
+        })
+        const buffer = new ArrayBuffer(4)
+        expect(image({ src: buffer }).src).toBe(buffer)
+    })
+
+    test('pageBreak and keep are views with break classes', () => {
+        expect(pageBreak()).toEqual({
+            t: 'view',
+            className: 'break-after-page',
+        })
+        expect(keep({}, [text('a')])).toEqual({
+            t: 'view',
+            className: 'break-inside-avoid',
+            children: [{ t: 'text', text: 'a' }],
+        })
+        // Own classes come last, so they can override the group's.
+        expect(
+            keep({ withNext: true, className: 'mt-4', role: 'section' }),
+        ).toEqual({
+            t: 'view',
+            className: 'break-inside-avoid break-after-avoid mt-4',
+            role: 'section',
         })
     })
 

@@ -17,7 +17,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
 
 > [!IMPORTANT]
-> RentnerPDF is in **Phase 1** (pre-release). The engine already renders documents written in JSX or with the factories: pages, views and wrapped text styled with Tailwind classes, with the bundled Noto Sans fonts. Flex/grid layout, pagination, images and tables are in progress. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
+> RentnerPDF is in **Phase 1** (pre-release). The engine already renders documents written in JSX or with the factories: pages, views, wrapped text and images styled with Tailwind classes, with block/flex/grid layout, pagination and the bundled Noto Sans fonts, natively or on WebAssembly. Tables, headers and footers follow in Phase 2. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
 
 ## Planned features
 
@@ -35,15 +35,21 @@ Write documents as components with the own JSX runtime (no React needed) and ren
 
 ```tsx
 /** @jsxImportSource @rentnerkev/pdf */
+import { readFile } from 'node:fs/promises'
 import {
     createContext,
     Document,
+    Image,
+    Keep,
     Page,
+    PageBreak,
     render,
     Text,
     useContext,
     View,
 } from '@rentnerkev/pdf'
+
+const logo = await readFile('logo.png') // images are bytes: PNG, JPEG, GIF, WebP
 
 const Accent = createContext('text-teal-700')
 
@@ -62,12 +68,17 @@ async function Invoice({ id }: { id: string }) {
     return (
         <Document title={`Invoice ${invoice.number}`} lang="de-DE">
             <Page size="A4" className="p-page">
-                <Heading>{`Invoice ${invoice.number}`}</Heading>
-                <View className="mt-4">
+                <View className="flex items-start justify-between">
+                    <Heading>{`Invoice ${invoice.number}`}</Heading>
+                    <Image src={logo} alt="Logo" className="w-32" />
+                </View>
+                <Keep className="mt-4">
                     <Text className="text-sm text-gray-600">
                         Customer: {invoice.customer}
                     </Text>
-                </View>
+                </Keep>
+                <PageBreak />
+                <Text>Terms and conditions</Text>
             </Page>
         </Document>
     )
@@ -78,6 +89,9 @@ const pdf: Uint8Array = await render(<Invoice id="2026-001" />)
 
 - **JSX setup:** the per-file pragma above, or `"jsx": "react-jsx"` and `"jsxImportSource": "@rentnerkev/pdf"` in a tsconfig (for example for a `pdf/` folder). The development runtime (`react-jsxdev`, Bun's default) records where each element was written, so errors and warnings point at your JSX.
 - **Engines:** `render()` lazily creates and reuses a default engine. For your own fonts or `strict` class checking, create one with `createEngine({ fonts, strict })` and call `engine.render()`, `engine.renderDetailed()` (page count and warnings) or `engine.renderSync()` (synchronous components only).
+- **Native or WebAssembly:** `createEngine({ backend })` takes `'auto'` (default: the native addon where it loads, else WebAssembly), `'native'` or `'wasm'`. The WebAssembly engine comes from `@rentnerkev/pdf-wasm`, renders the same bytes and runs on the calling thread.
+- **Images:** `Image` takes the file's bytes (`Uint8Array` or `ArrayBuffer`), never a path or URL. It sizes like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel is one CSS pixel), at most the container's width, aspect ratio kept; `object-contain`/`object-cover` fit it into a box with both sizes set. The same buffer used twice is sent and embedded once.
+- **Page flow:** `PageBreak` starts the following content on a new page; `Keep` keeps its children on one page when they fit (`withNext` also keeps it with the box after it).
 - **Context:** `createContext`/`useContext` work like in React. In an `async` component, read context before the first `await`.
 - **Text:** `Text` concatenates strings and numbers; nested elements inside `Text` are not supported yet.
 - **Without JSX:** the factories build the same document: `document({ title }, [page({ size: 'A4' }, [text({ className: 'text-2xl' }, 'Invoice')])])`. `renderToIr(element)` returns that IR for logging and snapshots.
@@ -88,10 +102,14 @@ Requirements: [Bun](https://bun.com) 1.4.5 and [rustup](https://rustup.rs). The 
 
 ```bash
 bun install --frozen-lockfile
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
 bun run build:native:debug
+bun run build:wasm:debug
 bun run test
 bun run verify
 ```
+
+The WebAssembly tests load the local build from `bun run build:wasm` (wasm-bindgen must match the version in `core/Cargo.lock`).
 
 | Path            | Content                                                                                              |
 | --------------- | ---------------------------------------------------------------------------------------------------- |

@@ -9,6 +9,7 @@
 //! | Text node                             | `Lines`    | Between lines; widows/orphans           |
 //! | Flex row, grid                        | `Bands`    | Between flex lines / grid rows (atomic) |
 //! | Explicit `height`/`max-height`, empty | `Atomic`   | Never; moves or is forced whole         |
+//! | Image                                 | `Atomic`   | Never; moves or is forced whole         |
 //!
 //! Positions come from the continuous layout: the space between two
 //! siblings is the difference of their Taffy positions, so collapsed
@@ -86,6 +87,7 @@ impl BoxTree {
             !node.style.size.height.is_auto() || !node.style.max_size.height.is_auto();
         let is_root = node.parent.is_none();
         let content_end = match &node.kind {
+            BoxKind::Image(_) => return flow,
             BoxKind::Text(leaf) => {
                 if leaf.lines.lines.is_empty() || definite_height {
                     return flow;

@@ -2,7 +2,8 @@
 //!
 //! Errors carry the engine's stable code as message prefix
 //! (`INVALID_DOCUMENT: …`); the TypeScript layer turns it into
-//! `RentnerPdfError.code`.
+//! `RentnerPdfError.code`. Assets (image bytes) travel as separate buffers
+//! next to the IR JSON (D-06).
 
 use std::sync::Arc;
 
@@ -12,6 +13,16 @@ use napi_derive::napi;
 
 fn to_napi(error: &rentnerpdf::Error) -> Error {
     Error::new(Status::GenericFailure, error.to_string())
+}
+
+/// Copies the asset buffers: the engine owns them while it writes the PDF,
+/// and borrowed JavaScript memory is only valid during a call.
+fn copy_assets(assets: Option<&[Uint8Array]>) -> Vec<Vec<u8>> {
+    assets
+        .unwrap_or_default()
+        .iter()
+        .map(|asset| asset.to_vec())
+        .collect()
 }
 
 /// Returns the version of the native RentnerPDF engine.
@@ -81,32 +92,50 @@ impl NativeEngine {
             .map_err(|error| to_napi(&error))
     }
 
-    /// Renders UTF-8 IR JSON on the calling thread.
+    /// Renders UTF-8 IR JSON on the calling thread; `assets` are the
+    /// buffers image nodes reference by index.
     #[napi]
-    pub fn render_sync(&self, input: Uint8Array) -> Result<Buffer> {
+    pub fn render_sync(
+        &self,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+    ) -> Result<Buffer> {
+        let input =
+            rentnerpdf::RenderInput::new(&input).with_assets(copy_assets(assets.as_deref()));
         self.inner
-            .render(&input)
+            .render(input)
             .map(Buffer::from)
             .map_err(|error| to_napi(&error))
     }
 
-    /// Renders UTF-8 IR JSON on the libuv thread pool. The input is copied,
-    /// because borrowed JavaScript memory is only valid during the call.
+    /// Renders UTF-8 IR JSON on the libuv thread pool. The input and the
+    /// assets are copied, because borrowed JavaScript memory is only valid
+    /// during the call.
     #[napi(ts_return_type = "Promise<Buffer>")]
-    pub fn render(&self, input: Uint8Array) -> AsyncTask<RenderTask> {
+    pub fn render(
+        &self,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+    ) -> AsyncTask<RenderTask> {
         AsyncTask::new(RenderTask {
             engine: Arc::clone(&self.inner),
             input: input.to_vec(),
+            assets: copy_assets(assets.as_deref()),
         })
     }
 
     /// Renders like `render` on the libuv thread pool and also returns the
     /// page count and the warnings.
     #[napi(ts_return_type = "Promise<NativeRenderResult>")]
-    pub fn render_detailed(&self, input: Uint8Array) -> AsyncTask<RenderDetailedTask> {
+    pub fn render_detailed(
+        &self,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+    ) -> AsyncTask<RenderDetailedTask> {
         AsyncTask::new(RenderDetailedTask {
             engine: Arc::clone(&self.inner),
             input: input.to_vec(),
+            assets: copy_assets(assets.as_deref()),
         })
     }
 }
@@ -114,6 +143,7 @@ impl NativeEngine {
 pub struct RenderTask {
     engine: Arc<rentnerpdf::Engine>,
     input: Vec<u8>,
+    assets: Vec<Vec<u8>>,
 }
 
 impl Task for RenderTask {
@@ -121,8 +151,9 @@ impl Task for RenderTask {
     type JsValue = Buffer;
 
     fn compute(&mut self) -> Result<Self::Output> {
+        let assets = std::mem::take(&mut self.assets);
         self.engine
-            .render(&self.input)
+            .render(rentnerpdf::RenderInput::new(&self.input).with_assets(assets))
             .map_err(|error| to_napi(&error))
     }
 
@@ -134,6 +165,7 @@ impl Task for RenderTask {
 pub struct RenderDetailedTask {
     engine: Arc<rentnerpdf::Engine>,
     input: Vec<u8>,
+    assets: Vec<Vec<u8>>,
 }
 
 impl Task for RenderDetailedTask {
@@ -141,8 +173,9 @@ impl Task for RenderDetailedTask {
     type JsValue = NativeRenderResult;
 
     fn compute(&mut self) -> Result<Self::Output> {
+        let assets = std::mem::take(&mut self.assets);
         self.engine
-            .render_detailed(&self.input)
+            .render_detailed(rentnerpdf::RenderInput::new(&self.input).with_assets(assets))
             .map_err(|error| to_napi(&error))
     }
 

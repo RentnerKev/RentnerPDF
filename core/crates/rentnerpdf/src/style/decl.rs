@@ -307,6 +307,29 @@ pub(crate) enum GridLine {
     Span(u16),
 }
 
+/// `object-fit` of an image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ObjectFit {
+    #[default]
+    Fill,
+    Contain,
+    Cover,
+    None,
+    ScaleDown,
+}
+
+/// `object-position` as fractions of the free space on each axis: `0.0` is
+/// the start (left, top), `0.5` the center, `1.0` the end.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ObjectPosition {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+}
+
+impl ObjectPosition {
+    pub(crate) const CENTER: Self = Self { x: 0.5, y: 0.5 };
+}
+
 /// A typed declaration produced by one utility class.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Decl {
@@ -371,6 +394,8 @@ pub(crate) enum Decl {
     Widows(u16),
     Orphans(u16),
     RepeatHeader(bool),
+    ObjectFit(ObjectFit),
+    ObjectPosition(ObjectPosition),
 }
 
 /// Line height, letter spacing and weight that come with a font-size utility.

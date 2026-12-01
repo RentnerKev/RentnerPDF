@@ -36,6 +36,9 @@ pub(super) enum NodeRole {
     },
     Container,
     Text,
+    /// An image: a replaced element with Tailwind's preflight
+    /// `max-width: 100%`, so it never overflows its container by default.
+    Image,
 }
 
 pub(super) struct StyleInput<'a> {
@@ -253,8 +256,10 @@ fn distribute(value: Option<Distribute>) -> AlignContent {
 fn display(style: &ComputedStyle, role: NodeRole) -> taffy::Display {
     let specified = style.display;
     match role {
-        NodeRole::Text if specified == Some(Display::None) => taffy::Display::None,
-        NodeRole::Text => taffy::Display::Block,
+        NodeRole::Text | NodeRole::Image if specified == Some(Display::None) => {
+            taffy::Display::None
+        }
+        NodeRole::Text | NodeRole::Image => taffy::Display::Block,
         NodeRole::Root { .. } | NodeRole::Container => match specified {
             Some(Display::Flex | Display::InlineFlex) => taffy::Display::Flex,
             Some(Display::Grid | Display::InlineGrid) => taffy::Display::Grid,
@@ -368,6 +373,13 @@ pub(super) fn convert(input: &StyleInput<'_>, calc: &mut CalcTable) -> taffy::St
         start: placement(style.grid_row_start),
         end: placement(style.grid_row_end),
     };
+
+    if input.role == NodeRole::Image {
+        out.item_is_replaced = true;
+        if style.max_width.is_none() {
+            out.max_size.width = LengthPercentageAuto::percent(1.0);
+        }
+    }
 
     if let NodeRole::Root {
         width,

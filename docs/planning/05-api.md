@@ -90,6 +90,15 @@ Implementation details settled in Phase 1 step 5a (`web/src/jsx`, `web/src/compo
 - **Engine:** `render`, `renderDetailed` and `renderSync` accept an element or an IR document (`RenderInput`). The convenience `render()` creates the default engine (bundled Noto Sans, default options) on first use and reuses it; a failed creation is retried on the next call.
 - **Shared prop types:** `DocumentProps<TNode>`, `PageProps<TNode>`, `ViewProps<TNode>` and `TextProps<TNode>` (`web/src/components/Types/props.ts`) are generic over the node type; the `…Attributes` types are the same props without children and are what the factories take. A type test asserts that the non-node props do not depend on `TNode`, so the React components of Phase 3 reuse them.
 
+Implementation details settled in Phase 1 step 5b (`web/src/components`, `web/src/ir`, `web/src/engine`, `web/src/wasm`):
+
+- **`Image`:** `<Image src alt className style role />` and `image({ src, … })`. `src` is the file's bytes, `Uint8Array` (Node's `Buffer` included) or `ArrayBuffer`; strings fail with `INVALID_DOCUMENT` at `….src`. PNG, JPEG, GIF (first frame) and WebP are recognized by their signature; anything else is `UNSUPPORTED_IMAGE` at the node's path, also for pixel data that cannot be decoded while writing. An image takes no children. It sizes like an HTML `<img>` with Tailwind's preflight (`display: block; max-width: 100%; height: auto`): natural size with one image pixel per CSS pixel (0.75 pt; DPI metadata is ignored, as in browsers), at most its container's width, one given dimension (or min/max size) scales the other by the aspect ratio. With both sizes set, `object-fill` (default), `object-contain`, `object-cover`, `object-none` and `object-scale-down` and the keyword positions `object-center`, `object-top`, … `object-bottom-right` place it; typed `style` has `objectFit` and `objectPosition` (`'top left'`, …). Arbitrary positions (`object-[25%_75%]`) and `aspect-*` are `UNSUPPORTED_CLASS` warnings for now. Images are atomic: they never split and move to the next page whole; one taller than a page is placed alone and overflows it.
+- **Asset channel (D-06):** the TypeScript documents (`DocumentInput`, `NodeInput`, `ImageNodeInput` in `ir/Types/input.ts`) are the generated IR with `src` bytes instead of the wire field `asset`. Before a render, the encoder (`engine/encode.ts`) replaces every `src` with an index into a list of asset buffers that crosses the boundary next to the UTF-8 JSON. The same buffer object used by several images is sent once (deduplicated by identity); the PDF writer additionally embeds equal image bytes once. Subtrees without images are not copied. `renderToIr()` returns the TypeScript form with the bytes.
+- **`PageBreak` and `Keep`:** sugar over the break utilities. `<PageBreak />` (`pageBreak()`) is an empty view with `break-after-page`: the following content starts on a new page; at the end of the content it adds no page, and as the very first content it leaves the first page empty, as in CSS. `<Keep>` (`keep(attributes, children)`) is a view with `break-inside-avoid` around its children, plus `break-after-avoid` with `withNext`; its own `className` comes after these classes and can override them. Both work where forced breaks work: between blocks and flex-column items.
+- **Tree rules (IR v0, update of step 5a):** `Page`, `View` and `Keep` contain `View`, `Text`, `Image`, `PageBreak` and `Keep`; `Image` and `PageBreak` take no children (whitespace is ignored).
+- **Backends:** `createEngine({ backend })` takes `'auto'` (default), `'native'` or `'wasm'`; `engine.backend` tells which one runs. `auto` uses the native addon when it loads and falls back to the WebAssembly engine with a one-time `console.warn`; errors of the engine itself (an unsupported font) never trigger a fallback. Without either engine the error is an `AggregateError` with both causes. The WebAssembly engine renders on the calling thread: `render()` and `renderDetailed()` return promises for API parity but block the thread while the engine works, and `renderSync()` works on both backends. Offloading to a worker is a later step. Both backends produce identical bytes for the same input.
+- **WebAssembly loading:** the engine is wasm-bindgen's `--target web` output, the one variant that runs unchanged in Node.js, Bun, browsers and Cloudflare Workers (it takes the module as bytes, a `WebAssembly.Module` or a URL). It ships as `@rentnerkev/pdf-wasm`, declared as an optional exact-version peer of `@rentnerkev/pdf` so pnpm and Yarn let the main package import it. The loader (`wasm/loader.ts`) tries `RENTNERPDF_WASM_PATH` (path of `rentnerpdf_wasm.js`), the local build from `bun run build:wasm` and the package, instantiates once per realm and reads the `.wasm` file next to the glue in Node.js and Bun. `createEngine({ wasmModule })` passes the module explicitly, for example a `WebAssembly.Module` imported in a Worker; it replaces the planned `@rentnerkev/pdf/wasm` entry for now. The default fonts are read (Node.js, Bun) or fetched next to the compiled code and registered as bytes. A trapped WebAssembly engine (a Rust panic) refuses further renders with `INTERNAL`; discarding and re-instantiating the module (07 – Security) is a later step. Browser and `workerd` conditional exports of the main package, which keep `node:` imports out of those bundles, come with the playground in Phase 3.
+
 ### React components
 
 ```tsx
@@ -164,11 +173,11 @@ const doc = document({ title: 'Report' }, [
 | `Page` / `Section`                   | Size, orientation, margins, header/footer, template variants (first, odd/even, last)                    |
 | `View`                               | Generic box: block, flex or grid container                                                              |
 | `Text`, `Span`                       | Paragraphs and inline runs                                                                              |
-| `Image`, `Svg`                       | Raster and vector assets                                                                                |
+| `Image`, `Svg`                       | Raster and vector assets (`Image` since Phase 1 step 5b)                                                |
 | `Table` (+ `Row`, `Cell`)            | Element-based or data-driven tables; multi-page with repeated header/footer rows, spans, running totals |
 | `List`                               | Ordered/unordered lists                                                                                 |
 | `Link`, `Anchor`                     | External URLs and internal destinations                                                                 |
-| `PageBreak`, `Keep`                  | Explicit breaks, keep-together groups                                                                   |
+| `PageBreak`, `Keep`                  | Explicit breaks, keep-together groups (since Phase 1 step 5b)                                           |
 | `PageNumber`, `TotalPages`, `Marker` | Dynamic content evaluated in Rust (D-10)                                                                |
 | `Canvas`                             | Recorded vector drawing commands                                                                        |
 
@@ -291,11 +300,13 @@ interface EngineOptions {
     cache?: { shapedRunsMax?: number; imageBytesMax?: number }
     limits?: Limits // see 07 – Security
     backend?: 'auto' | 'native' | 'wasm'
+    wasmModule?: Uint8Array | ArrayBuffer | URL | string | WebAssembly.Module // WASM backend, see step 5b
 }
 
 type RenderInput = PdfElement | DocumentInput // elements are evaluated to the IR first
 
 interface Engine extends Disposable {
+    readonly backend: 'native' | 'wasm'
     render(doc: RenderInput, options?: RenderOptions): Promise<Uint8Array>
     renderDetailed(
         doc: RenderInput,
@@ -309,7 +320,7 @@ interface Engine extends Disposable {
         docs: Iterable<DocumentInput> | AsyncIterable<DocumentInput>,
         options?: BatchOptions,
     ): AsyncIterable<RenderResult>
-    renderSync(doc: RenderInput, options?: RenderOptions): Uint8Array // native only, for scripts/CLIs; synchronous components only
+    renderSync(doc: RenderInput, options?: RenderOptions): Uint8Array // for scripts/CLIs; synchronous components only
     registerFont(font: FontSource): void
 }
 

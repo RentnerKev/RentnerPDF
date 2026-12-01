@@ -94,6 +94,17 @@ impl BoxTree {
                             resolve,
                             |known, available| leaf.measure(known, available),
                         ),
+                        // A replaced box: its own used size becomes the known size.
+                        BoxKind::Image(leaf) => {
+                            let size = leaf.size(&entry.style, &inputs, resolve);
+                            let inputs = LayoutInput {
+                                known_dimensions: size.map(Some),
+                                ..inputs
+                            };
+                            compute_leaf_layout(inputs, &entry.style, resolve, |_, _| {
+                                taffy::Size::ZERO
+                            })
+                        }
                         // An empty box is as large as its padding, borders and sizes.
                         BoxKind::Container => {
                             compute_leaf_layout(inputs, &entry.style, resolve, |_, _| {
