@@ -9,8 +9,8 @@ import { RentnerPdfError } from './errors.ts'
 
 /**
  * `Symbol.dispose` and `Symbol.asyncDispose`, or the registered symbols
- * Babel's and core-js's `using` support falls back to in runtimes without
- * them (some browsers that run the worker engine).
+ * Babel's `using` support falls back to in runtimes without them (some
+ * browsers that run the worker engine).
  */
 export const DISPOSE: typeof Symbol.dispose =
     Symbol.dispose ?? (Symbol.for('Symbol.dispose') as typeof Symbol.dispose)
