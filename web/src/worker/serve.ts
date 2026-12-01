@@ -73,8 +73,15 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                 if (backend !== undefined) {
                     throw new Error('the render worker has an engine already')
                 }
-                backend = open(request.init)
-                const { themeWarnings } = await backend
+                const opening = open(request.init)
+                backend = opening
+                // A failed engine can be created again with a new `init`.
+                const { themeWarnings } = await opening.catch(
+                    (error: unknown) => {
+                        backend = undefined
+                        throw error
+                    },
+                )
                 send(
                     {
                         type: 'ready',
@@ -94,8 +101,6 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
             const { reply, transfer } = await render(await backend, request)
             send({ ...reply, protocol: WORKER_PROTOCOL, id }, transfer)
         } catch (error) {
-            // A failed engine can be created again with a new `init`.
-            if (request.type === 'init') backend = undefined
             send(
                 {
                     type: 'failed',
