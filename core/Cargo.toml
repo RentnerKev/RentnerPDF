@@ -65,3 +65,24 @@ unused_must_use = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Lean binaries (06 – Performance, principle 5; measured in 04 – Architecture,
+# "Size, Phase 4"): one optimization unit for the whole graph makes the
+# native addon 12 % smaller and warm renders about 5 % faster; thin LTO made
+# it larger. `strip` drops the symbol table of the Linux addons. `panic` stays
+# `unwind`: the Node-API binding turns panics into `INTERNAL` errors and the
+# render threads survive a panicking job (`catch_unwind`).
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# The WebAssembly module (scripts/build-wasm.ts). Only debug info is
+# stripped: without the target_features section that `strip = "symbols"`
+# removes, wasm-bindgen returns values through the stack and changes the
+# glue and its typings; wasm-bindgen drops the name section instead.
+# `opt-level` stays 3: "s" made the module 18 % smaller after gzip but warm
+# renders 13–21 % slower on V8 (Node.js, Chrome, Workers), "z" 30–40 %.
+[profile.wasm-release]
+inherits = "release"
+strip = "debuginfo"
