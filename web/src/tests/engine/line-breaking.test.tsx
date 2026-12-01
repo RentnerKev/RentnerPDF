@@ -14,11 +14,12 @@ import {
 const words =
     'Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen und Leistungen des Abrechnungszeitraums.'
 
+/** A paragraph in a 155 pt wide box; `lang: null` leaves the document without a language. */
 const paragraph = (
     text: Record<string, unknown>,
-    lang: string | undefined = 'de-DE',
+    lang: string | null = 'de-DE',
 ): DocumentInput => ({
-    ...(lang === undefined ? {} : { meta: { lang } }),
+    ...(lang === null ? {} : { meta: { lang } }),
     pages: [
         {
             className: 'px-[220pt]',
@@ -67,7 +68,7 @@ describe('line breaking', () => {
     test('hyphens-auto without patterns warns NO_EFFECT, also in strict mode', async () => {
         const engine = await createEngine({ strict: true })
         const missing = await engine.renderDetailed(
-            paragraph({ className: 'hyphens-auto' }, undefined),
+            paragraph({ className: 'hyphens-auto' }, null),
         )
         expect(missing.warnings).toEqual([
             {
