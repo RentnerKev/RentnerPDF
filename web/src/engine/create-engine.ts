@@ -7,6 +7,7 @@ import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
 import { registerBackend } from './markup.ts'
+import { pdfBytes } from './pdf-bytes.ts'
 import { toRenderResult, toWarning } from './render-result.ts'
 import type { Backend } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
@@ -81,7 +82,7 @@ export async function createEngine(
         render: async (input) => {
             const { document, locate } = await prepare(input)
             try {
-                return await backend.render(encodeDocument(document))
+                return pdfBytes(await backend.render(encodeDocument(document)))
             } catch (error) {
                 return rethrow(error, locate)
             }
@@ -100,7 +101,7 @@ export async function createEngine(
         renderSync: (input) => {
             const { document, locate } = prepareSync(input)
             try {
-                return backend.renderSync(encodeDocument(document))
+                return pdfBytes(backend.renderSync(encodeDocument(document)))
             } catch (error) {
                 return rethrow(error, locate)
             }

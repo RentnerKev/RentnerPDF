@@ -196,8 +196,13 @@ export const viaJsx: PdfElement = jsx(Document, {
     children: jsx(Page, { children: jsx(Text, { children: 'Hi' }) }),
 })
 
-export const rendered = async (engine: Engine): Promise<Uint8Array> =>
-    engine.render(invoice)
+// PDF bytes are backed by an ArrayBuffer, as `BodyInit` and `BlobPart` require.
+export const rendered = async (
+    engine: Engine,
+): Promise<Uint8Array<ArrayBuffer>> => engine.render(invoice)
+
+export const synchronous = (engine: Engine): Uint8Array<ArrayBuffer> =>
+    engine.renderSync(invoice)
 
 export const ir = renderToIr(<Customer id={1} />)
 

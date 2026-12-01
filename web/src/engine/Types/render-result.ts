@@ -72,8 +72,14 @@ export interface WrapDiagnostic {
     readonly source?: SourceLocation
 }
 
+/**
+ * PDF bytes as the engine returns them: a fresh buffer backed by an
+ * `ArrayBuffer`, so `new Response(pdf)` and `new Blob([pdf])` accept it.
+ */
+export type PdfBytes = Uint8Array<ArrayBuffer>
+
 export interface RenderResult {
-    readonly pdf: Uint8Array
+    readonly pdf: PdfBytes
     readonly pageCount: number
     /**
      * Warnings in document order. A problem that repeats (the same class on

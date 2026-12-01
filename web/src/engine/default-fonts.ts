@@ -10,13 +10,32 @@ export const defaultFontFiles = [
     'NotoSans-BoldItalic.ttf',
 ] as const
 
-const directory = new URL('../fonts/', import.meta.url)
+// One literal URL per file, so file tracers (Next.js output tracing, Nitro,
+// Vercel) copy the fonts along with the package.
+const fontUrls: Readonly<Record<(typeof defaultFontFiles)[number], URL>> = {
+    'NotoSans-Regular.ttf': new URL(
+        '../fonts/NotoSans-Regular.ttf',
+        import.meta.url,
+    ),
+    'NotoSans-Bold.ttf': new URL('../fonts/NotoSans-Bold.ttf', import.meta.url),
+    'NotoSans-Italic.ttf': new URL(
+        '../fonts/NotoSans-Italic.ttf',
+        import.meta.url,
+    ),
+    'NotoSans-BoldItalic.ttf': new URL(
+        '../fonts/NotoSans-BoldItalic.ttf',
+        import.meta.url,
+    ),
+}
+
 let loading: Promise<Uint8Array[]> | undefined
 
 // Files are read from disk in Node.js and Bun; elsewhere they are fetched
 // next to the compiled code. Both backends register them as bytes.
-const readFont = async (name: string): Promise<Uint8Array> => {
-    const url = new URL(name, directory)
+const readFont = async (
+    name: (typeof defaultFontFiles)[number],
+): Promise<Uint8Array> => {
+    const url = fontUrls[name]
     if (url.protocol === 'file:') {
         const { readFile } = await import('node:fs/promises')
         return new Uint8Array(await readFile(url))

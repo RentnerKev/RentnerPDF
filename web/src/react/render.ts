@@ -13,7 +13,8 @@ import type {
     BackendDebugPath,
     EncodedMarkup,
 } from '../engine/Types/backend.ts'
-import type { RenderResult } from '../engine/Types/render-result.ts'
+import { pdfBytes } from '../engine/pdf-bytes.ts'
+import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
 import { RegistryContext, RenderRegistry } from './registry.ts'
 import { type Prerendered, prerenderMarkup } from './static.ts'
 import type { RenderToPdfOptions } from './Types/render.ts'
@@ -224,10 +225,10 @@ const prepare = async (
 export async function renderToPdf(
     element: ReactNode,
     options: RenderToPdfOptions = {},
-): Promise<Uint8Array> {
+): Promise<PdfBytes> {
     const { backend, rendered } = await prepare(element, options)
     try {
-        return await backend.renderMarkup(rendered)
+        return pdfBytes(await backend.renderMarkup(rendered))
     } catch (error) {
         throw engineError(error, rendered, backend)
     }

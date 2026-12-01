@@ -40,6 +40,10 @@
             "import": "./dist/tailwind-merge.js"
         },
         "./tailwind.css": "./dist/tailwind.css",
+        "./vite": {
+            "types": "./dist/vite.d.ts",
+            "import": "./dist/vite.js"
+        },
         "./package.json": "./package.json"
     },
     "engines": {

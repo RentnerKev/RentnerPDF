@@ -12,17 +12,20 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
-// macOS has no native package (no Apple CI); it uses the WebAssembly backend.
-const supportedTargets = new Set([
-    'win32-x64-msvc',
-    'win32-arm64-msvc',
-    'linux-x64-gnu',
-    'linux-x64-musl',
-    'linux-arm64-gnu',
-    'linux-arm64-musl',
-])
-
 const require = createRequire(import.meta.url)
+
+// One literal require per platform package, so file tracers (Next.js output
+// tracing, Nitro, Vercel) see the packages and copy the installed binary.
+// macOS has no native package (no Apple CI); it uses the WebAssembly backend.
+const platformPackages: Readonly<Record<string, () => NativeBinding>> = {
+    'win32-x64-msvc': () => require('@rentnerkev/pdf-win32-x64-msvc'),
+    'win32-arm64-msvc': () => require('@rentnerkev/pdf-win32-arm64-msvc'),
+    'linux-x64-gnu': () => require('@rentnerkev/pdf-linux-x64-gnu'),
+    'linux-x64-musl': () => require('@rentnerkev/pdf-linux-x64-musl'),
+    'linux-arm64-gnu': () => require('@rentnerkev/pdf-linux-arm64-gnu'),
+    'linux-arm64-musl': () => require('@rentnerkev/pdf-linux-arm64-musl'),
+}
+
 let cachedBinding: NativeBinding | undefined
 
 /**
@@ -39,7 +42,7 @@ export function nativeTargetName(
     else if (platform === 'linux')
         name = `linux-${arch}-${musl ? 'musl' : 'gnu'}`
     else name = `${platform}-${arch}`
-    return supportedTargets.has(name) ? name : undefined
+    return Object.hasOwn(platformPackages, name) ? name : undefined
 }
 
 function isMusl(): boolean {
@@ -65,16 +68,22 @@ export function loadNativeBinding(
     const target =
         options.target ??
         nativeTargetName(process.platform, process.arch, isMusl())
-    const candidates = [
-        ...(libraryPath ? [libraryPath] : []),
+    const candidates: (() => NativeBinding)[] = [
+        ...(libraryPath ? [() => require(libraryPath) as NativeBinding] : []),
         ...(target
-            ? [`./rentnerpdf.${target}.node`, `@rentnerkev/pdf-${target}`]
+            ? [
+                  // A local build next to this file (`bun run build:native`).
+                  () => require(`./rentnerpdf.${target}.node`) as NativeBinding,
+              ]
+            : []),
+        ...(target && platformPackages[target]
+            ? [platformPackages[target]]
             : []),
     ]
     const failures: unknown[] = []
-    for (const candidate of candidates) {
+    for (const load of candidates) {
         try {
-            return require(candidate) as NativeBinding
+            return load()
         } catch (error) {
             failures.push(error)
         }

@@ -80,6 +80,7 @@ export type {
     RentnerPdfErrorOptions,
 } from './engine/Types/errors.ts'
 export type {
+    PdfBytes,
     RenderResult,
     RenderWarning,
     RentnerPdfWarningCode,

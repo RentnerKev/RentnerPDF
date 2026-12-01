@@ -3,7 +3,7 @@ import type { ThemeInput } from '../../theme/Types/theme.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import type { WasmModuleSource } from '../../wasm/loader.ts'
 import type { BackendChoice, BackendName } from './backend.ts'
-import type { RenderResult, RenderWarning } from './render-result.ts'
+import type { PdfBytes, RenderResult, RenderWarning } from './render-result.ts'
 
 /**
  * What the engine renders: a JSX element (evaluated to the IR first; its root
@@ -89,12 +89,12 @@ export interface Engine {
      * native backend (libuv thread pool); on the calling thread on the
      * WebAssembly backend. Components may be `async`.
      */
-    render(input: RenderInput): Promise<Uint8Array>
+    render(input: RenderInput): Promise<PdfBytes>
     /** Renders like `render` and also returns the page count and warnings. */
     renderDetailed(input: RenderInput): Promise<RenderResult>
     /**
      * Renders on the calling thread; for scripts and CLIs. Components must be
      * synchronous: an `async` component fails with `INVALID_DOCUMENT`.
      */
-    renderSync(input: RenderInput): Uint8Array
+    renderSync(input: RenderInput): PdfBytes
 }

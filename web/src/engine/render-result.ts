@@ -1,3 +1,4 @@
+import { pdfBytes } from './pdf-bytes.ts'
 import type {
     BackendRenderResult,
     BackendWarning,
@@ -80,7 +81,7 @@ export const toRenderResult = (
     result: BackendRenderResult,
     locate?: SourceLocator,
 ): RenderResult => ({
-    pdf: result.pdf,
+    pdf: pdfBytes(result.pdf),
     pageCount: result.pageCount,
     warnings: result.warnings.map((warning) => toWarning(warning, locate)),
     diagnostics: result.diagnostics.map((diagnostic) =>
