@@ -1,0 +1,63 @@
+import type {
+    BackendRenderResult,
+    BackendSettings,
+    BackendWarning,
+    EncodedDocument,
+} from '../../engine/Types/backend.ts'
+import type { WasmModuleSource } from '../../wasm/loader.ts'
+
+/** Marks the messages of this protocol and its version. */
+export type WorkerProtocol = 'rentnerpdf-worker/1'
+
+/** What the worker needs to create its engine; plain data `postMessage` clones. */
+export interface WorkerEngineInit {
+    readonly settings: BackendSettings
+    /** Whether the worker registers the bundled Noto Sans fonts. */
+    readonly defaultFont: boolean
+    /** `EngineOptions.wasmModule`, a `URL` as its string. */
+    readonly wasmModule?: Exclude<WasmModuleSource, URL>
+}
+
+/** What the page asks the worker to do. */
+export type WorkerRequestBody =
+    | { readonly type: 'init'; readonly init: WorkerEngineInit }
+    | {
+          readonly type: 'render'
+          /** `renderDetailed` (page count, warnings, diagnostics) or `render`. */
+          readonly detailed: boolean
+          readonly document: EncodedDocument
+      }
+
+/** A request as it is posted: the body with the protocol and its id. */
+export type WorkerRequest = WorkerRequestBody & {
+    readonly protocol: WorkerProtocol
+    readonly id: number
+}
+
+/** An error as it crosses back to the page. */
+export interface WorkerError {
+    readonly name: string
+    /** The binding's format, `CODE: message (at path)`, for engine errors. */
+    readonly message: string
+    readonly stack?: string
+}
+
+/** A successful answer. */
+export type WorkerReply =
+    | {
+          readonly type: 'ready'
+          readonly themeWarnings: readonly BackendWarning[]
+      }
+    | { readonly type: 'rendered'; readonly pdf: Uint8Array }
+    | {
+          readonly type: 'renderedDetailed'
+          readonly result: BackendRenderResult
+      }
+
+/** The worker's answer to the request with the same `id`. */
+export type WorkerResponse = (
+    WorkerReply | { readonly type: 'failed'; readonly error: WorkerError }
+) & {
+    readonly protocol: WorkerProtocol
+    readonly id: number
+}

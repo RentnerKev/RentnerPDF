@@ -6,6 +6,7 @@ import {
     installCommand,
     installedPlatformPackages,
     registryConfig,
+    smokeSource,
 } from '../../scripts/ci/consumer-smoke.ts'
 
 const projects: string[] = []
@@ -72,4 +73,11 @@ test('routes only the @rentnerkev scope to the local registry', () => {
     expect(bun.content).toBe(
         '[install.scopes]\nrentnerkev = "http://127.0.0.1:4873/"\n',
     )
+})
+
+test('the WebAssembly smoke also renders through the worker subpath', () => {
+    const wasm = smokeSource(true)
+    expect(wasm).toContain("from '@rentnerkev/pdf/worker'")
+    expect(wasm).toContain('createWorkerEngine({ worker: channel.port1 })')
+    expect(smokeSource(false)).not.toContain('@rentnerkev/pdf/worker')
 })

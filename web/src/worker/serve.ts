@@ -1,0 +1,149 @@
+// The worker's side of the protocol: it creates the WebAssembly engine
+// from the page's `init` request and renders the encoded documents it
+// receives, one after another, in the order they arrive. It never sees
+// components or JSX, only bytes.
+import { createWasmBackend } from '../engine/backends/wasm.ts'
+import { loadDefaultFonts } from '../engine/default-fonts.ts'
+import type { Backend } from '../engine/Types/backend.ts'
+import { loadWasmBinding } from '../wasm/loader.ts'
+import {
+    WORKER_PROTOCOL,
+    isWorkerPort,
+    isWorkerRequest,
+    toWorkerError,
+    transferable,
+} from './protocol.ts'
+import type {
+    WorkerEngineInit,
+    WorkerReply,
+    WorkerRequest,
+    WorkerResponse,
+} from './Types/protocol.ts'
+import type {
+    RenderWorkerEvent,
+    RenderWorkerPort,
+} from './Types/worker-engine.ts'
+
+/** Creates the worker's engine; tests replace it. */
+export type OpenBackend = (init: WorkerEngineInit) => Promise<Backend>
+
+/** The WebAssembly engine with the bundled fonts, loaded in this realm. */
+export const openWasmBackend: OpenBackend = async ({
+    settings,
+    defaultFont,
+    wasmModule,
+}) => {
+    const [binding, defaultFonts] = await Promise.all([
+        loadWasmBinding(wasmModule),
+        defaultFont ? loadDefaultFonts() : [],
+    ])
+    return createWasmBackend(binding, { ...settings, defaultFonts })
+}
+
+/** The answer to a render request and the buffers it hands over. */
+async function render(
+    backend: Backend,
+    request: Extract<WorkerRequest, { readonly type: 'render' }>,
+): Promise<{ reply: WorkerReply; transfer: ArrayBuffer[] }> {
+    if (!request.detailed) {
+        const pdf = transferable(await backend.render(request.document))
+        return { reply: { type: 'rendered', pdf }, transfer: [pdf.buffer] }
+    }
+    const result = await backend.renderDetailed(request.document)
+    const pdf = transferable(result.pdf)
+    return {
+        reply: { type: 'renderedDetailed', result: { ...result, pdf } },
+        transfer: [pdf.buffer],
+    }
+}
+
+/** Serves the protocol on `port` with the engine `open` creates. */
+export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
+    let backend: Promise<Backend> | undefined
+    let queue = Promise.resolve()
+
+    const send = (response: WorkerResponse, transfer: ArrayBuffer[]): void => {
+        port.postMessage(response, transfer)
+    }
+
+    const answer = async (request: WorkerRequest): Promise<void> => {
+        const { id } = request
+        try {
+            if (request.type === 'init') {
+                if (backend !== undefined) {
+                    throw new Error('the render worker has an engine already')
+                }
+                backend = open(request.init)
+                const { themeWarnings } = await backend
+                send(
+                    {
+                        type: 'ready',
+                        themeWarnings,
+                        protocol: WORKER_PROTOCOL,
+                        id,
+                    },
+                    [],
+                )
+                return
+            }
+            if (backend === undefined) {
+                throw new Error(
+                    'the render worker has no engine; create one with createWorkerEngine()',
+                )
+            }
+            const { reply, transfer } = await render(await backend, request)
+            send({ ...reply, protocol: WORKER_PROTOCOL, id }, transfer)
+        } catch (error) {
+            // A failed engine can be created again with a new `init`.
+            if (request.type === 'init') backend = undefined
+            send(
+                {
+                    type: 'failed',
+                    error: toWorkerError(error),
+                    protocol: WORKER_PROTOCOL,
+                    id,
+                },
+                [],
+            )
+        }
+    }
+
+    port.addEventListener('message', (event: RenderWorkerEvent) => {
+        const { data } = event
+        if (!isWorkerRequest(data)) return
+        queue = queue
+            .then(() => answer(data))
+            .catch((error: unknown) => {
+                // Posting the answer itself failed; the page cannot be told.
+                console.error('RentnerPDF render worker:', error)
+            })
+    })
+    port.start?.()
+}
+
+/**
+ * Serves render requests from `createWorkerEngine()` inside a Web Worker:
+ * the worker's own scope by default, or `port`. Call it once at the top
+ * of the worker module.
+ *
+ * ```ts
+ * // pdf.worker.ts
+ * import { serveRenderWorker } from '@rentnerkev/pdf/worker'
+ *
+ * serveRenderWorker()
+ * ```
+ */
+export function serveRenderWorker(port?: RenderWorkerPort): void {
+    const scope: unknown = port ?? globalThis
+    if (port === undefined && 'window' in globalThis) {
+        throw new TypeError(
+            'serveRenderWorker() runs inside a Web Worker; on the page, use createWorkerEngine()',
+        )
+    }
+    if (!isWorkerPort(scope)) {
+        throw new TypeError(
+            'serveRenderWorker() needs a worker scope or a MessagePort to serve',
+        )
+    }
+    serveWorker(scope, openWasmBackend)
+}

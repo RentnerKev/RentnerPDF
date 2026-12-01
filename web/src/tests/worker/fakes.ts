@@ -1,0 +1,150 @@
+// Test doubles for the worker protocol: a backend that records what it
+// receives, a worker served over a MessageChannel in this thread, and a
+// port that records posted messages without a worker behind it.
+import type {
+    Backend,
+    BackendRenderResult,
+    EncodedDocument,
+} from '../../engine/Types/backend.ts'
+import { serveWorker } from '../../worker/serve.ts'
+import type { WorkerEngineInit } from '../../worker/Types/protocol.ts'
+import type {
+    RenderWorkerEvent,
+    RenderWorkerPort,
+} from '../../worker/Types/worker-engine.ts'
+
+export const pdfOf = (text: string): Uint8Array<ArrayBuffer> =>
+    new TextEncoder().encode(`%PDF-${text}`)
+
+/** What a fake backend saw. */
+export interface BackendLog {
+    readonly inits: WorkerEngineInit[]
+    readonly documents: EncodedDocument[]
+    /** The PDFs it returned, to check that they were transferred. */
+    readonly returned: Uint8Array[]
+}
+
+export interface FakeBackendOptions {
+    /** Renders the document; defaults to a PDF with its IR as text. */
+    readonly render?: (
+        document: EncodedDocument,
+    ) => BackendRenderResult | Promise<BackendRenderResult>
+    readonly themeWarnings?: Backend['themeWarnings']
+}
+
+const irText = (document: EncodedDocument): string =>
+    new TextDecoder().decode(document.ir)
+
+const unused = (): never => {
+    throw new Error('not used by the worker')
+}
+
+/** A backend that renders documents to `%PDF-<IR JSON>` and logs them. */
+export function fakeBackend(
+    log: BackendLog,
+    { render, themeWarnings = [] }: FakeBackendOptions = {},
+): Backend {
+    const renderDetailed = async (
+        document: EncodedDocument,
+    ): Promise<BackendRenderResult> => {
+        log.documents.push(document)
+        const result = (await render?.(document)) ?? {
+            pdf: pdfOf(irText(document)),
+            pageCount: 1,
+            warnings: [],
+            diagnostics: [],
+        }
+        log.returned.push(result.pdf)
+        return result
+    }
+    return {
+        name: 'wasm',
+        themeWarnings,
+        threads: 1,
+        render: async (document) => (await renderDetailed(document)).pdf,
+        renderDetailed,
+        renderSync: unused,
+        renderMarkup: unused,
+        renderMarkupDetailed: unused,
+        markupDebugPaths: unused,
+        stats: unused,
+    }
+}
+
+export const emptyLog = (): BackendLog => ({
+    inits: [],
+    documents: [],
+    returned: [],
+})
+
+/** A worker served in this thread: `port` is the page's end. */
+export interface ServedWorker {
+    readonly port: MessagePort
+    readonly log: BackendLog
+    close(): void
+}
+
+export function servedWorker(
+    options: FakeBackendOptions & {
+        readonly open?: (init: WorkerEngineInit) => Promise<Backend>
+    } = {},
+): ServedWorker {
+    const channel = new MessageChannel()
+    const log = emptyLog()
+    serveWorker(channel.port2, async (init) => {
+        log.inits.push(init)
+        return options.open?.(init) ?? fakeBackend(log, options)
+    })
+    return {
+        port: channel.port1,
+        log,
+        close: () => {
+            channel.port1.close()
+            channel.port2.close()
+        },
+    }
+}
+
+type Listener = (event: RenderWorkerEvent) => void
+
+/** A port that keeps what the page posts; tests answer by hand. */
+export interface RecordingPort extends RenderWorkerPort {
+    readonly posted: { readonly id: number; readonly type: string }[]
+    /** Delivers a message to the page's listeners. */
+    deliver(data: unknown): void
+    /** Fires the worker's `error` event. */
+    fail(message: string): void
+}
+
+export function recordingPort(): RecordingPort {
+    const listeners = new Map<string, Set<Listener>>()
+    const on = (type: string): Set<Listener> => {
+        let set = listeners.get(type)
+        if (set === undefined) {
+            set = new Set()
+            listeners.set(type, set)
+        }
+        return set
+    }
+    const posted: { readonly id: number; readonly type: string }[] = []
+    return {
+        posted,
+        postMessage: (message) => {
+            posted.push(
+                message as { readonly id: number; readonly type: string },
+            )
+        },
+        addEventListener: (type, listener) => {
+            on(type).add(listener)
+        },
+        removeEventListener: (type, listener) => {
+            on(type).delete(listener)
+        },
+        deliver: (data) => {
+            for (const listener of on('message')) listener({ data })
+        },
+        fail: (message) => {
+            for (const listener of on('error')) listener({ message })
+        },
+    }
+}

@@ -1,0 +1,92 @@
+// The worker engine with the real WebAssembly engine: served over a
+// MessageChannel in this thread, and in a real Bun Worker, where a large
+// render must leave this thread's event loop free.
+import { afterAll, describe, expect, test } from 'bun:test'
+import { createEngine, RentnerPdfError } from '../../index.ts'
+import { Document, Page, Text } from '../../components/components.ts'
+import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
+import type { WorkerEngine } from '../../worker.ts'
+import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
+import { notoSans } from '../fixtures.ts'
+
+const engines: WorkerEngine[] = []
+
+afterAll(() => {
+    for (const engine of engines) engine.terminate()
+})
+
+const inChannel = async (): Promise<WorkerEngine> => {
+    const channel = new MessageChannel()
+    serveRenderWorker(channel.port2)
+    const engine = await createWorkerEngine({
+        worker: channel.port1,
+        fonts: [notoSans],
+    })
+    engines.push(engine)
+    return engine
+}
+
+const invoice = (
+    <Document title="Invoice 42">
+        <Page size="A5" className="p-8">
+            <Text className="text-xl font-bold">Invoice 42</Text>
+            <Text className="pading-4">Thank you for your order.</Text>
+        </Page>
+    </Document>
+)
+
+describe('worker engine on WebAssembly', () => {
+    test('renders the same bytes as the WebAssembly engine on the page', async () => {
+        const worker = await inChannel()
+        const page = await createEngine({ backend: 'wasm', fonts: [notoSans] })
+        const [fromWorker, onPage] = await Promise.all([
+            worker.renderDetailed(invoice),
+            page.renderDetailed(invoice),
+        ])
+        expect(Array.from(fromWorker.pdf)).toEqual(Array.from(onPage.pdf))
+        expect(fromWorker.pageCount).toBe(onPage.pageCount)
+        expect(fromWorker.warnings).toEqual(onPage.warnings)
+        expect(fromWorker.warnings[0]?.source?.fileName).toContain(
+            'wasm-worker.test.tsx',
+        )
+    })
+
+    test('engine errors keep their code and path', async () => {
+        const worker = await inChannel()
+        const error = await worker
+            .render(brokenDocument())
+            .catch((reason: unknown) => reason)
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error).toMatchObject({
+            code: 'UNSUPPORTED_IMAGE',
+            path: 'pages[0].children[0]',
+        })
+        // The engine in the worker still renders afterwards.
+        expect((await worker.render(invoice)).byteLength).toBeGreaterThan(0)
+    })
+
+    test('a real worker renders while this thread stays responsive', async () => {
+        const worker = new Worker(
+            new URL('./render-worker.ts', import.meta.url),
+        )
+        const engine = await createWorkerEngine({ worker, fonts: [notoSans] })
+        engines.push(engine)
+        const small = await engine.render(invoice)
+        expect(new TextDecoder().decode(small.subarray(0, 5))).toBe('%PDF-')
+
+        let ticks = 0
+        const timer = setInterval(() => {
+            ticks++
+        }, 2)
+        try {
+            const started = performance.now()
+            const result = await engine.renderDetailed(longDocument(6000))
+            const elapsed = performance.now() - started
+            expect(result.pageCount).toBeGreaterThan(50)
+            // On the page, the WebAssembly engine would block every tick.
+            expect(ticks).toBeGreaterThan(Math.min(5, elapsed / 20))
+        } finally {
+            clearInterval(timer)
+        }
+    })
+})
