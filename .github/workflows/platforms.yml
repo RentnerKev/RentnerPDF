@@ -44,7 +44,6 @@ env:
     BUN_VERSION: 1.4.5
     NODE_VERSION: '24'
     CARGO_TERM_COLOR: always
-    MACOSX_DEPLOYMENT_TARGET: '11.0'
 
 jobs:
     native:
@@ -59,10 +58,6 @@ jobs:
                       host: windows-latest
                     - target: aarch64-pc-windows-msvc
                       host: windows-latest
-                    - target: x86_64-apple-darwin
-                      host: macos-latest
-                    - target: aarch64-apple-darwin
-                      host: macos-latest
                     # glibc 2.17 floor via the napi-rs cross toolchain.
                     - target: x86_64-unknown-linux-gnu
                       host: ubuntu-latest
@@ -278,16 +273,6 @@ jobs:
                       managers: npm pnpm yarn bun
                       runtimes: node bun
                       bun-no-cache: true
-                    - target: darwin-arm64
-                      host: macos-latest
-                      managers: npm pnpm yarn bun
-                      runtimes: node bun
-                    # Intel macOS: x64 Node.js under Rosetta 2 on an Apple silicon runner.
-                    - target: darwin-x64
-                      host: macos-latest
-                      managers: npm pnpm
-                      runtimes: node
-                      node-architecture: x64
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -298,7 +283,6 @@ jobs:
               uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version: ${{ env.NODE_VERSION }}
-                  architecture: ${{ matrix.node-architecture }}
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0

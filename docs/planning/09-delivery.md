@@ -6,14 +6,14 @@ The sibling `@rentnerkev` packages already have a mature GitHub setup (Conventio
 
 ## D-16 – Package naming and distribution
 
-| Artifact                 | Name                                       | Notes                                                                                                                                                              |
-| ------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Main npm package         | `@rentnerkev/pdf`                          | Consistent with `@rentnerkev/table`, `@rentnerkev/select`, …                                                                                                       |
-| Native platform packages | `@rentnerkev/pdf-<platform>`               | `win32-x64-msvc`, `win32-arm64-msvc`, `darwin-x64`, `darwin-arm64`, `linux-x64-gnu`, `linux-x64-musl`, `linux-arm64-gnu`, `linux-arm64-musl` (napi-rs conventions) |
-| WASM package             | `@rentnerkev/pdf-wasm` (name follows D-06) | Kept out of the main tarball so Node users do not download it                                                                                                      |
-| Rust crate               | `rentnerpdf`                               | Facade crate; internal crates `rentnerpdf-*`                                                                                                                       |
-| Docs site slug           | `pdf`                                      | Same website as the other packages, `/docs/pdf` and `/ai/pdf`                                                                                                      |
-| Optional unscoped alias  | `rentnerpdf` on npm                        | Only if squatting becomes a risk; a thin re-export, never a fork                                                                                                   |
+| Artifact                 | Name                                       | Notes                                                                                                                                |
+| ------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Main npm package         | `@rentnerkev/pdf`                          | Consistent with `@rentnerkev/table`, `@rentnerkev/select`, …                                                                         |
+| Native platform packages | `@rentnerkev/pdf-<platform>`               | `win32-x64-msvc`, `win32-arm64-msvc`, `linux-x64-gnu`, `linux-x64-musl`, `linux-arm64-gnu`, `linux-arm64-musl` (napi-rs conventions) |
+| WASM package             | `@rentnerkev/pdf-wasm` (name follows D-06) | Kept out of the main tarball so Node users do not download it                                                                        |
+| Rust crate               | `rentnerpdf`                               | Facade crate; internal crates `rentnerpdf-*`                                                                                         |
+| Docs site slug           | `pdf`                                      | Same website as the other packages, `/docs/pdf` and `/ai/pdf`                                                                        |
+| Optional unscoped alias  | `rentnerpdf` on npm                        | Only if squatting becomes a risk; a thin re-export, never a fork                                                                     |
 
 Name availability is checked in [02 – Market](02-market.md#name-availability).
 
@@ -30,10 +30,10 @@ Distribution model:
 | Node.js       | All LTS lines in support at release time (today: 22, 24, 26; Node 22 reaches end of life on 30.04.2027, so 1.0 will likely start at 24)                                             |
 | Bun           | Current stable minor and the previous one; own CI lane (napi-rs rates Bun "best effort")                                                                                            |
 | Deno          | Native addon via npm (`nodeModulesDir`, `--allow-ffi`), tested in CI; Deno Deploy uses WASM                                                                                         |
-| Browsers      | WASM build, last two versions of Chromium, Firefox, Safari                                                                                                                          |
+| Browsers      | WASM build, last two versions of Chromium and Firefox (Safari is not tested: no Apple CI)                                                                                           |
 | Edge runtimes | WASM build on Cloudflare Workers (128 MB memory, CPU-time limits per plan) with documented document-size guidance; Vercel Edge is not a target (Vercel recommends its Node runtime) |
 
-Operating systems/CPUs: Windows, macOS, Linux (glibc and musl) on x64 and ARM64.
+Operating systems/CPUs: Windows and Linux (glibc and musl) on x64 and ARM64 natively. macOS runs on the WebAssembly backend (`backend: 'auto'` falls back to it): no native darwin packages and no Apple runners in any workflow (maintainer decision, 01.12.2026). Native macOS packages can return later if Apple CI becomes acceptable.
 
 ## D-17 – Versioning and release flow
 
@@ -99,17 +99,15 @@ The sibling packages use MIT. Rust crates often use `MIT OR Apache-2.0` (Apache-
 
 Build and test matrix (based on the napi-rs package template, adjusted):
 
-| Target              | Build                                                  | Execute tests on                                             |
-| ------------------- | ------------------------------------------------------ | ------------------------------------------------------------ |
-| win32-x64-msvc      | `windows-latest`                                       | `windows-latest`                                             |
-| win32-arm64-msvc    | `windows-latest` (cross)                               | `windows-11-arm`                                             |
-| darwin-arm64        | `macos-latest` (arm64)                                 | `macos-latest`                                               |
-| darwin-x64          | `macos-latest` (cross)                                 | `macos-latest` via Rosetta 2 (Intel runners end around 2027) |
-| linux-x64-gnu       | `ubuntu-latest`, `--use-napi-cross` (glibc 2.17 floor) | `ubuntu-latest` + `node:slim` container                      |
-| linux-arm64-gnu     | `ubuntu-latest`, `--use-napi-cross`                    | `ubuntu-24.04-arm`                                           |
-| linux-x64-musl      | `ubuntu-latest`, `cargo zigbuild`                      | `node:alpine` container                                      |
-| linux-arm64-musl    | `ubuntu-latest`, `cargo zigbuild`                      | `ubuntu-24.04-arm` + Alpine                                  |
-| WASM (wasm-bindgen) | `ubuntu-latest`                                        | Playwright (Chromium, Firefox, WebKit), workerd/Miniflare    |
+| Target              | Build                                                  | Execute tests on                                  |
+| ------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| win32-x64-msvc      | `windows-latest`                                       | `windows-latest`                                  |
+| win32-arm64-msvc    | `windows-latest` (cross)                               | `windows-11-arm`                                  |
+| linux-x64-gnu       | `ubuntu-latest`, `--use-napi-cross` (glibc 2.17 floor) | `ubuntu-latest` + `node:slim` container           |
+| linux-arm64-gnu     | `ubuntu-latest`, `--use-napi-cross`                    | `ubuntu-24.04-arm`                                |
+| linux-x64-musl      | `ubuntu-latest`, `cargo zigbuild`                      | `node:alpine` container                           |
+| linux-arm64-musl    | `ubuntu-latest`, `cargo zigbuild`                      | `ubuntu-24.04-arm` + Alpine                       |
+| WASM (wasm-bindgen) | `ubuntu-latest`                                        | Playwright (Chromium, Firefox), workerd/Miniflare |
 
 GitHub's ARM64 Linux and Windows runners are free for public repositories since 08/2025. napi-rs marks its cross-compilation modes as experimental; every cross-built artifact is executed on matching hardware before release. Cross-compiling alone is not a passed test.
 

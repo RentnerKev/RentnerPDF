@@ -33,7 +33,7 @@ const raw = {
     napi: {
         binaryName: 'rentnerpdf',
         packageName: '@rentnerkev/pdf',
-        targets: ['x86_64-unknown-linux-musl', 'aarch64-apple-darwin'],
+        targets: ['x86_64-unknown-linux-musl', 'aarch64-pc-windows-msvc'],
     },
 }
 const root = raw as unknown as RootManifest
@@ -80,7 +80,7 @@ describe('platform packages', () => {
             engines: { node: '>=22.14.0' },
         })
         expect(
-            platformManifest(root, nativeTarget('aarch64-apple-darwin')),
+            platformManifest(root, nativeTarget('aarch64-pc-windows-msvc')),
         ).not.toHaveProperty('libc')
     })
 
@@ -99,7 +99,7 @@ describe('main package', () => {
     test('drops development fields and pins staged platform packages', () => {
         const manifest = mainManifest(raw, root, [
             nativeTarget('x86_64-unknown-linux-musl'),
-            nativeTarget('aarch64-apple-darwin'),
+            nativeTarget('aarch64-pc-windows-msvc'),
         ])
         for (const field of [
             'private',
@@ -111,7 +111,7 @@ describe('main package', () => {
             expect(manifest).not.toHaveProperty(field)
         expect(manifest.optionalDependencies).toEqual({
             '@rentnerkev/pdf-linux-x64-musl': '1.2.3',
-            '@rentnerkev/pdf-darwin-arm64': '1.2.3',
+            '@rentnerkev/pdf-win32-arm64-msvc': '1.2.3',
         })
         expect(manifest.exports).toEqual(raw.exports)
     })
