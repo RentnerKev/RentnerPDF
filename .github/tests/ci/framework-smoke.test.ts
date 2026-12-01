@@ -1,15 +1,25 @@
 import { expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
     clientLeaks,
     parseFrameworkOptions,
     presetRuntime,
+    readOptional,
     removeInstalledPackages,
     scopedBunfig,
 } from '../../scripts/ci/framework-smoke.ts'
-import { upstreamUrl } from '../../scripts/ci/local-registry.ts'
+import {
+    isPackageName,
+    npmMetadataUrl,
+} from '../../scripts/ci/local-registry.ts'
 
 test('parses options with defaults for the fixture', () => {
     expect(parseFrameworkOptions([])).toEqual({
@@ -18,6 +28,7 @@ test('parses options with defaults for the fixture', () => {
         route: '/invoice.pdf',
         pages: 2,
         dev: false,
+        relayNpm: false,
         env: {},
     })
     const options = parseFrameworkOptions([
@@ -30,8 +41,7 @@ test('parses options with defaults for the fixture', () => {
         '--pages',
         '3',
         '--dev',
-        '--upstream',
-        'https://registry.npmjs.org',
+        '--relay-npm',
         '--env',
         'ORIGIN=http://127.0.0.1',
     ])
@@ -41,7 +51,7 @@ test('parses options with defaults for the fixture', () => {
         route: '/api/invoices/RE-1',
         pages: 3,
         dev: true,
-        upstream: 'https://registry.npmjs.org',
+        relayNpm: true,
         env: { ORIGIN: 'http://127.0.0.1' },
     })
 })
@@ -88,13 +98,34 @@ test('runs each preset on its runtime', () => {
     expect(presetRuntime('bun')).toBe('bun')
 })
 
-test('builds upstream metadata URLs for scoped names', () => {
-    expect(
-        upstreamUrl('https://registry.npmjs.org/', '@rentnerkev/table'),
-    ).toBe('https://registry.npmjs.org/@rentnerkev%2ftable')
-    expect(upstreamUrl('https://registry.npmjs.org', 'react')).toBe(
-        'https://registry.npmjs.org/react',
+test('relays only valid package names to the npm registry', () => {
+    expect(npmMetadataUrl('@rentnerkev/table')).toBe(
+        'https://registry.npmjs.org/@rentnerkev%2ftable',
     )
+    expect(npmMetadataUrl('react')).toBe('https://registry.npmjs.org/react')
+    for (const name of ['react', '@rentnerkev/table', 'react-dom', 'a.b_c~d'])
+        expect(isPackageName(name)).toBe(true)
+    for (const name of [
+        '',
+        '@scope',
+        '../etc/passwd',
+        '@a/b/c',
+        '//evil.example/x',
+        'React',
+        '@a/b?x=1',
+    ])
+        expect(isPackageName(name)).toBe(false)
+})
+
+test('reads a missing file as undefined', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'rentnerpdf-read-'))
+    try {
+        expect(readOptional(join(directory, 'bunfig.toml'))).toBeUndefined()
+        writeFileSync(join(directory, 'bunfig.toml'), '[install]\n')
+        expect(readOptional(join(directory, 'bunfig.toml'))).toBe('[install]\n')
+    } finally {
+        rmSync(directory, { recursive: true, force: true })
+    }
 })
 
 test('removes installed RentnerPDF packages and nothing else', () => {

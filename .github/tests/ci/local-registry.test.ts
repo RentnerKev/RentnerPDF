@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -93,40 +91,43 @@ test('serves only indexed tarballs and read requests', async () => {
     expect(write.status).toBe(405)
 })
 
-test('relays packages it does not stage to an upstream registry', async () => {
-    const requested: string[] = []
-    const upstream = createServer((request, response) => {
-        requested.push(`${request.url} ${request.headers.accept}`)
-        if (request.url === '/@rentnerkev%2ftable')
-            response
-                .writeHead(200, { 'content-type': 'application/json' })
-                .end('{"name":"@rentnerkev/table"}')
-        else response.writeHead(404).end()
-    })
-    await new Promise<void>((done) => upstream.listen(0, '127.0.0.1', done))
-    const { port } = upstream.address() as AddressInfo
+test('relays valid names it does not stage, and nothing else', async () => {
+    const relayed: string[] = []
     const relaying = await startLocalRegistry(
         [entry],
         directory,
-        `http://127.0.0.1:${port}/`,
+        (name, accept) => {
+            relayed.push(`${name} ${accept}`)
+            return Promise.resolve(
+                name === '@rentnerkev/table'
+                    ? Response.json({ name })
+                    : new Response('{}', { status: 404 }),
+            )
+        },
     )
     try {
-        const relayed = await fetch(`${relaying.url}/@rentnerkev%2ftable`, {
+        const table = await fetch(`${relaying.url}/@rentnerkev%2ftable`, {
             headers: { accept: 'application/vnd.npm.install-v1+json' },
         })
-        expect(relayed.status).toBe(200)
-        expect(await relayed.json()).toEqual({ name: '@rentnerkev/table' })
+        expect(table.status).toBe(200)
+        expect(await table.json()).toEqual({ name: '@rentnerkev/table' })
         expect((await fetch(`${relaying.url}/left-pad`)).status).toBe(404)
+        // Not package names: answered locally, never relayed.
+        const refused = await Promise.all(
+            ['/..%2F..%2Fetc', '/%2F%2Fevil.example', '/A'].map((path) =>
+                fetch(`${relaying.url}${path}`),
+            ),
+        )
+        for (const response of refused) expect(response.status).toBe(404)
         const staged = await fetch(`${relaying.url}/@rentnerkev/pdf`)
         expect(((await staged.json()) as { name: string }).name).toBe(
             '@rentnerkev/pdf',
         )
-        expect(requested).toEqual([
-            '/@rentnerkev%2ftable application/vnd.npm.install-v1+json',
-            '/left-pad */*',
+        expect(relayed).toEqual([
+            '@rentnerkev/table application/vnd.npm.install-v1+json',
+            'left-pad */*',
         ])
     } finally {
         await relaying.close()
-        await new Promise((done) => upstream.close(done))
     }
 })

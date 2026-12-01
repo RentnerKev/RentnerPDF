@@ -15,7 +15,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import { hostTargetName, validPackageIndex } from '../release/packages.ts'
-import { startLocalRegistry } from './local-registry.ts'
+import { npmRelay, startLocalRegistry } from './local-registry.ts'
 
 // Framework consumer check (D-23): installs the staged packages from the
 // local registry into a Vite/Nitro app (the committed TanStack Start
@@ -36,7 +36,8 @@ export interface FrameworkSmokeOptions {
     route: string
     pages: number
     dev: boolean
-    upstream?: string
+    /** Relay the metadata of other packages of the scope to npm (--project). */
+    relayNpm: boolean
     env: Record<string, string>
 }
 
@@ -71,10 +72,18 @@ export function parseFrameworkOptions(
         route: values('--route')[0] ?? '/invoice.pdf',
         pages,
         dev: args.includes('--dev'),
-        ...(values('--upstream')[0] === undefined
-            ? {}
-            : { upstream: values('--upstream')[0]! }),
+        relayNpm: args.includes('--relay-npm'),
         env,
+    }
+}
+
+/** A file's text, or `undefined` when it does not exist (one read, no check first). */
+export function readOptional(path: string): string | undefined {
+    try {
+        return readFileSync(path, 'utf8')
+    } catch (error) {
+        if (isRecord(error) && error.code === 'ENOENT') return undefined
+        throw error
     }
 }
 
@@ -273,8 +282,14 @@ function checkOutput(output: string, preset: Preset): void {
 export function removeInstalledPackages(project: string): string[] {
     const removed: string[] = []
     const remove = (directory: string, pattern: RegExp) => {
-        if (!existsSync(directory)) return
-        for (const name of readdirSync(directory))
+        let names: string[]
+        try {
+            names = readdirSync(directory)
+        } catch (error) {
+            if (isRecord(error) && error.code === 'ENOENT') return
+            throw error
+        }
+        for (const name of names)
             if (pattern.test(name)) {
                 rmSync(join(directory, name), { recursive: true, force: true })
                 removed.push(join(directory, name))
@@ -300,9 +315,7 @@ async function prepareProject(
     /** Routes the scope to the registry; returns how to undo it. */
     const bunfig = (project: string): (() => void) => {
         const path = join(project, 'bunfig.toml')
-        const existing = existsSync(path)
-            ? readFileSync(path, 'utf8')
-            : undefined
+        const existing = readOptional(path)
         writeFileSync(path, scopedBunfig(existing ?? '', registry))
         return () =>
             existing === undefined
@@ -353,7 +366,7 @@ export async function frameworkSmoke(
     const registry = await startLocalRegistry(
         entries,
         join(dirname(options.index), 'tarballs'),
-        options.upstream,
+        options.relayNpm ? npmRelay : undefined,
     )
     // A private install cache, so a rebuilt 0.0.0 never comes from an old run.
     const cache = mkdtempSync(join(tmpdir(), 'rentnerpdf-bun-cache-'))

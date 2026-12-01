@@ -8,9 +8,9 @@ import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 // Minimal read-only npm registry for consumer tests. It serves the staged
 // RentnerPDF packages from packages/index.json, so npm, pnpm, Yarn and Bun can
 // resolve optional platform dependencies exactly as from the public registry.
-// With an upstream registry, it relays the metadata of every other package
-// (for projects that already use other packages of the scope); tarball URLs in
-// those documents still point at the upstream registry.
+// With a relay, it passes the metadata of every other package on, for
+// projects that already use other packages of the scope; tarball URLs in
+// those documents still point at the public registry.
 
 export interface LocalRegistry {
     url: string
@@ -82,18 +82,27 @@ export function packument(
     }
 }
 
-/** The metadata URL of a package on a registry (`@scope%2fname`). */
-export const upstreamUrl = (upstream: string, name: string): string =>
-    `${upstream.replace(/\/+$/, '')}/${name.replace('/', '%2f')}`
+/** Fetches a package's metadata from elsewhere; `accept` is the client's header. */
+export type Relay = (name: string, accept: string) => Promise<Response>
 
-async function relay(
-    upstream: string,
+/** A valid npm package name, optionally scoped (lowercase, no path tricks). */
+export const isPackageName = (name: string): boolean =>
+    /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/.test(name)
+
+/** The package's metadata URL on the public npm registry (`@scope%2fname`). */
+export const npmMetadataUrl = (name: string): string =>
+    `https://registry.npmjs.org/${name.replaceAll('/', '%2f')}`
+
+/** The relay to the public npm registry, the only upstream it talks to. */
+export const npmRelay: Relay = (name, accept) =>
+    fetch(npmMetadataUrl(name), { headers: { accept } })
+
+async function relayed(
+    relay: Relay,
     name: string,
     accept: string | undefined,
 ): Promise<{ status: number; type: string; body: string }> {
-    const response = await fetch(upstreamUrl(upstream, name), {
-        headers: { accept: accept ?? 'application/json' },
-    })
+    const response = await relay(name, accept ?? 'application/json')
     return {
         status: response.status,
         type: response.headers.get('content-type') ?? 'application/json',
@@ -104,7 +113,7 @@ async function relay(
 export async function startLocalRegistry(
     entries: readonly PackageIndexEntry[],
     tarballDirectory: string,
-    upstream?: string,
+    relay?: Relay,
 ): Promise<LocalRegistry> {
     const tarballs = readTarballs(entries, tarballDirectory)
     let baseUrl = ''
@@ -132,8 +141,8 @@ export async function startLocalRegistry(
         }
         const name = path.slice(1)
         const document = packument(entries, tarballs, name, baseUrl)
-        if (!document && upstream !== undefined) {
-            relay(upstream, name, request.headers.accept).then(
+        if (!document && relay !== undefined && isPackageName(name)) {
+            relayed(relay, name, request.headers.accept).then(
                 ({ status, type, body }) =>
                     response
                         .writeHead(status, { 'content-type': type })
