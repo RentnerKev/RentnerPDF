@@ -1,17 +1,18 @@
-import type { DocumentInput } from '../ir/Types/input.ts'
-import { isElement } from '../jsx/element.ts'
-import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
 import { raceAbort, throwIfAborted } from './abort.ts'
 import { createBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
-import { normalizeTheme } from '../theme/normalize.ts'
 import { registerBackend } from './markup.ts'
-import { engineNumbers } from './options.ts'
 import { pdfBytes } from './pdf-bytes.ts'
+import {
+    engineThemeWarnings,
+    prepareEngineOptions,
+    prepareInput as prepare,
+    prepareInputSync as prepareSync,
+} from './prepare.ts'
 import { renderBatch } from './render-many.ts'
-import { toRenderResult, toWarning } from './render-result.ts'
+import { toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
 import type { Backend } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
@@ -22,18 +23,6 @@ import type {
     RenderOptions,
 } from './Types/render-options.ts'
 import type { PdfBytes, RenderResult } from './Types/render-result.ts'
-
-interface Prepared {
-    readonly document: DocumentInput
-    readonly locate?: SourceLocator
-}
-
-// Elements are evaluated to the IR first; IR documents pass through.
-const prepare = async (input: RenderInput): Promise<Prepared> =>
-    isElement(input) ? evaluate(input) : { document: input }
-
-const prepareSync = (input: RenderInput): Prepared =>
-    isElement(input) ? evaluateSync(input) : { document: input }
 
 const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)
@@ -47,35 +36,22 @@ const rethrow = (error: unknown, locate?: SourceLocator): never => {
 export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
-    const numbers = engineNumbers(options)
-    const theme = normalizeTheme(options.theme, options.rootFontSize)
-    const defaultFonts =
-        options.defaultFont === false ? [] : await loadDefaultFonts()
+    const prepared = prepareEngineOptions(options)
+    const defaultFonts = prepared.defaultFont ? await loadDefaultFonts() : []
     let backend: Backend
     try {
         backend = await createBackend(
             options.backend ?? 'auto',
-            {
-                fonts: options.fonts ?? [],
-                defaultFonts,
-                strict: options.strict ?? false,
-                imageCacheBytes: numbers.imageCacheBytes,
-                shapedRunsMax: numbers.shapedRunsMax,
-                threads: numbers.threads,
-                limits: numbers.limits,
-                theme: theme.backend,
-            },
+            { ...prepared.settings, defaultFonts },
             options.wasmModule,
         )
     } catch (error) {
         return rethrow(error)
     }
-    const themeWarnings = Object.freeze([
-        ...theme.warnings,
-        ...backend.themeWarnings.map((warning) =>
-            toWarning(warning, undefined),
-        ),
-    ])
+    const themeWarnings = engineThemeWarnings(
+        prepared.themeWarnings,
+        backend.themeWarnings,
+    )
 
     const render = async (
         input: RenderInput,

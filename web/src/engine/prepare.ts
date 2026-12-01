@@ -1,0 +1,56 @@
+// The steps every engine takes before a backend renders: `createEngine`
+// options are validated and converted once, and each render input becomes
+// an IR document (elements are evaluated, IR documents pass through). The
+// Web Worker engine (`@rentnerkev/pdf/worker`) shares them with
+// `createEngine`.
+import { isElement } from '../jsx/element.ts'
+import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
+import type { Evaluated } from '../jsx/Types/evaluate.ts'
+import { normalizeTheme } from '../theme/normalize.ts'
+import { engineNumbers } from './options.ts'
+import { toWarning } from './render-result.ts'
+import type { BackendWarning, PreparedEngineOptions } from './Types/backend.ts'
+import type { EngineOptions, RenderInput } from './Types/engine.ts'
+import type { RenderWarning } from './Types/render-result.ts'
+
+/**
+ * Validates `options` (threads, cache sizes, limits, theme) and converts
+ * them into the backends' settings; throws before any engine exists.
+ */
+export function prepareEngineOptions(
+    options: EngineOptions,
+): PreparedEngineOptions {
+    const numbers = engineNumbers(options)
+    const theme = normalizeTheme(options.theme, options.rootFontSize)
+    return {
+        settings: {
+            fonts: options.fonts ?? [],
+            strict: options.strict ?? false,
+            imageCacheBytes: numbers.imageCacheBytes,
+            shapedRunsMax: numbers.shapedRunsMax,
+            threads: numbers.threads,
+            limits: numbers.limits,
+            theme: theme.backend,
+        },
+        defaultFont: options.defaultFont !== false,
+        themeWarnings: theme.warnings,
+    }
+}
+
+/** `Engine.themeWarnings`: the collected warnings, then the backend's. */
+export const engineThemeWarnings = (
+    collected: readonly RenderWarning[],
+    backend: readonly BackendWarning[],
+): readonly RenderWarning[] =>
+    Object.freeze([
+        ...collected,
+        ...backend.map((warning) => toWarning(warning, undefined)),
+    ])
+
+/** Evaluates an element to the IR; IR documents pass through. */
+export const prepareInput = async (input: RenderInput): Promise<Evaluated> =>
+    isElement(input) ? evaluate(input) : { document: input }
+
+/** Like {@link prepareInput}, for synchronous component trees. */
+export const prepareInputSync = (input: RenderInput): Evaluated =>
+    isElement(input) ? evaluateSync(input) : { document: input }
