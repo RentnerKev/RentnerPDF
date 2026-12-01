@@ -199,6 +199,17 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
 const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, { engine })
 ```
 
+Implementation details settled in Phase 3 round 1 (`web/src/react`, `web/src/react.ts`; Rust `markup`):
+
+- **Entry point:** `@rentnerkev/pdf/react` exports the components `Document`, `Page`, `View`, `Text`, `Image`, `Svg`, `Link`, `Anchor`, `PageBreak`, `Keep`, `Table`, `Row`, `Cell`, `PageNumber`, `TotalPages` and `Marker`, `renderToPdf(element, { engine?, signal?, timeoutMs? })`, `renderToPdfDetailed()` (page count, warnings, wrap diagnostics) and the shared prop types. Their props are the own runtime's props with `ReactNode` as node type; a type test (`web/src/tests/types/react.tsx`) asserts that every component's props equal `…Props<ReactNode>` and that the non-node props of both paths are identical. `react` and `react-dom` (`^19.0.0`) are optional peer dependencies; the main package keeps zero dependencies. Without `engine`, `renderToPdf` uses the engine `render()` creates on first use.
+- **Rendering:** a namespace import of `react-dom/static` with feature detection: `prerender` where it exists (React 19.2+ on Node.js, every edge and browser build), else `prerenderToNodeStream` (React 19.0 and 19.1 on Node.js). The prelude is collected as UTF-8 bytes and handed to Rust as they are. Every error React reports fails the render with that error, including errors inside `<Suspense>` that server rendering would hide behind the fallback and React 19.3's `browser()` bailouts; the error gets React's `componentStack`. A render React postponed fails with `INCOMPLETE_RENDER`. `timeoutMs` uses a ref'd timer (a `use()` promise that never settles fails the render instead of letting Node.js exit), `signal` aborts the React render; both reject with `RentnerPdfError` code `ABORTED` (the signal's reason as `cause`). The engine work after React has finished is not interrupted.
+- **Markup dialect:** every component renders one `rpdf-*` custom element (`rpdf-document`, `rpdf-page`, `rpdf-slot`, `rpdf-view`, `rpdf-text`, `rpdf-image`, `rpdf-svg`, `rpdf-table`, `rpdf-row`, `rpdf-cell`, `rpdf-page-number`, `rpdf-total-pages`, `rpdf-marker`) with `React.createElement`, so the app's `JSX.IntrinsicElements` stay untouched. `Link`, `Anchor`, `PageBreak` and `Keep` are `rpdf-view`s. The components build the IR fields with the factories and serialize them explicitly: names in kebab case (`cellClassName` → `cell-class-name`), `className` through React as `class`, typed `style` as the JSON attribute `style-json` (the IR's numbers are points; React would write them as pixels), booleans as `''` and `'false'`, numbers in decimal, structured values (`columns`, `bookmark`, `markers`, `numbering`, variants) as JSON. `header`, `footer` and the variants' regions render as `<rpdf-slot name="header">`, `name="first.footer"` and so on; an empty variant slot removes the template's region. Development builds of React add a `debug` id per element (its owner stack from `captureOwnerStack()`, React 19.1+).
+- **Registry:** each render has a registry, provided by context, for what React cannot put into attributes: image bytes, SVG markup and letterhead PDFs become asset indices (deduplicated by buffer identity and SVG string, like the IR encoder), and a data table's `data` goes into the columnar channel (D-06), cached per rows array and column, so a component that React renders again after it suspended writes its rows once. The markup keeps the row count and the cell ranges; 1,000 data rows add about 1 KiB of markup.
+- **Engine side:** the Rust `markup` module parses the dialect with a strict vocabulary (unknown elements and attributes are `INVALID_DOCUMENT`), tolerant comment handling (React's `<!-- -->` text separators and completed Suspense markers are ignored) and `INCOMPLETE_RENDER` for the error and pending boundary markers `<!--$!-->` and `<!--$?-->`. It applies the own runtime's tree rules (whitespace between boxes, text only in `Text` and `Cell`, a cell's text as one text node, several header nodes in a view) and then the same validation as the JSON path, so both produce the same IR: the scenario parity test renders an invoice written once for both paths (`web/src/tests/react/scenarios`) and every corpus document through React and requires byte-identical PDFs; the WebAssembly parity test renders the React invoice on both backends. The markup counts against `maxInputBytes`, elements against `maxNodes` and nesting against `maxDepth` while parsing.
+- **Errors:** errors of the engine with an IR path get the owner stack of the deepest element along that path as `componentStack` in React development builds (the bindings map `debug` ids back to IR paths on demand). Production builds carry no `debug` ids and no stacks for engine errors; errors thrown during the React render always carry React's component stack.
+- **Data loading and `NODE_ENV`:** load data with `use()` (inside or outside `<Suspense>`), not with `async` components: React documents `async` components for Server Components only, although `react-dom/static` renders them today. Servers must run React's production build (`NODE_ENV=production`, or a bundle that inlines it): the development build is about five times slower on element-heavy documents (Spike E). Large tables belong in `<Table data columns>`, which keeps React's share small.
+- **Mixing paths:** own-runtime components inside a React tree and React components in the own runtime fail with a message that names the right import.
+
 ### Factories
 
 ```ts
@@ -376,11 +387,16 @@ interface RenderOptions {
     attachments?: Attachment[] // e.g. ZUGFeRD/Factur-X XML
 }
 
-// React path (from @rentnerkev/pdf/react)
+// React path (from @rentnerkev/pdf/react); Phase 3 round 1 implements
+// `engine`, `signal` and `timeoutMs` of these options.
 declare function renderToPdf(
     element: React.ReactNode,
-    options: RenderOptions & { engine?: Engine },
+    options?: RenderOptions & { engine?: Engine; timeoutMs?: number },
 ): Promise<Uint8Array>
+declare function renderToPdfDetailed(
+    element: React.ReactNode,
+    options?: RenderOptions & { engine?: Engine; timeoutMs?: number },
+): Promise<RenderResult>
 
 // Convenience for scripts: lazily creates and reuses a default engine.
 declare function render(
@@ -393,7 +409,7 @@ Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` 
 
 ## Errors and warnings
 
-- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `UNBREAKABLE_CONTENT`, `ABORTED`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path).
+- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `INCOMPLETE_RENDER`, `UNBREAKABLE_CONTENT`, `ABORTED`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path). `INCOMPLETE_RENDER` (since Phase 3) means the React render did not complete: markup with an error or pending Suspense boundary, or postponed parts. `ABORTED` is used by the React path's `signal` and `timeoutMs` so far.
 - Warnings (unsupported class, ignored variant, clipped overflow, missing glyph fallback) in `renderDetailed()`; `strict` promotes them to errors, except `IGNORED_VARIANT` and `NO_EFFECT`, which stay warnings (see D-08).
 - Panics never crash the host: native panics become `INTERNAL` errors; a panicked WASM instance is discarded and recreated.
 

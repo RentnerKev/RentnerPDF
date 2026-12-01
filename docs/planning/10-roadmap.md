@@ -100,6 +100,15 @@ Moved on from the data tables: custom cell components and element rows next to d
 
 Exit: a React developer builds a DIN 5008 invoice in an existing TanStack Start project from the docs alone, with IntelliSense, `cn()` and shared tokens working; migration notes from React-PDF exist; S14 shows the React-path overhead.
 
+Status (01.12.2026), round 1, React integration (D-09); details in [05 – API](05-api.md#react-components):
+
+- **`@rentnerkev/pdf/react`:** the own runtime's components with the same names and props (`ReactNode` as node type, checked by a type test), `renderToPdf` and `renderToPdfDetailed` with `react-dom/static` (`prerender`, else `prerenderToNodeStream`), every React error as a rejection with `componentStack`, `timeoutMs` and `signal` (`ABORTED`), explicit prop serialization into the `rpdf-*` markup and a per-render registry for images, SVGs, letterheads and the columnar channel of data tables. `react` and `react-dom` are optional peers; the main package keeps zero dependencies.
+- **Rust `markup` module:** a strict parser for the dialect with tolerant comments, `INCOMPLETE_RENDER` for React's error and pending boundaries, the own runtime's tree rules and the JSON path's validation and limits, so both inputs give the same IR; napi and WASM entry points next to the IR ones; owner stacks of React's development build for engine errors at an IR path; fuzzing per [07 – Security](07-security.md#supply-chain).
+- **Quality:** React tests for hooks, context, `use()`/Suspense and every failure path, byte-identical PDFs for an invoice written once for both paths and for every corpus document through React (also on WebAssembly for the invoice), and a CI matrix over React 19.0.0, the latest release and the canary channel with React's development and production builds and a Node.js smoke test.
+- **S14** in [`benchmarks/`](../../benchmarks/README.md): S2, S4 and S12 through the factories, the own JSX runtime and React, with byte-identical output.
+
+Moved to round 2: framework recipes (Node, Bun, TanStack Start, Next.js) and the decision on the Vite plugin (D-23), consumer tests in a copy of TanStack Dummy (Node, Bun, Cloudflare presets), `docs/usage.md` and migration notes from React-PDF, the WASM playground, and the S13 event-loop measurement for React renders.
+
 ## Phase 4 – `0.4.0` "Performance"
 
 - Engine-scoped caches (fonts, shaped runs, styles; the image cache landed in Phase 2), engine thread pool, `renderMany()`, `renderToStream()`.
