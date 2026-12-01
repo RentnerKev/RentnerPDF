@@ -59,7 +59,8 @@ impl ShapedText {
             let clusters = &shaped.clusters[fragment.clusters.clone()];
             let mut glyphs = Vec::new();
             let mut push_cluster = |cluster: &Cluster| {
-                let range = cluster.text.start - first.text.start..cluster.text.end - first.text.start;
+                let range =
+                    cluster.text.start - first.text.start..cluster.text.end - first.text.start;
                 let start = glyphs.len();
                 glyphs.extend(
                     shaped
@@ -89,7 +90,8 @@ impl ShapedText {
             // last cluster in paint order.
             if let Some(hyphen) = hyphen {
                 let range = if shaped.text.get(last.text.clone()) == Some(SOFT_HYPHEN) {
-                    let range = last.text.start - first.text.start..last.text.end - first.text.start;
+                    let range =
+                        last.text.start - first.text.start..last.text.end - first.text.start;
                     glyphs.retain(|glyph| glyph.text != range);
                     range
                 } else {

@@ -83,10 +83,7 @@ fn auto_hyphenation_needs_a_language_and_hyphens_auto() {
             hyphens,
             ..auto("de", f32::INFINITY)
         };
-        assert_eq!(
-            points(&layout("Silbentrennung", &style)),
-            "Silbentrennung"
-        );
+        assert_eq!(points(&layout("Silbentrennung", &style)), "Silbentrennung");
     }
 }
 
@@ -121,7 +118,11 @@ fn hyphenated_lines_end_with_a_hyphen_within_the_width() {
     assert!(lines.iter().any(|line| line.is_hyphenated()));
     let mut joined = String::new();
     for line in lines {
-        assert!(line.width() <= 90.0 + 1e-3, "{:?}", line_text(&paragraph, line));
+        assert!(
+            line.width() <= 90.0 + 1e-3,
+            "{:?}",
+            line_text(&paragraph, line)
+        );
         joined.push_str(&paragraph.text()[line.text()]);
         if line.is_hyphenated() {
             // The line ends inside a word, at a point.
@@ -133,7 +134,13 @@ fn hyphenated_lines_end_with_a_hyphen_within_the_width() {
     // The hyphens are drawn, not inserted into the text.
     assert_eq!(joined, text);
 
-    let unhyphenated = layout(text, &ParagraphStyle { max_width: 90.0, ..ParagraphStyle::default() });
+    let unhyphenated = layout(
+        text,
+        &ParagraphStyle {
+            max_width: 90.0,
+            ..ParagraphStyle::default()
+        },
+    );
     assert!(lines.len() <= unhyphenated.lines().len());
 }
 
@@ -148,16 +155,29 @@ fn the_hyphen_counts_for_the_line_width() {
         .sum();
     let hyphen = first.width() - letters;
     // Noto Sans' hyphen is 322 units per 1000 at 12 pt.
-    assert!((hyphen - 0.322 * 12.0).abs() < 0.01, "hyphen width {hyphen}");
+    assert!(
+        (hyphen - 0.322 * 12.0).abs() < 0.01,
+        "hyphen width {hyphen}"
+    );
     // The fragment carries the hyphen too.
-    let fragments: f32 = first.fragments().iter().map(|fragment| fragment.width()).sum();
+    let fragments: f32 = first
+        .fragments()
+        .iter()
+        .map(|fragment| fragment.width())
+        .sum();
     assert!((fragments - first.width()).abs() < 1e-4);
 }
 
 #[test]
 fn the_min_content_width_is_the_widest_syllable_with_its_hyphen() {
     let hyphenated = layout("Silbentrennung", &auto("de", 0.0));
-    let plain = layout("Silbentrennung", &ParagraphStyle { max_width: 0.0, ..ParagraphStyle::default() });
+    let plain = layout(
+        "Silbentrennung",
+        &ParagraphStyle {
+            max_width: 0.0,
+            ..ParagraphStyle::default()
+        },
+    );
     assert_eq!(plain.lines().len(), 1);
     assert_eq!(hyphenated.lines().len(), 4);
     assert!(hyphenated.width() < plain.width());
@@ -191,7 +211,12 @@ fn soft_hyphens_break_with_a_hyphen_unless_hyphens_none() {
     };
     let paragraph = layout(text, &none);
     assert_eq!(paragraph.lines().len(), 1);
-    assert!(!paragraph.clusters().iter().any(|cluster| cluster.break_before()));
+    assert!(
+        !paragraph
+            .clusters()
+            .iter()
+            .any(|cluster| cluster.break_before())
+    );
 }
 
 #[test]

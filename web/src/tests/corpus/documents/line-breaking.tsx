@@ -156,8 +156,8 @@ export function LineBreaking(): PdfElement {
                     >
                         <Text className="text-justify text-indigo-700">
                             Ein Link im Blocksatz: Die vollständigen
-                            Zahlungsbedingungen und Hinweise zum Widerruf
-                            finden Sie auf unserer Website unter dem Abschnitt
+                            Zahlungsbedingungen und Hinweise zum Widerruf finden
+                            Sie auf unserer Website unter dem Abschnitt
                             Kundenservice.
                         </Text>
                     </Link>
@@ -169,9 +169,10 @@ export function LineBreaking(): PdfElement {
                         <Row>
                             <Cell className="font-bold">Position</Cell>
                             <Cell className="text-justify hyphens-auto">
-                                Wartungsvereinbarung für Datenverarbeitungsanlagen
-                                einschließlich Fernwartung, Ersatzteilbevorratung
-                                und Dokumentationspflichten.
+                                Wartungsvereinbarung für
+                                Datenverarbeitungsanlagen einschließlich
+                                Fernwartung, Ersatzteilbevorratung und
+                                Dokumentationspflichten.
                             </Cell>
                         </Row>
                     </Table>

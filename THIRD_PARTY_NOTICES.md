@@ -50,13 +50,13 @@ SOFTWARE.
 
 The engine compiles in the hyphenation patterns of [hypher](https://github.com/typst/hypher) 0.1.8 (code: MIT OR Apache-2.0), which converts the [hyph-utf8](https://www.hyphenation.org/tex) pattern files into tries at build time. The default build embeds five languages, each under a permissive license:
 
-| Language                   | Pattern file       | Copyright                                                                           | License                                     |
-| -------------------------- | ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------- |
-| German (reformed spelling) | `hyph-de-1996.tex` | Copyright (c) 2013-2024 Deutschsprachige Trennmustermannschaft                      | MIT                                         |
-| English (American)         | `hyph-en-us.tex`   | Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken                                   | Notice below                                |
-| Spanish                    | `hyph-es.tex`      | Copyright (C) 1993, 1997 Javier Bezos, 2001-2019 Javier Bezos, CervanTeX            | MIT                                         |
-| French                     | `hyph-fr.tex`      | Copyright (C) 1994-2002 Daniel Flipo, Bernard Gaulle, 2016 Arthur Reutenauer        | MIT                                         |
-| Italian                    | `hyph-it.tex`      | Copyright (C) 2008-2011 Claudio Beccari                                             | MIT (the file offers LPPL 1.3 or MIT)       |
+| Language                   | Pattern file       | Copyright                                                                    | License                               |
+| -------------------------- | ------------------ | ---------------------------------------------------------------------------- | ------------------------------------- |
+| German (reformed spelling) | `hyph-de-1996.tex` | Copyright (c) 2013-2024 Deutschsprachige Trennmustermannschaft               | MIT                                   |
+| English (American)         | `hyph-en-us.tex`   | Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken                            | Notice below                          |
+| Spanish                    | `hyph-es.tex`      | Copyright (C) 1993, 1997 Javier Bezos, 2001-2019 Javier Bezos, CervanTeX     | MIT                                   |
+| French                     | `hyph-fr.tex`      | Copyright (C) 1994-2002 Daniel Flipo, Bernard Gaulle, 2016 Arthur Reutenauer | MIT                                   |
+| Italian                    | `hyph-it.tex`      | Copyright (C) 2008-2011 Claudio Beccari                                      | MIT (the file offers LPPL 1.3 or MIT) |
 
 The English patterns carry this notice:
 

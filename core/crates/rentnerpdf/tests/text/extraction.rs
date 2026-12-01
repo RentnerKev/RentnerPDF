@@ -165,7 +165,10 @@ fn hyphenated_words_extract_whole_with_a_soft_hyphen() {
         .count();
     assert!(hyphenated > 0, "{lines:?}");
     // The inserted glyph is never a plain hyphen in the text.
-    assert!(lines.iter().all(|line| !line.trim_end().ends_with('-')), "{lines:?}");
+    assert!(
+        lines.iter().all(|line| !line.trim_end().ends_with('-')),
+        "{lines:?}"
+    );
     assert_eq!(join(&lines), TEXT);
 }
 
@@ -174,14 +177,25 @@ fn soft_hyphens_in_the_text_extract_where_the_line_breaks() {
     let engine = default_engine();
     let text = "Rechnungs\u{AD}betrag und Liefer\u{AD}bedingungen";
     let lines = extract(render(&engine, "w-[80pt]", text));
-    assert_eq!(lines, ["Rechnungs\u{AD}", "betrag und", "Liefer\u{AD}", "bedingungen"]);
+    assert_eq!(
+        lines,
+        [
+            "Rechnungs\u{AD}",
+            "betrag und",
+            "Liefer\u{AD}",
+            "bedingungen"
+        ]
+    );
     assert_eq!(join(&lines), text.replace(SOFT_HYPHEN, ""));
 }
 
 #[test]
 fn pretty_and_balanced_lines_extract_every_word() {
     let engine = default_engine();
-    for class_name in ["w-[180pt] text-pretty hyphens-auto", "w-[180pt] text-balance"] {
+    for class_name in [
+        "w-[180pt] text-pretty hyphens-auto",
+        "w-[180pt] text-balance",
+    ] {
         let lines = extract(render(&engine, class_name, TEXT));
         assert_eq!(join(&lines), TEXT, "{class_name}");
     }

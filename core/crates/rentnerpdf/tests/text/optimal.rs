@@ -108,7 +108,12 @@ fn pretty_breaking_keeps_forced_breaks_and_overflowing_words() {
     );
     assert_eq!(
         texts(&paragraph),
-        ["Die", "Donaudampfschifffahrtsgesellschaft", "fährt", "ab Passau"]
+        [
+            "Die",
+            "Donaudampfschifffahrtsgesellschaft",
+            "fährt",
+            "ab Passau"
+        ]
     );
 }
 

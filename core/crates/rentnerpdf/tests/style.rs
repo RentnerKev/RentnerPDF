@@ -432,7 +432,11 @@ fn line_breaking_classes_and_typed_style_reach_the_text_pipeline() {
     ] {
         let from_classes = pdf(&format!(r#","className":"{classes}""#));
         let from_style = pdf(&format!(r#","style":{style}"#));
-        assert!(from_classes.warnings.is_empty(), "{:?}", from_classes.warnings);
+        assert!(
+            from_classes.warnings.is_empty(),
+            "{:?}",
+            from_classes.warnings
+        );
         assert!(from_classes.pdf == from_style.pdf, "{classes}");
         if classes.starts_with("hyphens-auto") {
             assert!(from_classes.pdf != plain.pdf, "{classes}");
@@ -462,14 +466,27 @@ fn hyphens_auto_without_patterns_has_no_effect_and_warns() {
         output
             .warnings
             .iter()
-            .map(|warning| (warning.code(), warning.path().map(str::to_owned), warning.message().to_owned()))
+            .map(|warning| {
+                (
+                    warning.code(),
+                    warning.path().map(str::to_owned),
+                    warning.message().to_owned(),
+                )
+            })
             .collect::<Vec<_>>()
     };
     let without = warnings(&document("", ""));
     assert_eq!(without.len(), 1);
     assert_eq!(without[0].0, WarningCode::NoEffect);
-    assert_eq!(without[0].1.as_deref(), Some("pages[0].children[0].children[0]"));
-    assert!(without[0].2.contains("needs a language"), "{}", without[0].2);
+    assert_eq!(
+        without[0].1.as_deref(),
+        Some("pages[0].children[0].children[0]")
+    );
+    assert!(
+        without[0].2.contains("needs a language"),
+        "{}",
+        without[0].2
+    );
 
     let unsupported = warnings(&document(r#","meta":{"lang":"ja"}"#, ""));
     assert_eq!(unsupported.len(), 1);

@@ -106,13 +106,15 @@ describe('line breaking', () => {
                         <Text className="text-balance font-bold">
                             Bericht über die Prüfung des Jahresabschlusses
                         </Text>
-                        <Text>{'Rechnungs\u00ADbetrag Liefer\u00ADbedingung'}</Text>
+                        <Text>
+                            {'Rechnungs\u00ADbetrag Liefer\u00ADbedingung'}
+                        </Text>
                     </View>
                 </Page>
             </Document>
         )
-        expect(same(await native.render(element), await wasm.render(element))).toBe(
-            true,
-        )
+        expect(
+            same(await native.render(element), await wasm.render(element)),
+        ).toBe(true)
     })
 })

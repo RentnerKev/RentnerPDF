@@ -4,9 +4,9 @@
 use super::color::{Color, parse_color};
 use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
-    ObjectFit, ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform,
-    TextWrapStyle, VerticalAlign,
+    FlexDirection, FlexWrap, FontStyle, GridTemplate, Hyphens, LengthOrAuto, LineHeight, ObjectFit,
+    ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform, TextWrapStyle,
+    VerticalAlign,
 };
 use super::theme::{Theme, parse_font_family, parse_line_height};
 use super::units::Length;
