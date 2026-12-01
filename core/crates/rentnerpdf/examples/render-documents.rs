@@ -3,13 +3,16 @@
 //! (`fixtures/themes/corpus.json`), which only adds tokens.
 //!
 //! ```sh
-//! cargo run --example render-documents -- <output-dir> [<document.json>...]
+//! cargo run --example render-documents -- [--standard <name>] <output-dir> [<document.json>...]
 //! ```
 //!
 //! Without document arguments it renders the corpus in `fixtures/documents`.
 //! A document's images come from `<name>.assets.json` next to it: the asset
 //! files in index order, as paths below `fixtures/`. CI uses it to compare
-//! the output bytes across platforms (determinism).
+//! the output bytes across platforms (determinism) and, with `--standard
+//! pdf-ua-1`, to check the corpus with veraPDF: the option sets the
+//! documents' `standards` and leaves out their letterheads, which the
+//! standards do not allow (embedded PDF pages).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -91,13 +94,42 @@ fn corpus_theme() -> Result<ThemeOptions, String> {
     Ok(theme)
 }
 
+/// `ir` with `standard` selected and without letterheads.
+fn with_standard(ir: &[u8], standard: &str) -> Result<Vec<u8>, String> {
+    let mut document: serde_json::Value =
+        serde_json::from_slice(ir).map_err(|error| error.to_string())?;
+    document["standards"] = serde_json::json!([standard]);
+    for page in document["pages"].as_array_mut().into_iter().flatten() {
+        let Some(page) = page.as_object_mut() else {
+            continue;
+        };
+        page.remove("letterhead");
+        for variant in ["first", "odd", "even", "last"] {
+            if let Some(variant) = page.get_mut(variant).and_then(|v| v.as_object_mut()) {
+                variant.remove("letterhead");
+            }
+        }
+    }
+    serde_json::to_vec(&document).map_err(|error| error.to_string())
+}
+
 fn run() -> Result<usize, String> {
-    let mut arguments = std::env::args_os().skip(1);
-    let output = PathBuf::from(
-        arguments
-            .next()
-            .ok_or("usage: render-documents <output-dir> [<document.json>...]")?,
-    );
+    const USAGE: &str =
+        "usage: render-documents [--standard <name>] <output-dir> [<document.json>...]";
+    let mut arguments = std::env::args_os().skip(1).peekable();
+    let standard = if arguments
+        .next_if(|argument| argument == "--standard")
+        .is_some()
+    {
+        let name = arguments.next().ok_or(USAGE)?;
+        Some(
+            name.into_string()
+                .map_err(|_| "the standard is not UTF-8")?,
+        )
+    } else {
+        None
+    };
+    let output = PathBuf::from(arguments.next().ok_or(USAGE)?);
     let mut inputs: Vec<PathBuf> = arguments.map(PathBuf::from).collect();
     if inputs.is_empty() {
         inputs = corpus()?;
@@ -116,7 +148,11 @@ fn run() -> Result<usize, String> {
     std::fs::create_dir_all(&output)
         .map_err(|error| format!("create {}: {error}", output.display()))?;
     for input in &inputs {
-        let ir = read(input)?;
+        let mut ir = read(input)?;
+        if let Some(standard) = &standard {
+            ir = with_standard(&ir, standard)
+                .map_err(|error| format!("{}: {error}", input.display()))?;
+        }
         let pdf = engine
             .render(RenderInput::new(&ir).with_assets(assets(input)?))
             .map_err(|error| format!("{}: {error}", input.display()))?;

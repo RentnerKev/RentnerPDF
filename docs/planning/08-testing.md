@@ -91,5 +91,6 @@ Fonts in the corpus must have redistributable licenses (OFL, Apache-2.0). Test d
 | Native build + Node/Bun tests on Linux x64                                     | Every PR                                            |
 | Full platform matrix (8 native targets + WASM), consumer installs, determinism | PRs touching core/bindings/packaging, main, release |
 | Visual regression (hayro)                                                      | PRs and main pushes touching core, fixtures, fonts  |
+| veraPDF PDF/UA-1 on the corpus (Accessibility workflow)                        | PRs and main pushes touching core, fixtures, fonts  |
 | veraPDF / Mustang conformance, cross-viewer (PDFium), fuzzing (time-boxed)     | Scheduled (nightly/weekly), main, release           |
 | Soak tests (long batch runs for leaks)                                         | Release preparation only, per Rentner-Rules         |

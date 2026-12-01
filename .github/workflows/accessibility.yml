@@ -1,0 +1,104 @@
+name: Accessibility
+
+# PDF/UA-1 output against the reference validator (Phase 5, 08 – Testing):
+# every corpus document, rendered as PDF/UA-1 by examples/render-documents.rs
+# (`--standard pdf-ua-1` leaves out letterheads, which PDF/UA does not
+# allow), must pass veraPDF's PDF/UA-1 profile. Linux only. veraPDF is pinned
+# by version and SHA-256; the PDF/A checks use the same jar, and both move
+# into one standards job once they are on main.
+
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - core/**
+            - fixtures/**
+            - web/src/fonts/**
+            - .github/workflows/accessibility.yml
+    push:
+        branches: [main]
+        paths:
+            - core/**
+            - fixtures/**
+            - web/src/fonts/**
+            - .github/workflows/accessibility.yml
+    workflow_dispatch:
+
+concurrency:
+    group: accessibility-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    CARGO_TERM_COLOR: always
+    CARGO_BUILD_WARNINGS: deny
+    VERAPDF_VERSION: 1.30.4
+    VERAPDF_SHA256: f00c4d2a18dd3af7e9450bc9ac6688726fc4acf1a9d97d52e3e992021e84f93e
+
+jobs:
+    verapdf:
+        name: veraPDF PDF/UA-1
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Set up Java
+              # veraPDF needs Java 17 or later.
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+              with:
+                  distribution: temurin
+                  java-version: '21'
+                  java-package: jre
+
+            - name: Install veraPDF
+              # The greenfield CLI from Maven Central; nothing runs unless the
+              # checksum matches.
+              run: |
+                  set -euo pipefail
+                  jar="$RUNNER_TEMP/verapdf-cli-$VERAPDF_VERSION.jar"
+                  curl --fail --silent --show-error --location --retry 3 --output "$jar" \
+                    "https://repo1.maven.org/maven2/org/verapdf/apps/cli/$VERAPDF_VERSION/cli-$VERAPDF_VERSION.jar"
+                  echo "$VERAPDF_SHA256  $jar" | sha256sum --check --strict -
+
+            - name: Render the corpus as PDF/UA-1
+              working-directory: core
+              run: cargo run --locked -q -p rentnerpdf --example render-documents -- --standard pdf-ua-1 ../pdfua
+
+            - name: Validate with veraPDF
+              run: |
+                  set -euo pipefail
+                  jar="$RUNNER_TEMP/verapdf-cli-$VERAPDF_VERSION.jar"
+                  files=(pdfua/*.pdf)
+                  status=0
+                  java -jar "$jar" --flavour ua1 --format text "${files[@]}" > report.txt || status=$?
+                  cat report.txt
+                  passed=$(grep -c '^PASS ' report.txt || true)
+                  if [ "$status" -ne 0 ] || [ "$passed" -ne "${#files[@]}" ]; then
+                    echo "veraPDF: $passed of ${#files[@]} documents conform to PDF/UA-1" >&2
+                    # The failed rules, for the log.
+                    java -jar "$jar" --flavour ua1 --format text -v "${files[@]}" || true
+                    exit 1
+                  fi
+                  echo "All ${#files[@]} corpus documents conform to PDF/UA-1."
+
+            - name: Upload rendered PDFs
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: pdfua-output
+                  path: pdfua
+                  if-no-files-found: ignore
+                  retention-days: 7
