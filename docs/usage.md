@@ -298,19 +298,19 @@ export const engine = await createEngine({
 })
 ```
 
-| Option                | Default  | Meaning                                                                                                                           |
-| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `[]`     | TrueType/OpenType files as bytes. The first font's family is the default; every font is a fallback for missing characters         |
-| `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                      |
-| `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes)) |
-| `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                       |
-| `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                          |
-| `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                              |
-| `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                              |
-| `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one           |
-| `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                   |
-| `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                    |
-| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers     |
+| Option                | Default  | Meaning                                                                                                                                                                                                           |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts`               | `[]`     | TrueType/OpenType files as bytes (`Uint8Array` or `ArrayBuffer`). The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
+| `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                      |
+| `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                 |
+| `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
+| `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                                                                                                          |
+| `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                                                                                                              |
+| `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                                                                                                              |
+| `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one                                                                                           |
+| `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                                                                                                   |
+| `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                                                                                                    |
+| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers                                                                                     |
 
 Caches and threads never change the output: every thread count and cache state renders the same bytes.
 
@@ -432,6 +432,43 @@ export const download = (): Response =>
     new Response(engine.renderToStream(letter), {
         headers: { 'content-type': 'application/pdf' },
     })
+```
+
+### Fonts later, and closing
+
+`engine.registerFont(bytes)` adds a font while the engine runs. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
+
+`engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `@rentnerkev/pdf/worker` has the same `registerFont()` and `close()`.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#lifecycle -->
+
+```tsx
+// Fonts can come later, for example a font uploaded by a tenant: renders
+// that reach the engine afterwards use it, renders already running keep
+// their fonts, and documents that do not use it keep their bytes.
+await engine.registerFont(await readFile('fonts/NotoSansHebrew-Regular.ttf'))
+const greeting = await engine.renderDetailed(
+    <Document title="Greeting" lang="he">
+        <Page size="A4" className="p-page">
+            <Text>שלום</Text>
+        </Page>
+    </Document>,
+)
+
+// close() releases the engine (memory, caches, threads, the WebAssembly
+// instance): renders still running reject with ABORTED, later calls with
+// ENGINE_CLOSED. `await using` closes it at the end of the scope.
+let closedCode = ''
+{
+    await using scoped = await createEngine()
+    await scoped.render(letter)
+    await scoped.close()
+    try {
+        await scoped.render(letter)
+    } catch (error) {
+        if (error instanceof RentnerPdfError) closedCode = error.code // 'ENGINE_CLOSED'
+    }
+}
 ```
 
 ## Components

@@ -247,6 +247,14 @@ Moved on from 6a: language-specific CJK font selection and per-script fallback l
 
 Exit: no open P0/P1 issues; all platforms and runtimes green; benchmark report current.
 
+Status (01.12.2026) – Phase 7a, API review, engine lifecycle and the IR v1 proposal; details in [05 – API](05-api.md#engine-lifecycle-phase-7a) and [04 – Architecture](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a-proposal):
+
+- **Engine lifecycle** for `createEngine()` on both backends and for the worker engine: `registerFont()` (copy-on-write font sets in Rust, so renders keep the fonts they started with and output stays deterministic; the default family never changes; parsed SVGs cached per font generation), `close()` with the new error code `ENGINE_CLOSED` (renders in progress are cancelled with `ABORTED`, the native handle, the WebAssembly instance or the worker is released), `using`/`await using`. `WorkerEngine.terminate()` is renamed `close()`. Rust behaviour tests (concurrent renders while registering, pinned font sets, unchanged bytes) and TypeScript tests on both backends, the worker protocol and the typed API.
+- **API review** of every export and IR field in 05 – API: non-breaking fixes (`FontSource` with `ArrayBuffer`, the props' IR types exported by name, planning drift), inconsistencies, eight proposed breaking changes, internal exports and `@experimental` candidates, and a decision checklist for the maintainer.
+- **IR v1 proposal:** forward-compatibility rules (version first, must-understand within a version, additive minor releases, deprecation, `null`); the decoder reports a foreign version before unknown fields, and `createEngine` refuses a binding that reads another IR version. `IR_VERSION` stays 0; the freeze and IR v1 wait for the maintainer.
+
+Moved on from Phase 7a: the proposed breaking changes and the freeze (maintainer decisions), IR paths in serde's unknown-field errors (needs a path-tracking deserializer), `Engine.version`, and the security review and fuzzing campaign of the parallel Phase 7c branch.
+
 ## `1.0.0`
 
 - Stable TypeScript API and IR v1 under SemVer.

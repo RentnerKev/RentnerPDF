@@ -399,9 +399,11 @@ Placeholder nodes evaluated in Rust (`PageNumber`, `TotalPages`, `Marker` like C
 ## Engine API
 
 ```ts
+type FontSource = Uint8Array | ArrayBuffer // TrueType/OpenType bytes, like ImageSource
+
 interface EngineOptions {
     fonts?: FontSource[]
-    defaultFont?: string | false
+    defaultFont?: boolean // the bundled Noto Sans family, default true
     theme?: ThemeInput // themeFromCss() / themeFromCssFile() results, JS overrides, or a list of both
     rootFontSize?: number // px, default 16
     strict?: boolean // warnings become errors, except IGNORED_VARIANT and NO_EFFECT
@@ -414,7 +416,7 @@ interface EngineOptions {
 
 type RenderInput = PdfElement | DocumentInput // elements are evaluated to the IR first
 
-interface Engine extends Disposable {
+interface Engine extends Disposable, AsyncDisposable {
     readonly backend: 'native' | 'wasm'
     readonly themeWarnings: readonly RenderWarning[] // INVALID_THEME, Phase 3
     readonly threads: number // Phase 4; 1 on WASM
@@ -437,7 +439,8 @@ interface Engine extends Disposable {
     ): AsyncIterable<BatchResult> // in input order
     renderSync(doc: RenderInput, options?: RenderOptions): PdfBytes // for scripts/CLIs; synchronous components only
     stats(): EngineStats // Phase 4: cache numbers, renders active and queued
-    registerFont(font: FontSource): void
+    registerFont(font: FontSource): Promise<void> // Phase 7a, see "Engine lifecycle"
+    close(): Promise<void> // Phase 7a; [Symbol.dispose]() and [Symbol.asyncDispose]() call it
 }
 
 interface BatchOptions {
@@ -477,12 +480,22 @@ declare function render(
 
 Settled in Phase 4 round 1 (01.12.2026; architecture in [04](04-architecture.md#concurrency-model), limits in [07](07-security.md#d-14--resource-limits)):
 
-- **Implemented now:** `threads`, `cache.shapedRunsMax`, `limits`, `engine.threads`, `stats()`, `renderMany`, `renderToStream` and `signal` in `RenderOptions` on both backends. Phase 5 moved `standard` and `attachments` to the `Document` (they describe the document, travel in the IR and work on every path, including React and `renderMany`) and dropped `deterministic` (the engine never reads the clock, so every render is deterministic). `compression` waits for an upstream krilla option; `registerFont` and `Disposable` remain planned (see the roadmap's Phase 5 status). WebAssembly accepts `threads` and keeps one.
+- **Implemented now:** `threads`, `cache.shapedRunsMax`, `limits`, `engine.threads`, `stats()`, `renderMany`, `renderToStream` and `signal` in `RenderOptions` on both backends. Phase 5 moved `standard` and `attachments` to the `Document` (they describe the document, travel in the IR and work on every path, including React and `renderMany`) and dropped `deterministic` (the engine never reads the clock, so every render is deterministic). `compression` waits for an upstream krilla option; `registerFont` and disposal landed in Phase 7a ([engine lifecycle](#engine-lifecycle-phase-7a)). WebAssembly accepts `threads` and keeps one.
 - **Inputs:** `renderMany` and `renderToStream` take every `RenderInput` (JSX elements are evaluated per document) rather than only `DocumentInput`.
 - **Batch results:** the plan's `AsyncIterable<RenderResult>` became `AsyncIterable<BatchResult>`: per-document errors must not end the batch, so a result is either a `RenderResult` with `index` and `ok: true`, or `{ index, ok: false, error }`. With `stopOnError: true` the first error is thrown instead, and an overload narrows the items to `BatchRendered`. The input is read only when a slot is free (an `AsyncIterable` from a database cursor works), results come in input order, and a `break`, an error or the batch `signal` cancels the documents in progress before the iteration returns.
 - **Signals:** a signal that aborts rejects the promise at once with `ABORTED` (the reason as `cause`) and cancels the native render through a cancel token; a render waiting for a thread stops when it starts. `renderSync` and WebAssembly renders block their thread, so a signal only stops them before they start. Time limits are `AbortSignal.timeout(ms)`; the React path keeps its `timeoutMs`, which now covers the engine as well.
 - **Streams:** chunks of 64 KiB of the finished PDF, `ReadableStream<Uint8Array<ArrayBuffer>>` so `new Response(stream)` type-checks like `PdfBytes`. The render starts when the stream is created; cancelling the stream cancels it. Incremental output while pages are written is post-1.0 (krilla buffers the document, D-11).
 - **Validation:** `threads` (integer 1–1024 or `'auto'`), cache sizes (integers 0 to 2³² − 1) and limits (known names, non-negative safe integers or `Infinity`) are checked by `createEngine` before an engine exists: `RangeError` for values, `TypeError` for unknown limit names.
+
+### Engine lifecycle (Phase 7a)
+
+Decided 01.12.2026 for `createEngine()` engines on both backends and for `createWorkerEngine()` (roadmap Phases 4/5 moved `registerFont` and `Disposable` here):
+
+- **`registerFont(font: FontSource): Promise<void>`** on every engine. Fonts are `Uint8Array` or `ArrayBuffer` (`FontSource`, also for `EngineOptions.fonts`; anything else is a `TypeError`). A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): native and WebAssembly register before the call returns, the worker engine queues the registration with the renders. Renders already in the engine keep their fonts, so a registration never changes their bytes, and documents that do not use the new font render byte-identically afterwards (tested). Semantics as for `EngineOptions.fonts`, except that the **default family never changes**: it is the family of the engine's first font (`fonts[0]`, else the bundled Noto Sans, else the first registered font); a new family comes last in the fallback chain, a font of a family registered before adds a face, and a family the bundled fonts define is replaced by the new one. `UNSUPPORTED_FONT` and `LIMIT_EXCEEDED` (`limits.maxFontBytes`) reject and leave the fonts unchanged. The promise exists for the worker engine and keeps the three engines alike; errors are rejections everywhere.
+- **Rust:** the font registry is copy on write. `Engine::register_font(&self)` parses into a clone of the current `FontSet` (the parsed faces are shared) under a registration lock and swaps it in behind an `RwLock`; a render takes the current set when it starts, and `RenderInput::with_fonts(engine.fonts())` pins it earlier: the Node-API binding takes the set when a render is called, so a render queued for a thread is unaffected by a later registration. Font ids only grow, so the shaped-run cache stays valid; parsed SVGs (their text is laid out while parsing) are cached per font generation, and a render with an older set never stores its SVGs. A set of another engine is refused with `INVALID_DOCUMENT`.
+- **`close(): Promise<void>`**, one name for every engine (the worker engine's `terminate()` is renamed): from the call on, renders, batches, streams, React renders, `registerFont` and `stats` fail with the new code **`ENGINE_CLOSED`** (`renderSync` and `stats` throw it). Renders in progress — evaluating components, queued or rendering — are **cancelled, not awaited**: they reject with `ABORTED` whose `cause` is an `ENGINE_CLOSED` error; native renders stop at their next page or paragraph through their cancel tokens, and a batch in progress throws `ABORTED`. The promise resolves once the backend's work has stopped and the engine is released: the Node-API handle is dropped (`NativeEngine.close()`; renders still on the render threads hold their own reference until they end, then caches and threads go), the WebAssembly instance is freed, the worker is terminated (over a `MessagePort` the port is closed and a running render finishes on the other side with its result dropped). Calling `close()` again returns the same promise; `backend`, `threads` and `themeWarnings` keep their values. Cancelling rather than draining keeps `close()` bounded in time and matches what `terminate()` did; renders that must finish are awaited before closing.
+- **Disposal:** `[Symbol.asyncDispose]()` is `close()`, `[Symbol.dispose]()` starts it without waiting, so `await using engine = await createEngine()` and `using` work (the keys fall back to `Symbol.for('Symbol.dispose')` where a browser lacks them, as Babel and core-js do). The typings reference `lib.esnext.disposable` (`preserve="true"`), so consumers need no lib setting. A sync `using` block that returns an unawaited render promise cancels it: await renders inside the block.
+- **Not changed:** the convenience `render()` keeps its process-wide default engine, which is never closed.
 
 ## Standards and attachments (Phase 5)
 
@@ -530,7 +543,7 @@ interface WorkerEngineOptions extends Omit<
 > {
     worker: RenderWorkerPort // a Worker that runs serveRenderWorker(), or a MessagePort
 }
-interface WorkerEngine {
+interface WorkerEngine extends Disposable, AsyncDisposable {
     readonly backend: 'wasm'
     readonly themeWarnings: readonly RenderWarning[]
     render(input: RenderInput, options?: RenderOptions): Promise<PdfBytes>
@@ -538,7 +551,8 @@ interface WorkerEngine {
         input: RenderInput,
         options?: RenderOptions,
     ): Promise<RenderResult>
-    terminate(): void // pending and later renders reject with ABORTED
+    registerFont(font: FontSource): Promise<void> // Phase 7a: queued with the renders
+    close(): Promise<void> // Phase 7a, was terminate(): pending renders ABORTED, later calls ENGINE_CLOSED
 }
 // @rentnerkev/pdf/worker, in the worker module
 declare function serveRenderWorker(port?: RenderWorkerPort): void
@@ -621,7 +635,7 @@ Implemented 01.12.2026 (roadmap Phase 6, "Typography and i18n"):
 
 ## Errors and warnings
 
-- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `INCOMPLETE_RENDER`, `UNBREAKABLE_CONTENT`, `ABORTED`, `STANDARD_VIOLATION`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path). `INCOMPLETE_RENDER` (since Phase 3) means the React render did not complete: markup with an error or pending Suspense boundary, or postponed parts. `ABORTED` (Rust `ErrorCode::Aborted` since Phase 4) is a cancelled render: a `signal`, the React path's `timeoutMs`, a cancelled stream or batch.
+- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `INCOMPLETE_RENDER`, `ABORTED`, `STANDARD_VIOLATION`, `INTERNAL`, and since Phase 7a `ENGINE_CLOSED`; content taller than a page is a `FORCED_OVERSIZE` wrap diagnostic, not an error), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path). `INCOMPLETE_RENDER` (since Phase 3) means the React render did not complete: markup with an error or pending Suspense boundary, or postponed parts. `ABORTED` (Rust `ErrorCode::Aborted` since Phase 4) is a cancelled render: a `signal`, the React path's `timeoutMs`, a cancelled stream or batch.
 - Warnings (unsupported class, ignored variant, clipped overflow, missing glyph fallback; in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`) in `renderDetailed()`; `strict` promotes them to errors, except `IGNORED_VARIANT` and `NO_EFFECT`, which stay warnings (see D-08). `MISSING_GLYPH` (since Phase 6a) becomes `FONT_NOT_FOUND`.
 - Panics never crash the host: native panics become `INTERNAL` errors (`catch_unwind` around every render of the Node-API binding since Phase 4); a panicked WASM instance is discarded and recreated.
 
@@ -664,15 +678,71 @@ Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js pro
 
 ## Package entry points
 
-| Subpath                                           | Content                                                                                                                                                      |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@rentnerkev/pdf`                                 | Engine, components, factories, `createContext`/`useContext`, types. Conditional exports select native (`node`, `bun`, `deno`) or WASM (`browser`, `workerd`) |
-| `@rentnerkev/pdf/jsx-runtime`, `/jsx-dev-runtime` | Own automatic JSX runtime                                                                                                                                    |
-| `@rentnerkev/pdf/react`                           | React components, `renderToPdf`, and `usePdf`/`PdfPreview` for browser previews (optional peers `react`, `react-dom` ≥ 19)                                   |
-| `@rentnerkev/pdf/node`                            | `fontFromFile()`, `themeFromCssFile()`, `renderToFile()`                                                                                                     |
-| `@rentnerkev/pdf/wasm`                            | Explicit WASM entry (manual initialization, custom `.wasm` URL)                                                                                              |
-| `@rentnerkev/pdf/tailwind.css`                    | Tailwind v4 `@theme` defaults and print `@utility` stubs for IntelliSense and theme sharing                                                                  |
-| `@rentnerkev/pdf/tailwind-merge`                  | Config object for `extendTailwindMerge` (no dependency)                                                                                                      |
-| `@rentnerkev/pdf/vite`                            | Optional Vite plugin `rentnerPdf()` (D-23 option B): Nitro `traceDeps` and a client-bundle guard                                                             |
-| `@rentnerkev/pdf/worker`                          | Browsers: `createWorkerEngine()` on the page and `serveRenderWorker()` in a Web Worker (WASM backend, Phase 4 round 2)                                       |
-| `@rentnerkev/pdf/ai`                              | Ecosystem documentation helpers                                                                                                                              |
+| Subpath                                           | Content                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@rentnerkev/pdf`                                 | Engine, components, factories, `createContext`/`useContext`, types. One `import` condition today; `browser`/`workerd` conditions that select WASM are planned |
+| `@rentnerkev/pdf/jsx-runtime`, `/jsx-dev-runtime` | Own automatic JSX runtime                                                                                                                                     |
+| `@rentnerkev/pdf/react`                           | React components, `renderToPdf`, and `usePdf`/`PdfPreview` for browser previews (optional peers `react`, `react-dom` ≥ 19)                                    |
+| `@rentnerkev/pdf/node`                            | `themeFromCssFile()` (the planned `fontFromFile()` and `renderToFile()` were not built: `readFile` and `writeFile` do it; see the API review)                 |
+| `@rentnerkev/pdf/tailwind.css`                    | Tailwind v4 `@theme` defaults and print `@utility` stubs for IntelliSense and theme sharing                                                                   |
+| `@rentnerkev/pdf/tailwind-merge`                  | Config object for `extendTailwindMerge` (no dependency)                                                                                                       |
+| `@rentnerkev/pdf/vite`                            | Optional Vite plugin `rentnerPdf()` (D-23 option B): Nitro `traceDeps` and a client-bundle guard                                                              |
+| `@rentnerkev/pdf/worker`                          | Browsers: `createWorkerEngine()` on the page and `serveRenderWorker()` in a Web Worker (WASM backend, Phase 4 round 2)                                        |
+| Planned, not shipped                              | `@rentnerkev/pdf/wasm` (explicit WASM entry; `createEngine({ wasmModule })` covers it today), `@rentnerkev/pdf/ai` (ecosystem documentation helpers)          |
+
+## API review (Phase 7)
+
+Review of 01.12.2026 (Phase 7a) over every export of the nine entries — runtime exports: main 45, `/jsx-runtime` 3, `/jsx-dev-runtime` 2, `/react` 20, `/node` 5, `/worker` 2, `/tailwind-merge` 2, `/vite` 2, plus `tailwind.css` and the types next to them — and over every IR field in `ir.generated.ts`. Rule for what is fixed here: non-breaking changes and renames that are clearly better and cheap before the first publication; everything else is a proposal for the maintainer. The freeze itself is not part of Phase 7a.
+
+**Implemented in Phase 7a**
+
+| Change                                                                                                                                                                                                                                                                                                                                        | Kind                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `Engine.registerFont()`, `close()`, `[Symbol.dispose]()`, `[Symbol.asyncDispose]()`; the same on `WorkerEngine` ([engine lifecycle](#engine-lifecycle-phase-7a))                                                                                                                                                                              | additive                           |
+| **Rename:** `WorkerEngine.terminate(): void` → `close(): Promise<void>`; calls after it fail with `ENGINE_CLOSED` instead of `ABORTED`                                                                                                                                                                                                        | breaking, pre-release              |
+| Error code `ENGINE_CLOSED` (TypeScript `RentnerPdfErrorCode`, Rust `ErrorCode::EngineClosed`)                                                                                                                                                                                                                                                 | additive                           |
+| `FontSource` (`Uint8Array \| ArrayBuffer`) for `EngineOptions.fonts` and `registerFont`, like `ImageSource` and `PdfSource`; other values are a `TypeError` before an engine exists                                                                                                                                                           | additive                           |
+| The IR types used by props (`Style`, `StyleLength`, `PageSize`, `Orientation`, `Dir`, `PageNumbering`, `PageNumberStyle`, `PageScope`, `MarkerSelect`, `NumberFormat`, `RunningTotals`, `TableFooter`, `TextAlign`, `HeaderScope`) exported by name from the main entry and `/react`; before, only through `ir.` and not at all from `/react` | additive                           |
+| Worker protocol: `registerFont` request and `fontRegistered` reply (protocol tag stays `rentnerpdf-worker/1`: page and worker always come from one package version)                                                                                                                                                                           | additive                           |
+| IR version negotiated first; both bindings export `irVersion()` and `createEngine` refuses a binding that reads another version (see [04 – IR versioning](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a-proposal))                                                                                                      | additive                           |
+| Rust: `Engine::register_font`/`register_default_font` take `&self`; `Engine::fonts()`, `FontSet`, `RenderInput::with_fonts`; `Engine::faces()` returns `Vec<FaceInfo>`; the default family is the first registered font's (unchanged for `EngineOptions`)                                                                                     | breaking for the unpublished crate |
+| Planning drift fixed: `defaultFont` is a boolean, `FontSource` exists, `UNBREAKABLE_CONTENT` never existed, `/node` has no `fontFromFile`/`renderToFile`, `/wasm`, `/ai` and the `browser`/`workerd` conditions are not shipped, the IR shape in 04                                                                                           | docs                               |
+
+**Inconsistencies (not changed)**
+
+- **Keyword spelling.** CSS-derived values are kebab-case (`scale-down`, `avoid-page`, `space-between`), standards keep their spec spelling (`pdf-a-3b`, Factur-X `EN 16931`, `/AFRelationship` `Alternative`), but `PageNumberStyle` (`lowerRoman`, `upperAlpha`) and `MarkerSelect` (`firstExcept`) are camelCase although CSS spells `lower-roman` and `first-except`. `PageNumberStyle` is also the type of a prop called `format`.
+- **`header`/`footer` carry three meanings:** `Page.header`/`footer` are nodes, `Row.header`/`footer` booleans, and a data table's `footer` is a generated totals row (`{ label, className }`) while its `header` lives on the columns. Defaults differ by context too: `repeatFooter` is `true` for element tables and `false` for data tables (documented reason: the data footer shows the grand total).
+- **Two `TextContent` types:** the main entry's `TextContent` (`string | number | bigint`, what `Text` concatenates) and `ir.TextContent` (`string | TextPart[]`).
+- **`WorkerEngine` is a subset of `Engine`:** no `threads`, `stats()`, `renderSync`, `renderMany` or `renderToStream`. Intended (one render at a time, a browser has no use for streams), but undocumented as a rule; `usePdf` only needs `renderDetailed`.
+- **Strict-mode errors use three codes:** class and value warnings become `UNSUPPORTED_CLASS`, role and alt text warnings `INVALID_DOCUMENT`, `MISSING_GLYPH` becomes `FONT_NOT_FOUND`; the error does not say which warning it was (and `UNSUPPORTED_CLASS` is both a warning and an error code).
+- **Timeouts:** the React path has `timeoutMs` (a ref'd timer, so a `use()` that never settles fails instead of letting Node.js exit), engine renders only `signal` (`AbortSignal.timeout` is unref'd).
+- **`engineVersion()`** in the main entry reads the native addon only and throws where only WebAssembly loads (macOS, browsers); there is no per-engine version.
+- **Names that collide or read oddly:** the factory `document()` shadows the DOM global in browser modules that import it; `RenderWarning.class` needs renaming when destructured; `WrapDiagnostic.page` is an index from 0 while `PageNumber` counts from 1.
+- **Input types are mutable** (`DocumentInput.pages`, `children` as `T[]`) while props are `readonly`, so a `readonly NodeInput[]` built elsewhere does not type-check as children.
+- **`Limits`** is the override shape (every field optional) and the defaults are not exported; **`bookmark: false`** becomes the magic IR value `{ level: 0 }`.
+- Consistent and kept: option mistakes are `TypeError`/`RangeError` before an engine exists, document problems `RentnerPdfError`s; renders are async except `renderSync`; `themeFromCss` is sync and `themeFromCssFile` async (I/O); `usePdf` returns `{ state }` like the repo's hooks.
+
+**Proposed breaking changes** (each needs the maintainer's yes; all before 1.0)
+
+1. Keyword values in CSS spelling: `PageNumberStyle` → `decimal | lower-roman | upper-roman | lower-alpha | upper-alpha`, renamed `PageNumberFormat`; `MarkerSelect` `firstExcept` → `first-except`. IR, props, markup and one corpus fixture change; output does not.
+2. Data-table `footer` → `totals: { label?, className? }`, so `footer` always means a page region or a footer row.
+3. Rename the props' `TextContent` → `TextValue`.
+4. Replace `engineVersion()` with `Engine.version` (native, WebAssembly, and the worker reports it in `ready`).
+5. Readonly arrays in the input types (`readonly NodeInput[]`); only code that mutates `renderToIr()` results breaks.
+6. `RenderWarning.class` → `className`, `WrapDiagnostic.page` → `pageIndex`.
+7. IR: `bookmark: false` instead of `{ level: 0 }`.
+8. Strict errors carry the warning code they came from (`RentnerPdfError.warning`, additive), or one `STRICT` code (breaking); proposal: the additive field.
+
+**Internal, should not be public:** the theme reader's limits `MAX_THEME_FILES`, `MAX_IMPORT_DEPTH`, `MAX_THEME_FILE_BYTES`, `MAX_THEME_BYTES` (`/node`; documented in [07](07-security.md), tuning constants rather than API) and `NITRO_TRACE_DEPS` (`/vite`). `isLineCount` stays (users extending the merge config need the validator). In the `ir` namespace the channel types (`DataChannel`, `ChannelRange`, a column's `text`/`values`, a table's `rows`) are wire details only the encoder writes; mark them internal in the docs. The Rust crate exposes `text` (`Engine::layout_paragraph`, `FontId`, `ParagraphStyle`) and `markup` publicly for tests and tools; D-18 decides the crate surface.
+
+**`@experimental` candidates** (exempt from SemVer in 1.x until promoted): `@rentnerkev/pdf/worker` (protocol and API), `usePdf`/`PdfPreview`, `@rentnerkev/pdf/vite` (follows Nitro's fast-moving module API), `renderToStream` (the chunking stays, incremental output may change timing), `RenderInput::with_fonts`/`FontSet` (Rust), the hyphenation patterns beyond the five defaults.
+
+**Decisions for the maintainer**
+
+- [ ] Freeze the TypeScript API at the current surface plus the accepted proposals above (which of 1–8?).
+- [ ] Remove the internal exports listed above before 1.0.
+- [ ] Mark the `@experimental` candidates (JSDoc `@experimental` and a docs badge).
+- [ ] Lifecycle: keep `close()` cancelling renders in progress (alternative: drain, with an `abort` option).
+- [ ] IR v1: accept the forward-compatibility rules in [04](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a-proposal), including "must understand" for unknown fields and `null` only where it has a meaning.
+- [ ] IR v1: flip `IR_VERSION` to 1 (Rust and TypeScript together) with the release candidate; v0 documents are then refused with the version error.
+- [ ] Keep the worker protocol tag at `rentnerpdf-worker/1` until the first publication, then bump it with every protocol change.
