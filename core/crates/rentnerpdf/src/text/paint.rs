@@ -89,10 +89,20 @@ impl ShapedText {
             // Hyphens only end left-to-right runs, so the hyphen follows the
             // last cluster in paint order.
             if let Some(hyphen) = hyphen {
+                // A soft hyphen's invisible glyph (with any letter spacing)
+                // gives way to the hyphen, which keeps its advance, so the
+                // painted line is as wide as the measured one.
+                let mut advance = hyphen.advance;
                 let range = if shaped.text.get(last.text.clone()) == Some(SOFT_HYPHEN) {
                     let range =
                         last.text.start - first.text.start..last.text.end - first.text.start;
-                    glyphs.retain(|glyph| glyph.text != range);
+                    glyphs.retain(|glyph| {
+                        let soft_hyphen = glyph.text == range;
+                        if soft_hyphen {
+                            advance += glyph.advance;
+                        }
+                        !soft_hyphen
+                    });
                     range
                 } else {
                     text.push_str(SOFT_HYPHEN);
@@ -101,7 +111,7 @@ impl ShapedText {
                 glyphs.push(ShapedGlyph {
                     id: hyphen.id,
                     text: range,
-                    advance: hyphen.advance,
+                    advance,
                     x_offset: 0.0,
                     y_offset: 0.0,
                 });

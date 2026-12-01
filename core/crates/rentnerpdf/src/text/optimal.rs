@@ -174,7 +174,7 @@ impl Segment<'_> {
             .chain([end]);
         for breakpoint in breakpoints {
             let last = breakpoint == end;
-            // The best new node per fitness class: demerits and its index.
+            // The best new node per fitness class, with its demerits.
             let mut best: [Option<(f64, Node)>; 3] = [None, None, None];
             let mut kept = Vec::with_capacity(active.len() + best.len());
             for entry in active.drain(..) {
