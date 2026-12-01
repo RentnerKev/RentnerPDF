@@ -300,16 +300,37 @@ impl Paginator<'_> {
     /// Absolutely positioned boxes go with the first fragment of their
     /// containing block.
     fn place_hoisted(&mut self, node: BoxId, x: f32, top: f32) {
-        for hoisted in &self.tree.node(node).hoisted {
+        let container = self.tree.node(node);
+        // A page root starts at the top of the content area and has no
+        // vertical padding, while its horizontal padding is the page's: its
+        // padding box spans the page width but not the page height. `top`
+        // and `bottom` insets are measured from the page edges instead, like
+        // `left` and `right`.
+        let page_height = self
+            .tree
+            .templates
+            .iter()
+            .find(|template| template.root == node)
+            .map(|template| template.height);
+        for hoisted in &container.hoisted {
             let id = BoxId::from_node(*hoisted);
             let child = self.tree.node(id);
             if child.is_hidden() {
                 continue;
             }
+            let y = match page_height {
+                Some(_) if child.style.inset.top != taffy::LengthPercentageAuto::auto() => {
+                    child.layout.location.y
+                }
+                Some(height) if child.style.inset.bottom != taffy::LengthPercentageAuto::auto() => {
+                    child.layout.location.y + height - container.layout.size.height
+                }
+                _ => top + child.layout.location.y,
+            };
             self.fragments.push(Fragment {
                 node: id,
                 x: x + child.layout.location.x,
-                y: top + child.layout.location.y,
+                y,
                 height: child.layout.size.height,
                 kind: FragmentKind::Positioned,
             });
