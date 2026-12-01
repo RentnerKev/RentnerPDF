@@ -1,0 +1,50 @@
+import {
+    reportPageLabel,
+    reportStrings,
+    textReport,
+} from '../lib/text-report.ts'
+import type { ReportData } from './Types/report.ts'
+import type { ReportScenario } from './Types/scenario.ts'
+
+// S11: the S3 report at 50 times its length. 1,250 chapters of about three
+// and a half pages, each starting on a new page, end at 5,000 pages in every
+// library. The text (about 15 MB) is generated on first use, so processes
+// that measure other scenarios never pay for it.
+const pages = 5_000
+let cached: ReportData | undefined
+const data = (): ReportData =>
+    (cached ??= textReport({
+        seed: 2026,
+        chapters: 1_250,
+        sectionsPerChapter: 4,
+        paragraphsPerSection: 4,
+        sentencesPerParagraph: 10,
+    }))
+
+export const largeReportScenario: ReportScenario = {
+    id: 's11',
+    kind: 'report',
+    title: 'Very large document: 5,000-page text report (S3 at 50 times the length)',
+    pages,
+    get report() {
+        return data()
+    },
+    get expectedText() {
+        const { chapters } = data()
+        return [
+            chapters[0]?.title ?? '',
+            chapters[625]?.title ?? '',
+            chapters.at(-1)?.title ?? '',
+            chapters.at(-1)?.sections.at(-1)?.paragraphs.at(-1)?.slice(-80) ??
+                '',
+            reportPageLabel(1, pages),
+            reportPageLabel(pages, pages),
+        ]
+    },
+    get allText() {
+        return reportStrings(data())
+    },
+    textInOrder: true,
+    note: 'Stability: a library that crashes or runs out of memory is reported as an error with its message. Page labels other than the first and last are not part of the text check.',
+    sampling: { minSamples: 3, batch: 1, coldRuns: 0 },
+}

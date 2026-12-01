@@ -1,0 +1,323 @@
+import { describe, expect, test } from 'bun:test'
+import { readFile } from 'node:fs/promises'
+import {
+    budgetsPassed,
+    evaluateBudgets,
+    isLoosened,
+    limitOf,
+    median,
+    updateBaselines,
+} from '../../budgets/evaluate.ts'
+import {
+    currentPlatform,
+    harnessRuns,
+    isBudgetFile,
+    metricValue,
+} from '../../budgets/metrics.ts'
+import { budgetSummary } from '../../budgets/summary.ts'
+import type { Budget, BudgetFile } from '../../budgets/Types/budget.ts'
+import type {
+    BenchmarkResults,
+    RunRecord,
+    WarmResult,
+} from '../../measure/Types/result.ts'
+
+const rss: Budget = {
+    id: 's2-peak-rss',
+    description: 'S2 peak RSS',
+    unit: 'bytes',
+    metric: {
+        kind: 'record',
+        library: 'rentnerpdf',
+        scenario: 's2',
+        runtime: 'node',
+        field: 'peak-rss',
+    },
+    platforms: { linux: { baseline: 100, tolerance: 0.1 } },
+    variance: 'test',
+}
+
+const drift: Budget = {
+    id: 's13-drift-p99',
+    description: 'S13 drift',
+    unit: 'ms',
+    metric: {
+        kind: 'record',
+        library: 'rentnerpdf',
+        scenario: 's13',
+        runtime: 'node',
+        field: 'drift-p99',
+    },
+    platforms: { linux: { max: 20 } },
+    variance: 'test',
+}
+
+const file: BudgetFile = { repeats: 3, budgets: [rss, drift] }
+const noAcceptance = { label: false, justifications: {} }
+
+describe('budget limits', () => {
+    test('take the lower of baseline bound and max', () => {
+        expect(limitOf({ baseline: 100, tolerance: 0.1 })).toBeCloseTo(110)
+        expect(limitOf({ max: 20 })).toBe(20)
+        expect(limitOf({ baseline: 100, tolerance: 0.5, max: 120 })).toBe(120)
+        expect(limitOf(undefined)).toBeUndefined()
+    })
+
+    test('count a higher or removed limit as loosened, a new one not', () => {
+        const base = { baseline: 100, tolerance: 0.1 }
+        expect(isLoosened({ baseline: 101, tolerance: 0.1 }, base)).toBe(true)
+        expect(isLoosened({ baseline: 100, tolerance: 0.2 }, base)).toBe(true)
+        expect(isLoosened({ baseline: 90, tolerance: 0.1 }, base)).toBe(false)
+        expect(isLoosened(undefined, base)).toBe(true)
+        expect(isLoosened({ max: 5 }, undefined)).toBe(false)
+    })
+
+    test('use the median of the repeats', () => {
+        expect(median([3, 1, 2])).toBe(2)
+        expect(median([1, 2, 3, 4])).toBe(2.5)
+    })
+})
+
+describe('evaluateBudgets', () => {
+    test('passes values within their limits', () => {
+        const outcomes = evaluateBudgets({
+            file,
+            platform: 'linux',
+            samples: { 's2-peak-rss': [105, 120, 100], 's13-drift-p99': [4] },
+            acceptance: noAcceptance,
+        })
+        expect(outcomes.map((outcome) => outcome.status)).toEqual([
+            'pass',
+            'pass',
+        ])
+        expect(outcomes[0]?.value).toBe(105)
+        expect(budgetsPassed(outcomes)).toBe(true)
+    })
+
+    test('fails a regression and a missing measurement', () => {
+        const outcomes = evaluateBudgets({
+            file,
+            platform: 'linux',
+            samples: { 's2-peak-rss': [120, 121, 119] },
+            acceptance: noAcceptance,
+        })
+        expect(outcomes.map((outcome) => outcome.status)).toEqual([
+            'fail',
+            'not measured',
+        ])
+        expect(budgetsPassed(outcomes)).toBe(false)
+    })
+
+    test('accepts a regression only with the label and a justification', () => {
+        const samples = { 's2-peak-rss': [130], 's13-drift-p99': [1] }
+        const justified = {
+            label: false,
+            justifications: { 's2-peak-rss': 'a deliberate cache' },
+        }
+        expect(
+            evaluateBudgets({
+                file,
+                platform: 'linux',
+                samples,
+                acceptance: justified,
+            })[0]?.status,
+        ).toBe('fail')
+        const outcome = evaluateBudgets({
+            file,
+            platform: 'linux',
+            samples,
+            acceptance: { ...justified, label: true },
+        })[0]
+        expect(outcome?.status).toBe('accepted')
+        expect(outcome?.justification).toBe('a deliberate cache')
+    })
+
+    test('needs acceptance for a loosened or removed budget', () => {
+        const base: BudgetFile = {
+            repeats: 3,
+            budgets: [
+                {
+                    ...rss,
+                    platforms: { linux: { baseline: 90, tolerance: 0.1 } },
+                },
+                drift,
+            ],
+        }
+        const outcomes = evaluateBudgets({
+            file: { repeats: 3, budgets: [rss] },
+            base,
+            platform: 'linux',
+            samples: { 's2-peak-rss': [95] },
+            acceptance: noAcceptance,
+        })
+        expect(outcomes.map((outcome) => [outcome.id, outcome.status])).toEqual(
+            [
+                ['s2-peak-rss', 'fail'],
+                ['s13-drift-p99', 'fail'],
+            ],
+        )
+        expect(outcomes[0]?.loosened).toBe(true)
+    })
+
+    test('skips budgets without a limit on the platform', () => {
+        const outcomes = evaluateBudgets({
+            file,
+            platform: 'windows',
+            samples: {},
+            acceptance: noAcceptance,
+        })
+        expect(outcomes.every((outcome) => outcome.status === 'no limit')).toBe(
+            true,
+        )
+        expect(budgetsPassed(outcomes)).toBe(true)
+    })
+
+    test('writes medians as new baselines and keeps tolerances', () => {
+        const updated = updateBaselines(file, 'linux', {
+            's2-peak-rss': [130.4, 128, 131],
+            's13-drift-p99': [5],
+        })
+        expect(updated.budgets[0]?.platforms.linux).toEqual({
+            baseline: 130,
+            tolerance: 0.1,
+        })
+        expect(updated.budgets[1]).toEqual(drift)
+    })
+
+    test('print how to accept a failing budget', () => {
+        const summary = budgetSummary(
+            evaluateBudgets({
+                file,
+                platform: 'linux',
+                samples: { 's2-peak-rss': [130], 's13-drift-p99': [1] },
+                acceptance: noAcceptance,
+            }),
+            { platform: 'linux', repeats: 3 },
+        )
+        expect(summary).toContain('| s2-peak-rss | FAIL |')
+        expect(summary).toContain(
+            'Performance-Regression-Accepted: s2-peak-rss: <why the regression is worth it>',
+        )
+    })
+})
+
+const warm = (medianMs: number, maxRssBytes: number): WarmResult => ({
+    setupMs: 1,
+    firstRenderMs: 1,
+    warm: {
+        samples: 3,
+        medianMs,
+        p95Ms: medianMs,
+        meanMs: medianMs,
+        minMs: medianMs,
+        maxMs: medianMs,
+        ci95Ms: 0,
+    },
+    throughput: { documents: 1, docsPerSecond: 1 },
+    memory: {
+        maxRssBytes,
+        heapUsedBytes: 1,
+        externalBytes: 1,
+        arrayBuffersBytes: 1,
+    },
+    outputBytes: 1,
+    gcBetweenSamples: true,
+})
+
+const passed = { passed: true, checks: [] }
+
+const results = (records: RunRecord[]): BenchmarkResults => ({
+    environment: {
+        date: '2026-12-01T00:00:00.000Z',
+        commit: null,
+        os: 'test',
+        arch: 'x64',
+        cpu: 'test',
+        cores: 4,
+        memoryBytes: 1,
+        runtimes: { node: '24.0.0' },
+        quick: false,
+    },
+    libraries: [],
+    records,
+})
+
+describe('budget metrics', () => {
+    test('read record values and ratios from gated records only', () => {
+        const run = results([
+            {
+                library: 'rentnerpdf',
+                scenario: 's2',
+                runtime: 'node',
+                warm: warm(3, 80),
+                gate: passed,
+            },
+            {
+                library: 'pdfmake',
+                scenario: 's2',
+                runtime: 'node',
+                warm: warm(24, 200),
+                gate: passed,
+            },
+            {
+                library: 'rentnerpdf',
+                scenario: 's4',
+                runtime: 'node',
+                warm: warm(600, 300),
+                gate: { passed: false, checks: [] },
+            },
+        ])
+        expect(metricValue([run], rss.metric)).toBe(80)
+        expect(
+            metricValue([run], {
+                kind: 'ratio',
+                numerator: {
+                    kind: 'record',
+                    library: 'rentnerpdf',
+                    scenario: 's2',
+                    runtime: 'node',
+                    field: 'warm-median',
+                },
+                denominator: {
+                    kind: 'record',
+                    library: 'pdfmake',
+                    scenario: 's2',
+                    runtime: 'node',
+                    field: 'warm-median',
+                },
+            }),
+        ).toBe(0.125)
+        expect(
+            metricValue([run], {
+                kind: 'record',
+                library: 'rentnerpdf',
+                scenario: 's4',
+                runtime: 'node',
+                field: 'warm-median',
+            }),
+        ).toBeUndefined()
+    })
+
+    test('group record budgets into one harness run per scenario and runtime', () => {
+        expect(harnessRuns([rss, drift, { ...rss, id: 'other' }])).toEqual([
+            { scenario: 's2', runtime: 'node', libraries: ['rentnerpdf'] },
+            { scenario: 's13', runtime: 'node', libraries: ['rentnerpdf'] },
+        ])
+    })
+
+    test('map the operating system to a budget platform', () => {
+        expect(currentPlatform('linux')).toBe('linux')
+        expect(currentPlatform('win32')).toBe('windows')
+        expect(currentPlatform('darwin')).toBeUndefined()
+    })
+
+    test('the committed budget file is valid', async () => {
+        const parsed: unknown = JSON.parse(
+            await readFile(
+                new URL('../../../budgets.json', import.meta.url),
+                'utf8',
+            ),
+        )
+        expect(isBudgetFile(parsed)).toBe(true)
+    })
+})

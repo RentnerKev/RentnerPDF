@@ -1,27 +1,24 @@
-// Runs one library on one scenario in a fresh process and prints the result as
-// the last stdout line (`RESULT <json>`). Started by run.ts, never imported.
+// Runs one library on one document scenario in a fresh process and prints
+// the result as the last stdout line (`RESULT <json>`). Started by the
+// orchestrator, never imported.
 import { writeFile } from 'node:fs/promises'
 import { do_not_optimize, measure } from 'mitata'
 import { libraries } from '../adapters/index.ts'
 import type { Renderer } from '../adapters/Types/adapter.ts'
-import { loadAssets } from '../lib/assets.ts'
 import { parseChildArgs } from '../lib/child-args.ts'
 import { summarize } from '../lib/stats.ts'
 import { scenarios } from '../scenarios/index.ts'
 import type { Scenario } from '../scenarios/Types/scenario.ts'
+import {
+    forceGc,
+    maxRssBytes,
+    printResult,
+    runMain,
+    setupRenderer,
+} from './setup.ts'
 import type { MemoryPeaks, WarmResult } from './Types/result.ts'
 
-const forceGc = (): (() => void) | undefined => {
-    if (typeof Bun !== 'undefined') return () => Bun.gc(true)
-    return globalThis.gc
-}
-
-const maxRssBytes = (): number =>
-    typeof process.resourceUsage === 'function'
-        ? process.resourceUsage().maxRSS * 1024
-        : Number.NaN
-
-const trackMemory = () => {
+const trackMemory = (renderer: Renderer) => {
     let heapUsedBytes = 0
     let externalBytes = 0
     let arrayBuffersBytes = 0
@@ -32,12 +29,16 @@ const trackMemory = () => {
             externalBytes = Math.max(externalBytes, usage.external)
             arrayBuffersBytes = Math.max(arrayBuffersBytes, usage.arrayBuffers)
         },
-        peaks: (): MemoryPeaks => ({
-            maxRssBytes: maxRssBytes(),
-            heapUsedBytes,
-            externalBytes,
-            arrayBuffersBytes,
-        }),
+        peaks: (): MemoryPeaks => {
+            const wasmMemoryBytes = renderer.wasmMemoryBytes?.()
+            return {
+                maxRssBytes: maxRssBytes(),
+                heapUsedBytes,
+                externalBytes,
+                arrayBuffersBytes,
+                ...(wasmMemoryBytes === undefined ? {} : { wasmMemoryBytes }),
+            }
+        },
     }
 }
 
@@ -77,7 +78,7 @@ const warmRun = async (
     out: string | undefined,
     heapProbe: boolean,
 ): Promise<WarmResult> => {
-    const memory = trackMemory()
+    const memory = trackMemory(renderer)
     const firstStart = performance.now()
     const first = await renderer.render(scenario)
     const firstRenderMs = performance.now() - firstStart
@@ -144,14 +145,11 @@ const main = async (): Promise<void> => {
     const args = parseChildArgs(process.argv.slice(2))
     const scenario = scenarios[args.scenario]
     await scenario.prepare?.()
-    const setupStart = performance.now()
-    const adapter = await libraries[args.library].load()
-    const renderer = await adapter.setup(await loadAssets())
-    const setupMs = performance.now() - setupStart
+    const { renderer, setupMs } = await setupRenderer(args.library)
 
     if (args.mode === 'once') {
         do_not_optimize(await renderer.render(scenario))
-        process.stdout.write('RESULT {}\n')
+        printResult({})
         return
     }
     const result = await warmRun(
@@ -162,14 +160,7 @@ const main = async (): Promise<void> => {
         args.out,
         libraries[args.library].heapProbe === true,
     )
-    process.stdout.write(`RESULT ${JSON.stringify(result)}\n`)
+    printResult(result)
 }
 
-try {
-    await main()
-} catch (error) {
-    process.stderr.write(
-        `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
-    )
-    process.exitCode = 1
-}
+await runMain(main)

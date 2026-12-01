@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import type { Runtime } from '../measure/Types/result.ts'
 
 export interface ChildOutcome {
@@ -43,3 +43,70 @@ export const runChild = (
             resolve({ code, stdout, stderr, wallMs: performance.now() - start })
         })
     })
+
+/** A long-running child (the S13 server) and its first `READY <port>` line. */
+export interface ServerChild {
+    readonly process: ChildProcess
+    /** The port from the child's `READY <port>` line. */
+    readonly ready: Promise<number>
+    /** Everything the child wrote to stderr so far. */
+    stderr(): string
+    /** Stops the child and waits for it to exit. */
+    stop(): Promise<void>
+}
+
+export const startServerChild = (
+    runtime: Runtime,
+    script: string,
+    args: readonly string[],
+    cwd: string,
+    readyTimeoutMs = 120_000,
+): ServerChild => {
+    const [bin, base] = command(runtime, script)
+    const child = spawn(bin, [...base, ...args], {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk
+    })
+    const exited = new Promise<void>((resolve) => {
+        child.once('close', () => resolve())
+    })
+    const ready = new Promise<number>((resolve, reject) => {
+        const timer = setTimeout(() => {
+            reject(new Error('server did not report READY in time'))
+        }, readyTimeoutMs)
+        child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+            stdout += chunk
+            const match = /^READY (\d+)$/m.exec(stdout)
+            if (match?.[1] !== undefined) {
+                clearTimeout(timer)
+                resolve(Number(match[1]))
+            }
+        })
+        child.once('error', reject)
+        child.once('close', (code) => {
+            clearTimeout(timer)
+            reject(
+                new Error(
+                    stderr.trim().split(/\r?\n/).slice(-3).join(' ') ||
+                        `server exited with code ${code}`,
+                ),
+            )
+        })
+    })
+    return {
+        process: child,
+        ready,
+        stderr: () => stderr,
+        stop: async () => {
+            if (child.exitCode === null && child.signalCode === null) {
+                child.kill()
+            }
+            await exited
+        },
+    }
+}

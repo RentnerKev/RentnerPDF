@@ -2,41 +2,75 @@ import {
     localBuild,
     localInstallSize,
     missingBuildMessage,
+    missingWasmBuildMessage,
 } from '../lib/local-build.ts'
 import type { ScenarioId } from '../scenarios/Types/scenario.ts'
 import type { Library, LibraryId } from './Types/adapter.ts'
 
-/** S14 compares RentnerPDF's authoring paths on S2, S4 and S12 only. */
-const authoringOnly: Partial<Record<ScenarioId, string>> = {
-    s1: 'S14 authoring path; runs S2, S4 and S12',
-    s3: 'S14 authoring path; runs S2, S4 and S12',
-    s5: 'S14 authoring path; runs S2, S4 and S12',
+/**
+ * S14 compares RentnerPDF's authoring paths on S2, S4 and S12; the React
+ * path also runs the S13 server (event-loop blocking of React renders).
+ */
+const authoringOnly = (
+    runs: string,
+    extra: readonly ScenarioId[] = [],
+): Partial<Record<ScenarioId, string>> => {
+    const reason = `S14 authoring path; runs ${runs}`
+    const skipped: readonly ScenarioId[] = [
+        's1',
+        's3',
+        's5',
+        's8',
+        's9',
+        's11',
+        ...extra,
+    ]
+    return Object.fromEntries(skipped.map((id) => [id, reason]))
 }
+
+const runningTotals =
+    'no running totals; carried-forward rows would need custom pagination'
 
 export const libraries: Record<LibraryId, Library> = {
     'react-pdf': {
         id: 'react-pdf',
         packageName: '@react-pdf/renderer',
         load: async () => (await import('./react-pdf.ts')).reactPdfAdapter,
-        unsupported: {
-            s12: 'no running totals; carried-forward rows would need custom pagination',
-        },
+        unsupported: { s12: runningTotals },
     },
     pdfmake: {
         id: 'pdfmake',
         packageName: 'pdfmake',
         load: async () => (await import('./pdfmake.ts')).pdfmakeAdapter,
-        unsupported: {
-            s12: 'no running totals; carried-forward rows would need custom pagination',
-        },
+        unsupported: { s12: runningTotals },
     },
     rentnerpdf: {
         id: 'rentnerpdf',
         packageName: '@rentnerkev/pdf',
         load: async () => (await import('./rentnerpdf.ts')).rentnerPdfAdapter,
         unavailable: () => (localBuild() ? undefined : missingBuildMessage),
-        installSize: localInstallSize,
+        installSize: async () => localInstallSize('native'),
         heapProbe: true,
+        // Concurrent render() calls today; `renderMany()` replaces them once
+        // the engine thread pool lands (Phase 4).
+        parallelism: 'async',
+    },
+    'rentnerpdf-wasm': {
+        id: 'rentnerpdf-wasm',
+        packageName: '@rentnerkev/pdf',
+        load: async () =>
+            (await import('./rentnerpdf.ts')).rentnerPdfWasmAdapter,
+        unavailable: () => {
+            const build = localBuild()
+            if (build === undefined) return missingBuildMessage
+            return build.wasm === undefined
+                ? missingWasmBuildMessage
+                : undefined
+        },
+        installSize: async () => localInstallSize('wasm'),
+        heapProbe: true,
+        // The WebAssembly engine renders on the calling thread.
+        parallelism: 'workers',
     },
     'rentnerpdf-factories': {
         id: 'rentnerpdf-factories',
@@ -44,9 +78,9 @@ export const libraries: Record<LibraryId, Library> = {
         load: async () =>
             (await import('./rentnerpdf-factories.ts'))
                 .rentnerPdfFactoriesAdapter,
-        unsupported: authoringOnly,
+        unsupported: authoringOnly('S2, S4 and S12', ['s13']),
         unavailable: () => (localBuild() ? undefined : missingBuildMessage),
-        installSize: localInstallSize,
+        installSize: async () => localInstallSize('native'),
         heapProbe: true,
     },
     'rentnerpdf-react': {
@@ -54,10 +88,10 @@ export const libraries: Record<LibraryId, Library> = {
         packageName: '@rentnerkev/pdf',
         load: async () =>
             (await import('./rentnerpdf-react.ts')).rentnerPdfReactAdapter,
-        unsupported: authoringOnly,
+        unsupported: authoringOnly('S2, S4, S12 and S13'),
         unavailable: () =>
             localBuild()?.react === undefined ? missingBuildMessage : undefined,
-        installSize: localInstallSize,
+        installSize: async () => localInstallSize('native'),
         heapProbe: true,
     },
 }
@@ -66,6 +100,7 @@ export const libraryIds: readonly LibraryId[] = [
     'react-pdf',
     'pdfmake',
     'rentnerpdf',
+    'rentnerpdf-wasm',
     'rentnerpdf-factories',
     'rentnerpdf-react',
 ]

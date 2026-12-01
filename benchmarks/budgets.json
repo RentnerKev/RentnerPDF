@@ -1,0 +1,210 @@
+{
+    "repeats": 3,
+    "budgets": [
+        {
+            "id": "native-binary-size",
+            "description": "Native binding, release build (rentnerpdf.<target>.node)",
+            "unit": "bytes",
+            "metric": { "kind": "binary-size", "binary": "native" },
+            "platforms": {
+                "linux": { "baseline": 12000000, "tolerance": 0.02 },
+                "windows": { "baseline": 11470848, "tolerance": 0.02 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "wasm-binary-size",
+            "description": "WebAssembly module (rentnerpdf_wasm_bg.wasm)",
+            "unit": "bytes",
+            "metric": { "kind": "binary-size", "binary": "wasm" },
+            "platforms": {
+                "linux": { "baseline": 10269965, "tolerance": 0.02 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "wasm-gzip-size",
+            "description": "WebAssembly module, gzip level 9 (download size)",
+            "unit": "bytes",
+            "metric": { "kind": "binary-size", "binary": "wasm-gzip" },
+            "platforms": {
+                "linux": { "baseline": 3500000, "tolerance": 0.02 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s2-peak-rss",
+            "description": "S2 invoice, RentnerPDF on Node.js: peak RSS of the warm process",
+            "unit": "bytes",
+            "metric": {
+                "kind": "record",
+                "library": "rentnerpdf",
+                "scenario": "s2",
+                "runtime": "node",
+                "field": "peak-rss"
+            },
+            "platforms": {
+                "linux": { "baseline": 90000000, "tolerance": 0.1 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s12-peak-rss",
+            "description": "S12 500-page statement, RentnerPDF on Node.js: peak RSS of the warm process",
+            "unit": "bytes",
+            "metric": {
+                "kind": "record",
+                "library": "rentnerpdf",
+                "scenario": "s12",
+                "runtime": "node",
+                "field": "peak-rss"
+            },
+            "platforms": {
+                "linux": { "baseline": 300000000, "tolerance": 0.1 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s2-render-heap",
+            "description": "S2 invoice, RentnerPDF on Node.js: V8 heap of one render",
+            "unit": "bytes",
+            "metric": {
+                "kind": "record",
+                "library": "rentnerpdf",
+                "scenario": "s2",
+                "runtime": "node",
+                "field": "render-heap"
+            },
+            "platforms": {
+                "linux": { "baseline": 300000, "tolerance": 0.2 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s12-render-heap",
+            "description": "S12 500-page statement, RentnerPDF on Node.js: V8 heap of one render",
+            "unit": "bytes",
+            "metric": {
+                "kind": "record",
+                "library": "rentnerpdf",
+                "scenario": "s12",
+                "runtime": "node",
+                "field": "render-heap"
+            },
+            "platforms": {
+                "linux": { "baseline": 30000000, "tolerance": 0.2 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s13-drift-p99",
+            "description": "S13 server, RentnerPDF on Node.js: timer drift p99 while rendering invoices",
+            "unit": "ms",
+            "metric": {
+                "kind": "record",
+                "library": "rentnerpdf",
+                "scenario": "s13",
+                "runtime": "node",
+                "field": "drift-p99"
+            },
+            "platforms": {
+                "linux": { "max": 20 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s13-event-loop-p99",
+            "description": "S13 server, RentnerPDF on Node.js: monitorEventLoopDelay p99 while rendering invoices",
+            "unit": "ms",
+            "metric": {
+                "kind": "record",
+                "library": "rentnerpdf",
+                "scenario": "s13",
+                "runtime": "node",
+                "field": "event-loop-p99"
+            },
+            "platforms": {
+                "linux": { "max": 20 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s14-react-overhead",
+            "description": "S14: S2 through React over S2 through the factories, warm medians on Node.js",
+            "unit": "ratio",
+            "metric": {
+                "kind": "ratio",
+                "numerator": {
+                    "kind": "record",
+                    "library": "rentnerpdf-react",
+                    "scenario": "s2",
+                    "runtime": "node",
+                    "field": "warm-median"
+                },
+                "denominator": {
+                    "kind": "record",
+                    "library": "rentnerpdf-factories",
+                    "scenario": "s2",
+                    "runtime": "node",
+                    "field": "warm-median"
+                }
+            },
+            "platforms": {
+                "linux": { "baseline": 1.15, "tolerance": 0.15 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s2-time-vs-pdfmake",
+            "description": "S2 invoice: RentnerPDF's warm median over pdfmake's, Node.js",
+            "unit": "ratio",
+            "metric": {
+                "kind": "ratio",
+                "numerator": {
+                    "kind": "record",
+                    "library": "rentnerpdf",
+                    "scenario": "s2",
+                    "runtime": "node",
+                    "field": "warm-median"
+                },
+                "denominator": {
+                    "kind": "record",
+                    "library": "pdfmake",
+                    "scenario": "s2",
+                    "runtime": "node",
+                    "field": "warm-median"
+                }
+            },
+            "platforms": {
+                "linux": { "baseline": 0.15, "tolerance": 0.2 }
+            },
+            "variance": "pending"
+        },
+        {
+            "id": "s4-time-vs-pdfmake",
+            "description": "S4 10,000-row table: RentnerPDF's warm median over pdfmake's, Node.js",
+            "unit": "ratio",
+            "metric": {
+                "kind": "ratio",
+                "numerator": {
+                    "kind": "record",
+                    "library": "rentnerpdf",
+                    "scenario": "s4",
+                    "runtime": "node",
+                    "field": "warm-median"
+                },
+                "denominator": {
+                    "kind": "record",
+                    "library": "pdfmake",
+                    "scenario": "s4",
+                    "runtime": "node",
+                    "field": "warm-median"
+                }
+            },
+            "platforms": {
+                "linux": { "baseline": 0.4, "tolerance": 0.2 }
+            },
+            "variance": "pending"
+        }
+    ]
+}
