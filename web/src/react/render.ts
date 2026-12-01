@@ -4,6 +4,7 @@
 // including errors that plain server rendering would hide behind a Suspense
 // fallback, so no PDF with a "Loading…" text ever ships.
 import { createElement, type ErrorInfo, type ReactNode } from 'react'
+import { abortedError, deadline, raceAbort } from '../engine/abort.ts'
 import { toRentnerPdfError, RentnerPdfError } from '../engine/errors.ts'
 import { backendOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
@@ -60,12 +61,7 @@ const toError = (error: unknown, stack?: string): unknown => {
     )
 }
 
-const aborted = (reason: unknown): RentnerPdfError =>
-    reason instanceof RentnerPdfError && reason.code === 'ABORTED'
-        ? reason
-        : new RentnerPdfError('ABORTED', 'the render was aborted', undefined, {
-              cause: reason,
-          })
+const aborted = abortedError
 
 const checkTimeout = (timeoutMs: number | undefined): void => {
     if (
@@ -204,16 +200,36 @@ const engineError = (
 const prepare = async (
     element: ReactNode,
     options: RenderToPdfOptions,
+    signal: AbortSignal,
 ): Promise<{ backend: Backend; rendered: RenderedMarkup }> => {
     const engine = options.engine ?? (await getDefaultEngine())
     const backend = backendOf(engine)
-    return { backend, rendered: await renderToMarkup(element, options) }
+    return { backend, rendered: await renderToMarkup(element, { signal }) }
+}
+
+/**
+ * Runs a whole React path render (React, then the engine) under one
+ * signal: `options.signal` and `timeoutMs` cancel either phase.
+ */
+const withDeadline = async <T>(
+    options: RenderToPdfOptions,
+    run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+    checkTimeout(options.timeoutMs)
+    if (options.signal?.aborted === true) throw aborted(options.signal.reason)
+    const limit = deadline(options.signal, options.timeoutMs)
+    try {
+        return await run(limit.signal)
+    } finally {
+        limit.clear()
+    }
 }
 
 /**
  * Renders a React element whose root renders a `Document` to PDF bytes.
  * Hooks, context, `use()` and Suspense work as in server rendering; the
- * engine renders off the event loop on the native backend.
+ * engine renders off the event loop on the native backend. `signal` and
+ * `timeoutMs` cancel the React render and the engine's work alike.
  *
  * ```tsx
  * const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, {
@@ -226,12 +242,15 @@ export async function renderToPdf(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
-    const { backend, rendered } = await prepare(element, options)
-    try {
-        return pdfBytes(await backend.renderMarkup(rendered))
-    } catch (error) {
-        throw engineError(error, rendered, backend)
-    }
+    return withDeadline(options, async (signal) => {
+        const { backend, rendered } = await prepare(element, options, signal)
+        try {
+            const pdf = backend.renderMarkup(rendered, signal)
+            return pdfBytes(await raceAbort(pdf, signal))
+        } catch (error) {
+            throw engineError(error, rendered, backend)
+        }
+    })
 }
 
 /**
@@ -242,10 +261,13 @@ export async function renderToPdfDetailed(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
-    const { backend, rendered } = await prepare(element, options)
-    try {
-        return toRenderResult(await backend.renderMarkupDetailed(rendered))
-    } catch (error) {
-        throw engineError(error, rendered, backend)
-    }
+    return withDeadline(options, async (signal) => {
+        const { backend, rendered } = await prepare(element, options, signal)
+        try {
+            const result = backend.renderMarkupDetailed(rendered, signal)
+            return toRenderResult(await raceAbort(result, signal))
+        } catch (error) {
+            throw engineError(error, rendered, backend)
+        }
+    })
 }

@@ -2,9 +2,10 @@
 //!
 //! Errors carry the engine's stable code as message prefix
 //! (`INVALID_DOCUMENT: …`), as in the Node-API binding. Renders run on the
-//! calling thread; assets (image bytes) travel as separate buffers next to
-//! the IR JSON (D-06), or next to the React path's markup (`renderMarkup`,
-//! D-09), and are copied into WebAssembly memory once.
+//! calling thread (the engine has no threads here, and a render cannot be
+//! cancelled once it runs); assets (image bytes) travel as separate buffers
+//! next to the IR JSON (D-06), or next to the React path's markup
+//! (`renderMarkup`, D-09), and are copied into WebAssembly memory once.
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
@@ -89,7 +90,27 @@ pub fn markup_debug_paths(markup: &[u8]) -> Result<JsValue, JsError> {
 pub struct EngineOptions {
     strict: bool,
     image_cache_bytes: Option<u32>,
+    shaped_runs_max: Option<u32>,
+    limits: rentnerpdf::Limits,
     theme: rentnerpdf::ThemeOptions,
+}
+
+/// A limit from JavaScript: a non-negative integer, or `Infinity` (the
+/// TypeScript layer validates it).
+fn limit_usize(value: f64) -> usize {
+    if value.is_finite() && value >= 0.0 && value < usize::MAX as f64 {
+        value as usize
+    } else {
+        usize::MAX
+    }
+}
+
+fn limit_u64(value: f64) -> u64 {
+    if value.is_finite() && value >= 0.0 && value < u64::MAX as f64 {
+        value as u64
+    } else {
+        u64::MAX
+    }
 }
 
 #[wasm_bindgen]
@@ -124,6 +145,49 @@ impl EngineOptions {
     #[wasm_bindgen(setter, js_name = imageCacheBytes)]
     pub fn set_image_cache_bytes(&mut self, bytes: Option<u32>) {
         self.image_cache_bytes = bytes;
+    }
+
+    /// Shaped runs of text kept between renders; `0` disables the cache.
+    /// Default: 16,384.
+    #[wasm_bindgen(getter, js_name = shapedRunsMax)]
+    #[must_use]
+    pub fn shaped_runs_max(&self) -> Option<u32> {
+        self.shaped_runs_max
+    }
+
+    #[wasm_bindgen(setter, js_name = shapedRunsMax)]
+    pub fn set_shaped_runs_max(&mut self, runs: Option<u32>) {
+        self.shaped_runs_max = runs;
+    }
+
+    /// Sets one resource limit (D-14) by its TypeScript name, such as
+    /// `maxPages`; `Infinity` lifts it.
+    #[wasm_bindgen(js_name = setLimit)]
+    pub fn set_limit(&mut self, name: &str, value: f64) -> Result<(), JsError> {
+        let limits = &mut self.limits;
+        let target = match name {
+            "maxInputBytes" => &mut limits.max_input_bytes,
+            "maxPages" => &mut limits.max_pages,
+            "maxNodes" => &mut limits.max_nodes,
+            "maxDepth" => &mut limits.max_depth,
+            "maxClassNameBytes" => &mut limits.max_class_name_bytes,
+            "maxClasses" => &mut limits.max_classes,
+            "maxAssetBytes" => &mut limits.max_asset_bytes,
+            "maxSvgElements" => &mut limits.max_svg_elements,
+            "maxTextBytes" => &mut limits.max_text_bytes,
+            "maxFontBytes" => &mut limits.max_font_bytes,
+            "maxImagePixels" => {
+                limits.max_image_pixels = limit_u64(value);
+                return Ok(());
+            }
+            _ => {
+                return Err(JsError::new(&format!(
+                    "INVALID_DOCUMENT: unknown limit {name}"
+                )));
+            }
+        };
+        *target = limit_usize(value);
+        Ok(())
     }
 
     /// Root font size of the theme in CSS pixels; 16 when unset.
@@ -179,10 +243,14 @@ impl Engine {
         if let Some(bytes) = options.image_cache_bytes {
             cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
         }
+        if let Some(runs) = options.shaped_runs_max {
+            cache.max_shaped_runs = usize::try_from(runs).unwrap_or(usize::MAX);
+        }
         rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
             strict: options.strict,
             cache,
             theme: options.theme,
+            limits: options.limits,
             ..rentnerpdf::EngineOptions::default()
         })
         .map(|inner| Self { inner })
@@ -217,6 +285,25 @@ impl Engine {
         self.inner
             .render(render_input(input, assets))
             .map_err(|error| to_js(&error))
+    }
+
+    /// Cache sizes and hit counts as a plain object, like the Node-API
+    /// binding's `stats()`; nothing is queued on WebAssembly.
+    #[wasm_bindgen(unchecked_return_type = "EngineStats")]
+    pub fn stats(&self) -> Result<JsValue, JsError> {
+        let stats = self.inner.stats();
+        let object = Object::new();
+        for (key, value) in [
+            ("shapedRuns", stats.shaped_runs as f64),
+            ("shapedRunHits", stats.shaped_run_hits as f64),
+            ("shapedRunMisses", stats.shaped_run_misses as f64),
+            ("imageCacheBytes", stats.image_cache_bytes as f64),
+            ("rendersActive", stats.renders_active as f64),
+            ("rendersQueued", stats.renders_queued as f64),
+        ] {
+            set(&object, key, &value.into())?;
+        }
+        Ok(object.into())
     }
 
     /// `INVALID_THEME` warnings for the parts of the theme the engine could
@@ -355,6 +442,16 @@ export interface DataChannel {
     ends?: number;
     /** Asset index of the number cells (`f64` each). */
     values?: number;
+}
+
+/** Cache sizes and hit counts, and the renders in progress. */
+export interface EngineStats {
+    shapedRuns: number;
+    shapedRunHits: number;
+    shapedRunMisses: number;
+    imageCacheBytes: number;
+    rendersActive: number;
+    rendersQueued: number;
 }
 
 /** An element of React markup with a `debug` id and its IR path. */

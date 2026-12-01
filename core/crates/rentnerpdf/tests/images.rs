@@ -464,7 +464,10 @@ fn cached_images_render_the_same_bytes() {
     };
     let uncached = Engine::new(EngineOptions {
         fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
-        cache: rentnerpdf::CacheOptions { max_image_bytes: 0 },
+        cache: rentnerpdf::CacheOptions {
+            max_image_bytes: 0,
+            ..rentnerpdf::CacheOptions::default()
+        },
         ..EngineOptions::default()
     })
     .expect("engine")

@@ -43,6 +43,7 @@ use super::template::{Area, PageLook, Place};
 use super::tree::{BoxId, BoxTree, Break, PageTemplate};
 
 mod table;
+use crate::cancel::CancelToken;
 pub(crate) use crate::diagnostic::WrapReason;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
@@ -145,13 +146,15 @@ struct Checkpoint {
 ///
 /// # Errors
 ///
-/// [`ErrorCode::LimitExceeded`] beyond `limits.max_pages` pages and
+/// [`ErrorCode::LimitExceeded`] beyond `limits.max_pages` pages,
 /// [`ErrorCode::InvalidDocument`] when a header and footer leave no room for
-/// content.
+/// content and [`ErrorCode::Aborted`] once `cancel` is cancelled (checked
+/// for every page).
 pub(super) fn paginate(
     tree: &BoxTree,
     reserved: &[f32],
     limits: &Limits,
+    cancel: &CancelToken,
 ) -> Result<Pagination, Error> {
     let mut paginator = Paginator {
         tree,
@@ -173,6 +176,7 @@ pub(super) fn paginate(
         let mut first = true;
         let mut after_forced_break = false;
         loop {
+            cancel.check()?;
             if pages.len() >= limits.max_pages {
                 return Err(Error::new(
                     ErrorCode::LimitExceeded,

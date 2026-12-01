@@ -40,6 +40,7 @@ pub(super) fn paint_regions(
     let mut positions = BTreeMap::new();
     let mut pages = Vec::with_capacity(pagination.pages.len());
     for (index, page) in pagination.pages.iter().enumerate() {
+        typesetter.check_cancel()?;
         let mut paint = PagePaint::default();
         for region in [page.look.header, page.look.footer].into_iter().flatten() {
             if tree.regions.get(region).is_some_and(|entry| entry.dynamic) {

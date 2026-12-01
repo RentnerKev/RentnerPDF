@@ -7,7 +7,7 @@ use crate::layout::paginate::{FragmentKind, Pagination};
 use crate::layout::text::TextLeaf;
 use crate::layout::tree::{BoxId, BoxTree};
 use crate::table::{TotalsContent, format_value};
-use crate::text::{FontRegistry, Typesetter};
+use crate::text::{TextContext, Typesetter};
 
 use super::{GeneratedRow, Totals};
 
@@ -29,9 +29,9 @@ impl BoxTree {
 pub(in crate::layout) fn shape_totals(
     tree: &BoxTree,
     pagination: &mut Pagination,
-    fonts: &FontRegistry,
+    text: TextContext<'_>,
 ) -> Result<Vec<TextLeaf>, Error> {
-    let mut typesetter = Typesetter::new(fonts);
+    let mut typesetter = Typesetter::new(text);
     let mut texts = Vec::new();
     for page in &mut pagination.pages {
         for fragment in &mut page.fragments {

@@ -1,5 +1,6 @@
 import { createEngine } from './create-engine.ts'
 import type { Engine, RenderInput } from './Types/engine.ts'
+import type { RenderOptions } from './Types/render-options.ts'
 import type { PdfBytes } from './Types/render-result.ts'
 
 let defaultEngine: Promise<Engine> | undefined
@@ -21,7 +22,10 @@ export function getDefaultEngine(): Promise<Engine> {
  * the bundled Noto Sans fonts and default options. For your own fonts or
  * `strict` mode, create an engine with `createEngine()`.
  */
-export async function render(input: RenderInput): Promise<PdfBytes> {
+export async function render(
+    input: RenderInput,
+    options?: RenderOptions,
+): Promise<PdfBytes> {
     const engine = await getDefaultEngine()
-    return engine.render(input)
+    return engine.render(input, options)
 }

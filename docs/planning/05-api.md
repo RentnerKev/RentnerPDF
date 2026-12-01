@@ -202,7 +202,7 @@ const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, { engine })
 Implementation details settled in Phase 3 round 1 (`web/src/react`, `web/src/react.ts`; Rust `markup`):
 
 - **Entry point:** `@rentnerkev/pdf/react` exports the components `Document`, `Page`, `View`, `Text`, `Image`, `Svg`, `Link`, `Anchor`, `PageBreak`, `Keep`, `Table`, `Row`, `Cell`, `PageNumber`, `TotalPages` and `Marker`, `renderToPdf(element, { engine?, signal?, timeoutMs? })`, `renderToPdfDetailed()` (page count, warnings, wrap diagnostics) and the shared prop types. Their props are the own runtime's props with `ReactNode` as node type; a type test (`web/src/tests/types/react.tsx`) asserts that every component's props equal `…Props<ReactNode>` and that the non-node props of both paths are identical. `react` and `react-dom` (`^19.0.0`) are optional peer dependencies; the main package keeps zero dependencies. Without `engine`, `renderToPdf` uses the engine `render()` creates on first use. The markup goes to the same engine instance as IR input, so the engine's theme (`createEngine({ theme })`, D-22), fonts, `strict` mode and caches apply to React renders unchanged; the parity test renders the corpus, including its themed document, with the corpus theme through both paths.
-- **Rendering:** a namespace import of `react-dom/static` with feature detection: `prerender` where it exists (React 19.2+ on Node.js, every edge and browser build), else `prerenderToNodeStream` (React 19.0 and 19.1 on Node.js). The prelude is collected as UTF-8 bytes and handed to Rust as they are. Every error React reports fails the render with that error, including errors inside `<Suspense>` that server rendering would hide behind the fallback and React 19.3's `browser()` bailouts; the error gets React's `componentStack`. A render React postponed fails with `INCOMPLETE_RENDER`. `timeoutMs` uses a ref'd timer (a `use()` promise that never settles fails the render instead of letting Node.js exit), `signal` aborts the React render; both reject with `RentnerPdfError` code `ABORTED` (the signal's reason as `cause`). The engine work after React has finished is not interrupted.
+- **Rendering:** a namespace import of `react-dom/static` with feature detection: `prerender` where it exists (React 19.2+ on Node.js, every edge and browser build), else `prerenderToNodeStream` (React 19.0 and 19.1 on Node.js). The prelude is collected as UTF-8 bytes and handed to Rust as they are. Every error React reports fails the render with that error, including errors inside `<Suspense>` that server rendering would hide behind the fallback and React 19.3's `browser()` bailouts; the error gets React's `componentStack`. A render React postponed fails with `INCOMPLETE_RENDER`. `timeoutMs` uses a ref'd timer (a `use()` promise that never settles fails the render instead of letting Node.js exit), `signal` aborts the React render; both reject with `RentnerPdfError` code `ABORTED` (the signal's reason as `cause`). Since Phase 4 round 1 they cover the whole call: the same signal cancels the engine's work after React has finished.
 - **Markup dialect:** every component renders one `rpdf-*` custom element (`rpdf-document`, `rpdf-page`, `rpdf-slot`, `rpdf-view`, `rpdf-text`, `rpdf-image`, `rpdf-svg`, `rpdf-table`, `rpdf-row`, `rpdf-cell`, `rpdf-page-number`, `rpdf-total-pages`, `rpdf-marker`) with `React.createElement`, so the app's `JSX.IntrinsicElements` stay untouched. `Link`, `Anchor`, `PageBreak` and `Keep` are `rpdf-view`s. The components build the IR fields with the factories and serialize them explicitly: names in kebab case (`cellClassName` → `cell-class-name`), `className` through React as `class`, typed `style` as the JSON attribute `style-json` (the IR's numbers are points; React would write them as pixels), booleans as `''` and `'false'`, numbers in decimal, structured values (`columns`, `bookmark`, `markers`, `numbering`, variants) as JSON. `header`, `footer` and the variants' regions render as `<rpdf-slot name="header">`, `name="first.footer"` and so on; an empty variant slot removes the template's region. Development builds of React add a `debug` id per element (its owner stack from `captureOwnerStack()`, React 19.1+).
 - **Registry:** each render has a registry, provided by context, for what React cannot put into attributes: image bytes, SVG markup and letterhead PDFs become asset indices (deduplicated by buffer identity and SVG string, like the IR encoder), and a data table's `data` goes into the columnar channel (D-06), cached per rows array and column, so a component that React renders again after it suspended writes its rows once. The markup keeps the row count and the cell ranges; 1,000 data rows add about 1 KiB of markup.
 - **Engine side:** the Rust `markup` module parses the dialect with a strict vocabulary (unknown elements and attributes are `INVALID_DOCUMENT`), tolerant comment handling (React's `<!-- -->` text separators and completed Suspense markers are ignored) and `INCOMPLETE_RENDER` for the error and pending boundary markers `<!--$!-->` and `<!--$?-->`. It applies the own runtime's tree rules (whitespace between boxes, text only in `Text` and `Cell`, a cell's text as one text node, several header nodes in a view) and then the same validation as the JSON path, so both produce the same IR: the scenario parity test renders an invoice written once for both paths (`web/src/tests/react/scenarios`) and every corpus document through React and requires byte-identical PDFs; the WebAssembly parity test renders the React invoice on both backends. The markup counts against `maxInputBytes`, elements against `maxNodes` and nesting against `maxDepth` while parsing.
@@ -398,9 +398,9 @@ interface EngineOptions {
     theme?: ThemeInput // themeFromCss() / themeFromCssFile() results, JS overrides, or a list of both
     rootFontSize?: number // px, default 16
     strict?: boolean // warnings become errors, except IGNORED_VARIANT and NO_EFFECT
-    threads?: number | 'auto' // native only
-    cache?: { shapedRunsMax?: number; imageBytesMax?: number }
-    limits?: Limits // see 07 – Security
+    threads?: number | 'auto' // native only; 1 to 1024, default one per core
+    cache?: { shapedRunsMax?: number; imageBytesMax?: number } // 0 disables; defaults 16,384 runs, 64 MiB
+    limits?: Limits | 'unlimited' // see 07 – Security
     backend?: 'auto' | 'native' | 'wasm'
     wasmModule?: Uint8Array | ArrayBuffer | URL | string | WebAssembly.Module // WASM backend, see step 5b
 }
@@ -410,25 +410,41 @@ type RenderInput = PdfElement | DocumentInput // elements are evaluated to the I
 interface Engine extends Disposable {
     readonly backend: 'native' | 'wasm'
     readonly themeWarnings: readonly RenderWarning[] // INVALID_THEME, Phase 3
+    readonly threads: number // Phase 4; 1 on WASM
     render(doc: RenderInput, options?: RenderOptions): Promise<PdfBytes> // Uint8Array<ArrayBuffer>
     renderDetailed(
         doc: RenderInput,
         options?: RenderOptions,
     ): Promise<RenderResult> // pdf, pageCount, warnings (Phase 1), wrap diagnostics (Phase 2); timings later
     renderToStream(
-        doc: DocumentInput,
+        doc: RenderInput,
         options?: RenderOptions,
-    ): ReadableStream<Uint8Array>
+    ): ReadableStream<Uint8Array<ArrayBuffer>>
     renderMany(
-        docs: Iterable<DocumentInput> | AsyncIterable<DocumentInput>,
+        docs: Iterable<RenderInput> | AsyncIterable<RenderInput>,
+        options: BatchOptions & { stopOnError: true },
+    ): AsyncIterable<BatchRendered>
+    renderMany(
+        docs: Iterable<RenderInput> | AsyncIterable<RenderInput>,
         options?: BatchOptions,
-    ): AsyncIterable<RenderResult>
+    ): AsyncIterable<BatchResult> // in input order
     renderSync(doc: RenderInput, options?: RenderOptions): PdfBytes // for scripts/CLIs; synchronous components only
+    stats(): EngineStats // Phase 4: cache numbers, renders active and queued
     registerFont(font: FontSource): void
 }
 
+interface BatchOptions {
+    signal?: AbortSignal // cancels the batch and the documents in progress
+    concurrency?: number // documents in progress or waiting to be read; default 2 × threads (native), 1 (WASM)
+    stopOnError?: boolean // default false: a failed document yields { ok: false } and the batch goes on
+}
+
+type BatchResult =
+    | (RenderResult & { index: number; ok: true }) // BatchRendered
+    | { index: number; ok: false; error: unknown } // BatchFailed
+
 interface RenderOptions {
-    signal?: AbortSignal
+    signal?: AbortSignal // Phase 4: rejects at once with ABORTED, the engine stops at its next page or paragraph
     standard?: 'pdf-a-2b' | 'pdf-a-2u' | 'pdf-a-3b' | 'pdf-ua-1' // final list after the D-20 capability check (Spike D)
     compression?: 'fast' | 'balanced' | 'small' // krilla currently has a fixed level; needs an upstream option
     deterministic?: boolean
@@ -453,13 +469,22 @@ declare function render(
 ): Promise<PdfBytes>
 ```
 
+Settled in Phase 4 round 1 (01.12.2026; architecture in [04](04-architecture.md#concurrency-model), limits in [07](07-security.md#d-14--resource-limits)):
+
+- **Implemented now:** `threads`, `cache.shapedRunsMax`, `limits`, `engine.threads`, `stats()`, `renderMany`, `renderToStream` and `signal` in `RenderOptions` on both backends. `standard`, `compression`, `deterministic`, `attachments`, `registerFont` and `Disposable` remain planned (Phase 5 and later); WebAssembly accepts `threads` and keeps one.
+- **Inputs:** `renderMany` and `renderToStream` take every `RenderInput` (JSX elements are evaluated per document) rather than only `DocumentInput`.
+- **Batch results:** the plan's `AsyncIterable<RenderResult>` became `AsyncIterable<BatchResult>`: per-document errors must not end the batch, so a result is either a `RenderResult` with `index` and `ok: true`, or `{ index, ok: false, error }`. With `stopOnError: true` the first error is thrown instead, and an overload narrows the items to `BatchRendered`. The input is read only when a slot is free (an `AsyncIterable` from a database cursor works), results come in input order, and a `break`, an error or the batch `signal` cancels the documents in progress before the iteration returns.
+- **Signals:** a signal that aborts rejects the promise at once with `ABORTED` (the reason as `cause`) and cancels the native render through a cancel token; a render waiting for a thread stops when it starts. `renderSync` and WebAssembly renders block their thread, so a signal only stops them before they start. Time limits are `AbortSignal.timeout(ms)`; the React path keeps its `timeoutMs`, which now covers the engine as well.
+- **Streams:** chunks of 64 KiB of the finished PDF, `ReadableStream<Uint8Array<ArrayBuffer>>` so `new Response(stream)` type-checks like `PdfBytes`. The render starts when the stream is created; cancelling the stream cancels it. Incremental output while pages are written is post-1.0 (krilla buffers the document, D-11).
+- **Validation:** `threads` (integer 1–1024 or `'auto'`), cache sizes (integers 0 to 2³² − 1) and limits (known names, non-negative safe integers or `Infinity`) are checked by `createEngine` before an engine exists: `RangeError` for values, `TypeError` for unknown limit names.
+
 Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` helpers live in `@rentnerkev/pdf/node` so browser/edge bundles never touch the file system.
 
 ## Errors and warnings
 
-- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `INCOMPLETE_RENDER`, `UNBREAKABLE_CONTENT`, `ABORTED`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path). `INCOMPLETE_RENDER` (since Phase 3) means the React render did not complete: markup with an error or pending Suspense boundary, or postponed parts. `ABORTED` is used by the React path's `signal` and `timeoutMs` so far.
+- `RentnerPdfError` with a stable `code` (`INVALID_DOCUMENT`, `FONT_NOT_FOUND`, `UNSUPPORTED_FONT`, `UNSUPPORTED_IMAGE`, `UNSUPPORTED_CLASS`, `LIMIT_EXCEEDED`, `INCOMPLETE_RENDER`, `UNBREAKABLE_CONTENT`, `ABORTED`, `INTERNAL`), a node `path` and, in development, the JSX source location (own runtime) or component stack (React path). `INCOMPLETE_RENDER` (since Phase 3) means the React render did not complete: markup with an error or pending Suspense boundary, or postponed parts. `ABORTED` (Rust `ErrorCode::Aborted` since Phase 4) is a cancelled render: a `signal`, the React path's `timeoutMs`, a cancelled stream or batch.
 - Warnings (unsupported class, ignored variant, clipped overflow, missing glyph fallback) in `renderDetailed()`; `strict` promotes them to errors, except `IGNORED_VARIANT` and `NO_EFFECT`, which stay warnings (see D-08).
-- Panics never crash the host: native panics become `INTERNAL` errors; a panicked WASM instance is discarded and recreated.
+- Panics never crash the host: native panics become `INTERNAL` errors (`catch_unwind` around every render of the Node-API binding since Phase 4); a panicked WASM instance is discarded and recreated.
 
 ## D-23 – Integration into existing projects
 

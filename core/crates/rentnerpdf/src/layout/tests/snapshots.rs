@@ -20,6 +20,7 @@ use crate::assets::{self, AssetCache};
 use crate::display::{DisplayItem, DisplayList, Fill, LinkTarget};
 use crate::layout::layout;
 use crate::limits::Limits;
+use crate::parallel::Parallel;
 use crate::style::{StyleSystem, ThemeOptions, ThemeStylesheet, style_document};
 use crate::text::{FontOrigin, FontRegistry};
 
@@ -29,6 +30,13 @@ const CONTEXT: usize = 2;
 
 /// Documents with more pages are abridged to selected pages and a hash.
 const FULL_PAGES: usize = 24;
+
+static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .expect("thread pool")
+});
 
 /// The four bundled Noto Sans faces, in the npm package's order.
 static FAMILY: LazyLock<FontRegistry> = LazyLock::new(|| {
@@ -241,10 +249,15 @@ fn snapshot(document: &Document) -> String {
         &AssetCache::new(0),
         &FAMILY,
         &limits,
+        &super::NOT_CANCELLED,
     )
     .expect("assets");
     let (styles, _) = style_document(&ir, &STYLES, false).expect("styles");
-    let output = layout(&ir, &styles, &FAMILY, &assets, &limits).expect("layout");
+    // Texts are shaped on four threads, so the snapshots also cover
+    // parallel shaping.
+    let parallel = Parallel::new(Some(&POOL));
+    let text = super::text_context(&FAMILY, &limits);
+    let output = layout(&ir, &styles, text, parallel, &assets).expect("layout");
     abridge(dump(&document.name, &output.display, &FAMILY))
 }
 

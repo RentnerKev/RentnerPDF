@@ -71,10 +71,20 @@ export { RentnerPdfError } from './engine/errors.ts'
 export { render } from './engine/render.ts'
 export type { BackendChoice, BackendName } from './engine/Types/backend.ts'
 export type {
+    CacheOptions,
     Engine,
     EngineOptions,
     RenderInput,
 } from './engine/Types/engine.ts'
+export type { Limits, LimitsInput } from './engine/Types/limits.ts'
+export type {
+    BatchFailed,
+    BatchOptions,
+    BatchRendered,
+    BatchResult,
+    EngineStats,
+    RenderOptions,
+} from './engine/Types/render-options.ts'
 export type {
     RentnerPdfErrorCode,
     RentnerPdfErrorOptions,

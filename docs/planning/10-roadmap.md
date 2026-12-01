@@ -142,6 +142,17 @@ Moved on from the framework round: the `workerd` entry for Cloudflare Workers an
 
 Exit: public, reproducible benchmark page; budgets enforced in CI.
 
+Status (01.12.2026), round 1 – engine API and concurrency (D-11, D-14, [concurrency model](04-architecture.md#concurrency-model)); API details in [05 – API](05-api.md#engine-api), limits in [07 – Security](07-security.md#d-14--resource-limits):
+
+- **Engine threads:** `threads` (`'auto'` = one per core) sizes the native engine's render threads (at most that many documents at once, the rest wait in order) and a rayon pool on which each render shapes its paragraphs before layout, with results set in document order: byte-identical output for every thread count. Node-API renders no longer use the libuv pool and turn panics into `INTERNAL` errors. Indicative (12-thread laptop, release): a 10,000-row table 471 → 367 ms, a 3,000-paragraph report 181 → 112 ms; 200 invoices through `renderMany` about 2,300 documents per second against about 800 on one thread.
+- **Caches:** an engine-scoped, sharded shaped-run cache (`cache.shapedRunsMax`, default 16,384, `0` disables) keyed by everything harfrust reads, admitted on a run's second occurrence; fonts, the theme, parsed class strings and decoded images were engine-scoped already. Its gain is small (3–7 % single-threaded where runs repeat, none on many threads), as shaping is a small part of a paragraph's cost; cold, warm, disabled and thrashing caches render the same bytes (tested).
+- **`renderMany()` and `renderToStream()`** on both backends (WebAssembly one document at a time): results in input order, the input read only when one of `concurrency` slots is free, per-document errors or `stopOnError`, cancellation of the documents in progress on `break`, errors and the batch `signal`; streams hand out the finished PDF in 64 KiB chunks.
+- **Cancellation:** `signal` on every render rejects at once with the new Rust error code `ABORTED`, and the engine stops at its next page or paragraph (also during parallel shaping and while queued); the React path's `signal` and `timeoutMs` now cover the engine too. `engine.stats()` reports cache numbers and renders active and queued.
+- **Limits (D-14):** `createEngine({ limits })` with every Rust limit, `limits: 'unlimited'`, two new limits (`maxTextBytes` per paragraph, `maxFontBytes` per font file), each document checked on its own, also in batches.
+- **Tests:** Rust behaviour tests for thread counts and cache states (determinism), cancellation, render threads and limits; TypeScript tests for batch order, backpressure, errors and cancellation, streams, signals, options and a short S9-style check (parallel renders identical, bounded by the threads, event loop responsive).
+
+Moved on from round 1: krilla's `rayon` feature (parallel page-stream compression, image encoding and embedded PDFs) once krilla's deferred jobs catch panics (an upstream change), parallel font subsetting (sequential inside krilla), parallel decoding of distinct images within a render, caching whole shaped paragraphs (analysis and line metrics dominate a paragraph's cost; for the profiling pass), true incremental streaming (post-1.0), `registerFont`, `Disposable` and `RenderOptions` beyond `signal` (Phase 5), and the S8/S9/S13 numbers through the benchmark suite (parallel branch).
+
 ## Phase 5 – `0.5.0` "Standards"
 
 - PDF/A-2b/2u/3b output (subject to the D-20 capability check in Spike D), output intents, XMP metadata.

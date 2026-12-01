@@ -1,0 +1,164 @@
+//! Resource limits that are not tied to one decoder (D-14, 07 – Security):
+//! text per paragraph, font files, `Limits::unlimited` and limits per
+//! document. The decoders' limits are tested with them (`decode.rs`,
+//! `images.rs`, `svg.rs`, `markup/limits.rs`).
+
+mod common;
+
+use common::noto_sans;
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits};
+
+fn limited(limits: Limits) -> Engine {
+    Engine::new(EngineOptions {
+        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
+        limits,
+        ..EngineOptions::default()
+    })
+    .expect("engine")
+}
+
+fn text_document(text: &str) -> String {
+    format!(
+        r#"{{"v":0,"pages":[{{"children":[{{"t":"view","children":[{{"t":"text","text":"{text}"}}]}}]}}]}}"#
+    )
+}
+
+#[test]
+fn a_text_beyond_max_text_bytes_fails_with_its_path() {
+    let engine = limited(Limits {
+        max_text_bytes: 16,
+        ..Limits::default()
+    });
+    // UTF-8 bytes count: 16 bytes in 8 characters.
+    assert!(engine.render(&text_document("ääääääää")).is_ok());
+    let error = engine
+        .render(&text_document("äääääääää"))
+        .expect_err("17 bytes");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].children[0].children[0]"));
+    assert_eq!(error.message(), "the text has 18 bytes, the limit is 16");
+}
+
+#[test]
+fn table_cell_values_count_against_max_text_bytes() {
+    let engine = limited(Limits {
+        max_text_bytes: 4,
+        ..Limits::default()
+    });
+    let table = |value: i64| {
+        format!(
+            r#"{{"v":0,"pages":[{{"children":[{{"t":"table","children":[{{"t":"row","children":[{{"t":"cell","value":{value}}}]}}]}}]}}]}}"#
+        )
+    };
+    assert!(engine.render(&table(1234)).is_ok());
+    let error = engine.render(&table(123_456)).expect_err("too long");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(
+        error.path(),
+        Some("pages[0].children[0].children[0].children[0]")
+    );
+}
+
+#[test]
+fn a_font_beyond_max_font_bytes_is_refused() {
+    let font = noto_sans("NotoSans-Regular.ttf");
+    let limits = Limits {
+        max_font_bytes: font.len() - 1,
+        ..Limits::default()
+    };
+    let error = Engine::new(EngineOptions {
+        fonts: vec![font.clone()],
+        limits,
+        ..EngineOptions::default()
+    })
+    .err()
+    .expect("font too large");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(error.message().starts_with("font 0 has"), "{error}");
+
+    let mut engine = Engine::new(EngineOptions {
+        limits,
+        ..EngineOptions::default()
+    })
+    .expect("engine without fonts");
+    let error = engine
+        .register_default_font(font.clone())
+        .expect_err("font too large");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(engine.faces().len(), 0);
+
+    let mut exact = Engine::new(EngineOptions {
+        limits: Limits {
+            max_font_bytes: font.len(),
+            ..Limits::default()
+        },
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    exact.register_font(font).expect("the limit is inclusive");
+}
+
+#[test]
+fn unlimited_lifts_every_configurable_limit() {
+    let unlimited = Limits::unlimited();
+    for (name, value) in [
+        ("max_input_bytes", unlimited.max_input_bytes),
+        ("max_pages", unlimited.max_pages),
+        ("max_nodes", unlimited.max_nodes),
+        ("max_depth", unlimited.max_depth),
+        ("max_class_name_bytes", unlimited.max_class_name_bytes),
+        ("max_classes", unlimited.max_classes),
+        ("max_asset_bytes", unlimited.max_asset_bytes),
+        ("max_svg_elements", unlimited.max_svg_elements),
+        ("max_text_bytes", unlimited.max_text_bytes),
+        ("max_font_bytes", unlimited.max_font_bytes),
+    ] {
+        assert_eq!(value, usize::MAX, "{name}");
+    }
+    assert_eq!(unlimited.max_image_pixels, u64::MAX);
+
+    // 600 classes break the default limit of 512 per `className`.
+    let classes = vec!["p-1"; 600].join(" ");
+    let json = format!(
+        r#"{{"v":0,"pages":[{{"children":[{{"t":"text","className":"{classes}","text":"x"}}]}}]}}"#
+    );
+    let error = limited(Limits::default())
+        .render(&json)
+        .expect_err("too many classes");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(limited(unlimited).render(&json).is_ok());
+}
+
+#[test]
+fn the_parsers_keep_their_fixed_depth_with_unlimited_limits() {
+    // serde_json reads at most 128 nested values: two per node level.
+    let depth = 100;
+    let mut json = String::from(r#"{"t":"text","text":"x"}"#);
+    for _ in 0..depth {
+        json = format!(r#"{{"t":"view","children":[{json}]}}"#);
+    }
+    let json = format!(r#"{{"v":0,"pages":[{{"children":[{json}]}}]}}"#);
+    let error = limited(Limits::unlimited())
+        .render(&json)
+        .expect_err("too deep for the parser");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+}
+
+#[test]
+fn limits_apply_to_each_document_on_its_own() {
+    // Four nodes per document; the engine's renders never add up.
+    let engine = limited(Limits {
+        max_nodes: 4,
+        max_pages: 1,
+        ..Limits::default()
+    });
+    let json = r#"{"v":0,"pages":[{"children":[{"t":"view","children":[{"t":"text","text":"a"},{"t":"text","text":"b"}]},{"t":"text","text":"c"}]}]}"#;
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| (0..5).all(|_| engine.render(json).is_ok())))
+            .collect();
+        for handle in handles {
+            assert!(handle.join().expect("render thread"));
+        }
+    });
+}

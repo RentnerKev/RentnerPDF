@@ -43,9 +43,9 @@ use crate::diagnostic::WrapDiagnostic;
 use crate::display::DisplayList;
 use crate::error::Error;
 use crate::ir::Document;
-use crate::limits::Limits;
+use crate::parallel::Parallel;
 use crate::style::DocumentStyles;
-use crate::text::{FontRegistry, Typesetter};
+use crate::text::{TextContext, Typesetter};
 use fields::Facts;
 use flow::EPSILON;
 use paginate::{Pagination, paginate};
@@ -71,24 +71,26 @@ pub(crate) struct LayoutOutput {
 ///
 /// Font errors of text nodes (with their IR path),
 /// [`ErrorCode::LimitExceeded`](crate::ErrorCode::LimitExceeded) beyond
-/// `limits.max_pages` pages and
+/// `limits.max_pages` pages or `limits.max_text_bytes` in a text,
 /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) when a
-/// header and footer leave no room for content.
+/// header and footer leave no room for content and
+/// [`ErrorCode::Aborted`](crate::ErrorCode::Aborted) once the render is
+/// cancelled (checked for every paragraph and page).
 pub(crate) fn layout(
     document: &Document,
     styles: &DocumentStyles,
-    fonts: &FontRegistry,
+    text: TextContext<'_>,
+    parallel: Parallel<'_>,
     assets: &Assets,
-    limits: &Limits,
 ) -> Result<LayoutOutput, Error> {
     let Run {
         tree,
         mut pagination,
         facts,
         regions,
-    } = run(document, styles, fonts, assets, limits)?;
-    let texts = table::shape_totals(&tree, &mut pagination, fonts)?;
-    let display = paint(&tree, &pagination, &texts, regions, &facts, fonts)?;
+    } = run(document, styles, text, parallel, assets)?;
+    let texts = table::shape_totals(&tree, &mut pagination, text)?;
+    let display = paint(&tree, &pagination, &texts, regions, &facts, text)?;
     let diagnostics = pagination
         .diagnostics
         .iter()
@@ -119,17 +121,19 @@ struct Run {
 fn run(
     document: &Document,
     styles: &DocumentStyles,
-    fonts: &FontRegistry,
+    text: TextContext<'_>,
+    parallel: Parallel<'_>,
     assets: &Assets,
-    limits: &Limits,
 ) -> Result<Run, Error> {
-    let mut tree = BoxTree::build(document, styles, fonts, assets)?;
-    let mut typesetter = Typesetter::new(fonts);
+    let mut tree = BoxTree::build(document, styles, text, parallel, assets)?;
+    let mut typesetter = Typesetter::new(text);
     // The height kept for each header and footer; it only grows, so the
     // passes converge.
     let mut reserved = vec![0.0_f32; tree.regions.len()];
     let mut pass = 1;
     loop {
+        // Sizing has no checks of its own; check around its steps.
+        text.cancel.check()?;
         tree.compute_region_sizes();
         for (index, region) in tree.regions.iter().enumerate() {
             if let Some(height) = reserved.get_mut(index) {
@@ -153,8 +157,9 @@ fn run(
             })
             .collect();
         tree.compute_page_sizes(&min_heights);
+        text.cancel.check()?;
         tree.compute_flows();
-        let pagination = paginate(&tree, &reserved, limits)?;
+        let pagination = paginate(&tree, &reserved, text.limits, text.cancel)?;
         let facts = fields::collect(&tree, &pagination);
         let pending = tree.pending_body_fields(&facts);
         let regions = paint_regions(&mut tree, &pagination, &facts, &mut typesetter)?;

@@ -27,6 +27,11 @@ taffy.workspace = true
 ts-rs = { workspace = true, optional = true }
 unicode-bidi.workspace = true
 
+# The engine's pool for the work units of a render (concurrency model);
+# WebAssembly renders on the calling thread.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rayon.workspace = true
+
 [dev-dependencies]
 # The scalar SIMD level for vello_cpu, hayro's rasterizer (tests/visual.rs), so
 # pages rasterize identically on x86-64 and ARM64; the version vello_cpu uses.

@@ -21,7 +21,7 @@ use crate::display::{
 };
 use crate::error::Error;
 use crate::table::TotalsContent;
-use crate::text::{FontRegistry, Typesetter};
+use crate::text::{TextContext, Typesetter};
 
 /// Drawing items and clickable areas of one page.
 #[derive(Default)]
@@ -106,7 +106,7 @@ pub(super) fn paint(
     texts: &[TextLeaf],
     regions: RegionPaint,
     facts: &Facts,
-    fonts: &FontRegistry,
+    text: TextContext<'_>,
 ) -> Result<DisplayList, Error> {
     // The first fragment of every box with an anchor or outline entry; box
     // ids follow document order.
@@ -116,13 +116,14 @@ pub(super) fn paint(
         .iter()
         .any(|template| template.numbering.labeled);
     let mut fields = FieldPaint {
-        typesetter: Typesetter::new(fonts),
+        typesetter: Typesetter::new(text),
         facts,
         error: None,
     };
     let mut region_pages = regions.pages.into_iter();
     let mut pages = Vec::with_capacity(pagination.pages.len());
     for page in &pagination.pages {
+        text.cancel.check()?;
         let region = region_pages.next().unwrap_or_default();
         let Some(template) = tree.templates.get(page.template) else {
             continue;
