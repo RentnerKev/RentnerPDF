@@ -362,7 +362,7 @@ These Tailwind utilities produce a warning with the advice below and are ignored
 | `line-clamp-`          | `UNSUPPORTED_CLASS` | line clamping is not supported yet                                                                                          |
 | `aspect-`              | `UNSUPPORTED_CLASS` | aspect ratios are not supported yet; use explicit w-\* and h-\*                                                             |
 | `object-`              | `UNSUPPORTED_CLASS` | use object-contain, object-cover, object-fill, object-none, object-scale-down or a keyword position such as object-top-left |
-| `list-`                | `UNSUPPORTED_CLASS` | use the List component                                                                                                      |
+| `list-`                | `UNSUPPORTED_CLASS` | list markers are not drawn; write the marker as a Text with role="label" in a View with role="listitem"                     |
 | `indent-`              | `UNSUPPORTED_CLASS` | text indent is not supported yet                                                                                            |
 | `align-`               | `UNSUPPORTED_CLASS` | use align-top, align-middle, align-bottom or align-baseline                                                                 |
 | `table`                | `UNSUPPORTED_CLASS` | use the Table component                                                                                                     |
