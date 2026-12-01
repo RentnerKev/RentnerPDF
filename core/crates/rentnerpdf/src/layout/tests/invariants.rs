@@ -19,6 +19,8 @@
 //!    the carried-forward row of a page shows the running sum of all body
 //!    rows so far, and the brought-forward row the previous page's
 //!    carried-forward sums.
+//! 8. Text boxes are as tall as their lines at their final width, so
+//!    pagination and painting agree with the continuous layout.
 
 use std::collections::{HashMap, HashSet};
 
@@ -48,7 +50,8 @@ pub(super) fn check(laid: &Laid) -> Check {
     widows_and_orphans(laid)?;
     breaks(laid, &units, &inside_atomic)?;
     tables(laid, &inside_atomic)?;
-    diagnostics(laid, &units)
+    diagnostics(laid, &units)?;
+    text_boxes(laid)
 }
 
 /// Boxes placed whole and everything inside them: their own flows never
@@ -579,6 +582,30 @@ fn diagnostics(laid: &Laid, units: &[Unit<'_>]) -> Check {
                 laid.tree.path(unit.fragment.node),
                 unit.page
             );
+        }
+    }
+    Ok(())
+}
+
+fn text_boxes(laid: &Laid) -> Check {
+    for template in &laid.tree.templates {
+        let mut nodes = Vec::new();
+        preorder(laid, template.root, &mut nodes);
+        for id in nodes {
+            let node = laid.tree.node(id);
+            let (Some(leaf), Mode::Lines) = (node.text(), &node.flow.mode) else {
+                continue;
+            };
+            let layout = &node.layout;
+            let needed =
+                node.flow.head + leaf.lines.height + layout.padding.bottom + layout.border.bottom;
+            if needed > layout.size.height + EPSILON {
+                return Err(format!(
+                    "{} is {} tall but its lines need {needed}",
+                    laid.tree.path(id),
+                    layout.size.height
+                ));
+            }
         }
     }
     Ok(())
