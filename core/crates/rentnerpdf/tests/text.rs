@@ -10,5 +10,11 @@ mod breaking;
 mod corpus;
 #[path = "text/fonts.rs"]
 mod fonts;
+#[path = "text/hyphenation.rs"]
+mod hyphenation;
+#[path = "text/justification.rs"]
+mod justification;
+#[path = "text/optimal.rs"]
+mod optimal;
 #[path = "text/white_space.rs"]
 mod white_space;

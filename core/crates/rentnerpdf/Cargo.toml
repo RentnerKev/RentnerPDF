@@ -13,9 +13,13 @@ publish = false
 [features]
 # Derives the TypeScript IR declarations; used by examples/generate-ir-types.rs.
 typescript = ["dep:ts-rs"]
+# Every hyphenation language hypher ships (48) instead of the default set
+# (de, en, es, fr, it, nl); about 0.8 MiB more pattern tries.
+hyphenation-full = ["hypher/full"]
 
 [dependencies]
 harfrust.workspace = true
+hypher.workspace = true
 icu_properties.workspace = true
 icu_segmenter.workspace = true
 imagesize.workspace = true

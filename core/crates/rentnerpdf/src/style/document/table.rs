@@ -106,7 +106,9 @@ impl Styler<'_> {
                     &NodeContext::new(cell_index, count, Direction::Ltr),
                     &cell_path,
                 )?;
-                let cell_inherited = column_parent(&row_inherited, table, col).child(&style);
+                let cell_inherited = column_parent(&row_inherited, table, col)
+                    .child(&style)
+                    .with_lang(cell.lang.as_deref());
                 nodes.push(cell_inherited.node_style(style, None));
                 let format = table
                     .columns

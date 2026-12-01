@@ -2,8 +2,13 @@
 
 use std::ops::Range;
 
+use super::justify::is_word_separator;
 use super::model::{Cluster, Line, ShapedText};
 use crate::display::{Fill, GlyphRun};
+
+/// The text of an inserted hyphen: PDF represents a hyphen added at a line
+/// break as U+00AD SOFT HYPHEN, so text extraction can join the word.
+const SOFT_HYPHEN: &str = "\u{AD}";
 
 /// A positioned glyph; lengths are per em, so they scale with the font size.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,7 +26,10 @@ impl ShapedText {
     /// visual order, with the paragraph's left edge at `x`, the line's
     /// baseline at `baseline` and the text color `fill`.
     /// Every run carries the text of its clusters, so right-to-left runs keep
-    /// a logical text mapping while their glyphs are in paint order.
+    /// a logical text mapping while their glyphs are in paint order. Word
+    /// separators of a justified line carry the extra space; a hyphenated
+    /// line ends with the hyphen glyph, which replaces a soft hyphen's
+    /// invisible glyph or maps to an appended U+00AD.
     pub(crate) fn glyph_runs(
         &self,
         line: &Line,
@@ -43,11 +51,16 @@ impl ShapedText {
             ) else {
                 continue;
             };
-            let text = first.text.start..last.text.end;
+            let mut text = shaped.text[first.text.start..last.text.end].to_owned();
+            let hyphen = (line.hyphenated && fragment.clusters.end == line.clusters.end)
+                .then(|| shaped.hyphen_after(fragment.clusters.end - 1))
+                .flatten();
+            let spacing = line.word_spacing / run.size;
             let clusters = &shaped.clusters[fragment.clusters.clone()];
             let mut glyphs = Vec::new();
             let mut push_cluster = |cluster: &Cluster| {
-                let range = cluster.text.start - text.start..cluster.text.end - text.start;
+                let range = cluster.text.start - first.text.start..cluster.text.end - first.text.start;
+                let start = glyphs.len();
                 glyphs.extend(
                     shaped
                         .cluster_glyphs(cluster)
@@ -60,11 +73,36 @@ impl ShapedText {
                             y_offset: glyph.y_offset,
                         }),
                 );
+                if spacing != 0.0
+                    && is_word_separator(&shaped.text[cluster.text.clone()])
+                    && let Some(glyph) = glyphs[start..].last_mut()
+                {
+                    glyph.advance += spacing;
+                }
             };
             if run.is_rtl() {
                 clusters.iter().rev().for_each(&mut push_cluster);
             } else {
                 clusters.iter().for_each(&mut push_cluster);
+            }
+            // Hyphens only end left-to-right runs, so the hyphen follows the
+            // last cluster in paint order.
+            if let Some(hyphen) = hyphen {
+                let range = if shaped.text.get(last.text.clone()) == Some(SOFT_HYPHEN) {
+                    let range = last.text.start - first.text.start..last.text.end - first.text.start;
+                    glyphs.retain(|glyph| glyph.text != range);
+                    range
+                } else {
+                    text.push_str(SOFT_HYPHEN);
+                    text.len() - SOFT_HYPHEN.len()..text.len()
+                };
+                glyphs.push(ShapedGlyph {
+                    id: hyphen.id,
+                    text: range,
+                    advance: hyphen.advance,
+                    x_offset: 0.0,
+                    y_offset: 0.0,
+                });
             }
             if glyphs.is_empty() {
                 continue;
@@ -75,7 +113,7 @@ impl ShapedText {
                 x: x + line.x + fragment.x,
                 baseline,
                 fill,
-                text: shaped.text[text].to_owned(),
+                text,
                 glyphs,
             });
         }

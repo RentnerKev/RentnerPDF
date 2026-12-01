@@ -1,17 +1,22 @@
-//! Greedy (first-fit) line breaking on the paragraph model.
+//! Greedy (first-fit) and balanced line breaking on the paragraph model; the
+//! total-fit breaker lives in `optimal`.
 //!
-//! Lines break at UAX #14 opportunities and after forced breaks. Hanging
-//! white space at a line end does not count for its width. A word wider than
-//! the line overflows it (CSS `overflow-wrap: normal`). Hyphenation and an
-//! optimal (Knuth–Plass) breaker come later on the same model.
+//! Lines break at UAX #14 opportunities, at hyphenation points (with the
+//! hyphen's width added to the line) and after forced breaks. Hanging white
+//! space at a line end does not count for its width. A word wider than the
+//! line overflows it (CSS `overflow-wrap: normal`).
 
 use std::ops::Range;
 
-use super::model::{Cluster, ShapedParagraph};
+use super::model::ShapedParagraph;
 
 /// Widths may exceed the line width by this much (in points) and still fit,
 /// so a line measured from the same advances never wraps through rounding.
-const TOLERANCE: f32 = 1e-3;
+pub(crate) const TOLERANCE: f32 = 1e-3;
+
+/// Balanced breaking narrows the width until it is within this many points
+/// of the narrowest width that keeps the line count.
+const BALANCE_PRECISION: f32 = 0.01;
 
 /// Prefix sums over the clusters of a paragraph.
 pub(crate) struct Measure {
@@ -19,10 +24,14 @@ pub(crate) struct Measure {
     advance: Vec<f32>,
     /// `visible[i]`: end of `0..i` without its trailing hanging clusters.
     visible: Vec<usize>,
+    /// `hyphen[i]`: width of the hyphen a line ending before cluster `i`
+    /// draws, if it draws one; empty without hyphenation points.
+    hyphen: Vec<Option<f32>>,
 }
 
 impl Measure {
-    pub(crate) fn new(clusters: &[Cluster]) -> Self {
+    pub(crate) fn new(paragraph: &ShapedParagraph) -> Self {
+        let clusters = &paragraph.clusters;
         let mut advance = Vec::with_capacity(clusters.len() + 1);
         let mut visible = Vec::with_capacity(clusters.len() + 1);
         advance.push(0.0);
@@ -36,7 +45,22 @@ impl Measure {
             advance.push(sum);
             visible.push(end);
         }
-        Self { advance, visible }
+        let hyphen = if paragraph.hyphens.is_empty() {
+            Vec::new()
+        } else {
+            (0..clusters.len())
+                .map(|index| {
+                    let point = index > 0 && clusters[index].break_before && clusters[index].hyphen;
+                    let glyph = point.then(|| paragraph.hyphen_after(index - 1)).flatten()?;
+                    Some(glyph.advance * paragraph.runs[clusters[index - 1].run].size)
+                })
+                .collect()
+        };
+        Self {
+            advance,
+            visible,
+            hyphen,
+        }
     }
 
     /// End of the visible part of `start..end` (trailing hanging clusters removed).
@@ -53,14 +77,33 @@ impl Measure {
     pub(crate) fn width(&self, start: usize, end: usize) -> f32 {
         self.advance[self.visible_end(start, end)] - self.advance[start]
     }
+
+    /// Width of the hyphen a line ending before cluster `end` draws.
+    pub(crate) fn hyphen(&self, end: usize) -> f32 {
+        self.hyphen.get(end).copied().flatten().unwrap_or(0.0)
+    }
+
+    /// Whether a line ending before cluster `end` draws a hyphen.
+    pub(crate) fn is_hyphenated(&self, end: usize) -> bool {
+        self.hyphen.get(end).is_some_and(Option::is_some)
+    }
+
+    /// Width of the line `start..end`: its visible clusters and the hyphen
+    /// it ends with, if any.
+    pub(crate) fn line_width(&self, start: usize, end: usize) -> f32 {
+        self.width(start, end) + self.hyphen(end)
+    }
 }
 
 /// Breaks the paragraph into lines of at most `max_width` points; returns the
 /// cluster range of every line in order. A forced break at the very end does
 /// not open another, empty line.
-pub(crate) fn break_lines(paragraph: &ShapedParagraph, max_width: f32) -> Vec<Range<usize>> {
+pub(crate) fn break_lines(
+    paragraph: &ShapedParagraph,
+    measure: &Measure,
+    max_width: f32,
+) -> Vec<Range<usize>> {
     let clusters = &paragraph.clusters;
-    let measure = Measure::new(clusters);
     let count = clusters.len();
     let mut lines = Vec::new();
     let mut start = 0;
@@ -71,13 +114,13 @@ pub(crate) fn break_lines(paragraph: &ShapedParagraph, max_width: f32) -> Vec<Ra
         if !(forced || soft) {
             continue;
         }
-        let mut width = measure.width(start, end);
+        let mut width = measure.line_width(start, end);
         if width > max_width + TOLERANCE
             && let Some(fit) = last_fit.take()
         {
             lines.push(start..fit);
             start = fit;
-            width = measure.width(start, end);
+            width = measure.line_width(start, end);
         }
         if forced || width > max_width + TOLERANCE {
             // An overlong word overflows its own line.
@@ -89,4 +132,41 @@ pub(crate) fn break_lines(paragraph: &ShapedParagraph, max_width: f32) -> Vec<Ra
         }
     }
     lines
+}
+
+/// Balanced breaking (CSS `text-wrap-style: balance`): the greedy lines at
+/// the narrowest width that does not need more lines than greedy breaking
+/// at `max_width`, found by bisection.
+pub(crate) fn break_balanced(
+    paragraph: &ShapedParagraph,
+    measure: &Measure,
+    max_width: f32,
+) -> Vec<Range<usize>> {
+    let greedy = break_lines(paragraph, measure, max_width);
+    if greedy.len() < 2 || !max_width.is_finite() {
+        return greedy;
+    }
+    let count = greedy.len();
+    let widest = |lines: &[Range<usize>]| {
+        lines
+            .iter()
+            .map(|line| measure.line_width(line.start, line.end))
+            .fold(0.0, f32::max)
+    };
+    // `high` always keeps the line count; `low` never does (or is the
+    // narrowest unbreakable width, which every width keeps).
+    let mut best = greedy;
+    let mut high = widest(&best).min(max_width);
+    let mut low = 0.0_f32;
+    while high - low > BALANCE_PRECISION {
+        let middle = (low + high) / 2.0;
+        let lines = break_lines(paragraph, measure, middle);
+        if lines.len() <= count {
+            high = widest(&lines).min(middle);
+            best = lines;
+        } else {
+            low = middle;
+        }
+    }
+    best
 }
