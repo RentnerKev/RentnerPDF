@@ -5,17 +5,19 @@
 use taffy::NodeId;
 
 use super::flow::Flow;
-use super::image::ImageLeaf;
+use super::image::{ImageLeaf, Natural};
 use super::paint_style::{Decoration, fill};
 use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::text::TextLeaf;
+use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
-use crate::images::Images;
 use crate::ir::{Document, Node};
+use crate::navigation::{self, Navigation};
 use crate::style::{
-    BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, PageStyle, Position,
+    BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition,
+    PageStyle, Position,
 };
 use crate::text::{FontRegistry, Typesetter};
 
@@ -143,6 +145,8 @@ pub(super) struct BoxNode {
     pub(super) hoisted: Vec<NodeId>,
     /// How pagination treats the box; set after sizing.
     pub(super) flow: Flow,
+    /// Anchor, link and outline entry of the box, if it has any.
+    pub(super) nav: Option<Box<Navigation>>,
 }
 
 impl BoxNode {
@@ -179,6 +183,18 @@ pub(super) struct PageTemplate {
     pub(super) content_top: f32,
     pub(super) content_bottom: f32,
     pub(super) background: Option<Fill>,
+    /// A PDF page drawn behind the content of every page.
+    pub(super) letterhead: Option<TemplateLetterhead>,
+}
+
+/// A letterhead page with its size in points.
+pub(super) struct TemplateLetterhead {
+    pub(super) asset: u32,
+    pub(super) page: u32,
+    pub(super) width: f32,
+    pub(super) height: f32,
+    /// IR path of the page's letterhead.
+    pub(super) path: String,
 }
 
 pub(super) struct BoxTree {
@@ -194,7 +210,7 @@ impl BoxTree {
         document: &Document,
         styles: &DocumentStyles,
         fonts: &FontRegistry,
-        images: &Images,
+        assets: &Assets,
     ) -> Result<Self, Error> {
         let mut builder = Builder {
             tree: Self {
@@ -204,7 +220,7 @@ impl BoxTree {
             },
             typesetter: Typesetter::new(fonts),
             fonts,
-            images,
+            assets,
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -258,7 +274,7 @@ struct Builder<'a> {
     tree: BoxTree,
     typesetter: Typesetter<'a>,
     fonts: &'a FontRegistry,
-    images: &'a Images,
+    assets: &'a Assets,
 }
 
 impl Builder<'_> {
@@ -279,6 +295,18 @@ impl Builder<'_> {
             min_height: (content_bottom - content_top).max(0.0),
         };
         let root = self.push(&style.node, role, None, index, BoxKind::Container)?;
+        let letterhead = page.letterhead.as_ref().and_then(|letterhead| {
+            let page = letterhead.page.unwrap_or(0);
+            let pdf = self.assets.pdf(letterhead.asset)?;
+            let &(width, height) = pdf.pages.get(usize::try_from(page).ok()?)?;
+            Some(TemplateLetterhead {
+                asset: letterhead.asset,
+                page,
+                width,
+                height,
+                path: format!("pages[{index}].letterhead"),
+            })
+        });
         self.tree.templates.push(PageTemplate {
             root,
             width,
@@ -286,6 +314,7 @@ impl Builder<'_> {
             content_top,
             content_bottom,
             background: style.background.map(fill),
+            letterhead,
         });
         let mut styles = style.nodes.iter();
         self.children(root, &page.children, &mut styles, lang)?;
@@ -348,11 +377,37 @@ impl Builder<'_> {
                     )?
                 }
                 Node::Image(image) => {
-                    let asset = self.images.get(image.asset).ok_or_else(|| {
+                    let asset = self.assets.raster(image.asset).ok_or_else(|| {
                         Error::new(ErrorCode::Internal, "image asset was not loaded")
                     })?;
-                    let leaf =
-                        ImageLeaf::new(image.asset, asset.width, asset.height, &style.computed);
+                    let natural = Natural {
+                        // At most 2^32 pixels per side; f32 keeps 24
+                        // significant bits, more than layout needs.
+                        width: asset.width as f32,
+                        height: asset.height as f32,
+                        fit: ObjectFit::Fill,
+                        position: ObjectPosition::CENTER,
+                    };
+                    let leaf = ImageLeaf::new(image.asset, &natural, &style.computed);
+                    self.push(
+                        style,
+                        NodeRole::Image,
+                        Some(parent),
+                        index,
+                        BoxKind::Image(Box::new(leaf)),
+                    )?
+                }
+                Node::Svg(svg) => {
+                    let asset = self.assets.svg(svg.asset).ok_or_else(|| {
+                        Error::new(ErrorCode::Internal, "SVG asset was not loaded")
+                    })?;
+                    let natural = Natural {
+                        width: asset.width,
+                        height: asset.height,
+                        fit: asset.fit,
+                        position: asset.position,
+                    };
+                    let leaf = ImageLeaf::new(svg.asset, &natural, &style.computed);
                     self.push(
                         style,
                         NodeRole::Image,
@@ -363,6 +418,7 @@ impl Builder<'_> {
                 }
                 Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };
+            self.tree.node_mut(id).nav = navigation::of(child);
             ids.push((id, style.computed.order.unwrap_or(0)));
         }
         let parent_node = self.tree.node_mut(parent);
@@ -423,6 +479,7 @@ impl Builder<'_> {
             layout: taffy::Layout::with_order(0),
             hoisted: Vec::new(),
             flow: Flow::default(),
+            nav: None,
         });
         Ok(id)
     }

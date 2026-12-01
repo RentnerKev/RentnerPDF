@@ -249,3 +249,7 @@ page 3: 419.53 x 595.28
   text 256.41 191.40 w=53.98 noto sans 700 normal 8.00pt #101828 "Summe netto"
   rect 317.48 196.33 68.03x0.50 #d1d5dc
   text 342.62 191.40 w=38.64 noto sans 700 normal 8.00pt #101828 "2.464,00 €"
+
+outline
+  "Kontoauszug November 2026" page 1 34.02 34.02
+    "Leistungsübersicht" page 3 34.02 34.02

@@ -1,0 +1,160 @@
+navigation: 4 pages
+
+page 1: 419.53 x 595.28
+  text 42.52 56.18 w=137.32 noto sans 700 normal 12.00pt #000000 "Framework agreement"
+  text 42.52 79.20 w=40.81 noto sans 700 normal 9.00pt #000000 "Contents"
+  text 42.52 94.57 w=79.73 noto sans 400 normal 9.00pt #005f5a "1 Scope of services"
+  text 42.52 109.95 w=84.08 noto sans 400 normal 9.00pt #005f5a "2 Terms of payment"
+  text 42.52 125.32 w=39.92 noto sans 400 normal 9.00pt #005f5a "3 Liability"
+  text 42.52 140.70 w=85.03 noto sans 400 normal 9.00pt #005f5a "Appendix: signature"
+  text 42.52 161.00 w=94.73 noto sans 400 normal 8.00pt #1447e6 "example.com/agreement"
+  text 146.25 161.00 w=78.30 noto sans 400 normal 8.00pt #1447e6 "office@example.com"
+  text 233.55 161.00 w=59.07 noto sans 400 normal 8.00pt #1447e6 "+49 000 000000"
+  text 42.52 186.97 w=97.82 noto sans 700 normal 10.50pt #0b4f4a "1 Scope of services"
+  text 42.52 206.07 w=326.31 noto sans 400 normal 9.00pt #000000 "Scope of services, paragraph 1. This placeholder text stands in for the clauses"
+  text 42.52 218.45 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 230.82 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 249.20 w=326.31 noto sans 400 normal 9.00pt #000000 "Scope of services, paragraph 2. This placeholder text stands in for the clauses"
+  text 42.52 261.57 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 273.95 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 292.32 w=326.31 noto sans 400 normal 9.00pt #000000 "Scope of services, paragraph 3. This placeholder text stands in for the clauses"
+  text 42.52 304.70 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 317.07 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 335.45 w=326.31 noto sans 400 normal 9.00pt #000000 "Scope of services, paragraph 4. This placeholder text stands in for the clauses"
+  text 42.52 347.82 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 360.20 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 378.57 w=326.31 noto sans 400 normal 9.00pt #000000 "Scope of services, paragraph 5. This placeholder text stands in for the clauses"
+  text 42.52 390.95 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 403.32 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 421.70 w=46.31 noto sans 700 normal 9.00pt #000000 "1.1 Details"
+  rect 42.52 430.39 334.49x0.75 #00786f
+  rect 42.52 448.14 334.49x0.75 #00786f
+  rect 42.52 430.39 0.75x18.50 #00786f
+  rect 376.26 430.39 0.75x18.50 #00786f
+  text 46.27 442.75 w=76.80 noto sans 400 normal 8.00pt #005f5a "Back to the contents"
+  text 42.52 472.47 w=103.43 noto sans 700 normal 10.50pt #0b4f4a "2 Terms of payment"
+  text 42.52 491.57 w=330.66 noto sans 400 normal 9.00pt #000000 "Terms of payment, paragraph 1. This placeholder text stands in for the clauses"
+  text 42.52 503.95 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 516.32 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  link 42.52 84.89 334.49x12.38 -> #scope
+  link 42.52 100.27 334.49x12.38 -> #terms
+  link 42.52 115.64 334.49x12.38 -> #liability
+  link 42.52 131.02 334.49x12.38 -> #appendix
+  link 42.52 152.39 94.73x11.00 -> https://example.com/agreement
+  link 146.25 152.39 78.30x11.00 -> mailto:office@example.com
+  link 233.55 152.39 59.07x11.00 -> tel:+49000000000
+  link 42.52 430.39 334.49x18.50 -> #top-of-contents
+
+page 2: 419.53 x 595.28
+  text 42.52 52.20 w=330.66 noto sans 400 normal 9.00pt #000000 "Terms of payment, paragraph 2. This placeholder text stands in for the clauses"
+  text 42.52 64.57 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 76.95 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 95.32 w=330.66 noto sans 400 normal 9.00pt #000000 "Terms of payment, paragraph 3. This placeholder text stands in for the clauses"
+  text 42.52 107.70 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 120.07 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 138.45 w=330.66 noto sans 400 normal 9.00pt #000000 "Terms of payment, paragraph 4. This placeholder text stands in for the clauses"
+  text 42.52 150.82 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 163.20 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 181.57 w=330.66 noto sans 400 normal 9.00pt #000000 "Terms of payment, paragraph 5. This placeholder text stands in for the clauses"
+  text 42.52 193.95 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 206.32 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 224.70 w=330.66 noto sans 400 normal 9.00pt #000000 "Terms of payment, paragraph 6. This placeholder text stands in for the clauses"
+  text 42.52 237.07 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 249.45 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 267.82 w=330.66 noto sans 400 normal 9.00pt #000000 "Terms of payment, paragraph 7. This placeholder text stands in for the clauses"
+  text 42.52 280.20 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"
+  text 42.52 292.57 w=261.88 noto sans 400 normal 9.00pt #000000 "start on later pages and the links have somewhere to jump to."
+  text 42.52 310.95 w=46.31 noto sans 700 normal 9.00pt #000000 "2.1 Details"
+  rect 42.52 319.64 334.49x0.75 #00786f
+  rect 42.52 337.39 334.49x0.75 #00786f
+  rect 42.52 319.64 0.75x18.50 #00786f
+  rect 376.26 319.64 0.75x18.50 #00786f
+  text 46.27 332.00 w=76.80 noto sans 400 normal 8.00pt #005f5a "Back to the contents"
+  text 42.52 361.72 w=50.63 noto sans 700 normal 10.50pt #0b4f4a "3 Liability"
+  text 42.52 380.82 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 1. This placeholder text stands in for the clauses of a"
+  text 42.52 393.20 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 405.57 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 423.95 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 2. This placeholder text stands in for the clauses of a"
+  text 42.52 436.32 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 448.70 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 467.07 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 3. This placeholder text stands in for the clauses of a"
+  text 42.52 479.45 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 491.82 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 510.20 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 4. This placeholder text stands in for the clauses of a"
+  text 42.52 522.57 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 534.95 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  link 42.52 319.64 334.49x18.50 -> #top-of-contents
+
+page 3: 419.53 x 595.28
+  text 42.52 52.20 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 5. This placeholder text stands in for the clauses of a"
+  text 42.52 64.57 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 76.95 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 95.32 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 6. This placeholder text stands in for the clauses of a"
+  text 42.52 107.70 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 120.07 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 138.45 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 7. This placeholder text stands in for the clauses of a"
+  text 42.52 150.82 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 163.20 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 181.57 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 8. This placeholder text stands in for the clauses of a"
+  text 42.52 193.95 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 206.32 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 224.70 w=304.41 noto sans 400 normal 9.00pt #000000 "Liability, paragraph 9. This placeholder text stands in for the clauses of a"
+  text 42.52 237.07 w=332.15 noto sans 400 normal 9.00pt #000000 "framework agreement; its only purpose is to fill the page so that chapters start"
+  text 42.52 249.45 w=239.97 noto sans 400 normal 9.00pt #000000 "on later pages and the links have somewhere to jump to."
+  text 42.52 267.82 w=46.31 noto sans 700 normal 9.00pt #000000 "3.1 Details"
+  rect 42.52 276.52 334.49x0.75 #00786f
+  rect 42.52 294.27 334.49x0.75 #00786f
+  rect 42.52 276.52 0.75x18.50 #00786f
+  rect 376.26 276.52 0.75x18.50 #00786f
+  text 46.27 288.87 w=76.80 noto sans 400 normal 8.00pt #005f5a "Back to the contents"
+  rect 42.52 307.02 334.49x245.74 #f0fdfa
+  text 48.52 322.70 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 1: the whole box links to the full text and continues on"
+  text 48.52 335.07 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 347.45 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 2: the whole box links to the full text and continues on"
+  text 48.52 359.82 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 372.20 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 3: the whole box links to the full text and continues on"
+  text 48.52 384.57 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 396.95 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 4: the whole box links to the full text and continues on"
+  text 48.52 409.32 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 421.70 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 5: the whole box links to the full text and continues on"
+  text 48.52 434.07 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 446.45 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 6: the whole box links to the full text and continues on"
+  text 48.52 458.82 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 471.20 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 7: the whole box links to the full text and continues on"
+  text 48.52 483.57 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 495.95 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 8: the whole box links to the full text and continues on"
+  text 48.52 508.32 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  text 48.52 520.70 w=319.91 noto sans 400 normal 9.00pt #000000 "Long linked box, part 9: the whole box links to the full text and continues on"
+  text 48.52 533.07 w=144.48 noto sans 400 normal 9.00pt #000000 "the next page when it does not fit."
+  link 42.52 276.52 334.49x18.50 -> #top-of-contents
+  link 42.52 307.02 334.49x245.74 -> https://example.com/agreement/full-text
+
+page 4: 419.53 x 595.28
+  rect 42.52 42.52 334.49x80.25 #f0fdfa
+  text 48.52 52.20 w=311.71 noto sans 400 normal 9.00pt #000000 "Long linked box, part 10: the whole box links to the full text and continues"
+  text 48.52 64.57 w=157.82 noto sans 400 normal 9.00pt #000000 "on the next page when it does not fit."
+  text 48.52 76.95 w=311.71 noto sans 400 normal 9.00pt #000000 "Long linked box, part 11: the whole box links to the full text and continues"
+  text 48.52 89.32 w=157.82 noto sans 400 normal 9.00pt #000000 "on the next page when it does not fit."
+  text 48.52 101.70 w=311.71 noto sans 400 normal 9.00pt #000000 "Long linked box, part 12: the whole box links to the full text and continues"
+  text 48.52 114.07 w=157.82 noto sans 400 normal 9.00pt #000000 "on the next page when it does not fit."
+  image 42.52 134.77 48.00x48.00 asset=0
+  text 99.52 162.26 w=161.72 noto sans 400 normal 9.00pt #000000 "Signed for Muster GmbH, Musterstadt"
+  link 42.52 42.52 334.49x80.25 -> https://example.com/agreement/full-text
+
+anchors
+  #top-of-contents page 1 42.52 69.52
+  #scope page 1 42.52 175.39
+  #terms page 1 42.52 460.89
+  #liability page 2 42.52 350.14
+  #appendix page 4 42.52 122.77
+
+outline
+  "Framework agreement" page 1 42.52 42.52
+    "1 Scope of services" page 1 42.52 175.39
+      "1.1 Details" page 1 42.52 412.02
+    "2 Terms of payment" page 1 42.52 460.89
+      "2.1 Details" page 2 42.52 301.27
+    "3 Liability" page 2 42.52 350.14
+      "3.1 Details" page 3 42.52 258.14
+  "Appendix" page 4 42.52 122.77
+    "Signature seal" page 4 42.52 134.77

@@ -5,11 +5,14 @@
 import { hostName } from '../components/host.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
+    AnchorAttributes,
     CellAttributes,
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
+    LinkAttributes,
     PageAttributes,
+    SvgAttributes,
     RowAttributes,
     TableAttributes,
     TextAttributes,
@@ -17,12 +20,15 @@ import type {
 } from '../components/Types/props.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import {
+    anchor,
     cell,
     document,
     image,
     keep,
+    link,
     page,
     pageBreak,
+    svg,
     row,
     table,
     text,
@@ -344,6 +350,29 @@ function build(
                 element,
             }
             break
+        case 'Svg':
+            noChildren(items, element)
+            item = {
+                kind: 'node',
+                value: svg(props as SvgAttributes),
+                element,
+            }
+            break
+        case 'Link':
+            item = {
+                kind: 'node',
+                value: link(props as LinkAttributes, nodesOf(items, element)),
+                element,
+            }
+            break
+        case 'Anchor':
+            noChildren(items, element)
+            item = {
+                kind: 'node',
+                value: anchor(props as AnchorAttributes),
+                element,
+            }
+            break
         case 'PageBreak':
             noChildren(items, element)
             item = { kind: 'node', value: pageBreak(), element }
@@ -502,7 +531,7 @@ const cellContentOf = (
     return nodesOf(items, parent)
 }
 
-/** `Image` and `PageBreak` render no children; blank text is ignored. */
+/** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */
 const noChildren = (items: readonly Item[], parent: PdfElement): void => {
     const child = items.find(
         (item) => item.kind !== 'text' || !isBlank(item.value),
@@ -599,8 +628,8 @@ export function evaluateSync(element: PdfElement): Evaluated {
 
 /**
  * Evaluates a JSX element tree to the IR document the engine renders, for
- * logging, snapshots or caching. Components may be `async`. Image nodes
- * carry their bytes in `src`; the engine sends them next to the JSON.
+ * logging, snapshots or caching. Components may be `async`. Image and SVG
+ * nodes carry their content in `src`; the engine sends it next to the JSON.
  */
 export async function renderToIr(element: PdfElement): Promise<DocumentInput> {
     return (await evaluate(element)).document

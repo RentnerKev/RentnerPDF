@@ -10,7 +10,19 @@ export type Meta = { title?: string, author?: string, subject?: string, keywords
 /**
  * Natural language of the document as a BCP 47 tag, for example `de-DE`.
  */
-lang?: string, };
+lang?: string, 
+/**
+ * The application that created the content, for example `Billing 4.2`.
+ * The producer is always `RentnerPDF` with its version.
+ */
+creator?: string, 
+/**
+ * Creation date, for example `2026-12-01T09:30:00Z`: a date
+ * (`YYYY-MM-DD`) or a date and time (`THH:MM`, optional `:SS` and
+ * fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
+ * no default, so the same input always gives the same bytes.
+ */
+creationDate?: string, };
 
 export type Page = { size?: PageSize, orientation?: Orientation, 
 /**
@@ -21,7 +33,23 @@ className?: string,
 /**
  * Typed style properties; they win over `className` like inline styles.
  */
-style?: Style, children?: Array<Node>, };
+style?: Style, 
+/**
+ * A page of an existing PDF drawn behind the content of every page of
+ * this template, for example company stationery.
+ */
+letterhead?: Letterhead, children?: Array<Node>, };
+
+export type Letterhead = { 
+/**
+ * Index of the PDF file in the asset buffers passed next to the JSON
+ * (D-06).
+ */
+asset: number, 
+/**
+ * Page of the PDF, from 0; default 0.
+ */
+page?: number, };
 
 export type PageSize = NamedPageSize | CustomPageSize;
 
@@ -31,7 +59,7 @@ export type CustomPageSize = { width: number, height: number, };
 
 export type Orientation = "portrait" | "landscape";
 
-export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode | { "t": "table" } & TableNode;
+export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode | { "t": "svg" } & SvgNode | { "t": "table" } & TableNode;
 
 export type ViewNode = { children?: Array<Node>, 
 /**
@@ -49,7 +77,18 @@ role?: string,
 /**
  * Language of this subtree as a BCP 47 tag.
  */
-lang?: string, };
+lang?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, 
+/**
+ * Makes the box a link: `#id` jumps to the node with that `id`; an
+ * `http`, `https`, `mailto` or `tel` URI opens in the viewer's
+ * application. Each page fragment of the box is clickable.
+ */
+href?: string, bookmark?: Bookmark, };
 
 export type TextNode = { text: string, 
 /**
@@ -71,7 +110,12 @@ lang?: string,
 /**
  * Replacement text for assistive technology.
  */
-alt?: string, };
+alt?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, bookmark?: Bookmark, };
 
 export type ImageNode = { 
 /**
@@ -95,7 +139,54 @@ style?: Style,
  * Structure role for tagged PDF, for example `artifact` for a
  * decorative image (used from Phase 5).
  */
-role?: string, };
+role?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, bookmark?: Bookmark, };
+
+export type SvgNode = { 
+/**
+ * Index of the SVG markup (UTF-8) in the asset buffers passed next to
+ * the JSON (D-06).
+ */
+asset: number, 
+/**
+ * Replacement text for assistive technology.
+ */
+alt?: string, 
+/**
+ * Tailwind CSS v4 utility classes, for example `w-48 object-contain`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, 
+/**
+ * Structure role for tagged PDF, for example `artifact` for a
+ * decorative graphic (used from Phase 5).
+ */
+role?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, bookmark?: Bookmark, };
+
+export type Bookmark = { 
+/**
+ * The entry's text; text nodes default to their text, other nodes
+ * need one.
+ */
+title?: string, 
+/**
+ * Nesting level from 1; defaults to the heading level of a heading,
+ * else 1. `0` removes the node from the outline, for example a heading
+ * that should not get an automatic entry.
+ */
+level?: number, };
 
 export type TableNode = { children?: Array<TableChild>, 
 /**
@@ -139,7 +230,12 @@ role?: string,
 /**
  * Language of this subtree as a BCP 47 tag.
  */
-lang?: string, };
+lang?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, bookmark?: Bookmark, };
 
 export type TableChild = { "t": "row" } & RowNode;
 

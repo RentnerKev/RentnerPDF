@@ -13,6 +13,7 @@ mod invariants;
 mod properties;
 mod scenarios;
 mod snapshots;
+mod svg;
 mod tables;
 
 use std::path::PathBuf;
@@ -21,8 +22,8 @@ use std::sync::LazyLock;
 use super::flow::EPSILON;
 use super::paginate::{Fragment, FragmentKind, Pagination, WrapReason, paginate};
 use super::tree::{BoxId, BoxTree};
+use crate::assets::{self, AssetCache, Assets};
 use crate::decode::decode;
-use crate::images::{self, Images};
 use crate::limits::Limits;
 use crate::style::{StyleSystem, style_document};
 use crate::text::{FontOrigin, FontRegistry};
@@ -69,9 +70,9 @@ fn try_lay_out_with_assets(
     limits: &Limits,
 ) -> Result<Laid, crate::Error> {
     let document = decode(json.as_bytes(), &assets, limits)?;
-    let images: Images = images::load(&document, assets, limits)?;
+    let assets: Assets = assets::load(&document, assets, &AssetCache::new(0), &FONTS, limits)?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
-    let mut tree = BoxTree::build(&document, &styles, &FONTS, &images)?;
+    let mut tree = BoxTree::build(&document, &styles, &FONTS, &assets)?;
     tree.compute_sizes();
     tree.compute_flows();
     let pagination = paginate(&tree, limits)?;

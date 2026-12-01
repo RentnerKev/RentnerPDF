@@ -47,6 +47,33 @@ pub struct Meta {
     pub keywords: Vec<String>,
     /// Natural language of the document as a BCP 47 tag, for example `de-DE`.
     pub lang: Option<String>,
+    /// The application that created the content, for example `Billing 4.2`.
+    /// The producer is always `RentnerPDF` with its version.
+    pub creator: Option<String>,
+    /// Creation date, for example `2026-12-01T09:30:00Z`: a date
+    /// (`YYYY-MM-DD`) or a date and time (`THH:MM`, optional `:SS` and
+    /// fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
+    /// no default, so the same input always gives the same bytes.
+    #[serde(rename = "creationDate")]
+    #[cfg_attr(feature = "typescript", ts(rename = "creationDate"))]
+    pub creation_date: Option<String>,
+}
+
+/// An entry of the document outline (bookmarks). Text nodes with a heading
+/// role (`h1`–`h6`) get one automatically, titled with their text, at the
+/// heading's level; `bookmark` adds one to any node or changes it. Entries
+/// nest by level in document order and point at the node's first fragment.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct Bookmark {
+    /// The entry's text; text nodes default to their text, other nodes
+    /// need one.
+    pub title: Option<String>,
+    /// Nesting level from 1; defaults to the heading level of a heading,
+    /// else 1. `0` removes the node from the outline, for example a heading
+    /// that should not get an automatic entry.
+    pub level: Option<u8>,
 }
 
 /// A page template; content that does not fit continues on further pages of
@@ -69,9 +96,27 @@ pub struct Page {
     /// Typed style properties; they win over `className` like inline styles.
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub style: Option<Style>,
+    /// A page of an existing PDF drawn behind the content of every page of
+    /// this template, for example company stationery.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub letterhead: Option<Letterhead>,
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
     pub children: Vec<Node>,
+}
+
+/// A page of a PDF used as page background (stationery). It is drawn at its
+/// own size from the page's top left corner, above the `bg-*` color and
+/// below the content; the page's padding is unaffected.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct Letterhead {
+    /// Index of the PDF file in the asset buffers passed next to the JSON
+    /// (D-06).
+    pub asset: u32,
+    /// Page of the PDF, from 0; default 0.
+    pub page: Option<u32>,
 }
 
 impl Page {
@@ -161,10 +206,11 @@ pub enum Node {
     View(ViewNode),
     Text(TextNode),
     Image(ImageNode),
+    Svg(SvgNode),
     Table(TableNode),
 }
 
-/// A generic box that groups children.
+/// A generic box that groups children; with `href` it is a link.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
@@ -181,6 +227,14 @@ pub struct ViewNode {
     pub role: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
     pub lang: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    /// Makes the box a link: `#id` jumps to the node with that `id`; an
+    /// `http`, `https`, `mailto` or `tel` URI opens in the viewer's
+    /// application. Each page fragment of the box is clickable.
+    pub href: Option<String>,
+    pub bookmark: Option<Bookmark>,
 }
 
 /// A paragraph of text; `\n` starts a new line.
@@ -200,6 +254,10 @@ pub struct TextNode {
     pub lang: Option<String>,
     /// Replacement text for assistive technology.
     pub alt: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    pub bookmark: Option<Bookmark>,
 }
 
 /// A raster image (PNG, JPEG, GIF or WebP), laid out as an atomic replaced
@@ -222,4 +280,35 @@ pub struct ImageNode {
     /// Structure role for tagged PDF, for example `artifact` for a
     /// decorative image (used from Phase 5).
     pub role: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    pub bookmark: Option<Bookmark>,
+}
+
+/// An SVG drawn as vectors, laid out like an image: an atomic replaced box
+/// whose natural size comes from the SVG's `width` and `height` (or its
+/// `viewBox`), one SVG user unit per CSS pixel (0.75 pt). Text in the SVG
+/// uses the engine's fonts; external files are never loaded.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct SvgNode {
+    /// Index of the SVG markup (UTF-8) in the asset buffers passed next to
+    /// the JSON (D-06).
+    pub asset: u32,
+    /// Replacement text for assistive technology.
+    pub alt: Option<String>,
+    /// Tailwind CSS v4 utility classes, for example `w-48 object-contain`.
+    #[serde(rename = "className")]
+    pub class_name: Option<String>,
+    /// Typed style properties; they win over `className` like inline styles.
+    pub style: Option<Style>,
+    /// Structure role for tagged PDF, for example `artifact` for a
+    /// decorative graphic (used from Phase 5).
+    pub role: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    pub bookmark: Option<Bookmark>,
 }

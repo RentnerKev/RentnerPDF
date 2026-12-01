@@ -1,0 +1,477 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Graphics on stationery",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "px-[25mm] pt-[45mm] pb-[25mm]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Graphics on stationery",
+                    "className": "text-lg font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "SVG chart",
+                            "className": "text-sm font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "svg",
+                            "alt": "Quarterly revenue chart",
+                            "className": "w-[120mm]",
+                            "asset": 0
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "SVG in boxes of another shape",
+                            "className": "text-sm font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-4",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "svg",
+                                            "className": "h-16 w-32 bg-gray-100",
+                                            "asset": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "preserveAspectRatio",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "svg",
+                                            "className": "h-16 w-32 bg-gray-100 object-contain object-left",
+                                            "asset": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-left",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "svg",
+                                            "className": "h-16 w-32 bg-gray-100 object-cover object-top",
+                                            "asset": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-cover object-top",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "svg",
+                                            "className": "h-16 w-32 bg-gray-100 object-fill",
+                                            "asset": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-fill",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "object-fit",
+                            "className": "text-sm font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "size-14 border border-gray-300 bg-gray-50 object-fill",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-fill",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "size-14 border border-gray-300 bg-gray-50 object-contain",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-contain",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "size-14 border border-gray-300 bg-gray-50 object-cover",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-cover",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "size-14 border border-gray-300 bg-gray-50 object-none",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-none",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "size-14 border border-gray-300 bg-gray-50 object-scale-down",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "object-scale-down",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "object-position with object-none",
+                            "className": "text-sm font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-9 gap-1.5",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-top-left",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "top-left",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-top",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "top",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-top-right",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "top-right",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-left",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "left",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-center",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "center",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-right",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "right",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-bottom-left",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "bottom-left",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-bottom",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "bottom",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-9 w-12 border border-gray-300 object-none object-bottom-right",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "bottom-right",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Alpha, GIF and WebP",
+                            "className": "text-sm font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-end gap-4",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-300 p-2",
+                                            "children": [
+                                                {
+                                                    "t": "image",
+                                                    "className": "w-16",
+                                                    "asset": 3
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PNG alpha on amber",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "w-16",
+                                            "asset": 4
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "GIF, first frame",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "w-24",
+                                            "asset": 5
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "WebP",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-16 w-28 object-cover",
+                                            "asset": 6
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "JPEG, object-cover",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "letterhead": {
+                "asset": 7
+            }
+        }
+    ]
+}

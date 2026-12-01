@@ -39,6 +39,8 @@ pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Resul
     let document: Document = serde_json::from_slice(input)
         .map_err(|error| Error::new(ErrorCode::InvalidDocument, error.to_string()))?;
     validate(&document, assets.len(), limits)?;
+    crate::metadata::validate(&document.meta)?;
+    crate::navigation::validate(&document)?;
     Ok(document)
 }
 
@@ -87,6 +89,9 @@ fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), E
             .at(format!("{path}.size")));
         }
         check_class_name(page.class_name.as_deref(), &path, limits)?;
+        if let Some(letterhead) = &page.letterhead {
+            check_asset(letterhead.asset, &format!("{path}.letterhead"), &bounds)?;
+        }
         count_nodes(&page.children, &path, 1, &mut nodes, &bounds)?;
     }
     Ok(())
@@ -176,21 +181,30 @@ fn count_nodes(
             Node::Text(text) => check_class_name(text.class_name.as_deref(), &path(), limits)?,
             Node::Image(image) => {
                 check_class_name(image.class_name.as_deref(), &path(), limits)?;
-                if !usize::try_from(image.asset).is_ok_and(|asset| asset < bounds.assets) {
-                    return Err(Error::new(
-                        ErrorCode::InvalidDocument,
-                        format!(
-                            "asset {} does not exist; the render has {} asset buffers",
-                            image.asset, bounds.assets
-                        ),
-                    )
-                    .at(format!("{}.asset", path())));
-                }
+                check_asset(image.asset, &path(), bounds)?;
+            }
+            Node::Svg(svg) => {
+                check_class_name(svg.class_name.as_deref(), &path(), limits)?;
+                check_asset(svg.asset, &path(), bounds)?;
             }
             Node::Table(table) => check_table(table, &path(), depth, nodes, bounds)?,
         }
     }
     Ok(())
+}
+
+fn check_asset(asset: u32, path: &str, bounds: &Bounds<'_>) -> Result<(), Error> {
+    if usize::try_from(asset).is_ok_and(|asset| asset < bounds.assets) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::InvalidDocument,
+        format!(
+            "asset {asset} does not exist; the render has {} asset buffers",
+            bounds.assets
+        ),
+    )
+    .at(format!("{path}.asset")))
 }
 
 fn invalid(message: impl Into<String>, path: String) -> Error {

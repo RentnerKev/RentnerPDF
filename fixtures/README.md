@@ -2,18 +2,19 @@
 
 Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests` and the text oracle in `core/oracles/text`.
 
-| Path                                | Content                                                                                                                           |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `ir/`                               | IR documents (JSON) that both sides must accept: the contract between TypeScript and Rust                                         |
-| `ir/<name>.assets.json`             | The asset buffers of `ir/<name>.json` in index order, as paths below `fixtures/`; image nodes reference them by `asset`           |
-| `images/`                           | Small synthetic images (a four-quadrant pattern with a diagonal stripe), generated for RentnerPDF; no third-party content         |
-| `documents/`                        | Output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`), with `.assets.json` lists like `ir/`        |
-| `classname/tailwind-merge.json`     | `tailwind-merge` 3.7.1 output for representative class lists (Spike F); computed styles must not change with or without `twMerge` |
-| `text/corpus.json`                  | Text corpus (Latin, German, Arabic, Hebrew, bidi, forced breaks) for the text tests and the Parley oracle                         |
-| `fonts/NotoSansHebrew-Regular.ttf`  | Noto Sans Hebrew Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                             |
-| `fonts/NotoNaskhArabic-Regular.ttf` | Noto Naskh Arabic Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                            |
-| `fonts/sources.json`                | Pinned download URLs and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`               |
+| Path                                | Content                                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ir/`                               | IR documents (JSON) that both sides must accept: the contract between TypeScript and Rust                                             |
+| `ir/<name>.assets.json`             | The asset buffers of `ir/<name>.json` in index order, as paths below `fixtures/`; image nodes reference them by `asset`               |
+| `images/`                           | Small synthetic images (a four-quadrant pattern with a diagonal stripe) and an SVG chart, made for RentnerPDF; no third-party content |
+| `pdf/letterhead.pdf`                | A4 stationery with placeholder company data, rendered with RentnerPDF by `bun scripts/generate-letterhead.tsx`; letterhead tests      |
+| `documents/`                        | Output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`), with `.assets.json` lists like `ir/`            |
+| `classname/tailwind-merge.json`     | `tailwind-merge` 3.7.1 output for representative class lists (Spike F); computed styles must not change with or without `twMerge`     |
+| `text/corpus.json`                  | Text corpus (Latin, German, Arabic, Hebrew, bidi, forced breaks) for the text tests and the Parley oracle                             |
+| `fonts/NotoSansHebrew-Regular.ttf`  | Noto Sans Hebrew Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                 |
+| `fonts/NotoNaskhArabic-Regular.ttf` | Noto Naskh Arabic Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                |
+| `fonts/sources.json`                | Pinned download URLs and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`                   |
 
 Tests use Noto Sans from `web/src/fonts`, the default font family the npm package ships, instead of a second copy here.
 
-The images were written once with the png 0.18.1, jpeg-encoder 0.6.1, gif 0.14.2 and image-webp 0.2.4 crates and are part of this repository under its license: `rgb.png` (40 × 20, opaque 8-bit RGB, embedded without decoding), `rgba.png` (20 × 20 with an alpha gradient), `photo.jpg` (32 × 24 baseline JPEG, quality 90), `frames.gif` (16 × 16, two frames) and `lossless.webp` (24 × 12).
+The images were written once with the png 0.18.1, jpeg-encoder 0.6.1, gif 0.14.2 and image-webp 0.2.4 crates and are part of this repository under its license: `rgb.png` (40 × 20, opaque 8-bit RGB, embedded without decoding), `rgba.png` (20 × 20 with an alpha gradient), `photo.jpg` (32 × 24 baseline JPEG, quality 90), `frames.gif` (16 × 16, two frames) and `lossless.webp` (24 × 12). `chart.svg` is a hand-written 240 × 120 bar chart (gradient, `<use>` references, a text label) for the SVG node.

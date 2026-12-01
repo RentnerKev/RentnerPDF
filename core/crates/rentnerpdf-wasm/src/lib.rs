@@ -34,6 +34,7 @@ fn render_input(ir: &[u8], assets: Option<Vec<Uint8Array>>) -> rentnerpdf::Rende
 #[derive(Debug, Clone, Default)]
 pub struct EngineOptions {
     strict: bool,
+    image_cache_bytes: Option<u32>,
 }
 
 #[wasm_bindgen]
@@ -56,6 +57,19 @@ impl EngineOptions {
     pub fn set_strict(&mut self, strict: bool) {
         self.strict = strict;
     }
+
+    /// Approximate memory for decoded images kept between renders; `0`
+    /// disables the cache. Default: 64 MiB.
+    #[wasm_bindgen(getter, js_name = imageCacheBytes)]
+    #[must_use]
+    pub fn image_cache_bytes(&self) -> Option<u32> {
+        self.image_cache_bytes
+    }
+
+    #[wasm_bindgen(setter, js_name = imageCacheBytes)]
+    pub fn set_image_cache_bytes(&mut self, bytes: Option<u32>) {
+        self.image_cache_bytes = bytes;
+    }
 }
 
 /// An engine with its registered fonts.
@@ -70,8 +84,13 @@ impl Engine {
     #[wasm_bindgen(constructor)]
     pub fn new(options: Option<EngineOptions>) -> Result<Engine, JsError> {
         let options = options.unwrap_or_default();
+        let mut cache = rentnerpdf::CacheOptions::default();
+        if let Some(bytes) = options.image_cache_bytes {
+            cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
+        }
         rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
             strict: options.strict,
+            cache,
             ..rentnerpdf::EngineOptions::default()
         })
         .map(|inner| Self { inner })

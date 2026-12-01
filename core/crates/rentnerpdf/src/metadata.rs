@@ -1,0 +1,214 @@
+//! Document metadata for the info dictionary and XMP (D-20): title, author,
+//! subject, keywords, language, creator, the producer and the optional
+//! creation date.
+//!
+//! The engine never reads the clock: without `creationDate` the PDF has no
+//! date, so the same input always gives the same bytes.
+
+use krilla::metadata::{DateTime, Metadata};
+
+use crate::error::{Error, ErrorCode};
+use crate::ir::Meta;
+
+/// The krilla metadata of a document whose `meta` was validated.
+pub(crate) fn metadata(meta: &Meta) -> Metadata {
+    let mut metadata = Metadata::new().producer(format!("RentnerPDF {}", crate::engine_version()));
+    if let Some(title) = &meta.title {
+        metadata = metadata.title(title.clone());
+    }
+    if let Some(author) = &meta.author {
+        metadata = metadata.authors(vec![author.clone()]);
+    }
+    if let Some(subject) = &meta.subject {
+        metadata = metadata.description(subject.clone());
+    }
+    if !meta.keywords.is_empty() {
+        metadata = metadata.keywords(meta.keywords.clone());
+    }
+    if let Some(lang) = &meta.lang {
+        metadata = metadata.language(lang.clone());
+    }
+    if let Some(creator) = &meta.creator {
+        metadata = metadata.creator(creator.clone());
+    }
+    if let Some(date) = meta.creation_date.as_deref().and_then(parse_date) {
+        metadata = metadata.creation_date(date.to_krilla());
+    }
+    metadata
+}
+
+/// Checks the metadata while decoding.
+///
+/// # Errors
+///
+/// [`ErrorCode::InvalidDocument`] at `meta.creationDate` for a date that is
+/// not `YYYY-MM-DD` with an optional time and offset.
+pub(crate) fn validate(meta: &Meta) -> Result<(), Error> {
+    match meta.creation_date.as_deref() {
+        Some(date) if parse_date(date).is_none() => Err(Error::new(
+            ErrorCode::InvalidDocument,
+            format!(
+                "creationDate \"{date}\" is not a date like 2026-12-01 or 2026-12-01T09:30:00Z"
+            ),
+        )
+        .at("meta.creationDate")),
+        _ => Ok(()),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Date {
+    year: u16,
+    month: u8,
+    day: u8,
+    /// Hour, minute and second.
+    time: Option<(u8, u8, u8)>,
+    /// Offset from UTC in minutes; `Z` is 0.
+    offset: Option<i16>,
+}
+
+impl Date {
+    fn to_krilla(self) -> DateTime {
+        let mut date = DateTime::new(self.year).month(self.month).day(self.day);
+        if let Some((hour, minute, second)) = self.time {
+            date = date.hour(hour).minute(minute).second(second);
+        }
+        if let Some(offset) = self.offset {
+            let hours = i8::try_from(offset / 60).unwrap_or(0);
+            let minutes = u8::try_from((offset % 60).unsigned_abs()).unwrap_or(0);
+            date = date.utc_offset_hour(hours).utc_offset_minute(minutes);
+        }
+        date
+    }
+}
+
+/// A run of exactly `digits` ASCII digits.
+fn number(text: &str, digits: usize) -> Option<u16> {
+    (text.len() == digits && text.bytes().all(|byte| byte.is_ascii_digit()))
+        .then(|| text.parse().ok())
+        .flatten()
+}
+
+/// Parses `YYYY-MM-DD[THH:MM[:SS[.fraction]][Z|±HH:MM]]`; the fraction is
+/// dropped, since PDF dates have whole seconds.
+fn parse_date(text: &str) -> Option<Date> {
+    let (date, time) = match text.split_once(['T', 't']) {
+        Some((date, time)) => (date, Some(time)),
+        None => (text, None),
+    };
+    let mut parts = date.split('-');
+    let year = number(parts.next()?, 4)?;
+    let month = u8::try_from(number(parts.next()?, 2)?).ok()?;
+    let day = u8::try_from(number(parts.next()?, 2)?).ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&month) {
+        return None;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if !(1..=days).contains(&day) {
+        return None;
+    }
+    let mut result = Date {
+        year,
+        month,
+        day,
+        time: None,
+        offset: None,
+    };
+    let Some(time) = time else {
+        return Some(result);
+    };
+    let (clock, offset) = if let Some(clock) = time.strip_suffix(['Z', 'z']) {
+        (clock, Some(0))
+    } else if let Some(position) = time.rfind(['+', '-']) {
+        let (clock, offset) = time.split_at(position);
+        let sign = if offset.starts_with('-') { -1 } else { 1 };
+        let (hours, minutes) = offset.get(1..)?.split_once(':')?;
+        let (hours, minutes) = (number(hours, 2)?, number(minutes, 2)?);
+        if hours > 23 || minutes > 59 {
+            return None;
+        }
+        let minutes = i16::try_from(hours * 60 + minutes).ok()?;
+        (clock, Some(sign * minutes))
+    } else {
+        (time, None)
+    };
+    let clock = clock.split_once('.').map_or(clock, |(whole, fraction)| {
+        if !fraction.is_empty() && fraction.bytes().all(|byte| byte.is_ascii_digit()) {
+            whole
+        } else {
+            // Not a fraction: makes the seconds invalid below.
+            clock
+        }
+    });
+    let mut fields = clock.split(':');
+    let hour = u8::try_from(number(fields.next()?, 2)?).ok()?;
+    let minute = u8::try_from(number(fields.next()?, 2)?).ok()?;
+    let second = match fields.next() {
+        Some(second) => u8::try_from(number(second, 2)?).ok()?,
+        None => 0,
+    };
+    if fields.next().is_some() || hour > 23 || minute > 59 || second > 59 {
+        return None;
+    }
+    result.time = Some((hour, minute, second));
+    result.offset = offset;
+    Some(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Date, parse_date};
+
+    #[test]
+    fn dates_parse_with_optional_time_and_offset() {
+        let date = |time, offset| Date {
+            year: 2026,
+            month: 12,
+            day: 1,
+            time,
+            offset,
+        };
+        assert_eq!(parse_date("2026-12-01"), Some(date(None, None)));
+        assert_eq!(
+            parse_date("2026-12-01T09:30Z"),
+            Some(date(Some((9, 30, 0)), Some(0)))
+        );
+        assert_eq!(
+            parse_date("2026-12-01T09:30:15.250+01:00"),
+            Some(date(Some((9, 30, 15)), Some(60)))
+        );
+        assert_eq!(
+            parse_date("2026-12-01T09:30:15-05:30"),
+            Some(date(Some((9, 30, 15)), Some(-330)))
+        );
+        assert_eq!(
+            parse_date("2026-12-01T09:30:15"),
+            Some(date(Some((9, 30, 15)), None))
+        );
+        assert!(parse_date("2028-02-29").is_some());
+        for invalid in [
+            "",
+            "2026",
+            "2026-12",
+            "26-12-01",
+            "2026-13-01",
+            "2026-02-29",
+            "2026-04-31",
+            "2026-12-01T24:00Z",
+            "2026-12-01T09:60Z",
+            "2026-12-01T09",
+            "2026-12-01T09:30:15.Z",
+            "2026-12-01T09:30+1:00",
+            "2026-12-01T09:30+24:00",
+            "01.12.2026",
+        ] {
+            assert_eq!(parse_date(invalid), None, "{invalid}");
+        }
+    }
+}

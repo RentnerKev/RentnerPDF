@@ -1,29 +1,41 @@
 // Factories: the canonical IR builders. JSX elements are evaluated into
 // these calls, and code without JSX can use them directly.
 import type {
+    AnchorAttributes,
+    BookmarkInput,
     CellAttributes,
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
+    LinkAttributes,
+    NavigationAttributes,
     PageAttributes,
+    SvgAttributes,
     RowAttributes,
     TableAttributes,
     TextAttributes,
     TextContent,
     ViewAttributes,
 } from '../components/Types/props.ts'
-import type { Meta, TextNode } from './ir.generated.ts'
+import type { Bookmark, Meta, TextNode } from './ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
     ImageNodeInput,
     NodeInput,
     PageInput,
+    SvgNodeInput,
     RowNodeInput,
     TableNodeInput,
     ViewNodeInput,
 } from './Types/input.ts'
 import { IR_VERSION } from './version.ts'
+
+/** A `Date` as ISO 8601 in UTC; an invalid date fails in the engine. */
+const isoDate = (date: Date | string): string =>
+    typeof date === 'string' || Number.isNaN(date.getTime())
+        ? String(date)
+        : date.toISOString()
 
 const meta = ({
     title,
@@ -31,6 +43,8 @@ const meta = ({
     subject,
     keywords,
     lang,
+    creator,
+    creationDate,
 }: DocumentAttributes): Meta | undefined => {
     const result: Meta = {}
     if (title !== undefined) result.title = title
@@ -38,7 +52,29 @@ const meta = ({
     if (subject !== undefined) result.subject = subject
     if (keywords !== undefined) result.keywords = [...keywords]
     if (lang !== undefined) result.lang = lang
+    if (creator !== undefined) result.creator = creator
+    if (creationDate !== undefined) {
+        result.creationDate = isoDate(creationDate)
+    }
     return Object.keys(result).length === 0 ? undefined : result
+}
+
+const bookmarkOf = (input: BookmarkInput): Bookmark => {
+    if (input === false) return { level: 0 }
+    if (typeof input === 'string') return { title: input }
+    const result: Bookmark = {}
+    if (input.title !== undefined) result.title = input.title
+    if (input.level !== undefined) result.level = input.level
+    return result
+}
+
+/** Copies `id` and `bookmark` onto an IR node. */
+const navigation = (
+    target: { id?: string; bookmark?: Bookmark },
+    { id, bookmark }: NavigationAttributes,
+): void => {
+    if (id !== undefined) target.id = id
+    if (bookmark !== undefined) target.bookmark = bookmarkOf(bookmark)
 }
 
 /** Builds an IR document from metadata and pages. */
@@ -62,6 +98,10 @@ export function page(
     if (attributes.orientation !== undefined) {
         result.orientation = attributes.orientation
     }
+    if (attributes.letterhead !== undefined) {
+        const { src, page: index } = attributes.letterhead
+        result.letterhead = index === undefined ? { src } : { src, page: index }
+    }
     if (attributes.className !== undefined) {
         result.className = attributes.className
     }
@@ -82,6 +122,7 @@ export function view(
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.lang !== undefined) result.lang = attributes.lang
+    navigation(result, attributes)
     if (children.length > 0) result.children = [...children]
     return result
 }
@@ -109,6 +150,7 @@ export function text(
     if (first.role !== undefined) result.role = first.role
     if (first.lang !== undefined) result.lang = first.lang
     if (first.alt !== undefined) result.alt = first.alt
+    navigation(result, first)
     return result
 }
 
@@ -129,7 +171,49 @@ export function image(attributes: ImageAttributes): {
     }
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
+    navigation(result, attributes)
     return result
+}
+
+/**
+ * Builds an SVG node from its markup or file bytes: `svg({ src: '<svg …>',
+ * className: 'w-48' })`. The markup travels to the engine next to the JSON.
+ */
+export function svg(attributes: SvgAttributes): {
+    t: 'svg'
+} & SvgNodeInput {
+    const result: { t: 'svg' } & SvgNodeInput = {
+        t: 'svg',
+        src: attributes.src,
+    }
+    if (attributes.alt !== undefined) result.alt = attributes.alt
+    if (attributes.className !== undefined) {
+        result.className = attributes.className
+    }
+    if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.role !== undefined) result.role = attributes.role
+    navigation(result, attributes)
+    return result
+}
+
+/**
+ * Builds a link: a view with `href` around `children`, for example
+ * `link({ href: 'https://example.com' }, [text('Website')])` or
+ * `link({ href: '#terms' }, …)`.
+ */
+export function link(
+    { href, ...attributes }: LinkAttributes,
+    children: readonly NodeInput[] = [],
+): { t: 'view' } & ViewNodeInput {
+    return { ...view(attributes, children), href }
+}
+
+/** Builds an anchor: an empty view with `id`, the target of `#id` links. */
+export function anchor({
+    id,
+    bookmark,
+}: AnchorAttributes): { t: 'view' } & ViewNodeInput {
+    return bookmark === undefined ? view({ id }) : view({ id, bookmark })
 }
 
 /**
@@ -186,6 +270,7 @@ export function table(
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.lang !== undefined) result.lang = attributes.lang
+    navigation(result, attributes)
     if (rows.length > 0) result.children = [...rows]
     return result
 }

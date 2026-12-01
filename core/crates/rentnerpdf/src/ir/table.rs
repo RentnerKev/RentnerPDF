@@ -48,6 +48,10 @@ pub struct TableNode {
     pub role: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
     pub lang: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    pub bookmark: Option<super::Bookmark>,
 }
 
 /// A table child; `t` selects the kind.

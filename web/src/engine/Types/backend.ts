@@ -44,4 +44,6 @@ export interface BackendOptions {
     readonly fonts: readonly Uint8Array[]
     readonly defaultFonts: readonly Uint8Array[]
     readonly strict: boolean
+    /** `EngineOptions.cache.imageBytesMax`; `undefined` keeps the default. */
+    readonly imageCacheBytes: number | undefined
 }

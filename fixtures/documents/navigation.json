@@ -1,0 +1,402 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Framework agreement",
+        "author": "Muster GmbH",
+        "lang": "en",
+        "creator": "RentnerPDF corpus",
+        "creationDate": "2026-12-01T09:00:00+01:00"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[15mm] text-[9pt] leading-snug",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Framework agreement",
+                    "className": "text-base font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Contents",
+                    "className": "mt-3 font-bold",
+                    "role": "h2",
+                    "id": "top-of-contents",
+                    "bookmark": {
+                        "level": 0
+                    }
+                },
+                {
+                    "t": "view",
+                    "className": "mt-1 flex flex-col gap-1",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-between text-teal-800 underline",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "1  Scope of services"
+                                }
+                            ],
+                            "href": "#scope"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-between text-teal-800 underline",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "2  Terms of payment"
+                                }
+                            ],
+                            "href": "#terms"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-between text-teal-800 underline",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "3  Liability"
+                                }
+                            ],
+                            "href": "#liability"
+                        },
+                        {
+                            "t": "view",
+                            "className": "text-teal-800 underline",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Appendix: signature"
+                                }
+                            ],
+                            "href": "#appendix"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-row gap-3 text-[8pt]",
+                    "children": [
+                        {
+                            "t": "view",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "example.com/agreement",
+                                    "className": "text-blue-700 underline"
+                                }
+                            ],
+                            "href": "https://example.com/agreement"
+                        },
+                        {
+                            "t": "view",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "office@example.com",
+                                    "className": "text-blue-700 underline"
+                                }
+                            ],
+                            "href": "mailto:office@example.com"
+                        },
+                        {
+                            "t": "view",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "+49 000 000000",
+                                    "className": "text-blue-700 underline"
+                                }
+                            ],
+                            "href": "tel:+49000000000"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "1 Scope of services",
+                            "className": "text-sm font-bold text-teal-900",
+                            "role": "h2",
+                            "id": "scope"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Scope of services, paragraph 1. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Scope of services, paragraph 2. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Scope of services, paragraph 3. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Scope of services, paragraph 4. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Scope of services, paragraph 5. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "1.1 Details",
+                            "className": "font-bold",
+                            "role": "h3"
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-teal-700 p-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Back to the contents",
+                                    "className": "text-[8pt] text-teal-800"
+                                }
+                            ],
+                            "href": "#top-of-contents"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "2 Terms of payment",
+                            "className": "text-sm font-bold text-teal-900",
+                            "role": "h2",
+                            "id": "terms"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Terms of payment, paragraph 1. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Terms of payment, paragraph 2. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Terms of payment, paragraph 3. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Terms of payment, paragraph 4. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Terms of payment, paragraph 5. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Terms of payment, paragraph 6. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Terms of payment, paragraph 7. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "2.1 Details",
+                            "className": "font-bold",
+                            "role": "h3"
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-teal-700 p-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Back to the contents",
+                                    "className": "text-[8pt] text-teal-800"
+                                }
+                            ],
+                            "href": "#top-of-contents"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "3 Liability",
+                            "className": "text-sm font-bold text-teal-900",
+                            "role": "h2",
+                            "id": "liability"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 1. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 2. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 3. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 4. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 5. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 6. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 7. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 8. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Liability, paragraph 9. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.",
+                            "role": "p"
+                        },
+                        {
+                            "t": "text",
+                            "text": "3.1 Details",
+                            "className": "font-bold",
+                            "role": "h3"
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-teal-700 p-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Back to the contents",
+                                    "className": "text-[8pt] text-teal-800"
+                                }
+                            ],
+                            "href": "#top-of-contents"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 bg-teal-50 p-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 1: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 2: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 3: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 4: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 5: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 6: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 7: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 8: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 9: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 10: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 11: the whole box links to the full text and continues on the next page when it does not fit."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Long linked box, part 12: the whole box links to the full text and continues on the next page when it does not fit."
+                        }
+                    ],
+                    "href": "https://example.com/agreement/full-text"
+                },
+                {
+                    "t": "view",
+                    "id": "appendix",
+                    "bookmark": {
+                        "title": "Appendix"
+                    }
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-row items-center gap-3",
+                    "children": [
+                        {
+                            "t": "svg",
+                            "className": "w-16",
+                            "bookmark": {
+                                "title": "Signature seal",
+                                "level": 2
+                            },
+                            "asset": 0
+                        },
+                        {
+                            "t": "text",
+                            "text": "Signed for Muster GmbH, Musterstadt"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

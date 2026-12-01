@@ -11,7 +11,11 @@ import {
 import { createElement as h, type ReactElement } from 'react'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type {
+    CatalogCell,
+    ImagesScenario,
+    Scenario,
+} from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 type PdfDocument = Parameters<typeof renderToBuffer>[0]
@@ -269,6 +273,94 @@ const reportDocument = (report: ReportData): PdfDocument =>
         ),
     )
 
+interface ImageSource {
+    readonly data: Buffer
+    readonly format: 'jpg' | 'png'
+}
+
+// React-PDF takes in-memory images as `{ data, format }`; the Buffers are
+// built once per process, like the logo.
+let catalogSources: Map<string, ImageSource> | undefined
+
+const catalogSource = (
+    scenario: ImagesScenario,
+    cell: CatalogCell,
+): ImageSource | undefined => {
+    if (catalogSources === undefined) {
+        const { photos, icons } = scenario.images()
+        catalogSources = new Map([
+            ...photos.map((bytes, index): [string, ImageSource] => [
+                `photo${index}`,
+                { data: Buffer.from(bytes), format: 'jpg' },
+            ]),
+            ...icons.map((bytes, index): [string, ImageSource] => [
+                `icon${index}`,
+                { data: Buffer.from(bytes), format: 'png' },
+            ]),
+        ])
+    }
+    return catalogSources.get(`${cell.kind}${cell.index}`)
+}
+
+// S5: one page per twelve cells, rows of fixed-width views.
+const catalogDocument = (scenario: ImagesScenario): PdfDocument => {
+    const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
+    return h(
+        Document,
+        { title: 'Image catalog' },
+        scenario.pageRows.map((rows, page) =>
+            h(
+                Page,
+                {
+                    key: page,
+                    size: 'A4',
+                    style: { padding: 40, fontFamily: 'Roboto', fontSize: 9 },
+                },
+                rows.map((row, index) =>
+                    h(
+                        View,
+                        {
+                            key: index,
+                            style: {
+                                flexDirection: 'row',
+                                marginBottom: rowGapPt,
+                            },
+                        },
+                        row.map((cell, column) => {
+                            const src = catalogSource(scenario, cell)
+                            return h(
+                                View,
+                                {
+                                    key: cell.caption,
+                                    style: {
+                                        width: widthPt,
+                                        marginLeft:
+                                            column > 0 ? columnGapPt : 0,
+                                    },
+                                },
+                                src === undefined
+                                    ? null
+                                    : h(Image, {
+                                          src,
+                                          style: {
+                                              width: widthPt,
+                                              height: heightPt,
+                                          },
+                                      }),
+                                h(
+                                    Text,
+                                    { style: { marginTop: 2 } },
+                                    cell.caption,
+                                ),
+                            )
+                        }),
+                    ),
+                ),
+            ),
+        ),
+    )
+}
+
 const document = (scenario: Scenario, logo: Logo): PdfDocument => {
     switch (scenario.kind) {
         case 'hello':
@@ -277,6 +369,8 @@ const document = (scenario: Scenario, logo: Logo): PdfDocument => {
             return invoiceDocument(scenario.view, logo)
         case 'report':
             return reportDocument(scenario.report)
+        case 'images':
+            return catalogDocument(scenario)
     }
 }
 

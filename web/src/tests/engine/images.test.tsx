@@ -57,6 +57,37 @@ describe('images', () => {
         expect(pdfText(pdf).match(/\/Subtype\/Image/g)).toHaveLength(1)
     })
 
+    test('the image cache keeps renders identical and can be turned off', async () => {
+        const doc = document({}, [
+            page({}, [
+                image({ src: png }),
+                image({ src: fixture('images/rgba.png') }),
+                image({ src: jpeg }),
+            ]),
+        ])
+        const cached = await createEngine({ fonts: [notoSans] })
+        const first = await cached.render(doc)
+        const engines = await Promise.all([
+            createEngine({ fonts: [notoSans], cache: { imageBytesMax: 0 } }),
+            createEngine({
+                fonts: [notoSans],
+                backend: 'wasm',
+                cache: { imageBytesMax: 1024 },
+            }),
+        ])
+        for (const pdf of [
+            await cached.render(doc),
+            ...(await Promise.all(engines.map((engine) => engine.render(doc)))),
+        ]) {
+            expect(Buffer.compare(pdf, first)).toBe(0)
+        }
+        for (const imageBytesMax of [-1, 1.5, 2 ** 32]) {
+            expect(createEngine({ cache: { imageBytesMax } })).rejects.toThrow(
+                RangeError,
+            )
+        }
+    })
+
     test('PageBreak starts a new page and Keep moves a group whole', async () => {
         const engine = await createEngine({ fonts: [notoSans] })
         const lines = Array.from({ length: 40 }, (_, index) => `Line ${index}`)

@@ -63,6 +63,12 @@ export class EngineOptions {
     [Symbol.dispose](): void;
     constructor();
     /**
+     * Approximate memory for decoded images kept between renders; `0`
+     * disables the cache. Default: 64 MiB.
+     */
+    get imageCacheBytes(): number | undefined;
+    set imageCacheBytes(value: number | null | undefined);
+    /**
      * Unknown classes, invalid values and unsupported utilities become
      * `UNSUPPORTED_CLASS` errors.
      */
@@ -86,7 +92,9 @@ export interface InitOutput {
     readonly engine_registerFont: (a: number, b: number, c: number) => [number, number];
     readonly engine_render: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly engine_renderDetailed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly engineoptions_imageCacheBytes: (a: number) => number;
     readonly engineoptions_new: () => number;
+    readonly engineoptions_set_imageCacheBytes: (a: number, b: number) => void;
     readonly engineoptions_set_strict: (a: number, b: number) => void;
     readonly engineoptions_strict: (a: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;

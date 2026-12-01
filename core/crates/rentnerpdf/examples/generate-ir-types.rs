@@ -6,11 +6,12 @@
 use std::path::Path;
 
 use rentnerpdf::ir::{
-    AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, CellNode, CustomPageSize,
-    Display, Document, FlexDirection, FlexWrap, FontStyle, ImageNode, JustifyContent, LineHeight,
-    Meta, NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
-    PageSize, RowChild, RowNode, RunningTotals, Style, StyleLength, TableChild, TableColumn,
-    TableNode, TextAlign, TextDecoration, TextNode, TextTransform, VerticalAlign, ViewNode,
+    AlignItems, AlignSelf, Bookmark, BorderStyle, BreakBetween, BreakInside, CellNode,
+    CustomPageSize, Display, Document, FlexDirection, FlexWrap, FontStyle, ImageNode,
+    JustifyContent, Letterhead, LineHeight, Meta, NamedPageSize, Node, NumberFormat, ObjectFit,
+    ObjectPosition, Orientation, Page, PageSize, RowChild, RowNode, RunningTotals, Style,
+    StyleLength, SvgNode, TableChild, TableColumn, TableNode, TextAlign, TextDecoration, TextNode,
+    TextTransform, VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -20,6 +21,7 @@ fn main() -> std::io::Result<()> {
         Document::decl(&config),
         Meta::decl(&config),
         Page::decl(&config),
+        Letterhead::decl(&config),
         PageSize::decl(&config),
         NamedPageSize::decl(&config),
         CustomPageSize::decl(&config),
@@ -28,6 +30,8 @@ fn main() -> std::io::Result<()> {
         ViewNode::decl(&config),
         TextNode::decl(&config),
         ImageNode::decl(&config),
+        SvgNode::decl(&config),
+        Bookmark::decl(&config),
         TableNode::decl(&config),
         TableChild::decl(&config),
         TableColumn::decl(&config),

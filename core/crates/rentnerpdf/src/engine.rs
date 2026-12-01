@@ -1,8 +1,9 @@
-//! The engine: registered fonts, limits and the style cache, shared by every render.
+//! The engine: registered fonts, limits, the style cache and the asset
+//! cache, shared by every render.
 
+use crate::assets::{self, AssetCache};
 use crate::decode::decode;
 use crate::error::Error;
-use crate::images;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::pdf::write;
@@ -25,6 +26,24 @@ pub struct EngineOptions {
     /// `UNSUPPORTED_CLASS` into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass)
     /// errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings.
     pub strict: bool,
+    pub cache: CacheOptions,
+}
+
+/// Sizes of the engine-scoped caches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CacheOptions {
+    /// Approximate memory for decoded images by content (D-11), so repeated
+    /// renders and repeated assets reuse them; least recently used images
+    /// go first. `0` disables the cache. Default: 64 MiB.
+    pub max_image_bytes: usize,
+}
+
+impl Default for CacheOptions {
+    fn default() -> Self {
+        Self {
+            max_image_bytes: assets::DEFAULT_MAX_BYTES,
+        }
+    }
 }
 
 /// What [`Engine::render`] renders: UTF-8 IR JSON and the asset buffers its
@@ -100,6 +119,7 @@ pub struct Engine {
     limits: Limits,
     strict: bool,
     styles: StyleSystem,
+    assets: AssetCache,
 }
 
 impl Engine {
@@ -114,6 +134,7 @@ impl Engine {
             limits: options.limits,
             strict: options.strict,
             styles: StyleSystem::new(),
+            assets: AssetCache::new(options.cache.max_image_bytes),
         };
         for font in options.fonts {
             engine.register_font(font)?;
@@ -130,7 +151,9 @@ impl Engine {
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
     pub fn register_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
-        self.fonts.register(data, FontOrigin::User).map(|_| ())
+        self.fonts.register(data, FontOrigin::User)?;
+        self.assets.fonts_changed();
+        Ok(())
     }
 
     /// Registers a default font: it serves its family only while no font
@@ -140,7 +163,9 @@ impl Engine {
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
     pub fn register_default_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
-        self.fonts.register(data, FontOrigin::Default).map(|_| ())
+        self.fonts.register(data, FontOrigin::Default)?;
+        self.assets.fonts_changed();
+        Ok(())
     }
 
     /// What the engine read from every registered font, in registration order
@@ -186,11 +211,11 @@ impl Engine {
     ) -> Result<RenderOutput, Error> {
         let RenderInput { ir, assets } = input.into();
         let document = decode(ir, &assets, &self.limits)?;
-        let images = images::load(&document, assets, &self.limits)?;
+        let assets = assets::load(&document, assets, &self.assets, &self.fonts, &self.limits)?;
         let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
-        let display = layout(&document, &styles, &self.fonts, &images, &self.limits)?.display;
+        let display = layout(&document, &styles, &self.fonts, &assets, &self.limits)?.display;
         let page_count = display.pages.len();
-        let pdf = write(&display, &self.fonts, &images, &document.meta)?;
+        let pdf = write(&display, &self.fonts, &assets, &document.meta)?;
         Ok(RenderOutput {
             pdf,
             page_count,

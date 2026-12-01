@@ -405,6 +405,78 @@ fn asset_bytes_and_image_pixels_are_limited() {
     .expect("at the limits");
 }
 
+/// A PNG header claiming `width` × `height` RGBA pixels, without pixel data.
+fn png_header(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+    bytes.extend_from_slice(&width.to_be_bytes());
+    bytes.extend_from_slice(&height.to_be_bytes());
+    // 8 bits per channel, RGBA, deflate, adaptive filter, no interlace; CRC.
+    bytes.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    bytes.extend_from_slice(b"\0\0\0\0IEND\xae\x42\x60\x82");
+    bytes
+}
+
+#[test]
+fn the_pixel_limit_applies_before_anything_is_decoded() {
+    // 2.5 gigapixels: decoding would need 10 GB.
+    let error = render(
+        &document(
+            200,
+            200,
+            r#"{"t":"text","text":"x"},{"t":"image","asset":0}"#,
+        ),
+        vec![png_header(50_000, 50_000)],
+    )
+    .expect_err("decompression bomb");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded, "{error}");
+    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert!(error.message().contains("2500000000 pixels"), "{error}");
+}
+
+#[test]
+fn jpegs_are_embedded_without_re_encoding() {
+    let jpeg = fixture("images/photo.jpg");
+    let pdf = render(
+        &document(200, 200, r#"{"t":"image","asset":0}"#),
+        vec![jpeg.clone()],
+    )
+    .expect("render");
+    assert!(
+        pdf.windows(jpeg.len()).any(|window| window == jpeg),
+        "the JPEG file is a stream of the PDF, byte for byte"
+    );
+}
+
+#[test]
+fn cached_images_render_the_same_bytes() {
+    let json = document(
+        200,
+        200,
+        r#"{"t":"image","asset":0},{"t":"image","asset":1},{"t":"image","asset":2},{"t":"image","asset":3}"#,
+    );
+    let input = || {
+        RenderInput::new(json.as_bytes()).with_assets(vec![
+            fixture("images/rgba.png"),
+            fixture("images/photo.jpg"),
+            fixture("images/frames.gif"),
+            fixture("images/lossless.webp"),
+        ])
+    };
+    let uncached = Engine::new(EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        cache: rentnerpdf::CacheOptions { max_image_bytes: 0 },
+        ..EngineOptions::default()
+    })
+    .expect("engine")
+    .render(input())
+    .expect("uncached");
+    let engine = engine();
+    let first = engine.render(input()).expect("first render");
+    // The second render finds every image in the engine's cache.
+    let second = engine.render(input()).expect("cached render");
+    assert!(first == uncached && second == uncached);
+}
+
 #[test]
 fn rendering_with_images_is_deterministic() {
     let json = document(

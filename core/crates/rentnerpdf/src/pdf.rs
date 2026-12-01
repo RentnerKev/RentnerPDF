@@ -1,24 +1,35 @@
 //! Writes a display list with krilla (D-20). krilla derives ToUnicode and
 //! ActualText from each glyph's text range, subsets the embedded fonts and
-//! embeds each image once, however often it is drawn.
+//! embeds each image once, however often it is drawn; krilla-svg draws SVGs
+//! as vectors, with their text as real text in the engine's fonts. Anchors
+//! become named destinations, links become link annotations and the outline
+//! becomes bookmarks.
 
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::ops::Range;
 
+use krilla::action::{Action, LinkAction};
+use krilla::annotation::{Annotation, LinkAnnotation, Target};
 use krilla::color::rgb;
+use krilla::destination::{Destination, NamedDestination, XyzDestination};
 use krilla::error::KrillaError;
 use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
-use krilla::metadata::Metadata;
 use krilla::num::NormalizedF32;
+use krilla::outline::{Outline, OutlineNode};
 use krilla::page::PageSettings;
 use krilla::paint::{Fill as PdfFill, FillRule};
 use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
 use krilla::{Document as PdfDocument, SerializeSettings};
+use krilla_svg::{SurfaceExt, SvgSettings};
 
-use crate::display::{DisplayItem, DisplayList, Fill, FilledRect, ImageItem};
+use crate::assets::Assets;
+use crate::display::{
+    DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
+    PdfPageItem, Position,
+};
 use crate::error::{Error, ErrorCode};
-use crate::images::Images;
 use crate::ir::Meta;
 use crate::text::{FontRegistry, ShapedGlyph};
 
@@ -51,14 +62,27 @@ impl krilla::text::Glyph for PdfGlyph<'_> {
 pub(crate) fn write(
     list: &DisplayList,
     fonts: &FontRegistry,
-    images: &Images,
+    assets: &Assets,
     meta: &Meta,
 ) -> Result<Vec<u8>, Error> {
     let mut document = PdfDocument::new_with(SerializeSettings::default());
-    document.set_metadata(metadata(meta));
-    // IR paths of drawn images; krilla reports image errors with a location,
-    // which is the index into this list plus one.
-    let mut image_paths: Vec<&str> = Vec::new();
+    document.set_metadata(crate::metadata::metadata(meta));
+    // Every anchor is a named destination, so `file.pdf#id` links from
+    // other documents reach it too.
+    let mut anchors = HashMap::with_capacity(list.anchors.len());
+    for anchor in &list.anchors {
+        let destination = NamedDestination::new(anchor.name.clone(), xyz(anchor.position));
+        document
+            .register_named_destination(destination.clone())
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate anchor at write time"))?;
+        anchors.insert(anchor.name.as_str(), destination);
+    }
+    if !list.outline.is_empty() {
+        document.set_outline(outline(&list.outline));
+    }
+    // IR paths of drawn images and letterheads; krilla reports their errors
+    // with a location, which is the index into this list plus one.
+    let mut asset_paths: Vec<&str> = Vec::new();
     for page in &list.pages {
         let settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
@@ -87,32 +111,47 @@ pub(crate) fn write(
                     );
                 }
                 DisplayItem::Image(image) => {
-                    image_paths.push(&image.path);
-                    let location = u64::try_from(image_paths.len())
+                    asset_paths.push(&image.path);
+                    let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
-                    draw_image(&mut surface, image, images, location)?;
+                    draw_image(&mut surface, image, assets, location)?;
+                }
+                DisplayItem::PdfPage(embedded) => {
+                    asset_paths.push(&embedded.path);
+                    let location = u64::try_from(asset_paths.len())
+                        .ok()
+                        .and_then(NonZeroU64::new);
+                    draw_pdf_page(&mut surface, embedded, assets, location)?;
                 }
             }
         }
         surface.finish();
+        for link in &page.links {
+            if let Some(annotation) = link_annotation(link, &anchors) {
+                pdf_page.add_annotation(annotation);
+            }
+        }
         pdf_page.finish();
     }
     document.finish().map_err(|error| {
         let at = |location: &Option<Location>| {
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
-                .and_then(|index| image_paths.get(index.wrapping_sub(1)))
+                .and_then(|index| asset_paths.get(index.wrapping_sub(1)))
         };
         let (code, path) = match &error {
             KrillaError::Font(..) => (ErrorCode::UnsupportedFont, None),
-            KrillaError::Image(_, location, _) | KrillaError::SixteenBitImage(_, location) => {
-                (ErrorCode::UnsupportedImage, at(location))
-            }
+            KrillaError::Image(_, location, _)
+            | KrillaError::SixteenBitImage(_, location)
+            | KrillaError::Pdf(_, _, location) => (ErrorCode::UnsupportedImage, at(location)),
             _ => (ErrorCode::Internal, None),
         };
         let message = match &error {
             KrillaError::Image(_, _, message) => format!("the image cannot be decoded: {message}"),
+            KrillaError::Pdf(_, error, _) => {
+                format!("the letterhead PDF cannot be embedded: {error}")
+            }
             _ => format!("PDF serialization failed: {error:?}"),
         };
         let error = Error::new(code, message);
@@ -149,12 +188,17 @@ fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
 fn draw_image(
     surface: &mut Surface<'_>,
     item: &ImageItem,
-    images: &Images,
+    assets: &Assets,
     location: Option<Location>,
 ) -> Result<(), Error> {
-    let image = images
-        .get(item.asset)
-        .ok_or_else(|| Error::new(ErrorCode::Internal, "image missing at write time"))?;
+    let raster = assets.raster(item.asset);
+    let svg = assets.svg(item.asset);
+    if raster.is_none() && svg.is_none() {
+        return Err(Error::new(
+            ErrorCode::Internal,
+            "image missing at write time",
+        ));
+    }
     // Images too small to see draw nothing.
     let Some(size) = Size::from_wh(item.width, item.height) else {
         return Ok(());
@@ -172,7 +216,12 @@ fn draw_image(
         surface.set_location(location);
     }
     surface.push_transform(&Transform::from_translate(item.x, item.y));
-    surface.draw_image(image.pdf.clone(), size);
+    if let Some(image) = raster {
+        surface.draw_image(image.pdf.clone(), size);
+    } else if let Some(svg) = svg {
+        // krilla-svg scales the SVG's natural size to `size` and clips to it.
+        surface.draw_svg(&svg.tree, size, SvgSettings::default());
+    }
     surface.pop();
     surface.reset_location();
     if clip.is_some() {
@@ -181,22 +230,81 @@ fn draw_image(
     Ok(())
 }
 
-fn metadata(meta: &Meta) -> Metadata {
-    let mut metadata = Metadata::new().producer(format!("RentnerPDF {}", crate::engine_version()));
-    if let Some(title) = &meta.title {
-        metadata = metadata.title(title.clone());
+fn draw_pdf_page(
+    surface: &mut Surface<'_>,
+    item: &PdfPageItem,
+    assets: &Assets,
+    location: Option<Location>,
+) -> Result<(), Error> {
+    let pdf = assets
+        .pdf(item.asset)
+        .ok_or_else(|| Error::new(ErrorCode::Internal, "letterhead missing at write time"))?;
+    let (Some(size), Ok(page)) = (
+        Size::from_wh(item.width, item.height),
+        usize::try_from(item.page),
+    ) else {
+        return Ok(());
+    };
+    if let Some(location) = location {
+        surface.set_location(location);
     }
-    if let Some(author) = &meta.author {
-        metadata = metadata.authors(vec![author.clone()]);
+    surface.push_transform(&Transform::from_translate(item.x, item.y));
+    surface.draw_pdf_page(&pdf.document, size, page);
+    surface.pop();
+    surface.reset_location();
+    Ok(())
+}
+
+fn xyz(position: Position) -> XyzDestination {
+    XyzDestination::new(position.page, Point::from_xy(position.x, position.y))
+}
+
+/// A link annotation over `link`; `None` for an area too small to click and
+/// for a link to a node that is not drawn (`display: none`).
+fn link_annotation(
+    link: &LinkArea,
+    anchors: &HashMap<&str, NamedDestination>,
+) -> Option<Annotation> {
+    let rect = Rect::from_xywh(link.x, link.y, link.width, link.height)?;
+    let target = match &link.target {
+        LinkTarget::Uri(uri) => Target::Action(Action::Link(LinkAction::new(uri.clone()))),
+        LinkTarget::Anchor(name) => {
+            Target::Destination(Destination::Named(anchors.get(name.as_str())?.clone()))
+        }
+    };
+    Some(Annotation::new_link(
+        LinkAnnotation::new(rect, target),
+        None,
+    ))
+}
+
+/// Nests the flat outline: an entry is a child of the closest earlier entry
+/// with a lower level.
+fn outline(entries: &[OutlineEntry]) -> Outline {
+    fn attach(outline: &mut Outline, open: &mut [(u8, OutlineNode)], node: OutlineNode) {
+        match open.last_mut() {
+            Some((_, parent)) => parent.push_child(node),
+            None => outline.push_child(node),
+        }
     }
-    if let Some(subject) = &meta.subject {
-        metadata = metadata.description(subject.clone());
+    let mut outline = Outline::new();
+    // Entries that may still get children, from the top level down.
+    let mut open: Vec<(u8, OutlineNode)> = Vec::new();
+    for entry in entries {
+        while let Some((level, _)) = open.last()
+            && *level >= entry.level
+        {
+            if let Some((_, node)) = open.pop() {
+                attach(&mut outline, &mut open, node);
+            }
+        }
+        open.push((
+            entry.level,
+            OutlineNode::new(entry.title.clone(), xyz(entry.position)),
+        ));
     }
-    if !meta.keywords.is_empty() {
-        metadata = metadata.keywords(meta.keywords.clone());
+    while let Some((_, node)) = open.pop() {
+        attach(&mut outline, &mut open, node);
     }
-    if let Some(lang) = &meta.lang {
-        metadata = metadata.language(lang.clone());
-    }
-    metadata
+    outline
 }

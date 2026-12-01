@@ -37,6 +37,9 @@ pub fn engine_version() -> String {
 pub struct NativeEngineOptions {
     /// Unknown classes, invalid values and unsupported utilities become errors.
     pub strict: Option<bool>,
+    /// Approximate memory for decoded images kept between renders; `0`
+    /// disables the cache. Default: 64 MiB.
+    pub image_cache_bytes: Option<u32>,
 }
 
 /// A warning from `renderDetailed`.
@@ -79,10 +82,18 @@ impl NativeEngine {
         options: Option<NativeEngineOptions>,
     ) -> Result<Self> {
         let copy = |fonts: &[Uint8Array]| fonts.iter().map(|font| font.to_vec()).collect();
+        let mut cache = rentnerpdf::CacheOptions::default();
+        if let Some(bytes) = options
+            .as_ref()
+            .and_then(|options| options.image_cache_bytes)
+        {
+            cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
+        }
         let options = rentnerpdf::EngineOptions {
             fonts: copy(&fonts),
             default_fonts: default_fonts.as_deref().map(copy).unwrap_or_default(),
             strict: options.and_then(|options| options.strict).unwrap_or(false),
+            cache,
             ..rentnerpdf::EngineOptions::default()
         };
         rentnerpdf::Engine::new(options)

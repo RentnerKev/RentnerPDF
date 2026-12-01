@@ -166,3 +166,11 @@ page 4: 419.53 x 595.28
   text 42.52 512.68 w=324.85 noto sans 400 normal 9.00pt #101828 "Seite Bericht Planung Abschnitt Inhalt Wartung Termin Zeile. Abschnitt Inhalt"
   text 42.52 525.68 w=329.05 noto sans 400 normal 9.00pt #101828 "Wartung Termin Zeile Messung Kontrolle Absatz Prüfung Änderung Umbruch."
   text 294.01 544.68 w=83.00 noto sans 400 italic 9.00pt #6a7282 "Ende des Dokuments"
+
+outline
+  "Seitenumbrüche" page 1 42.52 39.69
+    "1 Langer Absatz" page 1 42.52 85.69
+    "2 Kasten ohne Umbruch" page 1 42.52 449.69
+    "3 Liste in Flex-Zeilen" page 2 42.52 290.69
+    "4 Neues Kapitel auf neuer Seite" page 4 42.52 39.69
+    "5 Abschluss" page 4 42.52 338.69

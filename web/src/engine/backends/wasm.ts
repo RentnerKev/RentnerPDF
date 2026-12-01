@@ -8,10 +8,11 @@ import type { Backend, BackendOptions } from '../Types/backend.ts'
  */
 export function createWasmBackend(
     binding: WasmBinding,
-    { fonts, defaultFonts, strict }: BackendOptions,
+    { fonts, defaultFonts, strict, imageCacheBytes }: BackendOptions,
 ): Backend {
     const options = new binding.EngineOptions()
     options.strict = strict
+    options.imageCacheBytes = imageCacheBytes
     const engine = new binding.Engine(options)
     try {
         for (const font of fonts) engine.registerFont(font)

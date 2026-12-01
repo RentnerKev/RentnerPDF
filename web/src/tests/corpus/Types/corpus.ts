@@ -1,12 +1,18 @@
 import type { PdfElement } from '../../../jsx/Types/element.ts'
 
-/** The fixture images the corpus documents use, as paths below `fixtures/`. */
+/**
+ * The fixture files the corpus documents use (images, SVGs, the letterhead
+ * PDF), as paths below `fixtures/`.
+ */
 export type CorpusImagePath =
     | 'images/rgb.png'
     | 'images/rgba.png'
     | 'images/photo.jpg'
     | 'images/frames.gif'
     | 'images/lossless.webp'
+    | 'images/chart.svg'
+    | 'images/seal.svg'
+    | 'pdf/letterhead.pdf'
 
 /** A corpus document as committed in `fixtures/documents`. */
 export interface CorpusWire {

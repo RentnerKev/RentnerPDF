@@ -129,6 +129,12 @@ const main = async (): Promise<void> => {
     )
 
     const records: RunRecord[] = []
+    // Inputs such as the S5 images are written once, before any process
+    // is measured.
+    for (const scenario of args.scenarios) {
+        // oxlint-disable-next-line no-await-in-loop -- one scenario at a time keeps the output ordered
+        await scenarios[scenario].prepare?.()
+    }
     for (const scenario of args.scenarios) {
         for (const library of args.libraries) {
             for (const runtime of args.runtimes) {

@@ -1,12 +1,15 @@
 // The documents the TypeScript API builds and renders. They are the IR from
-// ir.generated.ts with one difference: image nodes carry their bytes in
-// `src`. Bytes never travel inside the JSON (D-06); the engine's encoder
-// moves them into separate asset buffers and writes their index (`asset`).
+// ir.generated.ts with one difference: image and SVG nodes carry their
+// content in `src`. It never travels inside the JSON (D-06); the engine's
+// encoder moves it into separate asset buffers and writes their index
+// (`asset`).
 import type {
     CellNode,
     Document,
     ImageNode,
+    Letterhead,
     Page,
+    SvgNode,
     RowNode,
     TableNode,
     TextNode,
@@ -16,9 +19,29 @@ import type {
 /** Image bytes: PNG, JPEG, GIF (first frame) or WebP. */
 export type ImageSource = Uint8Array | ArrayBuffer
 
+/** SVG markup as a string, or the bytes of an `.svg` file (UTF-8). */
+export type SvgSource = string | Uint8Array | ArrayBuffer
+
+/** The bytes of a PDF file. */
+export type PdfSource = Uint8Array | ArrayBuffer
+
+/**
+ * A page of an existing PDF drawn behind the content of every page of a
+ * `Page` template, at its own size from the top left corner; the encoder
+ * replaces `src` with `asset`.
+ */
+export type LetterheadInput = Omit<Letterhead, 'asset'> & {
+    readonly src: PdfSource
+}
+
 /** An image node with its bytes; the encoder replaces `src` with `asset`. */
 export type ImageNodeInput = Omit<ImageNode, 'asset'> & {
     readonly src: ImageSource
+}
+
+/** An SVG node with its markup; the encoder replaces `src` with `asset`. */
+export type SvgNodeInput = Omit<SvgNode, 'asset'> & {
+    readonly src: SvgSource
 }
 
 /** A view node whose subtree may contain image nodes with bytes. */
@@ -46,10 +69,14 @@ export type NodeInput =
     | ({ t: 'view' } & ViewNodeInput)
     | ({ t: 'text' } & TextNode)
     | ({ t: 'image' } & ImageNodeInput)
+    | ({ t: 'svg' } & SvgNodeInput)
     | ({ t: 'table' } & TableNodeInput)
 
-/** A page whose content may contain image nodes with bytes. */
-export type PageInput = Omit<Page, 'children'> & { children?: NodeInput[] }
+/** A page whose content and letterhead may carry bytes. */
+export type PageInput = Omit<Page, 'children' | 'letterhead'> & {
+    children?: NodeInput[]
+    letterhead?: LetterheadInput
+}
 
 /**
  * A document to render, as the factories and JSX build it; `v` defaults to

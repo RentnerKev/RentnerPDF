@@ -1,12 +1,15 @@
 import type { PdfNode } from '../jsx/Types/element.ts'
 import { host } from './host.ts'
 import type {
+    AnchorProps,
     CellProps,
     DocumentProps,
     ImageProps,
     KeepProps,
+    LinkProps,
     PageBreakProps,
     PageProps,
+    SvgProps,
     RowProps,
     TableProps,
     TextProps,
@@ -32,6 +35,28 @@ export const Text = host<TextProps<PdfNode>>('Text')
  * box with both sizes set.
  */
 export const Image = host<ImageProps>('Image')
+
+/**
+ * An SVG drawn as vectors, from markup or `.svg` bytes. It sizes like an
+ * image: its `width`/`height` (or `viewBox`) in CSS pixels, at most the
+ * container's width, aspect ratio kept. In a box of another aspect ratio it
+ * follows its `preserveAspectRatio` unless `object-*` classes say otherwise.
+ */
+export const Svg = host<SvgProps>('Svg')
+
+/**
+ * A clickable box around its children (a `View` with `href`): `#id` jumps
+ * to the node with that `id`, `https:`, `http:`, `mailto:` and `tel:` URIs
+ * open in the viewer's application. Every page fragment is clickable.
+ */
+export const Link = host<LinkProps<PdfNode>>('Link')
+
+/**
+ * An invisible link target: `<Anchor id="terms" />` is where
+ * `<Link href="#terms">` jumps. Any `View`, `Text`, `Image` or `Svg` can be
+ * a target through its own `id` too.
+ */
+export const Anchor = host<AnchorProps>('Anchor')
 
 /**
  * Starts the content that follows it on a new page: an empty box with

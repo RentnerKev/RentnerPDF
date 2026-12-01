@@ -1,0 +1,274 @@
+//! SVG nodes: vector output, text in the engine's fonts, limits and errors.
+//! Sizing and `preserveAspectRatio` are covered by the layout scenarios.
+mod common;
+
+use common::{contains, engine, fixture, streams};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput};
+
+fn chart() -> Vec<u8> {
+    fixture("images/chart.svg")
+}
+
+/// A 300 × 300 pt page with the given children (JSON).
+fn document(children: &str) -> String {
+    format!(
+        r#"{{"v":0,"pages":[{{"size":{{"width":300,"height":300}},"children":[{children}]}}]}}"#
+    )
+}
+
+fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, rentnerpdf::Error> {
+    engine().render(RenderInput::new(json.as_bytes()).with_assets(assets))
+}
+
+fn render_svg(markup: &str) -> Result<Vec<u8>, rentnerpdf::Error> {
+    render(
+        &document(r#"{"t":"text","text":"x"},{"t":"svg","asset":0}"#),
+        vec![markup.as_bytes().to_vec()],
+    )
+}
+
+fn font_objects(pdf: &[u8]) -> usize {
+    String::from_utf8_lossy(pdf)
+        .matches("/Type/FontDescriptor")
+        .count()
+}
+
+#[test]
+fn svgs_are_drawn_as_vectors() {
+    let pdf = render(
+        &document(r#"{"t":"svg","asset":0,"alt":"Chart"}"#),
+        vec![chart()],
+    )
+    .expect("render");
+    assert!(!contains(&pdf, "/Subtype/Image"), "no raster fallback");
+    let content = streams(&pdf).join("\n");
+    // The first bar is a path in SVG user units, filled with the gradient
+    // (a shading pattern).
+    assert!(
+        content.contains("30 60 m 60 60 l 60 100 l 30 100 l") && content.contains("/Pattern cs"),
+        "the bars are paths"
+    );
+    assert!(
+        contains(&pdf, "/ShadingType"),
+        "the gradient is a PDF shading"
+    );
+}
+
+#[test]
+fn svg_text_uses_the_engines_fonts_as_real_text() {
+    let pdf = render(
+        &document(r#"{"t":"text","text":"Revenue"},{"t":"svg","asset":0}"#),
+        vec![chart()],
+    )
+    .expect("render");
+    // The SVG's `sans-serif` resolves to the engine's font, which the text
+    // node uses too: one embedded font program, with the label's glyphs.
+    assert_eq!(font_objects(&pdf), 1);
+    let tounicode = streams(&pdf)
+        .into_iter()
+        .filter(|stream| stream.contains("beginbfchar") || stream.contains("beginbfrange"))
+        .collect::<String>();
+    assert!(!tounicode.is_empty(), "text is extractable");
+}
+
+#[test]
+fn equal_svgs_render_the_same_bytes_with_and_without_the_cache() {
+    let json = document(r#"{"t":"svg","asset":0},{"t":"svg","asset":1}"#);
+    let input = || RenderInput::new(json.as_bytes()).with_assets(vec![chart(), chart()]);
+    let uncached = Engine::new(EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        cache: rentnerpdf::CacheOptions { max_image_bytes: 0 },
+        ..EngineOptions::default()
+    })
+    .expect("engine")
+    .render(input())
+    .expect("uncached");
+    let engine = engine();
+    assert!(engine.render(input()).expect("first") == uncached);
+    assert!(engine.render(input()).expect("cached") == uncached);
+}
+
+#[test]
+fn registering_a_font_updates_svg_text() {
+    let json = document(r#"{"t":"svg","asset":0}"#);
+    let input = || RenderInput::new(json.as_bytes()).with_assets(vec![chart()]);
+    let mut engine = Engine::new(EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Bold.ttf")],
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    let bold = engine.render(input()).expect("bold");
+    engine
+        .register_font(common::noto_sans("NotoSans-Regular.ttf"))
+        .expect("font");
+    // The cached SVG was laid out with the old font set; it is parsed again
+    // and its normal-weight text now finds the regular face.
+    let both = engine.render(input()).expect("both");
+    assert!(contains(&bold, "NotoSans-Bold") && !contains(&bold, "NotoSans-Regular"));
+    assert!(contains(&both, "NotoSans-Regular") && !contains(&both, "NotoSans-Bold"));
+}
+
+#[test]
+fn invalid_svgs_are_unsupported_images_with_the_node_path() {
+    let cases = [
+        ("<svg", "not valid XML"),
+        (
+            "<html xmlns=\"http://www.w3.org/1999/xhtml\"/>",
+            "root element is <html>",
+        ),
+        // No namespace: not an SVG to usvg either.
+        ("<svg width=\"10\" height=\"10\"/>", "root element is <svg>"),
+        (
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"10\"/>",
+            "no valid size",
+        ),
+    ];
+    for (markup, message) in cases {
+        let error = render_svg(markup).expect_err(markup);
+        assert_eq!(
+            error.code(),
+            ErrorCode::UnsupportedImage,
+            "{markup}: {error}"
+        );
+        assert_eq!(error.path(), Some("pages[0].children[1]"), "{markup}");
+        assert!(error.message().contains(message), "{markup}: {error}");
+    }
+    let error = render(
+        &document(r#"{"t":"svg","asset":0}"#),
+        vec![vec![0x1F, 0x8B, 8, 0]],
+    )
+    .expect_err("svgz");
+    assert!(error.message().contains("gzip"), "{error}");
+    let error = render(
+        &document(r#"{"t":"svg","asset":0}"#),
+        vec![vec![0xFF, 0xFE]],
+    )
+    .expect_err("not UTF-8");
+    assert!(error.message().contains("UTF-8"), "{error}");
+}
+
+#[test]
+fn use_references_are_counted_before_usvg_expands_them() {
+    // Ten levels of ten references: 10^10 elements once expanded.
+    let mut markup = String::from(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><rect id="l0" width="1" height="1"/>"#,
+    );
+    for level in 1..=10 {
+        markup.push_str(&format!(r#"<g id="l{level}">"#));
+        for _ in 0..10 {
+            markup.push_str(&format!(r##"<use href="#l{}"/>"##, level - 1));
+        }
+        markup.push_str("</g>");
+    }
+    markup.push_str(r##"</defs><use href="#l10"/></svg>"##);
+    let error = render_svg(&markup).expect_err("reference bomb");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded, "{error}");
+    assert_eq!(error.path(), Some("pages[0].children[1]"));
+
+    // A smaller limit applies to ordinary documents too.
+    let limited = Engine::new(EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        limits: Limits {
+            max_svg_elements: 10,
+            ..Limits::default()
+        },
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    let json = document(r#"{"t":"svg","asset":0}"#);
+    let error = limited
+        .render(RenderInput::new(json.as_bytes()).with_assets(vec![chart()]))
+        .expect_err("chart has more than 10 elements");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+}
+
+#[test]
+fn nothing_outside_the_markup_is_loaded() {
+    // A file next to the test binary would be read by usvg's default resolver.
+    let path = std::env::current_dir()
+        .expect("cwd")
+        .join("Cargo.toml")
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    let markup = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="{path}" width="10" height="10"/><image href="https://example.com/a.png" width="10" height="10"/></svg>"#
+    );
+    let pdf = render_svg(&markup).expect("render");
+    assert!(!contains(&pdf, "/Subtype/Image"));
+}
+
+#[test]
+fn raster_images_inside_svgs_count_against_the_pixel_limit() {
+    let png = fixture("images/rgb.png");
+    let base64 = base64_encode(&png);
+    let markup = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><image href="data:image/png;base64,{base64}" width="40" height="20"/></svg>"#
+    );
+    let pdf = render_svg(&markup).expect("embedded image");
+    assert!(contains(&pdf, "/Subtype/Image"));
+
+    let limited = Engine::new(EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        limits: Limits {
+            max_image_pixels: 40 * 20 - 1,
+            ..Limits::default()
+        },
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    let json = document(r#"{"t":"svg","asset":0}"#);
+    let error = limited
+        .render(RenderInput::new(json.as_bytes()).with_assets(vec![markup.into_bytes()]))
+        .expect_err("pixels");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].children[0]"));
+}
+
+#[test]
+fn a_buffer_is_either_an_image_or_an_svg() {
+    let error = render(
+        &document(r#"{"t":"svg","asset":0},{"t":"image","asset":0}"#),
+        vec![chart()],
+    )
+    .expect_err("two kinds");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("pages[0].children[1].asset"));
+    let error =
+        render(&document(r#"{"t":"svg","asset":2}"#), vec![chart()]).expect_err("missing asset");
+    assert_eq!(error.path(), Some("pages[0].children[0].asset"));
+}
+
+#[test]
+fn rendering_svgs_is_deterministic() {
+    let json = document(r#"{"t":"svg","asset":0,"className":"w-full"}"#);
+    let render = || {
+        engine()
+            .render(RenderInput::new(json.as_bytes()).with_assets(vec![chart()]))
+            .expect("render")
+    };
+    assert!(render() == render());
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let value = chunk
+            .iter()
+            .enumerate()
+            .fold(0_u32, |value, (index, byte)| {
+                value | u32::from(*byte) << (16 - 8 * index)
+            });
+        for index in 0..4 {
+            if index <= chunk.len() {
+                out.push(char::from(
+                    ALPHABET[(value >> (18 - 6 * index) & 63) as usize],
+                ));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}

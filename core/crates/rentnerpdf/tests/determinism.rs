@@ -86,6 +86,16 @@ fn renders_carry_no_time_or_random_identifiers() {
     for document in corpus_documents() {
         let pdf = engine.render(document.input()).expect("renders");
         let text = String::from_utf8_lossy(&pdf);
+        // A date only appears when the document sets one: the creation date
+        // it gives (navigation: 2026-12-01T09:00:00+01:00), never the clock.
+        if String::from_utf8_lossy(&document.ir).contains("\"creationDate\"") {
+            assert!(
+                text.contains("/CreationDate(D:20261201090000+01'00)"),
+                "{}: the PDF has the document's creation date",
+                document.name
+            );
+            continue;
+        }
         for key in [
             "/CreationDate",
             "/ModDate",

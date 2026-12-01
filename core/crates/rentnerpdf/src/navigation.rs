@@ -1,0 +1,235 @@
+//! Links, anchors and the document outline: `id`, `href` and `bookmark`
+//! checked against the whole document while decoding, and what layout keeps
+//! of them per box.
+//!
+//! - `id` names a node's first fragment as a PDF named destination, so
+//!   `#id` links inside the document and `file.pdf#id` links from outside
+//!   reach it. Ids are unique.
+//! - `href` makes a view a link: `#id` must name a node; other targets must
+//!   be `http`, `https`, `mailto` or `tel` URIs (no `javascript:`, `file:` or
+//!   relative paths).
+//! - Text nodes with a heading role (`h1`–`h6`) are outline entries
+//!   automatically, like the document outline of HTML-to-PDF tools;
+//!   `bookmark` adds an entry to any node (tables included), or changes or
+//!   (with level 0) removes a heading's entry.
+
+use std::collections::HashMap;
+
+use crate::display::LinkTarget;
+use crate::error::{Error, ErrorCode};
+use crate::ir::{Bookmark, Document, Node, TableChild};
+use crate::table::row_cells;
+
+/// URI schemes a link may open.
+const SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
+
+/// What one box contributes to navigation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Navigation {
+    pub(crate) id: Option<String>,
+    pub(crate) link: Option<LinkTarget>,
+    pub(crate) bookmark: Option<OutlineMark>,
+}
+
+/// A node's outline entry before layout places it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OutlineMark {
+    pub(crate) title: String,
+    /// From 1.
+    pub(crate) level: u8,
+}
+
+/// The navigation fields of any node kind.
+struct Fields<'a> {
+    id: Option<&'a str>,
+    href: Option<&'a str>,
+    bookmark: Option<&'a Bookmark>,
+    /// The text of a text node.
+    text: Option<&'a str>,
+    /// `1`–`6` for a text node with the role `h1`–`h6`.
+    heading: Option<u8>,
+}
+
+fn fields(node: &Node) -> Fields<'_> {
+    match node {
+        Node::View(view) => Fields {
+            id: view.id.as_deref(),
+            href: view.href.as_deref(),
+            bookmark: view.bookmark.as_ref(),
+            text: None,
+            heading: None,
+        },
+        Node::Text(text) => Fields {
+            id: text.id.as_deref(),
+            href: None,
+            bookmark: text.bookmark.as_ref(),
+            text: Some(&text.text),
+            heading: match text.role.as_deref() {
+                Some("h1") => Some(1),
+                Some("h2") => Some(2),
+                Some("h3") => Some(3),
+                Some("h4") => Some(4),
+                Some("h5") => Some(5),
+                Some("h6") => Some(6),
+                _ => None,
+            },
+        },
+        Node::Image(image) => Fields {
+            id: image.id.as_deref(),
+            href: None,
+            bookmark: image.bookmark.as_ref(),
+            text: None,
+            heading: None,
+        },
+        Node::Svg(svg) => Fields {
+            id: svg.id.as_deref(),
+            href: None,
+            bookmark: svg.bookmark.as_ref(),
+            text: None,
+            heading: None,
+        },
+        Node::Table(table) => Fields {
+            id: table.id.as_deref(),
+            href: None,
+            bookmark: table.bookmark.as_ref(),
+            text: None,
+            heading: None,
+        },
+    }
+}
+
+/// Text as an outline title: white space collapsed to single spaces.
+fn title_text(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The outline entry of a node; `Err` with a message for a bookmark
+/// without a title on a node without text.
+fn outline_mark(fields: &Fields<'_>) -> Result<Option<OutlineMark>, &'static str> {
+    let (title, level) = match (fields.bookmark, fields.heading) {
+        (None, None) => return Ok(None),
+        (None, Some(level)) => (fields.text.map(title_text), level),
+        (Some(bookmark), heading) => {
+            let title = match (&bookmark.title, fields.text) {
+                (Some(title), _) => Some(title_text(title)),
+                (None, Some(text)) => Some(title_text(text)),
+                (None, None) => {
+                    return Err("a bookmark of a view, image or SVG needs a title");
+                }
+            };
+            (title, bookmark.level.or(heading).unwrap_or(1))
+        }
+    };
+    Ok(match title {
+        // Empty titles and level 0 make no entry.
+        Some(title) if !title.is_empty() && level > 0 => Some(OutlineMark { title, level }),
+        _ => None,
+    })
+}
+
+fn link_target(href: &str) -> Option<LinkTarget> {
+    if let Some(name) = href.strip_prefix('#') {
+        return Some(LinkTarget::Anchor(name.to_owned()));
+    }
+    let (scheme, rest) = href.split_once(':')?;
+    let known = SCHEMES
+        .iter()
+        .any(|known| scheme.eq_ignore_ascii_case(known));
+    (known && !rest.is_empty()).then(|| LinkTarget::Uri(href.to_owned()))
+}
+
+/// What layout keeps of a node's navigation fields; `None` for most nodes.
+/// The document was validated, so invalid fields are left out here.
+pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
+    let fields = fields(node);
+    let navigation = Navigation {
+        id: fields.id.map(str::to_owned),
+        link: fields.href.and_then(link_target),
+        bookmark: outline_mark(&fields).ok().flatten(),
+    };
+    (navigation.id.is_some() || navigation.link.is_some() || navigation.bookmark.is_some())
+        .then(|| Box::new(navigation))
+}
+
+/// Checks ids, link targets and bookmarks of the whole document.
+///
+/// # Errors
+///
+/// [`ErrorCode::InvalidDocument`] for an empty or repeated `id`, an `href`
+/// that names no node or uses another URI scheme, and a bookmark without a
+/// title on a node without text.
+pub(crate) fn validate(document: &Document) -> Result<(), Error> {
+    let mut checker = Checker::default();
+    for (index, page) in document.pages.iter().enumerate() {
+        checker.children(&page.children, &format!("pages[{index}]"))?;
+    }
+    for (path, href) in &checker.links {
+        let invalid = |message: String| {
+            Err(Error::new(ErrorCode::InvalidDocument, message).at(format!("{path}.href")))
+        };
+        match link_target(href) {
+            Some(LinkTarget::Anchor(name)) if !checker.ids.contains_key(name.as_str()) => {
+                return invalid(format!(
+                    "the link target #{name} does not exist; give the target node id \"{name}\""
+                ));
+            }
+            Some(_) => {}
+            None => {
+                return invalid(format!(
+                    "href \"{href}\" must be #id or an http, https, mailto or tel URI"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct Checker<'a> {
+    /// Ids and the path of the node that has each.
+    ids: HashMap<&'a str, String>,
+    /// Paths and `href` values of link views, checked once every id is known.
+    links: Vec<(String, &'a str)>,
+}
+
+impl<'a> Checker<'a> {
+    fn children(&mut self, children: &'a [Node], parent: &str) -> Result<(), Error> {
+        for (index, node) in children.iter().enumerate() {
+            let path = format!("{parent}.children[{index}]");
+            let fields = fields(node);
+            if let Some(id) = fields.id {
+                let invalid = |message: String| {
+                    Error::new(ErrorCode::InvalidDocument, message).at(format!("{path}.id"))
+                };
+                if id.is_empty() {
+                    return Err(invalid("an id must not be empty".to_owned()));
+                }
+                if let Some(first) = self.ids.get(id) {
+                    return Err(invalid(format!("id \"{id}\" is already used at {first}")));
+                }
+                self.ids.insert(id, path.clone());
+            }
+            if let Some(href) = fields.href {
+                self.links.push((path.clone(), href));
+            }
+            if let Err(message) = outline_mark(&fields) {
+                return Err(Error::new(ErrorCode::InvalidDocument, message)
+                    .at(format!("{path}.bookmark.title")));
+            }
+            match node {
+                Node::View(view) => self.children(&view.children, &path)?,
+                Node::Table(table) => {
+                    for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
+                        let row_path = format!("{path}.children[{row_index}]");
+                        for (cell_index, cell) in row_cells(row).enumerate() {
+                            let cell_path = format!("{row_path}.children[{cell_index}]");
+                            self.children(&cell.children, &cell_path)?;
+                        }
+                    }
+                }
+                Node::Text(_) | Node::Image(_) | Node::Svg(_) => {}
+            }
+        }
+        Ok(())
+    }
+}

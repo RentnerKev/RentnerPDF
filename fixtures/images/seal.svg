@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="46" fill="none" stroke="#b45309" stroke-width="4"/>
+  <circle cx="50" cy="50" r="38" fill="#fef3c7" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <path d="M32 52 L45 64 L70 36" fill="none" stroke="#15803d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="50" y="88" font-family="sans-serif" font-size="9" font-weight="bold" text-anchor="middle" fill="#78350f">SAMPLE</text>
+</svg>

@@ -87,6 +87,7 @@ const warmRun = async (
 const main = async (): Promise<void> => {
     const args = parseChildArgs(process.argv.slice(2))
     const scenario = scenarios[args.scenario]
+    await scenario.prepare?.()
     const setupStart = performance.now()
     const adapter = await libraries[args.library].load()
     const renderer = await adapter.setup(await loadAssets())
