@@ -126,6 +126,26 @@
                     "children": [
                         {
                             "t": "text",
+                            "text": "Justified right-to-left paragraph",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "הטקסט הזה מיושר לשני הצדדים: הרווחים בין המילים גדלים עד שכל שורה ממלאת את הרוחב, והשורה האחרונה נשארת צמודה להתחלה בצד ימין.",
+                            "className": "w-[80mm] text-justify",
+                            "lang": "he",
+                            "dir": "rtl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
                             "text": "dir auto per line of input",
                             "className": "border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-500",
                             "role": "h2"

@@ -16,7 +16,10 @@ pub enum FontStyle {
 /// Horizontal alignment of lines, as CSS `text-align`.
 ///
 /// `Start` and `End` follow the base direction of each line's bidi paragraph.
-/// `justify` is not supported yet.
+/// `Justify` stretches the word separators of every line to the line width,
+/// except the last line and lines that end in a forced break, which are
+/// start-aligned (CSS `text-align-last: auto`); letters are never spaced
+/// apart.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum TextAlign {
     #[default]
@@ -25,6 +28,42 @@ pub enum TextAlign {
     Left,
     Right,
     Center,
+    Justify,
+}
+
+/// Where words may be hyphenated, as CSS `hyphens`.
+///
+/// A hyphenated line ends with the hyphen glyph of the font that set the
+/// line's last letter (U+2010, else U+002D). Text extraction gives the word
+/// without the hyphen: the inserted glyph maps to U+00AD SOFT HYPHEN.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Hyphens {
+    /// Never: soft hyphens (U+00AD) are no break opportunities either.
+    None,
+    /// Only at soft hyphens (U+00AD) in the text, the CSS initial value.
+    #[default]
+    Manual,
+    /// At soft hyphens and at the hyphenation points of the paragraph's
+    /// [`language`](ParagraphStyle::language). Words of at least five letters
+    /// break with at least two letters on each side (three at the end in
+    /// English and Portuguese); a word with a soft hyphen breaks only there.
+    Auto,
+}
+
+/// How lines are chosen, as CSS `text-wrap-style`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum TextWrapStyle {
+    /// Greedy (first-fit): every line takes as much as fits.
+    #[default]
+    Auto,
+    /// Total-fit (Knuth–Plass): the breaks of the whole paragraph are chosen
+    /// together for even lines, few hyphens and no very short last line
+    /// (Tailwind's `text-pretty`).
+    Pretty,
+    /// The same number of lines as greedy breaking, as equally long as
+    /// possible: the narrowest width that does not add a line (Tailwind's
+    /// `text-balance`, for headings).
+    Balance,
 }
 
 /// Base direction of the text, as the HTML `dir` attribute.
@@ -91,15 +130,19 @@ pub struct ParagraphStyle {
     pub line_height: LineHeight,
     pub text_align: TextAlign,
     pub direction: TextDirection,
-    /// Line width in points; lines break at the last opportunity that fits.
-    /// `f32::INFINITY` breaks only at forced breaks.
+    /// Line width in points; lines break at opportunities that fit (see
+    /// [`text_wrap_style`](Self::text_wrap_style)). `f32::INFINITY` breaks
+    /// only at forced breaks.
     pub max_width: f32,
     /// Language as a BCP 47 tag, for example `de-DE`; selects
-    /// language-specific glyph forms while shaping.
+    /// language-specific glyph forms while shaping and the hyphenation
+    /// patterns of [`Hyphens::Auto`].
     pub language: Option<String>,
     /// Extra space after every cluster in points, as CSS `letter-spacing`.
     /// Non-zero spacing turns off optional ligatures, as CSS requires.
     pub letter_spacing: f32,
+    pub hyphens: Hyphens,
+    pub text_wrap_style: TextWrapStyle,
 }
 
 impl Default for ParagraphStyle {
@@ -118,6 +161,8 @@ impl Default for ParagraphStyle {
             max_width: f32::INFINITY,
             language: None,
             letter_spacing: 0.0,
+            hyphens: Hyphens::Manual,
+            text_wrap_style: TextWrapStyle::Auto,
         }
     }
 }

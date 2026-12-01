@@ -4,9 +4,9 @@
 use super::color::{Color, parse_color};
 use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridTemplate, LengthOrAuto, LineHeight, ObjectFit,
-    ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform, VerticalAlign,
-    parse_font_stretch, parse_font_variation_settings,
+    FlexDirection, FlexWrap, FontStyle, GridTemplate, Hyphens, LengthOrAuto, LineHeight, ObjectFit,
+    ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform, TextWrapStyle,
+    VerticalAlign, parse_font_stretch, parse_font_variation_settings,
 };
 use super::theme::{Theme, parse_font_family, parse_line_height};
 use super::units::Length;
@@ -444,6 +444,20 @@ impl Builder<'_> {
                 ir::TextTransform::Uppercase => TextTransform::Uppercase,
                 ir::TextTransform::Lowercase => TextTransform::Lowercase,
                 ir::TextTransform::Capitalize => TextTransform::Capitalize,
+            })])
+        });
+        self.property("hyphens", style.hyphens, |_, hyphens| {
+            Ok(vec![Decl::Hyphens(match hyphens {
+                ir::Hyphens::None => Hyphens::None,
+                ir::Hyphens::Manual => Hyphens::Manual,
+                ir::Hyphens::Auto => Hyphens::Auto,
+            })])
+        });
+        self.property("textWrapStyle", style.text_wrap_style, |_, wrap| {
+            Ok(vec![Decl::TextWrapStyle(match wrap {
+                ir::TextWrapStyle::Auto => TextWrapStyle::Auto,
+                ir::TextWrapStyle::Balance => TextWrapStyle::Balance,
+                ir::TextWrapStyle::Pretty => TextWrapStyle::Pretty,
             })])
         });
     }

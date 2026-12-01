@@ -168,3 +168,52 @@ fn rtl_and_ltr_variants_follow_dir() {
     assert!(ltr.r > ltr.b, "red in ltr");
     assert!(rtl.b > rtl.r, "blue in rtl");
 }
+
+/// Right edge of a glyph run, in points.
+fn right_of(run: &GlyphRun) -> f32 {
+    run.x + run.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * run.size
+}
+
+#[test]
+fn justified_rtl_lines_fill_the_width_word_by_word() {
+    // A 150 pt wide justified Hebrew paragraph (its box sits at the left of
+    // the left-to-right page): each line but the last is painted word by
+    // word from its right edge to its left edge, with the stretched spaces
+    // between the words.
+    let text = r#"{"t":"text","dir":"rtl","className":"w-[150pt] text-justify","text":"שלום עולם זה טקסט ארוך בעברית שמתפרש על פני כמה שורות כדי לבדוק יישור לשני הצדדים"}"#;
+    let list = display("", text);
+    let runs = runs(&list);
+    let mut baselines: Vec<f32> = runs.iter().map(|run| run.baseline).collect();
+    baselines.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    assert!(baselines.len() > 2, "several lines");
+    let left_edge = 30.0;
+    let right_edge = left_edge + 150.0;
+    // The first word is the rightmost run of the first line.
+    let first_line = runs
+        .iter()
+        .filter(|run| (run.baseline - baselines[0]).abs() < 0.01)
+        .max_by(|a, b| a.x.total_cmp(&b.x))
+        .expect("run");
+    assert_eq!(first_line.text, "שלום");
+    for baseline in &baselines[..baselines.len() - 1] {
+        let mut line: Vec<&GlyphRun> = runs
+            .iter()
+            .copied()
+            .filter(|run| (run.baseline - baseline).abs() < 0.01)
+            .collect();
+        assert!(line.len() > 2, "words and spaces are separate runs");
+        line.sort_by(|a, b| a.x.total_cmp(&b.x));
+        assert!((line[0].x - left_edge).abs() < 0.05, "starts at the left");
+        let last = line.last().expect("run");
+        assert!(
+            (right_of(last) - right_edge).abs() < 0.05,
+            "ends at the right"
+        );
+        for pair in line.windows(2) {
+            assert!(
+                (right_of(pair[0]) - pair[1].x).abs() < 0.05,
+                "runs tile the line"
+            );
+        }
+    }
+}

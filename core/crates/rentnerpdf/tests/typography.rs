@@ -2,9 +2,10 @@
 //! `fixtures/documents/s6-*.json` document is rendered with the corpus
 //! engine and its text extracted from the PDF again (`common::extract`,
 //! hayro) must be the logical input: right-to-left lines, Arabic joining,
-//! Devanagari conjuncts, Thai and Chinese line breaks, emoji sequences and
-//! variable font instances all copy and search as the text that was
-//! written. The visual suite checks the same documents against baselines.
+//! Devanagari conjuncts, Thai and Chinese line breaks, emoji sequences,
+//! variable font instances, hyphenated and justified lines all copy and
+//! search as the text that was written. The visual suite checks the same
+//! documents against baselines.
 
 mod common;
 
@@ -39,12 +40,28 @@ fn texts(value: &serde_json::Value, out: &mut Vec<String>) {
     }
 }
 
+/// Text as extraction may change it without changing its content: a
+/// hyphen added at a line break and a soft hyphen both extract as U+00AD
+/// (or not at all), and `uppercase` titles extract in capitals.
+fn comparable(text: &str) -> String {
+    text.chars()
+        .filter(|&c| c != '\u{AD}')
+        .collect::<String>()
+        .to_uppercase()
+}
+
 fn without_white_space(text: &str) -> String {
-    text.chars().filter(|c| !c.is_whitespace()).collect()
+    comparable(text)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect()
 }
 
 fn collapse_white_space(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    comparable(text)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn s6_documents() -> Vec<CorpusDocument> {
@@ -53,8 +70,8 @@ fn s6_documents() -> Vec<CorpusDocument> {
         .filter(|document| document.name.starts_with("s6-"))
         .collect();
     assert!(
-        documents.len() >= 3,
-        "the S6 corpus has bidi, script and font documents"
+        documents.len() >= 4,
+        "the S6 corpus has bidi, script, font and line-breaking documents"
     );
     documents
 }

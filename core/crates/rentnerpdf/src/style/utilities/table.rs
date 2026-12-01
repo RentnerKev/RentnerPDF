@@ -4,7 +4,7 @@ use crate::style::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
     ObjectPosition, Overflow, OverflowWrap, Position, Side, Size, TextAlign, TextDecorationLine,
-    TextOverflow, TextTransform, VerticalAlign, WhiteSpace, WordBreak,
+    TextOverflow, TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace, WordBreak,
 };
 
 /// How a functional utility turns its value into declarations.
@@ -384,8 +384,28 @@ pub(crate) const STATIC: &[Static] = &[
         &[Decl::TextTransform(TextTransform::Capitalize)],
     ),
     utility("normal-case", &[Decl::TextTransform(TextTransform::None)]),
-    utility("text-wrap", &[Decl::WhiteSpace(WhiteSpace::Normal)]),
-    utility("text-nowrap", &[Decl::WhiteSpace(WhiteSpace::NoWrap)]),
+    // `text-wrap: wrap | nowrap` is a shorthand that also resets
+    // `text-wrap-style`, so the last of the four classes wins, as in
+    // tailwind-merge.
+    utility(
+        "text-wrap",
+        &[
+            Decl::WhiteSpace(WhiteSpace::Normal),
+            Decl::TextWrapStyle(TextWrapStyle::Auto),
+        ],
+    ),
+    utility(
+        "text-nowrap",
+        &[
+            Decl::WhiteSpace(WhiteSpace::NoWrap),
+            Decl::TextWrapStyle(TextWrapStyle::Auto),
+        ],
+    ),
+    utility(
+        "text-balance",
+        &[Decl::TextWrapStyle(TextWrapStyle::Balance)],
+    ),
+    utility("text-pretty", &[Decl::TextWrapStyle(TextWrapStyle::Pretty)]),
     utility("whitespace-normal", &[Decl::WhiteSpace(WhiteSpace::Normal)]),
     utility("whitespace-nowrap", &[Decl::WhiteSpace(WhiteSpace::NoWrap)]),
     utility("whitespace-pre", &[Decl::WhiteSpace(WhiteSpace::Pre)]),
@@ -794,14 +814,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     ),
     unsupported("tab-", "tab size is not supported yet"),
     unsupported("caption-", "use the Table component"),
-    unsupported(
-        "text-balance",
-        "balanced line breaking is planned with the text engine",
-    ),
-    unsupported(
-        "text-pretty",
-        "balanced line breaking is planned with the text engine",
-    ),
     unsupported("underline-offset-", "underline offset is not supported yet"),
     unsupported(
         "decoration-solid",

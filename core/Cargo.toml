@@ -35,6 +35,12 @@ harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
 icu_segmenter = { version = "2.3", default-features = false, features = ["compiled_data"] }
 # Scripts (UAX #24) and the bidi classes unicode-bidi reads (one Unicode version).
 icu_properties = { version = "2.3", default-features = false, features = ["compiled_data", "unicode_bidi"] }
+# Hyphenation patterns (Knuth–Liang) as embedded tries: no dependencies, no
+# unsafe code, zero load time. Only the default languages are embedded, all
+# with permissive pattern licenses (de, en, es, fr, it: 249 KiB of tries);
+# the `hyphenation-dutch` (LPPL patterns) and `hyphenation-full` features of
+# `rentnerpdf` add more. Pattern licenses: THIRD_PARTY_NOTICES.md.
+hypher = { version = "0.1.8", default-features = false, features = ["alloc", "english", "french", "german", "italian", "spanish"] }
 # Bidi levels (UAX #9) with ICU's data instead of its own tables.
 unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
 # Flexbox, grid and block sizing on our own box tree through the low-level

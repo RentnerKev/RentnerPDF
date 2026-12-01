@@ -12,10 +12,13 @@
 //!    with the font of every grapheme from `fallback` (the paragraph's
 //!    fallback chain, emoji presentation, missing characters), shaped with
 //!    harfrust at the variable font instance `fonts` matched.
-//! 4. `breaking` and `lines`: line breaking in logical order, then visual
-//!    reordering per line (`bidi`, UAX #9 L2), alignment and CSS line boxes
-//!    with half-leading.
-//! 5. `paint`: glyph runs for the PDF writer, in logical order, so text
+//! 4. `hyphenation`: soft hyphens and language-aware hyphenation points
+//!    (CSS `hyphens`).
+//! 5. `breaking`, `optimal` and `lines`: greedy, balanced or total-fit
+//!    (Knuth–Plass) line breaking in logical order, visual reordering per
+//!    line (`bidi`, UAX #9 L2), alignment and justification (`justify`) and
+//!    CSS line boxes with half-leading.
+//! 6. `paint`: glyph runs for the PDF writer, in logical order, so text
 //!    extraction yields logical text for right-to-left lines too.
 //!
 //! The public items describe a laid-out [`Paragraph`]; they let callers
@@ -27,8 +30,11 @@ mod bidi;
 mod breaking;
 mod fallback;
 mod fonts;
+mod hyphenation;
+mod justify;
 mod lines;
 mod model;
+mod optimal;
 mod paint;
 mod run_cache;
 mod shaping;
@@ -37,7 +43,14 @@ mod white_space;
 
 pub use fonts::{FaceInfo, FontId};
 pub use model::{Cluster, Glyph, Line, LineFragment, Paragraph, Run};
-pub use style::{FontStyle, FontVariation, LineHeight, ParagraphStyle, TextAlign, TextDirection};
+pub use style::{
+    FontStyle, FontVariation, Hyphens, LineHeight, ParagraphStyle, TextAlign, TextDirection,
+    TextWrapStyle,
+};
+
+pub(crate) use hyphenation::{
+    LANGUAGES as HYPHENATION_LANGUAGES, patterns as hyphenation_patterns,
+};
 
 pub(crate) use bidi::first_strong_direction;
 pub(crate) use fonts::{FontInstance, FontOrigin, FontRegistry};
@@ -125,9 +138,10 @@ impl<'a> Typesetter<'a> {
                 "no font is registered; pass font files to the engine",
             ));
         };
-        let paragraph = self
+        let mut paragraph = self
             .shaper
             .shape(fonts, self.context.runs, text, &chain, style)?;
+        hyphenation::prepare(&mut paragraph, fonts, style);
         let face = fonts
             .face(primary)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;

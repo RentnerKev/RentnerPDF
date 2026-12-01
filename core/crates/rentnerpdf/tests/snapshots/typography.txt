@@ -59,11 +59,11 @@ page 1: 595.28 x 841.89
   text 42.52 732.39 w=161.74 noto sans 400 normal 9.00pt #101828 "dritte Zeile mit führenden Leerzeichen"
   rect 42.52 761.39 510.24x0.75 #d1d5dc
   text 42.52 757.39 w=58.89 noto sans 700 normal 9.00pt #6a7282 "FLIESSTEXT"
-  text 42.52 776.72 w=501.01 noto sans 400 normal 10.50pt #101828 "Die Schifffahrtsgesellschaft prüft die Auflagen für Ladeflächen und Kühlräume. Ligaturen wie fi, fl und"
-  text 42.52 791.72 w=500.09 noto sans 400 normal 10.50pt #101828 "ff sowie Unterschneidungen wie AV, Te und Yo werden von der Formung übernommen; Umlaute (ä, ö,"
+  text 42.52 776.72 w=510.24 noto sans 400 normal 10.50pt #101828 "Die Schifffahrtsgesellschaft prüft die Auflagen für Ladeflächen und Kühlräume. Ligaturen wie fi, fl und"
+  text 42.52 791.72 w=510.24 noto sans 400 normal 10.50pt #101828 "ff sowie Unterschneidungen wie AV, Te und Yo werden von der Formung übernommen; Umlaute (ä, ö,"
 
 page 2: 595.28 x 841.89
-  text 42.52 54.09 w=465.22 noto sans 400 normal 10.50pt #101828 "ü, Ä, Ö, Ü) und das ß bleiben als Text kopierbar. Ziffern: 0123456789, Preise: 1.234,56 €, Datum:"
+  text 42.52 54.09 w=510.24 noto sans 400 normal 10.50pt #101828 "ü, Ä, Ö, Ü) und das ß bleiben als Text kopierbar. Ziffern: 0123456789, Preise: 1.234,56 €, Datum:"
   text 42.52 69.09 w=56.49 noto sans 400 normal 10.50pt #101828 "01.12.2026."
   text 42.52 87.09 w=508.55 noto sans 400 italic 10.50pt #364153 "An English paragraph tagged with its own language: the quick brown fox jumps over the lazy dog, then files a"
   text 42.52 102.09 w=98.95 noto sans 400 italic 10.50pt #364153 "flawless office report."

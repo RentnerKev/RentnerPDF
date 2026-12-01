@@ -100,6 +100,12 @@ pub struct Style {
     pub text_align: Option<TextAlign>,
     pub text_decoration: Option<TextDecoration>,
     pub text_transform: Option<TextTransform>,
+    /// Where words may be hyphenated; `auto` uses the patterns of the
+    /// node's `lang`.
+    pub hyphens: Option<Hyphens>,
+    /// How lines are chosen: `pretty` breaks the whole paragraph at once
+    /// (Knuth–Plass), `balance` evens out the line lengths.
+    pub text_wrap_style: Option<TextWrapStyle>,
     pub break_before: Option<BreakBetween>,
     pub break_after: Option<BreakBetween>,
     pub break_inside: Option<BreakInside>,
@@ -294,6 +300,27 @@ pub enum TextTransform {
     Uppercase,
     Lowercase,
     Capitalize,
+}
+
+/// `hyphens`: `manual` (the default) breaks only at soft hyphens (U+00AD),
+/// `none` not even there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum Hyphens {
+    None,
+    Manual,
+    Auto,
+}
+
+/// `text-wrap-style`; `auto` (the default) breaks greedily.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum TextWrapStyle {
+    Auto,
+    Balance,
+    Pretty,
 }
 
 /// `break-before` / `break-after` (CSS Fragmentation 3).

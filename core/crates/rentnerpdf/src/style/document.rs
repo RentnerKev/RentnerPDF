@@ -15,8 +15,9 @@ use super::StyleSystem;
 use super::color::Rgba;
 use super::computed::ComputedStyle;
 use super::decl::{
-    Direction, FontStyle as SpecifiedFontStyle, LineHeight as SpecifiedLineHeight,
-    TextAlign as SpecifiedTextAlign, TextTransform,
+    Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens,
+    LineHeight as SpecifiedLineHeight, TextAlign as SpecifiedTextAlign, TextTransform,
+    TextWrapStyle as SpecifiedTextWrapStyle,
 };
 use super::inline;
 use super::units::Length;
@@ -24,7 +25,8 @@ use super::variant::NodeContext;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Dir, Document, Node, RowChild, Style, TableChild};
 use crate::text::{
-    FontStyle, FontVariation, ParagraphStyle, TextAlign, TextDirection, first_strong_direction,
+    FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, ParagraphStyle, TextAlign,
+    TextDirection, TextWrapStyle, first_strong_direction, hyphenation_patterns,
 };
 use crate::warning::{Warning, WarningCode};
 
@@ -142,8 +144,13 @@ struct Inherited {
     /// `letter-spacing` in points: `em` resolves where it is specified.
     letter_spacing: f32,
     text_transform: TextTransform,
+    hyphens: SpecifiedHyphens,
+    text_wrap_style: SpecifiedTextWrapStyle,
     widows: u16,
     orphans: u16,
+    /// `lang` of the nearest node that sets one, or the document's; only
+    /// checked against `hyphens: auto` here (layout passes it on itself).
+    lang: Option<Arc<str>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -244,10 +251,21 @@ impl Inherited {
                 if points.is_finite() { points } else { 0.0 }
             }),
             text_transform: style.text_transform.unwrap_or(self.text_transform),
+            hyphens: style.hyphens.unwrap_or(self.hyphens),
+            text_wrap_style: style.text_wrap_style.unwrap_or(self.text_wrap_style),
             // `widows-0` is invalid CSS; the class parser only accepts counts from 1.
             widows: style.widows.unwrap_or(self.widows).max(1),
             orphans: style.orphans.unwrap_or(self.orphans).max(1),
+            lang: self.lang.clone(),
         }
+    }
+
+    /// The same values with the node's own `lang`, if it sets one.
+    pub(super) fn with_lang(mut self, lang: Option<&str>) -> Self {
+        if let Some(lang) = lang {
+            self.lang = Some(Arc::from(lang));
+        }
+        self
     }
 
     fn node_style(&self, computed: Arc<ComputedStyle>, text: Option<TextStyle>) -> NodeStyle {
@@ -340,12 +358,20 @@ impl Inherited {
                 Some(SpecifiedTextAlign::Right) => TextAlign::Right,
                 Some(SpecifiedTextAlign::Center) => TextAlign::Center,
                 Some(SpecifiedTextAlign::End) => TextAlign::End,
-                // The text pipeline does not justify yet (D-04, Phase 6).
-                Some(SpecifiedTextAlign::Start | SpecifiedTextAlign::Justify) | None => {
-                    TextAlign::Start
-                }
+                Some(SpecifiedTextAlign::Justify) => TextAlign::Justify,
+                Some(SpecifiedTextAlign::Start) | None => TextAlign::Start,
             },
             letter_spacing: self.letter_spacing,
+            hyphens: match self.hyphens {
+                SpecifiedHyphens::None => Hyphens::None,
+                SpecifiedHyphens::Manual => Hyphens::Manual,
+                SpecifiedHyphens::Auto => Hyphens::Auto,
+            },
+            text_wrap_style: match self.text_wrap_style {
+                SpecifiedTextWrapStyle::Auto => TextWrapStyle::Auto,
+                SpecifiedTextWrapStyle::Balance => TextWrapStyle::Balance,
+                SpecifiedTextWrapStyle::Pretty => TextWrapStyle::Pretty,
+            },
             ..ParagraphStyle::default()
         };
         TextStyle {
@@ -394,8 +420,11 @@ pub(crate) fn style_document(
         color: Rgba::BLACK,
         letter_spacing: 0.0,
         text_transform: TextTransform::None,
+        hyphens: SpecifiedHyphens::Manual,
+        text_wrap_style: SpecifiedTextWrapStyle::Auto,
         widows: DEFAULT_WIDOWS,
         orphans: DEFAULT_ORPHANS,
+        lang: document.meta.lang.as_deref().map(Arc::from),
     };
     // The document's `dir` is the direction of every page.
     let direction = root.resolve_dir(document.meta.dir, || {
@@ -513,7 +542,10 @@ impl Styler<'_> {
                     &context,
                     path,
                 )?;
-                let inherited = parent.child(&style).with_direction(direction);
+                let inherited = parent
+                    .child(&style)
+                    .with_direction(direction)
+                    .with_lang(view.lang.as_deref());
                 nodes.push(inherited.node_style(style, None));
                 self.children(&view.children, path, &inherited, nodes)?;
             }
@@ -527,7 +559,13 @@ impl Styler<'_> {
                     &context,
                     path,
                 )?;
-                let inherited = parent.child(&style).with_direction(direction);
+                let inherited = parent
+                    .child(&style)
+                    .with_direction(direction)
+                    .with_lang(text.lang.as_deref());
+                if inherited.hyphens == SpecifiedHyphens::Auto {
+                    self.check_hyphenation(inherited.lang.as_deref(), path)?;
+                }
                 let text = inherited.text_style();
                 nodes.push(inherited.node_style(style, Some(text)));
             }
@@ -557,10 +595,13 @@ impl Styler<'_> {
                     path,
                 )?;
                 // Cells inherit the table's direction, not `auto` itself.
-                let inherited = parent.child(&style).with_direction(NodeDirection {
-                    auto: false,
-                    ..direction
-                });
+                let inherited = parent
+                    .child(&style)
+                    .with_direction(NodeDirection {
+                        auto: false,
+                        ..direction
+                    })
+                    .with_lang(table.lang.as_deref());
                 let index = nodes.len();
                 nodes.push(inherited.node_style(style, None));
                 let table_style = self.table(table, path, &inherited, nodes)?;
@@ -608,6 +649,25 @@ impl Styler<'_> {
             (None, false) => Arc::new(self.system.class_list("").compute(context, &inline)),
             (None, true) => Arc::clone(&UNSTYLED),
         })
+    }
+
+    /// `NO_EFFECT` for `hyphens: auto` on a text without a language or in a
+    /// language without embedded patterns: only soft hyphens break there.
+    fn check_hyphenation(&mut self, lang: Option<&str>, path: &str) -> Result<(), Error> {
+        let message = match lang {
+            None => {
+                "`hyphens: auto` needs a language: set `lang` on the document, a view or the text"
+                    .to_owned()
+            }
+            Some(lang) if hyphenation_patterns(lang).is_none() => format!(
+                "`hyphens: auto` has no effect for `{lang}`: hyphenation patterns are embedded for {HYPHENATION_LANGUAGES}"
+            ),
+            Some(_) => return Ok(()),
+        };
+        self.report(
+            Warning::new(WarningCode::NoEffect, message).at(path),
+            "hyphens",
+        )
     }
 
     fn report(&mut self, warning: Warning, source: &str) -> Result<(), Error> {

@@ -112,7 +112,8 @@ impl Styler<'_> {
                 )?;
                 let cell_inherited = column_parent(&row_inherited, table, col)
                     .child(&style)
-                    .with_direction(cell_direction);
+                    .with_direction(cell_direction)
+                    .with_lang(cell.lang.as_deref());
                 nodes.push(cell_inherited.node_style(style, None));
                 let format = table
                     .columns

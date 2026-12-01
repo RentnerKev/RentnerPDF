@@ -19,8 +19,9 @@ pub use fields::{
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
-    FlexWrap, FontStretch, FontStyle, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style,
-    StyleLength, TextAlign, TextDecoration, TextTransform, VerticalAlign,
+    FlexWrap, FontStretch, FontStyle, Hyphens, JustifyContent, LineHeight, ObjectFit,
+    ObjectPosition, Style, StyleLength, TextAlign, TextDecoration, TextTransform, TextWrapStyle,
+    VerticalAlign,
 };
 pub use table::{
     CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,

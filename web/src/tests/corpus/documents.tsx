@@ -16,6 +16,7 @@ import { Pagination } from './documents/pagination.tsx'
 import { S6Bidi } from './documents/s6-bidi.tsx'
 import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
+import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Typography } from './documents/typography.tsx'
@@ -89,6 +90,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 's6-fonts',
         covers: 'S6: per-character fallback across scripts, font-family stacks, COLRv1 emoji sequences, one variable font at several weights and widths with font-variation-settings',
         element: <S6Fonts />,
+    },
+    {
+        name: 's6-line-breaking',
+        covers: 'S6: hyphenation in de, en-US, en-GB, fr, es and it, soft hyphens with hyphens-manual/none, justification (with hyphens, in a link and a table cell), greedy, text-pretty and text-balance breaks',
+        element: <LineBreaking />,
     },
     {
         name: 'accessibility',

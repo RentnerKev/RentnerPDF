@@ -149,60 +149,106 @@ page 1: 595.28 x 841.89
   text 71.89 340.10 w=2.73 noto sans 400 normal 10.50pt #101828 " "
   text 42.52 340.10 w=29.37 noto sans hebrew 400 normal 10.50pt #101828 "השורה"
   rect 42.52 369.03 510.24x0.75 #d1d5dc
-  text 42.52 365.02 w=109.65 noto sans 700 normal 9.00pt #6a7282 "dir auto per line of input"
-  text 537.05 384.35 w=15.71 noto naskh arabic 400 normal 10.50pt #101828 "مرح"
-  text 533.99 384.35 w=3.07 noto naskh arabic 400 normal 10.50pt #101828 "ب"
-  text 531.33 384.35 w=2.66 noto naskh arabic 400 normal 10.50pt #101828 "ا"
-  text 528.60 384.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
-  text 525.71 384.35 w=2.89 noto naskh arabic 400 normal 10.50pt #101828 "ب"
-  text 515.35 384.35 w=10.36 noto naskh arabic 400 normal 10.50pt #101828 "كم"
-  text 512.62 384.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
-  text 508.21 384.35 w=4.41 noto naskh arabic 400 normal 10.50pt #101828 "ف"
-  text 501.00 384.35 w=7.21 noto naskh arabic 400 normal 10.50pt #101828 "ي"
-  text 498.27 384.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
-  text 484.38 384.35 w=13.88 noto naskh arabic 400 normal 10.50pt #101828 "المك"
-  text 480.60 384.35 w=3.78 noto naskh arabic 400 normal 10.50pt #101828 "ت"
-  text 477.54 384.35 w=3.07 noto naskh arabic 400 normal 10.50pt #101828 "ب"
-  text 472.79 384.35 w=4.75 noto naskh arabic 400 normal 10.50pt #101828 "ة"
-  text 42.52 401.14 w=111.44 noto sans 400 normal 10.50pt #101828 "Welcome to the library"
-  rect 42.52 430.07 510.24x0.75 #d1d5dc
-  text 42.52 426.06 w=170.49 noto sans 700 normal 9.00pt #6a7282 "Variants and logical sides in a flex row"
-  rect 499.56 433.82 53.20x21.00 #f0f9ff
-  rect 549.76 433.82 3.00x21.00 #0084d1
-  text 517.56 448.39 w=26.20 noto sans hebrew 400 normal 10.50pt #00598a "ראשון"
-  rect 451.97 433.82 41.60x21.00 #f0f9ff
-  rect 490.56 433.82 3.00x21.00 #0084d1
-  text 469.97 448.39 w=14.60 noto sans hebrew 400 normal 10.50pt #00598a "שני"
-  rect 391.96 433.82 54.01x21.00 #f0f9ff
-  rect 442.97 433.82 3.00x21.00 #0084d1
-  text 409.96 448.39 w=27.01 noto sans hebrew 400 normal 10.50pt #00598a "שלישי"
-  rect 42.52 480.32 510.24x0.75 #d1d5dc
-  text 42.52 476.31 w=80.15 noto sans 700 normal 9.00pt #6a7282 "Right-to-left table"
-  rect 42.52 567.49 510.24x0.75 #101828
-  rect 42.52 484.07 510.24x21.42 #00598a
-  rect 42.52 504.74 510.24x0.75 #101828
-  text 527.09 498.48 w=21.42 noto sans hebrew 400 normal 10.50pt #ffffff "מוצר"
-  text 131.81 498.48 w=22.52 noto sans hebrew 400 normal 10.50pt #ffffff "כמות"
-  text 46.77 498.48 w=22.26 noto sans hebrew 400 normal 10.50pt #ffffff "מחיר"
-  rect 42.52 505.49 510.24x20.67 #f3f4f6
-  text 535.70 519.90 w=12.81 noto sans hebrew 400 normal 10.50pt #101828 "עט"
-  text 532.97 519.90 w=2.73 noto sans 400 normal 10.50pt #101828 " "
-  text 510.24 519.90 w=22.73 noto sans hebrew 400 normal 10.50pt #101828 "כדורי"
-  text 131.81 519.90 w=6.01 noto sans 400 normal 10.50pt #101828 "2"
-  text 76.34 519.90 w=8.39 noto sans 400 normal 10.50pt #101828 "₪"
-  text 73.61 519.90 w=2.73 noto sans 400 normal 10.50pt #101828 " "
-  text 46.77 519.90 w=26.84 noto sans 400 normal 10.50pt #101828 "12.50"
-  text 516.43 540.56 w=32.08 noto sans hebrew 400 normal 10.50pt #101828 "מחברת"
-  text 131.81 540.56 w=6.01 noto sans 400 normal 10.50pt #101828 "5"
-  text 76.34 540.56 w=8.39 noto sans 400 normal 10.50pt #101828 "₪"
-  text 73.61 540.56 w=2.73 noto sans 400 normal 10.50pt #101828 " "
-  text 46.77 540.56 w=26.84 noto sans 400 normal 10.50pt #101828 "31.00"
-  rect 42.52 546.83 510.24x20.67 #f3f4f6
-  text 514.59 561.23 w=33.92 noto sans hebrew 400 normal 10.50pt #101828 "מחשבון"
-  text 131.81 561.23 w=6.01 noto sans 400 normal 10.50pt #101828 "1"
-  text 76.34 561.23 w=8.39 noto sans 400 normal 10.50pt #101828 "₪"
-  text 73.61 561.23 w=2.73 noto sans 400 normal 10.50pt #101828 " "
-  text 46.77 561.23 w=26.84 noto sans 400 normal 10.50pt #101828 "89.90"
+  text 42.52 365.02 w=141.52 noto sans 700 normal 9.00pt #6a7282 "Justified right-to-left paragraph"
+  text 236.30 384.35 w=32.99 noto sans hebrew 400 normal 10.50pt #101828 "הטקסט"
+  text 228.58 384.35 w=7.73 noto sans 400 normal 10.50pt #101828 " "
+  text 211.94 384.35 w=16.63 noto sans hebrew 400 normal 10.50pt #101828 "הזה"
+  text 204.22 384.35 w=7.73 noto sans 400 normal 10.50pt #101828 " "
+  text 177.95 384.35 w=26.27 noto sans hebrew 400 normal 10.50pt #101828 "מיושר"
+  text 170.22 384.35 w=7.73 noto sans 400 normal 10.50pt #101828 " "
+  text 149.95 384.35 w=20.28 noto sans hebrew 400 normal 10.50pt #101828 "לשני"
+  text 142.22 384.35 w=7.73 noto sans 400 normal 10.50pt #101828 " "
+  text 108.65 384.35 w=33.57 noto sans hebrew 400 normal 10.50pt #101828 "הצדדים"
+  text 105.84 384.35 w=2.81 noto sans 400 normal 10.50pt #101828 ":"
+  text 98.11 384.35 w=7.73 noto sans 400 normal 10.50pt #101828 " "
+  text 62.80 384.35 w=35.31 noto sans hebrew 400 normal 10.50pt #101828 "הרווחים"
+  text 55.08 384.35 w=7.73 noto sans 400 normal 10.50pt #101828 " "
+  text 42.52 384.35 w=12.56 noto sans hebrew 400 normal 10.50pt #101828 "בין"
+  text 237.23 399.35 w=32.06 noto sans hebrew 400 normal 10.50pt #101828 "המילים"
+  text 231.68 399.35 w=5.55 noto sans 400 normal 10.50pt #101828 " "
+  text 206.62 399.35 w=25.06 noto sans hebrew 400 normal 10.50pt #101828 "גדלים"
+  text 201.07 399.35 w=5.55 noto sans 400 normal 10.50pt #101828 " "
+  text 189.15 399.35 w=11.92 noto sans hebrew 400 normal 10.50pt #101828 "עד"
+  text 183.60 399.35 w=5.55 noto sans 400 normal 10.50pt #101828 " "
+  text 165.30 399.35 w=18.30 noto sans hebrew 400 normal 10.50pt #101828 "שכל"
+  text 159.75 399.35 w=5.55 noto sans 400 normal 10.50pt #101828 " "
+  text 136.97 399.35 w=22.78 noto sans hebrew 400 normal 10.50pt #101828 "שורה"
+  text 131.42 399.35 w=5.55 noto sans 400 normal 10.50pt #101828 " "
+  text 98.46 399.35 w=32.96 noto sans hebrew 400 normal 10.50pt #101828 "ממלאת"
+  text 92.91 399.35 w=5.55 noto sans 400 normal 10.50pt #101828 " "
+  text 79.08 399.35 w=13.83 noto sans hebrew 400 normal 10.50pt #101828 "את"
+  text 73.53 399.35 w=5.55 noto sans 400 normal 10.50pt #101828 " "
+  text 45.33 399.35 w=28.19 noto sans hebrew 400 normal 10.50pt #101828 "הרוחב"
+  text 42.52 399.35 w=2.81 noto sans 400 normal 10.50pt #101828 ","
+  text 236.76 414.35 w=32.53 noto sans hebrew 400 normal 10.50pt #101828 "והשורה"
+  text 234.03 414.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 194.65 414.35 w=39.39 noto sans hebrew 400 normal 10.50pt #101828 "האחרונה"
+  text 191.92 414.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 161.18 414.35 w=30.73 noto sans hebrew 400 normal 10.50pt #101828 "נשארת"
+  text 158.45 414.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 130.46 414.35 w=27.99 noto sans hebrew 400 normal 10.50pt #101828 "צמודה"
+  text 127.73 414.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 89.46 414.35 w=38.27 noto sans hebrew 400 normal 10.50pt #101828 "להתחלה"
+  text 86.73 414.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 69.39 414.35 w=17.34 noto sans hebrew 400 normal 10.50pt #101828 "בצד"
+  text 66.66 414.35 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 50.16 414.35 w=16.51 noto sans hebrew 400 normal 10.50pt #101828 "ימין"
+  text 47.34 414.35 w=2.81 noto sans 400 normal 10.50pt #101828 "."
+  rect 42.52 443.28 510.24x0.75 #d1d5dc
+  text 42.52 439.27 w=109.65 noto sans 700 normal 9.00pt #6a7282 "dir auto per line of input"
+  text 537.05 458.60 w=15.71 noto naskh arabic 400 normal 10.50pt #101828 "مرح"
+  text 533.99 458.60 w=3.07 noto naskh arabic 400 normal 10.50pt #101828 "ب"
+  text 531.33 458.60 w=2.66 noto naskh arabic 400 normal 10.50pt #101828 "ا"
+  text 528.60 458.60 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 525.71 458.60 w=2.89 noto naskh arabic 400 normal 10.50pt #101828 "ب"
+  text 515.35 458.60 w=10.36 noto naskh arabic 400 normal 10.50pt #101828 "كم"
+  text 512.62 458.60 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 508.21 458.60 w=4.41 noto naskh arabic 400 normal 10.50pt #101828 "ف"
+  text 501.00 458.60 w=7.21 noto naskh arabic 400 normal 10.50pt #101828 "ي"
+  text 498.27 458.60 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 484.38 458.60 w=13.88 noto naskh arabic 400 normal 10.50pt #101828 "المك"
+  text 480.60 458.60 w=3.78 noto naskh arabic 400 normal 10.50pt #101828 "ت"
+  text 477.54 458.60 w=3.07 noto naskh arabic 400 normal 10.50pt #101828 "ب"
+  text 472.79 458.60 w=4.75 noto naskh arabic 400 normal 10.50pt #101828 "ة"
+  text 42.52 475.39 w=111.44 noto sans 400 normal 10.50pt #101828 "Welcome to the library"
+  rect 42.52 504.32 510.24x0.75 #d1d5dc
+  text 42.52 500.31 w=170.49 noto sans 700 normal 9.00pt #6a7282 "Variants and logical sides in a flex row"
+  rect 499.56 508.07 53.20x21.00 #f0f9ff
+  rect 549.76 508.07 3.00x21.00 #0084d1
+  text 517.56 522.64 w=26.20 noto sans hebrew 400 normal 10.50pt #00598a "ראשון"
+  rect 451.97 508.07 41.60x21.00 #f0f9ff
+  rect 490.56 508.07 3.00x21.00 #0084d1
+  text 469.97 522.64 w=14.60 noto sans hebrew 400 normal 10.50pt #00598a "שני"
+  rect 391.96 508.07 54.01x21.00 #f0f9ff
+  rect 442.97 508.07 3.00x21.00 #0084d1
+  text 409.96 522.64 w=27.01 noto sans hebrew 400 normal 10.50pt #00598a "שלישי"
+  rect 42.52 554.57 510.24x0.75 #d1d5dc
+  text 42.52 550.56 w=80.15 noto sans 700 normal 9.00pt #6a7282 "Right-to-left table"
+  rect 42.52 641.74 510.24x0.75 #101828
+  rect 42.52 558.32 510.24x21.42 #00598a
+  rect 42.52 578.99 510.24x0.75 #101828
+  text 527.09 572.73 w=21.42 noto sans hebrew 400 normal 10.50pt #ffffff "מוצר"
+  text 131.81 572.73 w=22.52 noto sans hebrew 400 normal 10.50pt #ffffff "כמות"
+  text 46.77 572.73 w=22.26 noto sans hebrew 400 normal 10.50pt #ffffff "מחיר"
+  rect 42.52 579.74 510.24x20.67 #f3f4f6
+  text 535.70 594.15 w=12.81 noto sans hebrew 400 normal 10.50pt #101828 "עט"
+  text 532.97 594.15 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 510.24 594.15 w=22.73 noto sans hebrew 400 normal 10.50pt #101828 "כדורי"
+  text 131.81 594.15 w=6.01 noto sans 400 normal 10.50pt #101828 "2"
+  text 76.34 594.15 w=8.39 noto sans 400 normal 10.50pt #101828 "₪"
+  text 73.61 594.15 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 46.77 594.15 w=26.84 noto sans 400 normal 10.50pt #101828 "12.50"
+  text 516.43 614.81 w=32.08 noto sans hebrew 400 normal 10.50pt #101828 "מחברת"
+  text 131.81 614.81 w=6.01 noto sans 400 normal 10.50pt #101828 "5"
+  text 76.34 614.81 w=8.39 noto sans 400 normal 10.50pt #101828 "₪"
+  text 73.61 614.81 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 46.77 614.81 w=26.84 noto sans 400 normal 10.50pt #101828 "31.00"
+  rect 42.52 621.08 510.24x20.67 #f3f4f6
+  text 514.59 635.48 w=33.92 noto sans hebrew 400 normal 10.50pt #101828 "מחשבון"
+  text 131.81 635.48 w=6.01 noto sans 400 normal 10.50pt #101828 "1"
+  text 76.34 635.48 w=8.39 noto sans 400 normal 10.50pt #101828 "₪"
+  text 73.61 635.48 w=2.73 noto sans 400 normal 10.50pt #101828 " "
+  text 46.77 635.48 w=26.84 noto sans 400 normal 10.50pt #101828 "89.90"
 
 outline
   "Bidirectional text" page 1 42.52 42.52
@@ -210,6 +256,7 @@ outline
     "Hebrew with numbers and mirrored brackets" page 1 42.52 151.99
     "Right-to-left phrases in left-to-right text" page 1 42.52 217.24
     "Start and end alignment" page 1 42.52 263.28
-    "dir auto per line of input" page 1 42.52 355.53
-    "Variants and logical sides in a flex row" page 1 42.52 416.57
-    "Right-to-left table" page 1 42.52 466.82
+    "Justified right-to-left paragraph" page 1 42.52 355.53
+    "dir auto per line of input" page 1 42.52 429.78
+    "Variants and logical sides in a flex row" page 1 42.52 490.82
+    "Right-to-left table" page 1 42.52 541.07

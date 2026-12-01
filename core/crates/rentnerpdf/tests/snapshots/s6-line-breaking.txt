@@ -1,0 +1,119 @@
+s6-line-breaking: 1 page
+
+page 1: 595.28 x 841.89
+  text 42.52 60.75 w=135.72 noto sans 700 normal 18.00pt #101828 "Zeilenumbruch"
+  text 42.52 78.26 w=473.37 noto sans 400 normal 9.00pt #4a5565 "Silbentrennung nach Sprache, weiche Trennstriche, Blocksatz und drei Umbruchverfahren für denselben Absatz."
+  rect 42.52 107.02 510.24x0.75 #d1d5dc
+  text 42.52 103.01 w=223.17 noto sans 700 normal 9.00pt #6a7282 "SILBENTRENNUNG (HYPHENS-AUTO, LANG)"
+  text 42.52 120.24 w=19.89 noto sans 700 normal 7.00pt #6a7282 "de-DE"
+  text 42.52 134.51 w=160.08 noto sans 400 normal 9.00pt #101828 "Die Zahlungserinnerung betrifft"
+  text 42.52 148.01 w=160.08 noto sans 400 normal 9.00pt #101828 "Rechnungsbeträge aus Lieferungen"
+  text 42.52 161.51 w=160.08 noto sans 400 normal 9.00pt #101828 "und Leistungen des Abrechnungszeit\u{ad}"
+  text 42.52 175.01 w=29.29 noto sans 400 normal 9.00pt #101828 "raums."
+  text 217.60 120.24 w=20.12 noto sans 700 normal 7.00pt #6a7282 "en-US"
+  text 217.60 134.51 w=160.08 noto sans 400 normal 9.00pt #101828 "The quarterly documentation sum\u{ad}"
+  text 217.60 148.01 w=160.08 noto sans 400 normal 9.00pt #101828 "marizes international transportation"
+  text 217.60 161.51 w=137.68 noto sans 400 normal 9.00pt #101828 "agreements and responsibilities."
+  text 392.68 120.24 w=5.84 noto sans 700 normal 7.00pt #6a7282 "fr"
+  text 392.68 134.51 w=160.08 noto sans 400 normal 9.00pt #101828 "La documentation trimestrielle ré\u{ad}"
+  text 392.68 148.01 w=160.08 noto sans 400 normal 9.00pt #101828 "sume les responsabilités administra\u{ad}"
+  text 392.68 161.51 w=154.81 noto sans 400 normal 9.00pt #101828 "tives et les conditions contractuelles."
+  text 42.52 192.24 w=7.69 noto sans 700 normal 7.00pt #6a7282 "es"
+  text 42.52 206.51 w=160.08 noto sans 400 normal 9.00pt #101828 "La documentación trimestral resume"
+  text 42.52 220.01 w=160.08 noto sans 400 normal 9.00pt #101828 "las responsabilidades administrativas"
+  text 42.52 233.51 w=132.98 noto sans 400 normal 9.00pt #101828 "y las condiciones contractuales."
+  text 217.60 192.24 w=5.13 noto sans 700 normal 7.00pt #6a7282 "it"
+  text 217.60 206.51 w=160.08 noto sans 400 normal 9.00pt #101828 "La documentazione trimestrale rias\u{ad}"
+  text 217.60 220.01 w=160.08 noto sans 400 normal 9.00pt #101828 "sume le responsabilità amministrati\u{ad}"
+  text 217.60 233.51 w=125.87 noto sans 400 normal 9.00pt #101828 "ve e le condizioni contrattuali."
+  text 392.68 192.24 w=20.69 noto sans 700 normal 7.00pt #6a7282 "en-GB"
+  text 392.68 206.51 w=160.08 noto sans 400 normal 9.00pt #101828 "The organisation acknowledges the"
+  text 392.68 220.01 w=160.08 noto sans 400 normal 9.00pt #101828 "comprehensive specifications of the"
+  text 392.68 233.51 w=110.54 noto sans 400 normal 9.00pt #101828 "maintenance programme."
+  rect 42.52 262.27 510.24x0.75 #d1d5dc
+  text 42.52 258.26 w=174.02 noto sans 700 normal 9.00pt #6a7282 "WEICHE TRENNSTRICHE (U+00AD)"
+  text 42.52 275.49 w=58.40 noto sans 700 normal 7.00pt #6a7282 "hyphens-manual"
+  text 42.52 289.76 w=94.07 noto sans 400 normal 9.00pt #101828 "Rechnungs\u{ad}betrag und"
+  text 42.52 303.26 w=116.78 noto sans 400 normal 9.00pt #101828 "Liefer\u{ad}bedingungen der Ver\u{ad}"
+  text 42.52 316.76 w=60.67 noto sans 400 normal 9.00pt #101828 "sand\u{ad}abteilung"
+  text 176.57 275.49 w=49.66 noto sans 700 normal 7.00pt #6a7282 "hyphens-none"
+  text 176.57 289.76 w=94.07 noto sans 400 normal 9.00pt #101828 "Rechnungs\u{ad}betrag und"
+  text 176.57 303.26 w=97.53 noto sans 400 normal 9.00pt #101828 "Liefer\u{ad}bedingungen der"
+  text 176.57 316.76 w=74.68 noto sans 400 normal 9.00pt #101828 "Ver\u{ad}sand\u{ad}abteilung"
+  text 310.63 275.49 w=48.16 noto sans 700 normal 7.00pt #6a7282 "hyphens-auto"
+  text 310.63 289.76 w=111.42 noto sans 400 normal 9.00pt #101828 "Rechnungsbetrag und Lie\u{ad}"
+  text 310.63 303.26 w=104.67 noto sans 400 normal 9.00pt #101828 "ferbedingungen der Ver\u{ad}"
+  text 310.63 316.76 w=60.67 noto sans 400 normal 9.00pt #101828 "sandabteilung"
+  rect 42.52 345.52 510.24x0.75 #d1d5dc
+  text 42.52 341.51 w=138.70 noto sans 700 normal 9.00pt #6a7282 "BLOCKSATZ (TEXT-JUSTIFY)"
+  text 42.52 358.74 w=38.39 noto sans 700 normal 7.00pt #6a7282 "text-justify"
+  text 42.52 373.01 w=162.58 noto sans 400 normal 9.00pt #101828 "Bitte überweisen Sie den"
+  text 42.52 386.51 w=162.58 noto sans 400 normal 9.00pt #101828 "Rechnungsbetrag innerhalb von"
+  text 42.52 400.01 w=162.58 noto sans 400 normal 9.00pt #101828 "vierzehn Tagen auf das unten"
+  text 42.52 413.51 w=162.58 noto sans 400 normal 9.00pt #101828 "genannte Konto. Bei Fragen zu"
+  text 42.52 427.01 w=162.58 noto sans 400 normal 9.00pt #101828 "einzelnen Positionen steht Ihnen"
+  text 42.52 440.51 w=162.58 noto sans 400 normal 9.00pt #101828 "unser Kundenservice jederzeit gerne"
+  text 42.52 454.01 w=63.13 noto sans 400 normal 9.00pt #101828 "zur Verfügung."
+  text 220.10 358.74 w=88.37 noto sans 700 normal 7.00pt #6a7282 "text-justify hyphens-auto"
+  text 220.10 373.01 w=162.58 noto sans 400 normal 9.00pt #101828 "Bitte überweisen Sie den Rechnungs\u{ad}"
+  text 220.10 386.51 w=162.58 noto sans 400 normal 9.00pt #101828 "betrag innerhalb von vierzehn Tagen"
+  text 220.10 400.01 w=162.58 noto sans 400 normal 9.00pt #101828 "auf das unten genannte Konto. Bei"
+  text 220.10 413.51 w=162.58 noto sans 400 normal 9.00pt #101828 "Fragen zu einzelnen Positionen steht"
+  text 220.10 427.01 w=162.58 noto sans 400 normal 9.00pt #101828 "Ihnen unser Kundenservice jederzeit"
+  text 220.10 440.51 w=90.43 noto sans 400 normal 9.00pt #101828 "gerne zur Verfügung."
+  text 42.52 475.01 w=269.29 noto sans 400 normal 9.00pt #432dd7 "Ein Link im Blocksatz: Die vollständigen Zahlungsbedingungen"
+  text 42.52 488.51 w=269.29 noto sans 400 normal 9.00pt #432dd7 "und Hinweise zum Widerruf finden Sie auf unserer Website"
+  text 42.52 502.01 w=153.75 noto sans 400 normal 9.00pt #432dd7 "unter dem Abschnitt Kundenservice."
+  rect 42.52 512.77 85.04x0.75 #d1d5dc
+  rect 42.52 552.52 85.04x0.75 #d1d5dc
+  rect 42.52 512.77 0.75x40.50 #d1d5dc
+  rect 126.81 512.77 0.75x40.50 #d1d5dc
+  text 46.27 524.12 w=32.44 noto sans 700 normal 8.00pt #101828 "Position"
+  rect 127.56 512.77 255.12x0.75 #d1d5dc
+  rect 127.56 552.52 255.12x0.75 #d1d5dc
+  rect 127.56 512.77 0.75x40.50 #d1d5dc
+  rect 381.93 512.77 0.75x40.50 #d1d5dc
+  text 131.31 524.12 w=247.62 noto sans 400 normal 8.00pt #101828 "Wartungsvereinbarung für Datenverarbeitungsanlagen ein\u{ad}"
+  text 131.31 536.12 w=247.62 noto sans 400 normal 8.00pt #101828 "schließlich Fernwartung, Ersatzteilbevorratung und Dokumentati\u{ad}"
+  text 131.31 548.12 w=48.69 noto sans 400 normal 8.00pt #101828 "onspflichten."
+  rect 42.52 578.77 510.24x0.75 #d1d5dc
+  text 42.52 574.76 w=113.98 noto sans 700 normal 9.00pt #6a7282 "UMBRUCHVERFAHREN"
+  text 42.52 591.99 w=62.43 noto sans 700 normal 7.00pt #6a7282 "greedy (Standard)"
+  text 42.52 606.26 w=104.59 noto sans 400 normal 9.00pt #101828 "Bitte überweisen Sie den"
+  text 42.52 619.76 w=136.04 noto sans 400 normal 9.00pt #101828 "Rechnungsbetrag innerhalb von"
+  text 42.52 633.26 w=124.60 noto sans 400 normal 9.00pt #101828 "vierzehn Tagen auf das unten"
+  text 42.52 646.76 w=130.19 noto sans 400 normal 9.00pt #101828 "genannte Konto. Bei Fragen zu"
+  text 42.52 660.26 w=138.81 noto sans 400 normal 9.00pt #101828 "einzelnen Positionen steht Ihnen"
+  text 42.52 673.76 w=155.08 noto sans 400 normal 9.00pt #101828 "unser Kundenservice jederzeit gerne"
+  text 42.52 687.26 w=63.13 noto sans 400 normal 9.00pt #101828 "zur Verfügung."
+  text 217.60 591.99 w=38.07 noto sans 700 normal 7.00pt #6a7282 "text-pretty"
+  text 217.60 606.26 w=104.59 noto sans 400 normal 9.00pt #101828 "Bitte überweisen Sie den"
+  text 217.60 619.76 w=118.12 noto sans 400 normal 9.00pt #101828 "Rechnungsbetrag innerhalb"
+  text 217.60 633.26 w=142.52 noto sans 400 normal 9.00pt #101828 "von vierzehn Tagen auf das unten"
+  text 217.60 646.76 w=130.19 noto sans 400 normal 9.00pt #101828 "genannte Konto. Bei Fragen zu"
+  text 217.60 660.26 w=138.81 noto sans 400 normal 9.00pt #101828 "einzelnen Positionen steht Ihnen"
+  text 217.60 673.76 w=127.77 noto sans 400 normal 9.00pt #101828 "unser Kundenservice jederzeit"
+  text 217.60 687.26 w=90.43 noto sans 400 normal 9.00pt #101828 "gerne zur Verfügung."
+  text 392.68 591.99 w=128.25 noto sans 700 normal 7.00pt #6a7282 "text-pretty text-justify hyphens-auto"
+  text 392.68 606.26 w=160.08 noto sans 400 normal 9.00pt #101828 "Bitte überweisen Sie den Rechnungs\u{ad}"
+  text 392.68 619.76 w=160.08 noto sans 400 normal 9.00pt #101828 "betrag innerhalb von vierzehn Tagen"
+  text 392.68 633.26 w=160.08 noto sans 400 normal 9.00pt #101828 "auf das unten genannte Konto. Bei"
+  text 392.68 646.76 w=160.08 noto sans 400 normal 9.00pt #101828 "Fragen zu einzelnen Positionen steht"
+  text 392.68 660.26 w=160.08 noto sans 400 normal 9.00pt #101828 "Ihnen unser Kundenservice jederzeit"
+  text 392.68 673.76 w=90.43 noto sans 400 normal 9.00pt #101828 "gerne zur Verfügung."
+  text 42.52 705.99 w=67.68 noto sans 700 normal 7.00pt #6a7282 "Überschrift, greedy"
+  text 42.52 725.76 w=192.65 noto sans 700 normal 13.50pt #101828 "Bericht über die Prüfung des"
+  text 42.52 746.76 w=177.11 noto sans 700 normal 13.50pt #101828 "Jahresabschlusses zum 31."
+  text 42.52 767.76 w=102.71 noto sans 700 normal 13.50pt #101828 "Dezember 2026"
+  text 262.62 705.99 w=87.12 noto sans 700 normal 7.00pt #6a7282 "Überschrift, text-balance"
+  text 262.62 725.76 w=165.77 noto sans 700 normal 13.50pt #101828 "Bericht über die Prüfung"
+  text 262.62 746.76 w=149.13 noto sans 700 normal 13.50pt #101828 "des Jahresabschlusses"
+  text 262.62 767.76 w=157.56 noto sans 700 normal 13.50pt #101828 "zum 31. Dezember 2026"
+  link 42.52 464.77 269.29x40.50 -> https://example.com/zahlungsbedingungen
+
+outline
+  "Zeilenumbruch" page 1 42.52 42.52
+    "Silbentrennung (hyphens-auto, lang)" page 1 42.52 93.52
+    "Weiche Trennstriche (U+00AD)" page 1 42.52 248.77
+    "Blocksatz (text-justify)" page 1 42.52 332.02
+    "Umbruchverfahren" page 1 42.52 565.27

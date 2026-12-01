@@ -8,8 +8,8 @@ use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
     NumericVariant, ObjectFit, ObjectPosition, Overflow, OverflowWrap, Position, Side, Size,
-    TextAlign, TextDecorationLine, TextOverflow, TextTransform, VerticalAlign, WhiteSpace,
-    WordBreak,
+    TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
+    WhiteSpace, WordBreak,
 };
 use super::units::Length;
 use crate::text::FontVariation;
@@ -137,6 +137,7 @@ pub(crate) struct ComputedStyle {
     pub(crate) overflow_wrap: Option<OverflowWrap>,
     pub(crate) word_break: Option<WordBreak>,
     pub(crate) hyphens: Option<Hyphens>,
+    pub(crate) text_wrap_style: Option<TextWrapStyle>,
     pub(crate) numeric_variant: Option<NumericVariant>,
     pub(crate) overflow: Option<Overflow>,
     pub(crate) text_overflow: Option<TextOverflow>,
@@ -211,6 +212,7 @@ impl ComputedStyle {
             Decl::OverflowWrap(value) => self.overflow_wrap = Some(*value),
             Decl::WordBreak(value) => self.word_break = Some(*value),
             Decl::Hyphens(value) => self.hyphens = Some(*value),
+            Decl::TextWrapStyle(value) => self.text_wrap_style = Some(*value),
             Decl::NumericVariant(value) => self.numeric_variant = Some(*value),
             Decl::Overflow(value) => self.overflow = Some(*value),
             Decl::TextOverflow(value) => self.text_overflow = Some(*value),

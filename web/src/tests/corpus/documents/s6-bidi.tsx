@@ -1,8 +1,8 @@
 // S6 typography corpus, bidirectional text: right-to-left paragraphs with
 // numbers and mirrored brackets, right-to-left phrases inside left-to-right
-// text, `text-start`/`text-end` in both directions, `dir="auto"` per line,
-// the `rtl:`/`ltr:` variants and logical padding, and right-to-left flex
-// rows and tables. The Rust round trip test extracts the text of every
+// text, `text-start`/`text-end` in both directions, a justified
+// right-to-left paragraph, `dir="auto"` per line, the `rtl:`/`ltr:` variants
+// and logical padding, and right-to-left flex rows and tables. The Rust round trip test extracts the text of every
 // `s6-*` document and compares it with the logical input.
 import { Cell, Document, Page, Row, Table, Text, View } from '../../../index.ts'
 import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
@@ -72,6 +72,14 @@ export function S6Bidi(): PdfElement {
                         <Text className="text-start">תחילת השורה</Text>
                         <Text className="text-end">סוף השורה</Text>
                     </View>
+                </Section>
+
+                <Section title="Justified right-to-left paragraph">
+                    <Text dir="rtl" lang="he" className="w-[80mm] text-justify">
+                        הטקסט הזה מיושר לשני הצדדים: הרווחים בין המילים גדלים עד
+                        שכל שורה ממלאת את הרוחב, והשורה האחרונה נשארת צמודה
+                        להתחלה בצד ימין.
+                    </Text>
                 </Section>
 
                 <Section title="dir auto per line of input">

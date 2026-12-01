@@ -690,7 +690,17 @@ fontStretch?: FontStretch,
  * Axis positions of variable fonts as CSS `font-variation-settings`,
  * for example `"'wght' 650, 'GRAD' 50"`, or `"normal"`.
  */
-fontVariationSettings?: string, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, breakBefore?: BreakBetween, breakAfter?: BreakBetween, breakInside?: BreakInside, widows?: number, orphans?: number, 
+fontVariationSettings?: string, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, 
+/**
+ * Where words may be hyphenated; `auto` uses the patterns of the
+ * node's `lang`.
+ */
+hyphens?: Hyphens, 
+/**
+ * How lines are chosen: `pretty` breaks the whole paragraph at once
+ * (Knuth–Plass), `balance` evens out the line lengths.
+ */
+textWrapStyle?: TextWrapStyle, breakBefore?: BreakBetween, breakAfter?: BreakBetween, breakInside?: BreakInside, widows?: number, orphans?: number, 
 /**
  * How an image fills its content box.
  */
@@ -732,6 +742,10 @@ export type TextAlign = "left" | "center" | "right" | "justify" | "start" | "end
 export type TextDecoration = "none" | "underline" | "overline" | "line-through";
 
 export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
+
+export type Hyphens = "none" | "manual" | "auto";
+
+export type TextWrapStyle = "auto" | "balance" | "pretty";
 
 export type BreakBetween = "auto" | "avoid" | "avoid-page" | "page" | "left" | "right" | "column" | "all";
 

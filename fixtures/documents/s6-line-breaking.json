@@ -1,0 +1,438 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Line breaking",
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "p-[15mm] text-[9pt] text-gray-900",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Zeilenumbruch",
+                    "className": "text-2xl leading-tight font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Silbentrennung nach Sprache, weiche Trennstriche, Blocksatz und drei Umbruchverfahren für denselben Absatz.",
+                    "className": "mt-1 text-gray-600 text-balance"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Silbentrennung (hyphens-auto, lang)",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-3 gap-x-5 gap-y-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "de-DE",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen und Leistungen des Abrechnungszeitraums.",
+                                            "className": "hyphens-auto text-justify",
+                                            "lang": "de-DE"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "en-US",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "The quarterly documentation summarizes international transportation agreements and responsibilities.",
+                                            "className": "hyphens-auto text-justify",
+                                            "lang": "en-US"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "fr",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "La documentation trimestrielle résume les responsabilités administratives et les conditions contractuelles.",
+                                            "className": "hyphens-auto text-justify",
+                                            "lang": "fr"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "es",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "La documentación trimestral resume las responsabilidades administrativas y las condiciones contractuales.",
+                                            "className": "hyphens-auto text-justify",
+                                            "lang": "es"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "it",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "La documentazione trimestrale riassume le responsabilità amministrative e le condizioni contrattuali.",
+                                            "className": "hyphens-auto text-justify",
+                                            "lang": "it"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "en-GB",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "The organisation acknowledges the comprehensive specifications of the maintenance programme.",
+                                            "className": "hyphens-auto text-justify",
+                                            "lang": "en-GB"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Weiche Trennstriche (U+00AD)",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-5",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "w-[42mm]",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-col gap-0.5",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "hyphens-manual",
+                                                    "className": "text-[7pt] font-bold text-gray-500"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Rechnungs­betrag und Liefer­bedingungen der Ver­sand­abteilung"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "w-[42mm]",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-col gap-0.5",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "hyphens-none",
+                                                    "className": "text-[7pt] font-bold text-gray-500"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Rechnungs­betrag und Liefer­bedingungen der Ver­sand­abteilung",
+                                                    "className": "hyphens-none"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "w-[42mm]",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-col gap-0.5",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "hyphens-auto",
+                                                    "className": "text-[7pt] font-bold text-gray-500"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Rechnungsbetrag und Lieferbedingungen der Versandabteilung",
+                                                    "className": "hyphens-auto"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Blocksatz (text-justify)",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid w-[120mm] grid-cols-2 gap-x-5",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "text-justify",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Bitte überweisen Sie den Rechnungsbetrag innerhalb von vierzehn Tagen auf das unten genannte Konto. Bei Fragen zu einzelnen Positionen steht Ihnen unser Kundenservice jederzeit gerne zur Verfügung.",
+                                            "className": "text-justify"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "text-justify hyphens-auto",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Bitte überweisen Sie den Rechnungsbetrag innerhalb von vierzehn Tagen auf das unten genannte Konto. Bei Fragen zu einzelnen Positionen steht Ihnen unser Kundenservice jederzeit gerne zur Verfügung.",
+                                            "className": "text-justify hyphens-auto"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mt-1 w-[95mm]",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Ein Link im Blocksatz: Die vollständigen Zahlungsbedingungen und Hinweise zum Widerruf finden Sie auf unserer Website unter dem Abschnitt Kundenservice.",
+                                    "className": "text-justify text-indigo-700"
+                                }
+                            ],
+                            "href": "https://example.com/zahlungsbedingungen"
+                        },
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "30mm"
+                                },
+                                {
+                                    "width": "90mm"
+                                }
+                            ],
+                            "cellClassName": "border border-gray-300 px-1 py-0.5 align-top",
+                            "className": "mt-1 w-[120mm] text-[8pt]",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-bold",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Position"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "text-justify hyphens-auto",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Wartungsvereinbarung für Datenverarbeitungsanlagen einschließlich Fernwartung, Ersatzteilbevorratung und Dokumentationspflichten."
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Umbruchverfahren",
+                            "className": "border-b border-gray-300 pb-0.5 text-xs font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-3 gap-x-5",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "greedy (Standard)",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Bitte überweisen Sie den Rechnungsbetrag innerhalb von vierzehn Tagen auf das unten genannte Konto. Bei Fragen zu einzelnen Positionen steht Ihnen unser Kundenservice jederzeit gerne zur Verfügung."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "text-pretty",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Bitte überweisen Sie den Rechnungsbetrag innerhalb von vierzehn Tagen auf das unten genannte Konto. Bei Fragen zu einzelnen Positionen steht Ihnen unser Kundenservice jederzeit gerne zur Verfügung.",
+                                            "className": "text-pretty"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "text-pretty text-justify hyphens-auto",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Bitte überweisen Sie den Rechnungsbetrag innerhalb von vierzehn Tagen auf das unten genannte Konto. Bei Fragen zu einzelnen Positionen steht Ihnen unser Kundenservice jederzeit gerne zur Verfügung.",
+                                            "className": "text-pretty text-justify hyphens-auto"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mt-1 grid w-[150mm] grid-cols-2 gap-x-5",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überschrift, greedy",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Bericht über die Prüfung des Jahresabschlusses zum 31. Dezember 2026",
+                                            "className": "text-lg font-bold"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-0.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überschrift, text-balance",
+                                            "className": "text-[7pt] font-bold text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Bericht über die Prüfung des Jahresabschlusses zum 31. Dezember 2026",
+                                            "className": "text-lg font-bold text-balance"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

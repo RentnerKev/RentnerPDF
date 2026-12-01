@@ -124,12 +124,16 @@ pub struct Cluster {
     /// Advance in points.
     pub(crate) advance: f32,
     pub(crate) run: usize,
-    /// UAX #14 soft wrap opportunity before this cluster.
+    /// Soft wrap opportunity before this cluster: UAX #14, or a hyphenation
+    /// opportunity when `hyphen` is set.
     pub(crate) break_before: bool,
     /// A forced line break (`\n`) follows this cluster; it is the `\n` itself.
     pub(crate) hard_break: bool,
     /// White space that hangs at a line end and does not count for its width.
     pub(crate) hanging: bool,
+    /// A line that breaks before this cluster ends with a hyphen: the
+    /// opportunity is a hyphenation point or follows a soft hyphen.
+    pub(crate) hyphen: bool,
 }
 
 impl Cluster {
@@ -157,11 +161,20 @@ impl Cluster {
         self.run
     }
 
-    /// Whether a line may wrap before this cluster (UAX #14 soft wrap
-    /// opportunity); a line always ends after a forced break.
+    /// Whether a line may wrap before this cluster: a UAX #14 soft wrap
+    /// opportunity or a hyphenation opportunity
+    /// ([`Cluster::is_hyphenation_point`]); a line always ends after a
+    /// forced break.
     #[must_use]
     pub fn break_before(&self) -> bool {
         self.break_before
+    }
+
+    /// Whether a line that wraps before this cluster ends with a hyphen:
+    /// a hyphenation point or the opportunity after a soft hyphen.
+    #[must_use]
+    pub fn is_hyphenation_point(&self) -> bool {
+        self.hyphen
     }
 
     /// Whether this cluster is a forced line break.
@@ -189,12 +202,22 @@ pub(crate) struct ShapedParagraph {
     /// Characters no font of the fallback chain covers, sorted and without
     /// duplicates; they draw as `.notdef`.
     pub(crate) missing: Vec<char>,
+    /// The hyphen glyph of each run's font, by run index; empty when the
+    /// paragraph has no hyphenation point.
+    pub(crate) hyphens: Vec<Option<Glyph>>,
 }
 
 impl ShapedParagraph {
     /// The glyphs of one cluster, in paint order.
     pub(crate) fn cluster_glyphs(&self, cluster: &Cluster) -> &[Glyph] {
         self.glyphs.get(cluster.glyphs.clone()).unwrap_or(&[])
+    }
+
+    /// The hyphen that ends a line hyphenated after `cluster`: the glyph of
+    /// the cluster's font.
+    pub(crate) fn hyphen_after(&self, cluster: usize) -> Option<Glyph> {
+        let run = self.clusters.get(cluster)?.run;
+        self.hyphens.get(run).copied().flatten()
     }
 }
 
@@ -271,6 +294,12 @@ pub struct Line {
     /// Distance from the line's top to its baseline.
     pub(crate) baseline: f32,
     pub(crate) rtl: bool,
+    /// The line ends at a hyphenation point and draws a hyphen after its
+    /// last cluster; `width` includes it.
+    pub(crate) hyphenated: bool,
+    /// Extra space after every word separator of a justified line, in
+    /// points; `width` and the fragments include it.
+    pub(crate) word_spacing: f32,
     /// Visible content in visual (left-to-right) order.
     pub(crate) fragments: Vec<LineFragment>,
 }
@@ -331,6 +360,20 @@ impl Line {
     #[must_use]
     pub fn is_rtl(&self) -> bool {
         self.rtl
+    }
+
+    /// Whether the line ends at a hyphenation point and draws a hyphen
+    /// after its last cluster.
+    #[must_use]
+    pub fn is_hyphenated(&self) -> bool {
+        self.hyphenated
+    }
+
+    /// Extra space after every word separator of a justified line, in
+    /// points; `0.0` for other lines.
+    #[must_use]
+    pub fn word_spacing(&self) -> f32 {
+        self.word_spacing
     }
 
     /// Visible content in visual order.
