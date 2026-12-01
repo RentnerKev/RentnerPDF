@@ -1,7 +1,8 @@
+import type { CatalogImages } from '../../lib/catalog.ts'
 import type { InvoiceView } from './invoice-view.ts'
 import type { ReportData } from './report.ts'
 
-export type ScenarioId = 's1' | 's2' | 's3'
+export type ScenarioId = 's1' | 's2' | 's3' | 's5'
 
 export interface Party {
     readonly name: string
@@ -37,6 +38,13 @@ interface ScenarioBase {
     readonly allText: readonly string[]
     /** How the scenario differs from its definition in 06 – Performance, for the report. */
     readonly note?: string
+    /** Image XObjects the PDF must contain at least (correctness gate). */
+    readonly minImages?: number
+    /**
+     * Loads inputs that are too costly to build at import time; the
+     * orchestrator and every child await it before anything is measured.
+     */
+    readonly prepare?: () => Promise<void>
 }
 
 export interface HelloScenario extends ScenarioBase {
@@ -56,4 +64,28 @@ export interface ReportScenario extends ScenarioBase {
     readonly report: ReportData
 }
 
-export type Scenario = HelloScenario | InvoiceScenario | ReportScenario
+/** One catalog cell of S5: an image with its caption. */
+export interface CatalogCell {
+    readonly kind: 'photo' | 'icon'
+    /** Index into `CatalogImages.photos` or `.icons`. */
+    readonly index: number
+    readonly caption: string
+}
+
+export interface ImagesScenario extends ScenarioBase {
+    readonly kind: 'images'
+    /** Cells per page, in rows. */
+    readonly pageRows: readonly (readonly (readonly CatalogCell[])[])[]
+    /** Image size and spacing in points; the caption is 9 pt below the image. */
+    readonly cell: {
+        readonly widthPt: number
+        readonly heightPt: number
+        readonly columnGapPt: number
+        readonly rowGapPt: number
+    }
+    /** The image bytes, after `prepare()`; the same buffers for every render. */
+    readonly images: () => CatalogImages
+}
+
+export type Scenario =
+    HelloScenario | InvoiceScenario | ReportScenario | ImagesScenario

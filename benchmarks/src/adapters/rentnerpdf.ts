@@ -1,8 +1,10 @@
 import { pathToFileURL } from 'node:url'
 import type {
     DocumentProps,
+    ImageProps,
     PageProps,
     TextProps,
+    ViewProps,
 } from '../../../web/src/components/Types/props.ts'
 import type {
     Component,
@@ -11,7 +13,11 @@ import type {
 } from '../../../web/src/jsx/Types/element.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type {
+    CatalogCell,
+    ImagesScenario,
+    Scenario,
+} from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 /** The part of the `@rentnerkev/pdf` API the harness uses. */
@@ -25,6 +31,8 @@ interface RentnerPdf {
     Document: Component<DocumentProps<PdfNode>>
     Page: Component<PageProps<PdfNode>>
     Text: Component<TextProps<PdfNode>>
+    View: Component<ViewProps<PdfNode>>
+    Image: Component<ImageProps>
 }
 
 /** `@rentnerkev/pdf/jsx-runtime`: what the JSX transform compiles to. */
@@ -130,6 +138,69 @@ const reportComponent = (
         })
     }
 
+// The S5 catalog (compiled to `jsx()` as above). The image bytes are the
+// same buffers in every render; the engine's image cache recognizes them by
+// content, as it would in an application that renders the same catalog
+// again (documented default behavior):
+//
+//     <Document title="Image catalog">
+//         {scenario.pageRows.map((rows) => (
+//             <Page size="A4" className="p-[40pt] text-[9pt]">
+//                 {rows.map((row) => (
+//                     <View className="mb-[12pt] flex flex-row gap-[15pt]">
+//                         {row.map((cell) => (
+//                             <View className="w-[150pt]">
+//                                 <Image src={bytes(cell)} className="h-[112.5pt] w-[150pt]" />
+//                                 <Text className="mt-[2pt]">{cell.caption}</Text>
+//                             </View>
+//                         ))}
+//                     </View>
+//                 ))}
+//             </Page>
+//         ))}
+//     </Document>
+const catalogComponent = (
+    { Document, Page, Text, View, Image }: RentnerPdf,
+    { jsx }: JsxRuntime,
+): Component<{ scenario: ImagesScenario }> =>
+    function Catalog({ scenario }) {
+        const images = scenario.images()
+        const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
+        const bytes = (cell: CatalogCell): Uint8Array =>
+            (cell.kind === 'photo' ? images.photos : images.icons)[
+                cell.index
+            ] ?? new Uint8Array()
+        return jsx(Document, {
+            title: 'Image catalog',
+            children: scenario.pageRows.map((rows) =>
+                jsx(Page, {
+                    size: 'A4',
+                    className: 'p-[40pt] text-[9pt]',
+                    children: rows.map((row) =>
+                        jsx(View, {
+                            className: `mb-[${rowGapPt}pt] flex flex-row gap-[${columnGapPt}pt]`,
+                            children: row.map((cell) =>
+                                jsx(View, {
+                                    className: `w-[${widthPt}pt]`,
+                                    children: [
+                                        jsx(Image, {
+                                            src: bytes(cell),
+                                            className: `h-[${heightPt}pt] w-[${widthPt}pt]`,
+                                        }),
+                                        jsx(Text, {
+                                            className: 'mt-[2pt]',
+                                            children: cell.caption,
+                                        }),
+                                    ],
+                                }),
+                            ),
+                        }),
+                    ),
+                }),
+            ),
+        })
+    }
+
 export const rentnerPdfAdapter: Adapter = {
     setup: async (assets) => {
         const { pdf, runtime } = await load()
@@ -141,12 +212,15 @@ export const rentnerPdfAdapter: Adapter = {
         })
         const Hello = helloComponent(pdf, runtime)
         const Report = reportComponent(pdf, runtime)
+        const Catalog = catalogComponent(pdf, runtime)
         const element = (scenario: Scenario): PdfElement => {
             switch (scenario.kind) {
                 case 'hello':
                     return runtime.jsx(Hello, { text: scenario.text })
                 case 'report':
                     return runtime.jsx(Report, { report: scenario.report })
+                case 'images':
+                    return runtime.jsx(Catalog, { scenario })
                 case 'invoice':
                     throw new Error(
                         `RentnerPDF cannot render ${scenario.id} yet`,

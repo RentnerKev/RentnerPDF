@@ -7,7 +7,11 @@ import type {
 import { pageLabel } from '../lib/invoice.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type {
+    CatalogCell,
+    ImagesScenario,
+    Scenario,
+} from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 // pdfmake's server build is CommonJS and exports an instance, so it is loaded
@@ -173,6 +177,64 @@ const reportDocument = (report: ReportData): TDocumentDefinitions => ({
     ]),
 })
 
+const imageKey = (cell: CatalogCell): string => `${cell.kind}${cell.index}`
+
+const dataUrl = (bytes: Uint8Array, mime: string): string =>
+    `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
+
+// pdfmake takes in-memory images as data URLs in the `images` dictionary;
+// they are built once per process, like the logo.
+let catalogImages: Record<string, string> | undefined
+
+const catalogImageUrls = (scenario: ImagesScenario): Record<string, string> => {
+    if (catalogImages === undefined) {
+        const { photos, icons } = scenario.images()
+        catalogImages = Object.fromEntries([
+            ...photos.map((bytes, index) => [
+                `photo${index}`,
+                dataUrl(bytes, 'image/jpeg'),
+            ]),
+            ...icons.map((bytes, index) => [
+                `icon${index}`,
+                dataUrl(bytes, 'image/png'),
+            ]),
+        ])
+    }
+    return catalogImages ?? {}
+}
+
+// S5: rows of fixed-width columns, a page break before each page's first row.
+const catalogDocument = (scenario: ImagesScenario): TDocumentDefinitions => {
+    const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
+    return {
+        info: { title: 'Image catalog' },
+        pageSize: 'A4',
+        pageMargins: [40, 40, 40, 40],
+        defaultStyle: { font: 'Roboto', fontSize: 9 },
+        images: catalogImageUrls(scenario),
+        content: scenario.pageRows.flatMap((rows, page) =>
+            rows.map((cells, index): Content => ({
+                columns: cells.map((cell) => ({
+                    width: widthPt,
+                    stack: [
+                        {
+                            image: imageKey(cell),
+                            width: widthPt,
+                            height: heightPt,
+                        },
+                        { text: cell.caption, margin: [0, 2, 0, 0] },
+                    ],
+                })),
+                columnGap: columnGapPt,
+                margin: [0, 0, 0, rowGapPt],
+                ...(page > 0 && index === 0
+                    ? { pageBreak: 'before' as const }
+                    : {}),
+            })),
+        ),
+    }
+}
+
 const document = (
     scenario: Scenario,
     logoDataUrl: string,
@@ -184,6 +246,8 @@ const document = (
             return invoiceDocument(scenario.view, logoDataUrl)
         case 'report':
             return reportDocument(scenario.report)
+        case 'images':
+            return catalogDocument(scenario)
     }
 }
 
@@ -210,7 +274,7 @@ export const pdfmakeAdapter: Adapter = {
                 bolditalics: regular,
             },
         })
-        const logoDataUrl = `data:image/png;base64,${Buffer.from(assets.logo.png).toString('base64')}`
+        const logoDataUrl = dataUrl(assets.logo.png, 'image/png')
         return {
             render: async (scenario) =>
                 pdfmake.createPdf(document(scenario, logoDataUrl)).getBuffer(),

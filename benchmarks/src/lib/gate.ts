@@ -47,6 +47,23 @@ const check = (
     detail,
 })
 
+/**
+ * Image XObjects in the uncompressed PDF objects, soft masks included (a
+ * PNG with alpha adds one), so at least one per drawn image.
+ */
+export const imageCount = (bytes: Uint8Array): number =>
+    new TextDecoder('latin1').decode(bytes).match(/\/Subtype\s*\/Image\b/g)
+        ?.length ?? 0
+
+const imageCheck = (bytes: Uint8Array, minimum: number): GateCheck => {
+    const count = imageCount(bytes)
+    return check(
+        'images',
+        count >= minimum,
+        `${count} image XObjects, at least ${minimum} expected`,
+    )
+}
+
 export const gateResult = (checks: readonly GateCheck[]): GateResult => ({
     passed: checks.every(
         (entry) => !entry.required || entry.status !== 'failed',
@@ -108,6 +125,9 @@ export const runGate = async (
             fonts.embeddedFontFiles > 0 && fonts.standard14.length === 0,
             `${fonts.embeddedFontFiles} embedded font program(s)${fonts.standard14.length > 0 ? `, standard 14: ${fonts.standard14.join(', ')}` : ''}`,
         ),
+        ...(scenario.minImages === undefined
+            ? []
+            : [imageCheck(bytes, scenario.minImages)]),
         check(
             'text-fidelity',
             lost.length === 0,
