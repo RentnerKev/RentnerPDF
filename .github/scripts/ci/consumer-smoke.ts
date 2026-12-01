@@ -128,7 +128,8 @@ export function registryConfig(
     }
 }
 
-function smokeSource(wasm: boolean): string {
+/** The consumer project's `smoke.mjs`, run with each runtime. */
+export function smokeSource(wasm: boolean): string {
     if (!wasm)
         return [
             "import { engineVersion } from '@rentnerkev/pdf'",
@@ -141,6 +142,7 @@ function smokeSource(wasm: boolean): string {
         "import { readFile } from 'node:fs/promises'",
         "import { createRequire } from 'node:module'",
         "import { createEngine } from '@rentnerkev/pdf'",
+        "import { createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf/worker'",
         "import init, { engineVersion } from '@rentnerkev/pdf-wasm'",
         'const require = createRequire(import.meta.url)',
         "const wasm = await readFile(require.resolve('@rentnerkev/pdf-wasm/rentnerpdf_wasm_bg.wasm'))",
@@ -151,7 +153,15 @@ function smokeSource(wasm: boolean): string {
         "const engine = await createEngine({ backend: 'wasm' })",
         "const pdf = engine.renderSync({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
         "if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') throw new Error('no PDF from the WebAssembly engine')",
-        'console.log(`wasm engineVersion ${actual}, ${pdf.length} PDF bytes`)',
+        '// The browser worker protocol of @rentnerkev/pdf/worker over a MessageChannel.',
+        'const channel = new MessageChannel()',
+        'serveRenderWorker(channel.port2)',
+        'const worker = await createWorkerEngine({ worker: channel.port1 })',
+        "const fromWorker = await worker.render({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
+        'worker.terminate()',
+        'channel.port2.close()',
+        "if (Buffer.compare(fromWorker, pdf) !== 0) throw new Error('the worker engine rendered different bytes')",
+        'console.log(`wasm engineVersion ${actual}, ${pdf.length} PDF bytes, worker engine identical`)',
         '',
     ].join('\n')
 }

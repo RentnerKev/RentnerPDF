@@ -1,0 +1,328 @@
+// `createWorkerEngine` against a worker served over a MessageChannel with a
+// fake backend: options cross as plain data, the IR and the PDF are
+// transferred while the caller's bytes are copied, errors come back with
+// code, IR path and JSX source, and signals and terminate() cancel.
+import { afterEach, describe, expect, test } from 'bun:test'
+import { Document, Page, Text } from '../../components/components.ts'
+import { RentnerPdfError } from '../../engine/errors.ts'
+import { document, image, page, text } from '../../ir/factories.ts'
+import { createWorkerEngine } from '../../worker/client.ts'
+import { pdfOf, servedWorker, type ServedWorker } from './fakes.ts'
+
+const served: ServedWorker[] = []
+
+const serve = (...options: Parameters<typeof servedWorker>): ServedWorker => {
+    const worker = servedWorker(...options)
+    served.push(worker)
+    return worker
+}
+
+afterEach(() => {
+    for (const worker of served.splice(0)) worker.close()
+})
+
+const settle = async (promise: Promise<unknown>): Promise<unknown> =>
+    promise.then(
+        () => undefined,
+        (error: unknown) => error,
+    )
+
+const hello = document({ title: 'Hello' }, [page({}, [text('Hello')])])
+
+describe('createWorkerEngine', () => {
+    test('passes the cloneable engine options to the worker', async () => {
+        const worker = serve()
+        const font = new Uint8Array([1, 2, 3])
+        await createWorkerEngine({
+            worker: worker.port,
+            fonts: [font],
+            defaultFont: false,
+            strict: true,
+            cache: { shapedRunsMax: 0, imageBytesMax: 1024 },
+            limits: { maxPages: 3, maxNodes: Infinity },
+            theme: { '--color-brand': '#0f766e' },
+            rootFontSize: 12,
+            wasmModule: new URL('https://example.test/engine.wasm'),
+        })
+        const [init] = worker.log.inits
+        expect(init).toMatchObject({
+            defaultFont: false,
+            wasmModule: 'https://example.test/engine.wasm',
+            settings: {
+                strict: true,
+                shapedRunsMax: 0,
+                imageCacheBytes: 1024,
+                limits: { maxPages: 3, maxNodes: Infinity },
+                theme: {
+                    variables: [['--color-brand', '#0f766e']],
+                    rootFontSize: 12,
+                },
+            },
+        })
+        expect(Array.from(init?.settings.fonts[0] ?? [])).toEqual([1, 2, 3])
+        // Copied, not transferred: the caller's font stays usable.
+        expect(font.byteLength).toBe(3)
+    })
+
+    test('validates the options before the worker is asked', async () => {
+        const worker = serve()
+        const error = await settle(
+            createWorkerEngine({
+                worker: worker.port,
+                cache: { shapedRunsMax: -1 },
+            }),
+        )
+        expect(error).toBeInstanceOf(RangeError)
+        expect(worker.log.inits).toHaveLength(0)
+    })
+
+    test('reports the theme warnings of the worker engine', async () => {
+        const worker = serve({
+            themeWarnings: [
+                {
+                    code: 'INVALID_THEME',
+                    message: 'invalid value',
+                    path: 'theme.variables',
+                },
+            ],
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        expect(engine.backend).toBe('wasm')
+        expect(engine.themeWarnings).toEqual([
+            {
+                code: 'INVALID_THEME',
+                message: 'invalid value',
+                path: 'theme.variables',
+            },
+        ])
+    })
+
+    test('renders elements and IR documents in the worker', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const fromIr = await engine.render(hello)
+        const fromJsx = await engine.render(
+            <Document title="Hello">
+                <Page>
+                    <Text>Hello</Text>
+                </Page>
+            </Document>,
+        )
+        expect(fromIr).toBeInstanceOf(Uint8Array)
+        expect(fromIr.buffer).toBeInstanceOf(ArrayBuffer)
+        const json = new TextDecoder().decode(fromIr).slice('%PDF-'.length)
+        expect(JSON.parse(json)).toMatchObject({
+            meta: { title: 'Hello' },
+            pages: [{ children: [{ t: 'text', text: 'Hello' }] }],
+        })
+        expect(Array.from(fromJsx)).toEqual(Array.from(fromIr))
+    })
+
+    test('transfers the PDF and copies the caller’s image bytes', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const logo = new Uint8Array([137, 80, 78, 71])
+        const doc = document({}, [page({}, [image({ src: logo })])])
+        await engine.render(doc)
+        await engine.render(doc)
+        // The worker's PDF buffers moved to the page instead of a copy.
+        expect(worker.log.returned.map((pdf) => pdf.byteLength)).toEqual([0, 0])
+        // The logo was copied each time and is still the caller's.
+        expect(logo.byteLength).toBe(4)
+        expect(
+            worker.log.documents.map((sent) =>
+                Array.from(sent.assets[0] ?? []),
+            ),
+        ).toEqual([
+            [137, 80, 78, 71],
+            [137, 80, 78, 71],
+        ])
+    })
+
+    test('renderDetailed maps warnings and diagnostics with their JSX source', async () => {
+        const worker = serve({
+            render: () => ({
+                pdf: pdfOf('detailed'),
+                pageCount: 2,
+                warnings: [
+                    {
+                        code: 'UNKNOWN_CLASS',
+                        message: 'unknown class pading-4',
+                        path: 'pages[0].children[0]',
+                        class: 'pading-4',
+                        suggestion: 'p-4',
+                    },
+                ],
+                diagnostics: [
+                    {
+                        page: 0,
+                        path: 'pages[0].children[0]',
+                        reason: 'DOES_NOT_FIT',
+                        message: 'moved to the next page',
+                    },
+                ],
+            }),
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const result = await engine.renderDetailed(
+            <Document>
+                <Page>
+                    <Text className="pading-4">Hello</Text>
+                </Page>
+            </Document>,
+        )
+        expect(result.pageCount).toBe(2)
+        expect(result.warnings[0]).toMatchObject({
+            code: 'UNKNOWN_CLASS',
+            class: 'pading-4',
+            suggestion: 'p-4',
+        })
+        expect(result.warnings[0]?.source?.fileName).toContain(
+            'client.test.tsx',
+        )
+        expect(result.diagnostics[0]).toMatchObject({ reason: 'DOES_NOT_FIT' })
+        expect(result.diagnostics[0]?.source?.fileName).toContain(
+            'client.test.tsx',
+        )
+    })
+
+    test('engine errors become RentnerPdfErrors with path and JSX source', async () => {
+        const worker = serve({
+            render: () => {
+                throw new Error(
+                    'UNSUPPORTED_CLASS: unknown class pading-4 (at pages[0].children[0])',
+                )
+            },
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const error = await settle(
+            engine.render(
+                <Document>
+                    <Page>
+                        <Text className="pading-4">Hello</Text>
+                    </Page>
+                </Document>,
+            ),
+        )
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error).toMatchObject({
+            code: 'UNSUPPORTED_CLASS',
+            path: 'pages[0].children[0]',
+        })
+        expect((error as RentnerPdfError).source?.fileName).toContain(
+            'client.test.tsx',
+        )
+    })
+
+    test('component errors stay on the page and never reach the worker', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const reason = new Error('no invoice data')
+        function Broken(): never {
+            throw reason
+        }
+        expect(
+            await settle(
+                engine.render(
+                    <Document>
+                        <Page>
+                            <Broken />
+                        </Page>
+                    </Document>,
+                ),
+            ),
+        ).toBe(reason)
+        expect(worker.log.documents).toHaveLength(0)
+    })
+
+    test('a failed engine creation rejects and closes the worker', async () => {
+        const worker = serve({
+            open: async () => {
+                throw new Error('UNSUPPORTED_FONT: not a font file')
+            },
+        })
+        const error = await settle(createWorkerEngine({ worker: worker.port }))
+        expect(error).toMatchObject({ code: 'UNSUPPORTED_FONT' })
+        expect(error).toBeInstanceOf(RentnerPdfError)
+    })
+
+    test('a signal cancels renders that wait for the worker', async () => {
+        let release: (() => void) | undefined
+        const gate = new Promise<void>((resolve) => {
+            release = resolve
+        })
+        // The worker stays busy with the first document until the gate opens.
+        const worker = serve({
+            render: async () => {
+                await gate
+                return {
+                    pdf: pdfOf('slow'),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }
+            },
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const busy = engine.render(hello)
+        const controller = new AbortController()
+        const reason = new Error('newer input')
+        const waiting = settle(
+            engine.render(hello, { signal: controller.signal }),
+        )
+        const busyAborted = new AbortController()
+        controller.abort(reason)
+        expect(await waiting).toMatchObject({ code: 'ABORTED', cause: reason })
+        release?.()
+        expect(new TextDecoder().decode(await busy)).toBe('%PDF-slow')
+        // The aborted document never reached the worker.
+        expect(worker.log.documents).toHaveLength(1)
+        busyAborted.abort()
+        expect(
+            await settle(engine.render(hello, { signal: busyAborted.signal })),
+        ).toMatchObject({ code: 'ABORTED' })
+    })
+
+    test('a signal rejects a render in the worker at once and drops its result', async () => {
+        let release: (() => void) | undefined
+        const gate = new Promise<void>((resolve) => {
+            release = resolve
+        })
+        let calls = 0
+        const worker = serve({
+            render: async () => {
+                calls++
+                if (calls === 1) await gate
+                return {
+                    pdf: pdfOf(`render ${calls}`),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }
+            },
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const controller = new AbortController()
+        const running = settle(
+            engine.render(hello, { signal: controller.signal }),
+        )
+        const next = engine.render(hello)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        expect(worker.log.documents).toHaveLength(1)
+        controller.abort()
+        expect(await running).toMatchObject({ code: 'ABORTED' })
+        release?.()
+        expect(new TextDecoder().decode(await next)).toBe('%PDF-render 2')
+    })
+
+    test('terminate() rejects pending and later renders with ABORTED', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const pending = settle(engine.render(hello))
+        engine.terminate()
+        expect(await pending).toMatchObject({ code: 'ABORTED' })
+        expect(await settle(engine.renderDetailed(hello))).toMatchObject({
+            code: 'ABORTED',
+        })
+    })
+})

@@ -2,6 +2,7 @@ import type { DataChannel } from '../../ir/ir.generated.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
 import type { Limits } from './limits.ts'
 import type { EngineStats } from './render-options.ts'
+import type { RenderWarning } from './render-result.ts'
 
 /** The engine implementations: the Node-API addon or the WebAssembly build. */
 export type BackendName = 'native' | 'wasm'
@@ -108,4 +109,20 @@ export interface BackendOptions {
     readonly limits?: Limits | undefined
     /** `EngineOptions.theme` and `rootFontSize`; `undefined` keeps the built-in theme. */
     readonly theme?: BackendTheme | undefined
+}
+
+/**
+ * The backend options of `EngineOptions`, validated, without the default
+ * fonts: each realm (the page, or a Web Worker) reads those itself. Plain
+ * data that `postMessage` can clone.
+ */
+export type BackendSettings = Omit<BackendOptions, 'defaultFonts'>
+
+/** `EngineOptions` checked and converted before an engine exists. */
+export interface PreparedEngineOptions {
+    readonly settings: BackendSettings
+    /** Whether the bundled Noto Sans fonts are registered (`defaultFont`). */
+    readonly defaultFont: boolean
+    /** `INVALID_THEME` warnings found while collecting the theme's stylesheets. */
+    readonly themeWarnings: readonly RenderWarning[]
 }
