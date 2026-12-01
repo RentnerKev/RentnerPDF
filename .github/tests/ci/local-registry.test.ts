@@ -90,3 +90,44 @@ test('serves only indexed tarballs and read requests', async () => {
     })
     expect(write.status).toBe(405)
 })
+
+test('relays valid names it does not stage, and nothing else', async () => {
+    const relayed: string[] = []
+    const relaying = await startLocalRegistry(
+        [entry],
+        directory,
+        (name, accept) => {
+            relayed.push(`${name} ${accept}`)
+            return Promise.resolve(
+                name === '@rentnerkev/table'
+                    ? Response.json({ name })
+                    : new Response('{}', { status: 404 }),
+            )
+        },
+    )
+    try {
+        const table = await fetch(`${relaying.url}/@rentnerkev%2ftable`, {
+            headers: { accept: 'application/vnd.npm.install-v1+json' },
+        })
+        expect(table.status).toBe(200)
+        expect(await table.json()).toEqual({ name: '@rentnerkev/table' })
+        expect((await fetch(`${relaying.url}/left-pad`)).status).toBe(404)
+        // Not package names: answered locally, never relayed.
+        const refused = await Promise.all(
+            ['/..%2F..%2Fetc', '/%2F%2Fevil.example', '/A'].map((path) =>
+                fetch(`${relaying.url}${path}`),
+            ),
+        )
+        for (const response of refused) expect(response.status).toBe(404)
+        const staged = await fetch(`${relaying.url}/@rentnerkev/pdf`)
+        expect(((await staged.json()) as { name: string }).name).toBe(
+            '@rentnerkev/pdf',
+        )
+        expect(relayed).toEqual([
+            '@rentnerkev/table application/vnd.npm.install-v1+json',
+            'left-pad */*',
+        ])
+    } finally {
+        await relaying.close()
+    }
+})

@@ -24,44 +24,44 @@ page 1: 595.28 x 841.89
   text 70.87 340.71 w=446.08 noto sans 400 normal 10.00pt #101828 "vielen Dank für Ihren Auftrag. Für die im November 2026 erbrachten Leistungen berechnen wir"
   text 70.87 354.21 w=426.13 noto sans 400 normal 10.00pt #101828 "Ihnen die folgenden Positionen. Die Leistungen wurden in Ihren Geschäftsräumen und per"
   text 70.87 367.71 w=106.19 noto sans 400 normal 10.00pt #101828 "Fernwartung erbracht."
-  rect 70.87 397.72 467.72x0.75 #101828
-  text 70.87 392.14 w=61.35 noto sans 700 normal 9.00pt #101828 "Beschreibung"
-  text 359.75 392.14 w=30.77 noto sans 700 normal 9.00pt #101828 "Menge"
-  text 416.37 392.14 w=48.19 noto sans 700 normal 9.00pt #101828 "Einzelpreis"
-  text 504.11 392.14 w=34.48 noto sans 700 normal 9.00pt #101828 "Gesamt"
-  rect 70.87 416.62 467.72x0.50 #d1d5dc
-  text 70.87 411.04 w=212.06 noto sans 400 normal 9.00pt #101828 "Wartung der Serverumgebung (Monatspauschale)"
-  text 385.38 411.04 w=5.15 noto sans 400 normal 9.00pt #101828 "1"
-  text 428.92 411.04 w=35.64 noto sans 400 normal 9.00pt #101828 "480,00 €"
-  text 502.95 411.04 w=35.64 noto sans 400 normal 9.00pt #101828 "480,00 €"
-  rect 70.87 435.27 467.72x0.50 #d1d5dc
-  text 70.87 429.69 w=212.60 noto sans 400 normal 9.00pt #101828 "Einrichtung Arbeitsplatz-PC inkl. Datenübernahme"
-  text 385.38 429.69 w=5.15 noto sans 400 normal 9.00pt #101828 "3"
-  text 434.06 429.69 w=30.49 noto sans 400 normal 9.00pt #101828 "95,00 €"
-  text 502.95 429.69 w=35.64 noto sans 400 normal 9.00pt #101828 "285,00 €"
-  rect 70.87 453.92 467.72x0.50 #d1d5dc
-  text 70.87 448.34 w=146.80 noto sans 400 normal 9.00pt #101828 "Firewall-Lizenz, Laufzeit 12 Monate"
-  text 385.38 448.34 w=5.15 noto sans 400 normal 9.00pt #101828 "1"
-  text 428.92 448.34 w=35.64 noto sans 400 normal 9.00pt #101828 "349,00 €"
-  text 502.95 448.34 w=35.64 noto sans 400 normal 9.00pt #101828 "349,00 €"
-  rect 70.87 472.57 467.72x0.50 #d1d5dc
-  text 70.87 466.99 w=79.08 noto sans 400 normal 9.00pt #101828 "Anfahrtspauschale"
-  text 385.38 466.99 w=5.15 noto sans 400 normal 9.00pt #101828 "2"
-  text 434.06 466.99 w=30.49 noto sans 400 normal 9.00pt #101828 "35,00 €"
-  text 508.10 466.99 w=30.49 noto sans 400 normal 9.00pt #101828 "70,00 €"
-  text 340.16 491.64 w=51.84 noto sans 400 normal 9.00pt #101828 "Nettobetrag"
-  text 495.39 491.64 w=43.20 noto sans 400 normal 9.00pt #101828 "1.184,00 €"
-  text 340.16 506.79 w=81.28 noto sans 400 normal 9.00pt #101828 "Umsatzsteuer 19 %"
-  text 502.95 506.79 w=35.64 noto sans 400 normal 9.00pt #101828 "224,96 €"
-  rect 340.16 512.37 198.43x0.75 #101828
-  text 340.16 525.69 w=79.42 noto sans 700 normal 9.00pt #101828 "Rechnungsbetrag"
-  text 495.12 525.69 w=43.47 noto sans 700 normal 9.00pt #101828 "1.408,96 €"
-  text 70.87 550.89 w=380.47 noto sans 400 normal 10.00pt #101828 "Bitte überweisen Sie den Rechnungsbetrag bis zum 15.12.2026 unter Angabe der"
-  text 70.87 564.39 w=453.06 noto sans 400 normal 10.00pt #101828 "Rechnungsnummer auf das unten genannte Konto. Bei Fragen zu dieser Rechnung erreichen Sie"
-  text 70.87 577.89 w=142.57 noto sans 400 normal 10.00pt #101828 "uns werktags von 8 bis 17 Uhr."
-  text 70.87 603.38 w=115.66 noto sans 400 normal 10.00pt #101828 "Mit freundlichen Grüßen"
-  text 70.87 628.87 w=69.25 noto sans 400 normal 10.00pt #101828 "Beispiel GmbH"
-  text 70.87 669.37 w=83.31 noto sans 400 normal 10.00pt #101828 "Max Mustermann"
+  rect 70.87 400.72 467.72x0.75 #101828
+  text 70.87 395.14 w=61.35 noto sans 700 normal 9.00pt #101828 "Beschreibung"
+  text 371.75 395.14 w=30.77 noto sans 700 normal 9.00pt #101828 "Menge"
+  text 422.37 395.14 w=48.19 noto sans 700 normal 9.00pt #101828 "Einzelpreis"
+  text 504.11 395.14 w=34.48 noto sans 700 normal 9.00pt #101828 "Gesamt"
+  rect 70.87 419.62 467.72x0.50 #d1d5dc
+  text 70.87 414.04 w=212.06 noto sans 400 normal 9.00pt #101828 "Wartung der Serverumgebung (Monatspauschale)"
+  text 397.38 414.04 w=5.15 noto sans 400 normal 9.00pt #101828 "1"
+  text 434.92 414.04 w=35.64 noto sans 400 normal 9.00pt #101828 "480,00 €"
+  text 502.95 414.04 w=35.64 noto sans 400 normal 9.00pt #101828 "480,00 €"
+  rect 70.87 438.27 467.72x0.50 #d1d5dc
+  text 70.87 432.69 w=212.60 noto sans 400 normal 9.00pt #101828 "Einrichtung Arbeitsplatz-PC inkl. Datenübernahme"
+  text 397.38 432.69 w=5.15 noto sans 400 normal 9.00pt #101828 "3"
+  text 440.06 432.69 w=30.49 noto sans 400 normal 9.00pt #101828 "95,00 €"
+  text 502.95 432.69 w=35.64 noto sans 400 normal 9.00pt #101828 "285,00 €"
+  rect 70.87 456.92 467.72x0.50 #d1d5dc
+  text 70.87 451.34 w=146.80 noto sans 400 normal 9.00pt #101828 "Firewall-Lizenz, Laufzeit 12 Monate"
+  text 397.38 451.34 w=5.15 noto sans 400 normal 9.00pt #101828 "1"
+  text 434.92 451.34 w=35.64 noto sans 400 normal 9.00pt #101828 "349,00 €"
+  text 502.95 451.34 w=35.64 noto sans 400 normal 9.00pt #101828 "349,00 €"
+  rect 70.87 475.57 467.72x0.50 #d1d5dc
+  text 70.87 469.99 w=79.08 noto sans 400 normal 9.00pt #101828 "Anfahrtspauschale"
+  text 397.38 469.99 w=5.15 noto sans 400 normal 9.00pt #101828 "2"
+  text 440.06 469.99 w=30.49 noto sans 400 normal 9.00pt #101828 "35,00 €"
+  text 508.10 469.99 w=30.49 noto sans 400 normal 9.00pt #101828 "70,00 €"
+  text 340.16 494.64 w=51.84 noto sans 400 normal 9.00pt #101828 "Nettobetrag"
+  text 495.39 494.64 w=43.20 noto sans 400 normal 9.00pt #101828 "1.184,00 €"
+  text 340.16 509.79 w=81.28 noto sans 400 normal 9.00pt #101828 "Umsatzsteuer 19 %"
+  text 502.95 509.79 w=35.64 noto sans 400 normal 9.00pt #101828 "224,96 €"
+  rect 340.16 515.37 198.43x0.75 #101828
+  text 340.16 528.69 w=79.42 noto sans 700 normal 9.00pt #101828 "Rechnungsbetrag"
+  text 495.12 528.69 w=43.47 noto sans 700 normal 9.00pt #101828 "1.408,96 €"
+  text 70.87 553.89 w=380.47 noto sans 400 normal 10.00pt #101828 "Bitte überweisen Sie den Rechnungsbetrag bis zum 15.12.2026 unter Angabe der"
+  text 70.87 567.39 w=453.06 noto sans 400 normal 10.00pt #101828 "Rechnungsnummer auf das unten genannte Konto. Bei Fragen zu dieser Rechnung erreichen Sie"
+  text 70.87 580.89 w=142.57 noto sans 400 normal 10.00pt #101828 "uns werktags von 8 bis 17 Uhr."
+  text 70.87 606.38 w=115.66 noto sans 400 normal 10.00pt #101828 "Mit freundlichen Grüßen"
+  text 70.87 631.87 w=69.25 noto sans 400 normal 10.00pt #101828 "Beispiel GmbH"
+  text 70.87 672.37 w=83.31 noto sans 400 normal 10.00pt #101828 "Max Mustermann"
   rect 14.17 297.64 14.17x0.50 #99a1af
   rect 14.17 420.94 22.68x0.50 #99a1af
   rect 14.17 595.28 14.17x0.50 #99a1af

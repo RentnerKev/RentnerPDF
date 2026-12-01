@@ -175,7 +175,7 @@ export function Invoice({
     )
 }
 
-export const rendering: Promise<Uint8Array> = react.renderToPdf(
+export const rendering: Promise<Uint8Array<ArrayBuffer>> = react.renderToPdf(
     <Invoice
         invoice={Promise.resolve({ number: '1', overdue: false, items: [] })}
     />,

@@ -196,6 +196,10 @@ const invoiceDocument = (view: InvoiceView, logo: Logo): PdfDocument =>
                 View,
                 { style: styles.footer, fixed: true },
                 h(Text, null, view.footerLine),
+                h(Text, {
+                    render: ({ pageNumber, totalPages }) =>
+                        reportPageLabel(pageNumber, totalPages),
+                }),
             ),
         ),
     )

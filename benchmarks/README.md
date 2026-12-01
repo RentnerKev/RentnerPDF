@@ -2,19 +2,19 @@
 
 Benchmark harness from [06 – Performance](../docs/planning/06-performance.md). It has its own `package.json` so competitor libraries never enter the product's dependency graph.
 
-| Scenario | Content                                                      |
-| -------- | ------------------------------------------------------------ |
-| S1       | Hello world, one page                                        |
-| S2       | One-page invoice: logo, address block, 20-row table, footer  |
-| S3       | 100-page text report: 25 chapters with headed sections       |
-| S4       | Multi-page table: 10,000 rows, repeated header, zebra rows   |
-| S5       | Image catalog: 50 JPEG photos and 20 PNGs with alpha         |
-| S12      | 500-page statement: 24,000 rows with running totals          |
-| S14      | Authoring paths: S2, S4 and S12 via factories, JSX and React |
+| Scenario | Content                                                                        |
+| -------- | ------------------------------------------------------------------------------ |
+| S1       | Hello world, one page                                                          |
+| S2       | One-page invoice: logo, address block, 20-row table, footer with "Page x of y" |
+| S3       | 100-page text report: 25 chapters with headed sections                         |
+| S4       | Multi-page table: 10,000 rows, repeated header, zebra rows                     |
+| S5       | Image catalog: 50 JPEG photos and 20 PNGs with alpha                           |
+| S12      | 500-page statement: 24,000 rows with running totals                            |
+| S14      | Authoring paths: S2, S4 and S12 via factories, JSX and React                   |
 
 Libraries: React-PDF and pdfmake (versions pinned in `package.json`) and RentnerPDF itself. RentnerPDF is not published yet, so its adapter loads the package built in this repository (`dist/` and the native binary from `bun run build`); its install size is that build. Like the React-PDF adapter with `createElement`, it uses the documented component API through `jsx()` from `@rentnerkev/pdf/jsx-runtime`, because the harness runs `.ts` files without a JSX transform. Scenarios it cannot render are reported as "not supported" instead of failing; since Phase 2 round 2 it renders S1–S5 and S12.
 
-S2 prints the same pre-formatted strings in every library: RentnerPDF builds the item table with `Table`, `Row` and `Cell` (relative `fr` column widths, `even:` zebra rows) and uses the font's own line height (`leading-[normal]`) like React-PDF and pdfmake. Its footer has no "Page x of y" in any library until RentnerPDF gets page-number placeholders (D-10, Phase 2 round 2); the report shows this note.
+S2 prints the same pre-formatted strings in every library: RentnerPDF builds the item table with `Table`, `Row` and `Cell` (relative `fr` column widths, `even:` zebra rows) and uses the font's own line height (`leading-[normal]`) like React-PDF and pdfmake. The footer shows the bank line and "Page 1 of 1" in every library: React-PDF with a fixed `render` text, pdfmake with its `footer` function, RentnerPDF with the `PageNumber`/`TotalPages` placeholders in an absolutely positioned footer.
 
 S5 draws 70 images at 150 × 112.5 pt with a caption, three per row and twelve per A4 page (six pages): 50 landscape photos (baseline JPEG, 320 × 240) and 20 badges with soft alpha edges (RGBA PNG, 240 × 180). The harness draws them procedurally with a fixed seed and encodes them itself (`src/lib/jpeg.ts`, `src/lib/png.ts`), so no binary fixtures are needed; `bun run bench` writes them once to `results/inputs/` before any process is measured, and every library reads the same files. Each adapter passes them the idiomatic way (pdfmake: data URLs in `images`, React-PDF: `{ data, format }`, RentnerPDF: `<Image src={bytes}>`). The correctness gate also counts the image XObjects. RentnerPDF's warm renders reuse the decoded PNGs from its engine-scoped image cache (on by default); its first render shows the cost without the cache.
 

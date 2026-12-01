@@ -1,4 +1,5 @@
 import { invoiceView, sampleItems } from '../lib/invoice.ts'
+import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceData, InvoiceScenario } from './Types/scenario.ts'
 
 // Placeholder parties only; no real personal or company data.
@@ -29,7 +30,7 @@ const view = invoiceView(invoice)
 export const invoiceScenario: InvoiceScenario = {
     id: 's2',
     kind: 'invoice',
-    title: 'One-page invoice (logo, address block, 20-row table, footer)',
+    title: 'One-page invoice (logo, address block, 20-row table, footer with "Page x of y")',
     pages: 1,
     invoice,
     view,
@@ -50,6 +51,6 @@ export const invoiceScenario: InvoiceScenario = {
         ...view.rows.flat(),
         ...view.totals.flat(),
         view.footerLine,
+        reportPageLabel(1, 1),
     ],
-    note: 'Defined without "Page x of y" in the footer until RentnerPDF gets page-number placeholders (D-10, Phase 2); all libraries render it without them.',
 }

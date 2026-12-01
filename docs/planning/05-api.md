@@ -410,7 +410,7 @@ type RenderInput = PdfElement | DocumentInput // elements are evaluated to the I
 interface Engine extends Disposable {
     readonly backend: 'native' | 'wasm'
     readonly themeWarnings: readonly RenderWarning[] // INVALID_THEME, Phase 3
-    render(doc: RenderInput, options?: RenderOptions): Promise<Uint8Array>
+    render(doc: RenderInput, options?: RenderOptions): Promise<PdfBytes> // Uint8Array<ArrayBuffer>
     renderDetailed(
         doc: RenderInput,
         options?: RenderOptions,
@@ -423,7 +423,7 @@ interface Engine extends Disposable {
         docs: Iterable<DocumentInput> | AsyncIterable<DocumentInput>,
         options?: BatchOptions,
     ): AsyncIterable<RenderResult>
-    renderSync(doc: RenderInput, options?: RenderOptions): Uint8Array // for scripts/CLIs; synchronous components only
+    renderSync(doc: RenderInput, options?: RenderOptions): PdfBytes // for scripts/CLIs; synchronous components only
     registerFont(font: FontSource): void
 }
 
@@ -440,7 +440,7 @@ interface RenderOptions {
 declare function renderToPdf(
     element: React.ReactNode,
     options?: RenderOptions & { engine?: Engine; timeoutMs?: number },
-): Promise<Uint8Array>
+): Promise<PdfBytes>
 declare function renderToPdfDetailed(
     element: React.ReactNode,
     options?: RenderOptions & { engine?: Engine; timeoutMs?: number },
@@ -450,7 +450,7 @@ declare function renderToPdfDetailed(
 declare function render(
     doc: RenderInput,
     options?: RenderOptions,
-): Promise<Uint8Array>
+): Promise<PdfBytes>
 ```
 
 Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` helpers live in `@rentnerkev/pdf/node` so browser/edge bundles never touch the file system.
@@ -465,14 +465,14 @@ Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` 
 
 Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js project takes one install and no build configuration in the common case.
 
-| Environment                  | Integration                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js / Bun services       | `bun add @rentnerkev/pdf`; own JSX runtime via per-file pragma or a `jsxImportSource` in a dedicated tsconfig for a `pdf/` folder; return `new Response(pdf, { headers: { 'content-type': 'application/pdf' } })` from `Bun.serve`, Hono, Express, Fastify                                                                                                                        |
-| React projects (server side) | `@rentnerkev/pdf/react` with the project's existing JSX config; components live next to the app's components and reuse `cn()`, tokens and context                                                                                                                                                                                                                                 |
-| TanStack Start               | Render inside a server function or server route that returns a `Response`; the native addon must stay out of client bundles and be kept external in the SSR/Nitro build. Verified in Phase 3 against a copy of the TanstackDummy reference project (TanStack Start 1.169, React 19.3, Tailwind 4.3, Vite 8, Nitro 3, Bun 1.4) for the Node, Bun and Cloudflare deployment presets |
-| Next.js                      | Server-side rendering in route handlers; package listed in `serverExternalPackages` (to verify)                                                                                                                                                                                                                                                                                   |
-| Browser (React SPA)          | WASM build in a Web Worker; a small `usePdf()` hook/preview component is a Phase 4+ candidate                                                                                                                                                                                                                                                                                     |
-| Cloudflare Workers           | WASM via the `workerd` export condition                                                                                                                                                                                                                                                                                                                                           |
+| Environment                  | Integration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node.js / Bun services       | `bun add @rentnerkev/pdf`; own JSX runtime via per-file pragma or a `jsxImportSource` in a dedicated tsconfig for a `pdf/` folder; return `new Response(pdf, { headers: { 'content-type': 'application/pdf' } })` from `Bun.serve`, Hono, Express, Fastify                                                                                                                                                                                                                                                                                                                                                   |
+| React projects (server side) | `@rentnerkev/pdf/react` with the project's existing JSX config; components live next to the app's components and reuse `cn()`, tokens and context                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| TanStack Start               | Render inside a server function or server route that returns a `Response`; the native addon must stay out of client bundles and be kept external in the SSR/Nitro build: `rentnerPdf()` from `@rentnerkev/pdf/vite` (decision below). Verified in Phase 3 round 2 with a fixture in CI (Linux, Windows; Nitro `node-server` and `bun` presets, `vite dev`) and a copy of the TanstackDummy reference project (TanStack Start 1.169, React 19.3, Tailwind 4.3, Vite 8, Nitro 3, Bun 1.4; `bun` preset and `vite dev`, the copy imports Bun-only modules); the Cloudflare preset waits for the `workerd` entry |
+| Next.js                      | `serverExternalPackages: ['@rentnerkev/pdf']` (verified with Next.js 16.4, `output: 'standalone'`). App Router route handlers run on Next.js' server-components React: the own JSX runtime there, or React components without hooks; React components with hooks in Pages Router API routes                                                                                                                                                                                                                                                                                                                  |
+| Browser (React SPA)          | WASM build in a Web Worker; a small `usePdf()` hook/preview component is a Phase 4+ candidate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Cloudflare Workers           | WASM via a `workerd` export condition (planned; not supported in Phase 3: the loader imports the glue by a computed specifier and reads the fonts from files)                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 | Option                                                                                                                                                               | Pros                                                                               | Cons                                                                       |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -483,6 +483,14 @@ Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js pro
 **Recommendation:** B, decided in Phase 3 after testing whether the default Vite/Nitro behavior already handles the native addon correctly. If it does, stay with A.
 
 **Decision (30.11.2026):** Accepted. The recipes are part of Phase 3; whether the optional Vite plugin is needed is decided there, after the TanStack Start/Nitro check.
+
+**Decision (01.12.2026, Phase 3 round 2): B.** The check in TanStack Start 1.169.7 with Nitro 3.0.261103-rc and Vite 8.3.8 (the committed fixture and a TanstackDummy copy) showed that the default handling fails:
+
+- Nitro bundles `@rentnerkev/pdf` into `.output/server/_libs` (it keeps only packages on its own list of native packages external, such as `sharp`). The build succeeds, but the server cannot read the bundled fonts (HTTP 500), and the native addon resolves only through the project's `node_modules` above `.output`. `vite dev` works without configuration.
+- `traceDeps: ['@rentnerkev/pdf']` keeps the engine external and copies it with fonts and the platform binary, but then the app's components run on the bundled React and `react-dom/static` on the external copy: the first hook fails (`Cannot read properties of null (reading 'use')`). `react` and `react-dom` have to be external as well.
+- An engine import in a client component only produces Vite warnings ("externalized for browser compatibility") and crashes in the browser. Server routes, server functions and route files that mix a component with server handlers keep the engine out of the client bundle.
+
+`@rentnerkev/pdf/vite` therefore exports `rentnerPdf()`: a Vite plugin without a dependency on Vite or Nitro whose `nitro` property (Nitro 3 installs it as a Nitro module) adds `@rentnerkev/pdf`, `react` and `react-dom` (when installed) to `traceDeps`, and which fails a client build that imports `@rentnerkev/pdf`, `/react` or `/node`. Node.js and Bun services need no configuration; Next.js needs `serverExternalPackages` and no plugin. The same checks led to three package changes: literal font URLs and one literal `require` per platform package, so file tracers (Next.js output tracing, Nitro) copy the fonts and the binary, and `PdfBytes` (`Uint8Array<ArrayBuffer>`) as the type of rendered PDFs, so `new Response(pdf)` type-checks with TypeScript 7 and DOM types. Recipes: [`docs/recipes`](../recipes/README.md).
 
 ## Reusable templates
 
@@ -501,5 +509,5 @@ Goal: adding RentnerPDF to an existing React, TanStack Start, Bun or Node.js pro
 | `@rentnerkev/pdf/wasm`                            | Explicit WASM entry (manual initialization, custom `.wasm` URL)                                                                                              |
 | `@rentnerkev/pdf/tailwind.css`                    | Tailwind v4 `@theme` defaults and print `@utility` stubs for IntelliSense and theme sharing                                                                  |
 | `@rentnerkev/pdf/tailwind-merge`                  | Config object for `extendTailwindMerge` (no dependency)                                                                                                      |
-| `@rentnerkev/pdf/vite`                            | Optional Vite plugin, only if D-23 selects option B                                                                                                          |
+| `@rentnerkev/pdf/vite`                            | Optional Vite plugin `rentnerPdf()` (D-23 option B): Nitro `traceDeps` and a client-bundle guard                                                             |
 | `@rentnerkev/pdf/ai`                              | Ecosystem documentation helpers                                                                                                                              |

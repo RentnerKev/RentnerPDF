@@ -1,0 +1,232 @@
+# TanStack Start
+
+A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. Verified with TanStack Start 1.169.7, React 19.3.1, Vite 8.3.8, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5: in CI on Linux and Windows with the fixture in [`.github/fixtures/tanstack-start`](../../.github/fixtures/tanstack-start) (Nitro `node-server` and `bun` presets, each output run away from the project, and `vite dev`), and locally in a copy of the TanstackDummy reference app (`bun` preset and `vite dev`).
+
+## Install
+
+```sh
+bun add @rentnerkev/pdf clsx tailwind-merge
+```
+
+## Configuration
+
+Add the plugin to `vite.config.ts`, before the framework plugins:
+
+```ts
+import { rentnerPdf } from '@rentnerkev/pdf/vite'
+import tailwindcss from '@tailwindcss/vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import viteReact from '@vitejs/plugin-react'
+import { nitro } from 'nitro/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+    plugins: [
+        rentnerPdf(),
+        tailwindcss(),
+        tanstackStart(),
+        nitro(),
+        viteReact(),
+    ],
+})
+```
+
+**The pitfall it fixes:** Nitro bundles the server's dependencies into `.output/server` and copies only packages it knows to need their files (such as `sharp`). Without the plugin it bundles `@rentnerkev/pdf` as well: `vite build` succeeds and `vite dev` works, but the built server answers with "Cannot read the default fonts bundled with @rentnerkev/pdf", and the native addon resolves only while `.output` sits inside the project. `rentnerPdf()` adds `@rentnerkev/pdf`, `react` and `react-dom` to Nitro's `traceDeps`, so they stay external and land with the fonts and the platform binary in `.output/server/node_modules`. React belongs in the list: with only RentnerPDF external, the app's components and `react-dom/static` use two copies of React, and the first hook fails with `Cannot read properties of null (reading 'use')`. Without the plugin, configure the same yourself: `nitro({ traceDeps: ['@rentnerkev/pdf', 'react', 'react-dom'] })`.
+
+The plugin also turns an engine import in browser code into a build error (`… imports @rentnerkev/pdf/react into a client bundle`) instead of a crash in the browser. Server routes and server functions are safe: TanStack Start removes them and their imports from the client bundle. `@rentnerkev/pdf/tailwind-merge` and type-only imports stay allowed.
+
+## Shared `cn()` and tokens
+
+`src/lib/cn.ts`, used by the web UI and the PDFs:
+
+```ts
+import {
+    rentnerPdfMergeConfig,
+    type RentnerPdfClassGroupId,
+} from '@rentnerkev/pdf/tailwind-merge'
+import { clsx, type ClassValue } from 'clsx'
+import { extendTailwindMerge } from 'tailwind-merge'
+
+const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
+    rentnerPdfMergeConfig,
+)
+
+export const cn = (...inputs: ClassValue[]): string => twMerge(clsx(inputs))
+```
+
+`src/styles.css` gets one line for IntelliSense and the print utilities; the app's `@theme` tokens become PDF tokens:
+
+```css
+@import 'tailwindcss';
+@import '@rentnerkev/pdf/tailwind.css';
+
+@theme {
+    --color-brand: #0f766e;
+}
+```
+
+For completions in `cn()` and the table props, add to `.vscode/settings.json`: `"tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"]` and `"tailwindCSS.classAttributes": ["class", "className", "rowClassName", "headerClassName", "cellClassName"]`.
+
+## The engine
+
+`src/server/pdf-engine.ts`:
+
+```ts
+import { createEngine, type Engine } from '@rentnerkev/pdf'
+import { themeFromCssFile } from '@rentnerkev/pdf/node'
+
+let engine: Promise<Engine> | undefined
+
+// One engine per server process, created on first use.
+export const pdfEngine = (): Promise<Engine> =>
+    (engine ??= themeFromCssFile('src/styles.css').then((theme) =>
+        createEngine({ theme }),
+    ))
+```
+
+`themeFromCssFile()` reads the CSS and its `@rentnerkev/*` imports at run time, relative to the working directory: right for `vite dev` and for servers started from the project directory. When only `.output` is deployed, read the CSS at build time instead; Vite inlines it into the server bundle:
+
+```ts
+import { createEngine, themeFromCss } from '@rentnerkev/pdf'
+import appCss from '../styles.css?raw'
+
+engine ??= createEngine({
+    theme: themeFromCss(appCss, { source: 'src/styles.css' }),
+})
+```
+
+`themeFromCss()` does not follow `@import`s (it lists them in `engine.themeWarnings`), so keep the tokens the PDFs use in that file.
+
+## The document
+
+`src/pdf/invoice.tsx`, a React component like any other: hooks, context and `use()` work.
+
+```tsx
+import type { TableColumn } from '@rentnerkev/pdf'
+import {
+    Document,
+    Page,
+    PageNumber,
+    Svg,
+    Table,
+    Text,
+    TotalPages,
+    View,
+} from '@rentnerkev/pdf/react'
+import { use } from 'react'
+import { cn } from '../lib/cn.ts'
+import logo from './logo.svg?raw'
+
+const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+
+const columns = [
+    { key: 'position', header: 'Pos.', width: '12mm' },
+    { key: 'description', header: 'Beschreibung', width: '1fr' },
+    {
+        key: 'amountCents',
+        header: 'Gesamt',
+        width: '28mm',
+        align: 'right',
+        format: euro,
+        sum: true,
+    },
+] satisfies TableColumn<InvoiceItem>[]
+
+export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
+    const data = use(invoice)
+    return (
+        <Document title={`Rechnung ${data.number}`} lang="de-DE">
+            <Page
+                size="A4"
+                className="pt-[45mm] pr-[20mm] pb-[12mm] pl-[25mm] text-[10pt] text-ink"
+                footer={
+                    <Text className="text-right text-[7pt] text-gray-600">
+                        Seite <PageNumber /> von <TotalPages />
+                    </Text>
+                }
+            >
+                <View className="absolute top-[15mm] right-[20mm] left-[25mm] flex flex-row items-center gap-3 border-b-2 border-brand pb-2">
+                    <Svg src={logo} alt="Logo" className="size-[10mm]" />
+                    <Text className="text-2xl font-bold text-brand">
+                        Beispiel GmbH
+                    </Text>
+                </View>
+                <View className="h-[45mm] w-[85mm]">
+                    <Text>{data.recipient.join('\n')}</Text>
+                </View>
+                <Text
+                    role="h1"
+                    className={cn('font-bold', data.overdue && 'text-red-700')}
+                >
+                    Rechnung {data.number}
+                </Text>
+                <Table
+                    data={data.items}
+                    columns={columns}
+                    className="mt-[4.23mm] text-[9pt]"
+                    headerClassName="border-b border-brand font-bold"
+                    rowClassName="odd:bg-gray-50"
+                    runningTotals={{
+                        carryForwardLabel: 'Übertrag',
+                        broughtForwardLabel: 'Übertrag',
+                    }}
+                    footer={{ label: 'Nettobetrag' }}
+                />
+            </Page>
+        </Document>
+    )
+}
+```
+
+`Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../.github/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
+
+## Server route
+
+`src/routes/api/invoices/$number.ts` answers `GET /api/invoices/RE-2026-0042`:
+
+```ts
+import { createFileRoute } from '@tanstack/react-router'
+import { renderToPdf } from '@rentnerkev/pdf/react'
+import { createElement } from 'react'
+import { InvoiceDocument } from '../../../pdf/invoice.tsx'
+import { pdfEngine } from '../../../server/pdf-engine.ts'
+
+export const Route = createFileRoute('/api/invoices/$number')({
+    server: {
+        handlers: {
+            GET: async ({ params }) => {
+                const pdf = await renderToPdf(
+                    createElement(InvoiceDocument, {
+                        invoice: loadInvoice(params.number),
+                    }),
+                    { engine: await pdfEngine(), timeoutMs: 10_000 },
+                )
+                return new Response(pdf, {
+                    headers: {
+                        'content-type': 'application/pdf',
+                        'content-disposition': `inline; filename="${params.number}.pdf"`,
+                    },
+                })
+            },
+        },
+    },
+})
+```
+
+## Server function
+
+The same response from a server function the page calls (`createServerFn` handlers may return a `Response`):
+
+```ts
+import { createServerFn } from '@tanstack/react-start'
+
+export const getInvoicePdf = createServerFn({ method: 'GET' })
+    .validator((number: string) => number)
+    .handler(({ data }) => invoicePdfResponse(data))
+```
+
+## Deployment
+
+- `vite build` with the preset you deploy (`node-server`, `bun`, or `NITRO_PRESET=…`) on the platform you run on: Nitro copies the platform binary installed in the build environment.
+- Cloudflare and other edge presets are not supported yet (see [Cloudflare Workers](cloudflare-workers.md)).
+- Run the server with `NODE_ENV=production`: React's development build renders several times slower.

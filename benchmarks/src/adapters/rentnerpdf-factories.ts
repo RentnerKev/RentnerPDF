@@ -3,6 +3,7 @@
 // the IR builders both JSX paths compile to. No elements, no evaluation:
 // the measured path is IR objects, encoding and the engine.
 import { pathToFileURL } from 'node:url'
+import type { Placeholder } from '../../../web/src/ir/ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
@@ -24,7 +25,8 @@ type Row = { t: 'row' } & RowNodeInput
 type Cell = { t: 'cell' } & CellNodeInput
 
 /** What a factory call returns. */
-type FactoryNode = DocumentInput | PageInput | NodeInput | Row | Cell
+type FactoryNode =
+    DocumentInput | PageInput | NodeInput | Row | Cell | Placeholder
 
 /** The part of the `@rentnerkev/pdf` API this adapter uses. */
 interface RentnerPdfFactories {
@@ -35,11 +37,16 @@ interface RentnerPdfFactories {
     document(attributes: object, pages: readonly PageInput[]): DocumentInput
     page(attributes: object, children: readonly NodeInput[]): PageInput
     view(attributes: object, children: readonly NodeInput[]): NodeInput
-    text(attributes: object, content: string): NodeInput
+    text(
+        attributes: object,
+        content: string | readonly (string | Placeholder)[],
+    ): NodeInput
     image(attributes: object): NodeInput
     table(attributes: object, rows?: readonly Row[]): NodeInput
     row(attributes: object, cells: readonly Cell[]): Row
     cell(attributes: object, content: string): Cell
+    pageNumber(attributes: object): Placeholder
+    totalPages(attributes: object): Placeholder
 }
 
 const load = async (): Promise<RentnerPdfFactories> => {
@@ -70,7 +77,13 @@ const factoryBuild =
             case 'View':
                 return pdf.view(attributes, list(children) as NodeInput[])
             case 'Text':
-                return pdf.text(attributes, String(children ?? ''))
+                // Strings, or strings and placeholders ("Page x of y").
+                return pdf.text(
+                    attributes,
+                    Array.isArray(children)
+                        ? (children as (string | Placeholder)[])
+                        : String(children ?? ''),
+                )
             case 'Image':
                 return pdf.image(attributes)
             case 'Table':
@@ -81,6 +94,10 @@ const factoryBuild =
                 return pdf.row(attributes, list(children) as Cell[])
             case 'Cell':
                 return pdf.cell(attributes, String(children ?? ''))
+            case 'PageNumber':
+                return pdf.pageNumber(attributes)
+            case 'TotalPages':
+                return pdf.totalPages(attributes)
         }
     }
 

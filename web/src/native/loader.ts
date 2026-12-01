@@ -12,6 +12,13 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
+// `createRequire` is only called inside functions: browser bundles of the
+// main entry replace `node:module` with an empty module, so nothing may call
+// it while loading.
+let nodeRequire: NodeJS.Require | undefined
+const requireFile = (id: string): NativeBinding =>
+    (nodeRequire ??= createRequire(import.meta.url))(id) as NativeBinding
+
 // macOS has no native package (no Apple CI); it uses the WebAssembly backend.
 const supportedTargets = new Set([
     'win32-x64-msvc',
@@ -22,9 +29,32 @@ const supportedTargets = new Set([
     'linux-arm64-musl',
 ])
 
-// Created on first use: browser bundles of the main entry replace
-// `node:module` with an empty module, so nothing may call it while loading.
-let requireModule: NodeJS.Require | undefined
+/**
+ * Loads the platform package of a target. The literal specifiers next to a
+ * local `createRequire` let file tracers (Next.js output tracing, Nitro,
+ * Vercel) find the packages and copy the installed binary; a wrapper around
+ * `require` would hide them.
+ */
+function requirePlatformPackage(target: string): NativeBinding {
+    const require = createRequire(import.meta.url)
+    switch (target) {
+        case 'win32-x64-msvc':
+            return require('@rentnerkev/pdf-win32-x64-msvc') as NativeBinding
+        case 'win32-arm64-msvc':
+            return require('@rentnerkev/pdf-win32-arm64-msvc') as NativeBinding
+        case 'linux-x64-gnu':
+            return require('@rentnerkev/pdf-linux-x64-gnu') as NativeBinding
+        case 'linux-x64-musl':
+            return require('@rentnerkev/pdf-linux-x64-musl') as NativeBinding
+        case 'linux-arm64-gnu':
+            return require('@rentnerkev/pdf-linux-arm64-gnu') as NativeBinding
+        case 'linux-arm64-musl':
+            return require('@rentnerkev/pdf-linux-arm64-musl') as NativeBinding
+        default:
+            throw new Error(`No platform package for ${target}`)
+    }
+}
+
 let cachedBinding: NativeBinding | undefined
 
 /**
@@ -67,17 +97,20 @@ export function loadNativeBinding(
     const target =
         options.target ??
         nativeTargetName(process.platform, process.arch, isMusl())
-    const candidates = [
-        ...(libraryPath ? [libraryPath] : []),
+    const candidates: (() => NativeBinding)[] = [
+        ...(libraryPath ? [() => requireFile(libraryPath)] : []),
         ...(target
-            ? [`./rentnerpdf.${target}.node`, `@rentnerkev/pdf-${target}`]
+            ? [
+                  // A local build next to this file (`bun run build:native`).
+                  () => requireFile(`./rentnerpdf.${target}.node`),
+              ]
             : []),
+        ...(target ? [() => requirePlatformPackage(target)] : []),
     ]
     const failures: unknown[] = []
-    requireModule ??= createRequire(import.meta.url)
-    for (const candidate of candidates) {
+    for (const load of candidates) {
         try {
-            return requireModule(candidate) as NativeBinding
+            return load()
         } catch (error) {
             failures.push(error)
         }

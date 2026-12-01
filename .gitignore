@@ -26,3 +26,9 @@ packages/
 
 # Benchmark results and output PDFs (published results link their commit instead)
 benchmarks/results/
+
+# Build output of the framework fixtures when run in place (CI copies them)
+.github/fixtures/*/.output/
+.github/fixtures/*/.nitro/
+.github/fixtures/*/.tanstack/
+.github/fixtures/*/src/routeTree.gen.ts
