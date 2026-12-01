@@ -14,6 +14,8 @@ const usage = `Usage: bun run bench:publish <results.json>... [options]
 
   --out <file>    the report (default: docs/benchmarks.md)
   --raw <file>    the merged raw data (default: docs/benchmark-results.json)
+  --preliminary   mark every number as preliminary (measured before the
+                  measuring phase that precedes the release candidate)
 `
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url))
@@ -76,6 +78,7 @@ const main = async (): Promise<void> => {
     const report = publishedReport(results, {
         rawData: relative(join(out, '..'), raw).replaceAll('\\', '/'),
         repository: await repositoryUrl(),
+        preliminary: args.includes('--preliminary'),
     })
     await writeFile(out, report)
     await writeFile(raw, `${JSON.stringify(results, null, 4)}\n`)

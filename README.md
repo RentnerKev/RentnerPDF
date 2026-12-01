@@ -25,7 +25,7 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Descr
 - [Migrating from React-PDF](docs/migrating-from-react-pdf.md): component and prop mapping, what has no equivalent yet, a side-by-side invoice
 - [Framework recipes](docs/recipes/README.md): Node.js (`node:http`, Express, Fastify, Hono), `Bun.serve`, TanStack Start (with the `rentnerPdf()` Vite plugin from `@rentnerkev/pdf/vite`), Next.js; each with install, configuration and its pitfall
 - [Tailwind support matrix](docs/tailwind-support.md): every utility and what it does on paper
-- [Benchmarks](docs/benchmarks.md): RentnerPDF against React-PDF and pdfmake on GitHub-hosted runners, losses included, with method and raw data ([harness](benchmarks/README.md))
+- [Benchmarks](docs/benchmarks.md): preliminary numbers for RentnerPDF against React-PDF and pdfmake on GitHub-hosted runners, losses included, with method and raw data ([harness](benchmarks/README.md)); the final numbers are measured before the release candidate
 - Playground: `bun run build:wasm`, then `bun run playground:dev` serves a local JSX editor with a live PDF preview on WebAssembly at `http://127.0.0.1:4173` and rebuilds on changes; `bun run playground:build` writes a static build to `web/playground/dist` ([notes](web/playground/README.md))
 
 ## Planned features

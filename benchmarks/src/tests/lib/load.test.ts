@@ -11,10 +11,12 @@ import {
     parseJob,
 } from '../../lib/jobs.ts'
 import { losses } from '../../lib/losses.ts'
+import { missingScenarios, publishedReport } from '../../lib/publish.ts'
 import { backendSection } from '../../lib/report-backends.ts'
 import { massSection, scaling, serverSection } from '../../lib/report-load.ts'
 import { latencySummary } from '../../lib/stats.ts'
 import type {
+    BenchmarkResults,
     MassPoint,
     RunRecord,
     ServerResult,
@@ -236,5 +238,64 @@ describe('child failures', () => {
             }),
         ).toBe('b c FATAL heap')
         expect(failure({ ...outcome, code: 134 })).toBe('exit code 134')
+    })
+})
+
+describe('published report', () => {
+    const results = {
+        environment: {
+            date: '2026-12-01T00:00:00.000Z',
+            commit: 'abcdef0123456789',
+            os: 'linux',
+            arch: 'x64',
+            cpu: 'test',
+            cores: 4,
+            memoryBytes: 1024 ** 3,
+            runtimes: { node: '24.0.0' },
+            quick: false,
+        },
+        libraries: [],
+        records: [
+            {
+                library: 'pdfmake',
+                scenario: 's13',
+                runtime: 'node',
+                server: server(300, 110),
+                gate: passed,
+            },
+        ],
+    } satisfies BenchmarkResults
+
+    test('names the scenarios that were not measured', () => {
+        expect(missingScenarios(results.records)).toEqual([
+            'S1',
+            'S2',
+            'S3',
+            'S4',
+            'S5',
+            'S8',
+            'S9',
+            'S11',
+            'S12',
+        ])
+    })
+
+    test('marks preliminary numbers only when asked', () => {
+        const options = {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+        }
+        expect(publishedReport([results], options)).not.toContain(
+            'Preliminary numbers',
+        )
+        const report = publishedReport([results], {
+            ...options,
+            preliminary: true,
+        })
+        expect(report).toContain('**Preliminary numbers.**')
+        expect(report).toContain('Not measured in this run: S1, S2')
+        expect(report).toContain(
+            'https://example.com/repo/commit/abcdef0123456789',
+        )
     })
 })

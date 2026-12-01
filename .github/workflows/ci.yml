@@ -163,10 +163,7 @@ jobs:
     benchmarks:
         name: benchmarks
         runs-on: ubuntu-latest
-        timeout-minutes: 40
-        env:
-            WASM_BINDGEN_VERSION: 0.2.130
-            WASM_BINDGEN_SHA256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
+        timeout-minutes: 30
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -189,23 +186,6 @@ jobs:
               # The rentnerpdf adapter loads this repository's build (dist/ and the native binary).
               run: bun run build
 
-            - name: Install verified wasm-bindgen
-              shell: bash
-              run: |
-                  archive="wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl"
-                  curl --fail --silent --show-error --location \
-                    --output "$RUNNER_TEMP/$archive.tar.gz" \
-                    "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/$archive.tar.gz"
-                  echo "$WASM_BINDGEN_SHA256  $RUNNER_TEMP/$archive.tar.gz" | sha256sum --check --strict
-                  tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
-                  install -m 0755 "$RUNNER_TEMP/$archive/wasm-bindgen" "$RUNNER_TEMP/wasm-bindgen"
-
-            - name: Build the WebAssembly engine for its adapter
-              # rentnerpdf-wasm (S10) loads web/src/wasm/pkg.
-              env:
-                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
-              run: bun run build:wasm
-
             - name: Install harness dependencies
               working-directory: benchmarks
               run: bun install --frozen-lockfile --ignore-scripts
@@ -216,12 +196,11 @@ jobs:
               run: bun run check
 
             - name: Smoke-run the harness
-              # Hosted runners are too noisy for comparable numbers (D-12); this only proves the pipeline.
-              # S11 (5,000 pages) takes minutes in React-PDF; the full report runs it for every library.
+              # A short check of the orchestrator and the load scenarios; the tests above
+              # already render every document scenario with every adapter. Measurements run
+              # on demand in the Benchmark report and Performance workflows (D-12, D-13).
               working-directory: benchmarks
-              run: |
-                  bun run bench --quick --runtime bun --cold-runs 1 --scenario s1,s2,s3,s4,s5,s8,s9,s12,s13
-                  bun run bench --quick --runtime bun --cold-runs 1 --scenario s11 --library rentnerpdf,rentnerpdf-wasm
+              run: bun run bench --quick --runtime bun --cold-runs 1 --scenario s2,s8,s9,s13 --library pdfmake,rentnerpdf
 
     react:
         # The React path (D-09) on the oldest supported React 19.x, the latest

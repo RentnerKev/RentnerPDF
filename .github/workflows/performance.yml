@@ -7,13 +7,18 @@ name: Performance
 # unless a maintainer accepts it: the `performance-regression-accepted`
 # label plus one `Performance-Regression-Accepted: <budget>: <why>` line per
 # budget in the PR body. Label and body changes re-run the check.
+#
+# Maintainer decision (01.12.2026): no measuring while features are still
+# being built. Until the measuring phase after Phase 6 the check runs on
+# demand only; then these triggers come back:
+#
+#     pull_request:
+#         branches: [main]
+#         types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+#     push:
+#         branches: [main]
 
 on:
-    pull_request:
-        branches: [main]
-        types: [opened, synchronize, reopened, labeled, unlabeled, edited]
-    push:
-        branches: [main]
     workflow_dispatch:
 
 concurrency:
