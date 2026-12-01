@@ -1,5 +1,6 @@
 // Compile-time checks for the generated IR types (tsconfig.type-tests.json).
 import type {
+    CellNodeInput,
     DocumentInput,
     EngineOptions,
     ImageNodeInput,
@@ -7,6 +8,8 @@ import type {
     NodeInput,
     RenderResult,
     RenderWarning,
+    RowNodeInput,
+    TableNodeInput,
     ViewNodeInput,
 } from '../../index.ts'
 
@@ -100,9 +103,121 @@ export const viewFieldsMatch: Equal<
 > = true
 
 export const unknownNode = {
-    // @ts-expect-error -- `table` is not an IR v0 node kind.
-    pages: [{ children: [{ t: 'table' }] }],
+    // @ts-expect-error -- `list` is not an IR v0 node kind.
+    pages: [{ children: [{ t: 'list' }] }],
 } satisfies DocumentInput
+
+export const invoiceTable = {
+    pages: [
+        {
+            children: [
+                {
+                    t: 'table',
+                    columns: [
+                        { width: '1fr' },
+                        {
+                            width: 80,
+                            align: 'right',
+                            sum: true,
+                            format: {
+                                minorUnits: 2,
+                                decimal: ',',
+                                group: '.',
+                                suffix: ' €',
+                            },
+                        },
+                    ],
+                    cellClassName: 'px-2 py-1',
+                    repeatHeader: true,
+                    runningTotals: {
+                        carryForwardLabel: 'Übertrag',
+                        broughtForwardLabel: 'Übertrag',
+                    },
+                    children: [
+                        {
+                            t: 'row',
+                            header: true,
+                            children: [
+                                {
+                                    t: 'cell',
+                                    colSpan: 2,
+                                    children: [{ t: 'text', text: 'Items' }],
+                                },
+                            ],
+                        },
+                        {
+                            t: 'row',
+                            className: 'odd:bg-gray-50',
+                            children: [
+                                {
+                                    t: 'cell',
+                                    rowSpan: 1,
+                                    children: [
+                                        { t: 'image', src: new Uint8Array() },
+                                    ],
+                                },
+                                {
+                                    t: 'cell',
+                                    value: 1250,
+                                    style: { verticalAlign: 'bottom' },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+    ],
+} satisfies DocumentInput
+
+export const rowOutsideTable = {
+    // @ts-expect-error -- rows belong to tables.
+    pages: [{ children: [{ t: 'row' }] }],
+} satisfies DocumentInput
+
+export const textInRow = {
+    pages: [
+        {
+            children: [
+                {
+                    t: 'table',
+                    // @ts-expect-error -- rows hold cells only.
+                    children: [
+                        { t: 'row', children: [{ t: 'text', text: 'x' }] },
+                    ],
+                },
+            ],
+        },
+    ],
+} satisfies DocumentInput
+
+export const totalsNeedLabels = {
+    pages: [
+        {
+            children: [
+                {
+                    t: 'table',
+                    // @ts-expect-error -- running totals need both labels.
+                    runningTotals: { carryForwardLabel: 'Übertrag' },
+                },
+            ],
+        },
+    ],
+} satisfies DocumentInput
+
+// Table inputs follow the generated IR; only children differ.
+export const tableFieldsMatch: Equal<
+    keyof Omit<TableNodeInput, 'children'>,
+    keyof Omit<ir.TableNode, 'children'>
+> = true
+export const rowFieldsMatch: Equal<
+    keyof Omit<RowNodeInput, 'children'>,
+    keyof Omit<ir.RowNode, 'children'>
+> = true
+export const cellFieldsMatch: Equal<
+    keyof Omit<CellNodeInput, 'children'>,
+    keyof Omit<ir.CellNode, 'children'>
+> = true
 
 export const textWithoutContent = {
     // @ts-expect-error -- text nodes need `text`.

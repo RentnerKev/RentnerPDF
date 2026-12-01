@@ -1,0 +1,251 @@
+tables: 3 pages
+
+page 1: 419.53 x 595.28
+  text 34.02 48.55 w=203.97 noto sans 700 normal 14.00pt #193cb8 "Kontoauszug November 2026"
+  text 34.02 63.35 w=198.46 noto sans 400 normal 8.00pt #4a5565 "Konto DE00 0000 0000 0000 0000 00 · Beispiel GmbH"
+  rect 34.02 76.79 351.50x16.82 #193cb8
+  rect 34.02 92.86 351.50x0.75 #101828
+  text 38.27 87.93 w=27.12 noto sans 700 normal 8.00pt #ffffff "Datum"
+  text 94.96 87.93 w=55.50 noto sans 700 normal 8.00pt #ffffff "Buchungstext"
+  text 354.43 87.93 w=26.83 noto sans 700 normal 8.00pt #ffffff "Betrag"
+  rect 34.02 93.61 351.50x16.07 #f3f4f6
+  text 38.27 104.75 w=40.90 noto sans 400 normal 8.00pt #101828 "01.11.2026"
+  text 94.96 104.75 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 354.16 104.75 w=27.10 noto sans 400 normal 8.00pt #101828 "12,50 €"
+  text 38.27 120.82 w=40.90 noto sans 400 normal 8.00pt #101828 "02.11.2026"
+  text 94.96 120.82 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 351.58 120.82 w=29.68 noto sans 400 normal 8.00pt #c10007 "-91,69 €"
+  rect 34.02 125.75 351.50x16.07 #f3f4f6
+  text 38.27 136.89 w=40.90 noto sans 400 normal 8.00pt #101828 "03.11.2026"
+  text 94.96 136.89 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 349.58 136.89 w=31.68 noto sans 400 normal 8.00pt #101828 "170,88 €"
+  text 38.27 152.95 w=40.90 noto sans 400 normal 8.00pt #101828 "04.11.2026"
+  text 94.96 152.95 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 163.35 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 349.58 158.15 w=31.68 noto sans 400 normal 8.00pt #101828 "250,07 €"
+  rect 34.02 168.29 351.50x16.07 #f3f4f6
+  text 38.27 179.42 w=40.90 noto sans 400 normal 8.00pt #101828 "05.11.2026"
+  text 94.96 179.42 w=97.36 noto sans 400 normal 8.00pt #101828 "Dauerauftrag Miete Lager"
+  text 347.01 179.42 w=34.26 noto sans 400 normal 8.00pt #c10007 "-329,26 €"
+  text 38.27 195.49 w=40.90 noto sans 400 normal 8.00pt #101828 "06.11.2026"
+  text 94.96 195.49 w=24.87 noto sans 400 normal 8.00pt #101828 "Zinsen"
+  text 349.58 195.49 w=31.68 noto sans 400 normal 8.00pt #101828 "408,45 €"
+  rect 34.02 200.42 351.50x16.07 #f3f4f6
+  text 38.27 211.56 w=40.90 noto sans 400 normal 8.00pt #101828 "07.11.2026"
+  text 94.96 211.56 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 349.58 211.56 w=31.68 noto sans 400 normal 8.00pt #101828 "487,64 €"
+  text 38.27 227.63 w=40.90 noto sans 400 normal 8.00pt #101828 "08.11.2026"
+  text 94.96 227.63 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 347.01 227.63 w=34.26 noto sans 400 normal 8.00pt #c10007 "-566,83 €"
+  rect 34.02 232.56 351.50x16.07 #f3f4f6
+  text 38.27 243.70 w=40.90 noto sans 400 normal 8.00pt #101828 "09.11.2026"
+  text 94.96 243.70 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 349.58 243.70 w=31.68 noto sans 400 normal 8.00pt #101828 "646,02 €"
+  text 38.27 259.77 w=40.90 noto sans 400 normal 8.00pt #101828 "10.11.2026"
+  text 94.96 259.77 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 270.17 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 349.58 264.97 w=31.68 noto sans 400 normal 8.00pt #101828 "725,21 €"
+  rect 34.02 275.10 351.50x16.07 #f3f4f6
+  text 38.27 286.24 w=40.90 noto sans 400 normal 8.00pt #101828 "11.11.2026"
+  text 94.96 286.24 w=97.36 noto sans 400 normal 8.00pt #101828 "Dauerauftrag Miete Lager"
+  text 347.01 286.24 w=34.26 noto sans 400 normal 8.00pt #c10007 "-804,40 €"
+  text 38.27 302.31 w=40.90 noto sans 400 normal 8.00pt #101828 "12.11.2026"
+  text 94.96 302.31 w=24.87 noto sans 400 normal 8.00pt #101828 "Zinsen"
+  text 349.58 302.31 w=31.68 noto sans 400 normal 8.00pt #101828 "883,59 €"
+  rect 34.02 307.24 351.50x16.07 #f3f4f6
+  text 38.27 318.38 w=40.90 noto sans 400 normal 8.00pt #101828 "13.11.2026"
+  text 94.96 318.38 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 349.58 318.38 w=31.68 noto sans 400 normal 8.00pt #101828 "962,78 €"
+  text 38.27 334.45 w=40.90 noto sans 400 normal 8.00pt #101828 "14.11.2026"
+  text 94.96 334.45 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 340.29 334.45 w=40.98 noto sans 400 normal 8.00pt #c10007 "-1.041,97 €"
+  rect 34.02 339.38 351.50x16.07 #f3f4f6
+  text 38.27 350.52 w=40.90 noto sans 400 normal 8.00pt #101828 "15.11.2026"
+  text 94.96 350.52 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 342.86 350.52 w=38.40 noto sans 400 normal 8.00pt #101828 "1.121,16 €"
+  text 38.27 366.59 w=40.90 noto sans 400 normal 8.00pt #101828 "16.11.2026"
+  text 94.96 366.59 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 376.99 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 342.86 371.79 w=38.40 noto sans 400 normal 8.00pt #101828 "1.200,35 €"
+  rect 34.02 381.92 351.50x16.07 #f3f4f6
+  text 38.27 393.06 w=40.90 noto sans 400 normal 8.00pt #101828 "17.11.2026"
+  text 94.96 393.06 w=97.36 noto sans 400 normal 8.00pt #101828 "Dauerauftrag Miete Lager"
+  text 340.29 393.06 w=40.98 noto sans 400 normal 8.00pt #c10007 "-1.279,54 €"
+  text 38.27 409.12 w=40.90 noto sans 400 normal 8.00pt #101828 "18.11.2026"
+  text 94.96 409.12 w=24.87 noto sans 400 normal 8.00pt #101828 "Zinsen"
+  text 342.86 409.12 w=38.40 noto sans 400 normal 8.00pt #101828 "1.358,73 €"
+  rect 34.02 414.06 351.50x16.07 #f3f4f6
+  text 38.27 425.19 w=40.90 noto sans 400 normal 8.00pt #101828 "19.11.2026"
+  text 94.96 425.19 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 342.86 425.19 w=38.40 noto sans 400 normal 8.00pt #101828 "1.437,92 €"
+  text 38.27 441.26 w=40.90 noto sans 400 normal 8.00pt #101828 "20.11.2026"
+  text 94.96 441.26 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 340.29 441.26 w=40.98 noto sans 400 normal 8.00pt #c10007 "-1.517,11 €"
+  rect 34.02 446.19 351.50x16.07 #f3f4f6
+  text 38.27 457.33 w=40.90 noto sans 400 normal 8.00pt #101828 "21.11.2026"
+  text 94.96 457.33 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 342.86 457.33 w=38.40 noto sans 400 normal 8.00pt #101828 "1.596,30 €"
+  text 38.27 473.40 w=40.90 noto sans 400 normal 8.00pt #101828 "22.11.2026"
+  text 94.96 473.40 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 483.80 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 342.86 478.60 w=38.40 noto sans 400 normal 8.00pt #101828 "1.675,49 €"
+  rect 34.02 488.73 351.50x16.07 #f3f4f6
+  text 38.27 499.87 w=40.90 noto sans 400 normal 8.00pt #101828 "23.11.2026"
+  text 94.96 499.87 w=97.36 noto sans 400 normal 8.00pt #101828 "Dauerauftrag Miete Lager"
+  text 340.29 499.87 w=40.98 noto sans 400 normal 8.00pt #c10007 "-1.754,68 €"
+  text 38.27 515.94 w=40.90 noto sans 400 normal 8.00pt #101828 "24.11.2026"
+  text 94.96 515.94 w=24.87 noto sans 400 normal 8.00pt #101828 "Zinsen"
+  text 342.86 515.94 w=38.40 noto sans 400 normal 8.00pt #101828 "1.833,87 €"
+  rect 34.02 520.87 351.50x16.07 #f3f4f6
+  text 38.27 532.01 w=40.90 noto sans 400 normal 8.00pt #101828 "25.11.2026"
+  text 94.96 532.01 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 342.86 532.01 w=38.40 noto sans 400 normal 8.00pt #101828 "1.913,06 €"
+  rect 34.02 536.94 351.50x16.07 #e5e7eb
+  text 38.27 548.08 w=36.19 noto sans 700 normal 8.00pt #101828 "Übertrag"
+  text 342.62 548.08 w=38.64 noto sans 700 normal 8.00pt #101828 "9.298,54 €"
+
+page 2: 419.53 x 595.28
+  rect 34.02 462.78 351.50x0.75 #101828
+  rect 34.02 34.02 351.50x16.82 #193cb8
+  rect 34.02 50.09 351.50x0.75 #101828
+  text 38.27 45.15 w=27.12 noto sans 700 normal 8.00pt #ffffff "Datum"
+  text 94.96 45.15 w=55.50 noto sans 700 normal 8.00pt #ffffff "Buchungstext"
+  text 354.43 45.15 w=26.83 noto sans 700 normal 8.00pt #ffffff "Betrag"
+  rect 34.02 50.84 351.50x16.07 #e5e7eb
+  text 38.27 61.97 w=87.41 noto sans 700 normal 8.00pt #101828 "Übertrag aus Vorseite"
+  text 342.62 61.97 w=38.64 noto sans 700 normal 8.00pt #101828 "9.298,54 €"
+  text 38.27 78.04 w=40.90 noto sans 400 normal 8.00pt #101828 "26.11.2026"
+  text 94.96 78.04 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 340.29 78.04 w=40.98 noto sans 400 normal 8.00pt #c10007 "-1.992,25 €"
+  rect 34.02 82.97 351.50x16.07 #f3f4f6
+  text 38.27 94.11 w=40.90 noto sans 400 normal 8.00pt #101828 "27.11.2026"
+  text 94.96 94.11 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 342.86 94.11 w=38.40 noto sans 400 normal 8.00pt #101828 "2.071,44 €"
+  text 38.27 110.18 w=40.90 noto sans 400 normal 8.00pt #101828 "28.11.2026"
+  text 94.96 110.18 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 120.58 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 342.86 115.38 w=38.40 noto sans 400 normal 8.00pt #101828 "2.150,63 €"
+  rect 34.02 125.51 351.50x16.07 #f3f4f6
+  text 38.27 136.65 w=40.90 noto sans 400 normal 8.00pt #101828 "01.11.2026"
+  text 94.96 136.65 w=97.36 noto sans 400 normal 8.00pt #101828 "Dauerauftrag Miete Lager"
+  text 340.29 136.65 w=40.98 noto sans 400 normal 8.00pt #c10007 "-2.229,82 €"
+  text 38.27 152.72 w=40.90 noto sans 400 normal 8.00pt #101828 "02.11.2026"
+  text 94.96 152.72 w=24.87 noto sans 400 normal 8.00pt #101828 "Zinsen"
+  text 342.86 152.72 w=38.40 noto sans 400 normal 8.00pt #101828 "2.309,01 €"
+  rect 34.02 157.65 351.50x16.07 #f3f4f6
+  text 38.27 168.79 w=40.90 noto sans 400 normal 8.00pt #101828 "03.11.2026"
+  text 94.96 168.79 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 342.86 168.79 w=38.40 noto sans 400 normal 8.00pt #101828 "2.388,20 €"
+  text 38.27 184.86 w=40.90 noto sans 400 normal 8.00pt #101828 "04.11.2026"
+  text 94.96 184.86 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 340.29 184.86 w=40.98 noto sans 400 normal 8.00pt #c10007 "-2.467,39 €"
+  rect 34.02 189.79 351.50x16.07 #f3f4f6
+  text 38.27 200.93 w=40.90 noto sans 400 normal 8.00pt #101828 "05.11.2026"
+  text 94.96 200.93 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 354.16 200.93 w=27.10 noto sans 400 normal 8.00pt #101828 "46,58 €"
+  text 38.27 217.00 w=40.90 noto sans 400 normal 8.00pt #101828 "06.11.2026"
+  text 94.96 217.00 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 227.40 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 349.58 222.20 w=31.68 noto sans 400 normal 8.00pt #101828 "125,77 €"
+  rect 34.02 232.33 351.50x16.07 #f3f4f6
+  text 38.27 243.47 w=40.90 noto sans 400 normal 8.00pt #101828 "07.11.2026"
+  text 94.96 243.47 w=97.36 noto sans 400 normal 8.00pt #101828 "Dauerauftrag Miete Lager"
+  text 347.01 243.47 w=34.26 noto sans 400 normal 8.00pt #c10007 "-204,96 €"
+  text 38.27 259.54 w=40.90 noto sans 400 normal 8.00pt #101828 "08.11.2026"
+  text 94.96 259.54 w=24.87 noto sans 400 normal 8.00pt #101828 "Zinsen"
+  text 349.58 259.54 w=31.68 noto sans 400 normal 8.00pt #101828 "284,15 €"
+  rect 34.02 264.47 351.50x16.07 #f3f4f6
+  text 38.27 275.61 w=40.90 noto sans 400 normal 8.00pt #101828 "09.11.2026"
+  text 94.96 275.61 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 349.58 275.61 w=31.68 noto sans 400 normal 8.00pt #101828 "363,34 €"
+  text 38.27 291.67 w=40.90 noto sans 400 normal 8.00pt #101828 "10.11.2026"
+  text 94.96 291.67 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 347.01 291.67 w=34.26 noto sans 400 normal 8.00pt #c10007 "-442,53 €"
+  rect 34.02 296.60 351.50x16.07 #f3f4f6
+  text 38.27 307.74 w=40.90 noto sans 400 normal 8.00pt #101828 "11.11.2026"
+  text 94.96 307.74 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 349.58 307.74 w=31.68 noto sans 400 normal 8.00pt #101828 "521,72 €"
+  text 38.27 323.81 w=40.90 noto sans 400 normal 8.00pt #101828 "12.11.2026"
+  text 94.96 323.81 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 334.21 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 349.58 329.01 w=31.68 noto sans 400 normal 8.00pt #101828 "600,91 €"
+  rect 34.02 339.14 351.50x16.07 #f3f4f6
+  text 38.27 350.28 w=40.90 noto sans 400 normal 8.00pt #101828 "13.11.2026"
+  text 94.96 350.28 w=97.36 noto sans 400 normal 8.00pt #101828 "Dauerauftrag Miete Lager"
+  text 347.01 350.28 w=34.26 noto sans 400 normal 8.00pt #c10007 "-680,10 €"
+  text 38.27 366.35 w=40.90 noto sans 400 normal 8.00pt #101828 "14.11.2026"
+  text 94.96 366.35 w=24.87 noto sans 400 normal 8.00pt #101828 "Zinsen"
+  text 349.58 366.35 w=31.68 noto sans 400 normal 8.00pt #101828 "759,29 €"
+  rect 34.02 371.28 351.50x16.07 #f3f4f6
+  text 38.27 382.42 w=40.90 noto sans 400 normal 8.00pt #101828 "15.11.2026"
+  text 94.96 382.42 w=210.86 noto sans 400 normal 8.00pt #101828 "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+  text 349.58 382.42 w=31.68 noto sans 400 normal 8.00pt #101828 "838,48 €"
+  text 38.27 398.49 w=40.90 noto sans 400 normal 8.00pt #101828 "16.11.2026"
+  text 94.96 398.49 w=118.69 noto sans 400 normal 8.00pt #101828 "Lastschrift Beispielstrom GmbH"
+  text 347.01 398.49 w=34.26 noto sans 400 normal 8.00pt #c10007 "-917,67 €"
+  rect 34.02 403.42 351.50x16.07 #f3f4f6
+  text 38.27 414.56 w=40.90 noto sans 400 normal 8.00pt #101828 "17.11.2026"
+  text 94.96 414.56 w=103.28 noto sans 400 normal 8.00pt #101828 "Gutschrift Wartungsvertrag"
+  text 349.58 414.56 w=31.68 noto sans 400 normal 8.00pt #101828 "996,86 €"
+  text 38.27 430.63 w=40.90 noto sans 400 normal 8.00pt #101828 "18.11.2026"
+  text 94.96 430.63 w=224.65 noto sans 400 normal 8.00pt #101828 "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+  text 94.96 441.03 w=120.82 noto sans 400 normal 8.00pt #101828 "und Ordner für die Buchhaltung"
+  text 342.86 435.83 w=38.40 noto sans 400 normal 8.00pt #101828 "1.076,05 €"
+  rect 34.02 445.96 351.50x0.75 #101828
+  text 38.27 457.85 w=84.49 noto sans 700 normal 8.00pt #101828 "Saldo der Buchungen"
+  text 338.05 457.85 w=43.22 noto sans 700 normal 8.00pt #101828 "14.896,25 €"
+
+page 3: 419.53 x 595.28
+  text 34.02 45.43 w=105.07 noto sans 700 normal 11.00pt #101828 "Leistungsübersicht"
+  rect 34.02 81.39 231.74x0.75 #101828
+  text 38.27 76.46 w=34.58 noto sans 700 normal 8.00pt #101828 "Leistung"
+  rect 268.59 81.39 116.92x0.75 #101828
+  text 302.67 76.46 w=48.77 noto sans 700 normal 8.00pt #101828 "Abrechnung"
+  rect 34.02 96.91 87.87x0.50 #d1d5dc
+  text 38.27 92.24 w=24.69 noto sans 400 normal 7.00pt #4a5565 "Bereich"
+  rect 124.73 96.91 141.03x0.50 #d1d5dc
+  text 128.98 92.24 w=26.52 noto sans 400 normal 7.00pt #4a5565 "Position"
+  rect 268.59 96.91 46.06x0.50 #d1d5dc
+  text 278.04 92.24 w=27.16 noto sans 400 normal 7.00pt #4a5565 "Intervall"
+  rect 317.48 96.91 68.03x0.50 #d1d5dc
+  text 359.25 92.24 w=22.01 noto sans 400 normal 7.00pt #4a5565 "Betrag"
+  rect 34.02 97.41 87.87x33.14 #eff6ff
+  rect 34.02 130.05 87.87x0.50 #d1d5dc
+  text 38.27 116.84 w=53.09 noto sans 700 normal 8.00pt #193cb8 "Infrastruktur"
+  rect 124.73 113.48 141.03x0.50 #d1d5dc
+  text 128.98 108.55 w=59.43 noto sans 400 normal 8.00pt #101828 "Server-Wartung"
+  rect 268.59 113.48 46.06x0.50 #d1d5dc
+  text 272.84 108.55 w=37.55 noto sans 400 normal 8.00pt #101828 "monatlich"
+  rect 317.48 113.48 68.03x0.50 #d1d5dc
+  text 349.58 108.55 w=31.68 noto sans 400 normal 8.00pt #101828 "480,00 €"
+  rect 124.73 130.05 141.03x0.50 #d1d5dc
+  text 128.98 125.12 w=83.19 noto sans 400 normal 8.00pt #101828 "Backup-Überwachung"
+  rect 268.59 130.05 46.06x0.50 #d1d5dc
+  text 279.02 125.12 w=25.21 noto sans 400 normal 8.00pt #101828 "täglich"
+  rect 317.48 130.05 68.03x0.50 #d1d5dc
+  text 349.58 125.12 w=31.68 noto sans 400 normal 8.00pt #101828 "120,00 €"
+  rect 34.02 130.55 87.87x49.71 #eff6ff
+  rect 34.02 179.76 87.87x0.50 #d1d5dc
+  text 38.27 158.26 w=40.32 noto sans 700 normal 8.00pt #193cb8 "Sicherheit"
+  rect 124.73 146.62 141.03x0.50 #d1d5dc
+  text 128.98 141.69 w=54.42 noto sans 400 normal 8.00pt #101828 "Firewall-Lizenz"
+  rect 268.59 146.62 46.06x0.50 #d1d5dc
+  text 277.76 141.69 w=27.71 noto sans 400 normal 8.00pt #101828 "jährlich"
+  rect 317.48 146.62 68.03x0.50 #d1d5dc
+  text 349.58 141.69 w=31.68 noto sans 400 normal 8.00pt #101828 "349,00 €"
+  rect 124.73 163.19 141.03x0.50 #d1d5dc
+  text 128.98 158.26 w=108.39 noto sans 400 normal 8.00pt #101828 "Virenschutz, 25 Arbeitsplätze"
+  rect 268.59 163.19 46.06x0.50 #d1d5dc
+  text 277.76 158.26 w=27.71 noto sans 400 normal 8.00pt #101828 "jährlich"
+  rect 317.48 163.19 68.03x0.50 #d1d5dc
+  text 349.58 158.26 w=31.68 noto sans 400 normal 8.00pt #101828 "625,00 €"
+  rect 124.73 179.76 141.03x0.50 #d1d5dc
+  text 128.98 174.83 w=60.60 noto sans 400 normal 8.00pt #101828 "Sicherheitsaudit"
+  rect 268.59 179.76 46.06x0.50 #d1d5dc
+  text 275.35 174.83 w=32.54 noto sans 400 normal 8.00pt #101828 "einmalig"
+  rect 317.48 179.76 68.03x0.50 #d1d5dc
+  text 349.58 174.83 w=31.68 noto sans 400 normal 8.00pt #101828 "890,00 €"
+  rect 34.02 196.33 280.63x0.50 #d1d5dc
+  text 256.41 191.40 w=53.98 noto sans 700 normal 8.00pt #101828 "Summe netto"
+  rect 317.48 196.33 68.03x0.50 #d1d5dc
+  text 342.62 191.40 w=38.64 noto sans 700 normal 8.00pt #101828 "2.464,00 €"

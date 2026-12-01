@@ -6,6 +6,7 @@ import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
 import { Pagination } from './documents/pagination.tsx'
+import { Tables } from './documents/tables.tsx'
 import { Typography } from './documents/typography.tsx'
 import type { CorpusDocument } from './Types/corpus.ts'
 
@@ -29,6 +30,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'pagination',
         covers: 'multi-page flow with widows/orphans, keep-with-next, avoid-inside and forced breaks',
         element: <Pagination />,
+    },
+    {
+        name: 'tables',
+        covers: 'tables: repeated header rows, zebra rows, running totals over page breaks, value cells, column and row spans, column widths, vertical alignment',
+        element: <Tables />,
     },
     {
         name: 'page-sizes',
