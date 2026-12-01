@@ -1,5 +1,6 @@
 //! Deterministic smoke fuzzing of the class parser, the color parser and the
-//! `@theme` reader; cargo-fuzz targets follow (07 – Security).
+//! `@theme` reader; `theme_properties.rs` adds property tests for the reader
+//! (07 – Security).
 
 use super::{row, system};
 use crate::style::color::parse_color;
@@ -154,6 +155,6 @@ fn random_theme_css_never_panics() {
     let mut rng = XorShift(0x0dd_ba11_f00d);
     for _ in 0..1_500 {
         let css = rng.compose(CSS_FRAGMENTS, 60);
-        let _ = read_theme_css(&css);
+        let _ = read_theme_css(&css, &[".rentner-pdf"]);
     }
 }

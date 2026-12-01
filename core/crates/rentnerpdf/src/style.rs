@@ -37,6 +37,7 @@ pub(crate) use decl::{
 pub(crate) use document::{
     ColumnWidth, DocumentStyles, LineHeight, NodeStyle, PageStyle, TextStyle, style_document,
 };
+pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use units::Length;
 
 use class_list::{ClassList, parse_class_list};
@@ -56,9 +57,7 @@ static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
 static DEFAULT_THEME: LazyLock<Arc<Theme>> =
     LazyLock::new(|| Arc::new(Theme::rentnerpdf_default(UnitContext::default())));
 
-/// Per-engine styling state: the theme and the class string cache. App
-/// themes and a configurable root font size (`themeFromCss()`,
-/// `rootFontSize`) arrive with Phase 3.
+/// Per-engine styling state: the theme and the class string cache.
 pub(crate) struct StyleSystem {
     theme: Arc<Theme>,
     cache: RwLock<HashMap<Box<str>, Arc<ClassList>>>,
@@ -67,6 +66,18 @@ pub(crate) struct StyleSystem {
 impl StyleSystem {
     pub(crate) fn new() -> Self {
         Self::with_theme(Arc::clone(&DEFAULT_THEME))
+    }
+
+    /// The built-in theme with an app theme on top, and the warnings for
+    /// the parts of it that could not be read. The default options share
+    /// the process-wide built-in theme.
+    pub(crate) fn from_options(options: &ThemeOptions) -> (Self, Vec<crate::Warning>) {
+        if options.is_default() {
+            return (Self::new(), Vec::new());
+        }
+        let (theme, issues) = Theme::from_options(options);
+        let warnings = issues.iter().map(|issue| issue.warning(options)).collect();
+        (Self::with_theme(Arc::new(theme)), warnings)
     }
 
     fn with_theme(theme: Arc<Theme>) -> Self {

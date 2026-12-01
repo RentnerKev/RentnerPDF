@@ -456,6 +456,19 @@ pub(crate) const STATIC: &[Static] = &[
         "oldstyle-nums",
         &[Decl::NumericVariant(NumericVariant::OldstyleNums)],
     ),
+    utility("ordinal", &[Decl::NumericVariant(NumericVariant::Ordinal)]),
+    utility(
+        "slashed-zero",
+        &[Decl::NumericVariant(NumericVariant::SlashedZero)],
+    ),
+    utility(
+        "diagonal-fractions",
+        &[Decl::NumericVariant(NumericVariant::DiagonalFractions)],
+    ),
+    utility(
+        "stacked-fractions",
+        &[Decl::NumericVariant(NumericVariant::StackedFractions)],
+    ),
     utility("overflow-visible", &[Decl::Overflow(Overflow::Visible)]),
     utility("overflow-hidden", &[Decl::Overflow(Overflow::Hidden)]),
     utility("overflow-clip", &[Decl::Overflow(Overflow::Clip)]),
@@ -692,6 +705,58 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("flow-root", "use block"),
     unsupported("sr-only", "visually hidden text is not supported yet"),
     unsupported("place-", "use items-*, justify-* and content-*"),
+    // Safe and last-baseline alignment (Tailwind 4.1+).
+    unsupported(
+        "items-center-safe",
+        "safe alignment is not supported yet; use items-center",
+    ),
+    unsupported(
+        "items-end-safe",
+        "safe alignment is not supported yet; use items-end",
+    ),
+    unsupported("items-baseline-last", "use items-baseline"),
+    unsupported(
+        "self-center-safe",
+        "safe alignment is not supported yet; use self-center",
+    ),
+    unsupported(
+        "self-end-safe",
+        "safe alignment is not supported yet; use self-end",
+    ),
+    unsupported("self-baseline-last", "use self-baseline"),
+    unsupported(
+        "justify-center-safe",
+        "safe alignment is not supported yet; use justify-center",
+    ),
+    unsupported(
+        "justify-end-safe",
+        "safe alignment is not supported yet; use justify-end",
+    ),
+    unsupported(
+        "justify-baseline",
+        "baseline distribution is not supported; use justify-start",
+    ),
+    unsupported(
+        "content-center-safe",
+        "safe alignment is not supported yet; use content-center",
+    ),
+    unsupported(
+        "content-end-safe",
+        "safe alignment is not supported yet; use content-end",
+    ),
+    unsupported(
+        "content-baseline",
+        "baseline distribution is not supported; use content-start",
+    ),
+    unsupported(
+        "invisible",
+        "visibility is not supported yet; use hidden to remove the box",
+    ),
+    unsupported(
+        "collapse",
+        "visibility is not supported yet; use hidden to remove the box",
+    ),
+    unsupported("inline-table", "use the Table component"),
     unsupported("justify-items-", "use items-* on grid children"),
     unsupported("justify-self-", "use self-*"),
     unsupported("mask-", "masks are not supported"),
@@ -814,4 +879,8 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     no_effect("subpixel-antialiased"),
     no_effect("not-sr-only"),
     no_effect("forced-color-adjust-"),
+    // Boxes are always visible; stacking contexts matter for blend modes only.
+    no_effect("visible"),
+    no_effect("isolate"),
+    no_effect("isolation-"),
 ];

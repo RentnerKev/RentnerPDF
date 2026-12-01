@@ -9,10 +9,8 @@ use super::candidate::{Modifier, ValueSpec, split_bracket_value, split_modifier}
 use super::decl::Decl;
 use super::theme::Theme;
 
-pub(crate) use table::{Emit, FUNCTIONAL, Functional, STATIC, Unsupported};
+pub(crate) use table::{Emit, FUNCTIONAL, Functional, STATIC, UNSUPPORTED, Unsupported};
 pub(crate) use value::{UtilityError, parse_length, parse_track_list};
-
-use table::UNSUPPORTED;
 
 /// Lookup tables built once per process from the const arrays in `table.rs`.
 #[derive(Debug)]

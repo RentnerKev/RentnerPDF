@@ -1,28 +1,60 @@
 //! Theme tokens, typed for utility lookups. The built-in default is Tailwind
-//! v4's `theme.css` (embedded unchanged), RentnerPDF's additive tokens and
-//! engine-only paper values for the shared `--rentner-*` tokens (D-22).
-//! `themeFromCss()` and JS overrides build on the same reader in Phase 3.
+//! v4's `theme.css` (embedded unchanged), `@rentnerkev/pdf/tailwind.css` and
+//! engine-only paper values for the shared `--rentner-*` tokens; app
+//! stylesheets (`themeFromCss()`) and JS overrides layer on top (D-22).
 
 pub(crate) mod css;
+mod issue;
+mod options;
+mod source;
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use super::color::{Color, parse_color};
 use super::decl::LineHeight;
 use super::units::{Length, UnitContext};
 use super::values::{Quantity, VarError, eval_quantity, split_top_level, substitute_vars};
 use css::read_theme_css;
+pub(crate) use issue::ThemeIssue;
+pub use options::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
+use source::{Origin, ThemeSource};
 
 /// Tailwind CSS v4.3.5 `theme.css` (MIT, see `assets/theme/TAILWIND-LICENSE`).
 const TAILWIND_THEME_CSS: &str = include_str!("../../assets/theme/tailwind-theme.css");
-/// RentnerPDF's additive `@theme` tokens (`bg-paper`, `text-ink`, `p-page`).
-const RENTNERPDF_TOKENS_CSS: &str = include_str!("../../assets/theme/rentnerpdf-tokens.css");
+/// `@rentnerkev/pdf/tailwind.css`: the same file serves editors
+/// (IntelliSense), tailwind-merge users and the engine's built-in tokens.
+pub(crate) const RENTNERPDF_TAILWIND_CSS: &str = include_str!("../../assets/theme/tailwind.css");
 /// Engine-only paper values for the sibling packages' `--rentner-*` tokens.
 const PAPER_TOKENS_CSS: &str = include_str!("../../assets/theme/paper-tokens.css");
 
 /// Depth of `var()` reference chains.
 pub(crate) const MAX_VAR_DEPTH: usize = 32;
+/// App stylesheets per theme; later ones are ignored with a warning.
+pub(crate) const MAX_STYLESHEETS: usize = 256;
+/// JS override variables per theme; later ones are ignored with a warning.
+pub(crate) const MAX_VARIABLES: usize = 10_000;
+/// Scope selectors per stylesheet.
+pub(crate) const MAX_SCOPES: usize = 32;
+/// Bytes of one scope selector.
+pub(crate) const MAX_SCOPE_BYTES: usize = 256;
+/// Accepted root font sizes in CSS pixels.
+const ROOT_FONT_SIZE_PX: std::ops::RangeInclusive<f32> = 1.0..=1_000.0;
+
+/// The built-in layers, read once per process.
+static BUILT_IN: LazyLock<(ThemeSource, Vec<ThemeIssue>)> = LazyLock::new(|| {
+    let mut source = ThemeSource::default();
+    let mut issues = Vec::new();
+    for css in [TAILWIND_THEME_CSS, RENTNERPDF_TAILWIND_CSS, PAPER_TOKENS_CSS] {
+        let read = read_theme_css(css, &[]);
+        issues.extend(read.issues.iter().map(|issue| ThemeIssue::Css {
+            origin: Origin::BuiltIn,
+            issue: issue.clone(),
+        }));
+        source.apply_css(read, Origin::BuiltIn);
+    }
+    (source, issues)
+});
 
 /// A `--text-*` token with its paired properties.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,26 +63,6 @@ pub(crate) struct FontSizeToken {
     pub(crate) line_height: Option<LineHeight>,
     pub(crate) letter_spacing: Option<Length>,
     pub(crate) font_weight: Option<u16>,
-}
-
-/// A problem found while building a theme; the embedded files have none.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ThemeIssue {
-    Css(css::CssIssue),
-    /// A variable references an undefined variable without fallback.
-    UndefinedVariable {
-        name: String,
-        missing: String,
-    },
-    /// A reference chain is cyclic or too deep.
-    CyclicVariable {
-        name: String,
-    },
-    /// A token in a known namespace has a value of the wrong type.
-    InvalidToken {
-        name: String,
-        value: String,
-    },
 }
 
 /// Typed theme tokens plus every resolved custom property.
@@ -75,53 +87,103 @@ impl Theme {
     /// The built-in theme: Tailwind's defaults, RentnerPDF's tokens and the
     /// paper values, in this override order.
     pub(crate) fn rentnerpdf_default(units: UnitContext) -> Self {
-        Self::from_sources(units, &[]).0
+        Self::build(&BUILT_IN.0, units).0
     }
 
-    /// The built-in theme extended by `extra` stylesheets (later ones win),
-    /// with the problems found while reading and typing them.
-    pub(crate) fn from_sources(units: UnitContext, extra: &[&str]) -> (Self, Vec<ThemeIssue>) {
+    /// Problems in the embedded files; tests require none.
+    #[cfg(test)]
+    pub(crate) fn built_in_issues() -> Vec<ThemeIssue> {
+        let mut issues = BUILT_IN.1.clone();
+        issues.extend(Self::build(&BUILT_IN.0, UnitContext::default()).1);
+        issues
+    }
+
+    /// The built-in theme with an app theme on top, and the problems found
+    /// in it. Bad input never fails: a problem skips only the affected part.
+    pub(crate) fn from_options(options: &ThemeOptions) -> (Self, Vec<ThemeIssue>) {
         let mut issues = Vec::new();
-        let mut theme_vars: Vec<(String, String)> = Vec::new();
-        let mut tokens: Vec<(String, String)> = Vec::new();
-        let built_in = [TAILWIND_THEME_CSS, RENTNERPDF_TOKENS_CSS, PAPER_TOKENS_CSS];
-        for css in built_in.iter().chain(extra) {
-            let read = read_theme_css(css);
-            theme_vars.extend(read.theme);
-            tokens.extend(read.tokens);
-            issues.extend(read.issues.into_iter().map(ThemeIssue::Css));
-        }
-        let (theme, mut build_issues) = Self::build(&theme_vars, &tokens, units);
+        let units = match options.root_font_size {
+            None => UnitContext::default(),
+            Some(px) if ROOT_FONT_SIZE_PX.contains(&px) => UnitContext::from_root_font_size_px(px),
+            Some(_) => {
+                issues.push(ThemeIssue::InvalidRootFontSize);
+                UnitContext::default()
+            }
+        };
+        let source = Self::source(options, &mut issues);
+        let (theme, mut build_issues) = Self::build(&source, units);
         issues.append(&mut build_issues);
         (theme, issues)
     }
 
-    fn build(
-        theme_vars: &[(String, String)],
-        tokens: &[(String, String)],
-        units: UnitContext,
-    ) -> (Self, Vec<ThemeIssue>) {
-        let mut issues = Vec::new();
-        // Later declarations win; unlayered `:root` tokens beat `@theme`
-        // variables of the same name, as in the browser.
-        let mut raw: HashMap<&str, &str> = HashMap::new();
-        for (name, value) in theme_vars.iter().chain(tokens) {
-            raw.insert(name.as_str(), value.as_str());
+    /// The built-in layers plus the app's stylesheets and variables.
+    fn source(options: &ThemeOptions, issues: &mut Vec<ThemeIssue>) -> ThemeSource {
+        let mut source = BUILT_IN.0.clone();
+        if options.stylesheets.len() > MAX_STYLESHEETS {
+            issues.push(ThemeIssue::TooManyStylesheets);
         }
-        let lookup = |name: &str| raw.get(name).copied();
-        let mut vars = HashMap::with_capacity(raw.len());
-        for (name, value) in &raw {
-            match substitute_vars(value, &lookup, MAX_VAR_DEPTH) {
+        for (index, stylesheet) in options.stylesheets.iter().enumerate().take(MAX_STYLESHEETS) {
+            let origin = Origin::Stylesheet(index);
+            let scopes = valid_scopes(&stylesheet.scopes, origin, issues);
+            let read = read_theme_css(&stylesheet.css, &scopes);
+            issues.extend(read.issues.iter().map(|issue| ThemeIssue::Css {
+                origin,
+                issue: issue.clone(),
+            }));
+            source.apply_css(read, origin);
+        }
+        if options.variables.len() > MAX_VARIABLES {
+            issues.push(ThemeIssue::TooManyVariables);
+        }
+        for (name, value) in options.variables.iter().take(MAX_VARIABLES) {
+            if css::is_custom_property(name) {
+                source.apply_variable(name, value);
+            } else {
+                issues.push(ThemeIssue::InvalidVariable {
+                    name: name.chars().take(64).collect(),
+                });
+            }
+        }
+        source
+    }
+
+    /// The built-in theme extended by `extra` stylesheets (later ones win,
+    /// default scope), with the problems found while reading and typing them.
+    #[cfg(test)]
+    pub(crate) fn from_sources(units: UnitContext, extra: &[&str]) -> (Self, Vec<ThemeIssue>) {
+        let options = ThemeOptions {
+            stylesheets: extra.iter().map(|css| ThemeStylesheet::new(*css)).collect(),
+            ..ThemeOptions::default()
+        };
+        let mut issues = Vec::new();
+        let source = Self::source(&options, &mut issues);
+        let (theme, mut build_issues) = Self::build(&source, units);
+        issues.append(&mut build_issues);
+        (theme, issues)
+    }
+
+    fn build(source: &ThemeSource, units: UnitContext) -> (Self, Vec<ThemeIssue>) {
+        let mut issues = Vec::new();
+        let lookup = |name: &str| source.lookup(name).map(|entry| entry.value.as_str());
+        let names = source.names();
+        let mut vars = HashMap::with_capacity(names.len());
+        for name in names {
+            let Some(entry) = source.lookup(name) else {
+                continue;
+            };
+            match substitute_vars(&entry.value, &lookup, MAX_VAR_DEPTH) {
                 Ok(resolved) => {
-                    vars.insert(Box::from(*name), resolved.into_boxed_str());
+                    vars.insert(Box::from(name), resolved.into_boxed_str());
                 }
                 Err(VarError::Undefined(missing)) => issues.push(ThemeIssue::UndefinedVariable {
-                    name: (*name).to_owned(),
+                    name: name.to_owned(),
                     missing,
+                    origin: entry.origin,
                 }),
                 Err(VarError::TooDeep | VarError::Malformed) => {
                     issues.push(ThemeIssue::CyclicVariable {
-                        name: (*name).to_owned(),
+                        name: name.to_owned(),
+                        origin: entry.origin,
                     });
                 }
             }
@@ -141,17 +203,17 @@ impl Theme {
             default_radius: None,
             containers: HashMap::new(),
         };
-        let mut names: Vec<&str> = theme_vars.iter().map(|(name, _)| name.as_str()).collect();
-        names.sort_unstable();
-        names.dedup();
-        for name in names {
+        for name in source.theme_names() {
             let Some(value) = theme.vars.get(name).cloned() else {
                 continue;
             };
             if !theme.classify(name, &value) {
                 issues.push(ThemeIssue::InvalidToken {
                     name: name.to_owned(),
-                    value: value.into_string(),
+                    value: value.chars().take(64).collect(),
+                    origin: source
+                        .lookup(name)
+                        .map_or(Origin::BuiltIn, |entry| entry.origin),
                 });
             }
         }
@@ -383,4 +445,28 @@ pub(crate) fn parse_font_family(value: &str) -> Arc<[Box<str>]> {
         .filter(|family| !family.is_empty())
         .map(Box::from)
         .collect()
+}
+
+/// The usable scope selectors of a stylesheet; the others become issues.
+fn valid_scopes<'a>(
+    scopes: &'a [String],
+    origin: Origin,
+    issues: &mut Vec<ThemeIssue>,
+) -> Vec<&'a str> {
+    let mut valid = Vec::new();
+    for scope in scopes {
+        let trimmed = scope.trim();
+        let usable = !trimmed.is_empty()
+            && trimmed.len() <= MAX_SCOPE_BYTES
+            && !trimmed.contains(['{', '}', ';', ',', '\0']);
+        if usable && valid.len() < MAX_SCOPES {
+            valid.push(trimmed);
+        } else {
+            issues.push(ThemeIssue::InvalidScope {
+                origin,
+                scope: scope.chars().take(64).collect(),
+            });
+        }
+    }
+    valid
 }

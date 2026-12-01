@@ -20,6 +20,10 @@ pub enum WarningCode {
     IgnoredVariant,
     /// A Tailwind utility without a meaning on paper (`cursor-pointer`).
     NoEffect,
+    /// Part of an app theme the engine could not read (malformed CSS, an
+    /// invalid token value, an undefined `var()`); the rest of the theme
+    /// applies. Reported by [`Engine::theme_warnings`](crate::Engine::theme_warnings).
+    InvalidTheme,
 }
 
 impl WarningCode {
@@ -32,6 +36,7 @@ impl WarningCode {
             Self::UnsupportedClass => "UNSUPPORTED_CLASS",
             Self::IgnoredVariant => "IGNORED_VARIANT",
             Self::NoEffect => "NO_EFFECT",
+            Self::InvalidTheme => "INVALID_THEME",
         }
     }
 

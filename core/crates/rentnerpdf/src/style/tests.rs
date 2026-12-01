@@ -10,9 +10,12 @@
 
 mod cascade;
 mod colors;
+mod coverage;
 mod merge_fixture;
 mod robustness;
+mod support_matrix;
 mod theme;
+mod theme_properties;
 mod units;
 mod warnings;
 

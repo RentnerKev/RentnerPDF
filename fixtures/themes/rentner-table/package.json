@@ -1,0 +1,12 @@
+{
+    "name": "@rentnerkev/table",
+    "version": "1.4.2",
+    "private": true,
+    "description": "Theme files of @rentnerkev/table for the themeFromCssFile() tests.",
+    "license": "MIT",
+    "exports": {
+        "./tailwind.css": "./tailwind.css",
+        "./theme.css": "./theme.css",
+        "./package.json": "./package.json"
+    }
+}
