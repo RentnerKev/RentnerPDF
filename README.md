@@ -23,7 +23,7 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Descr
 
 - [Usage guide](docs/usage.md): install, engine, components, styling and themes, tables, page templates, errors and diagnostics, limits, performance
 - [Migrating from React-PDF](docs/migrating-from-react-pdf.md): component and prop mapping, what has no equivalent yet, a side-by-side invoice
-- [Framework recipes](docs/recipes/README.md): Node.js, Bun, TanStack Start, Next.js
+- [Framework recipes](docs/recipes/README.md): Node.js (`node:http`, Express, Fastify, Hono), `Bun.serve`, TanStack Start (with the `rentnerPdf()` Vite plugin from `@rentnerkev/pdf/vite`), Next.js; each with install, configuration and its pitfall
 - [Tailwind support matrix](docs/tailwind-support.md): every utility and what it does on paper
 - Playground: `bun run build:wasm`, then `bun run playground:dev` serves a local JSX editor with a live PDF preview on WebAssembly at `http://127.0.0.1:4173` and rebuilds on changes; `bun run playground:build` writes a static build to `web/playground/dist` ([notes](web/playground/README.md))
 
@@ -180,10 +180,6 @@ return new Response(pdf, { headers: { 'content-type': 'application/pdf' } })
 - **Same props, both paths:** switching a file between the own runtime and React is an import change; both render byte-identical PDFs. The engine's fonts and theme (`createEngine({ theme })`, see [Tailwind setup](#tailwind-setup-pre-release)) apply to both.
 - **Data:** load it with `use()`, not with `async` components. Every error React reports fails the render (also inside `<Suspense>`, so no PDF with a fallback ships), with React's `componentStack`; `timeoutMs` and `signal` abort a render that waits too long (`ABORTED`).
 - **Production:** run servers with `NODE_ENV=production`. React's development build is about five times slower on element-heavy documents; large tables belong in `<Table data columns>` either way.
-
-### In an existing project
-
-[Recipes](docs/recipes/README.md) for Node.js (`node:http`, Express, Fastify, Hono), `Bun.serve`, TanStack Start (with the `rentnerPdf()` Vite plugin from `@rentnerkev/pdf/vite`) and Next.js (`serverExternalPackages`), each with its install, configuration and pitfall.
 
 ## Tailwind setup (pre-release)
 
