@@ -1,16 +1,34 @@
 // The committed form of a corpus document, as the engine receives it: the IR
 // JSON with `asset` indices and, in index order, the fixture files of its
-// images (fixtures/documents/<name>.json and <name>.assets.json).
+// images (fixtures/documents/<name>.json and <name>.assets.json). The
+// buffers of the columnar channel are committed as
+// fixtures/channel/<name>.text, .ends and .values.
 import { encodeDocument } from '../../engine/encode.ts'
+import type { DataChannel } from '../../ir/ir.generated.ts'
 import { renderToIr } from '../../jsx/evaluate.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import { corpusImagePath } from './images.ts'
-import type { CorpusWire } from './Types/corpus.ts'
+import type { CorpusChannelPath, CorpusWire } from './Types/corpus.ts'
 
-export async function corpusWire(element: PdfElement): Promise<CorpusWire> {
+export async function corpusWire(
+    name: string,
+    element: PdfElement,
+): Promise<CorpusWire> {
     const { ir, assets } = encodeDocument(await renderToIr(element))
-    return {
-        ir: JSON.parse(new TextDecoder().decode(ir)) as unknown,
-        assets: assets.map(corpusImagePath),
+    const parsed = JSON.parse(new TextDecoder().decode(ir)) as {
+        channel?: DataChannel
     }
+    const buffers = new Map<number, CorpusChannelPath>()
+    for (const field of ['text', 'ends', 'values'] as const) {
+        const index = parsed.channel?.[field]
+        if (index !== undefined) buffers.set(index, `channel/${name}.${field}`)
+    }
+    const channel = new Map<CorpusChannelPath, Uint8Array>()
+    const paths = assets.map((buffer, index) => {
+        const path = buffers.get(index)
+        if (path === undefined) return corpusImagePath(buffer)
+        channel.set(path, buffer)
+        return path
+    })
+    return { ir: parsed, assets: paths, channel }
 }

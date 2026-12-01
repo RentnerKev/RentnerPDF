@@ -7,10 +7,12 @@ import type {
 import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
+import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
 import type {
     CatalogCell,
     ImagesScenario,
     Scenario,
+    TableScenario,
 } from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
@@ -237,6 +239,59 @@ const catalogDocument = (scenario: ImagesScenario): TDocumentDefinitions => {
     }
 }
 
+// S4: pdfmake's table with a repeated header row (`headerRows`), fixed row
+// heights and zebra rows through the layout's `fillColor`. With padding 0
+// above and below, `heights` is the whole row height; `verticalAlignment`
+// centers the line like the other libraries.
+const tableDocument = (scenario: TableScenario): TDocumentDefinitions => {
+    const { margins, fontSize, rowHeight, cellPaddingX, columns } = ledgerLayout
+    const cell = (text: string, index: number, bold = false): TableCell => ({
+        text,
+        bold,
+        alignment: columns[index]?.align ?? 'left',
+    })
+    return {
+        info: { title: 'Journal' },
+        pageSize: 'A4',
+        pageMargins: [margins.left, margins.top, margins.right, margins.bottom],
+        defaultStyle: { font: 'Roboto', fontSize },
+        content: [
+            {
+                table: {
+                    headerRows: 1,
+                    dontBreakRows: true,
+                    widths: columns.map((column) => column.width ?? '*'),
+                    heights: rowHeight,
+                    body: [
+                        columns.map((column, index) =>
+                            cell(column.header, index, true),
+                        ),
+                        ...scenario.rows.map((booking) =>
+                            ledgerCells(booking).map((text, index) =>
+                                cell(text, index),
+                            ),
+                        ),
+                    ],
+                },
+                layout: {
+                    hLineWidth: () => 0,
+                    vLineWidth: () => 0,
+                    paddingLeft: () => cellPaddingX,
+                    paddingRight: () => cellPaddingX,
+                    paddingTop: () => 0,
+                    paddingBottom: () => 0,
+                    fillColor: (index) =>
+                        index === 0
+                            ? ledgerLayout.headerFill
+                            : index % 2 === 1
+                              ? ledgerLayout.zebraFill
+                              : null,
+                },
+            },
+        ],
+    }
+}
+
 const document = (
     scenario: Scenario,
     logoDataUrl: string,
@@ -250,6 +305,8 @@ const document = (
             return reportDocument(scenario.report)
         case 'images':
             return catalogDocument(scenario)
+        case 'table':
+            return tableDocument(scenario)
     }
 }
 

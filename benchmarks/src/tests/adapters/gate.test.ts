@@ -43,7 +43,8 @@ describe.each(libraryIds)('%s adapter', (id) => {
                 )
                 expect(failed).toEqual([])
             },
-            30_000,
+            // React-PDF takes minutes for the large table documents.
+            scenarios[scenarioId].sampling === undefined ? 30_000 : 900_000,
         )
     }
 })

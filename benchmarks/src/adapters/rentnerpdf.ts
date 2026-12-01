@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import type {
     CellProps,
+    DataTableProps,
     DocumentProps,
     ImageProps,
     PageNumberProps,
@@ -16,13 +17,16 @@ import type {
     PdfElement,
     PdfNode,
 } from '../../../web/src/jsx/Types/element.ts'
+import { ledgerLayout } from '../lib/ledger.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
     CatalogCell,
     ImagesScenario,
+    LedgerRow,
     Scenario,
+    TableScenario,
 } from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
@@ -39,7 +43,7 @@ interface RentnerPdf {
     View: Component<ViewProps<PdfNode>>
     Text: Component<TextProps<PdfNode>>
     Image: Component<ImageProps>
-    Table: Component<TableProps<PdfNode>>
+    Table: Component<TableProps<PdfNode> | DataTableProps<LedgerRow>>
     Row: Component<RowProps<PdfNode>>
     Cell: Component<CellProps<PdfNode>>
     PageNumber: Component<PageNumberProps>
@@ -380,6 +384,79 @@ const invoiceComponent = (
         })
     }
 
+// S4 and S12, written as JSX (compiled to `jsx()` as above): a data-driven
+// table, whose rows travel to the engine as columns of compact data. The
+// amounts are integer cents written by the column's number format; the
+// other libraries print the same strings, formatted before rendering.
+//
+//     <Document title="Journal">
+//         <Page size="A4" className="pt-[42pt] px-[57pt] pb-[78pt] text-[8pt] leading-[normal]">
+//             <Table
+//                 data={scenario.rows}
+//                 columns={columns}
+//                 cellClassName="px-[3pt]"
+//                 headerClassName="h-[14pt] font-bold bg-[#e5e7eb]"
+//                 rowClassName="h-[14pt] odd:bg-[#f3f4f6]"
+//                 runningTotals={scenario.runningTotals ? totals : undefined}
+//             />
+//         </Page>
+//     </Document>
+const ledgerKeys = [
+    'date',
+    'voucher',
+    'text',
+    'account',
+    'amountCents',
+] as const
+
+const ledgerColumns = ledgerLayout.columns.map((column, index) => {
+    const key = ledgerKeys[index] ?? 'text'
+    const width = column.width === null ? '1fr' : `${column.width}pt`
+    return key === 'amountCents'
+        ? {
+              key,
+              header: column.header,
+              width,
+              align: column.align,
+              sum: true,
+              format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+          }
+        : { key, header: column.header, width, align: column.align }
+})
+
+const ledgerComponent = (
+    { Document, Page, Table }: RentnerPdf,
+    { jsx }: JsxRuntime,
+): Component<{ scenario: TableScenario }> =>
+    function Ledger({ scenario }) {
+        const { margins, fontSize, rowHeight, cellPaddingX } = ledgerLayout
+        return jsx(Document, {
+            title: 'Journal',
+            children: jsx(Page, {
+                size: 'A4',
+                className: `pt-[${margins.top}pt] px-[${margins.left}pt] pb-[${margins.bottom}pt] text-[${fontSize}pt] leading-[normal]`,
+                children: jsx(Table, {
+                    data: scenario.rows,
+                    columns: ledgerColumns,
+                    cellClassName: `px-[${cellPaddingX}pt]`,
+                    headerClassName: `h-[${rowHeight}pt] font-bold bg-[${ledgerLayout.headerFill}]`,
+                    rowClassName: `h-[${rowHeight}pt] odd:bg-[${ledgerLayout.zebraFill}]`,
+                    ...(scenario.runningTotals
+                        ? {
+                              runningTotals: {
+                                  carryForwardLabel:
+                                      ledgerLayout.carryForwardLabel,
+                                  broughtForwardLabel:
+                                      ledgerLayout.broughtForwardLabel,
+                                  className: `h-[${rowHeight}pt] font-bold`,
+                              },
+                          }
+                        : {}),
+                }),
+            }),
+        })
+    }
+
 export const rentnerPdfAdapter: Adapter = {
     setup: async (assets) => {
         const { pdf, runtime } = await load()
@@ -393,6 +470,7 @@ export const rentnerPdfAdapter: Adapter = {
         const Report = reportComponent(pdf, runtime)
         const Catalog = catalogComponent(pdf, runtime)
         const Invoice = invoiceComponent(pdf, runtime, assets.logo)
+        const Ledger = ledgerComponent(pdf, runtime)
         const element = (scenario: Scenario): PdfElement => {
             switch (scenario.kind) {
                 case 'hello':
@@ -403,6 +481,8 @@ export const rentnerPdfAdapter: Adapter = {
                     return runtime.jsx(Catalog, { scenario })
                 case 'invoice':
                     return runtime.jsx(Invoice, { view: scenario.view })
+                case 'table':
+                    return runtime.jsx(Ledger, { scenario })
             }
         }
         return {

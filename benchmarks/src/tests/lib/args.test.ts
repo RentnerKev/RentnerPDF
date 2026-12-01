@@ -6,7 +6,7 @@ import { parseRunArgs } from '../../lib/run-args.ts'
 describe('parseRunArgs', () => {
     test('defaults to every scenario, library and available runtime', () => {
         const args = parseRunArgs([], ['bun'])
-        expect(args.scenarios).toEqual(['s1', 's2', 's3', 's5'])
+        expect(args.scenarios).toEqual(['s1', 's2', 's3', 's4', 's5', 's12'])
         expect(args.libraries).toEqual(['react-pdf', 'pdfmake', 'rentnerpdf'])
         expect(args.runtimes).toEqual(['bun'])
         expect(args.coldRuns).toBe(10)

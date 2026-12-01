@@ -62,7 +62,8 @@ function Invoice({ data }: { data: InvoiceData }) {
                     data={data.items}
                     columns={invoiceColumns}
                     repeatHeader
-                    className="text-sm odd:bg-gray-50"
+                    className="text-sm"
+                    rowClassName="odd:bg-gray-50"
                 />
             </Page>
         </Document>
@@ -131,6 +132,16 @@ Implementation details settled in Phase 2 round 2, page templates and diagnostic
 - **Markers (like CSS `string-set`/`string()`):** `marker` on `Text` (a name takes the text as value: `marker="chapter"`, or `{ name, value }`, or a list) and on `View`, `Link` and `Keep` (`{ name, value }`, a value is required) sets a running marker where the node's first fragment starts, including inside rows and cells painted whole. `<Marker select>` shows on a page: `first` (default), the first value set on the page, else the one in effect where the page starts; `last`, the last value set on the page, else the one in effect; `start`, the value in effect at the top of the page (a value set before any other content counts); `firstExcept`, empty on pages that set the marker. Before the first value a marker is empty. IR: `markers: [{ name, value? }]` on view and text nodes; markers in headers and footers, empty names and views without a value are `INVALID_DOCUMENT`.
 - **Wrap diagnostics:** `renderDetailed()` returns `diagnostics: { page, path, reason, message, source? }[]` in the order pagination met them: `page` is the index (from 0) of the page the node could not stay on or overflows, `reason` one of `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL`, `WIDOWS_ORPHANS`, `DOES_NOT_FIT` (also a table row where a table breaks) and `FORCED_OVERSIZE`; `source` is the JSX location of the deepest element along the path, as for warnings. Rust: `RenderOutput.diagnostics: Vec<WrapDiagnostic>` with `page()`, `path()`, `reason()` and `message()`.
 - **Tree rules (IR v0, update of round 2):** `Text` and `Cell` contain strings, numbers and `PageNumber`, `TotalPages` and `Marker`; anywhere else these placeholders fail with `INVALID_DOCUMENT` and the JSX source.
+
+#### Data-driven tables (Phase 2 round 2)
+
+Implementation details settled in Phase 2 round 2 (`web/src/components`, `web/src/engine/channel.ts`; Rust `channel`, `decode`, `style/document/table.rs`, `layout/tree/table.rs`):
+
+- **API:** `<Table data={rows} columns={columns} />` and `table({ data, columns, … })`. A column is `{ key, header?, width?, align?, className?, sum?, format? }`, typed with `satisfies TableColumn<Row>[]`: `key` must be a property of `Row` whose values a cell can show (`string`, `number`, `bigint`, `null`, `undefined`; a `Date` key is a type error), and `sum`/`format` are only allowed on number properties. Columns with `format` or `sum: true` are **number columns**: their values are integers in minor units (cents) within `±Number.MAX_SAFE_INTEGER`, written with the format; `null` and `undefined` leave the cell empty. All other columns show text: strings as they are, numbers and bigints with `String()`. Anything else (objects, dates) fails with `INVALID_DOCUMENT` at `….data[row].key`, with the JSX source of the table.
+- **Table props:** the element-table props (`cellClassName`, `repeatHeader`, `repeatFooter`, `runningTotals`, `className`, …) plus `rowClassName` (every body row; `first:`, `last:`, `odd:` and `even:` count the body rows, so `odd:bg-gray-50` stripes from the first row), `headerClassName` (the header row built from the columns' `header`s; there is no header row when no column has one) and `footer: { label?, className? }`, a footer row with `label` over the columns before the first `sum` column and the grand total of every `sum` column. A column's `className` applies to its body cells after `cellClassName`; `align` applies to all of its cells, header and footer included. A data table has no children (`INVALID_DOCUMENT`); element rows next to data rows and custom cell components are follow-ups.
+- **Footer and running totals:** `runningTotals` works as for element tables, with the running sums of the number cells. The footer appears once, after the last row: `repeatFooter` defaults to `false` for data tables, because the footer shows the grand total (with `repeatFooter` it shows it on every page).
+- **Layout:** a data table is laid out and paginated exactly like the element table with the same rows and cells (a property test compares the page fragments of random tables, and a TS test the PDF bytes). Empty cells have no line box, like empty HTML cells. IR paths address body rows like element rows (`….children[row].children[column]`); the header row is `….columns`, the footer row `….footer`. Where a data table breaks, `renderDetailed()` reports `DOES_NOT_FIT` at the first row of the next page (`….children[row]`), as for element tables. Data tables work in page headers and footers like element tables; placeholders (`PageNumber`, …) and markers are not available in their cells. Class warnings point at the column (`….columns[i]`) or `….rowClassName` and are reported once per table, not once per row.
+- **IR v0:** table `{ t: 'table', rows, rowClassName?, headerClassName?, footer?, columns: [{ key?, header?, className?, text?: { at, len }, values?: { at, len }, width?, align?, sum?, format? }], … }` and document `channel: { text?, ends?, values? }` (asset indices). `rows` makes it a data table; a column holds `text` or `values`, `len` must equal `rows`, and the ranges must lie within the channel buffers (`INVALID_DOCUMENT` at `….columns[i].text`). `sum` and `format` need `values`; the data fields on element tables, `footer` without a `sum` column and children on a data table are `INVALID_DOCUMENT`. Rows and cells count against `maxNodes` before anything is allocated for them (`LIMIT_EXCEEDED` at `….rows`), and the channel's buffers against `maxAssetBytes`. The channel format is in [04 – Architecture](04-architecture.md#d-06--bindings-and-boundary-transfer).
 
 ### React components
 
@@ -311,10 +322,10 @@ const invoiceColumns = [
     { key: 'amountCents', header: 'Amount', width: '30mm', align: 'right', format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }, sum: true },
 ] satisfies TableColumn<Item>[]
 
-<Table data={items} columns={invoiceColumns} repeatHeader runningTotals={{ carryForwardLabel: 'Carried forward', broughtForwardLabel: 'Brought forward' }} className="text-sm odd:bg-gray-50" />
+<Table data={items} columns={invoiceColumns} repeatHeader runningTotals={{ carryForwardLabel: 'Carried forward', broughtForwardLabel: 'Brought forward' }} footer={{ label: 'Total' }} className="text-sm" rowClassName="odd:bg-gray-50" />
 ```
 
-Rows travel as compact data (see D-06), cells are rendered natively in Rust, and custom cell components remain possible for columns that need them. This keeps the React API natural while large business documents stay fast.
+Rows travel as compact data (see D-06), cells are rendered natively in Rust, and custom cell components remain possible for columns that need them. This keeps the React API natural while large business documents stay fast. Implemented in Phase 2 round 2 for the own runtime and the factories; see [the implementation details](#data-driven-tables-phase-2-round-2). Custom cell components are a follow-up.
 
 ## D-10 – Dynamic page content
 

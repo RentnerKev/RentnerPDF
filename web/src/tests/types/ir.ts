@@ -209,10 +209,11 @@ export const totalsNeedLabels = {
     ],
 } satisfies DocumentInput
 
-// Table inputs follow the generated IR; only children differ.
+// Table inputs follow the generated IR; only children differ, and data
+// tables carry their rows as `data` instead of the channel's `rows`.
 export const tableFieldsMatch: Equal<
-    keyof Omit<TableNodeInput, 'children'>,
-    keyof Omit<ir.TableNode, 'children'>
+    keyof Omit<TableNodeInput, 'children' | 'data'>,
+    keyof Omit<ir.TableNode, 'children' | 'rows'>
 > = true
 export const rowFieldsMatch: Equal<
     keyof Omit<RowNodeInput, 'children'>,

@@ -1,10 +1,11 @@
 //! Decodes IR JSON bytes and validates them against the limits and the
 //! asset buffers that travel next to the JSON.
 
+use crate::channel::{END_BYTES, VALUE_BYTES};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    Document, IR_VERSION, MAX_NUMBERING_START, MarkerSet, Node, PageSize, Placeholder, TableChild,
-    TableNode, TextContent, TextPart,
+    ChannelRange, DataChannel, Document, IR_VERSION, MAX_NUMBERING_START, MarkerSet, Node,
+    PageSize, Placeholder, TableChild, TableNode, TextContent, TextPart,
 };
 use crate::limits::Limits;
 use crate::table::{MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, TableGrid, row_cells};
@@ -41,7 +42,7 @@ pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Resul
     }
     let document: Document = serde_json::from_slice(input)
         .map_err(|error| Error::new(ErrorCode::InvalidDocument, error.to_string()))?;
-    validate(&document, assets.len(), limits)?;
+    validate(&document, assets, limits)?;
     crate::metadata::validate(&document.meta)?;
     crate::navigation::validate(&document)?;
     Ok(document)
@@ -51,11 +52,23 @@ pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Resul
 struct Bounds<'a> {
     limits: &'a Limits,
     assets: usize,
+    channel: ChannelSizes,
     /// Validating a header or footer, where markers have no effect.
     in_region: bool,
 }
 
-fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), Error> {
+/// The columnar channel's buffers: their asset indices, so no node uses
+/// them as images, and how many cells each holds.
+#[derive(Debug, Clone, Copy, Default)]
+struct ChannelSizes {
+    indices: [Option<u32>; 3],
+    /// Text cells: entries of `ends`; `None` without `text` and `ends`.
+    text: Option<usize>,
+    /// Number cells: entries of `values`; `None` without `values`.
+    values: Option<usize>,
+}
+
+fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
     if document.v != IR_VERSION {
         return Err(Error::new(
             ErrorCode::InvalidDocument,
@@ -77,9 +90,14 @@ fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), E
         )
         .at("pages"));
     }
+    let channel = match &document.channel {
+        Some(channel) => check_channel(channel, assets)?,
+        None => ChannelSizes::default(),
+    };
     let bounds = Bounds {
         limits,
-        assets,
+        assets: assets.len(),
+        channel,
         in_region: false,
     };
     let region_bounds = Bounds {
@@ -292,6 +310,12 @@ fn check_placeholders(text: &TextContent, path: &str) -> Result<(), Error> {
 }
 
 fn check_asset(asset: u32, path: &str, bounds: &Bounds<'_>) -> Result<(), Error> {
+    if bounds.channel.indices.contains(&Some(asset)) {
+        return Err(invalid(
+            format!("asset {asset} holds the columnar channel's table cells"),
+            format!("{path}.asset"),
+        ));
+    }
     if usize::try_from(asset).is_ok_and(|asset| asset < bounds.assets) {
         return Ok(());
     }
@@ -307,6 +331,63 @@ fn check_asset(asset: u32, path: &str, bounds: &Bounds<'_>) -> Result<(), Error>
 
 fn invalid(message: impl Into<String>, path: String) -> Error {
     Error::new(ErrorCode::InvalidDocument, message).at(path)
+}
+
+/// Checks the channel's asset indices and buffer sizes; its contents are
+/// validated when the render takes its buffers (`channel`).
+fn check_channel(channel: &DataChannel, assets: &[Vec<u8>]) -> Result<ChannelSizes, Error> {
+    let buffer = |index: Option<u32>, field: &str| -> Result<Option<usize>, Error> {
+        let Some(index) = index else {
+            return Ok(None);
+        };
+        usize::try_from(index)
+            .ok()
+            .and_then(|slot| assets.get(slot))
+            .map(|bytes| Some(bytes.len()))
+            .ok_or_else(|| {
+                invalid(
+                    format!(
+                        "asset {index} does not exist; the render has {} asset buffers",
+                        assets.len()
+                    ),
+                    format!("channel.{field}"),
+                )
+            })
+    };
+    let fields = [
+        ("text", channel.text),
+        ("ends", channel.ends),
+        ("values", channel.values),
+    ];
+    for (position, (field, index)) in fields.iter().enumerate() {
+        if index.is_some() && fields[..position].iter().any(|(_, other)| other == index) {
+            return Err(invalid(
+                "the channel's buffers must be different assets",
+                format!("channel.{field}"),
+            ));
+        }
+    }
+    let text = buffer(channel.text, "text")?;
+    let ends = buffer(channel.ends, "ends")?;
+    let values = buffer(channel.values, "values")?;
+    if text.is_some() != ends.is_some() {
+        return Err(invalid(
+            "the channel needs both `text` and `ends`, or neither",
+            "channel".to_owned(),
+        ));
+    }
+    let entries = |bytes: Option<usize>, size: usize, field: &str| match bytes {
+        Some(bytes) if bytes % size != 0 => Err(invalid(
+            format!("{bytes} bytes are not a whole number of {size}-byte entries"),
+            format!("channel.{field}"),
+        )),
+        bytes => Ok(bytes.map(|bytes| bytes / size)),
+    };
+    Ok(ChannelSizes {
+        indices: [channel.text, channel.ends, channel.values],
+        text: entries(ends, END_BYTES, "ends")?,
+        values: entries(values, VALUE_BYTES, "values")?,
+    })
 }
 
 /// Validates a table: class strings, column formats, running totals that
@@ -346,13 +427,25 @@ fn check_table(
             ));
         }
     }
+    check_data_fields(table, path, depth, nodes, bounds)?;
+    let has_sum = table.columns.iter().any(|column| column.sum == Some(true));
     if let Some(totals) = &table.running_totals {
         let totals_path = format!("{path}.runningTotals");
         check_class_name(totals.class_name.as_deref(), &totals_path, limits)?;
-        if !table.columns.iter().any(|column| column.sum == Some(true)) {
+        if !has_sum {
             return Err(invalid(
                 "running totals need a column with `sum: true`",
                 totals_path,
+            ));
+        }
+    }
+    if let Some(footer) = &table.footer {
+        let footer_path = format!("{path}.footer");
+        check_class_name(footer.class_name.as_deref(), &footer_path, limits)?;
+        if !has_sum {
+            return Err(invalid(
+                "a footer needs a column with `sum: true`",
+                footer_path,
             ));
         }
     }
@@ -417,4 +510,195 @@ fn check_table(
         .at(path.to_owned()));
     }
     Ok(())
+}
+
+/// Validates what is particular to data-driven tables: no children, cells
+/// in the channel within its buffers, one data kind per column, the rows
+/// and cells against the node limit. Element tables must not use the data
+/// fields.
+fn check_data_fields(
+    table: &TableNode,
+    path: &str,
+    depth: usize,
+    nodes: &mut usize,
+    bounds: &Bounds<'_>,
+) -> Result<(), Error> {
+    let limits = bounds.limits;
+    let Some(rows) = table.rows else {
+        return check_element_fields(table, path);
+    };
+    if !table.children.is_empty() {
+        return Err(invalid(
+            "a data-driven table (`rows`) has no children; its rows come from the channel",
+            format!("{path}.children"),
+        ));
+    }
+    let rows_count = usize::try_from(rows).unwrap_or(usize::MAX);
+    check_classes(
+        table.row_class_name.as_deref(),
+        || format!("{path}.rowClassName"),
+        limits,
+    )?;
+    check_classes(
+        table.header_class_name.as_deref(),
+        || format!("{path}.headerClassName"),
+        limits,
+    )?;
+    for (index, column) in table.columns.iter().enumerate() {
+        let column_path = format!("{path}.columns[{index}]");
+        check_class_name(column.class_name.as_deref(), &column_path, limits)?;
+        match (column.text, column.values) {
+            (Some(_), Some(_)) => {
+                return Err(invalid(
+                    "a column holds `text` or `values` cells, not both",
+                    column_path,
+                ));
+            }
+            (Some(range), None) => {
+                if let Some(field) = number_field(column) {
+                    return Err(invalid(
+                        format!("`{field}` needs number cells (`values`), this column has text"),
+                        format!("{column_path}.{field}"),
+                    ));
+                }
+                let cells = Cells {
+                    rows: rows_count,
+                    available: bounds.channel.text,
+                    buffer: "ends",
+                };
+                cells.check(range, &format!("{column_path}.text"))?;
+            }
+            (None, Some(range)) => {
+                let cells = Cells {
+                    rows: rows_count,
+                    available: bounds.channel.values,
+                    buffer: "values",
+                };
+                cells.check(range, &format!("{column_path}.values"))?;
+            }
+            (None, None) => {
+                if column.sum == Some(true) {
+                    return Err(invalid(
+                        "`sum` needs number cells (`values`)",
+                        format!("{column_path}.sum"),
+                    ));
+                }
+            }
+        }
+    }
+    // The header row, the body rows and the footer row with their cells
+    // count like element rows, before anything is allocated for them.
+    let cells_per_row = table.columns.len().saturating_add(1);
+    let generated = usize::from(table.columns.iter().any(|column| column.header.is_some()))
+        + usize::from(table.footer.is_some());
+    let added = rows_count
+        .saturating_add(generated)
+        .saturating_mul(cells_per_row);
+    *nodes = nodes.saturating_add(added);
+    if *nodes > limits.max_nodes {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "document has more than {} nodes; the data table adds {added}",
+                limits.max_nodes
+            ),
+        )
+        .at(format!("{path}.rows")));
+    }
+    if depth + 2 > limits.max_depth {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("nodes are nested deeper than {} levels", limits.max_depth),
+        )
+        .at(path.to_owned()));
+    }
+    Ok(())
+}
+
+/// The first field of a column that only number cells can have.
+fn number_field(column: &crate::ir::TableColumn) -> Option<&'static str> {
+    if column.sum == Some(true) {
+        Some("sum")
+    } else if column.format.is_some() {
+        Some("format")
+    } else {
+        None
+    }
+}
+
+/// Element tables must not use the fields of data-driven tables.
+fn check_element_fields(table: &TableNode, path: &str) -> Result<(), Error> {
+    let field = [
+        ("rowClassName", table.row_class_name.is_some()),
+        ("headerClassName", table.header_class_name.is_some()),
+        ("footer", table.footer.is_some()),
+    ]
+    .into_iter()
+    .find_map(|(field, set)| set.then_some(field));
+    if let Some(field) = field {
+        return Err(invalid(
+            format!("`{field}` belongs to data-driven tables, which have `rows`"),
+            format!("{path}.{field}"),
+        ));
+    }
+    for (index, column) in table.columns.iter().enumerate() {
+        let field = [
+            ("header", column.header.is_some()),
+            ("className", column.class_name.is_some()),
+            ("text", column.text.is_some()),
+            ("values", column.values.is_some()),
+        ]
+        .into_iter()
+        .find_map(|(field, set)| set.then_some(field));
+        if let Some(field) = field {
+            return Err(invalid(
+                format!("`{field}` belongs to columns of data-driven tables, which have `rows`"),
+                format!("{path}.columns[{index}].{field}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// What a column's cell range is checked against.
+struct Cells {
+    rows: usize,
+    /// Entries in the channel buffer; `None` if the document has none.
+    available: Option<usize>,
+    buffer: &'static str,
+}
+
+impl Cells {
+    /// One cell per row, within the channel buffer.
+    fn check(&self, range: ChannelRange, field_path: &str) -> Result<(), Error> {
+        let len = usize::try_from(range.len).unwrap_or(usize::MAX);
+        if len != self.rows {
+            return Err(invalid(
+                format!(
+                    "the column has {len} cells, the table has {} rows",
+                    self.rows
+                ),
+                field_path.to_owned(),
+            ));
+        }
+        let Some(available) = self.available else {
+            return Err(invalid(
+                format!("the document's channel has no `{}` buffer", self.buffer),
+                field_path.to_owned(),
+            ));
+        };
+        let end = usize::try_from(range.at)
+            .unwrap_or(usize::MAX)
+            .saturating_add(len);
+        if end > available {
+            return Err(invalid(
+                format!(
+                    "cells {} to {end} are outside the channel's `{}`, which has {available}",
+                    range.at, self.buffer
+                ),
+                field_path.to_owned(),
+            ));
+        }
+        Ok(())
+    }
 }

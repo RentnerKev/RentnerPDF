@@ -9,6 +9,7 @@
     reason = "test code asserts invariants"
 )]
 
+mod data_tables;
 mod invariants;
 mod properties;
 mod scenarios;

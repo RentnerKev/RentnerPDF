@@ -43,12 +43,19 @@ const coldStart = async (
     runtime: Runtime,
     args: string[],
     runs: number,
+    timeoutMs: number | undefined,
 ): Promise<TimeSummary> => {
     // One discarded run warms the OS file cache, as hyperfine's --warmup does.
     const durations: number[] = []
     for (let index = 0; index <= runs; index += 1) {
         // oxlint-disable-next-line no-await-in-loop -- cold starts are timed one process at a time
-        const outcome = await runChild(runtime, childScript, args, root)
+        const outcome = await runChild(
+            runtime,
+            childScript,
+            args,
+            root,
+            timeoutMs,
+        )
         if (outcome.code !== 0)
             throw new Error(failure(outcome.stderr, outcome.code))
         if (index > 0) durations.push(outcome.wallMs)
@@ -68,11 +75,15 @@ const measureOne = async (
     const unavailable = libraries[library].unavailable?.()
     if (unavailable) return { ...base, error: unavailable }
     const out = join(resultsDir, 'out', `${library}-${scenario}-${runtime}.pdf`)
+    const { sampling } = scenarios[scenario]
+    // A render of a large document takes minutes in the slowest library.
+    const timeoutMs = sampling === undefined ? undefined : 3_600_000
     const warmOutcome = await runChild(
         runtime,
         childScript,
         childArgv({ library, scenario, mode: 'warm', quick: args.quick, out }),
         root,
+        timeoutMs,
     )
     if (warmOutcome.code !== 0) {
         return { ...base, error: failure(warmOutcome.stderr, warmOutcome.code) }
@@ -84,11 +95,19 @@ const measureOne = async (
         out,
         scenarios[scenario],
     )
+    const coldRuns =
+        sampling === undefined
+            ? args.coldRuns
+            : args.quick
+              ? 0
+              : Math.min(args.coldRuns, sampling.coldRuns)
+    if (coldRuns === 0) return { ...base, warm, gate }
     try {
         const cold = await coldStart(
             runtime,
             childArgv({ library, scenario, mode: 'once', quick: args.quick }),
-            args.coldRuns,
+            coldRuns,
+            timeoutMs,
         )
         return { ...base, warm, gate, cold }
     } catch (error) {

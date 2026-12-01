@@ -1,8 +1,9 @@
-import type { PdfNode } from '../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../jsx/Types/element.ts'
 import { host } from './host.ts'
 import type {
     AnchorProps,
     CellProps,
+    DataTableProps,
     DocumentProps,
     ImageProps,
     KeepProps,
@@ -86,8 +87,15 @@ export const Keep = host<KeepProps<PdfNode>>('Keep')
  * A table of `Row`s: columns sized from `columns` (`auto`, `fr`, lengths,
  * percentages) and the cells' content, split between rows across pages
  * with header and footer rows repeated and optional running totals.
+ *
+ * With `data` and `columns` it is a data-driven table: one row per item,
+ * cells rendered natively from compact column data (large tables).
  */
-export const Table = host<TableProps<PdfNode>>('Table')
+export const Table = host<TableProps<PdfNode> | DataTableProps<object>>(
+    'Table',
+) as <Row extends object>(
+    props: TableProps<PdfNode> | DataTableProps<Row>,
+) => PdfElement
 
 /**
  * The number of the page the text is on, inside a `Text`: counted from 1

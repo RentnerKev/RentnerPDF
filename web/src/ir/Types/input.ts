@@ -1,8 +1,9 @@
 // The documents the TypeScript API builds and renders. They are the IR from
-// ir.generated.ts with one difference: image and SVG nodes carry their
-// content in `src`. It never travels inside the JSON (D-06); the engine's
-// encoder moves it into separate asset buffers and writes their index
-// (`asset`).
+// ir.generated.ts with two differences: image and SVG nodes carry their
+// content in `src`, and data-driven tables their rows in `data`. Neither
+// travels inside the JSON (D-06): the engine's encoder moves the content
+// into separate asset buffers (`asset`) and the table cells into the
+// columnar channel (`rows`, the columns' `text` and `values`).
 import type {
     CellNode,
     Document,
@@ -11,6 +12,7 @@ import type {
     Page,
     SvgNode,
     RowNode,
+    TableColumn,
     TableNode,
     TextNode,
     ViewNode,
@@ -59,9 +61,27 @@ export type RowNodeInput = Omit<RowNode, 'children'> & {
     children?: ({ t: 'cell' } & CellNodeInput)[]
 }
 
-/** A table whose cells may contain image nodes with bytes. */
-export type TableNodeInput = Omit<TableNode, 'children'> & {
+/**
+ * A table column as the TypeScript API writes it; for data tables the
+ * encoder adds where its cells are in the columnar channel.
+ */
+export type TableColumnInput = Omit<TableColumn, 'text' | 'values'>
+
+/**
+ * A table: element rows whose cells may contain image nodes with bytes,
+ * or, for a data-driven table, the row objects in `data`.
+ */
+export type TableNodeInput = Omit<
+    TableNode,
+    'children' | 'columns' | 'rows'
+> & {
     children?: ({ t: 'row' } & RowNodeInput)[]
+    columns?: TableColumnInput[]
+    /**
+     * The rows of a data-driven table: objects whose `key` properties the
+     * columns show. The encoder writes their cells to the columnar channel.
+     */
+    data?: readonly object[]
 }
 
 /** A content node; `t` selects the kind. */
@@ -108,7 +128,7 @@ export type PageInput = Omit<
  * A document to render, as the factories and JSX build it; `v` defaults to
  * the IR version this package writes.
  */
-export type DocumentInput = Omit<Document, 'v' | 'pages'> & {
+export type DocumentInput = Omit<Document, 'v' | 'pages' | 'channel'> & {
     v?: number
     pages: PageInput[]
 }

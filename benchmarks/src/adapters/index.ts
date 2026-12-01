@@ -11,11 +11,17 @@ export const libraries: Record<LibraryId, Library> = {
         id: 'react-pdf',
         packageName: '@react-pdf/renderer',
         load: async () => (await import('./react-pdf.ts')).reactPdfAdapter,
+        unsupported: {
+            s12: 'no running totals; carried-forward rows would need custom pagination',
+        },
     },
     pdfmake: {
         id: 'pdfmake',
         packageName: 'pdfmake',
         load: async () => (await import('./pdfmake.ts')).pdfmakeAdapter,
+        unsupported: {
+            s12: 'no running totals; carried-forward rows would need custom pagination',
+        },
     },
     rentnerpdf: {
         id: 'rentnerpdf',

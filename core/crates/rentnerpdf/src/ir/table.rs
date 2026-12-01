@@ -2,9 +2,12 @@
 //! nodes. Rows are header, body or footer rows; header rows repeat at the
 //! top and footer rows at the bottom of every page the table spans.
 //!
-//! The column descriptions (`width`, `align`, `sum`, `format`) and running
-//! totals are shared with the data-driven tables of Phase 2 round 2, whose
-//! columns add data keys and headers on top.
+//! A data-driven table (D-09) has no children: `rows` says how many body
+//! rows it has, and each column references its cells in the document's
+//! columnar channel (D-06) as a `{ at, len }` range. Its header row comes
+//! from the columns' `header`s and its footer row from `footer`. Both kinds
+//! share the column descriptions (`width`, `align`, `sum`, `format`), the
+//! running totals and the table layout.
 
 use serde::Deserialize;
 
@@ -35,11 +38,25 @@ pub struct TableNode {
     /// Default `true`.
     pub repeat_header: Option<bool>,
     /// Repeat the footer rows at the bottom of every page the table spans.
-    /// Default `true`; with `false` they appear once, after the last body row.
+    /// Default `true` (data tables: `false`, their footer holds the grand
+    /// totals); with `false` they appear once, after the last body row.
     pub repeat_footer: Option<bool>,
     /// Carried-forward and brought-forward rows with the running sums of
     /// the `sum` columns at every page break of the table.
     pub running_totals: Option<RunningTotals>,
+    /// Makes this a data-driven table with this many body rows, whose
+    /// cells the columns reference in the document's columnar channel
+    /// (`text` and `values`). A data table has no `children`.
+    pub rows: Option<u32>,
+    /// Data tables: classes of every body row, for example `odd:bg-gray-50`;
+    /// `first:`, `last:`, `odd:` and `even:` count the body rows.
+    pub row_class_name: Option<String>,
+    /// Data tables: classes of the header row built from the columns'
+    /// `header`s, for example `font-bold border-b`.
+    pub header_class_name: Option<String>,
+    /// Data tables: a footer row with the totals of the `sum` columns.
+    #[cfg_attr(feature = "typescript", ts(as = "Option<TableFooter>"))]
+    pub footer: Option<Box<TableFooter>>,
     /// Tailwind CSS v4 utility classes of the table box, for example `text-sm`.
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
@@ -78,6 +95,40 @@ pub struct TableColumn {
     pub sum: Option<bool>,
     /// How the cells' `value`s and the running sums are written.
     pub format: Option<NumberFormat>,
+    /// Data tables: the row property the column shows, for messages.
+    pub key: Option<String>,
+    /// Data tables: the text of the column's header cell.
+    pub header: Option<String>,
+    /// Data tables: classes of the column's body cells, after the table's
+    /// `cellClassName`.
+    pub class_name: Option<String>,
+    /// Data tables: the column's text cells, `len` consecutive entries of
+    /// the channel's `ends` from `at`.
+    pub text: Option<ChannelRange>,
+    /// Data tables: the column's number cells in integer minor units,
+    /// `len` consecutive entries of the channel's `values` from `at`.
+    pub values: Option<ChannelRange>,
+}
+
+/// Cells in the columnar channel: `len` consecutive entries from `at`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
+pub struct ChannelRange {
+    pub at: u32,
+    pub len: u32,
+}
+
+/// The footer row of a data table: the label over the columns before the
+/// first `sum` column, then the total of every `sum` column.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct TableFooter {
+    /// For example `Total`.
+    pub label: Option<String>,
+    /// Classes of the footer row, for example `font-bold border-t`.
+    pub class_name: Option<String>,
 }
 
 /// Formats integer minor units without a locale database (D-10):

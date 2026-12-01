@@ -56,15 +56,35 @@ const warmRun = async (
     if (out) await writeFile(out, first)
 
     const gc = forceGc()
+    const sampling = scenario.sampling
+    if (quick && sampling !== undefined) {
+        // A smoke test of a large document: the first render is the sample.
+        return {
+            setupMs,
+            firstRenderMs,
+            warm: summarize([firstRenderMs]),
+            throughput: { documents: 1, docsPerSecond: 1000 / firstRenderMs },
+            memory: memory.peaks(),
+            outputBytes: first.byteLength,
+            gcBetweenSamples: gc !== undefined,
+        }
+    }
     const stats = await measure(
         async () => {
             do_not_optimize(await renderer.render(scenario))
         },
-        { gc: gc ?? false, min_cpu_time: quick ? 250e6 : 2e9 },
+        {
+            gc: gc ?? false,
+            min_cpu_time: quick ? 250e6 : 2e9,
+            ...(sampling === undefined
+                ? {}
+                : { min_samples: sampling.minSamples }),
+        },
     )
     memory.sample()
 
-    const documents = quick ? 20 : 200
+    const documents =
+        sampling === undefined ? (quick ? 20 : 200) : sampling.batch
     const batchStart = performance.now()
     for (let index = 0; index < documents; index += 1) {
         // oxlint-disable-next-line no-await-in-loop -- sequential throughput is the measured quantity

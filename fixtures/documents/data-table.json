@@ -1,0 +1,90 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Journal 2026",
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "px-[15mm] py-[12mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Journal 2026",
+                    "className": "mb-2 text-[12pt] font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "table",
+                    "rowClassName": "odd:bg-gray-100",
+                    "headerClassName": "font-bold border-b border-gray-400",
+                    "footer": {
+                        "label": "Summe",
+                        "className": "font-bold border-t"
+                    },
+                    "cellClassName": "px-1 py-[1pt]",
+                    "runningTotals": {
+                        "carryForwardLabel": "Übertrag",
+                        "broughtForwardLabel": "Übertrag",
+                        "className": "font-semibold bg-gray-50"
+                    },
+                    "rows": 10000,
+                    "columns": [
+                        {
+                            "key": "number",
+                            "header": "Nr.",
+                            "width": "14mm",
+                            "align": "right",
+                            "text": {
+                                "at": 0,
+                                "len": 10000
+                            }
+                        },
+                        {
+                            "key": "date",
+                            "header": "Datum",
+                            "width": "22mm",
+                            "text": {
+                                "at": 10000,
+                                "len": 10000
+                            }
+                        },
+                        {
+                            "key": "text",
+                            "header": "Buchungstext",
+                            "width": "1fr",
+                            "className": "text-gray-700",
+                            "text": {
+                                "at": 20000,
+                                "len": 10000
+                            }
+                        },
+                        {
+                            "key": "amount",
+                            "header": "Betrag",
+                            "width": "28mm",
+                            "align": "right",
+                            "sum": true,
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            },
+                            "values": {
+                                "at": 0,
+                                "len": 10000
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "channel": {
+        "text": 0,
+        "ends": 1,
+        "values": 2
+    }
+}

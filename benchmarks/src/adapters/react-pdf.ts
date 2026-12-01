@@ -12,10 +12,12 @@ import { createElement as h, type ReactElement } from 'react'
 import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
+import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
 import type {
     CatalogCell,
     ImagesScenario,
     Scenario,
+    TableScenario,
 } from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
@@ -394,6 +396,8 @@ const document = (scenario: Scenario, logo: Logo): PdfDocument => {
             return reportDocument(scenario.report)
         case 'images':
             return catalogDocument(scenario)
+        case 'table':
+            return tableDocument(scenario)
     }
 }
 
@@ -405,6 +409,69 @@ const helloDocument = (text: string): PdfDocument =>
             Page,
             { size: 'A4', style: styles.page },
             h(Text, { style: { fontSize: 12 } }, text),
+        ),
+    )
+
+// S4: React-PDF has no table component; its documented pattern is rows of
+// `View`s with `flexDirection: 'row'`. The header row is `fixed`, so it
+// repeats on every page; rows do not `wrap`, so they move to the next page
+// whole; zebra rows get a background.
+const ledgerStyles = StyleSheet.create({
+    page: {
+        fontFamily: 'Roboto',
+        fontSize: ledgerLayout.fontSize,
+        paddingTop: ledgerLayout.margins.top,
+        paddingRight: ledgerLayout.margins.right,
+        paddingBottom: ledgerLayout.margins.bottom,
+        paddingLeft: ledgerLayout.margins.left,
+    },
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        height: ledgerLayout.rowHeight,
+    },
+    header: { backgroundColor: ledgerLayout.headerFill, fontWeight: 'bold' },
+    zebra: { backgroundColor: ledgerLayout.zebraFill },
+})
+
+const ledgerCellStyles = ledgerLayout.columns.map((column) => ({
+    paddingHorizontal: ledgerLayout.cellPaddingX,
+    textAlign: column.align,
+    ...(column.width === null ? { flex: 1 } : { width: column.width }),
+}))
+
+const ledgerRow = (
+    values: readonly string[],
+    style: (typeof ledgerStyles)[keyof typeof ledgerStyles][],
+    extra: { key?: number; fixed?: boolean },
+): ReactElement =>
+    h(
+        View,
+        { ...extra, wrap: false, style: [ledgerStyles.row, ...style] },
+        ...values.map((value, index) =>
+            h(Text, { key: index, style: ledgerCellStyles[index] }, value),
+        ),
+    )
+
+const tableDocument = (scenario: TableScenario): PdfDocument =>
+    h(
+        Document,
+        { title: 'Journal' },
+        h(
+            Page,
+            { size: 'A4', style: ledgerStyles.page },
+            ledgerRow(
+                ledgerLayout.columns.map((column) => column.header),
+                [ledgerStyles.header],
+                { fixed: true },
+            ),
+            ...scenario.rows.map((row, index) =>
+                ledgerRow(
+                    ledgerCells(row),
+                    index % 2 === 0 ? [ledgerStyles.zebra] : [],
+                    { key: index },
+                ),
+            ),
         ),
     )
 

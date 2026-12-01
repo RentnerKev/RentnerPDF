@@ -6,6 +6,7 @@ import type {
     NodeInput,
     PageInput,
 } from '../index.ts'
+import type { DataChannel, TableColumn } from '../ir/ir.generated.ts'
 
 const root = new URL('../../../fixtures/', import.meta.url)
 
@@ -22,6 +23,65 @@ interface WireNode {
     readonly t: string
     readonly asset?: number
     readonly children?: readonly WireNode[]
+    readonly rows?: number
+    readonly columns?: readonly (TableColumn & { key?: string })[]
+}
+
+/** The cells of a document's columnar channel, read back from its buffers. */
+interface ChannelCells {
+    readonly text: (index: number) => string
+    readonly value: (index: number) => number | null
+}
+
+const channelCells = (
+    channel: DataChannel | undefined,
+    assets: readonly Uint8Array[],
+): ChannelCells => {
+    const buffer = (index: number | undefined): Uint8Array =>
+        assets[index ?? -1] ?? new Uint8Array()
+    const text = new TextDecoder().decode(buffer(channel?.text))
+    const endsBytes = buffer(channel?.ends)
+    const ends = new DataView(
+        endsBytes.buffer,
+        endsBytes.byteOffset,
+        endsBytes.byteLength,
+    )
+    const valuesBytes = buffer(channel?.values)
+    const values = new DataView(
+        valuesBytes.buffer,
+        valuesBytes.byteOffset,
+        valuesBytes.byteLength,
+    )
+    const end = (index: number): number =>
+        index < 0 ? 0 : ends.getUint32(index * 4, true)
+    return {
+        text: (index) => text.slice(end(index - 1), end(index)),
+        value: (index) => {
+            const value = values.getFloat64(index * 8, true)
+            return Number.isNaN(value) ? null : value
+        },
+    }
+}
+
+/** A data table with its rows rebuilt from the channel as `data`. */
+const withData = (node: WireNode, cells: ChannelCells): NodeInput => {
+    const { rows = 0, columns = [], ...rest } = node
+    const data = Array.from({ length: rows }, (_, row) => {
+        const item: Record<string, string | number | null> = {}
+        for (const { key, text, values } of columns) {
+            if (key === undefined) continue
+            if (text !== undefined) item[key] = cells.text(text.at + row)
+            if (values !== undefined) item[key] = cells.value(values.at + row)
+        }
+        return item
+    })
+    return {
+        ...rest,
+        columns: columns.map(
+            ({ text: _text, values: _values, ...column }) => column,
+        ),
+        data,
+    } as NodeInput
 }
 
 interface WireVariant {
@@ -47,6 +107,7 @@ type WirePage = Omit<
 const withSources = (
     nodes: readonly WireNode[] | undefined,
     assets: readonly Uint8Array[],
+    cells: ChannelCells,
 ): NodeInput[] | undefined =>
     nodes?.map((node) => {
         if (node.t === 'image' || node.t === 'svg') {
@@ -55,7 +116,10 @@ const withSources = (
             if (src === undefined) throw new Error(`missing asset ${asset}`)
             return { ...rest, src } as NodeInput
         }
-        const children = withSources(node.children, assets)
+        if (node.t === 'table' && node.rows !== undefined) {
+            return withData(node, cells)
+        }
+        const children = withSources(node.children, assets, cells)
         return (
             children === undefined ? node : { ...node, children }
         ) as NodeInput
@@ -69,7 +133,7 @@ const withSources = (
 export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
     const wire = JSON.parse(
         new TextDecoder().decode(fixture(`${directory}/${name}.json`)),
-    ) as DocumentInput & { pages: WirePage[] }
+    ) as DocumentInput & { pages: WirePage[]; channel?: DataChannel }
     let assets: Uint8Array[] = []
     try {
         const paths = JSON.parse(
@@ -90,15 +154,17 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
         if (src === undefined) throw new Error(`missing asset ${asset}`)
         return { ...rest, src }
     }
+    // The parsed JSON is ours to change.
+    const cells = channelCells(wire.channel, assets)
+    delete wire.channel
     const regionSource = (
         node: WireNode | null | undefined,
     ): NodeInput | null | undefined =>
         node === null || node === undefined
             ? node
-            : withSources([node], assets)?.[0]
-    // The parsed JSON is ours to change.
+            : withSources([node], assets, cells)?.[0]
     for (const page of wire.pages) {
-        page.children = withSources(page.children, assets)
+        page.children = withSources(page.children, assets, cells)
         page.letterhead = letterheadSource(page.letterhead) ?? undefined
         page.header = regionSource(page.header) ?? undefined
         page.footer = regionSource(page.footer) ?? undefined

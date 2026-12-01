@@ -7,6 +7,10 @@
 //!
 //! `RENTNERPDF_UPDATE_SNAPSHOTS=1` (`bun run test:snapshots:update`) rewrites
 //! changed snapshots and removes stale ones instead of failing.
+//!
+//! Documents with more than [`FULL_PAGES`] pages (the 10,000-row data
+//! table) keep the first two, the middle and the last two pages and a hash
+//! of the whole dump, so every page is still checked.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -23,6 +27,9 @@ use crate::text::{FontOrigin, FontRegistry};
 const UPDATE_VARIABLE: &str = "RENTNERPDF_UPDATE_SNAPSHOTS";
 /// Unchanged lines shown around each change in a failure message.
 const CONTEXT: usize = 2;
+
+/// Documents with more pages are abridged to selected pages and a hash.
+const FULL_PAGES: usize = 24;
 
 /// The four bundled Noto Sans faces, in the npm package's order.
 static FAMILY: LazyLock<FontRegistry> = LazyLock::new(|| {
@@ -212,7 +219,57 @@ fn snapshot(document: &Document) -> String {
     .expect("assets");
     let (styles, _) = style_document(&ir, &STYLES, false).expect("styles");
     let output = layout(&ir, &styles, &FAMILY, &assets, &limits).expect("layout");
-    dump(&document.name, &output.display, &FAMILY)
+    abridge(dump(&document.name, &output.display, &FAMILY))
+}
+
+/// The pages a long document's snapshot keeps (from 0).
+fn selected_pages(count: usize) -> Vec<usize> {
+    if count <= FULL_PAGES {
+        return (0..count).collect();
+    }
+    let mut pages = vec![0, 1, count / 2, count - 2, count - 1];
+    pages.dedup();
+    pages
+}
+
+/// Keeps the selected pages of a dump with more than [`FULL_PAGES`] pages
+/// and adds the FNV-1a hash of the whole dump.
+fn abridge(full: String) -> String {
+    let starts: Vec<usize> = full
+        .match_indices("\npage ")
+        .map(|(index, _)| index)
+        .collect();
+    if starts.len() <= FULL_PAGES {
+        return full;
+    }
+    // The page sections end where the next one, or the anchors and the
+    // outline after the last page, begin.
+    let tail = ["\nanchors\n", "\noutline\n"]
+        .iter()
+        .filter_map(|marker| full.find(marker))
+        .min()
+        .unwrap_or(full.len());
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for byte in full.bytes() {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+    }
+    let mut out = full[..starts[0]].to_owned();
+    let _ = writeln!(
+        out,
+        "full dump: {} bytes, FNV-1a {hash:016x}; showing pages {}",
+        full.len(),
+        selected_pages(starts.len())
+            .iter()
+            .map(|page| (page + 1).to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    for page in selected_pages(starts.len()) {
+        let end = starts.get(page + 1).copied().unwrap_or(tail);
+        out.push_str(&full[starts[page]..end]);
+    }
+    out.push_str(&full[tail..]);
+    out
 }
 
 /// A line diff (longest common subsequence) with [`CONTEXT`] lines around changes.

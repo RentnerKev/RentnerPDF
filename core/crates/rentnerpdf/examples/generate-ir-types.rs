@@ -7,13 +7,13 @@ use std::path::Path;
 
 use rentnerpdf::ir::{
     AlignItems, AlignSelf, Bookmark, BorderStyle, BreakBetween, BreakInside, CellNode,
-    CustomPageSize, Display, Document, FlexDirection, FlexWrap, FontStyle, ImageNode,
-    JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta,
-    NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
-    PageNumberField, PageNumberStyle, PageNumbering, PageScope, PageSize, PageVariant, Placeholder,
-    RowChild, RowNode, RunningTotals, Style, StyleLength, SvgNode, TableChild, TableColumn,
-    TableNode, TextAlign, TextContent, TextDecoration, TextNode, TextPart, TextTransform,
-    TotalPagesField, VerticalAlign, ViewNode,
+    ChannelRange, CustomPageSize, DataChannel, Display, Document, FlexDirection, FlexWrap,
+    FontStyle, ImageNode, JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect,
+    MarkerSet, Meta, NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation,
+    Page, PageNumberField, PageNumberStyle, PageNumbering, PageScope, PageSize, PageVariant,
+    Placeholder, RowChild, RowNode, RunningTotals, Style, StyleLength, SvgNode, TableChild,
+    TableColumn, TableFooter, TableNode, TextAlign, TextContent, TextDecoration, TextNode,
+    TextPart, TextTransform, TotalPagesField, VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -54,6 +54,9 @@ fn main() -> std::io::Result<()> {
         RowNode::decl(&config),
         RowChild::decl(&config),
         CellNode::decl(&config),
+        ChannelRange::decl(&config),
+        TableFooter::decl(&config),
+        DataChannel::decl(&config),
         Style::decl(&config),
         StyleLength::decl(&config),
         LineHeight::decl(&config),

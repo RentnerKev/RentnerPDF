@@ -9,6 +9,7 @@ Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests
 | `images/`                           | Small synthetic images (a four-quadrant pattern with a diagonal stripe) and an SVG chart, made for RentnerPDF; no third-party content |
 | `pdf/letterhead.pdf`                | A4 stationery with placeholder company data, rendered with RentnerPDF by `bun scripts/generate-letterhead.tsx`; letterhead tests      |
 | `documents/`                        | Output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`), with `.assets.json` lists like `ir/`            |
+| `channel/<name>.<buffer>`           | The columnar channel (`text`, `ends`, `values`) of a corpus document's data tables, written by `bun run fixtures:generate`            |
 | `classname/tailwind-merge.json`     | `tailwind-merge` 3.7.1 output for representative class lists (Spike F); computed styles must not change with or without `twMerge`     |
 | `text/corpus.json`                  | Text corpus (Latin, German, Arabic, Hebrew, bidi, forced breaks) for the text tests and the Parley oracle                             |
 | `fonts/NotoSansHebrew-Regular.ttf`  | Noto Sans Hebrew Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                 |

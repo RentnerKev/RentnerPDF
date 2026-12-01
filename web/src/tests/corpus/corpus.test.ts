@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createEngine } from '../../index.ts'
-import { fixtureDocument } from '../fixtures.ts'
+import { fixture, fixtureDocument } from '../fixtures.ts'
 import { corpusDocuments } from './documents.tsx'
 import { corpusWire } from './wire.ts'
 
@@ -37,9 +37,12 @@ describe('corpus documents', () => {
 
     describe.each(corpusDocuments)('$name', ({ name, element }) => {
         test('matches its committed IR and assets (otherwise run `bun run fixtures:generate`)', async () => {
-            const wire = await corpusWire(element)
+            const wire = await corpusWire(name, element)
             expect(wire.ir).toEqual(committedJson(`${name}.json`))
             expect(wire.assets).toEqual(committedAssets(name))
+            for (const [path, bytes] of wire.channel) {
+                expect(same(fixture(path), bytes)).toBe(true)
+            }
         })
 
         test('renders without warnings', async () => {

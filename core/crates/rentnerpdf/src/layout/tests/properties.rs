@@ -475,7 +475,7 @@ fn document_json(templates: &[Template]) -> String {
     out
 }
 
-fn config() -> Config {
+pub(super) fn config() -> Config {
     let cases = std::env::var("PROPTEST_CASES")
         .ok()
         .and_then(|cases| cases.parse().ok())

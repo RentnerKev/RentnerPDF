@@ -1,7 +1,9 @@
 // Encodes a document for the engine (D-06): the structure as UTF-8 JSON, and
 // image bytes, SVG markup and letterhead PDFs as separate asset buffers that
-// the JSON references by index. Subtrees without them are passed to JSON.stringify
-// unchanged, so documents without assets cost no copy beyond the page objects.
+// the JSON references by index. The cells of data-driven tables go into the
+// columnar channel, three more asset buffers (`channel.ts`). Subtrees without
+// either are passed to JSON.stringify unchanged, so documents without assets
+// cost no copy beyond the page objects.
 import type {
     Letterhead,
     Node,
@@ -9,6 +11,7 @@ import type {
     PageVariant,
     RowChild,
     TableChild,
+    TableColumn,
 } from '../ir/ir.generated.ts'
 import type {
     DocumentInput,
@@ -21,6 +24,7 @@ import type {
     TableNodeInput,
 } from '../ir/Types/input.ts'
 import { IR_VERSION } from '../ir/version.ts'
+import { ColumnarChannel } from './channel.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
 const utf8 = new TextEncoder()
@@ -51,12 +55,19 @@ class Assets {
         }
         return index
     }
+
+    /** Adds a buffer that no other node shares; returns its index. */
+    push(buffer: Uint8Array): number {
+        this.buffers.push(buffer)
+        return this.buffers.length - 1
+    }
 }
 
 const variantNames = ['first', 'odd', 'even', 'last'] as const
 
 class DocumentEncoder {
     readonly assets = new Assets()
+    readonly channel = new ColumnarChannel()
     /** IR path of the page, header or footer being encoded. */
     #root = 'pages[0]'
     /** Child indices of the node being encoded below `#root`. */
@@ -176,6 +187,7 @@ class DocumentEncoder {
                     : { ...node, children }
             }
             case 'table': {
+                if (node.data !== undefined) return this.#dataTable(node)
                 const rows = this.#rows(node.children)
                 return rows === node.children
                     ? (node as Node)
@@ -184,6 +196,37 @@ class DocumentEncoder {
             default:
                 return node
         }
+    }
+
+    /**
+     * A data-driven table: its rows' cells go into the channel, column by
+     * column; the JSON keeps the row count and each column's cell range.
+     */
+    #dataTable({
+        data,
+        columns = [],
+        ...rest
+    }: { t: 'table' } & TableNodeInput): Node {
+        const path = this.#pathText()
+        if (!Array.isArray(data)) {
+            throw new Error(
+                `INVALID_DOCUMENT: table data must be an array of row objects (at ${path}.data)`,
+            )
+        }
+        const encoded = columns.map((column, index): TableColumn => {
+            const { key } = column
+            if (typeof key !== 'string') {
+                throw new Error(
+                    `INVALID_DOCUMENT: a column of a data table needs the \`key\` of the row property it shows (at ${path}.columns[${index}].key)`,
+                )
+            }
+            return column.format !== undefined || column.sum === true
+                ? { ...column, values: this.channel.values(data, key, path) }
+                : { ...column, text: this.channel.text(data, key, path) }
+        })
+        // `rest` keeps `t` as the first key; element rows are not allowed
+        // here and the engine rejects them.
+        return { ...rest, rows: data.length, columns: encoded } as Node
     }
 
     #rows(rows: TableNodeInput['children']): TableChild[] | undefined {
@@ -238,10 +281,14 @@ class DocumentEncoder {
  */
 export function encodeDocument(document: DocumentInput): EncodedDocument {
     const encoder = new DocumentEncoder()
-    const json = JSON.stringify({
-        ...document,
-        v: document.v ?? IR_VERSION,
-        pages: encoder.pages(document.pages),
-    })
+    const pages = encoder.pages(document.pages)
+    const channel = encoder.channel.finish((buffer) =>
+        encoder.assets.push(buffer),
+    )
+    const json = JSON.stringify(
+        channel === undefined
+            ? { ...document, v: document.v ?? IR_VERSION, pages }
+            : { ...document, v: document.v ?? IR_VERSION, pages, channel },
+    )
     return { ir: utf8.encode(json), assets: encoder.assets.buffers }
 }
