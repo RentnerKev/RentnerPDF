@@ -5,32 +5,53 @@
             "id": "native-binary-size",
             "description": "Native binding, release build (rentnerpdf.<target>.node)",
             "unit": "bytes",
-            "metric": { "kind": "binary-size", "binary": "native" },
-            "platforms": {
-                "linux": { "baseline": 14307088, "tolerance": 0.02 },
-                "windows": { "baseline": 11463680, "tolerance": 0.02 }
+            "metric": {
+                "kind": "binary-size",
+                "binary": "native"
             },
-            "variance": "Deterministic per commit: identical in 5 Linux and 4 Windows runs (01.12.2026). The tolerance is the growth a change may add without acceptance, not noise."
+            "platforms": {
+                "linux": {
+                    "baseline": 14611808,
+                    "tolerance": 0.02
+                },
+                "windows": {
+                    "baseline": 11659264,
+                    "tolerance": 0.02
+                }
+            },
+            "variance": "Deterministic per commit: identical in every run (8 Linux, 7 Windows, 01.12.2026). The engine thread pool (#36) added 2.1 % on Linux and 1.7 % on Windows. The tolerance is the growth a change may add without acceptance, not noise."
         },
         {
             "id": "wasm-binary-size",
             "description": "WebAssembly module (rentnerpdf_wasm_bg.wasm)",
             "unit": "bytes",
-            "metric": { "kind": "binary-size", "binary": "wasm" },
-            "platforms": {
-                "linux": { "baseline": 10262446, "tolerance": 0.02 }
+            "metric": {
+                "kind": "binary-size",
+                "binary": "wasm"
             },
-            "variance": "Deterministic per commit: identical in 5 Linux runs (01.12.2026); the module is the same on every platform, so Linux checks it."
+            "platforms": {
+                "linux": {
+                    "baseline": 10291985,
+                    "tolerance": 0.02
+                }
+            },
+            "variance": "Deterministic per commit: identical in 8 Linux runs (01.12.2026); the module is the same on every platform, so Linux checks it."
         },
         {
             "id": "wasm-gzip-size",
             "description": "WebAssembly module, gzip level 9 (download size)",
             "unit": "bytes",
-            "metric": { "kind": "binary-size", "binary": "wasm-gzip" },
-            "platforms": {
-                "linux": { "baseline": 2940736, "tolerance": 0.02 }
+            "metric": {
+                "kind": "binary-size",
+                "binary": "wasm-gzip"
             },
-            "variance": "Deterministic per commit: identical in 5 Linux runs (01.12.2026)."
+            "platforms": {
+                "linux": {
+                    "baseline": 2944623,
+                    "tolerance": 0.02
+                }
+            },
+            "variance": "Deterministic per commit: identical in 8 Linux runs (01.12.2026)."
         },
         {
             "id": "s2-peak-rss",
@@ -44,10 +65,16 @@
                 "field": "peak-rss"
             },
             "platforms": {
-                "linux": { "baseline": 165140000, "tolerance": 0.05 },
-                "windows": { "baseline": 130200000, "tolerance": 0.05 }
+                "linux": {
+                    "baseline": 161770000,
+                    "tolerance": 0.05
+                },
+                "windows": {
+                    "baseline": 129960000,
+                    "tolerance": 0.05
+                }
             },
-            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 156.9–157.7 MiB (0.5 % spread, single values 155.6–158.2 MiB), Windows 124.2–124.4 MiB (0.2 %). Tolerance 5 % = 10 times the spread."
+            "variance": "Run medians after the engine thread pool (3 Linux and 3 Windows runs × 3 repeats, 01.12.2026): Linux 153.7–154.4 MiB (0.5 % range), Windows 123.8–124.3 MiB (0.4 %); before it 0.5 % and 0.2 % in 5 and 3 runs. Tolerance 5 %, ten times the range."
         },
         {
             "id": "s12-peak-rss",
@@ -61,10 +88,16 @@
                 "field": "peak-rss"
             },
             "platforms": {
-                "linux": { "baseline": 1637700000, "tolerance": 0.1 },
-                "windows": { "baseline": 1082300000, "tolerance": 0.05 }
+                "linux": {
+                    "baseline": 927310000,
+                    "tolerance": 0.1
+                },
+                "windows": {
+                    "baseline": 986780000,
+                    "tolerance": 0.12
+                }
             },
-            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 1,545–1,592 MiB (3.0 % spread, single values 1,534–1,594 MiB), Windows 1,031.9–1,032.7 MiB (0.1 %). Tolerances 10 % and 5 %, at least three times the spread."
+            "variance": "Run medians after the engine thread pool (3 + 3 runs × 3, 01.12.2026): Linux 881.5–892.9 MiB (1.3 % range; before it 3.0 % in 5 runs), Windows 929.2–979.3 MiB (5.3 %; before it 0.1 % in 3 runs). Tolerances 10 % and 12 %, at least twice the largest range. The thread pool lowered the Linux value from about 1.53 GiB."
         },
         {
             "id": "s2-render-heap",
@@ -79,10 +112,16 @@
             },
             "aggregate": "min",
             "platforms": {
-                "linux": { "baseline": 473330, "tolerance": 0.05 },
-                "windows": { "baseline": 471570, "tolerance": 0.05 }
+                "linux": {
+                    "baseline": 474320,
+                    "tolerance": 0.05
+                },
+                "windows": {
+                    "baseline": 473180,
+                    "tolerance": 0.05
+                }
             },
-            "variance": "Minimum of the repeats (5 Linux, 3 Windows runs × 3, 01.12.2026): Linux 462.2–462.8 KiB, Windows 460.5–461.7 KiB, single values within 0.6 %. Tolerance 5 %."
+            "variance": "Minimum of the repeats after the engine thread pool (3 + 3 runs, 01.12.2026): Linux 463.2 KiB in every run, Windows 461.5–462.7 KiB (0.3 % range); single values within 0.5 %, also before it. Tolerance 5 %."
         },
         {
             "id": "s12-render-heap",
@@ -97,10 +136,16 @@
             },
             "aggregate": "min",
             "platforms": {
-                "linux": { "baseline": 7865500, "tolerance": 0.6 },
-                "windows": { "baseline": 7897400, "tolerance": 0.6 }
+                "linux": {
+                    "baseline": 7862600,
+                    "tolerance": 0.6
+                },
+                "windows": {
+                    "baseline": 7897900,
+                    "tolerance": 0.6
+                }
             },
-            "variance": "Bimodal, depending on when V8 collects during the render: 7.50–7.53 MiB or 10.0–10.8 MiB (5 Linux, 3 Windows runs × 3, 01.12.2026); one Linux runner stayed in the high mode for all repeats. The minimum of the repeats with 60 % tolerance (limit 12.0 MiB) passes both modes and still catches structural regressions, such as table rows materialized as JS objects instead of the columnar channel."
+            "variance": "Bimodal, depending on when V8 collects during the render: 7.50–7.54 MiB or 10.0–10.8 MiB in every series (8 Linux and 6 Windows runs × 3, 01.12.2026, before and after the engine thread pool); on some runners all three repeats land in the high mode. The minimum of the repeats with 60 % tolerance (limit 12.0 MiB) passes both modes and still catches structural regressions, such as table rows materialized as JS objects instead of the columnar channel."
         },
         {
             "id": "s13-drift-p99",
@@ -114,10 +159,14 @@
                 "field": "drift-p99"
             },
             "platforms": {
-                "linux": { "max": 6 },
-                "windows": { "max": 8 }
+                "linux": {
+                    "max": 6
+                },
+                "windows": {
+                    "max": 8
+                }
             },
-            "variance": "Single values (5 Linux, 3 Windows runs × 3, 01.12.2026): Linux 2.13–2.70 ms, Windows 3.48–3.76 ms. The bounds are about twice the highest value and far below a renderer on the event loop (WebAssembly 25–35 ms, pdfmake and React-PDF over 100 ms in the report)."
+            "variance": "Single values (01.12.2026): Linux 3.03–3.37 ms after the engine thread pool (3 runs × 3) and 2.13–2.70 ms before it (5 runs), Windows 2.73–3.59 ms after and 3.48–3.76 ms before (3 + 3 runs). The bounds are about twice the highest value and far below a renderer on the event loop (WebAssembly about 30 ms, pdfmake and React-PDF over 150 ms in the report)."
         },
         {
             "id": "s13-event-loop-p99",
@@ -131,10 +180,14 @@
                 "field": "event-loop-p99"
             },
             "platforms": {
-                "linux": { "max": 7 },
-                "windows": { "max": 9 }
+                "linux": {
+                    "max": 8
+                },
+                "windows": {
+                    "max": 9
+                }
             },
-            "variance": "Single values (5 Linux, 3 Windows runs × 3, 01.12.2026): Linux 3.13–3.68 ms, Windows 4.48–4.77 ms. Bounds about twice the highest value."
+            "variance": "Single values (01.12.2026): Linux 4.03–4.38 ms after the engine thread pool and 3.13–3.68 ms before it, Windows 3.73–4.59 ms after and 4.48–4.77 ms before (3 + 5 Linux, 3 + 3 Windows runs × 3). Bounds about twice the highest value."
         },
         {
             "id": "s14-react-overhead",
@@ -158,9 +211,12 @@
                 }
             },
             "platforms": {
-                "linux": { "baseline": 1.061, "tolerance": 0.15 }
+                "linux": {
+                    "baseline": 1.071,
+                    "tolerance": 0.15
+                }
             },
-            "variance": "Run medians (5 Linux runs × 3, 01.12.2026): 1.054–1.099 (4.3 % spread, single values 1.020–1.125); tolerance 15 %, 3.5 times the spread. Windows is not checked: run medians 1.031–1.137 with single values up to 1.311 (3 runs)."
+            "variance": "Run medians (01.12.2026): 1.059–1.081 after the engine thread pool (3 Linux runs × 3, 2.0 % range) and 1.054–1.099 before it (5 runs, 4.3 %), single values 1.020–1.125. Tolerance 15 %, more than three times the largest range. Windows is not checked: run medians 1.031–1.137 with single values up to 1.311 (3 runs)."
         },
         {
             "id": "s2-time-vs-pdfmake",
@@ -184,10 +240,16 @@
                 }
             },
             "platforms": {
-                "linux": { "baseline": 0.0903, "tolerance": 0.4 },
-                "windows": { "baseline": 0.0899, "tolerance": 0.25 }
+                "linux": {
+                    "baseline": 0.0867,
+                    "tolerance": 0.55
+                },
+                "windows": {
+                    "baseline": 0.0834,
+                    "tolerance": 0.25
+                }
             },
-            "variance": "Run medians (01.12.2026): Linux 0.0812–0.0922 in 5 runs (12.2 % spread; absolute S2 medians moved from 2.1 to 3.4 ms between runners), Windows 0.0873–0.0903 in 3 runs (3.3 %, one single value 0.062). Tolerances 40 % and 25 %, more than three and seven times the spread."
+            "variance": "Run medians (01.12.2026): Linux 0.0731–0.0952 after the engine thread pool (3 runs, 25.5 % range) and 0.0812–0.0922 before it (5 runs, 12.2 %); Windows 0.0815–0.0916 after (12.0 %) and 0.0873–0.0903 before (3.3 %). Absolute S2 medians moved from 2.1 to 3.4 ms between Linux runners. Tolerances 55 % and 25 %, about twice the largest range: a coarse guard against large slowdowns."
         },
         {
             "id": "s4-time-vs-pdfmake",
@@ -211,9 +273,12 @@
                 }
             },
             "platforms": {
-                "windows": { "baseline": 0.3996, "tolerance": 0.25 }
+                "windows": {
+                    "baseline": 0.3404,
+                    "tolerance": 0.35
+                }
             },
-            "variance": "Run medians (01.12.2026): Windows 0.389–0.402 in 3 runs (3.2 % spread); tolerance 25 %. Linux is not checked: 0.329–0.425 in 5 runs (24 % spread), too wide for a useful bound until the dedicated machine (D-12) exists."
+            "variance": "Run medians (01.12.2026): Windows 0.338–0.389 after the engine thread pool (3 runs, 15.0 % range) and 0.389–0.402 before it (3.2 %); tolerance 35 %, more than twice the range. Linux is not checked: 0.329–0.425 in 5 runs before the thread pool (24 % range), too wide for a useful bound until the dedicated machine (D-12) exists."
         }
     ]
 }
