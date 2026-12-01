@@ -20,6 +20,24 @@ export interface WrapDiagnostic {
     message: string;
 }
 
+/** Where the columnar channel's buffers are among a markup render's assets. */
+export interface DataChannel {
+    /** Asset index of the text cells (UTF-8). */
+    text?: number;
+    /** Asset index of the text cells' UTF-16 end offsets (`u32` each). */
+    ends?: number;
+    /** Asset index of the number cells (`f64` each). */
+    values?: number;
+}
+
+/** An element of React markup with a `debug` id and its IR path. */
+export interface DebugPath {
+    /** IR path, for example `pages[0].children[2]`; `""` for the document. */
+    path: string;
+    /** The element's `debug` attribute. */
+    debug: string;
+}
+
 /** A warning from `renderDetailed` or `themeWarnings`. */
 export interface RenderWarning {
     /** Stable code such as `UNKNOWN_CLASS`. */
@@ -60,6 +78,16 @@ export class Engine {
      * wrap diagnostics as a plain object.
      */
     renderDetailed(input: Uint8Array | number[], assets?: Uint8Array[] | null): RenderResult;
+    /**
+     * Renders markup like `renderMarkup` and returns the result like
+     * `renderDetailed`.
+     */
+    renderMarkupDetailed(markup: Uint8Array | number[], assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): RenderResult;
+    /**
+     * Renders the markup of the React path (`@rentnerkev/pdf/react`) to PDF
+     * bytes; `channel` says which assets hold the columnar channel.
+     */
+    renderMarkup(markup: Uint8Array | number[], assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): Uint8Array;
     /**
      * Renders UTF-8 IR JSON to PDF bytes; `assets` are the buffers image
      * nodes reference by index.
@@ -112,6 +140,14 @@ export class EngineOptions {
  */
 export function engineVersion(): string;
 
+/**
+ * The IR path of every element of React markup with a `debug` attribute
+ * (development builds), so engine errors, warnings and diagnostics can be
+ * traced back to components. Invalid markup gives the paths read before
+ * the problem.
+ */
+export function markupDebugPaths(markup: Uint8Array | number[]): DebugPath[];
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -124,6 +160,8 @@ export interface InitOutput {
     readonly engine_registerFont: (a: number, b: number, c: number) => [number, number];
     readonly engine_render: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly engine_renderDetailed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly engine_renderMarkup: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number, number];
+    readonly engine_renderMarkupDetailed: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
     readonly engine_themeWarnings: (a: number) => [number, number, number];
     readonly engineoptions_addThemeStylesheet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeVariable: (a: number, b: number, c: number, d: number, e: number) => void;
@@ -134,6 +172,7 @@ export interface InitOutput {
     readonly engineoptions_set_rootFontSize: (a: number, b: number, c: number) => void;
     readonly engineoptions_set_strict: (a: number, b: number) => void;
     readonly engineoptions_strict: (a: number) => number;
+    readonly markupDebugPaths: (a: number, b: number) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

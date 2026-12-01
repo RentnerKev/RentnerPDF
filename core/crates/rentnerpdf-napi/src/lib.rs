@@ -3,7 +3,8 @@
 //! Errors carry the engine's stable code as message prefix
 //! (`INVALID_DOCUMENT: …`); the TypeScript layer turns it into
 //! `RentnerPdfError.code`. Assets (image bytes) travel as separate buffers
-//! next to the IR JSON (D-06).
+//! next to the IR JSON (D-06), or next to the markup of the React path
+//! (`renderMarkup`, D-09).
 
 use std::sync::Arc;
 
@@ -23,6 +24,80 @@ fn copy_assets(assets: Option<&[Uint8Array]>) -> Vec<Vec<u8>> {
         .iter()
         .map(|asset| asset.to_vec())
         .collect()
+}
+
+/// Where the columnar channel's buffers are among a markup render's
+/// assets (IR `DataChannel`): the cells of data-driven tables.
+#[napi(object)]
+pub struct NativeDataChannel {
+    /// Asset index of the text cells (UTF-8).
+    pub text: Option<u32>,
+    /// Asset index of the text cells' UTF-16 end offsets (`u32` each).
+    pub ends: Option<u32>,
+    /// Asset index of the number cells (`f64` each).
+    pub values: Option<u32>,
+}
+
+impl From<NativeDataChannel> for rentnerpdf::ir::DataChannel {
+    fn from(channel: NativeDataChannel) -> Self {
+        Self {
+            text: channel.text,
+            ends: channel.ends,
+            values: channel.values,
+        }
+    }
+}
+
+/// An element of React markup with a `debug` id and the IR path it
+/// decoded to.
+#[napi(object)]
+pub struct NativeDebugPath {
+    /// IR path, for example `pages[0].children[2]`; `""` for the document.
+    pub path: String,
+    /// The element's `debug` attribute.
+    pub debug: String,
+}
+
+/// The IR path of every element of React markup with a `debug` attribute
+/// (development builds), so engine errors, warnings and diagnostics can be
+/// traced back to components. Invalid markup gives the paths read before
+/// the problem.
+#[napi]
+#[must_use]
+pub fn markup_debug_paths(markup: Uint8Array) -> Vec<NativeDebugPath> {
+    rentnerpdf::markup::debug_paths(&markup, &rentnerpdf::Limits::default())
+        .into_iter()
+        .map(|entry| NativeDebugPath {
+            path: entry.path,
+            debug: entry.debug,
+        })
+        .collect()
+}
+
+/// What a render task renders: IR JSON, or markup with its channel.
+#[derive(Clone, Copy)]
+enum Format {
+    Json,
+    Markup(Option<rentnerpdf::ir::DataChannel>),
+}
+
+impl Format {
+    fn markup(channel: Option<NativeDataChannel>) -> Self {
+        Self::Markup(channel.map(Into::into))
+    }
+
+    fn input(self, bytes: &[u8], assets: Vec<Vec<u8>>) -> rentnerpdf::RenderInput<'_> {
+        match self {
+            Self::Json => rentnerpdf::RenderInput::new(bytes).with_assets(assets),
+            Self::Markup(channel) => {
+                let input = rentnerpdf::RenderInput::markup(bytes).with_assets(assets);
+                match channel {
+                    Some(channel) => input.with_channel(channel),
+                    None => input,
+                }
+            }
+        }
+    }
 }
 
 /// Returns the version of the native RentnerPDF engine.
@@ -201,12 +276,59 @@ impl NativeEngine {
         input: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
     ) -> Result<Buffer> {
-        let input =
-            rentnerpdf::RenderInput::new(&input).with_assets(copy_assets(assets.as_deref()));
+        let input = Format::Json.input(&input, copy_assets(assets.as_deref()));
         self.inner
             .render(input)
             .map(Buffer::from)
             .map_err(|error| to_napi(&error))
+    }
+
+    /// Renders React markup (`@rentnerkev/pdf/react`) on the calling
+    /// thread; `channel` says which assets hold the columnar channel.
+    #[napi]
+    pub fn render_markup_sync(
+        &self,
+        markup: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        channel: Option<NativeDataChannel>,
+    ) -> Result<Buffer> {
+        let input = Format::markup(channel).input(&markup, copy_assets(assets.as_deref()));
+        self.inner
+            .render(input)
+            .map(Buffer::from)
+            .map_err(|error| to_napi(&error))
+    }
+
+    /// Renders React markup on the libuv thread pool, like `render`.
+    #[napi(ts_return_type = "Promise<Buffer>")]
+    pub fn render_markup(
+        &self,
+        markup: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        channel: Option<NativeDataChannel>,
+    ) -> AsyncTask<RenderTask> {
+        AsyncTask::new(RenderTask {
+            engine: Arc::clone(&self.inner),
+            input: markup.to_vec(),
+            assets: copy_assets(assets.as_deref()),
+            format: Format::markup(channel),
+        })
+    }
+
+    /// Renders React markup like `renderDetailed`.
+    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
+    pub fn render_markup_detailed(
+        &self,
+        markup: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        channel: Option<NativeDataChannel>,
+    ) -> AsyncTask<RenderDetailedTask> {
+        AsyncTask::new(RenderDetailedTask {
+            engine: Arc::clone(&self.inner),
+            input: markup.to_vec(),
+            assets: copy_assets(assets.as_deref()),
+            format: Format::markup(channel),
+        })
     }
 
     /// Renders UTF-8 IR JSON on the libuv thread pool. The input and the
@@ -222,6 +344,7 @@ impl NativeEngine {
             engine: Arc::clone(&self.inner),
             input: input.to_vec(),
             assets: copy_assets(assets.as_deref()),
+            format: Format::Json,
         })
     }
 
@@ -237,6 +360,7 @@ impl NativeEngine {
             engine: Arc::clone(&self.inner),
             input: input.to_vec(),
             assets: copy_assets(assets.as_deref()),
+            format: Format::Json,
         })
     }
 }
@@ -245,6 +369,7 @@ pub struct RenderTask {
     engine: Arc<rentnerpdf::Engine>,
     input: Vec<u8>,
     assets: Vec<Vec<u8>>,
+    format: Format,
 }
 
 impl Task for RenderTask {
@@ -254,7 +379,7 @@ impl Task for RenderTask {
     fn compute(&mut self) -> Result<Self::Output> {
         let assets = std::mem::take(&mut self.assets);
         self.engine
-            .render(rentnerpdf::RenderInput::new(&self.input).with_assets(assets))
+            .render(self.format.input(&self.input, assets))
             .map_err(|error| to_napi(&error))
     }
 
@@ -267,6 +392,7 @@ pub struct RenderDetailedTask {
     engine: Arc<rentnerpdf::Engine>,
     input: Vec<u8>,
     assets: Vec<Vec<u8>>,
+    format: Format,
 }
 
 impl Task for RenderDetailedTask {
@@ -276,7 +402,7 @@ impl Task for RenderDetailedTask {
     fn compute(&mut self) -> Result<Self::Output> {
         let assets = std::mem::take(&mut self.assets);
         self.engine
-            .render_detailed(rentnerpdf::RenderInput::new(&self.input).with_assets(assets))
+            .render_detailed(self.format.input(&self.input, assets))
             .map_err(|error| to_napi(&error))
     }
 

@@ -160,7 +160,9 @@ export function platformManifest(
  * Publishable main manifest: development-only fields are removed, the
  * staged platform packages become exact-version optional dependencies and
  * the WebAssembly package an exact-version optional peer, so pnpm and Yarn
- * let the main package import it where the consumer installs it.
+ * let the main package import it where the consumer installs it. The root
+ * manifest's own optional peers (`react`, `react-dom` for
+ * `@rentnerkev/pdf/react`) stay.
  */
 export function mainManifest(
     raw: Record<string, unknown>,
@@ -173,6 +175,8 @@ export function mainManifest(
         devDependencies: _devDependencies,
         napi: _napi,
         packageManager: _packageManager,
+        peerDependencies,
+        peerDependenciesMeta,
         ...published
     } = raw
     const wasm = `${root.napi.packageName}-wasm`
@@ -184,8 +188,14 @@ export function mainManifest(
                 root.version,
             ]),
         ),
-        peerDependencies: { [wasm]: root.version },
-        peerDependenciesMeta: { [wasm]: { optional: true } },
+        peerDependencies: {
+            ...(isRecord(peerDependencies) ? peerDependencies : {}),
+            [wasm]: root.version,
+        },
+        peerDependenciesMeta: {
+            ...(isRecord(peerDependenciesMeta) ? peerDependenciesMeta : {}),
+            [wasm]: { optional: true },
+        },
     }
 }
 

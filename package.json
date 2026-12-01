@@ -27,6 +27,10 @@
             "types": "./dist/jsx-dev-runtime.d.ts",
             "import": "./dist/jsx-dev-runtime.js"
         },
+        "./react": {
+            "types": "./dist/react.d.ts",
+            "import": "./dist/react.js"
+        },
         "./node": {
             "types": "./dist/node.d.ts",
             "import": "./dist/node.js"
@@ -106,12 +110,28 @@
         "registry": "https://registry.npmjs.org"
     },
     "packageManager": "bun@1.4.5",
+    "peerDependencies": {
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0"
+    },
+    "peerDependenciesMeta": {
+        "react": {
+            "optional": true
+        },
+        "react-dom": {
+            "optional": true
+        }
+    },
     "devDependencies": {
         "@napi-rs/cli": "^3.11.1",
         "@types/bun": "^1.4.5",
         "@types/node": "^26.6.6",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
         "clsx": "2.1.1",
         "oxlint": "^1.94.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
         "tailwind-merge": "3.7.1",
         "tailwindcss": "4.3.5",
         "typescript": "7.0.2"

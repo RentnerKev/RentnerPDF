@@ -1,0 +1,77 @@
+// Test support: turns an own-runtime element tree into the same tree of
+// React components, so every corpus document also renders through React.
+// Host components map to the React components of the same name; function
+// components run inside a React component (the corpus uses neither own
+// context nor async components).
+import { createElement, Fragment as ReactFragment, type ReactNode } from 'react'
+import { hostName } from '../../components/host.ts'
+import type { HostName } from '../../components/Types/host.ts'
+import { Fragment, isElement } from '../../jsx/element.ts'
+import * as components from '../../react/components.ts'
+
+const reactHosts: Record<HostName, (props: never) => ReactNode> = components
+
+const regionNames = ['header', 'footer'] as const
+const variantNames = ['first', 'odd', 'even', 'last'] as const
+
+/** A page's props with its element-valued props converted as well. */
+const pageProps = (props: Record<string, unknown>): Record<string, unknown> => {
+    const converted: Record<string, unknown> = { ...props }
+    for (const region of regionNames) {
+        if (props[region] !== undefined && props[region] !== null) {
+            converted[region] = toReact(props[region])
+        }
+    }
+    for (const name of variantNames) {
+        const variant = props[name]
+        if (typeof variant !== 'object' || variant === null) continue
+        const result: Record<string, unknown> = { ...variant }
+        for (const region of regionNames) {
+            const value = Reflect.get(variant, region)
+            if (value !== undefined && value !== null) {
+                result[region] = toReact(value)
+            }
+        }
+        converted[name] = result
+    }
+    return converted
+}
+
+/** The React tree of an own-runtime node. */
+export function toReact(node: unknown): ReactNode {
+    if (
+        node === null ||
+        node === undefined ||
+        typeof node === 'boolean' ||
+        typeof node === 'string' ||
+        typeof node === 'number' ||
+        typeof node === 'bigint'
+    ) {
+        return node as ReactNode
+    }
+    if (Array.isArray(node)) {
+        // Like JSX's static children: no keys needed.
+        return createElement(ReactFragment, null, ...node.map(toReact))
+    }
+    if (!isElement(node)) {
+        throw new TypeError(`cannot convert ${String(node)} to React`)
+    }
+    const props = node.props as Record<string, unknown>
+    const children = toReact(props.children)
+    if (node.type === Fragment) {
+        return createElement(ReactFragment, null, children)
+    }
+    const name = hostName(node.type)
+    if (name !== undefined) {
+        const converted = name === 'Page' ? pageProps(props) : { ...props }
+        if ('children' in props) converted.children = children
+        return createElement(
+            reactHosts[name] as (props: object) => ReactNode,
+            converted,
+        )
+    }
+    const type = node.type as (props: object) => unknown
+    const Converted = () => toReact(type(props))
+    Object.defineProperty(Converted, 'name', { value: type.name })
+    return createElement(Converted)
+}

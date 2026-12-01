@@ -1,0 +1,383 @@
+// The React components of `@rentnerkev/pdf/react` (D-09): the same names and
+// props as the own JSX runtime's components. Each one renders an `rpdf-*`
+// custom element whose attributes are the IR fields the factories build from
+// the props, so both paths produce the same IR. Bytes and table data go to
+// the render's registry; the markup holds their indices.
+import * as React from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import type { HostName } from '../components/Types/host.ts'
+import type {
+    AnchorProps,
+    CellProps,
+    DataTableAttributes,
+    DataTableProps,
+    DocumentProps,
+    ImageProps,
+    KeepProps,
+    LinkProps,
+    MarkerProps,
+    PageBreakProps,
+    PageNumberProps,
+    PageProps,
+    PageVariantProps,
+    RowProps,
+    SvgProps,
+    TableProps,
+    TextProps,
+    TotalPagesProps,
+    ViewProps,
+} from '../components/Types/props.ts'
+import { isImageSource } from '../engine/assets.ts'
+import { RentnerPdfError } from '../engine/errors.ts'
+import {
+    anchor,
+    cell,
+    document,
+    image,
+    keep,
+    link,
+    marker,
+    page,
+    pageBreak,
+    pageNumber,
+    row,
+    svg,
+    table,
+    text,
+    totalPages,
+    view,
+} from '../ir/factories.ts'
+import type { LetterheadInput } from '../ir/Types/input.ts'
+import { markupProps } from './attributes.ts'
+import { RegistryContext, type RenderRegistry } from './registry.ts'
+
+/** Marks the React components, so the own JSX runtime can name the mix-up. */
+const REACT_COMPONENT = Symbol.for('rentnerpdf.react-component')
+
+const invalid = (message: string): RentnerPdfError =>
+    new RentnerPdfError('INVALID_DOCUMENT', message)
+
+/** The owner stack of the element being rendered (React development builds). */
+const ownerStack = (): string | undefined => {
+    const capture: unknown = Reflect.get(React, 'captureOwnerStack')
+    if (typeof capture !== 'function') return undefined
+    const stack: unknown = capture()
+    return typeof stack === 'string' && stack !== '' ? stack : undefined
+}
+
+/** An `rpdf-*` element with the IR fields as attributes. */
+const element = (
+    registry: RenderRegistry,
+    tag: string,
+    fields: object,
+    ...children: ReactNode[]
+): ReactElement => {
+    const props: Record<string, string> = markupProps(fields)
+    const stack = ownerStack()
+    if (stack !== undefined) props.debug = registry.debugId(stack)
+    return React.createElement(tag, props, ...children)
+}
+
+/** Whether children render nothing: nullish, booleans and blank strings. */
+const isEmpty = (children: ReactNode): boolean => {
+    if (children === null || children === undefined) return true
+    if (typeof children === 'boolean') return true
+    if (typeof children === 'string') return /^\s*$/.test(children)
+    if (Array.isArray(children)) return children.every(isEmpty)
+    return false
+}
+
+const describe = (node: ReactNode): string => {
+    if (Array.isArray(node)) {
+        return describe(node.find((child: ReactNode) => !isEmpty(child)))
+    }
+    if (React.isValidElement(node)) {
+        const { type } = node
+        const name =
+            typeof type === 'string'
+                ? type
+                : typeof type === 'function' && type.name !== ''
+                  ? type.name
+                  : 'Anonymous'
+        return `<${name}>`
+    }
+    return typeof node === 'string'
+        ? `text ${JSON.stringify(node)}`
+        : String(node)
+}
+
+/** `Image`, `Svg`, `Anchor`, `PageBreak` and the placeholders render no children. */
+const noChildren = (name: HostName, props: object): void => {
+    const children = Reflect.get(props, 'children') as ReactNode
+    if (!isEmpty(children)) {
+        throw invalid(`<${name}> has no children; found ${describe(children)}`)
+    }
+}
+
+/**
+ * Creates a component: it reads the render's registry from context and
+ * renders its markup element.
+ */
+function component<P extends object>(
+    name: HostName,
+    render: (props: P, registry: RenderRegistry) => ReactElement,
+): (props: P) => ReactElement {
+    const host = (props: P): ReactElement => {
+        const registry = React.useContext(RegistryContext)
+        if (registry === null) {
+            throw invalid(
+                `<${name}> from @rentnerkev/pdf/react renders only inside renderToPdf()`,
+            )
+        }
+        return render(props, registry)
+    }
+    Object.defineProperty(host, 'name', { value: name })
+    Object.defineProperty(host, REACT_COMPONENT, { value: name })
+    return host
+}
+
+const letterheadFields = (
+    registry: RenderRegistry,
+    { src, page: index }: LetterheadInput,
+): { asset: number; page?: number } => {
+    if (!isImageSource(src)) {
+        throw invalid(
+            'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
+        )
+    }
+    const asset = registry.asset(src)
+    return index === undefined ? { asset } : { asset, page: index }
+}
+
+const variantNames = ['first', 'odd', 'even', 'last'] as const
+
+/** The root of every document: metadata and `Page` children. */
+export const Document = component<DocumentProps<ReactNode>>(
+    'Document',
+    ({ children, ...attributes }, registry) =>
+        element(
+            registry,
+            'rpdf-document',
+            document(attributes).meta ?? {},
+            children,
+        ),
+)
+
+/**
+ * A page template: size, orientation, page box styling (`p-page` for
+ * margins), a `header` and `footer` on every page with `first`, `odd`,
+ * `even` and `last` variants, and `numbering`. Content that does not fit
+ * continues on further pages of the template.
+ */
+export const Page = component<PageProps<ReactNode>>(
+    'Page',
+    (props, registry) => {
+        const {
+            children,
+            header,
+            footer,
+            first,
+            odd,
+            even,
+            last,
+            letterhead,
+            ...attributes
+        } = props
+        const fields: Record<string, unknown> = { ...page(attributes) }
+        if (letterhead !== undefined) {
+            fields.letterhead = letterheadFields(registry, letterhead)
+        }
+        // Header and footer elements render inside `rpdf-slot`s.
+        const slots: ReactElement[] = []
+        const slot = (name: string, content: ReactNode): void => {
+            slots.push(React.createElement('rpdf-slot', { name }, content))
+        }
+        if (header !== undefined && header !== null) slot('header', header)
+        if (footer !== undefined && footer !== null) slot('footer', footer)
+        const variants: Record<
+            string,
+            PageVariantProps<ReactNode> | undefined
+        > = {
+            first,
+            odd,
+            even,
+            last,
+        }
+        for (const key of variantNames) {
+            const variant = variants[key]
+            if (typeof variant !== 'object' || variant === null) continue
+            const value: Record<string, unknown> = {}
+            if (variant.letterhead !== undefined) {
+                value.letterhead =
+                    variant.letterhead === null
+                        ? null
+                        : letterheadFields(registry, variant.letterhead)
+            }
+            fields[key] = value
+            for (const region of ['header', 'footer'] as const) {
+                const content = variant[region]
+                // An empty slot removes the template's header or footer there.
+                if (content !== undefined) slot(`${key}.${region}`, content)
+            }
+        }
+        return element(registry, 'rpdf-page', fields, ...slots, children)
+    },
+)
+
+/** A generic box: block, flex or grid container. */
+export const View = component<ViewProps<ReactNode>>(
+    'View',
+    ({ children, ...attributes }, registry) =>
+        element(registry, 'rpdf-view', view(attributes), children),
+)
+
+/**
+ * A paragraph of text; its string and number children are concatenated,
+ * and `PageNumber`, `TotalPages` and `Marker` placeholders are filled in
+ * per page.
+ */
+export const Text = component<TextProps<ReactNode>>(
+    'Text',
+    ({ children, ...attributes }, registry) => {
+        const { text: _content, ...fields } = text(attributes)
+        return element(registry, 'rpdf-text', fields, children)
+    },
+)
+
+/**
+ * A raster image from bytes (PNG, JPEG, GIF, WebP), sized like an HTML
+ * `<img>` with Tailwind's preflight.
+ */
+export const Image = component<ImageProps>('Image', (props, registry) => {
+    noChildren('Image', props)
+    const { src, ...fields } = image(props)
+    if (!isImageSource(src)) {
+        throw invalid(
+            'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
+        )
+    }
+    return element(registry, 'rpdf-image', {
+        ...fields,
+        asset: registry.asset(src),
+    })
+})
+
+/** An SVG drawn as vectors, from markup or `.svg` bytes; it sizes like an image. */
+export const Svg = component<SvgProps>('Svg', (props, registry) => {
+    noChildren('Svg', props)
+    const { src, ...fields } = svg(props)
+    if (typeof src !== 'string' && !isImageSource(src)) {
+        throw invalid(
+            'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
+        )
+    }
+    return element(registry, 'rpdf-svg', {
+        ...fields,
+        asset: registry.asset(src),
+    })
+})
+
+/**
+ * A clickable box around its children (a `View` with `href`): `#id` jumps
+ * to the node with that `id`; `https:`, `http:`, `mailto:` and `tel:` URIs
+ * open in the viewer's application.
+ */
+export const Link = component<LinkProps<ReactNode>>(
+    'Link',
+    ({ children, ...attributes }, registry) =>
+        element(registry, 'rpdf-view', link(attributes), children),
+)
+
+/** An invisible link target: `<Anchor id="terms" />` is where `<Link href="#terms">` jumps. */
+export const Anchor = component<AnchorProps>('Anchor', (props, registry) => {
+    noChildren('Anchor', props)
+    return element(registry, 'rpdf-view', anchor(props))
+})
+
+/** Starts the content that follows it on a new page (`break-after-page`). */
+export const PageBreak = component<PageBreakProps>(
+    'PageBreak',
+    (props, registry) => {
+        noChildren('PageBreak', props)
+        return element(registry, 'rpdf-view', pageBreak())
+    },
+)
+
+/**
+ * Keeps its children together on one page when they fit on one: a box with
+ * `break-inside-avoid`, plus `break-after-avoid` with `withNext`.
+ */
+export const Keep = component<KeepProps<ReactNode>>(
+    'Keep',
+    ({ children, ...attributes }, registry) =>
+        element(registry, 'rpdf-view', keep(attributes), children),
+)
+
+/**
+ * A table of `Row`s, or with `data` and `columns` a data-driven table: one
+ * row per item, cells rendered natively from compact column data.
+ */
+export const Table = component<TableProps<ReactNode> | DataTableProps<object>>(
+    'Table',
+    (props, registry) => {
+        const { children, ...attributes } = props
+        if (attributes.data === undefined) {
+            return element(registry, 'rpdf-table', table(attributes), children)
+        }
+        const {
+            data,
+            columns = [],
+            ...fields
+        } = table(attributes as DataTableAttributes<object>)
+        // A data table has no children; the engine rejects them.
+        return element(
+            registry,
+            'rpdf-table',
+            { ...fields, ...registry.dataTable(data, columns) },
+            children,
+        )
+    },
+) as <Row extends object>(
+    props: TableProps<ReactNode> | DataTableProps<Row>,
+) => ReactElement
+
+/** A table row; `header` and `footer` rows repeat on every page. */
+export const Row = component<RowProps<ReactNode>>(
+    'Row',
+    ({ children, ...attributes }, registry) =>
+        element(registry, 'rpdf-row', row(attributes), children),
+)
+
+/**
+ * A table cell spanning `colSpan` columns and `rowSpan` rows. Strings and
+ * numbers become its text; `value` cells show a number in minor units.
+ */
+export const Cell = component<CellProps<ReactNode>>(
+    'Cell',
+    ({ children, ...attributes }, registry) =>
+        element(registry, 'rpdf-cell', cell(attributes), children),
+)
+
+/** The number of the page the text is on, inside a `Text`. */
+export const PageNumber = component<PageNumberProps>(
+    'PageNumber',
+    (props, registry) => {
+        noChildren('PageNumber', props)
+        return element(registry, 'rpdf-page-number', pageNumber(props))
+    },
+)
+
+/** The number of pages of the document (or of the page template with `scope="section"`). */
+export const TotalPages = component<TotalPagesProps>(
+    'TotalPages',
+    (props, registry) => {
+        noChildren('TotalPages', props)
+        return element(registry, 'rpdf-total-pages', totalPages(props))
+    },
+)
+
+/** The value of a running marker on the page, inside a `Text`. */
+export const Marker = component<MarkerProps>('Marker', (props, registry) => {
+    noChildren('Marker', props)
+    return element(registry, 'rpdf-marker', marker(props))
+})

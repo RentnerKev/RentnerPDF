@@ -2,9 +2,10 @@
 //! cache, shared by every render.
 
 use crate::assets::{self, AssetCache};
-use crate::decode::decode;
+use crate::decode::{decode, decode_markup};
 use crate::diagnostic::WrapDiagnostic;
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
+use crate::ir::DataChannel;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::pdf::write;
@@ -50,22 +51,39 @@ impl Default for CacheOptions {
     }
 }
 
-/// What [`Engine::render`] renders: UTF-8 IR JSON and the asset buffers its
-/// nodes reference by index (image nodes' `asset`). Assets travel next to the
-/// JSON, never inside it (D-06).
+/// What [`Engine::render`] renders: UTF-8 IR JSON or the React path's
+/// [markup](crate::markup), and the asset buffers its nodes reference by
+/// index (image nodes' `asset`). Assets travel next to the document, never
+/// inside it (D-06).
 ///
 /// ```
-/// use rentnerpdf::RenderInput;
+/// use rentnerpdf::{InputFormat, RenderInput};
 ///
 /// let json = br#"{"v":0,"pages":[{}]}"#;
 /// let plain = RenderInput::from(json);
 /// let with_assets = RenderInput::new(json).with_assets(vec![vec![0x89, b'P', b'N', b'G']]);
 /// assert_eq!(plain.ir(), with_assets.ir());
+///
+/// let markup = RenderInput::markup(b"<rpdf-document><rpdf-page></rpdf-page></rpdf-document>");
+/// assert_eq!(markup.format(), InputFormat::Markup);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderInput<'a> {
     ir: &'a [u8],
     assets: Vec<Vec<u8>>,
+    format: InputFormat,
+    channel: Option<DataChannel>,
+}
+
+/// How the document of a [`RenderInput`] is written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum InputFormat {
+    /// IR JSON (D-06).
+    #[default]
+    Json,
+    /// The markup `@rentnerkev/pdf/react` renders with React (D-09).
+    Markup,
 }
 
 impl<'a> RenderInput<'a> {
@@ -75,6 +93,17 @@ impl<'a> RenderInput<'a> {
         Self {
             ir,
             assets: Vec::new(),
+            format: InputFormat::Json,
+            channel: None,
+        }
+    }
+
+    /// React markup without assets (see [`crate::markup`]).
+    #[must_use]
+    pub fn markup(markup: &'a [u8]) -> Self {
+        Self {
+            format: InputFormat::Markup,
+            ..Self::new(markup)
         }
     }
 
@@ -85,6 +114,17 @@ impl<'a> RenderInput<'a> {
         self
     }
 
+    /// Markup only: where the columnar channel's buffers are among the
+    /// assets, for the cells of data-driven tables. JSON documents carry
+    /// it in their `channel` field; rendering JSON with a channel here is
+    /// an error.
+    #[must_use]
+    pub fn with_channel(mut self, channel: DataChannel) -> Self {
+        self.channel = Some(channel);
+        self
+    }
+
+    /// The document bytes: IR JSON or markup, see [`RenderInput::format`].
     #[must_use]
     pub fn ir(&self) -> &[u8] {
         self.ir
@@ -93,6 +133,16 @@ impl<'a> RenderInput<'a> {
     #[must_use]
     pub fn assets(&self) -> &[Vec<u8>] {
         &self.assets
+    }
+
+    #[must_use]
+    pub fn format(&self) -> InputFormat {
+        self.format
+    }
+
+    #[must_use]
+    pub fn channel(&self) -> Option<DataChannel> {
+        self.channel
     }
 }
 
@@ -204,8 +254,9 @@ impl Engine {
         Typesetter::new(&self.fonts).paragraph(text, style)
     }
 
-    /// Renders an IR document given as UTF-8 JSON, with the asset buffers
-    /// its image nodes reference, to PDF bytes.
+    /// Renders an IR document given as UTF-8 JSON (or React markup, see
+    /// [`RenderInput::markup`]), with the asset buffers its image nodes
+    /// reference, to PDF bytes.
     ///
     /// The same input, assets and fonts always produce the same bytes.
     ///
@@ -229,8 +280,22 @@ impl Engine {
         &self,
         input: impl Into<RenderInput<'a>>,
     ) -> Result<RenderOutput, Error> {
-        let RenderInput { ir, assets } = input.into();
-        let document = decode(ir, &assets, &self.limits)?;
+        let RenderInput {
+            ir,
+            assets,
+            format,
+            channel,
+        } = input.into();
+        let document = match format {
+            InputFormat::Json if channel.is_some() => {
+                return Err(Error::new(
+                    ErrorCode::InvalidDocument,
+                    "the columnar channel of a JSON document belongs into its `channel` field",
+                ));
+            }
+            InputFormat::Json => decode(ir, &assets, &self.limits)?,
+            InputFormat::Markup => decode_markup(ir, channel, &assets, &self.limits)?,
+        };
         let assets = assets::load(&document, assets, &self.assets, &self.fonts, &self.limits)?;
         let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
         let output = layout(&document, &styles, &self.fonts, &assets, &self.limits)?;

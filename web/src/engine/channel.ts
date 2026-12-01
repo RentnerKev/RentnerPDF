@@ -5,7 +5,12 @@
 // `Float64Array`, NaN for empty cells. Columns reference their cells as
 // `{ at, len }`. Rust validates everything again; the checks here give
 // errors with the row and key instead of a channel offset.
-import type { ChannelRange, DataChannel } from '../ir/ir.generated.ts'
+import type {
+    ChannelRange,
+    DataChannel,
+    TableColumn,
+} from '../ir/ir.generated.ts'
+import type { TableColumnInput } from '../ir/Types/input.ts'
 
 const utf8 = new TextEncoder()
 
@@ -43,8 +48,51 @@ const bytesOf = (
     return bytes
 }
 
+/** Where a data table's column cells go: the channel, or a cache in front of it. */
+export interface ChannelCells {
+    text(rows: readonly object[], key: string, path: string): ChannelRange
+    values(rows: readonly object[], key: string, path: string): ChannelRange
+}
+
+/** Whether a data table column holds numbers in minor units (`format` or `sum: true`). */
+export const isNumberColumn = (column: TableColumnInput): boolean =>
+    column.format !== undefined || column.sum === true
+
+/**
+ * Writes a data table's cells to the channel, column by column: the row
+ * count and the columns with their cell ranges, as the IR has them. `path`
+ * is the table's IR path for error messages.
+ */
+export function encodeDataTable(
+    data: unknown,
+    columns: readonly TableColumnInput[],
+    cells: ChannelCells,
+    path: string,
+): { rows: number; columns: TableColumn[] } {
+    if (!Array.isArray(data)) {
+        throw invalid(
+            'table data must be an array of row objects',
+            `${path}.data`,
+        )
+    }
+    const rows = data as readonly object[]
+    const encoded = columns.map((column, index): TableColumn => {
+        const { key } = column
+        if (typeof key !== 'string') {
+            throw invalid(
+                'a column of a data table needs the `key` of the row property it shows',
+                `${path}.columns[${index}].key`,
+            )
+        }
+        return isNumberColumn(column)
+            ? { ...column, values: cells.values(rows, key, path) }
+            : { ...column, text: cells.text(rows, key, path) }
+    })
+    return { rows: rows.length, columns: encoded }
+}
+
 /** Collects the cells of a document's data tables. */
-export class ColumnarChannel {
+export class ColumnarChannel implements ChannelCells {
     readonly #texts: string[] = []
     readonly #ends: number[] = []
     #end = 0

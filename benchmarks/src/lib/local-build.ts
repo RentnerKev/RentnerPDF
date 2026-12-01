@@ -18,6 +18,8 @@ export interface LocalBuild {
     readonly jsxRuntime: string
     /** The native binary for this platform (`rentnerpdf.<target>.node`). */
     readonly native: string
+    /** `dist/react.js`, exported as `@rentnerkev/pdf/react` (since Phase 3). */
+    readonly react?: string
 }
 
 export const localBuild = (): LocalBuild | undefined => {
@@ -32,7 +34,13 @@ export const localBuild = (): LocalBuild | undefined => {
     if (!existsSync(entry) || !existsSync(jsxRuntime) || native === undefined) {
         return undefined
     }
-    return { entry, jsxRuntime, native: join(nativeDir, native) }
+    const react = join(distDir, 'react.js')
+    return {
+        entry,
+        jsxRuntime,
+        native: join(nativeDir, native),
+        ...(existsSync(react) ? { react } : {}),
+    }
 }
 
 export const missingBuildMessage =

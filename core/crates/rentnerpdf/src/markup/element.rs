@@ -1,0 +1,517 @@
+//! The dialect's vocabulary: element names, where they may appear, and how
+//! their attributes map to IR fields.
+
+use serde::Deserialize;
+
+use super::values::{self, ValueError};
+use crate::error::{Error, ErrorCode};
+use crate::ir::{
+    CellNode, CustomPageSize, ImageNode, Letterhead, MarkerField, Meta, NamedPageSize, Override,
+    Page, PageNumberField, PageSize, PageVariant, Placeholder, RowNode, SvgNode, TableNode,
+    TextContent, TextNode, TotalPagesField, ViewNode,
+};
+use crate::ir::{RegionKind, VariantKind};
+
+/// An element of the dialect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Document,
+    Page,
+    Slot,
+    View,
+    Text,
+    Image,
+    Svg,
+    Table,
+    Row,
+    Cell,
+    PageNumber,
+    TotalPages,
+    Marker,
+}
+
+impl Kind {
+    pub(super) fn from_tag(tag: &str) -> Option<Self> {
+        Some(match tag {
+            "rpdf-document" => Self::Document,
+            "rpdf-page" => Self::Page,
+            "rpdf-slot" => Self::Slot,
+            "rpdf-view" => Self::View,
+            "rpdf-text" => Self::Text,
+            "rpdf-image" => Self::Image,
+            "rpdf-svg" => Self::Svg,
+            "rpdf-table" => Self::Table,
+            "rpdf-row" => Self::Row,
+            "rpdf-cell" => Self::Cell,
+            "rpdf-page-number" => Self::PageNumber,
+            "rpdf-total-pages" => Self::TotalPages,
+            "rpdf-marker" => Self::Marker,
+            _ => return None,
+        })
+    }
+
+    pub(super) fn tag(self) -> &'static str {
+        match self {
+            Self::Document => "rpdf-document",
+            Self::Page => "rpdf-page",
+            Self::Slot => "rpdf-slot",
+            Self::View => "rpdf-view",
+            Self::Text => "rpdf-text",
+            Self::Image => "rpdf-image",
+            Self::Svg => "rpdf-svg",
+            Self::Table => "rpdf-table",
+            Self::Row => "rpdf-row",
+            Self::Cell => "rpdf-cell",
+            Self::PageNumber => "rpdf-page-number",
+            Self::TotalPages => "rpdf-total-pages",
+            Self::Marker => "rpdf-marker",
+        }
+    }
+
+    /// The component that renders the element, for messages: `<View>`.
+    /// `Link`, `Anchor`, `PageBreak` and `Keep` render `<View>`s too.
+    pub(super) fn component(self) -> &'static str {
+        match self {
+            Self::Document => "<Document>",
+            Self::Page => "<Page>",
+            Self::Slot => "a <Page> header or footer",
+            Self::View => "<View>",
+            Self::Text => "<Text>",
+            Self::Image => "<Image>",
+            Self::Svg => "<Svg>",
+            Self::Table => "<Table>",
+            Self::Row => "<Row>",
+            Self::Cell => "<Cell>",
+            Self::PageNumber => "<PageNumber>",
+            Self::TotalPages => "<TotalPages>",
+            Self::Marker => "<Marker>",
+        }
+    }
+
+    /// Content nodes: what pages, views, cells, headers and footers hold.
+    pub(super) fn is_content(self) -> bool {
+        matches!(
+            self,
+            Self::View | Self::Text | Self::Image | Self::Svg | Self::Table
+        )
+    }
+
+    pub(super) fn is_placeholder(self) -> bool {
+        matches!(self, Self::PageNumber | Self::TotalPages | Self::Marker)
+    }
+
+    /// Elements that hold no children: blank text inside is ignored.
+    pub(super) fn is_empty(self) -> bool {
+        matches!(self, Self::Image | Self::Svg) || self.is_placeholder()
+    }
+}
+
+/// Where a page slot's content goes: the template's or a variant's header
+/// or footer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct SlotName {
+    pub(super) variant: Option<VariantKind>,
+    pub(super) region: RegionKind,
+}
+
+impl SlotName {
+    fn parse(name: &str) -> Option<Self> {
+        let (variant, region) = match name.split_once('.') {
+            Some((variant, region)) => (
+                Some(
+                    VariantKind::ALL
+                        .into_iter()
+                        .find(|kind| kind.name() == variant)?,
+                ),
+                region,
+            ),
+            None => (None, name),
+        };
+        let region = match region {
+            "header" => RegionKind::Header,
+            "footer" => RegionKind::Footer,
+            _ => return None,
+        };
+        Some(Self { variant, region })
+    }
+
+    /// A bit per slot name, to find duplicates on a page.
+    pub(super) fn bit(self) -> u16 {
+        let variant = self.variant.map_or(0, |variant| match variant {
+            VariantKind::First => 1,
+            VariantKind::Odd => 2,
+            VariantKind::Even => 3,
+            VariantKind::Last => 4,
+        });
+        let region = match self.region {
+            RegionKind::Header => 0,
+            RegionKind::Footer => 1,
+        };
+        1 << (variant * 2 + region)
+    }
+
+    /// The IR path segment: `.header`, `.first.footer`, …
+    pub(super) fn segment(self) -> String {
+        let region = match self.region {
+            RegionKind::Header => "header",
+            RegionKind::Footer => "footer",
+        };
+        match self.variant {
+            Some(variant) => format!(".{}.{region}", variant.name()),
+            None => format!(".{region}"),
+        }
+    }
+}
+
+/// A debug id from React's development build (`debug="17"`).
+pub(super) type Debug<'a> = Option<&'a str>;
+
+type Attributes<'a, 'b> = &'b [(&'a str, &'a str)];
+
+fn invalid(message: String) -> Error {
+    Error::new(ErrorCode::InvalidDocument, message)
+}
+
+/// Reads an element's attributes: `field` sets the IR field of a known
+/// name and returns `None` for unknown names. Duplicates are errors.
+fn read<'a>(
+    kind: Kind,
+    attributes: Attributes<'a, '_>,
+    mut field: impl FnMut(&str, &'a str) -> Option<Result<(), ValueError>>,
+) -> Result<Debug<'a>, Error> {
+    let tag = kind.tag();
+    let mut debug = None;
+    for (index, &(name, value)) in attributes.iter().enumerate() {
+        let repeated = attributes
+            .get(..index)
+            .is_some_and(|before| before.iter().any(|(other, _)| *other == name));
+        if repeated {
+            return Err(invalid(format!("<{tag}> has the attribute `{name}` twice")));
+        }
+        let result = if name == "debug" {
+            values::debug_id(value).map(|id| debug = Some(id))
+        } else {
+            match field(name, value) {
+                Some(result) => result,
+                None => {
+                    return Err(invalid(format!("<{tag}> has no attribute `{name}`")));
+                }
+            }
+        };
+        result.map_err(|reason| invalid(format!("attribute `{name}` of <{tag}>: {reason}")))?;
+    }
+    Ok(debug)
+}
+
+fn set<T>(slot: &mut Option<T>, value: Result<T, ValueError>) -> Result<(), ValueError> {
+    *slot = Some(value?);
+    Ok(())
+}
+
+/// The attributes every element must have.
+fn require<T>(kind: Kind, value: Option<T>, name: &str) -> Result<T, Error> {
+    value.ok_or_else(|| invalid(format!("<{}> needs the attribute `{name}`", kind.tag())))
+}
+
+pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Meta, Debug<'a>), Error> {
+    let mut meta = Meta::default();
+    let debug = read(Kind::Document, attributes, |name, value| {
+        Some(match name {
+            "title" => set(&mut meta.title, values::string(value)),
+            "author" => set(&mut meta.author, values::string(value)),
+            "subject" => set(&mut meta.subject, values::string(value)),
+            "keywords" => values::json(value).map(|keywords| meta.keywords = keywords),
+            "lang" => set(&mut meta.lang, values::string(value)),
+            "creator" => set(&mut meta.creator, values::string(value)),
+            "creation-date" => set(&mut meta.creation_date, values::string(value)),
+            _ => return None,
+        })
+    })?;
+    Ok((meta, debug))
+}
+
+/// A variant's letterhead; its header and footer come from slots.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VariantAttribute {
+    #[serde(default)]
+    letterhead: Override<Letterhead>,
+}
+
+fn variant(value: &str) -> Result<PageVariant, ValueError> {
+    let VariantAttribute { letterhead } = values::json(value)?;
+    Ok(PageVariant {
+        letterhead,
+        ..PageVariant::default()
+    })
+}
+
+fn page_size(value: &str) -> Result<PageSize, ValueError> {
+    if value.starts_with('{') {
+        values::json::<CustomPageSize>(value).map(PageSize::Custom)
+    } else {
+        values::keyword::<NamedPageSize>(value).map(PageSize::Named)
+    }
+}
+
+pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a>), Error> {
+    let mut page = Page {
+        size: PageSize::default(),
+        orientation: crate::ir::Orientation::default(),
+        class_name: None,
+        style: None,
+        letterhead: None,
+        header: None,
+        footer: None,
+        first: None,
+        odd: None,
+        even: None,
+        last: None,
+        numbering: None,
+        children: Vec::new(),
+    };
+    let debug = read(Kind::Page, attributes, |name, value| {
+        Some(match name {
+            "size" => page_size(value).map(|size| page.size = size),
+            "orientation" => {
+                values::keyword(value).map(|orientation| page.orientation = orientation)
+            }
+            "class" => set(&mut page.class_name, values::string(value)),
+            "style-json" => set(&mut page.style, values::json(value)),
+            "letterhead" => set(&mut page.letterhead, values::json(value)),
+            "numbering" => set(&mut page.numbering, values::json(value)),
+            "first" => set(&mut page.first, variant(value)),
+            "odd" => set(&mut page.odd, variant(value)),
+            "even" => set(&mut page.even, variant(value)),
+            "last" => set(&mut page.last, variant(value)),
+            _ => return None,
+        })
+    })?;
+    Ok((page, debug))
+}
+
+pub(super) fn slot<'a>(attributes: Attributes<'a, '_>) -> Result<(SlotName, Debug<'a>), Error> {
+    let mut slot = None;
+    let debug = read(Kind::Slot, attributes, |name, value| {
+        Some(match name {
+            "name" => SlotName::parse(value)
+                .map(|name| slot = Some(name))
+                .ok_or_else(|| {
+                    format!(
+                        "{} is not a slot; slots are `header`, `footer` and `first.header` … `last.footer`",
+                        values::quote(value)
+                    )
+                }),
+            _ => return None,
+        })
+    })?;
+    Ok((require(Kind::Slot, slot, "name")?, debug))
+}
+
+pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debug<'a>), Error> {
+    let mut view = ViewNode::default();
+    let debug = read(Kind::View, attributes, |name, value| {
+        Some(match name {
+            "class" => set(&mut view.class_name, values::string(value)),
+            "style-json" => set(&mut view.style, values::json(value)),
+            "role" => set(&mut view.role, values::string(value)),
+            "lang" => set(&mut view.lang, values::string(value)),
+            "id" => set(&mut view.id, values::string(value)),
+            "href" => set(&mut view.href, values::string(value)),
+            "bookmark" => set(&mut view.bookmark, values::json(value)),
+            "markers" => values::json(value).map(|markers| view.markers = markers),
+            _ => return None,
+        })
+    })?;
+    Ok((view, debug))
+}
+
+pub(super) fn text<'a>(attributes: Attributes<'a, '_>) -> Result<(TextNode, Debug<'a>), Error> {
+    let mut text = TextNode {
+        text: TextContent::default(),
+        class_name: None,
+        style: None,
+        role: None,
+        lang: None,
+        alt: None,
+        id: None,
+        bookmark: None,
+        markers: Vec::new(),
+    };
+    let debug = read(Kind::Text, attributes, |name, value| {
+        Some(match name {
+            "class" => set(&mut text.class_name, values::string(value)),
+            "style-json" => set(&mut text.style, values::json(value)),
+            "role" => set(&mut text.role, values::string(value)),
+            "lang" => set(&mut text.lang, values::string(value)),
+            "alt" => set(&mut text.alt, values::string(value)),
+            "id" => set(&mut text.id, values::string(value)),
+            "bookmark" => set(&mut text.bookmark, values::json(value)),
+            "markers" => values::json(value).map(|markers| text.markers = markers),
+            _ => return None,
+        })
+    })?;
+    Ok((text, debug))
+}
+
+/// The fields image and SVG nodes share.
+#[derive(Default)]
+struct Replaced {
+    asset: Option<u32>,
+    alt: Option<String>,
+    class_name: Option<String>,
+    style: Option<crate::ir::Style>,
+    role: Option<String>,
+    id: Option<String>,
+    bookmark: Option<crate::ir::Bookmark>,
+}
+
+fn replaced<'a>(
+    kind: Kind,
+    attributes: Attributes<'a, '_>,
+) -> Result<(Replaced, Debug<'a>), Error> {
+    let mut node = Replaced::default();
+    let debug = read(kind, attributes, |name, value| {
+        Some(match name {
+            "asset" => set(&mut node.asset, values::integer(value, false)),
+            "alt" => set(&mut node.alt, values::string(value)),
+            "class" => set(&mut node.class_name, values::string(value)),
+            "style-json" => set(&mut node.style, values::json(value)),
+            "role" => set(&mut node.role, values::string(value)),
+            "id" => set(&mut node.id, values::string(value)),
+            "bookmark" => set(&mut node.bookmark, values::json(value)),
+            _ => return None,
+        })
+    })?;
+    require(kind, node.asset, "asset")?;
+    Ok((node, debug))
+}
+
+pub(super) fn image<'a>(attributes: Attributes<'a, '_>) -> Result<(ImageNode, Debug<'a>), Error> {
+    let (node, debug) = replaced(Kind::Image, attributes)?;
+    Ok((
+        ImageNode {
+            asset: node.asset.unwrap_or_default(),
+            alt: node.alt,
+            class_name: node.class_name,
+            style: node.style,
+            role: node.role,
+            id: node.id,
+            bookmark: node.bookmark,
+        },
+        debug,
+    ))
+}
+
+pub(super) fn svg<'a>(attributes: Attributes<'a, '_>) -> Result<(SvgNode, Debug<'a>), Error> {
+    let (node, debug) = replaced(Kind::Svg, attributes)?;
+    Ok((
+        SvgNode {
+            asset: node.asset.unwrap_or_default(),
+            alt: node.alt,
+            class_name: node.class_name,
+            style: node.style,
+            role: node.role,
+            id: node.id,
+            bookmark: node.bookmark,
+        },
+        debug,
+    ))
+}
+
+pub(super) fn table<'a>(attributes: Attributes<'a, '_>) -> Result<(TableNode, Debug<'a>), Error> {
+    let mut table = TableNode::default();
+    let debug = read(Kind::Table, attributes, |name, value| {
+        Some(match name {
+            "class" => set(&mut table.class_name, values::string(value)),
+            "style-json" => set(&mut table.style, values::json(value)),
+            "role" => set(&mut table.role, values::string(value)),
+            "lang" => set(&mut table.lang, values::string(value)),
+            "id" => set(&mut table.id, values::string(value)),
+            "bookmark" => set(&mut table.bookmark, values::json(value)),
+            "columns" => values::json(value).map(|columns| table.columns = columns),
+            "cell-class-name" => set(&mut table.cell_class_name, values::string(value)),
+            "repeat-header" => set(&mut table.repeat_header, values::boolean(value)),
+            "repeat-footer" => set(&mut table.repeat_footer, values::boolean(value)),
+            "running-totals" => set(&mut table.running_totals, values::json(value)),
+            "rows" => set(&mut table.rows, values::integer(value, false)),
+            "row-class-name" => set(&mut table.row_class_name, values::string(value)),
+            "header-class-name" => set(&mut table.header_class_name, values::string(value)),
+            "footer" => set(&mut table.footer, values::json(value)),
+            _ => return None,
+        })
+    })?;
+    Ok((table, debug))
+}
+
+pub(super) fn row<'a>(attributes: Attributes<'a, '_>) -> Result<(RowNode, Debug<'a>), Error> {
+    let mut row = RowNode::default();
+    let debug = read(Kind::Row, attributes, |name, value| {
+        Some(match name {
+            "header" => set(&mut row.header, values::boolean(value)),
+            "footer" => set(&mut row.footer, values::boolean(value)),
+            "class" => set(&mut row.class_name, values::string(value)),
+            "style-json" => set(&mut row.style, values::json(value)),
+            _ => return None,
+        })
+    })?;
+    Ok((row, debug))
+}
+
+pub(super) fn cell<'a>(attributes: Attributes<'a, '_>) -> Result<(CellNode, Debug<'a>), Error> {
+    let mut cell = CellNode::default();
+    let debug = read(Kind::Cell, attributes, |name, value| {
+        Some(match name {
+            "col-span" => set(&mut cell.col_span, values::integer(value, false)),
+            "row-span" => set(&mut cell.row_span, values::integer(value, false)),
+            "value" => set(&mut cell.value, values::integer(value, true)),
+            "class" => set(&mut cell.class_name, values::string(value)),
+            "style-json" => set(&mut cell.style, values::json(value)),
+            "role" => set(&mut cell.role, values::string(value)),
+            "lang" => set(&mut cell.lang, values::string(value)),
+            _ => return None,
+        })
+    })?;
+    Ok((cell, debug))
+}
+
+pub(super) fn placeholder<'a>(
+    kind: Kind,
+    attributes: Attributes<'a, '_>,
+) -> Result<(Placeholder, Debug<'a>), Error> {
+    match kind {
+        Kind::PageNumber => {
+            let mut field = PageNumberField::default();
+            let debug = read(kind, attributes, |name, value| {
+                Some(match name {
+                    "format" => set(&mut field.format, values::keyword(value)),
+                    _ => return None,
+                })
+            })?;
+            Ok((Placeholder::PageNumber(field), debug))
+        }
+        Kind::TotalPages => {
+            let mut field = TotalPagesField::default();
+            let debug = read(kind, attributes, |name, value| {
+                Some(match name {
+                    "scope" => set(&mut field.scope, values::keyword(value)),
+                    "format" => set(&mut field.format, values::keyword(value)),
+                    _ => return None,
+                })
+            })?;
+            Ok((Placeholder::TotalPages(field), debug))
+        }
+        _ => {
+            let (mut marker_name, mut select) = (None, None);
+            let debug = read(kind, attributes, |name, value| {
+                Some(match name {
+                    "name" => set(&mut marker_name, values::string(value)),
+                    "select" => set(&mut select, values::keyword(value)),
+                    _ => return None,
+                })
+            })?;
+            let name = require(kind, marker_name, "name")?;
+            Ok((Placeholder::Marker(MarkerField { name, select }), debug))
+        }
+    }
+}

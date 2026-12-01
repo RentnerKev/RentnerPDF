@@ -1,7 +1,8 @@
 //! RentnerPDF engine core.
 //!
-//! The engine turns a document description (the [IR](ir)) and the asset
-//! buffers it references (images) into PDF bytes: decode and validate, read
+//! The engine turns a document description (the [IR](ir) as JSON, or the
+//! React path's [markup]) and the asset buffers it references (images) into
+//! PDF bytes: decode and validate, read
 //! image headers, style (`className` with Tailwind semantics and typed
 //! `style`), lay out into a display list, write with krilla.
 //! Bindings for Node-API and WebAssembly live in their own crates and only
@@ -19,6 +20,7 @@ mod error;
 pub mod ir;
 mod layout;
 mod limits;
+pub mod markup;
 mod metadata;
 mod navigation;
 mod pdf;
@@ -28,7 +30,7 @@ pub mod text;
 mod warning;
 
 pub use diagnostic::{WrapDiagnostic, WrapReason};
-pub use engine::{CacheOptions, Engine, EngineOptions, RenderInput, RenderOutput};
+pub use engine::{CacheOptions, Engine, EngineOptions, InputFormat, RenderInput, RenderOutput};
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
 pub use style::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};

@@ -6,6 +6,7 @@ import { loadDefaultFonts } from './default-fonts.ts'
 import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
+import { registerBackend } from './markup.ts'
 import { toRenderResult, toWarning } from './render-result.ts'
 import type { Backend } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
@@ -74,7 +75,7 @@ export async function createEngine(
             toWarning(warning, undefined),
         ),
     ])
-    return {
+    const engine: Engine = {
         backend: backend.name,
         themeWarnings,
         render: async (input) => {
@@ -105,4 +106,7 @@ export async function createEngine(
             }
         },
     }
+    // `@rentnerkev/pdf/react` renders markup through the same backend.
+    registerBackend(engine, backend)
+    return engine
 }

@@ -1,0 +1,702 @@
+//! Builds the IR from the token stream with an explicit stack of open
+//! elements, applying the tree rules of the own JSX runtime: where each
+//! element may appear, blank text between boxes, text runs merged into
+//! paragraphs, text-only cells, and headers and footers from slots.
+
+use std::mem;
+
+use super::element::{self, Debug, Kind, SlotName};
+use super::lexer::{Lexer, Token};
+use super::values;
+use crate::error::{Error, ErrorCode};
+use crate::ir::{
+    CellNode, Document, IR_VERSION, Meta, Node, Override, Page, Placeholder, RegionKind, RowChild,
+    RowNode, TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind, ViewNode,
+};
+use crate::limits::Limits;
+
+/// Elements nest at most this deep, whatever the limits say, so dropping
+/// and validating the IR never recurses too far.
+const MAX_ELEMENT_DEPTH: usize = 256;
+
+/// An element with a debug id and the IR path it decoded to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DebugPath {
+    /// IR path: `""` for the document, `pages[0]`, `pages[0].children[2]`,
+    /// `pages[0].first.footer`, `pages[0].children[1].text[1]` (a
+    /// placeholder), …
+    pub path: String,
+    /// The element's `debug` attribute.
+    pub debug: String,
+}
+
+/// Strings, numbers and placeholders of a paragraph, merged like the own
+/// runtime's `text()` factory: adjacent strings join, empty strings drop.
+#[derive(Default)]
+struct TextParts {
+    run: String,
+    parts: Vec<TextPart>,
+    fields: bool,
+}
+
+impl TextParts {
+    /// Appends raw text; returns where the decoded text starts in the run.
+    fn push_text(&mut self, raw: &str) -> Result<usize, String> {
+        let start = self.run.len();
+        values::decode_into(raw, &mut self.run)?;
+        Ok(start)
+    }
+
+    /// The part index the next placeholder gets.
+    fn next_index(&self) -> usize {
+        self.parts.len() + usize::from(!self.run.is_empty())
+    }
+
+    fn push_field(&mut self, field: Placeholder) {
+        if !self.run.is_empty() {
+            self.parts.push(TextPart::Text(mem::take(&mut self.run)));
+        }
+        self.parts.push(TextPart::Field(field));
+        self.fields = true;
+    }
+
+    fn finish(mut self) -> TextContent {
+        if !self.fields {
+            return TextContent::Plain(self.run);
+        }
+        if !self.run.is_empty() {
+            self.parts.push(TextPart::Text(self.run));
+        }
+        TextContent::Parts(self.parts)
+    }
+}
+
+/// A cell's content until it ends: nodes, or text and placeholders.
+#[derive(Default)]
+struct CellContent {
+    text: TextParts,
+    /// The first non-blank text, quoted, for the error if the cell also
+    /// has nodes.
+    first_text: Option<String>,
+    /// The first placeholder, for the same error.
+    first_field: Option<Kind>,
+}
+
+impl CellContent {
+    fn push_text(&mut self, raw: &str) -> Result<(), String> {
+        let start = self.text.push_text(raw)?;
+        let added = self.text.run.get(start..).unwrap_or_default();
+        if self.first_text.is_none() && !values::is_blank(added) {
+            self.first_text = Some(values::quote(added));
+        }
+        Ok(())
+    }
+}
+
+/// What an open element has collected so far.
+enum State {
+    Document {
+        meta: Box<Meta>,
+        pages: Vec<Page>,
+    },
+    Page {
+        page: Box<Page>,
+        slots: u16,
+    },
+    Slot {
+        name: SlotName,
+        nodes: Vec<Node>,
+        /// Index of the slot's first debug path, fixed up when it ends.
+        debug_from: usize,
+    },
+    View(Box<ViewNode>),
+    Text(Box<TextNode>, TextParts),
+    Image(Box<crate::ir::ImageNode>),
+    Svg(Box<crate::ir::SvgNode>),
+    Table(Box<TableNode>),
+    Row(Box<RowNode>),
+    Cell(Box<CellNode>, Box<CellContent>),
+    Field(Placeholder),
+}
+
+/// How an element appears in its parent's IR path.
+#[derive(Debug, Clone, Copy)]
+enum Segment {
+    Document,
+    Page(usize),
+    Child(usize),
+    Slot(SlotName),
+    /// A placeholder in a paragraph: `.text[k]`.
+    TextPart(usize),
+    /// A placeholder in a text-only cell: `.children[0].text[k]`.
+    CellTextPart(usize),
+}
+
+struct Frame {
+    kind: Kind,
+    segment: Segment,
+    state: State,
+}
+
+pub(super) struct Builder<'a> {
+    lexer: Lexer<'a>,
+    frames: Vec<Frame>,
+    limits: &'a Limits,
+    max_depth: usize,
+    /// Content nodes, rows and cells so far, against `max_nodes`.
+    nodes: usize,
+    document: Option<Document>,
+    /// Debug paths, collected only when asked for.
+    debug: Option<Vec<DebugPath>>,
+}
+
+impl<'a> Builder<'a> {
+    pub(super) fn new(source: &'a str, limits: &'a Limits, track_debug: bool) -> Self {
+        Self {
+            lexer: Lexer::new(source),
+            frames: Vec::new(),
+            limits,
+            max_depth: limits.max_depth.saturating_add(4).min(MAX_ELEMENT_DEPTH),
+            nodes: 0,
+            document: None,
+            debug: track_debug.then(Vec::new),
+        }
+    }
+
+    /// The debug paths collected so far (also after an error).
+    pub(super) fn take_debug(&mut self) -> Vec<DebugPath> {
+        self.debug.take().unwrap_or_default()
+    }
+
+    /// Reads the whole markup into a document.
+    pub(super) fn run(&mut self) -> Result<Document, Error> {
+        while let Some(token) = self
+            .lexer
+            .next_token()
+            .map_err(|error| self.locate(error))?
+        {
+            match token {
+                Token::Start(tag) => self.start(tag)?,
+                Token::End(tag) => self.end(tag)?,
+                Token::Text(raw) => self.text(raw)?,
+            }
+        }
+        if let Some(frame) = self.frames.last() {
+            return Err(self.invalid(format!(
+                "the markup ends inside <{}>; the render output is truncated",
+                frame.kind.tag()
+            )));
+        }
+        self.document.take().ok_or_else(|| {
+            Error::new(
+                ErrorCode::InvalidDocument,
+                "The root element must render one <Document>; the markup has no <rpdf-document>, so the render produced nothing",
+            )
+        })
+    }
+
+    // --- paths and errors ---------------------------------------------
+
+    fn path_of(frames: &[Frame], segment: Option<Segment>) -> String {
+        let mut path = String::new();
+        let segments = frames.iter().map(|frame| frame.segment).chain(segment);
+        for segment in segments {
+            match segment {
+                Segment::Document => {}
+                Segment::Page(index) => path.push_str(&format!("pages[{index}]")),
+                Segment::Child(index) => path.push_str(&format!(".children[{index}]")),
+                Segment::Slot(name) => path.push_str(&name.segment()),
+                Segment::TextPart(index) => path.push_str(&format!(".text[{index}]")),
+                Segment::CellTextPart(index) => {
+                    path.push_str(&format!(".children[0].text[{index}]"));
+                }
+            }
+        }
+        path
+    }
+
+    /// Adds the IR path of the innermost open element to an error.
+    fn locate(&self, error: Error) -> Error {
+        if error.path().is_some() {
+            return error;
+        }
+        let path = Self::path_of(&self.frames, None);
+        if path.is_empty() {
+            error
+        } else {
+            error.at(path)
+        }
+    }
+
+    fn invalid(&self, message: impl Into<String>) -> Error {
+        self.locate(Error::new(ErrorCode::InvalidDocument, message))
+    }
+
+    // --- start tags -------------------------------------------------------
+
+    fn start(&mut self, tag: &str) -> Result<(), Error> {
+        let Some(kind) = Kind::from_tag(tag) else {
+            return Err(self.invalid(format!(
+                "<{tag}> is not an element of RentnerPDF's markup; only the rpdf-* elements of @rentnerkev/pdf/react are allowed"
+            )));
+        };
+        let segment = self.place(kind)?;
+        if self.frames.len() >= self.max_depth {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "markup elements are nested deeper than {} levels",
+                    self.max_depth
+                ),
+            )
+            .at(Self::path_of(&self.frames, Some(segment))));
+        }
+        if let Segment::Page(index) = segment
+            && index >= self.limits.max_pages
+        {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                format!("document has more than {} pages", self.limits.max_pages),
+            )
+            .at("pages"));
+        }
+        if kind.is_content() || matches!(kind, Kind::Row | Kind::Cell) {
+            self.nodes += 1;
+            if self.nodes > self.limits.max_nodes {
+                return Err(Error::new(
+                    ErrorCode::LimitExceeded,
+                    format!("document has more than {} nodes", self.limits.max_nodes),
+                )
+                .at(Self::path_of(&self.frames, Some(segment))));
+            }
+        }
+        let attributes = self.lexer.attributes();
+        let at = |error: Error| error.at(Self::path_of(&self.frames, Some(segment)));
+        let (state, debug): (State, Debug<'a>) = match kind {
+            Kind::Document => {
+                let (meta, debug) = element::document(attributes).map_err(at)?;
+                let state = State::Document {
+                    meta: Box::new(meta),
+                    pages: Vec::new(),
+                };
+                (state, debug)
+            }
+            Kind::Page => {
+                let (page, debug) = element::page(attributes).map_err(at)?;
+                let state = State::Page {
+                    page: Box::new(page),
+                    slots: 0,
+                };
+                (state, debug)
+            }
+            Kind::Slot => {
+                // A slot is not an IR node; its debug id is not recorded.
+                let (name, _) = element::slot(attributes).map_err(at)?;
+                if let Some(Frame {
+                    state: State::Page { slots, .. },
+                    ..
+                }) = self.frames.last_mut()
+                {
+                    if *slots & name.bit() != 0 {
+                        return Err(Error::new(
+                            ErrorCode::InvalidDocument,
+                            format!(
+                                "the page has two `{}` slots",
+                                name.segment().trim_start_matches('.')
+                            ),
+                        )
+                        .at(Self::path_of(&self.frames, Some(segment))));
+                    }
+                    *slots |= name.bit();
+                }
+                let debug_from = self.debug.as_ref().map_or(0, Vec::len);
+                let state = State::Slot {
+                    name,
+                    nodes: Vec::new(),
+                    debug_from,
+                };
+                (state, None)
+            }
+            Kind::View => {
+                let (view, debug) = element::view(attributes).map_err(at)?;
+                (State::View(Box::new(view)), debug)
+            }
+            Kind::Text => {
+                let (text, debug) = element::text(attributes).map_err(at)?;
+                (State::Text(Box::new(text), TextParts::default()), debug)
+            }
+            Kind::Image => {
+                let (image, debug) = element::image(attributes).map_err(at)?;
+                (State::Image(Box::new(image)), debug)
+            }
+            Kind::Svg => {
+                let (svg, debug) = element::svg(attributes).map_err(at)?;
+                (State::Svg(Box::new(svg)), debug)
+            }
+            Kind::Table => {
+                let (table, debug) = element::table(attributes).map_err(at)?;
+                (State::Table(Box::new(table)), debug)
+            }
+            Kind::Row => {
+                let (row, debug) = element::row(attributes).map_err(at)?;
+                (State::Row(Box::new(row)), debug)
+            }
+            Kind::Cell => {
+                let (cell, debug) = element::cell(attributes).map_err(at)?;
+                (State::Cell(Box::new(cell), Box::default()), debug)
+            }
+            Kind::PageNumber | Kind::TotalPages | Kind::Marker => {
+                let (field, debug) = element::placeholder(kind, attributes).map_err(at)?;
+                (State::Field(field), debug)
+            }
+        };
+        if let (Some(debug), Some(paths)) = (debug, self.debug.as_mut()) {
+            paths.push(DebugPath {
+                path: Self::path_of(&self.frames, Some(segment)),
+                debug: debug.to_owned(),
+            });
+        }
+        self.frames.push(Frame {
+            kind,
+            segment,
+            state,
+        });
+        Ok(())
+    }
+
+    /// Checks that `kind` may appear in the open element and returns its
+    /// path segment there.
+    fn place(&self, kind: Kind) -> Result<Segment, Error> {
+        let Some(parent) = self.frames.last() else {
+            if kind != Kind::Document {
+                return Err(self.invalid(format!(
+                    "The root element must render one <Document>; found {}",
+                    kind.component()
+                )));
+            }
+            if self.document.is_some() {
+                return Err(self.invalid(
+                    "The root element must render one <Document>; found a second <Document>",
+                ));
+            }
+            return Ok(Segment::Document);
+        };
+        let misplaced = |message: String| Err(self.invalid(message));
+        if kind == Kind::Document {
+            return misplaced(format!(
+                "<Document> must be the root element; found it inside {}",
+                parent.kind.component()
+            ));
+        }
+        if kind == Kind::Page && parent.kind != Kind::Document {
+            return misplaced(format!(
+                "<Page> must be a direct child of <Document>; found it inside {}",
+                parent.kind.component()
+            ));
+        }
+        if kind == Kind::Slot && parent.kind != Kind::Page {
+            return misplaced(format!(
+                "<rpdf-slot> (a page's header or footer) must be a direct child of <rpdf-page>; found it inside {}",
+                parent.kind.component()
+            ));
+        }
+        if kind == Kind::Row && parent.kind != Kind::Table {
+            return misplaced(format!(
+                "<Row> must be a direct child of <Table>; found it inside {}",
+                parent.kind.component()
+            ));
+        }
+        if kind == Kind::Cell && parent.kind != Kind::Row {
+            return misplaced(format!(
+                "<Cell> must be a direct child of <Row>; found it inside {}",
+                parent.kind.component()
+            ));
+        }
+        if parent.kind.is_empty() {
+            return misplaced(format!(
+                "{} has no children; found {}",
+                parent.kind.component(),
+                kind.component()
+            ));
+        }
+        match (&parent.state, kind) {
+            (State::Document { pages, .. }, Kind::Page) => Ok(Segment::Page(pages.len())),
+            (State::Document { .. }, _) => misplaced(format!(
+                "{} must be inside a <Page>; found it directly inside <Document>",
+                kind.component()
+            )),
+            (State::Page { .. }, Kind::Slot) => {
+                // The segment needs the slot's name; `start` reads the
+                // attributes again with the slot's state.
+                let name = element::slot(self.lexer.attributes())
+                    .map_err(|error| self.locate(error))?
+                    .0;
+                Ok(Segment::Slot(name))
+            }
+            (State::Table(table), Kind::Row) => Ok(Segment::Child(table.children.len())),
+            (State::Table(_), _) => misplaced(format!(
+                "<Table> children are <Row> elements; found {}",
+                kind.component()
+            )),
+            (State::Row(row), Kind::Cell) => Ok(Segment::Child(row.children.len())),
+            (State::Row(_), _) => misplaced(format!(
+                "<Row> children are <Cell> elements; found {}",
+                kind.component()
+            )),
+            (State::Text(_, parts), _) if kind.is_placeholder() => {
+                Ok(Segment::TextPart(parts.next_index()))
+            }
+            (State::Text(..), _) => misplaced(format!(
+                "<Text> children must be strings, numbers and the placeholders <PageNumber>, <TotalPages> and <Marker>; nested elements such as {} are not supported yet",
+                kind.component()
+            )),
+            (State::Cell(_, content), _) if kind.is_placeholder() => {
+                Ok(Segment::CellTextPart(content.text.next_index()))
+            }
+            (_, _) if kind.is_placeholder() => misplaced(format!(
+                "{} must be inside <Text>; found it in {}",
+                kind.component(),
+                parent.kind.component()
+            )),
+            (State::Page { page, .. }, _) => Ok(Segment::Child(page.children.len())),
+            (State::Slot { nodes, .. }, _) => Ok(Segment::Child(nodes.len())),
+            (State::View(view), _) => Ok(Segment::Child(view.children.len())),
+            (State::Cell(cell, _), _) => Ok(Segment::Child(cell.children.len())),
+            (State::Image(_) | State::Svg(_) | State::Field(_), _) => misplaced(format!(
+                "{} has no children; found {}",
+                parent.kind.component(),
+                kind.component()
+            )),
+        }
+    }
+
+    // --- text -------------------------------------------------------------
+
+    fn text(&mut self, raw: &str) -> Result<(), Error> {
+        let Some(frame) = self.frames.last_mut() else {
+            return self.blank_or(raw, |text| {
+                format!("The markup has text outside <rpdf-document>: {text}")
+            });
+        };
+        let kind = frame.kind;
+        let pushed = match &mut frame.state {
+            State::Text(_, parts) => parts.push_text(raw).map(|_| ()),
+            State::Cell(_, content) => content.push_text(raw),
+            _ if kind.is_empty() => {
+                return self.blank_or(raw, |text| {
+                    format!("{} has no children; found text {text}", kind.component())
+                });
+            }
+            _ => {
+                return self.blank_or(raw, |text| {
+                    format!(
+                        "Text must be inside <Text>: found {text} in {}",
+                        kind.component()
+                    )
+                });
+            }
+        };
+        pushed.map_err(|reason| self.invalid(reason))
+    }
+
+    /// Blank text is ignored; other text is the error `message`.
+    fn blank_or(&self, raw: &str, message: impl FnOnce(String) -> String) -> Result<(), Error> {
+        let text = values::decode(raw).map_err(|reason| self.invalid(reason))?;
+        if values::is_blank(&text) {
+            return Ok(());
+        }
+        Err(self.invalid(message(values::quote(&text))))
+    }
+
+    // --- end tags ---------------------------------------------------------
+
+    fn end(&mut self, tag: &str) -> Result<(), Error> {
+        let Some(frame) = self.frames.pop() else {
+            return Err(self.invalid(format!("</{tag}> closes no open element")));
+        };
+        if frame.kind.tag() != tag {
+            let error = Error::new(
+                ErrorCode::InvalidDocument,
+                format!("</{tag}> closes <{}>", frame.kind.tag()),
+            );
+            let path = Self::path_of(&self.frames, Some(frame.segment));
+            return Err(if path.is_empty() {
+                error
+            } else {
+                error.at(path)
+            });
+        }
+        match frame.state {
+            State::Document { meta, pages } => {
+                self.document = Some(Document {
+                    v: IR_VERSION,
+                    meta: *meta,
+                    pages,
+                    channel: None,
+                });
+                return Ok(());
+            }
+            State::Page { page, .. } => match self.parent()? {
+                State::Document { pages, .. } => pages.push(*page),
+                _ => return Err(misfit()),
+            },
+            State::Slot {
+                name,
+                nodes,
+                debug_from,
+            } => {
+                if nodes.len() == 1 {
+                    self.unwrap_debug_paths(&frame.segment, debug_from);
+                }
+                match self.parent()? {
+                    State::Page { page, .. } => fill_slot(page, name, nodes),
+                    _ => return Err(misfit()),
+                }
+            }
+            State::View(view) => self.attach_node(Node::View(*view))?,
+            State::Text(mut text, parts) => {
+                text.text = parts.finish();
+                self.attach_node(Node::Text(*text))?;
+            }
+            State::Image(image) => self.attach_node(Node::Image(*image))?,
+            State::Svg(svg) => self.attach_node(Node::Svg(*svg))?,
+            State::Table(table) => self.attach_node(Node::Table(*table))?,
+            State::Row(row) => match self.parent()? {
+                State::Table(table) => table.children.push(TableChild::Row(*row)),
+                _ => return Err(misfit()),
+            },
+            State::Cell(cell, content) => {
+                let cell = self.finish_cell(*cell, *content, frame.segment)?;
+                match self.parent()? {
+                    State::Row(row) => row.children.push(RowChild::Cell(cell)),
+                    _ => return Err(misfit()),
+                }
+            }
+            State::Field(field) => match self.parent()? {
+                State::Text(_, parts) => parts.push_field(field),
+                State::Cell(_, content) => {
+                    content.first_field.get_or_insert(frame.kind);
+                    content.text.push_field(field);
+                }
+                _ => return Err(misfit()),
+            },
+        }
+        Ok(())
+    }
+
+    /// A slot with one node holds that node itself (`pages[0].header`), not
+    /// a wrapper view; its debug paths lose the `.children[0]`.
+    fn unwrap_debug_paths(&mut self, slot: &Segment, from: usize) {
+        let prefix = format!("{}.children[0]", Self::path_of(&self.frames, Some(*slot)));
+        let Some(paths) = self.debug.as_mut() else {
+            return;
+        };
+        for entry in paths.iter_mut().skip(from) {
+            if let Some(rest) = entry.path.strip_prefix(&prefix) {
+                entry.path = format!("{}{rest}", prefix.trim_end_matches(".children[0]"));
+            }
+        }
+    }
+
+    /// A cell holds content nodes, or text and placeholders that become one
+    /// text node; mixing them is an error, as in the own runtime.
+    fn finish_cell(
+        &self,
+        mut cell: CellNode,
+        content: CellContent,
+        segment: Segment,
+    ) -> Result<CellNode, Error> {
+        let has_text = content.first_text.is_some() || content.first_field.is_some();
+        if !has_text {
+            return Ok(cell);
+        }
+        if cell.children.is_empty() {
+            cell.children = vec![Node::Text(TextNode {
+                text: content.text.finish(),
+                class_name: None,
+                style: None,
+                role: None,
+                lang: None,
+                alt: None,
+                id: None,
+                bookmark: None,
+                markers: Vec::new(),
+            })];
+            return Ok(cell);
+        }
+        let message = match (content.first_text, content.first_field) {
+            (Some(text), _) => format!("Text must be inside <Text>: found {text} in <Cell>"),
+            (None, Some(kind)) => {
+                format!(
+                    "{} must be inside <Text>; found it in <Cell>",
+                    kind.component()
+                )
+            }
+            (None, None) => String::new(),
+        };
+        Err(Error::new(ErrorCode::InvalidDocument, message)
+            .at(Self::path_of(&self.frames, Some(segment))))
+    }
+
+    /// The open element a finished one goes into.
+    fn parent(&mut self) -> Result<&mut State, Error> {
+        self.frames
+            .last_mut()
+            .map(|frame| &mut frame.state)
+            .ok_or_else(misfit)
+    }
+
+    /// Hands a finished content node to the open element around it.
+    fn attach_node(&mut self, node: Node) -> Result<(), Error> {
+        match self.parent()? {
+            State::Page { page, .. } => page.children.push(node),
+            State::Slot { nodes, .. } => nodes.push(node),
+            State::View(view) => view.children.push(node),
+            State::Cell(cell, _) => cell.children.push(node),
+            _ => return Err(misfit()),
+        }
+        Ok(())
+    }
+}
+
+/// An element ended in a parent that cannot hold it, which the placement
+/// rules rule out.
+fn misfit() -> Error {
+    Error::new(
+        ErrorCode::Internal,
+        "a markup element ended in a parent that cannot hold it",
+    )
+}
+
+/// Sets a page's header or footer from a slot: no nodes leave the
+/// template's field unset and remove a variant's, one node is the region,
+/// several get a view around them.
+fn fill_slot(page: &mut Page, name: SlotName, mut nodes: Vec<Node>) {
+    let node = match nodes.len() {
+        0 => None,
+        1 => nodes.pop(),
+        _ => Some(Node::View(ViewNode {
+            children: nodes,
+            ..ViewNode::default()
+        })),
+    };
+    let Some(kind) = name.variant else {
+        match name.region {
+            RegionKind::Header => page.header = node,
+            RegionKind::Footer => page.footer = node,
+        }
+        return;
+    };
+    let variant = match kind {
+        VariantKind::First => &mut page.first,
+        VariantKind::Odd => &mut page.odd,
+        VariantKind::Even => &mut page.even,
+        VariantKind::Last => &mut page.last,
+    }
+    .get_or_insert_with(Default::default);
+    let value = node.map_or(Override::Remove, Override::Set);
+    match name.region {
+        RegionKind::Header => variant.header = value,
+        RegionKind::Footer => variant.footer = value,
+    }
+}

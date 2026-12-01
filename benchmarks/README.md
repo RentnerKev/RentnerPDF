@@ -2,14 +2,15 @@
 
 Benchmark harness from [06 – Performance](../docs/planning/06-performance.md). It has its own `package.json` so competitor libraries never enter the product's dependency graph.
 
-| Scenario | Content                                                     |
-| -------- | ----------------------------------------------------------- |
-| S1       | Hello world, one page                                       |
-| S2       | One-page invoice: logo, address block, 20-row table, footer |
-| S3       | 100-page text report: 25 chapters with headed sections      |
-| S4       | Multi-page table: 10,000 rows, repeated header, zebra rows  |
-| S5       | Image catalog: 50 JPEG photos and 20 PNGs with alpha        |
-| S12      | 500-page statement: 24,000 rows with running totals         |
+| Scenario | Content                                                      |
+| -------- | ------------------------------------------------------------ |
+| S1       | Hello world, one page                                        |
+| S2       | One-page invoice: logo, address block, 20-row table, footer  |
+| S3       | 100-page text report: 25 chapters with headed sections       |
+| S4       | Multi-page table: 10,000 rows, repeated header, zebra rows   |
+| S5       | Image catalog: 50 JPEG photos and 20 PNGs with alpha         |
+| S12      | 500-page statement: 24,000 rows with running totals          |
+| S14      | Authoring paths: S2, S4 and S12 via factories, JSX and React |
 
 Libraries: React-PDF and pdfmake (versions pinned in `package.json`) and RentnerPDF itself. RentnerPDF is not published yet, so its adapter loads the package built in this repository (`dist/` and the native binary from `bun run build`); its install size is that build. Like the React-PDF adapter with `createElement`, it uses the documented component API through `jsx()` from `@rentnerkev/pdf/jsx-runtime`, because the harness runs `.ts` files without a JSX transform. Scenarios it cannot render are reported as "not supported" instead of failing; since Phase 2 round 2 it renders S1–S5 and S12.
 
@@ -21,6 +22,8 @@ S4 is a ledger of 10,000 generated bookings (`src/lib/ledger.ts`, fixed seed) in
 
 S3 is generated placeholder text (`src/lib/text-report.ts`, fixed seed) in Roboto 10 pt on 14 pt lines. Each chapter starts on a new page and fills about three and a half pages, so every library ends at exactly 100 pages even where its line breaks differ slightly. Every page shows "Page x of y" right-aligned in the bottom margin, its text 805 pt from the top in every library: React-PDF with a fixed `render` text, pdfmake with its `footer` function, RentnerPDF with `Page footer` and the `PageNumber`/`TotalPages` placeholders (its footer takes the space from the content box, so the page padding is 28 pt plus the 36 pt footer for the same 64 pt bottom margin). Keep-with-next for headings is left out for all libraries, because pdfmake's only mechanism for it (the `pageBreakBefore` hook) re-runs the layout and made S3 about six times slower on the development machine. React-PDF's default English hyphenation is turned off (`Font.registerHyphenationCallback`), since the other libraries do not hyphenate.
 
+S14 compares RentnerPDF's authoring paths on S2, S4 and S12: `rentnerpdf` (the own JSX runtime, as above), `rentnerpdf-factories` (the factories `document()`, `page()`, `view()`, … build the IR directly) and `rentnerpdf-react` (the components of `@rentnerkev/pdf/react` from React's automatic runtime, rendered with `renderToPdf`: `react-dom/static`, then the engine's markup parser; React's production build, as on a server). All three build the same trees from `src/adapters/rentnerpdf-documents.ts`, written against `h(component, props)`, which is what JSX compiles to, and render byte-identical PDFs. The report's S14 table shows each path's warm median and its overhead over the factories, and the JS heap of one render: after a full GC, `heapUsed` is sampled every millisecond during one extra render (Node's V8 heap; Bun's JSC numbers are not comparable). The React adapter loads the `react` that `dist/react.js` resolves (the repository's dev dependency), so no React version enters the harness for it.
+
 ## Run
 
 ```sh
@@ -28,6 +31,7 @@ bun run bench:install          # once, from the repository root
 bun run build                  # release build of RentnerPDF for its adapter
 bun run bench                  # all scenarios, libraries and runtimes on the PATH
 bun run bench --quick --library rentnerpdf --scenario s1
+bun run bench --library rentnerpdf,rentnerpdf-factories,rentnerpdf-react --scenario s2,s4,s12   # S14
 bun run bench --scenario s2 --library pdfmake --runtime node
 bun run bench --quick          # smoke test; numbers are not comparable
 bun run bench:report           # re-render results/report.md from results/latest.json

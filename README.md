@@ -17,7 +17,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
 
 > [!IMPORTANT]
-> RentnerPDF has completed **Phase 2** (business documents, the `0.2.0` feature set) and is working on Phase 3 (React and Tailwind developer experience); it is still pre-release. The engine renders documents written in JSX or with the factories: pages, views, wrapped text, images, SVGs and multi-page tables (element-based or data-driven for 10,000+ rows) styled with Tailwind classes and your app's design tokens, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Page templates with headers, footers and page numbers are included; the React integration follows in Phase 3. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
+> RentnerPDF has completed **Phase 2** (business documents, the `0.2.0` feature set) and is working on Phase 3 (React and Tailwind developer experience); it is still pre-release. The engine renders documents written in JSX, with React (`@rentnerkev/pdf/react`) or with the factories: pages, views, wrapped text, images, SVGs and multi-page tables (element-based or data-driven for 10,000+ rows) styled with Tailwind classes and your app's design tokens, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Page templates with headers, footers and page numbers are included; the React integration follows in Phase 3. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
 
 ## Planned features
 
@@ -103,6 +103,75 @@ const pdf: Uint8Array = await render(<Invoice id="2026-001" />)
 - **Context:** `createContext`/`useContext` work like in React. In an `async` component, read context before the first `await`.
 - **Text:** `Text` concatenates strings and numbers and fills in `PageNumber`, `TotalPages` and `Marker`; other nested elements inside `Text` are not supported yet.
 - **Without JSX:** the factories build the same document: `document({ title }, [page({ size: 'A4' }, [text({ className: 'text-2xl' }, 'Invoice')])])`. `renderToIr(element)` returns that IR for logging and snapshots.
+
+### With React
+
+In a React project (React 19, for example a TanStack Start server function), import the same components from `@rentnerkev/pdf/react` and keep the project's JSX setup. Hooks, context, `use()` and Suspense work as in server rendering; `react` and `react-dom` are optional peer dependencies.
+
+```tsx
+import { createContext, use, useContext } from 'react'
+import { createEngine, type TableColumn } from '@rentnerkev/pdf'
+import {
+    Document,
+    Page,
+    PageNumber,
+    renderToPdf,
+    Table,
+    Text,
+    TotalPages,
+} from '@rentnerkev/pdf/react'
+
+const engine = await createEngine()
+const Accent = createContext('text-teal-700')
+
+const columns = [
+    { key: 'name', header: 'Item', width: '1fr' },
+    {
+        key: 'cents',
+        header: 'Amount',
+        align: 'right',
+        sum: true,
+        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+    },
+] satisfies TableColumn<Item>[]
+
+function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
+    const data = use(invoice) // renderToPdf waits for the data
+    return (
+        <Document title={`Invoice ${data.number}`} lang="de-DE">
+            <Page
+                size="A4"
+                className="p-page"
+                footer={
+                    <Text className="text-xs text-right">
+                        Page <PageNumber /> of <TotalPages />
+                    </Text>
+                }
+            >
+                <Text role="h1" className={`text-2xl ${useContext(Accent)}`}>
+                    Invoice {data.number}
+                </Text>
+                <Table
+                    data={data.items}
+                    columns={columns}
+                    footer={{ label: 'Total' }}
+                />
+            </Page>
+        </Document>
+    )
+}
+
+// In a server function or route handler:
+const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, {
+    engine,
+    timeoutMs: 10_000,
+})
+return new Response(pdf, { headers: { 'content-type': 'application/pdf' } })
+```
+
+- **Same props, both paths:** switching a file between the own runtime and React is an import change; both render byte-identical PDFs. The engine's fonts and theme (`createEngine({ theme })`, see [Tailwind setup](#tailwind-setup-pre-release)) apply to both.
+- **Data:** load it with `use()`, not with `async` components. Every error React reports fails the render (also inside `<Suspense>`, so no PDF with a fallback ships), with React's `componentStack`; `timeoutMs` and `signal` abort a render that waits too long (`ABORTED`).
+- **Production:** run servers with `NODE_ENV=production`. React's development build is about five times slower on element-heavy documents; large tables belong in `<Table data columns>` either way.
 
 ## Tailwind setup (pre-release)
 

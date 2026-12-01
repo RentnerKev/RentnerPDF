@@ -8,6 +8,8 @@ export type RentnerPdfErrorCode =
     | 'UNSUPPORTED_IMAGE'
     | 'UNSUPPORTED_CLASS'
     | 'LIMIT_EXCEEDED'
+    | 'INCOMPLETE_RENDER'
+    | 'ABORTED'
     | 'INTERNAL'
 
 export interface RentnerPdfErrorOptions extends ErrorOptions {

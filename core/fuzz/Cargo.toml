@@ -1,0 +1,37 @@
+# cargo-fuzz targets (07 – Security): the React markup decoder and the IR
+# JSON decoder, each followed by a render with tight limits.
+#
+# A standalone workspace, intentionally not a member of core/Cargo.toml:
+# libFuzzer needs a nightly toolchain and sanitizer flags. Run from here:
+#   cargo +nightly fuzz run markup
+#   cargo +nightly fuzz run ir_json
+[workspace]
+
+[package]
+name = "rentnerpdf-fuzz"
+description = "Fuzz targets for the RentnerPDF engine."
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.10"
+rentnerpdf = { path = "../crates/rentnerpdf" }
+
+[[bin]]
+name = "markup"
+path = "fuzz_targets/markup.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ir_json"
+path = "fuzz_targets/ir_json.rs"
+test = false
+doc = false
+bench = false

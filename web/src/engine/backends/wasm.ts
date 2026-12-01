@@ -62,5 +62,11 @@ export function createWasmBackend(
         renderDetailed: async ({ ir, assets }) =>
             guard(() => engine.renderDetailed(ir, assets)),
         renderSync: ({ ir, assets }) => guard(() => engine.render(ir, assets)),
+        renderMarkup: async ({ markup, assets, channel }) =>
+            guard(() => engine.renderMarkup(markup, assets, channel)),
+        renderMarkupDetailed: async ({ markup, assets, channel }) =>
+            guard(() => engine.renderMarkupDetailed(markup, assets, channel)),
+        markupDebugPaths: (markup) =>
+            guard(() => binding.markupDebugPaths(markup)),
     }
 }

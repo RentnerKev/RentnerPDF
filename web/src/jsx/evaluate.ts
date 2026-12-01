@@ -67,6 +67,9 @@ type Items = Item[] | Promise<Item[]>
 
 const ignore = (): void => undefined
 
+/** Marks the components of `@rentnerkev/pdf/react` (`react/components.ts`). */
+const REACT_COMPONENT = Symbol.for('rentnerpdf.react-component')
+
 /** Collects items in document order; async parts settle together. */
 class Collector {
     #items: Item[] = []
@@ -267,6 +270,12 @@ function collectElement(
         if (typeof type !== 'function') {
             throw invalid(
                 `Element types are components; found ${describe(type)}`,
+                sourceOf(element),
+            )
+        }
+        if (REACT_COMPONENT in type) {
+            throw invalid(
+                `<${componentName(type)}> from @rentnerkev/pdf/react renders only with renderToPdf(); with the own JSX runtime, import the components from @rentnerkev/pdf`,
                 sourceOf(element),
             )
         }

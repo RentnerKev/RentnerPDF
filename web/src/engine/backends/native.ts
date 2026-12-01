@@ -36,5 +36,10 @@ export function createNativeBackend(
         render: ({ ir, assets }) => native.render(ir, assets),
         renderDetailed: ({ ir, assets }) => native.renderDetailed(ir, assets),
         renderSync: ({ ir, assets }) => native.renderSync(ir, assets),
+        renderMarkup: ({ markup, assets, channel }) =>
+            native.renderMarkup(markup, assets, channel),
+        renderMarkupDetailed: ({ markup, assets, channel }) =>
+            native.renderMarkupDetailed(markup, assets, channel),
+        markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
     }
 }

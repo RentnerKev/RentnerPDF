@@ -1,7 +1,17 @@
 import type { InstallSize } from '../../lib/install-size.ts'
 import type { Scenario, ScenarioId } from '../../scenarios/Types/scenario.ts'
 
-export type LibraryId = 'react-pdf' | 'pdfmake' | 'rentnerpdf'
+/**
+ * The libraries, and RentnerPDF's other authoring paths for S14: `rentnerpdf`
+ * is the own JSX runtime, `rentnerpdf-factories` the factories and
+ * `rentnerpdf-react` the React components.
+ */
+export type LibraryId =
+    | 'react-pdf'
+    | 'pdfmake'
+    | 'rentnerpdf'
+    | 'rentnerpdf-factories'
+    | 'rentnerpdf-react'
 
 export interface FontFile {
     readonly path: string
@@ -42,4 +52,9 @@ export interface Library {
     unavailable?(): string | undefined
     /** Install size for libraries that are not installed from npm. */
     installSize?(): Promise<InstallSize>
+    /**
+     * Measures the JS heap of one render after a full GC, sampled every
+     * millisecond (S14); costs one more render.
+     */
+    readonly heapProbe?: boolean
 }

@@ -20,6 +20,9 @@ pub enum ErrorCode {
     UnsupportedClass,
     /// A resource limit was exceeded (see [`crate::Limits`]).
     LimitExceeded,
+    /// React markup from a render that did not complete: a Suspense
+    /// boundary failed or was still pending (see [`crate::markup`]).
+    IncompleteRender,
     /// A bug in the engine or one of its dependencies.
     Internal,
 }
@@ -35,6 +38,7 @@ impl ErrorCode {
             Self::UnsupportedImage => "UNSUPPORTED_IMAGE",
             Self::UnsupportedClass => "UNSUPPORTED_CLASS",
             Self::LimitExceeded => "LIMIT_EXCEEDED",
+            Self::IncompleteRender => "INCOMPLETE_RENDER",
             Self::Internal => "INTERNAL",
         }
     }
