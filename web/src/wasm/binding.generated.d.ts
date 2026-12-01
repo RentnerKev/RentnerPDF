@@ -30,6 +30,16 @@ export interface DataChannel {
     values?: number;
 }
 
+/** Cache sizes and hit counts, and the renders in progress. */
+export interface EngineStats {
+    shapedRuns: number;
+    shapedRunHits: number;
+    shapedRunMisses: number;
+    imageCacheBytes: number;
+    rendersActive: number;
+    rendersQueued: number;
+}
+
 /** An element of React markup with a `debug` id and its IR path. */
 export interface DebugPath {
     /** IR path, for example `pages[0].children[2]`; `""` for the document. */
@@ -94,6 +104,11 @@ export class Engine {
      */
     render(input: Uint8Array | number[], assets?: Uint8Array[] | null): Uint8Array;
     /**
+     * Cache sizes and hit counts as a plain object, like the Node-API
+     * binding's `stats()`; nothing is queued on WebAssembly.
+     */
+    stats(): EngineStats;
+    /**
      * `INVALID_THEME` warnings for the parts of the theme the engine could
      * not read, as plain objects.
      */
@@ -118,6 +133,11 @@ export class EngineOptions {
     addThemeVariable(name: string, value: string): void;
     constructor();
     /**
+     * Sets one resource limit (D-14) by its TypeScript name, such as
+     * `maxPages`; `Infinity` lifts it.
+     */
+    setLimit(name: string, value: number): void;
+    /**
      * Approximate memory for decoded images kept between renders; `0`
      * disables the cache. Default: 64 MiB.
      */
@@ -128,6 +148,12 @@ export class EngineOptions {
      */
     get rootFontSize(): number | undefined;
     set rootFontSize(value: number | null | undefined);
+    /**
+     * Shaped runs of text kept between renders; `0` disables the cache.
+     * Default: 16,384.
+     */
+    get shapedRunsMax(): number | undefined;
+    set shapedRunsMax(value: number | null | undefined);
     /**
      * Unknown classes, invalid values and unsupported utilities become
      * `UNSUPPORTED_CLASS` errors.
@@ -162,15 +188,19 @@ export interface InitOutput {
     readonly engine_renderDetailed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly engine_renderMarkup: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number, number];
     readonly engine_renderMarkupDetailed: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
+    readonly engine_stats: (a: number) => [number, number, number];
     readonly engine_themeWarnings: (a: number) => [number, number, number];
     readonly engineoptions_addThemeStylesheet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeVariable: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engineoptions_imageCacheBytes: (a: number) => number;
     readonly engineoptions_new: () => number;
     readonly engineoptions_rootFontSize: (a: number) => [number, number];
+    readonly engineoptions_setLimit: (a: number, b: number, c: number, d: number) => [number, number];
     readonly engineoptions_set_imageCacheBytes: (a: number, b: number) => void;
     readonly engineoptions_set_rootFontSize: (a: number, b: number, c: number) => void;
+    readonly engineoptions_set_shapedRunsMax: (a: number, b: number) => void;
     readonly engineoptions_set_strict: (a: number, b: number) => void;
+    readonly engineoptions_shapedRunsMax: (a: number) => number;
     readonly engineoptions_strict: (a: number) => number;
     readonly markupDebugPaths: (a: number, b: number) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;

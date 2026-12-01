@@ -4,15 +4,28 @@ import type { Backend, BackendOptions } from '../Types/backend.ts'
 /**
  * The WebAssembly engine. It renders on the calling thread: `render` and
  * `renderDetailed` return promises for API parity, but block the thread
- * while the engine works.
+ * while the engine works, so a signal cannot stop a running render (the
+ * engine layer checks it before each render). It has no threads.
  */
 export function createWasmBackend(
     binding: WasmBinding,
-    { fonts, defaultFonts, strict, imageCacheBytes, theme }: BackendOptions,
+    {
+        fonts,
+        defaultFonts,
+        strict,
+        imageCacheBytes,
+        shapedRunsMax,
+        limits,
+        theme,
+    }: BackendOptions,
 ): Backend {
     const options = new binding.EngineOptions()
     options.strict = strict
     options.imageCacheBytes = imageCacheBytes
+    options.shapedRunsMax = shapedRunsMax
+    for (const [name, value] of Object.entries(limits ?? {})) {
+        if (value !== undefined) options.setLimit(name, value)
+    }
     if (theme !== undefined) {
         for (const { css, scopes, source } of theme.stylesheets) {
             options.addThemeStylesheet(css, [...scopes], source)
@@ -57,6 +70,7 @@ export function createWasmBackend(
     return {
         name: 'wasm',
         themeWarnings: engine.themeWarnings(),
+        threads: 1,
         render: async ({ ir, assets }) =>
             guard(() => engine.render(ir, assets)),
         renderDetailed: async ({ ir, assets }) =>
@@ -68,5 +82,6 @@ export function createWasmBackend(
             guard(() => engine.renderMarkupDetailed(markup, assets, channel)),
         markupDebugPaths: (markup) =>
             guard(() => binding.markupDebugPaths(markup)),
+        stats: () => guard(() => engine.stats()),
     }
 }

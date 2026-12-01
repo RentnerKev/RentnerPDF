@@ -9,15 +9,16 @@ export interface RenderToPdfOptions {
      */
     readonly engine?: Engine
     /**
-     * Aborts the React render (for example a request that was cancelled);
-     * the promise rejects with an `ABORTED` error. The engine's own work
-     * after React finished is not interrupted.
+     * Aborts the render (for example a request that was cancelled): the
+     * React render, and the engine's work at its next page or paragraph;
+     * the promise rejects with an `ABORTED` error.
      */
     readonly signal?: AbortSignal
     /**
-     * Fails the render with `ABORTED` when React has not finished after this
-     * many milliseconds, for example when data that `use()` waits for never
-     * arrives. The timer keeps the process alive until then.
+     * Fails the render with `ABORTED` when it has not finished after this
+     * many milliseconds, React and the engine together, for example when
+     * data that `use()` waits for never arrives. The timer keeps the
+     * process alive until then.
      */
     readonly timeoutMs?: number
 }
