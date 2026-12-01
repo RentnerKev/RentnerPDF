@@ -1,5 +1,6 @@
-//! Decodes IR JSON bytes and validates them against the limits and the
-//! asset buffers that travel next to the JSON.
+//! Decodes IR JSON bytes, or the React path's markup, and validates the
+//! document against the limits and the asset buffers that travel next to
+//! it. Both formats share the validation.
 
 use crate::channel::{END_BYTES, VALUE_BYTES};
 use crate::error::{Error, ErrorCode};
@@ -16,7 +17,31 @@ const MAX_TABLE_COLUMNS: usize = MAX_COL_SPAN as usize;
 /// PDF page boxes must stay within 3–14,400 pt (ISO 32000-1, Annex C).
 const PAGE_EDGE: std::ops::RangeInclusive<f32> = 3.0..=14_400.0;
 
+/// Decodes IR JSON and validates it.
 pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<Document, Error> {
+    check_sizes(input, assets, limits)?;
+    let document: Document = serde_json::from_slice(input)
+        .map_err(|error| Error::new(ErrorCode::InvalidDocument, error.to_string()))?;
+    check(&document, assets, limits)?;
+    Ok(document)
+}
+
+/// Decodes the React path's markup and validates it like JSON input; the
+/// columnar channel's buffers come next to the markup.
+pub(crate) fn decode_markup(
+    input: &[u8],
+    channel: Option<DataChannel>,
+    assets: &[Vec<u8>],
+    limits: &Limits,
+) -> Result<Document, Error> {
+    check_sizes(input, assets, limits)?;
+    let mut document = crate::markup::to_document(input, limits)?;
+    document.channel = channel;
+    check(&document, assets, limits)?;
+    Ok(document)
+}
+
+fn check_sizes(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
     let asset_bytes = assets
         .iter()
         .map(Vec::len)
@@ -40,12 +65,14 @@ pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Resul
             ),
         ));
     }
-    let document: Document = serde_json::from_slice(input)
-        .map_err(|error| Error::new(ErrorCode::InvalidDocument, error.to_string()))?;
-    validate(&document, assets, limits)?;
+    Ok(())
+}
+
+/// The checks both input formats share once they are a document.
+fn check(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
+    validate(document, assets, limits)?;
     crate::metadata::validate(&document.meta)?;
-    crate::navigation::validate(&document)?;
-    Ok(document)
+    crate::navigation::validate(document)
 }
 
 /// What validation checks every node against.

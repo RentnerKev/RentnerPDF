@@ -15,6 +15,15 @@ export declare class NativeEngine {
    */
   renderSync(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null): Buffer
   /**
+   * Renders React markup (`@rentnerkev/pdf/react`) on the calling
+   * thread; `channel` says which assets hold the columnar channel.
+   */
+  renderMarkupSync(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null): Buffer
+  /** Renders React markup on the libuv thread pool, like `render`. */
+  renderMarkup(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null): Promise<Buffer>
+  /** Renders React markup like `renderDetailed`. */
+  renderMarkupDetailed(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null): Promise<NativeRenderResult>
+  /**
    * Renders UTF-8 IR JSON on the libuv thread pool. The input and the
    * assets are copied, because borrowed JavaScript memory is only valid
    * during the call.
@@ -29,6 +38,38 @@ export declare class NativeEngine {
 
 /** Returns the version of the native RentnerPDF engine. */
 export declare function engineVersion(): string
+
+/**
+ * The IR path of every element of React markup with a `debug` attribute
+ * (development builds), so engine errors, warnings and diagnostics can be
+ * traced back to components. Invalid markup gives the paths read before
+ * the problem.
+ */
+export declare function markupDebugPaths(markup: Uint8Array): Array<NativeDebugPath>
+
+/**
+ * Where the columnar channel's buffers are among a markup render's
+ * assets (IR `DataChannel`): the cells of data-driven tables.
+ */
+export interface NativeDataChannel {
+  /** Asset index of the text cells (UTF-8). */
+  text?: number
+  /** Asset index of the text cells' UTF-16 end offsets (`u32` each). */
+  ends?: number
+  /** Asset index of the number cells (`f64` each). */
+  values?: number
+}
+
+/**
+ * An element of React markup with a `debug` id and the IR path it
+ * decoded to.
+ */
+export interface NativeDebugPath {
+  /** IR path, for example `pages[0].children[2]`; `""` for the document. */
+  path: string
+  /** The element's `debug` attribute. */
+  debug: string
+}
 
 /** Options for a native engine besides its fonts. */
 export interface NativeEngineOptions {

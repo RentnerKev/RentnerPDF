@@ -1,0 +1,69 @@
+name: Fuzz
+
+# Short cargo-fuzz runs of the decoder targets in core/fuzz (07 – Security):
+# the React path's markup and the IR JSON, each followed by a render with
+# tight limits. A smoke run per target on pull requests and main pushes that
+# touch the engine; continuous fuzzing (ClusterFuzzLite) is a later step.
+
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/fonts/**
+            - .github/workflows/fuzz.yml
+    push:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/fonts/**
+            - .github/workflows/fuzz.yml
+    workflow_dispatch:
+
+concurrency:
+    group: fuzz-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    CARGO_TERM_COLOR: always
+    # libFuzzer needs a nightly toolchain; pinned so runs are reproducible.
+    NIGHTLY: nightly-2026-11-24
+    CARGO_FUZZ_VERSION: 0.13.2
+
+jobs:
+    fuzz:
+        name: fuzz ${{ matrix.target }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                target: [markup, ir_json]
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install nightly Rust
+              run: rustup toolchain install "$NIGHTLY" --profile minimal
+
+            - name: Install cargo-fuzz
+              run: cargo install cargo-fuzz --version "$CARGO_FUZZ_VERSION" --locked
+
+            - name: Fuzz for 60 seconds
+              working-directory: core/fuzz
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: cargo "+$NIGHTLY" fuzz run "$TARGET" -- -max_total_time=60
+
+            - name: Upload the failing input
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: fuzz-${{ matrix.target }}
+                  path: core/fuzz/artifacts
+                  if-no-files-found: ignore

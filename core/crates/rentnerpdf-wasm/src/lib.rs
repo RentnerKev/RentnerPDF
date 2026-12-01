@@ -3,7 +3,8 @@
 //! Errors carry the engine's stable code as message prefix
 //! (`INVALID_DOCUMENT: …`), as in the Node-API binding. Renders run on the
 //! calling thread; assets (image bytes) travel as separate buffers next to
-//! the IR JSON (D-06) and are copied into WebAssembly memory once.
+//! the IR JSON (D-06), or next to the React path's markup (`renderMarkup`,
+//! D-09), and are copied into WebAssembly memory once.
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
@@ -20,13 +21,66 @@ fn to_js(error: &rentnerpdf::Error) -> JsError {
     JsError::new(&error.to_string())
 }
 
-fn render_input(ir: &[u8], assets: Option<Vec<Uint8Array>>) -> rentnerpdf::RenderInput<'_> {
-    let assets = assets
+fn copy_assets(assets: Option<Vec<Uint8Array>>) -> Vec<Vec<u8>> {
+    assets
         .unwrap_or_default()
         .iter()
         .map(Uint8Array::to_vec)
-        .collect();
-    rentnerpdf::RenderInput::new(ir).with_assets(assets)
+        .collect()
+}
+
+fn render_input(ir: &[u8], assets: Option<Vec<Uint8Array>>) -> rentnerpdf::RenderInput<'_> {
+    rentnerpdf::RenderInput::new(ir).with_assets(copy_assets(assets))
+}
+
+/// The input of a markup render: `channel` is `undefined` or an object
+/// `{ text?, ends?, values? }` of asset indices.
+fn markup_input<'a>(
+    markup: &'a [u8],
+    assets: Option<Vec<Uint8Array>>,
+    channel: &JsValue,
+) -> Result<rentnerpdf::RenderInput<'a>, JsError> {
+    let input = rentnerpdf::RenderInput::markup(markup).with_assets(copy_assets(assets));
+    if channel.is_undefined() || channel.is_null() {
+        return Ok(input);
+    }
+    let index = |key: &str| -> Result<Option<u32>, JsError> {
+        let value = Reflect::get(channel, &key.into())
+            .map_err(|_| JsError::new("INVALID_DOCUMENT: the channel must be an object"))?;
+        if value.is_undefined() {
+            return Ok(None);
+        }
+        value
+            .as_f64()
+            .filter(|index| index.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(index))
+            .map(|index| Some(index as u32))
+            .ok_or_else(|| {
+                JsError::new(&format!(
+                    "INVALID_DOCUMENT: channel.{key} must be an asset index"
+                ))
+            })
+    };
+    Ok(input.with_channel(rentnerpdf::ir::DataChannel {
+        text: index("text")?,
+        ends: index("ends")?,
+        values: index("values")?,
+    }))
+}
+
+/// The IR path of every element of React markup with a `debug` attribute
+/// (development builds), so engine errors, warnings and diagnostics can be
+/// traced back to components. Invalid markup gives the paths read before
+/// the problem.
+#[wasm_bindgen(js_name = markupDebugPaths, unchecked_return_type = "DebugPath[]")]
+pub fn markup_debug_paths(markup: &[u8]) -> Result<JsValue, JsError> {
+    let paths = Array::new();
+    for entry in rentnerpdf::markup::debug_paths(markup, &rentnerpdf::Limits::default()) {
+        let object = Object::new();
+        set(&object, "path", &entry.path.into())?;
+        set(&object, "debug", &entry.debug.into())?;
+        paths.push(&object);
+    }
+    Ok(paths.into())
 }
 
 /// Options for a new [`Engine`] besides its fonts.
@@ -139,44 +193,79 @@ impl Engine {
             .inner
             .render_detailed(render_input(input, assets))
             .map_err(|error| to_js(&error))?;
-        let warnings = Array::new();
-        for warning in &output.warnings {
-            let object = Object::new();
-            set(&object, "code", &warning.code().as_str().into())?;
-            set(&object, "message", &warning.message().into())?;
-            for (key, value) in [
-                ("path", warning.path()),
-                ("class", warning.class()),
-                ("suggestion", warning.suggestion()),
-            ] {
-                if let Some(value) = value {
-                    set(&object, key, &value.into())?;
-                }
-            }
-            warnings.push(&object);
-        }
-        let result = Object::new();
-        set(
-            &result,
-            "pdf",
-            &Uint8Array::from(output.pdf.as_slice()).into(),
-        )?;
-        let page_count = u32::try_from(output.page_count).unwrap_or(u32::MAX);
-        set(&result, "pageCount", &page_count.into())?;
-        set(&result, "warnings", &warnings.into())?;
-        let diagnostics = Array::new();
-        for diagnostic in &output.diagnostics {
-            let object = Object::new();
-            let page = u32::try_from(diagnostic.page()).unwrap_or(u32::MAX);
-            set(&object, "page", &page.into())?;
-            set(&object, "path", &diagnostic.path().into())?;
-            set(&object, "reason", &diagnostic.reason().as_str().into())?;
-            set(&object, "message", &diagnostic.message().into())?;
-            diagnostics.push(&object);
-        }
-        set(&result, "diagnostics", &diagnostics.into())?;
-        Ok(result.into())
+        render_result(&output)
     }
+
+    /// Renders the markup of the React path (`@rentnerkev/pdf/react`) to PDF
+    /// bytes; `channel` says which assets hold the columnar channel.
+    #[wasm_bindgen(js_name = renderMarkup)]
+    pub fn render_markup(
+        &self,
+        markup: &[u8],
+        assets: Option<Vec<Uint8Array>>,
+        #[wasm_bindgen(unchecked_param_type = "DataChannel | undefined")] channel: JsValue,
+    ) -> Result<Vec<u8>, JsError> {
+        self.inner
+            .render(markup_input(markup, assets, &channel)?)
+            .map_err(|error| to_js(&error))
+    }
+
+    /// Renders markup like `renderMarkup` and returns the result like
+    /// `renderDetailed`.
+    #[wasm_bindgen(js_name = renderMarkupDetailed, unchecked_return_type = "RenderResult")]
+    pub fn render_markup_detailed(
+        &self,
+        markup: &[u8],
+        assets: Option<Vec<Uint8Array>>,
+        #[wasm_bindgen(unchecked_param_type = "DataChannel | undefined")] channel: JsValue,
+    ) -> Result<JsValue, JsError> {
+        let output = self
+            .inner
+            .render_detailed(markup_input(markup, assets, &channel)?)
+            .map_err(|error| to_js(&error))?;
+        render_result(&output)
+    }
+}
+
+/// `renderDetailed`'s plain result object.
+fn render_result(output: &rentnerpdf::RenderOutput) -> Result<JsValue, JsError> {
+    let warnings = Array::new();
+    for warning in &output.warnings {
+        let object = Object::new();
+        set(&object, "code", &warning.code().as_str().into())?;
+        set(&object, "message", &warning.message().into())?;
+        for (key, value) in [
+            ("path", warning.path()),
+            ("class", warning.class()),
+            ("suggestion", warning.suggestion()),
+        ] {
+            if let Some(value) = value {
+                set(&object, key, &value.into())?;
+            }
+        }
+        warnings.push(&object);
+    }
+    let result = Object::new();
+    set(
+        &result,
+        "pdf",
+        &Uint8Array::from(output.pdf.as_slice()).into(),
+    )?;
+    let page_count = u32::try_from(output.page_count).unwrap_or(u32::MAX);
+    set(&result, "pageCount", &page_count.into())?;
+    set(&result, "warnings", &warnings.into())?;
+    let diagnostics = Array::new();
+    for diagnostic in &output.diagnostics {
+        let object = Object::new();
+        let page = u32::try_from(diagnostic.page()).unwrap_or(u32::MAX);
+        set(&object, "page", &page.into())?;
+        set(&object, "path", &diagnostic.path().into())?;
+        set(&object, "reason", &diagnostic.reason().as_str().into())?;
+        set(&object, "message", &diagnostic.message().into())?;
+        diagnostics.push(&object);
+    }
+    set(&result, "diagnostics", &diagnostics.into())?;
+    Ok(result.into())
 }
 
 /// Sets a property of a plain object.
@@ -205,6 +294,24 @@ export interface WrapDiagnostic {
     /** Stable reason such as `KEEP_WITH_NEXT`. */
     reason: string;
     message: string;
+}
+
+/** Where the columnar channel's buffers are among a markup render's assets. */
+export interface DataChannel {
+    /** Asset index of the text cells (UTF-8). */
+    text?: number;
+    /** Asset index of the text cells' UTF-16 end offsets (`u32` each). */
+    ends?: number;
+    /** Asset index of the number cells (`f64` each). */
+    values?: number;
+}
+
+/** An element of React markup with a `debug` id and its IR path. */
+export interface DebugPath {
+    /** IR path, for example `pages[0].children[2]`; `""` for the document. */
+    path: string;
+    /** The element's `debug` attribute. */
+    debug: string;
 }
 
 /** A warning from `renderDetailed`. */
