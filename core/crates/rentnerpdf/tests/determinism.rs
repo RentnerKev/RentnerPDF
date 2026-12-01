@@ -1,7 +1,7 @@
 //! Determinism (08 – Testing): the same input and fonts produce
 //! byte-identical PDFs across repeated renders, separate engines and threads.
 //! Across platforms, CI renders the corpus with
-//! `examples/render-documents.rs` on Linux, Windows and macOS and compares
+//! `examples/render-documents.rs` on Linux and Windows and compares
 //! the SHA-256 hashes of the files.
 
 mod common;

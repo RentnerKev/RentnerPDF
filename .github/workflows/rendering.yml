@@ -1,9 +1,10 @@
 name: Rendering
 
-# Output checks on Linux, Windows and macOS (08 – Testing, D-15): the
-# display-list snapshots, the visual regression suite (hayro) and the
-# determinism tests run on each platform, then the corpus PDFs rendered on
-# every platform must be byte-identical.
+# Output checks on Linux and Windows (08 – Testing, D-15): the display-list
+# snapshots, the visual regression suite (hayro) and the determinism tests
+# run on each platform, then the corpus PDFs rendered on every platform must
+# be byte-identical. macOS has no CI jobs; it is served by the WebAssembly
+# backend, whose bytes the WASM parity test compares with native ones.
 
 on:
     pull_request:
@@ -41,7 +42,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                os: [ubuntu-latest, windows-latest, macos-latest]
+                os: [ubuntu-latest, windows-latest]
         defaults:
             run:
                 shell: bash
@@ -109,8 +110,8 @@ jobs:
               run: |
                   set -euo pipefail
                   platforms=(rendered-*/)
-                  if [ "${#platforms[@]}" -ne 3 ]; then
-                    echo "expected the corpus from 3 platforms, got ${#platforms[@]}" >&2
+                  if [ "${#platforms[@]}" -ne 2 ]; then
+                    echo "expected the corpus from 2 platforms, got ${#platforms[@]}" >&2
                     exit 1
                   fi
                   for directory in "${platforms[@]}"; do
