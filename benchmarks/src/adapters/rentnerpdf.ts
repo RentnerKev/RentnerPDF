@@ -17,7 +17,11 @@ import type {
     PdfElement,
     PdfNode,
 } from '../../../web/src/jsx/Types/element.ts'
-import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
+import {
+    localBuild,
+    missingBuildMessage,
+    missingWasmBuildMessage,
+} from '../lib/local-build.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
@@ -35,11 +39,15 @@ import {
 } from './rentnerpdf-documents.ts'
 import type { Adapter } from './Types/adapter.ts'
 
+/** The engine backends the harness compares in S10. */
+export type Backend = 'native' | 'wasm'
+
 /** The part of the `@rentnerkev/pdf` API the harness uses. */
 interface RentnerPdf {
     createEngine(options: {
         fonts: readonly Uint8Array[]
         defaultFont?: boolean
+        backend?: Backend
     }): Promise<{
         render(element: PdfElement): Promise<Uint8Array>
     }>
@@ -60,16 +68,48 @@ interface JsxRuntime {
     jsx<P extends object>(type: Component<P>, props: NoInfer<P>): PdfElement
 }
 
-const load = async (): Promise<{ pdf: RentnerPdf; runtime: JsxRuntime }> => {
+/** The wasm-bindgen glue's init function; repeated calls return the exports. */
+interface WasmGlue {
+    default(): Promise<{ readonly memory: { readonly buffer: ArrayBuffer } }>
+}
+
+const load = async (
+    backend: Backend,
+): Promise<{
+    pdf: RentnerPdf
+    runtime: JsxRuntime
+    glueUrl?: string
+}> => {
     const build = localBuild()
     if (!build) throw new Error(missingBuildMessage)
-    // The documented development override of the native loader.
+    // The documented development overrides of the native and WASM loaders.
     process.env.RENTNERPDF_NATIVE_LIBRARY_PATH ??= build.native
+    let glueUrl: string | undefined
+    if (backend === 'wasm') {
+        if (build.wasm === undefined) throw new Error(missingWasmBuildMessage)
+        process.env.RENTNERPDF_WASM_PATH ??= build.wasm.glue
+        glueUrl = pathToFileURL(process.env.RENTNERPDF_WASM_PATH).href
+    }
     const [pdf, runtime] = await Promise.all([
         import(pathToFileURL(build.entry).href),
         import(pathToFileURL(build.jsxRuntime).href),
     ])
-    return { pdf: pdf as RentnerPdf, runtime: runtime as JsxRuntime }
+    return {
+        pdf: pdf as RentnerPdf,
+        runtime: runtime as JsxRuntime,
+        ...(glueUrl === undefined ? {} : { glueUrl }),
+    }
+}
+
+/**
+ * Reads the linear memory of the engine's WebAssembly instance: the loader
+ * imported the glue from the same URL, so this import is the same module,
+ * and its init function returns the existing exports.
+ */
+const wasmMemory = async (glueUrl: string): Promise<() => number> => {
+    const glue = (await import(glueUrl)) as WasmGlue
+    const { memory } = await glue.default()
+    return () => memory.buffer.byteLength
 }
 
 // Idiomatic RentnerPDF: a JSX component with Tailwind classes. The harness
@@ -264,15 +304,18 @@ const ledgerComponent = (
         return ledgerDocument(h, scenario)
     }
 
-export const rentnerPdfAdapter: Adapter = {
+const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
     setup: async (assets) => {
-        const { pdf, runtime } = await load()
+        const { pdf, runtime, glueUrl } = await load(backend)
         // Same inputs as the other libraries: only the Roboto files, without
         // the bundled Noto Sans fallback family.
         const engine = await pdf.createEngine({
             fonts: [assets.fonts.regular.bytes, assets.fonts.bold.bytes],
             defaultFont: false,
+            backend,
         })
+        const memory =
+            glueUrl === undefined ? undefined : await wasmMemory(glueUrl)
         const Hello = helloComponent(pdf, runtime)
         const Report = reportComponent(pdf, runtime)
         const Catalog = catalogComponent(pdf, runtime)
@@ -295,6 +338,13 @@ export const rentnerPdfAdapter: Adapter = {
         }
         return {
             render: async (scenario) => engine.render(element(scenario)),
+            ...(memory === undefined ? {} : { wasmMemoryBytes: memory }),
         }
     },
-}
+})
+
+/** The documented path: JSX and `className` on the native engine. */
+export const rentnerPdfAdapter: Adapter = rentnerPdfAdapterFor('native')
+
+/** The same components on the WebAssembly engine (S10). */
+export const rentnerPdfWasmAdapter: Adapter = rentnerPdfAdapterFor('wasm')

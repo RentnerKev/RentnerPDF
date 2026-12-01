@@ -95,6 +95,6 @@ The `Standards` workflow renders every corpus document as PDF/A-3b and checks it
 | Native build + Node/Bun tests on Linux x64                                     | Every PR                                            |
 | Full platform matrix (8 native targets + WASM), consumer installs, determinism | PRs touching core/bindings/packaging, main, release |
 | Visual regression (hayro)                                                      | PRs and main pushes touching core, fixtures, fonts  |
-| veraPDF / Mustang conformance (`Standards` workflow, Linux)                    | PRs and main pushes touching core, web, fixtures    |
+| veraPDF (PDF/A-3b, PDF/UA-1) / Mustang conformance (`Standards` workflow)      | PRs and main pushes touching core, web, fixtures    |
 | Cross-viewer (PDFium), fuzzing (time-boxed)                                    | Scheduled (nightly/weekly), main, release           |
 | Soak tests (long batch runs for leaks)                                         | Release preparation only, per Rentner-Rules         |

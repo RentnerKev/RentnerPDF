@@ -196,9 +196,11 @@ jobs:
               run: bun run check
 
             - name: Smoke-run the harness
-              # Hosted runners are too noisy for comparable numbers (D-12); this only proves the pipeline.
+              # A short check of the orchestrator and the load scenarios; the tests above
+              # already render every document scenario with every adapter. Measurements run
+              # on demand in the Benchmark report and Performance workflows (D-12, D-13).
               working-directory: benchmarks
-              run: bun run bench --quick --runtime bun --cold-runs 1
+              run: bun run bench --quick --runtime bun --cold-runs 1 --scenario s2,s8,s9,s13 --library pdfmake,rentnerpdf
 
     react:
         # The React path (D-09) on the oldest supported React 19.x, the latest

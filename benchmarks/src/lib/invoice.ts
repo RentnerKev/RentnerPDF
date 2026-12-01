@@ -78,11 +78,18 @@ export const invoiceView = (invoice: InvoiceData): InvoiceView => {
     }
 }
 
-/** Deterministic invoice lines: same input, same document, every run. */
-export const sampleItems = (count: number): InvoiceItem[] =>
-    Array.from({ length: count }, (_, index) => ({
-        position: index + 1,
-        description: `${services[index % services.length]} (item ${index + 1})`,
-        quantity: (index % 4) + 1,
-        unitPriceCents: 4_500 + ((index * 1_237) % 9_000),
-    }))
+/**
+ * Deterministic invoice lines: same input, same document, every run.
+ * `variant` shifts services, quantities and prices for the distinct
+ * invoices of a batch (S8); variant 0 is the S2 invoice.
+ */
+export const sampleItems = (count: number, variant = 0): InvoiceItem[] =>
+    Array.from({ length: count }, (_, index) => {
+        const shifted = index + variant
+        return {
+            position: index + 1,
+            description: `${services[shifted % services.length]} (item ${index + 1})`,
+            quantity: (shifted % 4) + 1,
+            unitPriceCents: 4_500 + ((shifted * 1_237) % 9_000),
+        }
+    })

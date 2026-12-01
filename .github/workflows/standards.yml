@@ -1,11 +1,11 @@
 name: Standards
 
 # Standards output against the reference validators (Phase 5, 08 – Testing):
-# the corpus documents rendered as PDF/A-3b must pass veraPDF, and the
-# ZUGFeRD recipe's EN 16931 invoice must pass Mustang. Linux only. The
-# validators are pinned with SHA-256 checksums in scripts/standards/tools.ts
-# and cached by that file. Another veraPDF flavour (PDF/UA-1 is `ua1`) is
-# one more `--flavour` argument of scripts/validate-pdf.ts.
+# the corpus documents rendered as PDF/A-3b and as PDF/UA-1 must pass
+# veraPDF, and the ZUGFeRD recipe's EN 16931 invoice must pass Mustang.
+# Linux only. The validators are pinned with SHA-256 checksums in
+# scripts/standards/tools.ts and cached by that file. Another veraPDF
+# flavour is one more `--flavour` argument of scripts/validate-pdf.ts.
 
 on:
     pull_request:
@@ -88,8 +88,8 @@ jobs:
             - name: Build native binding
               run: bun run build:native:debug
 
-            - name: Validate PDF/A-3b and ZUGFeRD
-              run: bun scripts/validate-pdf.ts --flavour 3b --zugferd --out standards-output
+            - name: Validate PDF/A-3b, PDF/UA-1 and ZUGFeRD
+              run: bun scripts/validate-pdf.ts --flavour 3b --flavour ua1 --zugferd --out standards-output
 
             - name: Upload rendered PDFs
               if: failure()

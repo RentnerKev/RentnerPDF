@@ -32,13 +32,16 @@ const list = <T extends string>(
 
 export const usage = `Usage: bun run bench [options]
 
-  --scenario s1,s2,s4        scenarios to run (default: all: s1–s5, s12)
+  --scenario s1,s2,s4        scenarios to run (default: all: s1–s5, s8, s9,
+                             s11, s12, s13)
   --library react-pdf,pdfmake,rentnerpdf
-                             libraries to run (default: all); S14 adds the
+                             libraries to run (default: all); rentnerpdf-wasm
+                             is the WebAssembly engine (S10), S14 adds the
                              authoring paths rentnerpdf-factories and
-                             rentnerpdf-react (S2, S4 and S12 only)
+                             rentnerpdf-react (S2, S4 and S12; React also S13)
   --runtime bun,node         runtimes to use (default: all on the PATH)
-  --cold-runs <n>            fresh processes per cold-start measurement (default: 10, quick: 3)
+  --cold-runs <n>            fresh processes per cold-start measurement
+                             (default: 10, quick: 3; 0 skips cold starts)
   --quick                    short measurement for smoke tests; numbers are not comparable
   --out <file>               result file (default: results/<timestamp>.json)
 `
@@ -72,8 +75,8 @@ export const parseRunArgs = (
     }
     const quick = args.includes('--quick')
     const coldRuns = Number(values.get('cold-runs') ?? (quick ? 3 : 10))
-    if (!Number.isInteger(coldRuns) || coldRuns < 1) {
-        throw new Error('--cold-runs must be a positive integer')
+    if (!Number.isInteger(coldRuns) || coldRuns < 0) {
+        throw new Error('--cold-runs must be a non-negative integer')
     }
     const out = values.get('out')
     return {

@@ -35,6 +35,27 @@ export const missingStrings = (
     return expected.filter((value) => !haystack.includes(compact(value)))
 }
 
+/**
+ * `missingStrings` for strings in document order: each search starts where
+ * the last match ended, so the check stays linear in the text (S11). A
+ * string that is not found leaves the cursor where it was.
+ */
+export const missingStringsInOrder = (
+    text: string,
+    expected: readonly string[],
+): string[] => {
+    const haystack = compact(text)
+    const missing: string[] = []
+    let cursor = 0
+    for (const value of expected) {
+        const needle = compact(value)
+        const index = haystack.indexOf(needle, cursor)
+        if (index < 0) missing.push(value)
+        else cursor = index + needle.length
+    }
+    return missing
+}
+
 const check = (
     name: string,
     passed: boolean,
@@ -71,6 +92,22 @@ export const gateResult = (checks: readonly GateCheck[]): GateResult => ({
     checks,
 })
 
+/**
+ * One gate for several PDFs of a load scenario: every check is prefixed
+ * with its PDF's label, and the gate passes when every PDF passes.
+ */
+export const combineGates = (
+    gates: readonly { readonly label: string; readonly gate: GateResult }[],
+): GateResult =>
+    gateResult(
+        gates.flatMap(({ label, gate }) =>
+            gate.checks.map((entry) => ({
+                ...entry,
+                name: `${label}: ${entry.name}`,
+            })),
+        ),
+    )
+
 /** `qpdf --check` when qpdf is on the PATH; exit code 3 means warnings only. */
 export const qpdfCheck = (path: string): GateCheck => {
     const result = spawnSync('qpdf', ['--check', path], { encoding: 'utf8' })
@@ -100,7 +137,9 @@ export const runGate = async (
     const pdf = await getDocumentProxy(new Uint8Array(bytes))
     const { totalPages, text } = await extractText(pdf, { mergePages: true })
     const missing = missingStrings(text, scenario.expectedText)
-    const lost = missingStrings(text, scenario.allText)
+    const lost = scenario.textInOrder
+        ? missingStringsInOrder(text, scenario.allText)
+        : missingStrings(text, scenario.allText)
     const fonts = fontInfo(bytes)
     return gateResult([
         check(

@@ -1,8 +1,14 @@
 import type { CatalogImages } from '../../lib/catalog.ts'
 import type { InvoiceView } from './invoice-view.ts'
+import type { LoadScenarioId } from './load.ts'
 import type { ReportData } from './report.ts'
 
-export type ScenarioId = 's1' | 's2' | 's3' | 's4' | 's5' | 's12'
+/** Scenarios that render one document, measured by `measure/child.ts`. */
+export type DocumentScenarioId =
+    's1' | 's2' | 's3' | 's4' | 's5' | 's11' | 's12'
+
+/** Every scenario: the documents and the load scenarios S8, S9 and S13. */
+export type ScenarioId = DocumentScenarioId | LoadScenarioId
 
 export interface Party {
     readonly name: string
@@ -29,13 +35,18 @@ export interface InvoiceData {
 }
 
 interface ScenarioBase {
-    readonly id: ScenarioId
+    readonly id: DocumentScenarioId
     readonly title: string
     readonly pages: number
     /** Strings that must appear in the extracted text (whitespace is ignored). */
     readonly expectedText: readonly string[]
     /** Every printed string; missing ones are reported, not failed (text fidelity). */
     readonly allText: readonly string[]
+    /**
+     * `allText` is in document order, so the text-fidelity check searches
+     * it with a moving cursor: linear in the text, for very large documents.
+     */
+    readonly textInOrder?: boolean
     /** How the scenario differs from its definition in 06 – Performance, for the report. */
     readonly note?: string
     /** Image XObjects the PDF must contain at least (correctness gate). */
@@ -47,8 +58,8 @@ interface ScenarioBase {
     readonly prepare?: () => Promise<void>
     /**
      * Large documents, so slow libraries finish: warm samples at least
-     * (default 12), documents in the throughput batch (default 200) and
-     * cold-start runs at most. `--quick` renders them once per library,
+     * (default 12), documents in the throughput batch (default 200; 0
+     * derives throughput from the warm median) and cold-start runs at most. `--quick` renders them once per library,
      * without warm samples, batch or cold starts.
      */
     readonly sampling?: {

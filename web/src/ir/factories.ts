@@ -195,7 +195,7 @@ export function document(
         documentMeta === undefined
             ? { v: IR_VERSION, pages: [...pages] }
             : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
-    const { standard, attachments, facturX } = attributes
+    const { standard, attachments, facturX, tagged } = attributes
     if (standard !== undefined) {
         result.standards =
             typeof standard === 'string' ? [standard] : [...standard]
@@ -204,6 +204,7 @@ export function document(
         result.attachments = attachments.map(attachmentOf)
     }
     if (facturX !== undefined) result.facturX = { ...facturX }
+    if (tagged !== undefined) result.tagged = tagged
     return result
 }
 
@@ -260,6 +261,7 @@ export function view(
     }
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
+    if (attributes.alt !== undefined) result.alt = attributes.alt
     if (attributes.lang !== undefined) result.lang = attributes.lang
     navigation(result, attributes)
     const markers = markersOf(attributes.marker)
@@ -506,6 +508,7 @@ export function cell(
     }
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
+    if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang
     const children = isTextInput(content)
         ? [text(content)]

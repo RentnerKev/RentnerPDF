@@ -213,7 +213,7 @@ fn require<T>(kind: Kind, value: Option<T>, name: &str) -> Result<T, Error> {
     value.ok_or_else(|| invalid(format!("<{}> needs the attribute `{name}`", kind.tag())))
 }
 
-/// The document's metadata, standards, attachments and Factur-X
+/// The document's metadata, options, standards, attachments and Factur-X
 /// descriptor; its pages follow as child elements.
 pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, Debug<'a>), Error> {
     let mut meta = Meta::default();
@@ -225,9 +225,11 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
         standards: Vec::new(),
         attachments: Vec::new(),
         factur_x: None,
+        tagged: None,
     };
     let debug = read(Kind::Document, attributes, |name, value| {
         Some(match name {
+            "tagged" => set(&mut document.tagged, values::boolean(value)),
             "title" => set(&mut meta.title, values::string(value)),
             "author" => set(&mut meta.author, values::string(value)),
             "subject" => set(&mut meta.subject, values::string(value)),
@@ -332,6 +334,7 @@ pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debu
             "class" => set(&mut view.class_name, values::string(value)),
             "style-json" => set(&mut view.style, values::json(value)),
             "role" => set(&mut view.role, values::string(value)),
+            "alt" => set(&mut view.alt, values::string(value)),
             "lang" => set(&mut view.lang, values::string(value)),
             "id" => set(&mut view.id, values::string(value)),
             "href" => set(&mut view.href, values::string(value)),
@@ -485,6 +488,7 @@ pub(super) fn cell<'a>(attributes: Attributes<'a, '_>) -> Result<(CellNode, Debu
             "class" => set(&mut cell.class_name, values::string(value)),
             "style-json" => set(&mut cell.style, values::json(value)),
             "role" => set(&mut cell.role, values::string(value)),
+            "scope" => set(&mut cell.scope, values::keyword(value)),
             "lang" => set(&mut cell.lang, values::string(value)),
             _ => return None,
         })

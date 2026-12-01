@@ -24,6 +24,12 @@ pub enum WarningCode {
     /// invalid token value, an undefined `var()`); the rest of the theme
     /// applies. Reported by [`Engine::theme_warnings`](crate::Engine::theme_warnings).
     InvalidTheme,
+    /// Tagged documents: a `role` RentnerPDF does not know, or one that has
+    /// no meaning on this kind of node; the node keeps its default role.
+    UnknownRole,
+    /// Tagged documents: an image, SVG or `figure` without `alt` that is
+    /// not marked decorative (`role="artifact"` or `alt=""`).
+    MissingAltText,
 }
 
 impl WarningCode {
@@ -37,18 +43,26 @@ impl WarningCode {
             Self::IgnoredVariant => "IGNORED_VARIANT",
             Self::NoEffect => "NO_EFFECT",
             Self::InvalidTheme => "INVALID_THEME",
+            Self::UnknownRole => "UNKNOWN_ROLE",
+            Self::MissingAltText => "MISSING_ALT_TEXT",
         }
     }
 
-    /// Whether `strict` mode turns this warning into an
-    /// [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass) error.
+    /// Whether `strict` mode turns this warning into an error: the class
+    /// warnings into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass),
+    /// `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into
+    /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument).
     /// `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared
     /// with a web UI also render in strict mode.
     #[must_use]
     pub fn is_strict_error(self) -> bool {
         matches!(
             self,
-            Self::UnknownClass | Self::InvalidValue | Self::UnsupportedClass
+            Self::UnknownClass
+                | Self::InvalidValue
+                | Self::UnsupportedClass
+                | Self::UnknownRole
+                | Self::MissingAltText
         )
     }
 }

@@ -6,10 +6,11 @@
 //
 //     bun scripts/validate-pdf.ts --install                  # download the validators once
 //     bun scripts/validate-pdf.ts --flavour 3b --zugferd     # PDF/A-3b corpus and ZUGFeRD sample
+//     bun scripts/validate-pdf.ts --flavour ua1              # PDF/UA-1 corpus
 //
 // `--flavour` takes veraPDF's flavour names; repeat it to check several.
-// PDF/A does not allow letterheads (embedded PDF pages), so they are left
-// out of the corpus documents for the PDF/A flavours.
+// PDF/A and PDF/UA do not allow letterheads (embedded PDF pages), so they
+// are left out of the corpus documents.
 import { spawnSync } from 'node:child_process'
 import {
     copyFileSync,
@@ -47,9 +48,10 @@ const flavours: Readonly<Record<string, Standard>> = {
     '2u': 'pdf-a-2u',
     '3b': 'pdf-a-3b',
     '3u': 'pdf-a-3u',
+    ua1: 'pdf-ua-1',
 }
 
-/** The corpus documents carry no date; PDF/A needs one. */
+/** The corpus documents carry no date; PDF/A needs one (PDF/UA keeps it). */
 const creationDate = '2026-12-01T09:30:00+01:00'
 
 const root = fileURLToPath(new URL('../', import.meta.url))

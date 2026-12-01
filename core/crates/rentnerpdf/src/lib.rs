@@ -30,6 +30,7 @@ mod pdf;
 mod standard;
 mod style;
 mod table;
+mod tagging;
 pub mod text;
 mod warning;
 #[cfg(not(target_arch = "wasm32"))]
