@@ -906,6 +906,73 @@ const navigation = (
 - `Link` wraps boxes (inline links in a paragraph need inline text runs, which are not supported yet). `#id` jumps to a node with that `id` or an `Anchor`; ids also work from other documents (`contract.pdf#terms`).
 - `Text` with `role="h1"` … `"h6"` becomes a bookmark at its level. `bookmark="Title"` or `{ title, level }` adds or renames one; `false` removes it.
 
+## Languages, scripts and fonts
+
+The bundled Noto Sans covers Latin, Greek and Cyrillic. For other scripts and emoji, register fonts that cover them; text falls back per character through the registered fonts.
+
+<!-- snippet: web/src/tests/docs/usage/i18n.tsx#fonts -->
+
+```tsx
+import { readFile } from 'node:fs/promises'
+import { createEngine, Document, Page, Text, View } from '@rentnerkev/pdf'
+
+// Text falls back per character: the font-family stack, the default family
+// (the first registered font's), every registered font in this order, then
+// the bundled Noto Sans. Emoji prefer color fonts.
+const engine = await createEngine({
+    fonts: [
+        await readFile('fonts/NotoSansHebrew-Regular.ttf'),
+        await readFile('fonts/NotoColorEmoji.ttf'), // COLR or CBDT
+        await readFile('fonts/OpenSans-Variable.ttf'), // one file, every weight
+    ],
+})
+```
+
+- **Fallback order:** the `font-family` stack (`font-['Inter',sans-serif]`), the default family (the first registered font's), every other registered font in registration order, then the bundled Noto Sans. Emoji (`😀`, `👍🏽`, `🇩🇪`, `1️⃣`, joined sequences) prefer color fonts (COLR, CBDT, sbix) and stay one glyph; other characters prefer fonts without color glyphs. Characters no font covers draw as empty boxes and produce a `MISSING_GLYPH` warning; `strict` makes it a `FONT_NOT_FOUND` error.
+- **Scripts:** Arabic, Hebrew, Devanagari, Thai, Chinese and other scripts are shaped with their script and the text's `lang` (for language-specific forms). Thai, Lao, Khmer and Myanmar break between dictionary words; Chinese and Japanese between characters, never before closing punctuation.
+
+`dir="rtl"` (on `Document`, `View`, `Text`, `Table` or `Cell`) works like HTML's `dir`:
+
+<!-- snippet: web/src/tests/docs/usage/i18n.tsx#direction -->
+
+```tsx
+const invoice = (
+    <Document lang="he" dir="rtl">
+        <Page className="p-page">
+            {/* text-start is the right edge, flex rows run right to left */}
+            <Text className="text-start text-lg font-bold">חשבונית 2026</Text>
+            <View className="flex flex-row justify-between border-b ps-4">
+                <Text>סה״כ</Text>
+                <Text>₪ 1,234.00</Text>
+            </View>
+            <Text dir="ltr" lang="en">
+                Reference: INV-2026-0042 🎉
+            </Text>
+        </Page>
+    </Document>
+)
+```
+
+- It sets the paragraph direction (`text-start`/`text-end`, the order of mixed text), runs flex rows, grid and table columns from the right, maps logical sides (`ps-*`, `ms-*`, `border-s`, `start-*`) and activates the `rtl:`/`ltr:` variants. `dir="auto"` takes the direction of the first strong character: per line of a `Text`, from the first text inside for a container.
+- Without any `dir`, layout runs left to right and every line of text detects its own direction, so an Arabic paragraph is still right-aligned by `text-start`.
+- Copy and paste, search and text extraction read right-to-left text in logical order.
+
+A variable font is registered once and serves every weight, width and slant its axes cover; `font-*`, `font-stretch-*` and `italic` select the instance, and `fontVariationSettings` (or `[font-variation-settings:'wght'_650]`) sets axes directly:
+
+<!-- snippet: web/src/tests/docs/usage/i18n.tsx#variable -->
+
+```tsx
+const weights = (
+    <View className="font-['Open_Sans']">
+        <Text className="font-light">Light</Text>
+        <Text className="font-semibold font-stretch-condensed">
+            SemiBold Condensed
+        </Text>
+        <Text style={{ fontVariationSettings: "'wght' 650" }}>Settings</Text>
+    </View>
+)
+```
+
 ## Errors, warnings and diagnostics
 
 ### Errors
@@ -979,11 +1046,11 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', class: 'hover:underline', path, source, … }]
 ```
 
-Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, and `INVALID_THEME` in `engine.themeWarnings`.
+Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH` (characters no registered font covers, each reported once), and `INVALID_THEME` in `engine.themeWarnings`.
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. Use it in development and CI to catch typos.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors and `MISSING_GLYPH` into a `FONT_NOT_FOUND` error. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. Use it in development and CI to catch typos.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 

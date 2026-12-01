@@ -8,7 +8,7 @@ Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests
 | `ir/<name>.assets.json`             | The asset buffers of `ir/<name>.json` in index order, as paths below `fixtures/`; image nodes reference them by `asset`                                                           |
 | `images/`                           | Small synthetic images (a four-quadrant pattern with a diagonal stripe) and an SVG chart, made for RentnerPDF; no third-party content                                             |
 | `pdf/letterhead.pdf`                | A4 stationery with placeholder company data, rendered with RentnerPDF by `bun scripts/generate-letterhead.tsx`; letterhead tests                                                  |
-| `documents/`                        | Output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`), with `.assets.json` lists like `ir/`                                                        |
+| `documents/`                        | Output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`), with `.assets.json` lists like `ir/`; `s6-*` is the S6 typography corpus                    |
 | `channel/<name>.<buffer>`           | The columnar channel (`text`, `ends`, `values`) of a corpus document's data tables, written by `bun run fixtures:generate`                                                        |
 | `classname/tailwind-merge.json`     | `tailwind-merge` 3.7.1 output for representative class lists; computed styles must not change with or without `twMerge` (`bun run fixtures:tailwind`)                             |
 | `classname/tailwind-classes.txt`    | Every class Tailwind CSS IntelliSense suggests for Tailwind 4.3.5 plus `@rentnerkev/pdf/tailwind.css`, for the coverage test and the support matrix                               |
@@ -19,7 +19,10 @@ Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests
 | `text/corpus.json`                  | Text corpus (Latin, German, Arabic, Hebrew, bidi, forced breaks) for the text tests and the Parley oracle                                                                         |
 | `fonts/NotoSansHebrew-Regular.ttf`  | Noto Sans Hebrew Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                                                             |
 | `fonts/NotoNaskhArabic-Regular.ttf` | Noto Naskh Arabic Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                                                            |
-| `fonts/sources.json`                | Pinned download URLs and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`                                                               |
+| `fonts/NotoSansThai-Regular.ttf`    | Noto Sans Thai Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                                                               |
+| `fonts/*-Subset.*`                  | Subsets of Noto Sans Devanagari and SC, Noto Color Emoji (COLRv1, CBDT) and Open Sans (variable) with the characters the tests use; OFL 1.1 (`fonts/OFL*.txt`); test fonts only   |
+| `fonts/sources.json`                | Pinned download URLs, subsetting options and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`                                           |
+| `fonts/corpus.json`                 | The user fonts every corpus engine registers (Noto Sans first, then the S6 script, emoji and variable fonts), read by the Rust suites and `web/src/tests/corpus/theme.ts`         |
 
 Tests use Noto Sans from `web/src/fonts`, the default font family the npm package ships, instead of a second copy here.
 

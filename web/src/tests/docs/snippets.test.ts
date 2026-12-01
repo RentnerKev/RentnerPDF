@@ -42,6 +42,7 @@ const modules = [
     'usage/templates.tsx',
     'usage/assets.tsx',
     'usage/errors.tsx',
+    'usage/i18n.tsx',
     'usage/performance.tsx',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
@@ -74,6 +75,18 @@ beforeAll(async () => {
     copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
     copy('web/src/fonts/NotoSans-Regular.ttf', 'fonts/Brand-Regular.ttf')
     copy('web/src/fonts/NotoSans-Bold.ttf', 'fonts/Brand-Bold.ttf')
+    copy(
+        'fixtures/fonts/NotoSansHebrew-Regular.ttf',
+        'fonts/NotoSansHebrew-Regular.ttf',
+    )
+    copy(
+        'fixtures/fonts/NotoColorEmoji-COLRv1-Subset.ttf',
+        'fonts/NotoColorEmoji.ttf',
+    )
+    copy(
+        'fixtures/fonts/OpenSans-Variable-Subset.ttf',
+        'fonts/OpenSans-Variable.ttf',
+    )
     writeFileSync(
         join(workspace, 'src/styles.css'),
         "@import 'tailwindcss';\n\n@theme {\n    --color-brand: #0f766e;\n}\n",
@@ -195,6 +208,13 @@ describe('usage snippets', () => {
         expect(exported<unknown[]>(module, 'diagnostics')).toMatchObject([
             { page: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]' },
         ])
+    })
+
+    test('right-to-left, emoji and variable font snippets render cleanly', () => {
+        expect(cleanResult('usage/i18n.tsx').pageCount).toBe(1)
+        expect(cleanResult('usage/i18n.tsx', 'variableResult').pageCount).toBe(
+            1,
+        )
     })
 
     test('batch renders one PDF per customer', () => {

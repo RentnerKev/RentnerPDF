@@ -11,6 +11,7 @@
 mod cascade;
 mod colors;
 mod coverage;
+mod fonts;
 mod merge_fixture;
 mod robustness;
 mod support_matrix;

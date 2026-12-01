@@ -10,6 +10,7 @@
 )]
 
 mod data_tables;
+mod direction;
 mod invariants;
 mod properties;
 mod scenarios;

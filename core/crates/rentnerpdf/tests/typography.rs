@@ -158,3 +158,100 @@ fn complex_scripts_and_emoji_sequences_extract_as_written() {
     assert!(has("1\u{fe0f}\u{20e3}"));
     assert!(has("🇩🇪"));
 }
+
+/// A one-page document with one text node.
+fn one_text(text: &str, attributes: &str) -> String {
+    format!(
+        r#"{{"v":0,"pages":[{{"children":[{{"t":"text"{attributes},"text":{}}}]}}]}}"#,
+        serde_json::to_string(text).expect("JSON string")
+    )
+}
+
+#[test]
+fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
+    let engine = common::engine();
+    let ir = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"日本 Hallo"},{"t":"text","text":"日"},{"t":"text","text":"ไทย"}]}]}"#;
+    let output = engine
+        .render_detailed(ir.as_bytes())
+        .expect("renders with .notdef");
+    let warnings: Vec<_> = output
+        .warnings
+        .iter()
+        .map(|warning| (warning.code().as_str(), warning.path().unwrap_or_default()))
+        .collect();
+    // Each character once, at the first text that has it.
+    assert_eq!(
+        warnings,
+        [
+            ("MISSING_GLYPH", "pages[0].children[0]"),
+            ("MISSING_GLYPH", "pages[0].children[2]"),
+        ]
+    );
+    assert!(output.warnings[0].message().contains("U+65E5"));
+    let strict = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        strict: true,
+        ..rentnerpdf::EngineOptions::default()
+    })
+    .expect("engine");
+    let error = strict.render(ir.as_bytes()).expect_err("strict");
+    assert_eq!(error.code(), rentnerpdf::ErrorCode::FontNotFound);
+    assert_eq!(error.path(), Some("pages[0].children[0]"));
+}
+
+#[test]
+fn bitmap_and_vector_color_emoji_render_and_extract() {
+    for font in [
+        "fonts/NotoColorEmoji-CBDT-Subset.ttf",
+        "fonts/NotoColorEmoji-COLRv1-Subset.ttf",
+    ] {
+        let engine = common::engine_with(
+            vec![
+                common::noto_sans("NotoSans-Regular.ttf"),
+                common::fixture(font),
+            ],
+            Vec::new(),
+        );
+        let output = engine
+            .render_detailed(one_text("Launch 🚀 party 🎉", "").as_bytes())
+            .expect("render");
+        assert!(output.warnings.is_empty(), "{font}: {:?}", output.warnings);
+        // krilla draws color glyphs as Type 3 glyphs.
+        assert!(common::contains(&output.pdf, "/Type3"), "{font}");
+        assert_eq!(lines(&output.pdf), ["Launch 🚀 party 🎉"], "{font}");
+    }
+}
+
+#[test]
+fn a_variable_font_embeds_one_instance_per_weight() {
+    let engine = common::engine_with(
+        vec![common::fixture("fonts/OpenSans-Variable-Subset.ttf")],
+        Vec::new(),
+    );
+    let ir = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Regular"},{"t":"text","className":"font-bold","text":"Bold"},{"t":"text","className":"font-stretch-condensed","text":"Condensed"},{"t":"text","style":{"fontVariationSettings":"'wght' 650"},"text":"Settings"}]}]}"#;
+    let output = engine.render_detailed(ir.as_bytes()).expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    let text = String::from_utf8_lossy(&output.pdf);
+    // Four instances: the default one, wght 700, wdth 75 and wght 650.
+    assert_eq!(text.matches("/FontFile2").count(), 4);
+    assert_eq!(
+        lines(&output.pdf),
+        ["Regular", "Bold", "Condensed", "Settings"]
+    );
+    // Rendering again gives the same bytes.
+    assert_eq!(engine.render(ir.as_bytes()).expect("render"), output.pdf);
+}
+
+#[test]
+fn ir_dir_reaches_the_text_and_is_validated() {
+    let engine = documents_engine();
+    let rtl = one_text("שלום world", r#","dir":"rtl","lang":"he""#);
+    let ltr = one_text("שלום world", r#","dir":"ltr""#);
+    let lines_of = |ir: &str| lines(&engine.render(ir.as_bytes()).expect("render"));
+    // Logical order either way; only the visual order differs.
+    assert_eq!(lines_of(&rtl), ["שלום world"]);
+    assert_eq!(lines_of(&ltr), ["שלום world"]);
+    let invalid = one_text("x", r#","dir":"up""#);
+    let error = engine.render(invalid.as_bytes()).expect_err("invalid dir");
+    assert_eq!(error.code(), rentnerpdf::ErrorCode::InvalidDocument);
+}

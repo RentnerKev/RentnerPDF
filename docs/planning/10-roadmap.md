@@ -189,6 +189,15 @@ Exit: corpus documents validate as PDF/A-3b and PDF/UA-1; a ZUGFeRD EN 16931 sam
 
 Exit: typography corpus (S6) passes text round trip and visual checks.
 
+Status (01.12.2026) – Phase 6a scripts and fonts ([API](05-api.md#scripts-directions-and-fonts-phase-6a)):
+
+- **Bidi/RTL:** `dir` (`ltr`/`rtl`/`auto`) on documents, views, texts, tables and cells drives paragraph direction and `text-start`/`text-end`, the `rtl:`/`ltr:` variants and logical sides, Taffy's direction (flex, grid, blocks) and right-to-left table columns; without `dir` nothing changes. Lines break in logical order and reorder per line; glyph runs are written in logical order with right-to-left words as `/ReversedChars`, so extraction is logical.
+- **Complex scripts:** script and `lang` reach the shaper per run; Thai, Lao, Khmer and Myanmar break with ICU's dictionaries (`line-break-dictionaries`, default on). Measured once for the size budget: the Windows x64 addon grows from 10,295,808 to 11,484,672 bytes, the WebAssembly module from 7,816,084 to 8,963,222 (gzip 2,612,938 → 3,286,994), almost all of it dictionary data.
+- **Fallback, emoji, variable fonts:** the chain is the family stack, the default family, then registered fonts (user before bundled); emoji presentation prefers color fonts, text presentation the others; uncovered characters warn with `MISSING_GLYPH` (`FONT_NOT_FOUND` in strict mode). COLRv1 and CBDT emoji render through krilla; one variable font file serves every weight, width and slant (`font-stretch-*`, `fontVariationSettings`).
+- **S6 corpus:** `s6-bidi`, `s6-complex-scripts` and `s6-fonts` (Arabic, Hebrew, Devanagari, Thai, Chinese, emoji, a variable font) with visual baselines, snapshots, native/WebAssembly parity and a hayro-based text round trip (`tests/typography.rs`); corpus engines register `fixtures/fonts/corpus.json`. The Latin documents' output is unchanged.
+
+Moved on from 6a: language-specific CJK font selection and per-script fallback lists, synthetic bold/italic, vertical text, sbix/SVG emoji tests (no OFL test font), a second, independent extractor (pdf.js) for the round trip, viewer spot checks of right-to-left copy and paste (release checklist), and the hyphenation and justification cases of the S6 corpus (Phase 6b adds `s6-*` documents; the round trip picks them up).
+
 ## Phase 7 – `0.9.x` "Release candidate"
 
 - API review and freeze; IR schema v1 with forward-compatibility rules.
