@@ -16,7 +16,7 @@ export const massScenario: MassScenario = {
         largeBatch: 10_000,
     },
     quick: { workers: [1, 2], scalingBatch: 24 },
-    note: 'React-PDF, pdfmake and the WebAssembly engine run in a `worker_threads` pool (one engine per worker); the native engine runs concurrent `render()` calls on one engine, whose renders use the libuv thread pool (4 threads by default). The 10,000-invoice batch runs with one worker per logical core.',
+    note: 'React-PDF, pdfmake and the WebAssembly engine run in a `worker_threads` pool (one engine per worker); the native engine keeps as many `render()` calls in flight on one engine, which renders off the event loop. The 10,000-invoice batch runs with one worker per logical core.',
 }
 
 export const concurrencyScenario: ConcurrencyScenario = {
