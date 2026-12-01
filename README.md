@@ -216,12 +216,14 @@ The engine reads `@theme` blocks, custom properties on `:root` and on `.rentner-
         "class",
         "className",
         "rowClassName",
-        "headerClassName"
-    ]
+        "headerClassName",
+        "cellClassName"
+    ],
+    "tailwindCSS.experimental.classRegex": ["[cC]lassName:\\s*['\"]([^'\"]*)"]
 }
 ```
 
-Completions and hovers then include the print utilities (`keep-with-next`, `widows-2`, `repeat-header`) and the tokens `bg-paper`, `text-ink` and `p-page`. The language server needs a few seconds after the editor starts before the first suggestions appear.
+The `classRegex` line covers `className` keys inside objects: data-table `columns`, `footer` and `runningTotals`, and the factories' props. Completions and hovers then include the print utilities (`keep-with-next`, `widows-2`, `repeat-header`) and the tokens `bg-paper`, `text-ink` and `p-page`. The language server needs a few seconds after the editor starts before the first suggestions appear.
 
 **tailwind-merge.** `cn()` works unchanged. To let `twMerge` dedupe the print utilities too:
 
