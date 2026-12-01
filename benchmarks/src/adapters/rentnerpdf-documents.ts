@@ -9,7 +9,16 @@ import type { TableScenario } from '../scenarios/Types/scenario.ts'
 
 /** The components the documents use. */
 export type HostName =
-    'Document' | 'Page' | 'View' | 'Text' | 'Image' | 'Table' | 'Row' | 'Cell'
+    | 'Document'
+    | 'Page'
+    | 'View'
+    | 'Text'
+    | 'Image'
+    | 'Table'
+    | 'Row'
+    | 'Cell'
+    | 'PageNumber'
+    | 'TotalPages'
 
 /** Children as JSX passes them: one node or string, or an array of them. */
 export type Children<N> = N | string | readonly (N | string)[]
@@ -43,19 +52,23 @@ export interface Logo {
 //                 {view.rows.map((row) => <Row className={rowClass}>{cells}</Row>)}
 //             </Table>
 //             <View className="mt-[10pt] ml-auto w-[200pt]">{totals}</View>
-//             <View className={footerClass}><Text>{view.footerLine}</Text></View>
+//             <View className={footerClass}>
+//                 <Text>{view.footerLine}</Text>
+//                 <Text>Page <PageNumber /> of <TotalPages /></Text>
+//             </View>
 //         </Page>
 //     </Document>
 //
 // Sizes and colors match the other adapters: 9 pt text with the font's own
 // line height (`leading-[normal]`, as React-PDF and pdfmake), 42/57/64 pt
 // margins, the item table with relative column widths, zebra rows and a rule
-// below the header row, totals in a 200 pt block, the footer 28 pt above
-// the paper edge. Cells print the shared, pre-formatted strings.
+// below the header row, totals in a 200 pt block, the footer with the bank
+// line and "Page x of y" 28 pt above the paper edge. Cells print the shared,
+// pre-formatted strings.
 const muted = 'text-[7pt] text-[#6b7280]'
 const headerClass = 'border-b border-[#111827] py-[4pt] font-bold'
 const rowClass = 'py-[3pt] even:bg-[#f3f4f6]'
-const footerClass = `absolute bottom-[28pt] left-[57pt] right-[57pt] ${muted}`
+const footerClass = `absolute bottom-[28pt] left-[57pt] right-[57pt] flex justify-between ${muted}`
 
 export function invoiceDocument<N>(
     h: Build<N>,
@@ -166,7 +179,17 @@ export function invoiceDocument<N>(
                 }),
                 h('View', {
                     className: footerClass,
-                    children: h('Text', { children: view.footerLine }),
+                    children: [
+                        h('Text', { children: view.footerLine }),
+                        h('Text', {
+                            children: [
+                                'Page ',
+                                h('PageNumber', {}),
+                                ' of ',
+                                h('TotalPages', {}),
+                            ],
+                        }),
+                    ],
                 }),
             ],
         }),

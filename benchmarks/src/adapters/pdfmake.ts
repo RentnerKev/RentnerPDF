@@ -131,12 +131,19 @@ const invoiceDocument = (
         defaultStyle: { font: 'Roboto', fontSize: 9 },
         images: { logo: logoDataUrl },
         content,
-        footer: {
-            text: view.footerLine,
+        footer: (currentPage, pageCount) => ({
+            columns: [
+                { text: view.footerLine },
+                {
+                    text: reportPageLabel(currentPage, pageCount),
+                    alignment: 'right',
+                    width: 'auto',
+                },
+            ],
             fontSize: 7,
             color: muted,
             margin: [57, 28, 57, 0],
-        },
+        }),
     }
 }
 
