@@ -154,13 +154,15 @@ const variantNames = ['first', 'odd', 'even', 'last'] as const
 /** The root of every document: metadata and `Page` children. */
 export const Document = component<DocumentProps<ReactNode>>(
     'Document',
-    ({ children, ...attributes }, registry) =>
-        element(
+    ({ children, ...attributes }, registry) => {
+        const { meta, standards, tagged } = document(attributes)
+        return element(
             registry,
             'rpdf-document',
-            document(attributes).meta ?? {},
+            { ...meta, standards, tagged },
             children,
-        ),
+        )
+    },
 )
 
 /**

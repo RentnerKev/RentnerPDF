@@ -52,7 +52,11 @@ function Tile({
     children?: PdfNode
 }): PdfElement {
     return (
-        <View className="flex flex-col items-center gap-1">
+        <View
+            role="figure"
+            alt={`Test image: ${caption}`}
+            className="flex flex-col items-center gap-1"
+        >
             {children}
             <Text className="text-[7pt] text-gray-600">{caption}</Text>
         </View>

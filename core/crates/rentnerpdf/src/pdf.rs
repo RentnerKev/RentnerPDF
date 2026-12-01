@@ -3,12 +3,16 @@
 //! embeds each image once, however often it is drawn; krilla-svg draws SVGs
 //! as vectors, with their text as real text in the engine's fonts. Anchors
 //! become named destinations, links become link annotations and the outline
-//! becomes bookmarks.
+//! becomes bookmarks. Tagged documents (`tags`) get marked content, tagged
+//! link annotations and the structure tree.
+
+mod tags;
 
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::Range;
 
+use krilla::Document as PdfDocument;
 use krilla::action::{Action, LinkAction};
 use krilla::annotation::{Annotation, LinkAnnotation, Target};
 use krilla::color::rgb;
@@ -21,7 +25,6 @@ use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 use krilla::paint::{Fill as PdfFill, FillRule};
 use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
-use krilla::{Document as PdfDocument, SerializeSettings};
 use krilla_svg::{SurfaceExt, SvgSettings};
 
 use crate::assets::Assets;
@@ -31,7 +34,7 @@ use crate::display::{
     PageLabel, PdfPageItem, Position,
 };
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Meta, PageNumberStyle};
+use crate::ir::{Document, PageNumberStyle};
 use crate::text::{FontRegistry, ShapedGlyph};
 
 struct PdfGlyph<'a>(&'a ShapedGlyph);
@@ -60,18 +63,20 @@ impl krilla::text::Glyph for PdfGlyph<'_> {
     }
 }
 
-/// Writes the PDF; `cancel` is checked for every page. krilla serializes
-/// the whole document in its final step (fonts, images, page streams),
-/// which cannot be interrupted.
+/// Writes the PDF of `source`, laid out as `list`; `cancel` is checked for
+/// every page. krilla serializes the whole document in its final step
+/// (fonts, images, page streams), which cannot be interrupted.
 pub(crate) fn write(
     list: &DisplayList,
     fonts: &FontRegistry,
     assets: &Assets,
-    meta: &Meta,
+    source: &Document,
     cancel: &CancelToken,
 ) -> Result<Vec<u8>, Error> {
-    let mut document = PdfDocument::new_with(SerializeSettings::default());
-    document.set_metadata(crate::metadata::metadata(meta));
+    let mut document = PdfDocument::new_with(tags::settings(source)?);
+    document.set_metadata(crate::metadata::metadata(&source.meta));
+    let tagged = list.structure.is_some();
+    let mut leaves = tags::Leaves::default();
     // Every anchor is a named destination, so `file.pdf#id` links from
     // other documents reach it too.
     let mut anchors = HashMap::with_capacity(list.anchors.len());
@@ -82,7 +87,8 @@ pub(crate) fn write(
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate anchor at write time"))?;
         anchors.insert(anchor.name.as_str(), destination);
     }
-    if !list.outline.is_empty() {
+    // PDF/UA needs an outline, even an empty one.
+    if !list.outline.is_empty() || source.is_pdfua() {
         document.set_outline(outline(&list.outline));
     }
     // IR paths of drawn images and letterheads; krilla reports their errors
@@ -101,7 +107,11 @@ pub(crate) fn write(
         }
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
-        for item in &page.items {
+        let mut marker = tags::Marker::new(&page.marks, page.width, page.height);
+        for (index, item) in page.items.iter().enumerate() {
+            if tagged {
+                marker.before(index, &mut surface, &mut leaves);
+            }
             match item {
                 DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
                 DisplayItem::Glyphs(run) => {
@@ -135,13 +145,26 @@ pub(crate) fn write(
                 }
             }
         }
+        marker.end(&mut surface);
         surface.finish();
         for link in &page.links {
             if let Some(annotation) = link_annotation(link, &anchors) {
-                pdf_page.add_annotation(annotation);
+                if tagged {
+                    let id = pdf_page.add_tagged_annotation(annotation);
+                    leaves.annotation(link.key, id);
+                } else {
+                    pdf_page.add_annotation(annotation);
+                }
             }
         }
         pdf_page.finish();
+    }
+    if let Some(structure) = &list.structure {
+        document.set_tag_tree(tags::tag_tree(
+            structure,
+            leaves,
+            source.meta.lang.as_deref(),
+        ));
     }
     document.finish().map_err(|error| {
         let at = |location: &Option<Location>| {
@@ -161,6 +184,7 @@ pub(crate) fn write(
             KrillaError::Pdf(_, error, _) => {
                 format!("the letterhead PDF cannot be embedded: {error}")
             }
+            KrillaError::Validation(report) => return tags::validation_error(report),
             _ => format!("PDF serialization failed: {error:?}"),
         };
         let error = Error::new(code, message);
@@ -283,7 +307,7 @@ fn link_annotation(
     };
     Some(Annotation::new_link(
         LinkAnnotation::new(rect, target),
-        None,
+        link.alt.clone(),
     ))
 }
 

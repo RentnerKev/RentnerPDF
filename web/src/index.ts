@@ -25,12 +25,15 @@ export type {
     BoxAttributes,
     CellAttributes,
     CellProps,
+    CellRole,
     DataTableAttributes,
     DataTableProps,
     DocumentAttributes,
     DocumentProps,
+    HeadingRole,
     ImageAttributes,
     ImageProps,
+    ImageRole,
     KeepAttributes,
     KeepProps,
     LinkAttributes,
@@ -57,14 +60,17 @@ export type {
     TableColumnKey,
     TableColumnLayout,
     TableProps,
+    TableRole,
     TextAttributes,
     TextTableColumn,
     TextContent,
     TextMarkerAssignment,
     TextProps,
+    TextRole,
     TotalPagesProps,
     ViewAttributes,
     ViewProps,
+    ViewRole,
 } from './components/Types/props.ts'
 export { createEngine } from './engine/create-engine.ts'
 export { RentnerPdfError } from './engine/errors.ts'
@@ -118,6 +124,7 @@ export {
 } from './ir/factories.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
+export type { HeaderScope, Standard } from './ir/ir.generated.ts'
 export type {
     CellNodeInput,
     DocumentInput,

@@ -8,7 +8,20 @@ v: number, meta?: Meta, pages: Array<Page>,
 /**
  * The columnar channel with the cells of data-driven tables.
  */
-channel?: DataChannel, };
+channel?: DataChannel, 
+/**
+ * Standards the PDF conforms to, at most one of each family, for
+ * example `["pdf-a-3b"]`.
+ */
+standards?: Array<Standard>, 
+/**
+ * Writes a tagged PDF: a structure tree in reading order (headings,
+ * paragraphs, lists, tables with their headers, figures with alt
+ * text, links), with headers, footers, page numbers and decoration
+ * marked as artifacts. Default `false`; the standard `pdf-ua-1`
+ * implies it.
+ */
+tagged?: boolean, };
 
 export type Meta = { title?: string, author?: string, subject?: string, keywords?: Array<string>, 
 /**
@@ -27,6 +40,8 @@ creator?: string,
  * no default, so the same input always gives the same bytes.
  */
 creationDate?: string, };
+
+export type Standard = "pdf-ua-1";
 
 export type Page = { size?: PageSize, orientation?: Orientation, 
 /**
@@ -133,9 +148,17 @@ className?: string,
  */
 style?: Style, 
 /**
- * Structure role for tagged PDF, for example `section` (used from Phase 5).
+ * Structure role for tagged PDF: `section`, `article`, `part`, `div`,
+ * `blockquote`, `caption`, `figure` (with `alt`), `list`, `listitem`,
+ * `label`, `p`, `h1`–`h6`, `presentation` (no element of its own, the
+ * default) or `artifact` (decoration: the subtree is left out of the
+ * structure).
  */
 role?: string, 
+/**
+ * Replacement text for assistive technology; describes a `figure`.
+ */
+alt?: string, 
 /**
  * Language of this subtree as a BCP 47 tag.
  */
@@ -172,7 +195,10 @@ className?: string,
  */
 style?: Style, 
 /**
- * Structure role for tagged PDF, for example `h1` or `p` (used from Phase 5).
+ * Structure role for tagged PDF: `p` (the default), `h1`–`h6`,
+ * `caption`, `blockquote`, `code`, `label` (a list item's bullet or
+ * number), `presentation` (the text belongs to the enclosing element)
+ * or `artifact` (decoration, left out of the structure).
  */
 role?: string, 
 /**
@@ -257,8 +283,8 @@ className?: string,
  */
 style?: Style, 
 /**
- * Structure role for tagged PDF, for example `artifact` for a
- * decorative image (used from Phase 5).
+ * Structure role for tagged PDF: `figure` (the default) or
+ * `artifact` for a decorative image, which needs no `alt`.
  */
 role?: string, 
 /**
@@ -286,8 +312,8 @@ className?: string,
  */
 style?: Style, 
 /**
- * Structure role for tagged PDF, for example `artifact` for a
- * decorative graphic (used from Phase 5).
+ * Structure role for tagged PDF: `figure` (the default) or
+ * `artifact` for a decorative graphic, which needs no `alt`.
  */
 role?: string, 
 /**
@@ -366,7 +392,9 @@ className?: string,
  */
 style?: Style, 
 /**
- * Structure role for tagged PDF (used from Phase 5).
+ * Structure role for tagged PDF: `table` (the default),
+ * `presentation` for a table that only arranges content (its cells'
+ * content belongs to the enclosing element) or `artifact`.
  */
 role?: string, 
 /**
@@ -506,13 +534,21 @@ className?: string,
  */
 style?: Style, 
 /**
- * Structure role for tagged PDF, for example `th` (used from Phase 5).
+ * Structure role for tagged PDF: `th` for a header cell or `td` for a
+ * data cell. Cells of header rows default to `th`, other cells to `td`.
  */
 role?: string, 
+/**
+ * Header cells: the cells the header applies to. Default `col` in
+ * header rows and `row` elsewhere.
+ */
+scope?: HeaderScope, 
 /**
  * Language of this cell as a BCP 47 tag.
  */
 lang?: string, };
+
+export type HeaderScope = "col" | "row" | "both";
 
 export type ChannelRange = { at: number, len: number, };
 

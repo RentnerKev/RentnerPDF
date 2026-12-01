@@ -39,6 +39,8 @@ pub struct EngineOptions {
     pub limits: Limits,
     /// Turns the warnings `UNKNOWN_CLASS`, `INVALID_VALUE` and
     /// `UNSUPPORTED_CLASS` into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass)
+    /// errors, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`
+    /// into [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument)
     /// errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings.
     pub strict: bool,
     pub cache: CacheOptions,
@@ -471,8 +473,9 @@ impl Engine {
     ///
     /// Returns an [`Error`] with a stable [`ErrorCode`](crate::ErrorCode) for invalid
     /// input, missing or unsupported fonts, unsupported images, exceeded
-    /// limits, a cancelled [`CancelToken`] and, in `strict` mode, class and
-    /// style problems.
+    /// limits, a cancelled [`CancelToken`], a document that cannot meet the
+    /// standard it asks for (PDF/UA-1) and, in `strict` mode, class, style,
+    /// role and alt text problems.
     pub fn render<'a>(&self, input: impl Into<RenderInput<'a>>) -> Result<Vec<u8>, Error> {
         self.render_detailed(input).map(|output| output.pdf)
     }
@@ -508,6 +511,7 @@ impl Engine {
             InputFormat::Json => decode(ir, &assets, &self.limits)?,
             InputFormat::Markup => decode_markup(ir, channel, &assets, &self.limits)?,
         };
+        let tagging_warnings = crate::tagging::check(&document, self.strict)?;
         cancel.check()?;
         let assets = assets::load(
             &document,
@@ -517,18 +521,13 @@ impl Engine {
             &self.limits,
             &cancel,
         )?;
-        let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
+        let (styles, mut warnings) = style_document(&document, &self.styles, self.strict)?;
+        warnings.extend(tagging_warnings);
         cancel.check()?;
         let text = self.text_context(&cancel);
         let output = layout(&document, &styles, text, self.parallel(), &assets)?;
         let page_count = output.display.pages.len();
-        let pdf = write(
-            &output.display,
-            &self.fonts,
-            &assets,
-            &document.meta,
-            &cancel,
-        )?;
+        let pdf = write(&output.display, &self.fonts, &assets, &document, &cancel)?;
         Ok(RenderOutput {
             pdf,
             page_count,

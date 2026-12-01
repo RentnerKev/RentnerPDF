@@ -116,6 +116,7 @@ export function Navigation(): PdfElement {
                 <View className="mt-4 flex flex-row items-center gap-3">
                     <Svg
                         src={corpusImage('images/seal.svg')}
+                        alt="Signature seal"
                         className="w-16"
                         bookmark={{ title: 'Signature seal', level: 2 }}
                     />

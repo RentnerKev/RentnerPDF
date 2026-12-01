@@ -5,6 +5,7 @@
 //! PDF points (1/72 in). v0 grows with Phase 1; it is not stable before 1.0.
 
 mod fields;
+mod standard;
 mod style;
 mod table;
 mod template;
@@ -15,14 +16,15 @@ pub use fields::{
     MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberStyle, PageScope, Placeholder,
     TextContent, TextPart, TotalPagesField,
 };
+pub use standard::Standard;
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
     FlexWrap, FontStyle, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style, StyleLength,
     TextAlign, TextDecoration, TextTransform, VerticalAlign,
 };
 pub use table::{
-    CellNode, ChannelRange, NumberFormat, RowChild, RowNode, RunningTotals, TableChild,
-    TableColumn, TableFooter, TableNode,
+    CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,
+    TableChild, TableColumn, TableFooter, TableNode,
 };
 pub(crate) use template::{MAX_NUMBERING_START, RegionKind, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};
@@ -44,6 +46,32 @@ pub struct Document {
     /// The columnar channel with the cells of data-driven tables.
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub channel: Option<DataChannel>,
+    /// Standards the PDF conforms to, at most one of each family, for
+    /// example `["pdf-a-3b"]`.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Standard>>", optional))]
+    pub standards: Vec<Standard>,
+    /// Writes a tagged PDF: a structure tree in reading order (headings,
+    /// paragraphs, lists, tables with their headers, figures with alt
+    /// text, links), with headers, footers, page numbers and decoration
+    /// marked as artifacts. Default `false`; the standard `pdf-ua-1`
+    /// implies it.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub tagged: Option<bool>,
+}
+
+impl Document {
+    /// Whether the PDF gets a structure tree (`tagged` or PDF/UA-1).
+    #[must_use]
+    pub fn is_tagged(&self) -> bool {
+        self.tagged == Some(true) || self.is_pdfua()
+    }
+
+    /// Whether the document selects PDF/UA-1.
+    #[must_use]
+    pub fn is_pdfua(&self) -> bool {
+        self.standards.contains(&Standard::PdfUa1)
+    }
 }
 
 /// The columnar channel (D-06): the cells of all data-driven tables of a
@@ -279,8 +307,14 @@ pub struct ViewNode {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Style>,
-    /// Structure role for tagged PDF, for example `section` (used from Phase 5).
+    /// Structure role for tagged PDF: `section`, `article`, `part`, `div`,
+    /// `blockquote`, `caption`, `figure` (with `alt`), `list`, `listitem`,
+    /// `label`, `p`, `h1`–`h6`, `presentation` (no element of its own, the
+    /// default) or `artifact` (decoration: the subtree is left out of the
+    /// structure).
     pub role: Option<String>,
+    /// Replacement text for assistive technology; describes a `figure`.
+    pub alt: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
     pub lang: Option<String>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
@@ -311,7 +345,10 @@ pub struct TextNode {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Style>,
-    /// Structure role for tagged PDF, for example `h1` or `p` (used from Phase 5).
+    /// Structure role for tagged PDF: `p` (the default), `h1`–`h6`,
+    /// `caption`, `blockquote`, `code`, `label` (a list item's bullet or
+    /// number), `presentation` (the text belongs to the enclosing element)
+    /// or `artifact` (decoration, left out of the structure).
     pub role: Option<String>,
     /// Language of this text as a BCP 47 tag.
     pub lang: Option<String>,
@@ -345,8 +382,8 @@ pub struct ImageNode {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Style>,
-    /// Structure role for tagged PDF, for example `artifact` for a
-    /// decorative image (used from Phase 5).
+    /// Structure role for tagged PDF: `figure` (the default) or
+    /// `artifact` for a decorative image, which needs no `alt`.
     pub role: Option<String>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
@@ -372,8 +409,8 @@ pub struct SvgNode {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Style>,
-    /// Structure role for tagged PDF, for example `artifact` for a
-    /// decorative graphic (used from Phase 5).
+    /// Structure role for tagged PDF: `figure` (the default) or
+    /// `artifact` for a decorative graphic, which needs no `alt`.
     pub role: Option<String>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.

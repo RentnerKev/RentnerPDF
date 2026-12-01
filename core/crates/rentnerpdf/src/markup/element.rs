@@ -6,9 +6,9 @@ use serde::Deserialize;
 use super::values::{self, ValueError};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    CellNode, CustomPageSize, ImageNode, Letterhead, MarkerField, Meta, NamedPageSize, Override,
-    Page, PageNumberField, PageSize, PageVariant, Placeholder, RowNode, SvgNode, TableNode,
-    TextContent, TextNode, TotalPagesField, ViewNode,
+    CellNode, CustomPageSize, Document, IR_VERSION, ImageNode, Letterhead, MarkerField, Meta,
+    NamedPageSize, Override, Page, PageNumberField, PageSize, PageVariant, Placeholder, RowNode,
+    SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
 };
 use crate::ir::{RegionKind, VariantKind};
 
@@ -213,10 +213,16 @@ fn require<T>(kind: Kind, value: Option<T>, name: &str) -> Result<T, Error> {
     value.ok_or_else(|| invalid(format!("<{}> needs the attribute `{name}`", kind.tag())))
 }
 
-pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Meta, Debug<'a>), Error> {
+/// A document element's attributes: its metadata and output options; the
+/// pages follow as children.
+pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, Debug<'a>), Error> {
     let mut meta = Meta::default();
+    let mut tagged = None;
+    let mut standards = Vec::new();
     let debug = read(Kind::Document, attributes, |name, value| {
         Some(match name {
+            "tagged" => set(&mut tagged, values::boolean(value)),
+            "standards" => values::json(value).map(|list| standards = list),
             "title" => set(&mut meta.title, values::string(value)),
             "author" => set(&mut meta.author, values::string(value)),
             "subject" => set(&mut meta.subject, values::string(value)),
@@ -227,7 +233,15 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Meta, Debu
             _ => return None,
         })
     })?;
-    Ok((meta, debug))
+    let document = Document {
+        v: IR_VERSION,
+        meta,
+        pages: Vec::new(),
+        channel: None,
+        standards,
+        tagged,
+    };
+    Ok((document, debug))
 }
 
 /// A variant's letterhead; its header and footer come from slots.
@@ -315,6 +329,7 @@ pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debu
             "class" => set(&mut view.class_name, values::string(value)),
             "style-json" => set(&mut view.style, values::json(value)),
             "role" => set(&mut view.role, values::string(value)),
+            "alt" => set(&mut view.alt, values::string(value)),
             "lang" => set(&mut view.lang, values::string(value)),
             "id" => set(&mut view.id, values::string(value)),
             "href" => set(&mut view.href, values::string(value)),
@@ -468,6 +483,7 @@ pub(super) fn cell<'a>(attributes: Attributes<'a, '_>) -> Result<(CellNode, Debu
             "class" => set(&mut cell.class_name, values::string(value)),
             "style-json" => set(&mut cell.style, values::json(value)),
             "role" => set(&mut cell.role, values::string(value)),
+            "scope" => set(&mut cell.scope, values::keyword(value)),
             "lang" => set(&mut cell.lang, values::string(value)),
             _ => return None,
         })

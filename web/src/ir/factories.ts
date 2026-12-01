@@ -189,9 +189,17 @@ export function document(
     pages: readonly PageInput[] = [],
 ): DocumentInput & { v: number } {
     const documentMeta = meta(attributes)
-    return documentMeta === undefined
-        ? { v: IR_VERSION, pages: [...pages] }
-        : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
+    const result: DocumentInput & { v: number } =
+        documentMeta === undefined
+            ? { v: IR_VERSION, pages: [...pages] }
+            : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
+    const { standard, tagged } = attributes
+    if (standard !== undefined) {
+        result.standards =
+            typeof standard === 'string' ? [standard] : [...standard]
+    }
+    if (tagged !== undefined) result.tagged = tagged
+    return result
 }
 
 /**
@@ -238,6 +246,7 @@ export function view(
     }
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
+    if (attributes.alt !== undefined) result.alt = attributes.alt
     if (attributes.lang !== undefined) result.lang = attributes.lang
     navigation(result, attributes)
     const markers = markersOf(attributes.marker)
@@ -484,6 +493,7 @@ export function cell(
     }
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
+    if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang
     const children = isTextInput(content)
         ? [text(content)]

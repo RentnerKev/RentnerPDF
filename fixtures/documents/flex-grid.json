@@ -815,6 +815,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Sample image: JPEG object-cover",
                                     "children": [
                                         {
                                             "t": "image",
@@ -831,6 +833,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Sample image: JPEG object-contain",
                                     "children": [
                                         {
                                             "t": "image",
@@ -847,6 +851,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Sample image: PNG alpha on rose",
                                     "children": [
                                         {
                                             "t": "view",
@@ -869,6 +875,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Sample image: GIF, natural size",
                                     "children": [
                                         {
                                             "t": "image",
@@ -884,6 +892,8 @@
                                 {
                                     "t": "view",
                                     "className": "flex flex-col items-center gap-1",
+                                    "role": "figure",
+                                    "alt": "Sample image: WebP w-[20mm]",
                                     "children": [
                                         {
                                             "t": "image",

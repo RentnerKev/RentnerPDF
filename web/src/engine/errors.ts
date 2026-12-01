@@ -15,6 +15,7 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'LIMIT_EXCEEDED',
     'INCOMPLETE_RENDER',
     'ABORTED',
+    'STANDARD_VIOLATION',
     'INTERNAL',
 ])
 

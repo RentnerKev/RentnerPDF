@@ -10,6 +10,7 @@ use super::fields::{FieldText, Segment, estimate};
 use super::flow::Flow;
 use super::image::{ImageLeaf, Natural};
 use super::paint_style::{Decoration, fill};
+use super::structure::BoxTag;
 use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::template::{Numbering, Region, Slots, TemplateLetterhead, Variants};
@@ -161,6 +162,9 @@ pub(super) struct BoxNode {
     /// Whether the box or a descendant sets markers or has text with
     /// placeholders, so the walk after pagination visits it.
     pub(super) dynamic: bool,
+    /// Tagged documents: the role, alt text, language and header scope of
+    /// the box's IR node; `None` for generated boxes and untagged documents.
+    pub(super) tag: Option<Box<BoxTag>>,
 }
 
 impl BoxNode {
@@ -255,6 +259,7 @@ impl BoxTree {
             template: 0,
             region: None,
             fields: Vec::new(),
+            tagged: document.is_tagged(),
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -338,6 +343,8 @@ struct Builder<'a> {
     region: Option<usize>,
     /// Every text with placeholders, shaped with estimates after the build.
     fields: Vec<BoxId>,
+    /// Whether boxes get the [`BoxTag`]s of their nodes.
+    pub(super) tagged: bool,
 }
 
 /// A text leaf waiting for its text to be shaped.
@@ -764,7 +771,11 @@ impl Builder<'_> {
                 }
                 Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };
-            self.tree.node_mut(id).nav = navigation::of(child);
+            let node = self.tree.node_mut(id);
+            node.nav = navigation::of(child);
+            if self.tagged {
+                node.tag = Some(Box::new(BoxTag::of(child)));
+            }
             ids.push((id, style.computed.order.unwrap_or(0)));
         }
         let parent_node = self.tree.node_mut(parent);
@@ -828,6 +839,7 @@ impl Builder<'_> {
             nav: None,
             markers: None,
             dynamic: false,
+            tag: None,
         });
         Ok(id)
     }
