@@ -2,10 +2,18 @@
 import type {
     DocumentInput,
     EngineOptions,
+    ImageNodeInput,
     ir,
+    NodeInput,
     RenderResult,
     RenderWarning,
+    ViewNodeInput,
 } from '../../index.ts'
+
+type Equal<A, B> =
+    (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+        ? true
+        : false
 
 export const minimal = { pages: [] } satisfies DocumentInput
 
@@ -22,11 +30,74 @@ export const full = {
                     role: 'section',
                     children: [{ t: 'text', text: 'Hi', alt: 'Greeting' }],
                 },
+                {
+                    t: 'image',
+                    asset: 0,
+                    alt: 'Logo',
+                    role: 'artifact',
+                    className: 'w-32 object-contain',
+                    style: { objectFit: 'cover', objectPosition: 'top left' },
+                },
             ],
         },
         { size: { width: 300, height: 200 } },
     ],
 } satisfies ir.Document
+
+// The TypeScript API's documents carry image bytes instead of indices.
+export const withImage = {
+    pages: [
+        {
+            children: [
+                { t: 'image', src: new Uint8Array(), alt: 'Logo' },
+                {
+                    t: 'view',
+                    children: [{ t: 'image', src: new ArrayBuffer(0) }],
+                },
+            ],
+        },
+    ],
+} satisfies DocumentInput
+
+export const imageWithoutBytes = {
+    // @ts-expect-error -- image nodes need their bytes in `src`.
+    pages: [{ children: [{ t: 'image', asset: 0 }] }],
+} satisfies DocumentInput
+
+export const imageFromPath = {
+    // @ts-expect-error -- paths and URLs are not image sources.
+    pages: [{ children: [{ t: 'image', src: 'logo.png' }] }],
+} satisfies DocumentInput
+
+export const invalidObjectFit = {
+    pages: [
+        {
+            children: [
+                {
+                    t: 'image',
+                    src: new Uint8Array(),
+                    // @ts-expect-error -- object-fit keywords only.
+                    style: { objectFit: 'stretch' },
+                },
+            ],
+        },
+    ],
+} satisfies DocumentInput
+
+// Image inputs follow the generated IR: same fields, `src` for `asset`.
+export const imageFieldsMatch: Equal<
+    keyof Omit<ImageNodeInput, 'src'>,
+    keyof Omit<ir.ImageNode, 'asset'>
+> = true
+
+// Text nodes are the same in both; views differ only in their children.
+export const textNodesMatch: { t: 'text' } & ir.TextNode extends NodeInput
+    ? true
+    : false = true
+export const viewFieldsMatch: Equal<
+    keyof Omit<ViewNodeInput, 'children'>,
+    keyof Omit<ir.ViewNode, 'children'>
+> = true
 
 export const unknownNode = {
     // @ts-expect-error -- `table` is not an IR v0 node kind.

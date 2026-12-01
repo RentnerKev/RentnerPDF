@@ -1,23 +1,13 @@
-import { IR_VERSION } from '../ir/version.ts'
+import type { DocumentInput } from '../ir/Types/input.ts'
 import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
 import { nativeBinding } from '../native/loader.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
+import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { toRenderResult } from './render-result.ts'
-import type {
-    DocumentInput,
-    Engine,
-    EngineOptions,
-    RenderInput,
-} from './Types/engine.ts'
+import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
-
-const encoder = new TextEncoder()
-
-// The IR crosses the boundary once, as UTF-8 JSON (D-06).
-const encode = (document: DocumentInput): Uint8Array =>
-    encoder.encode(JSON.stringify({ ...document, v: document.v ?? IR_VERSION }))
 
 interface Prepared {
     readonly document: DocumentInput
@@ -54,7 +44,8 @@ export async function createEngine(
         render: async (input) => {
             const { document, locate } = await prepare(input)
             try {
-                return await native.render(encode(document))
+                const { ir, assets } = encodeDocument(document)
+                return await native.render(ir, assets)
             } catch (error) {
                 return rethrow(error, locate)
             }
@@ -62,8 +53,9 @@ export async function createEngine(
         renderDetailed: async (input) => {
             const { document, locate } = await prepare(input)
             try {
+                const { ir, assets } = encodeDocument(document)
                 return toRenderResult(
-                    await native.renderDetailed(encode(document)),
+                    await native.renderDetailed(ir, assets),
                     locate,
                 )
             } catch (error) {
@@ -73,7 +65,8 @@ export async function createEngine(
         renderSync: (input) => {
             const { document, locate } = prepareSync(input)
             try {
-                return native.renderSync(encode(document))
+                const { ir, assets } = encodeDocument(document)
+                return native.renderSync(ir, assets)
             } catch (error) {
                 return rethrow(error, locate)
             }

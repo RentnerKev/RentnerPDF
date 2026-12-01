@@ -1,9 +1,6 @@
-import type { Document } from '../../ir/ir.generated.ts'
+import type { DocumentInput } from '../../ir/Types/input.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import type { RenderResult } from './render-result.ts'
-
-/** An IR document; `v` defaults to the IR version this package writes. */
-export type DocumentInput = Omit<Document, 'v'> & { v?: number }
 
 /**
  * What the engine renders: a JSX element (evaluated to the IR first; its root

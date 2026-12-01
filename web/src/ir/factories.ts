@@ -2,19 +2,21 @@
 // these calls, and code without JSX can use them directly.
 import type {
     DocumentAttributes,
+    ImageAttributes,
+    KeepAttributes,
     PageAttributes,
     TextAttributes,
     TextContent,
     ViewAttributes,
 } from '../components/Types/props.ts'
+import type { Meta, TextNode } from './ir.generated.ts'
 import type {
-    Document,
-    Meta,
-    Node,
-    Page,
-    TextNode,
-    ViewNode,
-} from './ir.generated.ts'
+    DocumentInput,
+    ImageNodeInput,
+    NodeInput,
+    PageInput,
+    ViewNodeInput,
+} from './Types/input.ts'
 import { IR_VERSION } from './version.ts'
 
 const meta = ({
@@ -36,8 +38,8 @@ const meta = ({
 /** Builds an IR document from metadata and pages. */
 export function document(
     attributes: DocumentAttributes = {},
-    pages: readonly Page[] = [],
-): Document {
+    pages: readonly PageInput[] = [],
+): DocumentInput & { v: number } {
     const documentMeta = meta(attributes)
     return documentMeta === undefined
         ? { v: IR_VERSION, pages: [...pages] }
@@ -47,9 +49,9 @@ export function document(
 /** Builds a page from its attributes and its child nodes. */
 export function page(
     attributes: PageAttributes = {},
-    children: readonly Node[] = [],
-): Page {
-    const result: Page = {}
+    children: readonly NodeInput[] = [],
+): PageInput {
+    const result: PageInput = {}
     if (attributes.size !== undefined) result.size = attributes.size
     if (attributes.orientation !== undefined) {
         result.orientation = attributes.orientation
@@ -65,9 +67,9 @@ export function page(
 /** Builds a view node (a block, flex or grid box) with its children. */
 export function view(
     attributes: ViewAttributes = {},
-    children: readonly Node[] = [],
-): { t: 'view' } & ViewNode {
-    const result: { t: 'view' } & ViewNode = { t: 'view' }
+    children: readonly NodeInput[] = [],
+): { t: 'view' } & ViewNodeInput {
+    const result: { t: 'view' } & ViewNodeInput = { t: 'view' }
     if (attributes.className !== undefined) {
         result.className = attributes.className
     }
@@ -102,4 +104,47 @@ export function text(
     if (first.lang !== undefined) result.lang = first.lang
     if (first.alt !== undefined) result.alt = first.alt
     return result
+}
+
+/**
+ * Builds an image node from its bytes: `image({ src, alt: 'Logo',
+ * className: 'w-32' })`. The bytes travel to the engine next to the JSON.
+ */
+export function image(attributes: ImageAttributes): {
+    t: 'image'
+} & ImageNodeInput {
+    const result: { t: 'image' } & ImageNodeInput = {
+        t: 'image',
+        src: attributes.src,
+    }
+    if (attributes.alt !== undefined) result.alt = attributes.alt
+    if (attributes.className !== undefined) {
+        result.className = attributes.className
+    }
+    if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.role !== undefined) result.role = attributes.role
+    return result
+}
+
+/**
+ * Builds a page break: an empty view with `break-after-page`, so the content
+ * after it starts on a new page. At the end of the content it adds no page.
+ */
+export function pageBreak(): { t: 'view' } & ViewNodeInput {
+    return { t: 'view', className: 'break-after-page' }
+}
+
+/**
+ * Builds a keep-together group: a view with `break-inside-avoid` (and
+ * `break-after-avoid` with `withNext`) around `children`. The classes come
+ * first, so the group's own `className` can override them.
+ */
+export function keep(
+    { withNext, className, ...attributes }: KeepAttributes = {},
+    children: readonly NodeInput[] = [],
+): { t: 'view' } & ViewNodeInput {
+    const classes = ['break-inside-avoid']
+    if (withNext === true) classes.push('break-after-avoid')
+    if (className !== undefined && className !== '') classes.push(className)
+    return view({ ...attributes, className: classes.join(' ') }, children)
 }

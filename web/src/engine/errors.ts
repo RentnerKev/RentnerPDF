@@ -10,6 +10,7 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'INVALID_DOCUMENT',
     'FONT_NOT_FOUND',
     'UNSUPPORTED_FONT',
+    'UNSUPPORTED_IMAGE',
     'UNSUPPORTED_CLASS',
     'LIMIT_EXCEEDED',
     'INTERNAL',
@@ -58,7 +59,8 @@ export class RentnerPdfError extends Error {
     }
 }
 
-// The bindings format errors as `CODE: message` with an optional ` (at path)`.
+// The bindings (and the document encoder) format errors as `CODE: message`
+// with an optional ` (at path)`.
 const enginePattern = /^([A-Z_]+): ([\s\S]*?)(?: \(at ([^()]+)\))?$/
 
 /**

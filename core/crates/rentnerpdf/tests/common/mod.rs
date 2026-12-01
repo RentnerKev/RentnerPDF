@@ -18,6 +18,19 @@ pub fn fixture(path: &str) -> Vec<u8> {
     )
 }
 
+/// The asset buffers of an IR fixture, listed in `<name>.assets.json` next
+/// to it (paths relative to `fixtures/`), for example `ir/contract`.
+pub fn fixture_assets(name: &str) -> Vec<Vec<u8>> {
+    let paths: Vec<String> = serde_json::from_slice(&fixture(&format!("{name}.assets.json")))
+        .expect("asset list of file paths");
+    paths.iter().map(|path| fixture(path)).collect()
+}
+
+/// An IR fixture with its assets, ready to render.
+pub fn fixture_input(name: &str) -> (Vec<u8>, Vec<Vec<u8>>) {
+    (fixture(&format!("{name}.json")), fixture_assets(name))
+}
+
 /// A file of the Noto Sans family bundled with the npm package, for example
 /// `NotoSans-Bold.ttf`.
 pub fn noto_sans(file: &str) -> Vec<u8> {
