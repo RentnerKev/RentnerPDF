@@ -9,18 +9,22 @@ export declare class NativeEngine {
    * `fonts` does not define.
    */
   constructor(fonts: Array<Uint8Array>, defaultFonts?: Array<Uint8Array> | undefined | null, options?: NativeEngineOptions | undefined | null)
-  /** Renders UTF-8 IR JSON on the calling thread. */
-  renderSync(input: Uint8Array): Buffer
   /**
-   * Renders UTF-8 IR JSON on the libuv thread pool. The input is copied,
-   * because borrowed JavaScript memory is only valid during the call.
+   * Renders UTF-8 IR JSON on the calling thread; `assets` are the
+   * buffers image nodes reference by index.
    */
-  render(input: Uint8Array): Promise<Buffer>
+  renderSync(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null): Buffer
+  /**
+   * Renders UTF-8 IR JSON on the libuv thread pool. The input and the
+   * assets are copied, because borrowed JavaScript memory is only valid
+   * during the call.
+   */
+  render(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null): Promise<Buffer>
   /**
    * Renders like `render` on the libuv thread pool and also returns the
    * page count and the warnings.
    */
-  renderDetailed(input: Uint8Array): Promise<NativeRenderResult>
+  renderDetailed(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null): Promise<NativeRenderResult>
 }
 
 /** Returns the version of the native RentnerPDF engine. */

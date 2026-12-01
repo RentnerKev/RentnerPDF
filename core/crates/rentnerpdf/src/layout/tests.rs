@@ -21,6 +21,7 @@ use super::flow::EPSILON;
 use super::paginate::{Fragment, FragmentKind, Pagination, WrapReason, paginate};
 use super::tree::{BoxId, BoxTree};
 use crate::decode::decode;
+use crate::images::{self, Images};
 use crate::limits::Limits;
 use crate::style::{StyleSystem, style_document};
 use crate::text::{FontOrigin, FontRegistry};
@@ -58,9 +59,18 @@ fn lay_out(json: &str) -> Laid {
 }
 
 fn try_lay_out(json: &str, limits: &Limits) -> Result<Laid, crate::Error> {
-    let document = decode(json.as_bytes(), limits)?;
+    try_lay_out_with_assets(json, Vec::new(), limits)
+}
+
+fn try_lay_out_with_assets(
+    json: &str,
+    assets: Vec<Vec<u8>>,
+    limits: &Limits,
+) -> Result<Laid, crate::Error> {
+    let document = decode(json.as_bytes(), &assets, limits)?;
+    let images: Images = images::load(&document, assets, limits)?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
-    let mut tree = BoxTree::build(&document, &styles, &FONTS)?;
+    let mut tree = BoxTree::build(&document, &styles, &FONTS, &images)?;
     tree.compute_sizes();
     tree.compute_flows();
     let pagination = paginate(&tree, limits)?;

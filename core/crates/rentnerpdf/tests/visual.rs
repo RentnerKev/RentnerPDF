@@ -214,7 +214,7 @@ fn stale_pages(directory: &Path, pages: usize) -> Vec<PathBuf> {
 /// Compares (or, in update mode, writes) the baselines of one document; returns the failures.
 fn check_document(engine: &Engine, document: &CorpusDocument, update: bool) -> Vec<String> {
     let pdf = engine
-        .render(&document.ir)
+        .render(document.input())
         .unwrap_or_else(|error| panic!("{} does not render: {error}", document.name));
     let pages = rasterize(pdf);
     let directory = baselines().join(&document.name);
@@ -347,6 +347,6 @@ fn rasterizing_is_repeatable() {
         .iter()
         .find(|document| document.name == "din5008-letter")
         .expect("the letter is part of the corpus");
-    let pdf = default_engine().render(&document.ir).expect("renders");
+    let pdf = default_engine().render(document.input()).expect("renders");
     assert_eq!(rasterize(pdf.clone()), rasterize(pdf));
 }

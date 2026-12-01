@@ -1,8 +1,8 @@
 mod common;
 
-use common::{contains, engine, fixture, page_count};
+use common::{contains, engine, fixture, fixture_input, page_count};
 use rentnerpdf::text::ParagraphStyle;
-use rentnerpdf::{Engine, EngineOptions, ErrorCode};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, RenderInput};
 
 #[test]
 fn hello_world_renders_one_page_with_an_embedded_font() {
@@ -18,21 +18,23 @@ fn hello_world_renders_one_page_with_an_embedded_font() {
 
 #[test]
 fn rendering_is_deterministic_across_renders_and_engines() {
-    let input = fixture("ir/contract.json");
-    let first = engine().render(&input).expect("render");
-    let second = engine().render(&input).expect("render");
+    let (json, assets) = fixture_input("ir/contract");
+    let input = || RenderInput::new(&json).with_assets(assets.clone());
+    let first = engine().render(input()).expect("render");
+    let second = engine().render(input()).expect("render");
     let engine = engine();
     assert_eq!(first, second);
     assert_eq!(
-        engine.render(&input).expect("render"),
-        engine.render(&input).expect("render")
+        engine.render(input()).expect("render"),
+        engine.render(input()).expect("render")
     );
 }
 
 #[test]
 fn contract_fixture_uses_every_page_setting() {
+    let (json, assets) = fixture_input("ir/contract");
     let output = engine()
-        .render_detailed(&fixture("ir/contract.json"))
+        .render_detailed(RenderInput::new(&json).with_assets(assets))
         .expect("render");
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
     assert_eq!(output.page_count, 3);

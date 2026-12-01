@@ -89,6 +89,46 @@ pub struct Style {
     pub break_inside: Option<BreakInside>,
     pub widows: Option<u16>,
     pub orphans: Option<u16>,
+    /// How an image fills its content box.
+    pub object_fit: Option<ObjectFit>,
+    /// Where an image sits in its content box when it does not fill it.
+    pub object_position: Option<ObjectPosition>,
+}
+
+/// `object-fit` of an image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum ObjectFit {
+    Fill,
+    Contain,
+    Cover,
+    None,
+    ScaleDown,
+}
+
+/// `object-position` keywords, as Tailwind's `object-*` position utilities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub enum ObjectPosition {
+    #[serde(rename = "center")]
+    Center,
+    #[serde(rename = "top")]
+    Top,
+    #[serde(rename = "bottom")]
+    Bottom,
+    #[serde(rename = "left")]
+    Left,
+    #[serde(rename = "right")]
+    Right,
+    #[serde(rename = "top left")]
+    TopLeft,
+    #[serde(rename = "top right")]
+    TopRight,
+    #[serde(rename = "bottom left")]
+    BottomLeft,
+    #[serde(rename = "bottom right")]
+    BottomRight,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

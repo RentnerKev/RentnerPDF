@@ -1,7 +1,4 @@
-import type {
-    NativeRenderResult,
-    NativeWarning,
-} from '../native/binding.generated.js'
+import type { BackendRenderResult, BackendWarning } from './Types/backend.ts'
 import type { SourceLocator } from './Types/errors.ts'
 import type {
     RenderResult,
@@ -21,7 +18,7 @@ const isWarningCode = (value: string): value is RentnerPdfWarningCode =>
     warningCodes.has(value)
 
 const toWarning = (
-    { code, message, path, class: className, suggestion }: NativeWarning,
+    { code, message, path, class: className, suggestion }: BackendWarning,
     locate: SourceLocator | undefined,
 ): RenderWarning => {
     if (!isWarningCode(code)) {
@@ -39,14 +36,14 @@ const toWarning = (
 }
 
 /**
- * Converts the binding's result; absent optional fields stay absent. `locate`
+ * Converts a binding's result; absent optional fields stay absent. `locate`
  * adds the JSX source of each warning's node.
  */
 export const toRenderResult = (
-    native: NativeRenderResult,
+    result: BackendRenderResult,
     locate?: SourceLocator,
 ): RenderResult => ({
-    pdf: native.pdf,
-    pageCount: native.pageCount,
-    warnings: native.warnings.map((warning) => toWarning(warning, locate)),
+    pdf: result.pdf,
+    pageCount: result.pageCount,
+    warnings: result.warnings.map((warning) => toWarning(warning, locate)),
 })

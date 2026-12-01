@@ -6,12 +6,14 @@
 //! ```
 //!
 //! Without document arguments it renders the corpus in `fixtures/documents`.
-//! CI uses it to compare the output bytes across platforms (determinism).
+//! A document's images come from `<name>.assets.json` next to it: the asset
+//! files in index order, as paths below `fixtures/`. CI uses it to compare
+//! the output bytes across platforms (determinism).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use rentnerpdf::{Engine, EngineOptions};
+use rentnerpdf::{Engine, EngineOptions, RenderInput};
 
 const FONTS: [&str; 4] = [
     "NotoSans-Regular.ttf",
@@ -35,15 +37,31 @@ fn corpus() -> Result<Vec<PathBuf>, String> {
     let mut paths = Vec::new();
     for entry in entries {
         let path = entry.map_err(|error| error.to_string())?.path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "json")
-        {
+        let document = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(".json") && !name.ends_with(".assets.json"));
+        if document {
             paths.push(path);
         }
     }
     paths.sort();
     Ok(paths)
+}
+
+/// The asset buffers listed in `<name>.assets.json` next to `input`, if any.
+fn assets(input: &Path) -> Result<Vec<Vec<u8>>, String> {
+    let list = input.with_extension("assets.json");
+    if !list.exists() {
+        return Ok(Vec::new());
+    }
+    let paths: Vec<String> = serde_json::from_slice(&read(&list)?)
+        .map_err(|error| format!("{}: {error}", list.display()))?;
+    let fixtures = repository().join("fixtures");
+    paths
+        .iter()
+        .map(|path| read(&fixtures.join(path)))
+        .collect()
 }
 
 fn run() -> Result<usize, String> {
@@ -70,8 +88,9 @@ fn run() -> Result<usize, String> {
     std::fs::create_dir_all(&output)
         .map_err(|error| format!("create {}: {error}", output.display()))?;
     for input in &inputs {
+        let ir = read(input)?;
         let pdf = engine
-            .render(&read(input)?)
+            .render(RenderInput::new(&ir).with_assets(assets(input)?))
             .map_err(|error| format!("{}: {error}", input.display()))?;
         let name = input
             .file_stem()

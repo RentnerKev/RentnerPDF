@@ -14,7 +14,8 @@
         "**/.env",
         "**/.env.*",
         "coverage/**",
-        "packages/**"
+        "packages/**",
+        "web/src/wasm/pkg/**"
     ],
     "rules": {
         "typescript/no-explicit-any": "error",

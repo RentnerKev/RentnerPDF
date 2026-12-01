@@ -5,11 +5,13 @@
 use taffy::NodeId;
 
 use super::flow::Flow;
+use super::image::ImageLeaf;
 use super::paint_style::{Decoration, fill};
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::text::TextLeaf;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
+use crate::images::Images;
 use crate::ir::{Document, Node};
 use crate::style::{
     BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, PageStyle, Position,
@@ -97,6 +99,8 @@ pub(super) enum BoxKind {
     Container,
     /// A text node: a block box holding one paragraph.
     Text(Box<TextLeaf>),
+    /// An image node: an atomic replaced box.
+    Image(Box<ImageLeaf>),
 }
 
 pub(super) struct BoxNode {
@@ -139,7 +143,7 @@ impl BoxNode {
     pub(super) fn text(&self) -> Option<&TextLeaf> {
         match &self.kind {
             BoxKind::Text(leaf) => Some(leaf),
-            BoxKind::Container => None,
+            BoxKind::Container | BoxKind::Image(_) => None,
         }
     }
 }
@@ -163,11 +167,13 @@ pub(super) struct BoxTree {
 }
 
 impl BoxTree {
-    /// Builds the tree for `document` and shapes every text node.
+    /// Builds the tree for `document`, shapes every text node and sizes
+    /// image nodes from their headers in `images`.
     pub(super) fn build(
         document: &Document,
         styles: &DocumentStyles,
         fonts: &FontRegistry,
+        images: &Images,
     ) -> Result<Self, Error> {
         let mut builder = Builder {
             tree: Self {
@@ -177,6 +183,7 @@ impl BoxTree {
             },
             typesetter: Typesetter::new(fonts),
             fonts,
+            images,
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -217,6 +224,7 @@ struct Builder<'a> {
     tree: BoxTree,
     typesetter: Typesetter<'a>,
     fonts: &'a FontRegistry,
+    images: &'a Images,
 }
 
 impl Builder<'_> {
@@ -303,6 +311,20 @@ impl Builder<'_> {
                         Some(parent),
                         index,
                         BoxKind::Text(Box::new(leaf)),
+                    )?
+                }
+                Node::Image(image) => {
+                    let asset = self.images.get(image.asset).ok_or_else(|| {
+                        Error::new(ErrorCode::Internal, "image asset was not loaded")
+                    })?;
+                    let leaf =
+                        ImageLeaf::new(image.asset, asset.width, asset.height, &style.computed);
+                    self.push(
+                        style,
+                        NodeRole::Image,
+                        Some(parent),
+                        index,
+                        BoxKind::Image(Box::new(leaf)),
                     )?
                 }
             };

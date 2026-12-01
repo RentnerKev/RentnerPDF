@@ -18,6 +18,19 @@ pub fn fixture(path: &str) -> Vec<u8> {
     )
 }
 
+/// The asset buffers of an IR fixture, listed in `<name>.assets.json` next
+/// to it (paths relative to `fixtures/`), for example `ir/contract`.
+pub fn fixture_assets(name: &str) -> Vec<Vec<u8>> {
+    let paths: Vec<String> = serde_json::from_slice(&fixture(&format!("{name}.assets.json")))
+        .expect("asset list of file paths");
+    paths.iter().map(|path| fixture(path)).collect()
+}
+
+/// An IR fixture with its assets, ready to render.
+pub fn fixture_input(name: &str) -> (Vec<u8>, Vec<Vec<u8>>) {
+    (fixture(&format!("{name}.json")), fixture_assets(name))
+}
+
 /// A file of the Noto Sans family bundled with the npm package, for example
 /// `NotoSans-Bold.ttf`.
 pub fn noto_sans(file: &str) -> Vec<u8> {
@@ -53,9 +66,18 @@ pub struct CorpusDocument {
     pub name: String,
     /// IR JSON, generated from `web/src/tests/corpus` (`bun run fixtures:generate`).
     pub ir: Vec<u8>,
+    /// Asset buffers listed in `<name>.assets.json`; empty without images.
+    pub assets: Vec<Vec<u8>>,
 }
 
-/// Every `fixtures/documents/*.json`, sorted by name.
+impl CorpusDocument {
+    pub fn input(&self) -> rentnerpdf::RenderInput<'_> {
+        rentnerpdf::RenderInput::new(&self.ir).with_assets(self.assets.clone())
+    }
+}
+
+/// Every `fixtures/documents/<name>.json` with the assets from
+/// `<name>.assets.json`, sorted by name.
 pub fn corpus_documents() -> Vec<CorpusDocument> {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/documents");
     let entries = std::fs::read_dir(&directory)
@@ -63,16 +85,26 @@ pub fn corpus_documents() -> Vec<CorpusDocument> {
     let mut documents: Vec<CorpusDocument> = entries
         .map(|entry| entry.expect("directory entry").path())
         .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.ends_with(".json") && !name.ends_with(".assets.json"))
         })
-        .map(|path| CorpusDocument {
-            name: path
+        .map(|path| {
+            let name = path
                 .file_stem()
                 .and_then(|stem| stem.to_str())
                 .expect("UTF-8 file name")
-                .to_owned(),
-            ir: read(path),
+                .to_owned();
+            let assets = if directory.join(format!("{name}.assets.json")).exists() {
+                fixture_assets(&format!("documents/{name}"))
+            } else {
+                Vec::new()
+            };
+            CorpusDocument {
+                name,
+                ir: read(path),
+                assets,
+            }
         })
         .collect();
     documents.sort_by(|a, b| a.name.cmp(&b.name));

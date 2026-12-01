@@ -26,4 +26,5 @@ ignorePatterns = [
     "**/*.generated.*",
     "packages/**",
     "coverage/**",
+    "web/src/wasm/pkg/**",
 ]

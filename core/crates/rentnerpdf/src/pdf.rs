@@ -1,11 +1,13 @@
 //! Writes a display list with krilla (D-20). krilla derives ToUnicode and
-//! ActualText from each glyph's text range and subsets the embedded fonts.
+//! ActualText from each glyph's text range, subsets the embedded fonts and
+//! embeds each image once, however often it is drawn.
 
+use std::num::NonZeroU64;
 use std::ops::Range;
 
 use krilla::color::rgb;
 use krilla::error::KrillaError;
-use krilla::geom::{PathBuilder, Point, Rect};
+use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
 use krilla::metadata::Metadata;
 use krilla::num::NormalizedF32;
 use krilla::page::PageSettings;
@@ -14,8 +16,9 @@ use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
 use krilla::{Document as PdfDocument, SerializeSettings};
 
-use crate::display::{DisplayItem, DisplayList, Fill, FilledRect};
+use crate::display::{DisplayItem, DisplayList, Fill, FilledRect, ImageItem};
 use crate::error::{Error, ErrorCode};
+use crate::images::Images;
 use crate::ir::Meta;
 use crate::text::{FontRegistry, ShapedGlyph};
 
@@ -48,10 +51,14 @@ impl krilla::text::Glyph for PdfGlyph<'_> {
 pub(crate) fn write(
     list: &DisplayList,
     fonts: &FontRegistry,
+    images: &Images,
     meta: &Meta,
 ) -> Result<Vec<u8>, Error> {
     let mut document = PdfDocument::new_with(SerializeSettings::default());
     document.set_metadata(metadata(meta));
+    // IR paths of drawn images; krilla reports image errors with a location,
+    // which is the index into this list plus one.
+    let mut image_paths: Vec<&str> = Vec::new();
     for page in &list.pages {
         let settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
@@ -79,18 +86,40 @@ pub(crate) fn write(
                         false,
                     );
                 }
+                DisplayItem::Image(image) => {
+                    image_paths.push(&image.path);
+                    let location = u64::try_from(image_paths.len())
+                        .ok()
+                        .and_then(NonZeroU64::new);
+                    draw_image(&mut surface, image, images, location)?;
+                }
             }
         }
         surface.finish();
         pdf_page.finish();
     }
     document.finish().map_err(|error| {
-        let code = if matches!(error, KrillaError::Font(..)) {
-            ErrorCode::UnsupportedFont
-        } else {
-            ErrorCode::Internal
+        let at = |location: &Option<Location>| {
+            location
+                .and_then(|location| usize::try_from(location.get()).ok())
+                .and_then(|index| image_paths.get(index.wrapping_sub(1)))
         };
-        Error::new(code, format!("PDF serialization failed: {error:?}"))
+        let (code, path) = match &error {
+            KrillaError::Font(..) => (ErrorCode::UnsupportedFont, None),
+            KrillaError::Image(_, location, _) | KrillaError::SixteenBitImage(_, location) => {
+                (ErrorCode::UnsupportedImage, at(location))
+            }
+            _ => (ErrorCode::Internal, None),
+        };
+        let message = match &error {
+            KrillaError::Image(_, _, message) => format!("the image cannot be decoded: {message}"),
+            _ => format!("PDF serialization failed: {error:?}"),
+        };
+        let error = Error::new(code, message);
+        match path {
+            Some(path) => error.at(*path),
+            None => error,
+        }
     })
 }
 
@@ -115,6 +144,41 @@ fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
         surface.set_fill(Some(pdf_fill(rect.fill)));
         surface.draw_path(&path);
     }
+}
+
+fn draw_image(
+    surface: &mut Surface<'_>,
+    item: &ImageItem,
+    images: &Images,
+    location: Option<Location>,
+) -> Result<(), Error> {
+    let image = images
+        .get(item.asset)
+        .ok_or_else(|| Error::new(ErrorCode::Internal, "image missing at write time"))?;
+    // Images too small to see draw nothing.
+    let Some(size) = Size::from_wh(item.width, item.height) else {
+        return Ok(());
+    };
+    let clip = item.clip.as_ref().and_then(|clip| {
+        let bounds = Rect::from_xywh(clip.x, clip.y, clip.width, clip.height)?;
+        let mut builder = PathBuilder::new();
+        builder.push_rect(bounds);
+        builder.finish()
+    });
+    if let Some(clip) = &clip {
+        surface.push_clip_path(clip, &FillRule::NonZero);
+    }
+    if let Some(location) = location {
+        surface.set_location(location);
+    }
+    surface.push_transform(&Transform::from_translate(item.x, item.y));
+    surface.draw_image(image.pdf.clone(), size);
+    surface.pop();
+    surface.reset_location();
+    if clip.is_some() {
+        surface.pop();
+    }
+    Ok(())
 }
 
 fn metadata(meta: &Meta) -> Metadata {

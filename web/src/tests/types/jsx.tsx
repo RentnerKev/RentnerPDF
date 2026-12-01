@@ -8,7 +8,11 @@ import {
     type DocumentProps,
     type Engine,
     Fragment,
+    Image,
+    Keep,
+    type KeepProps,
     Page,
+    PageBreak,
     type PageProps,
     type PdfElement,
     type PdfNode,
@@ -71,6 +75,32 @@ export const invoice: PdfElement = (
 )
 
 export const customSize = <Page size={{ width: 300, height: 200 }} />
+
+const logo = new Uint8Array()
+
+export const withImages = (
+    <Page>
+        <Image src={logo} alt="Logo" className="w-32 object-contain" />
+        <Image src={logo.buffer} style={{ objectPosition: 'top right' }} />
+        <PageBreak />
+        <Keep withNext className="mt-4">
+            <Text>Kept</Text>
+            <Image src={logo} role="artifact" />
+        </Keep>
+    </Page>
+)
+
+// @ts-expect-error -- images need their bytes.
+export const imageWithoutSource = <Image alt="Logo" />
+
+// @ts-expect-error -- image sources are bytes, not paths or URLs.
+export const imageFromPath = <Image src="logo.png" />
+
+// @ts-expect-error -- an image has no children.
+export const imageWithChildren = <Image src={logo}>Caption</Image>
+
+// @ts-expect-error -- a page break takes no props.
+export const styledBreak = <PageBreak className="mt-4" />
 
 export const viaJsx: PdfElement = jsx(Document, {
     title: 'Programmatic',
@@ -147,4 +177,8 @@ export const sharedView: Equal<
 export const sharedText: Equal<
     NonNode<TextProps<PdfNode>>,
     NonNode<TextProps<string>>
+> = true
+export const sharedKeep: Equal<
+    NonNode<KeepProps<PdfNode>>,
+    NonNode<KeepProps<string>>
 > = true

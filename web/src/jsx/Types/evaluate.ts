@@ -1,22 +1,26 @@
 import type { SourceLocator } from '../../engine/Types/errors.ts'
-import type { Document, Node, Page } from '../../ir/ir.generated.ts'
+import type {
+    DocumentInput,
+    NodeInput,
+    PageInput,
+} from '../../ir/Types/input.ts'
 import type { PdfElement } from './element.ts'
 
 /** A rendered child before its parent places it. */
 export type Item =
     | {
           readonly kind: 'document'
-          readonly value: Document
+          readonly value: DocumentInput
           readonly element: PdfElement
       }
     | {
           readonly kind: 'page'
-          readonly value: Page
+          readonly value: PageInput
           readonly element: PdfElement
       }
     | {
           readonly kind: 'node'
-          readonly value: Node
+          readonly value: NodeInput
           readonly element: PdfElement
       }
     | { readonly kind: 'text'; readonly value: string }
@@ -31,7 +35,7 @@ export interface Evaluation {
 
 /** An evaluated element tree. */
 export interface Evaluated {
-    readonly document: Document
+    readonly document: DocumentInput
     /** Finds the JSX source of an IR path; absent without source locations. */
     readonly locate?: SourceLocator
 }

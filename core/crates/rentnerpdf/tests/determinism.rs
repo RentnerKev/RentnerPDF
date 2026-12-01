@@ -15,10 +15,10 @@ const THREADS: usize = 4;
 fn repeated_renders_with_one_engine_are_byte_identical() {
     let engine = default_engine();
     for document in corpus_documents() {
-        let first = engine.render(&document.ir).expect("renders");
+        let first = engine.render(document.input()).expect("renders");
         for _ in 1..REPEATS {
             assert!(
-                engine.render(&document.ir).expect("renders") == first,
+                engine.render(document.input()).expect("renders") == first,
                 "{}: a repeated render differs",
                 document.name
             );
@@ -32,8 +32,8 @@ fn separate_engines_produce_identical_bytes() {
     let second = default_engine();
     for document in corpus_documents() {
         assert!(
-            first.render(&document.ir).expect("renders")
-                == second.render(&document.ir).expect("renders"),
+            first.render(document.input()).expect("renders")
+                == second.render(document.input()).expect("renders"),
             "{}: two engines with the same fonts disagree",
             document.name
         );
@@ -46,7 +46,7 @@ fn concurrent_renders_on_one_engine_produce_identical_bytes() {
     let documents = corpus_documents();
     let expected: Vec<Vec<u8>> = documents
         .iter()
-        .map(|document| engine.render(&document.ir).expect("renders"))
+        .map(|document| engine.render(document.input()).expect("renders"))
         .collect();
     std::thread::scope(|scope| {
         let handles: Vec<_> = (0..THREADS)
@@ -59,7 +59,10 @@ fn concurrent_renders_on_one_engine_produce_identical_bytes() {
                     (0..documents.len())
                         .map(|offset| {
                             let index = (thread + offset) % documents.len();
-                            (index, engine.render(&documents[index].ir).expect("renders"))
+                            (
+                                index,
+                                engine.render(documents[index].input()).expect("renders"),
+                            )
                         })
                         .collect::<Vec<_>>()
                 })
@@ -81,7 +84,7 @@ fn concurrent_renders_on_one_engine_produce_identical_bytes() {
 fn renders_carry_no_time_or_random_identifiers() {
     let engine = default_engine();
     for document in corpus_documents() {
-        let pdf = engine.render(&document.ir).expect("renders");
+        let pdf = engine.render(document.input()).expect("renders");
         let text = String::from_utf8_lossy(&pdf);
         for key in [
             "/CreationDate",

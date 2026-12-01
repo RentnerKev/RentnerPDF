@@ -14,6 +14,7 @@ use std::sync::LazyLock;
 
 use super::STYLES;
 use crate::display::{DisplayItem, DisplayList, Fill};
+use crate::images;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::style::style_document;
@@ -108,18 +109,42 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                         run.text
                     );
                 }
+                DisplayItem::Image(image) => {
+                    let _ = write!(
+                        out,
+                        "  image {:.2} {:.2} {:.2}x{:.2} asset={}",
+                        image.x, image.y, image.width, image.height, image.asset
+                    );
+                    if let Some(clip) = &image.clip {
+                        let _ = write!(
+                            out,
+                            " clip {:.2} {:.2} {:.2}x{:.2}",
+                            clip.x, clip.y, clip.width, clip.height
+                        );
+                    }
+                    out.push('\n');
+                }
             }
         }
     }
     out
 }
 
-fn snapshot(json: &[u8], name: &str) -> String {
+/// A corpus document: name, IR JSON and the assets from `<name>.assets.json`.
+struct Document {
+    name: String,
+    json: Vec<u8>,
+    assets: Vec<Vec<u8>>,
+}
+
+fn snapshot(document: &Document) -> String {
     let limits = Limits::default();
-    let document = crate::decode::decode(json, &limits).expect("valid corpus document");
-    let (styles, _) = style_document(&document, &STYLES, false).expect("styles");
-    let output = layout(&document, &styles, &FAMILY, &limits).expect("layout");
-    dump(name, &output.display, &FAMILY)
+    let ir = crate::decode::decode(&document.json, &document.assets, &limits)
+        .expect("valid corpus document");
+    let images = images::load(&ir, document.assets.clone(), &limits).expect("images");
+    let (styles, _) = style_document(&ir, &STYLES, false).expect("styles");
+    let output = layout(&ir, &styles, &FAMILY, &images, &limits).expect("layout");
+    dump(&document.name, &output.display, &FAMILY)
 }
 
 /// A line diff (longest common subsequence) with [`CONTEXT`] lines around changes.
@@ -169,25 +194,34 @@ fn diff(expected: &str, actual: &str) -> String {
     out
 }
 
-fn corpus() -> Vec<(String, Vec<u8>)> {
-    let directory = manifest().join("../../../fixtures/documents");
-    let mut documents: Vec<(String, Vec<u8>)> = std::fs::read_dir(&directory)
+fn corpus() -> Vec<Document> {
+    let fixtures = manifest().join("../../../fixtures");
+    let directory = fixtures.join("documents");
+    let mut documents: Vec<Document> = std::fs::read_dir(&directory)
         .expect("fixtures/documents")
         .map(|entry| entry.expect("directory entry").path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
+        .filter_map(|path| {
+            let file = path.file_name()?.to_str()?;
+            let name = file.strip_suffix(".json")?;
+            (!name.ends_with(".assets")).then(|| name.to_owned())
         })
-        .map(|path| {
-            let name = path
-                .file_stem()
-                .and_then(|stem| stem.to_str())
-                .expect("UTF-8 file name")
-                .to_owned();
-            (name, std::fs::read(&path).expect("corpus document"))
+        .map(|name| {
+            let json =
+                std::fs::read(directory.join(format!("{name}.json"))).expect("corpus document");
+            // Asset paths are relative to `fixtures/`.
+            let assets = std::fs::read(directory.join(format!("{name}.assets.json")))
+                .map(|list| {
+                    let paths: Vec<String> = serde_json::from_slice(&list).expect("asset list");
+                    paths
+                        .iter()
+                        .map(|path| std::fs::read(fixtures.join(path)).expect("asset"))
+                        .collect()
+                })
+                .unwrap_or_default();
+            Document { name, json, assets }
         })
         .collect();
-    documents.sort();
+    documents.sort_by(|a, b| a.name.cmp(&b.name));
     assert!(!documents.is_empty(), "no corpus documents");
     documents
 }
@@ -214,8 +248,9 @@ fn display_lists_match_the_snapshots() {
     let directory = manifest().join("tests/snapshots");
     let documents = corpus();
     let mut failures = Vec::new();
-    for (name, json) in &documents {
-        let actual = snapshot(json, name);
+    for document in &documents {
+        let name = &document.name;
+        let actual = snapshot(document);
         let path = directory.join(format!("{name}.txt"));
         let expected = std::fs::read_to_string(&path).ok();
         if expected.as_deref() == Some(actual.as_str()) {
@@ -231,7 +266,10 @@ fn display_lists_match_the_snapshots() {
             None => format!("{name}.txt is missing"),
         });
     }
-    let names: Vec<&str> = documents.iter().map(|(name, _)| name.as_str()).collect();
+    let names: Vec<&str> = documents
+        .iter()
+        .map(|document| document.name.as_str())
+        .collect();
     for stale in stale_snapshots(&directory, &names) {
         if update {
             std::fs::remove_file(&stale).expect("remove stale snapshot");

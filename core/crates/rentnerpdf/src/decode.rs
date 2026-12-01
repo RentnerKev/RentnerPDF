@@ -1,4 +1,5 @@
-//! Decodes IR JSON bytes and validates them against the limits.
+//! Decodes IR JSON bytes and validates them against the limits and the
+//! asset buffers that travel next to the JSON.
 
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, IR_VERSION, Node, PageSize};
@@ -7,7 +8,20 @@ use crate::limits::Limits;
 /// PDF page boxes must stay within 3–14,400 pt (ISO 32000-1, Annex C).
 const PAGE_EDGE: std::ops::RangeInclusive<f32> = 3.0..=14_400.0;
 
-pub(crate) fn decode(input: &[u8], limits: &Limits) -> Result<Document, Error> {
+pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<Document, Error> {
+    let asset_bytes = assets
+        .iter()
+        .map(Vec::len)
+        .fold(0_usize, usize::saturating_add);
+    if asset_bytes > limits.max_asset_bytes {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "assets have {asset_bytes} bytes, the limit is {}",
+                limits.max_asset_bytes
+            ),
+        ));
+    }
     if input.len() > limits.max_input_bytes {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
@@ -20,11 +34,17 @@ pub(crate) fn decode(input: &[u8], limits: &Limits) -> Result<Document, Error> {
     }
     let document: Document = serde_json::from_slice(input)
         .map_err(|error| Error::new(ErrorCode::InvalidDocument, error.to_string()))?;
-    validate(&document, limits)?;
+    validate(&document, assets.len(), limits)?;
     Ok(document)
 }
 
-fn validate(document: &Document, limits: &Limits) -> Result<(), Error> {
+/// What validation checks every node against.
+struct Bounds<'a> {
+    limits: &'a Limits,
+    assets: usize,
+}
+
+fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), Error> {
     if document.v != IR_VERSION {
         return Err(Error::new(
             ErrorCode::InvalidDocument,
@@ -46,6 +66,7 @@ fn validate(document: &Document, limits: &Limits) -> Result<(), Error> {
         )
         .at("pages"));
     }
+    let bounds = Bounds { limits, assets };
     let mut nodes = 0;
     for (index, page) in document.pages.iter().enumerate() {
         let path = format!("pages[{index}]");
@@ -62,7 +83,7 @@ fn validate(document: &Document, limits: &Limits) -> Result<(), Error> {
             .at(format!("{path}.size")));
         }
         check_class_name(page.class_name.as_deref(), &path, limits)?;
-        count_nodes(&page.children, &path, 1, &mut nodes, limits)?;
+        count_nodes(&page.children, &path, 1, &mut nodes, &bounds)?;
     }
     Ok(())
 }
@@ -103,8 +124,9 @@ fn count_nodes(
     parent: &str,
     depth: usize,
     nodes: &mut usize,
-    limits: &Limits,
+    bounds: &Bounds<'_>,
 ) -> Result<(), Error> {
+    let limits = bounds.limits;
     for (index, node) in children.iter().enumerate() {
         let path = || format!("{parent}.children[{index}]");
         *nodes += 1;
@@ -125,9 +147,22 @@ fn count_nodes(
         match node {
             Node::View(view) => {
                 check_class_name(view.class_name.as_deref(), &path(), limits)?;
-                count_nodes(&view.children, &path(), depth + 1, nodes, limits)?;
+                count_nodes(&view.children, &path(), depth + 1, nodes, bounds)?;
             }
             Node::Text(text) => check_class_name(text.class_name.as_deref(), &path(), limits)?,
+            Node::Image(image) => {
+                check_class_name(image.class_name.as_deref(), &path(), limits)?;
+                if !usize::try_from(image.asset).is_ok_and(|asset| asset < bounds.assets) {
+                    return Err(Error::new(
+                        ErrorCode::InvalidDocument,
+                        format!(
+                            "asset {} does not exist; the render has {} asset buffers",
+                            image.asset, bounds.assets
+                        ),
+                    )
+                    .at(format!("{}.asset", path())));
+                }
+            }
         }
     }
     Ok(())

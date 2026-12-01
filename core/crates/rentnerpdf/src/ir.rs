@@ -10,8 +10,8 @@ use serde::Deserialize;
 
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
-    FlexWrap, FontStyle, JustifyContent, LineHeight, Style, StyleLength, TextAlign, TextDecoration,
-    TextTransform,
+    FlexWrap, FontStyle, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style, StyleLength,
+    TextAlign, TextDecoration, TextTransform,
 };
 
 /// IR version this engine reads.
@@ -156,6 +156,7 @@ pub enum Orientation {
 pub enum Node {
     View(ViewNode),
     Text(TextNode),
+    Image(ImageNode),
 }
 
 /// A generic box that groups children.
@@ -194,4 +195,26 @@ pub struct TextNode {
     pub lang: Option<String>,
     /// Replacement text for assistive technology.
     pub alt: Option<String>,
+}
+
+/// A raster image (PNG, JPEG, GIF or WebP), laid out as an atomic replaced
+/// box like an HTML `<img>`: its natural size and aspect ratio come from
+/// the image header (one image pixel is one CSS pixel, 0.75 pt).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct ImageNode {
+    /// Index of the image bytes in the asset buffers passed next to the
+    /// JSON; bytes never travel inside the IR (D-06).
+    pub asset: u32,
+    /// Replacement text for assistive technology.
+    pub alt: Option<String>,
+    /// Tailwind CSS v4 utility classes, for example `w-32 object-contain`.
+    #[serde(rename = "className")]
+    pub class_name: Option<String>,
+    /// Typed style properties; they win over `className` like inline styles.
+    pub style: Option<Style>,
+    /// Structure role for tagged PDF, for example `artifact` for a
+    /// decorative image (used from Phase 5).
+    pub role: Option<String>,
 }

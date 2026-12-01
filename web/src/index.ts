@@ -1,11 +1,24 @@
 import { nativeBinding } from './native/loader.ts'
 
-export { Document, Page, Text, View } from './components/components.ts'
+export {
+    Document,
+    Image,
+    Keep,
+    Page,
+    PageBreak,
+    Text,
+    View,
+} from './components/components.ts'
 export type {
     BoxAttributes,
     DocumentAttributes,
     DocumentProps,
+    ImageAttributes,
+    ImageProps,
+    KeepAttributes,
+    KeepProps,
     PageAttributes,
+    PageBreakProps,
     PageProps,
     TextAttributes,
     TextContent,
@@ -16,8 +29,8 @@ export type {
 export { createEngine } from './engine/create-engine.ts'
 export { RentnerPdfError } from './engine/errors.ts'
 export { render } from './engine/render.ts'
+export type { BackendChoice, BackendName } from './engine/Types/backend.ts'
 export type {
-    DocumentInput,
     Engine,
     EngineOptions,
     RenderInput,
@@ -31,9 +44,25 @@ export type {
     RenderWarning,
     RentnerPdfWarningCode,
 } from './engine/Types/render-result.ts'
-export { document, page, text, view } from './ir/factories.ts'
+export {
+    document,
+    image,
+    keep,
+    page,
+    pageBreak,
+    text,
+    view,
+} from './ir/factories.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
+export type {
+    DocumentInput,
+    ImageNodeInput,
+    ImageSource,
+    NodeInput,
+    PageInput,
+    ViewNodeInput,
+} from './ir/Types/input.ts'
 export { IR_VERSION } from './ir/version.ts'
 export { createContext, useContext } from './jsx/context.ts'
 export { Fragment, isElement } from './jsx/element.ts'
@@ -46,6 +75,7 @@ export type {
     PdfNode,
     SourceLocation,
 } from './jsx/Types/element.ts'
+export type { WasmModuleSource } from './wasm/loader.ts'
 
 /** Returns the version of the native RentnerPDF engine. */
 export function engineVersion(): string {

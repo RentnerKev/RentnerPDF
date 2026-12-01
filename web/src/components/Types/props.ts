@@ -4,6 +4,7 @@
 // between the paths is an import change. The `…Attributes` types are the
 // props without children; the factories take them.
 import type { Orientation, PageSize, Style } from '../../ir/ir.generated.ts'
+import type { ImageSource } from '../../ir/Types/input.ts'
 
 /** Styling shared by pages, views and text. */
 export interface BoxAttributes {
@@ -48,18 +49,47 @@ export interface TextAttributes extends BoxAttributes {
 /** Content of a `text()` node; numbers are converted with `String()`. */
 export type TextContent = string | number | bigint
 
+export interface ImageAttributes extends BoxAttributes {
+    /**
+     * The image file as bytes: PNG, JPEG, GIF (first frame) or WebP. Read
+     * files or fetch URLs yourself; RentnerPDF never touches paths or the
+     * network.
+     */
+    readonly src: ImageSource
+    /** Replacement text for assistive technology. */
+    readonly alt?: string
+    /** Structure role for tagged PDF, for example `artifact` for a decorative image (used from Phase 5). */
+    readonly role?: string
+}
+
+export interface KeepAttributes extends ViewAttributes {
+    /** Also keep the group on the same page as the box that follows it (`keep-with-next`). */
+    readonly withNext?: boolean
+}
+
 export interface DocumentProps<TNode> extends DocumentAttributes {
     /** `Page` elements. */
     readonly children?: TNode
 }
 
 export interface PageProps<TNode> extends PageAttributes {
-    /** `View` and `Text` elements. */
+    /** Content elements: `View`, `Text`, `Image`, `PageBreak`, `Keep`. */
     readonly children?: TNode
 }
 
 export interface ViewProps<TNode> extends ViewAttributes {
-    /** `View` and `Text` elements. */
+    /** Content elements: `View`, `Text`, `Image`, `PageBreak`, `Keep`. */
+    readonly children?: TNode
+}
+
+/** An image has no children. */
+export type ImageProps = ImageAttributes
+
+/** A page break takes no props. */
+export type PageBreakProps = Record<never, never>
+
+export interface KeepProps<TNode> extends KeepAttributes {
+    /** The content to keep together on one page. */
     readonly children?: TNode
 }
 

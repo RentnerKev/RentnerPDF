@@ -5,6 +5,8 @@ Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests
 | Path                                | Content                                                                                                                           |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `ir/`                               | IR documents (JSON) that both sides must accept: the contract between TypeScript and Rust                                         |
+| `ir/<name>.assets.json`             | The asset buffers of `ir/<name>.json` in index order, as paths below `fixtures/`; image nodes reference them by `asset`           |
+| `images/`                           | Small synthetic images (a four-quadrant pattern with a diagonal stripe), generated for RentnerPDF; no third-party content         |
 | `documents/`                        | IR of the output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`): snapshot, visual, determinism     |
 | `classname/tailwind-merge.json`     | `tailwind-merge` 3.7.1 output for representative class lists (Spike F); computed styles must not change with or without `twMerge` |
 | `text/corpus.json`                  | Text corpus (Latin, German, Arabic, Hebrew, bidi, forced breaks) for the text tests and the Parley oracle                         |
@@ -13,3 +15,5 @@ Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests
 | `fonts/sources.json`                | Pinned download URLs and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`               |
 
 Tests use Noto Sans from `web/src/fonts`, the default font family the npm package ships, instead of a second copy here.
+
+The images were written once with the png 0.18.1, jpeg-encoder 0.6.1, gif 0.14.2 and image-webp 0.2.4 crates and are part of this repository under its license: `rgb.png` (40 × 20, opaque 8-bit RGB, embedded without decoding), `rgba.png` (20 × 20 with an alpha gradient), `photo.jpg` (32 × 24 baseline JPEG, quality 90), `frames.gif` (16 × 16, two frames) and `lossless.webp` (24 × 12).

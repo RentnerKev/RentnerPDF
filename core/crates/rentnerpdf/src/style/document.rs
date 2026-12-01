@@ -342,6 +342,16 @@ impl Styler<'_> {
                     let text = inherited.text_style();
                     nodes.push(inherited.node_style(style, Some(text)));
                 }
+                Node::Image(image) => {
+                    let style = self.node(
+                        image.class_name.as_deref(),
+                        image.style.as_ref(),
+                        &context,
+                        &path,
+                    )?;
+                    let inherited = parent.child(&style);
+                    nodes.push(inherited.node_style(style, None));
+                }
             }
         }
         Ok(())

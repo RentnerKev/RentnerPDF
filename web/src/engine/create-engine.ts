@@ -1,23 +1,14 @@
-import { IR_VERSION } from '../ir/version.ts'
+import type { DocumentInput } from '../ir/Types/input.ts'
 import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
-import { nativeBinding } from '../native/loader.ts'
+import { createBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
+import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { toRenderResult } from './render-result.ts'
-import type {
-    DocumentInput,
-    Engine,
-    EngineOptions,
-    RenderInput,
-} from './Types/engine.ts'
+import type { Backend } from './Types/backend.ts'
+import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
-
-const encoder = new TextEncoder()
-
-// The IR crosses the boundary once, as UTF-8 JSON (D-06).
-const encode = (document: DocumentInput): Uint8Array =>
-    encoder.encode(JSON.stringify({ ...document, v: document.v ?? IR_VERSION }))
 
 interface Prepared {
     readonly document: DocumentInput
@@ -35,26 +26,36 @@ const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)
 }
 
-/** Creates an engine with its fonts; reuse it for every render. */
+/**
+ * Creates an engine with its fonts; reuse it for every render. The engine
+ * runs natively where the addon loads and on WebAssembly otherwise (see
+ * `EngineOptions.backend`).
+ */
 export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
-    const { NativeEngine } = nativeBinding()
     const defaultFonts =
         options.defaultFont === false ? [] : await loadDefaultFonts()
-    let native: InstanceType<typeof NativeEngine>
+    let backend: Backend
     try {
-        native = new NativeEngine([...(options.fonts ?? [])], defaultFonts, {
-            strict: options.strict ?? false,
-        })
+        backend = await createBackend(
+            options.backend ?? 'auto',
+            {
+                fonts: options.fonts ?? [],
+                defaultFonts,
+                strict: options.strict ?? false,
+            },
+            options.wasmModule,
+        )
     } catch (error) {
         return rethrow(error)
     }
     return {
+        backend: backend.name,
         render: async (input) => {
             const { document, locate } = await prepare(input)
             try {
-                return await native.render(encode(document))
+                return await backend.render(encodeDocument(document))
             } catch (error) {
                 return rethrow(error, locate)
             }
@@ -63,7 +64,7 @@ export async function createEngine(
             const { document, locate } = await prepare(input)
             try {
                 return toRenderResult(
-                    await native.renderDetailed(encode(document)),
+                    await backend.renderDetailed(encodeDocument(document)),
                     locate,
                 )
             } catch (error) {
@@ -73,7 +74,7 @@ export async function createEngine(
         renderSync: (input) => {
             const { document, locate } = prepareSync(input)
             try {
-                return native.renderSync(encode(document))
+                return backend.renderSync(encodeDocument(document))
             } catch (error) {
                 return rethrow(error, locate)
             }

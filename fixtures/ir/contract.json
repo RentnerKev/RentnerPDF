@@ -45,6 +45,27 @@
                     "text": "Logo",
                     "alt": "Sample logo",
                     "className": "odd:text-sm text-gray-500"
+                },
+                {
+                    "t": "image",
+                    "asset": 0,
+                    "alt": "Sample logo",
+                    "role": "figure",
+                    "className": "w-24 h-8 object-contain",
+                    "style": { "objectPosition": "left" }
+                },
+                {
+                    "t": "view",
+                    "className": "flex gap-2",
+                    "children": [
+                        { "t": "image", "asset": 1, "alt": "Sample photo" },
+                        {
+                            "t": "image",
+                            "asset": 0,
+                            "role": "artifact",
+                            "style": { "width": "10mm", "objectFit": "cover" }
+                        }
+                    ]
                 }
             ]
         },

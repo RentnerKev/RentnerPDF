@@ -25,6 +25,29 @@ pub(crate) struct DisplayPage {
 pub(crate) enum DisplayItem {
     Glyphs(GlyphRun),
     Rect(FilledRect),
+    Image(ImageItem),
+}
+
+/// A raster image scaled to `width` × `height` at `(x, y)`.
+pub(crate) struct ImageItem {
+    /// Index of the image in the render's asset buffers.
+    pub(crate) asset: u32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    /// The rectangle the image is clipped to, when it extends beyond its box.
+    pub(crate) clip: Option<Clip>,
+    /// IR path of the image node, for errors while the PDF is written.
+    pub(crate) path: String,
+}
+
+/// A clipping rectangle.
+pub(crate) struct Clip {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
 }
 
 /// A filled rectangle, for example a page or box background.

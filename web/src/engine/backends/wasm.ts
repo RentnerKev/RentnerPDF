@@ -1,0 +1,55 @@
+import type { WasmBinding } from '../../wasm/loader.ts'
+import type { Backend, BackendOptions } from '../Types/backend.ts'
+
+/**
+ * The WebAssembly engine. It renders on the calling thread: `render` and
+ * `renderDetailed` return promises for API parity, but block the thread
+ * while the engine works.
+ */
+export function createWasmBackend(
+    binding: WasmBinding,
+    { fonts, defaultFonts, strict }: BackendOptions,
+): Backend {
+    const options = new binding.EngineOptions()
+    options.strict = strict
+    const engine = new binding.Engine(options)
+    try {
+        for (const font of fonts) engine.registerFont(font)
+        for (const font of defaultFonts) engine.registerDefaultFont(font)
+    } catch (error) {
+        engine.free()
+        throw error
+    }
+    // A Rust panic traps the module (`panic = abort`); this engine's state
+    // may be inconsistent afterwards, so it refuses further renders.
+    let trap: unknown
+    const guard = <T>(run: () => T): T => {
+        if (trap !== undefined) {
+            throw new Error(
+                'INTERNAL: this WebAssembly engine stopped after an internal error; create a new engine',
+                { cause: trap },
+            )
+        }
+        try {
+            return run()
+        } catch (error) {
+            // `WebAssembly.RuntimeError`, by name: no DOM types needed.
+            if (!(error instanceof Error) || error.name !== 'RuntimeError') {
+                throw error
+            }
+            trap = error
+            throw new Error(
+                `INTERNAL: the WebAssembly engine stopped: ${error.message}`,
+                { cause: error },
+            )
+        }
+    }
+    return {
+        name: 'wasm',
+        render: async ({ ir, assets }) =>
+            guard(() => engine.render(ir, assets)),
+        renderDetailed: async ({ ir, assets }) =>
+            guard(() => engine.renderDetailed(ir, assets)),
+        renderSync: ({ ir, assets }) => guard(() => engine.render(ir, assets)),
+    }
+}
