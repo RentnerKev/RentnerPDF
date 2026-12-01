@@ -52,12 +52,18 @@ export interface Budget {
     readonly unit: 'bytes' | 'ms' | 'ratio'
     readonly metric: BudgetMetric
     readonly platforms: Partial<Record<BudgetPlatform, PlatformLimit>>
+    /**
+     * How the repeats combine: the median (default), or the minimum for
+     * peaks whose noise only adds (a garbage collection that runs late
+     * raises a heap peak, never lowers it).
+     */
+    readonly aggregate?: 'median' | 'min'
     /** The variance measurements that justify the tolerance. */
     readonly variance: string
 }
 
 export interface BudgetFile {
-    /** Harness runs per check; the median of the repeats is compared. */
+    /** Harness runs per check; their median (or minimum) is compared. */
     readonly repeats: number
     readonly budgets: readonly Budget[]
 }
@@ -87,7 +93,7 @@ export interface BudgetOutcome {
     readonly description: string
     readonly unit: Budget['unit']
     readonly status: BudgetStatus
-    /** Median of the repeats. */
+    /** The repeats combined by the budget's `aggregate`. */
     readonly value?: number
     readonly samples: readonly number[]
     readonly limit?: number

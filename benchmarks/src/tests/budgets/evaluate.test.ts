@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import {
+    aggregateOf,
     budgetsPassed,
     evaluateBudgets,
     isLoosened,
@@ -72,9 +73,11 @@ describe('budget limits', () => {
         expect(isLoosened({ max: 5 }, undefined)).toBe(false)
     })
 
-    test('use the median of the repeats', () => {
+    test('use the median of the repeats, or the minimum for heap peaks', () => {
         expect(median([3, 1, 2])).toBe(2)
         expect(median([1, 2, 3, 4])).toBe(2.5)
+        expect(aggregateOf({}, [11, 7.9, 10.5])).toBe(10.5)
+        expect(aggregateOf({ aggregate: 'min' }, [11, 7.9, 10.5])).toBe(7.9)
     })
 })
 

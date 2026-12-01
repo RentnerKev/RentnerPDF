@@ -15,6 +15,12 @@ export const median = (values: readonly number[]): number =>
         0.5,
     )
 
+/** The repeats of `budget` combined: their median, or their minimum. */
+export const aggregateOf = (
+    budget: Pick<Budget, 'aggregate'>,
+    values: readonly number[],
+): number => (budget.aggregate === 'min' ? Math.min(...values) : median(values))
+
 /** The effective limit: the lower of the baseline bound and `max`. */
 export const limitOf = (
     limit: PlatformLimit | undefined,
@@ -113,7 +119,7 @@ const evaluateOne = (
             detail: 'no value: the run failed or did not pass the gate',
         }
     }
-    const value = median(values)
+    const value = aggregateOf(budget, values)
     const exceeded = value > effective
     const comparison = `${formatValue(budget.unit, value)} ${exceeded ? '>' : '≤'} ${formatValue(budget.unit, effective)} (${describeLimit(budget.unit, limit)})`
     const reasons = [
@@ -172,7 +178,7 @@ export const budgetsPassed = (outcomes: readonly BudgetOutcome[]): boolean =>
             outcome.status !== 'fail' && outcome.status !== 'not measured',
     )
 
-/** Sets the measured medians as the platform's baselines; keeps tolerances. */
+/** Sets the measured values as the platform's baselines; keeps tolerances. */
 export const updateBaselines = (
     file: BudgetFile,
     platform: BudgetPlatform,
@@ -183,7 +189,7 @@ export const updateBaselines = (
         const limit = budget.platforms[platform]
         const values = samples[budget.id] ?? []
         if (limit?.baseline === undefined || values.length === 0) return budget
-        const baseline = median(values)
+        const baseline = aggregateOf(budget, values)
         return {
             ...budget,
             platforms: {

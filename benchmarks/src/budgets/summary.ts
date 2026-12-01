@@ -36,7 +36,7 @@ export const budgetSummary = (
             : 'Budgets failed. Fix the regression, or accept it explicitly (below).',
         '',
         table(
-            ['Budget', 'Status', 'Value (median)', 'Repeats', 'Detail'],
+            ['Budget', 'Status', 'Value', 'Repeats', 'Detail'],
             outcomes.map((outcome) => [
                 outcome.id,
                 statusLabel[outcome.status],
@@ -48,7 +48,7 @@ export const budgetSummary = (
             ]),
         ),
         '',
-        `Median of ${context.repeats} harness repeats per budget on a GitHub-hosted runner; binary sizes are measured once. Tolerances and their variance measurements: \`benchmarks/budgets.json\` and docs/planning/06-performance.md (D-13).`,
+        `Value: the median of ${context.repeats} harness repeats per budget (the minimum for heap peaks, whose noise only adds); binary sizes are measured once. Tolerances and their variance measurements: \`benchmarks/budgets.json\` and docs/planning/06-performance.md (D-13).`,
         ...(accepted.length === 0
             ? []
             : [

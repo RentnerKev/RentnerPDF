@@ -114,10 +114,28 @@ After Phase 0 establishes baselines, CI enforces budgets for selected metrics (f
 **Implementation (Phase 4 round 1, 01.12.2026).** The budgets live in [`benchmarks/budgets.json`](../../benchmarks/budgets.json); `bun run bench:budgets` measures them and the `Performance` workflow enforces them on every pull request and main push ([automation](../../.github/AUTOMATION.md)). Policy:
 
 - **Only metrics that hosted runners measure stably.** Absolute wall times move by tens of percent between runner machines, so no budget uses them directly. Sizes are deterministic per commit and platform; peak RSS and the V8 heap of one render depend on the code, not the machine's speed; time budgets are ratios of two libraries or two authoring paths measured back to back on the same runner, so the machine's speed cancels out; the event-loop budget is an absolute bound far above RentnerPDF's measured value and far below a blocking library's.
-- **Median of three harness repeats** per budget (binary sizes once), each repeat a fresh process per library, all on Node.js 24.
+- **Median of three harness repeats** per budget (binary sizes once), each repeat a fresh process per library, all on Node.js 24. Heap peaks take the minimum instead: a garbage collection that runs late only ever raises them.
 - **Limits:** a baseline with a relative tolerance, or an absolute `max`. Each tolerance is at least three times the spread measured on hosted runners (table below), so a budget fails on a real regression, not on a noisy runner.
-- **Platforms:** Linux checks every budget; Windows checks the budgets whose variance there allows it (table below). The WebAssembly module is the same on every platform, so its sizes are checked on Linux.
+- **Platforms:** Linux and Windows each check the budgets whose variance there allows it (table below). The WebAssembly module is the same on every platform, so its sizes are checked on Linux.
 - **Loosening is a regression too.** A raised baseline, tolerance or `max`, or a removed budget, compared with `budgets.json` on the base branch, needs the same acceptance as a failing budget.
+
+**Budgets and the variance behind them** (01.12.2026: 5 runs on GitHub-hosted Linux runners and 3 on Windows runners, each with 3 repeats; the exact numbers are in `budgets.json`):
+
+| Budget                                   | Linux limit     | Windows limit   | Measured spread                                                |
+| ---------------------------------------- | --------------- | --------------- | -------------------------------------------------------------- |
+| Native binary size                       | baseline + 2 %  | baseline + 2 %  | none: identical per commit                                     |
+| WebAssembly module, raw and gzip         | baseline + 2 %  | – (same module) | none                                                           |
+| S2 peak RSS (Node.js)                    | baseline + 5 %  | baseline + 5 %  | run medians 0.5 % / 0.2 %                                      |
+| S12 peak RSS (Node.js)                   | baseline + 8 %  | baseline + 5 %  | 3.0 % / 0.1 %                                                  |
+| S2 render heap (minimum of the repeats)  | baseline + 5 %  | baseline + 5 %  | 0.1 % / 0.3 %                                                  |
+| S12 render heap (minimum of the repeats) | baseline + 60 % | baseline + 60 % | bimodal: 7.9 or 11.2 MB depending on garbage collection timing |
+| S13 timer drift p99, RentnerPDF          | max 6 ms        | max 8 ms        | single values 2.1–2.7 ms / 3.5–3.8 ms                          |
+| S13 `monitorEventLoopDelay` p99          | max 7 ms        | max 9 ms        | 3.1–3.7 ms / 4.5–4.8 ms                                        |
+| S14 React over factories (S2)            | baseline + 15 % | –               | 4.3 % / 10 % with single values up to 1.31×                    |
+| S2 time over pdfmake's                   | baseline + 35 % | baseline + 25 % | 12.2 % / 3.3 %                                                 |
+| S4 time over pdfmake's                   | –               | baseline + 25 % | 24 % / 3.2 %                                                   |
+
+Absolute times are not budgeted: RentnerPDF's S2 median moved between 2.1 and 3.4 ms across Linux runners, and even RentnerPDF's own S12/S2 ratio moved by 33 %. Linux runners differ more than Windows runners in these runs, so the S4 ratio is checked on Windows only and the S14 ratio on Linux only. Fine-grained time regressions (a few percent) need the instruction counts or the dedicated machine of D-12.
 
 **How to accept a regression.** When a change is worth its cost (a feature that needs a bigger binary, a cache that trades memory for speed), a maintainer:
 

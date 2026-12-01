@@ -76,6 +76,9 @@ const isBudget = (value: unknown): value is Budget =>
     typeof value.description === 'string' &&
     ['bytes', 'ms', 'ratio'].includes(value.unit as string) &&
     isMetric(value.metric) &&
+    (value.aggregate === undefined ||
+        value.aggregate === 'median' ||
+        value.aggregate === 'min') &&
     isRecord(value.platforms) &&
     Object.entries(value.platforms).every(
         ([platform, limit]) =>
