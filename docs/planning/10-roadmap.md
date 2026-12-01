@@ -56,6 +56,18 @@ Status (01.12.2026): the exit checks exist. A corpus of five documents written i
 
 Exit: invoice, report and 10k-row table corpus pass; S4/S5 benchmarks run against all competitors.
 
+Phase 2 runs in two rounds: round 1 is graphics and navigation plus tables (two parallel branches), round 2 page templates, placeholders, wrap diagnostics and data-driven tables.
+
+Status (01.12.2026, round 1, graphics and navigation): done in one branch, details in [05 – API](05-api.md) and [04 – Architecture](04-architecture.md#d-03--layout-and-pagination-model):
+
+- **SVG:** `Svg` component and IR node, drawn as vectors with krilla-svg at the laid-out size; `preserveAspectRatio` and `object-*` fitting; text in the engine's fonts; no external loading; `<use>` expansion and embedded raster images within the limits (`max_svg_elements`, `max_image_pixels`).
+- **Links and navigation:** `Link` (internal `#id`, `http`/`https`/`mailto`/`tel`), `id` anchors as named destinations, `Anchor`, the outline from heading roles plus `bookmark`, and the remaining `Document` metadata (`creator`, opt-in `creationDate`).
+- **Images:** JPEG passthrough verified byte for byte, PNG alpha, WebP and GIF (first frame) as in Phase 1; fit modes and positions also for SVGs; the pixel limit is checked on the header before krilla decodes; the engine-scoped, content-addressed image cache moved forward from Phase 4 (`cache.imageBytesMax`).
+- **Letterhead:** implemented, not only evaluated: `Page letterhead={{ src, page }}` embeds a page of an existing PDF through krilla's `pdf` feature (hayro-write, Apache-2.0 OR MIT, +5.9 % WASM gzip, deterministic). Different stationery for first and following pages comes with the page templates of round 2. Embedded pages are not allowed in PDF/A; Phase 5 has to reject or flatten them when a standard is selected.
+- **Quality and benchmarks:** corpus documents `graphics` and `navigation` in the snapshot, visual, determinism and WebAssembly parity suites (links and bookmarks in the snapshots); S5 (50 JPEGs + 20 alpha PNGs) runs for React-PDF, pdfmake and RentnerPDF with an image count in the correctness gate.
+
+Moved on from round 1: inline links inside paragraphs (need `Span`), link alt text and structure for tagged PDF (Phase 5), the WASM size growth from krilla-svg (+45 % gzip; trimming in Phase 4), and a generated list of the Rust crates compiled into the binaries for the third-party notices.
+
 ## Phase 3 – `0.3.0` "React and Tailwind developer experience"
 
 - React integration per Spike E (`@rentnerkev/pdf/react`, `renderToPdf`, hooks, context, `use()`/Suspense), with the same component names and prop types as the own runtime.
@@ -70,7 +82,7 @@ Exit: a React developer builds a DIN 5008 invoice in an existing TanStack Start 
 
 ## Phase 4 – `0.4.0` "Performance"
 
-- Engine-scoped caches (fonts, shaped runs, styles, images), engine thread pool, `renderMany()`, `renderToStream()`.
+- Engine-scoped caches (fonts, shaped runs, styles; the image cache landed in Phase 2), engine thread pool, `renderMany()`, `renderToStream()`.
 - Resource limits and cancellation (D-14).
 - Profiling pass on all scenarios with focus on S8 (mass generation), S12 (large business document), S13 (event-loop blocking) and peak RAM; allocation audit; binary-size work.
 - Browser preview helpers as candidates: `usePdf()` hook / preview component on the WASM build in a Web Worker; watch-mode dev preview.

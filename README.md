@@ -17,7 +17,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
 
 > [!IMPORTANT]
-> RentnerPDF is in **Phase 1** (pre-release). The engine already renders documents written in JSX or with the factories: pages, views, wrapped text and images styled with Tailwind classes, with block/flex/grid layout, pagination and the bundled Noto Sans fonts, natively or on WebAssembly. Tables, headers and footers follow in Phase 2. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
+> RentnerPDF is in **Phase 2** (pre-release). The engine already renders documents written in JSX or with the factories: pages, views, wrapped text, images and SVGs styled with Tailwind classes, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Tables, headers and footers follow in Phase 2. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
 
 ## Planned features
 
@@ -90,7 +90,11 @@ const pdf: Uint8Array = await render(<Invoice id="2026-001" />)
 - **JSX setup:** the per-file pragma above, or `"jsx": "react-jsx"` and `"jsxImportSource": "@rentnerkev/pdf"` in a tsconfig (for example for a `pdf/` folder). The development runtime (`react-jsxdev`, Bun's default) records where each element was written, so errors and warnings point at your JSX.
 - **Engines:** `render()` lazily creates and reuses a default engine. For your own fonts or `strict` class checking, create one with `createEngine({ fonts, strict })` and call `engine.render()`, `engine.renderDetailed()` (page count and warnings) or `engine.renderSync()` (synchronous components only).
 - **Native or WebAssembly:** `createEngine({ backend })` takes `'auto'` (default: the native addon where it loads, else WebAssembly), `'native'` or `'wasm'`. The WebAssembly engine comes from `@rentnerkev/pdf-wasm`, renders the same bytes and runs on the calling thread.
-- **Images:** `Image` takes the file's bytes (`Uint8Array` or `ArrayBuffer`), never a path or URL. It sizes like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel is one CSS pixel), at most the container's width, aspect ratio kept; `object-contain`/`object-cover` fit it into a box with both sizes set. The same buffer used twice is sent and embedded once.
+- **Images:** `Image` takes the file's bytes (`Uint8Array` or `ArrayBuffer`), never a path or URL. It sizes like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel is one CSS pixel), at most the container's width, aspect ratio kept; `object-contain`/`object-cover` fit it into a box with both sizes set. The same buffer used twice is sent and embedded once, and the engine keeps decoded images by content for later renders (`createEngine({ cache: { imageBytesMax } })`, 64 MiB by default).
+- **SVG:** `Svg` takes markup as a string or `.svg` bytes and draws it as vectors, sized like an image; text in it uses your fonts. Nothing outside the markup is loaded.
+- **Links and bookmarks:** `Link href="https://…"` (or `mailto:`, `tel:`) opens a URI, `Link href="#terms"` jumps to the node with `id="terms"` (or an `Anchor`). Text with a heading role (`role="h1"` … `"h6"`) becomes a bookmark; `bookmark` adds, renames or (`false`) removes one.
+- **Letterheads:** `Page letterhead={{ src: pdfBytes }}` draws a page of an existing PDF behind every page, for company stationery.
+- **Metadata:** `Document` takes `title`, `author`, `subject`, `keywords`, `lang`, `creator` and an optional `creationDate`; without it the output has no date and stays byte-identical.
 - **Page flow:** `PageBreak` starts the following content on a new page; `Keep` keeps its children on one page when they fit (`withNext` also keeps it with the box after it).
 - **Context:** `createContext`/`useContext` work like in React. In an `async` component, read context before the first `await`.
 - **Text:** `Text` concatenates strings and numbers; nested elements inside `Text` are not supported yet.
