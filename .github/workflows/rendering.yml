@@ -1,0 +1,119 @@
+name: Rendering
+
+# Output checks on Linux, Windows and macOS (08 – Testing, D-15): the
+# display-list snapshots, the visual regression suite (hayro) and the
+# determinism tests run on each platform, then the corpus PDFs rendered on
+# every platform must be byte-identical.
+
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - core/**
+            - fixtures/**
+            - web/src/fonts/**
+            - .github/workflows/rendering.yml
+    push:
+        branches: [main]
+        paths:
+            - core/**
+            - fixtures/**
+            - web/src/fonts/**
+            - .github/workflows/rendering.yml
+    workflow_dispatch:
+
+concurrency:
+    group: rendering-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    CARGO_TERM_COLOR: always
+    CARGO_BUILD_WARNINGS: deny
+
+jobs:
+    suites:
+        name: rendering ${{ matrix.os }}
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest, macos-latest]
+        defaults:
+            run:
+                shell: bash
+                working-directory: core
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install pinned Rust toolchain
+              run: rustup toolchain install
+
+            - name: Display-list snapshots
+              run: cargo test --locked -p rentnerpdf --lib layout::tests::snapshots
+
+            - name: Visual regression
+              run: cargo test --locked -p rentnerpdf --test visual
+
+            - name: Upload visual differences
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: visual-diff-${{ matrix.os }}
+                  path: core/target/tmp/visual
+                  if-no-files-found: ignore
+                  retention-days: 7
+
+            - name: Determinism within the platform
+              run: cargo test --locked -p rentnerpdf --test determinism
+
+            - name: Render the corpus
+              run: cargo run --locked -q -p rentnerpdf --example render-documents -- ../rendered
+
+            - name: Upload rendered corpus
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: rendered-${{ matrix.os }}
+                  path: rendered/*.pdf
+                  if-no-files-found: error
+                  retention-days: 7
+
+    determinism:
+        name: determinism across platforms
+        needs: suites
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Download rendered corpora
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: rendered-*
+                  path: rendered
+
+            - name: Compare SHA-256 hashes
+              # Every platform must produce the same bytes; nothing may differ.
+              working-directory: rendered
+              run: |
+                  set -euo pipefail
+                  platforms=(rendered-*/)
+                  if [ "${#platforms[@]}" -ne 3 ]; then
+                    echo "expected the corpus from 3 platforms, got ${#platforms[@]}" >&2
+                    exit 1
+                  fi
+                  for directory in "${platforms[@]}"; do
+                    platform="${directory%/}"
+                    (cd "$directory" && sha256sum -- *.pdf) > "$platform.sha256"
+                    echo "$platform"
+                    cat "$platform.sha256"
+                  done
+                  status=0
+                  for list in *.sha256; do
+                    diff -u rendered-ubuntu-latest.sha256 "$list" || status=1
+                  done
+                  exit "$status"
