@@ -25,7 +25,9 @@ import {
     Row,
     type RowProps,
     Table,
+    type TableColumn,
     type TableProps,
+    table,
     Text,
     type TextProps,
     useContext,
@@ -277,3 +279,68 @@ export const sharedCell: Equal<
     NonNode<CellProps<PdfNode>>,
     NonNode<CellProps<string>>
 > = true
+
+interface Item {
+    readonly name: string
+    readonly qty: number
+    readonly amountCents: number | null
+    readonly delivered: Date
+}
+
+// Data-driven tables: columns typed against the row type.
+const itemColumns = [
+    { key: 'name', header: 'Item', width: '1fr' },
+    { key: 'qty', header: 'Qty', width: '15mm', align: 'right' },
+    {
+        key: 'amountCents',
+        header: 'Amount',
+        width: '30mm',
+        align: 'right',
+        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        sum: true,
+        className: 'font-mono',
+    },
+] satisfies TableColumn<Item>[]
+
+const items: Item[] = []
+
+export const dataTable = (
+    <Table
+        data={items}
+        columns={itemColumns}
+        cellClassName="px-2"
+        rowClassName="odd:bg-gray-50"
+        headerClassName="font-bold"
+        footer={{ label: 'Total', className: 'border-t' }}
+        runningTotals={{
+            carryForwardLabel: 'Übertrag',
+            broughtForwardLabel: 'Übertrag',
+        }}
+        repeatHeader
+    />
+)
+
+export const dataTableFactory = table({ data: items, columns: itemColumns })
+
+// @ts-expect-error -- `key` must be a property of the rows.
+export const unknownKey = [{ key: 'price' }] satisfies TableColumn<Item>[]
+
+// @ts-expect-error -- text columns cannot be summed.
+export const summedText = [
+    { key: 'name', sum: true },
+] satisfies TableColumn<Item>[]
+
+// @ts-expect-error -- dates are not cell values; format them as strings.
+export const dateColumn = [{ key: 'delivered' }] satisfies TableColumn<Item>[]
+
+// @ts-expect-error -- a data table's rows come from `data`, not children.
+export const dataWithChildren = (
+    <Table data={items} columns={itemColumns}>
+        <Row />
+    </Table>
+)
+
+export const elementColumnsAreLayoutOnly = (
+    // @ts-expect-error -- element table columns have no data keys.
+    <Table columns={[{ key: 'name' }]} />
+)

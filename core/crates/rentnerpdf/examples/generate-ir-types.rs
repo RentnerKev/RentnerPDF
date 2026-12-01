@@ -7,11 +7,11 @@ use std::path::Path;
 
 use rentnerpdf::ir::{
     AlignItems, AlignSelf, Bookmark, BorderStyle, BreakBetween, BreakInside, CellNode,
-    CustomPageSize, Display, Document, FlexDirection, FlexWrap, FontStyle, ImageNode,
-    JustifyContent, Letterhead, LineHeight, Meta, NamedPageSize, Node, NumberFormat, ObjectFit,
-    ObjectPosition, Orientation, Page, PageSize, RowChild, RowNode, RunningTotals, Style,
-    StyleLength, SvgNode, TableChild, TableColumn, TableNode, TextAlign, TextDecoration, TextNode,
-    TextTransform, VerticalAlign, ViewNode,
+    ChannelRange, CustomPageSize, DataChannel, Display, Document, FlexDirection, FlexWrap,
+    FontStyle, ImageNode, JustifyContent, Letterhead, LineHeight, Meta, NamedPageSize, Node,
+    NumberFormat, ObjectFit, ObjectPosition, Orientation, Page, PageSize, RowChild, RowNode,
+    RunningTotals, Style, StyleLength, SvgNode, TableChild, TableColumn, TableFooter, TableNode,
+    TextAlign, TextDecoration, TextNode, TextTransform, VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -40,6 +40,9 @@ fn main() -> std::io::Result<()> {
         RowNode::decl(&config),
         RowChild::decl(&config),
         CellNode::decl(&config),
+        ChannelRange::decl(&config),
+        TableFooter::decl(&config),
+        DataChannel::decl(&config),
         Style::decl(&config),
         StyleLength::decl(&config),
         LineHeight::decl(&config),

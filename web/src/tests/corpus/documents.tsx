@@ -1,7 +1,9 @@
 // The output corpus: documents written with the public JSX API. Their
 // IR is committed as `fixtures/documents/<name>.json`, with the image files
 // of a document listed in `<name>.assets.json` (`bun run fixtures:generate`),
-// for the Rust snapshot, visual and determinism suites.
+// for the Rust snapshot, visual and determinism suites. The columnar channel
+// of data tables is committed as `fixtures/channel/<name>.<buffer>`.
+import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { Graphics } from './documents/graphics.tsx'
@@ -52,5 +54,10 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'navigation',
         covers: 'internal and external links, anchors, nested heading bookmarks, explicit and suppressed bookmarks, a link split across pages, creator and creation date',
         element: <Navigation />,
+    },
+    {
+        name: 'data-table',
+        covers: 'data-driven table with 10,000 rows from the columnar channel: repeated header, zebra rows, running totals on every page, totals footer, empty number cells (snapshots and baselines of selected pages)',
+        element: <DataTable />,
     },
 ]

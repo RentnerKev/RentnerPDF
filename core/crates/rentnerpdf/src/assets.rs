@@ -18,6 +18,7 @@ pub(crate) use pdf::PdfAsset;
 pub(crate) use raster::RasterImage;
 pub(crate) use svg::{SvgFonts, SvgImage};
 
+use crate::channel::Channel;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, Letterhead, Node};
 use crate::limits::Limits;
@@ -69,13 +70,19 @@ impl Asset {
 }
 
 /// The assets of one render by buffer index; `None` for buffers that no
-/// node references.
+/// node references. The columnar channel's buffers are taken out first.
 #[derive(Default)]
 pub(crate) struct Assets {
     slots: Vec<Option<Asset>>,
+    channel: Channel,
 }
 
 impl Assets {
+    /// The cells of the document's data-driven tables.
+    pub(crate) fn channel(&self) -> &Channel {
+        &self.channel
+    }
+
     fn get(&self, index: u32) -> Option<&Asset> {
         self.slots.get(usize::try_from(index).ok()?)?.as_ref()
     }
@@ -102,24 +109,28 @@ impl Assets {
     }
 }
 
-/// Reads every buffer a node references, once per buffer; errors carry the
-/// IR path of the first node that references it.
+/// Takes the columnar channel's buffers (D-06), then reads every buffer a
+/// node references, once per buffer; errors carry the IR path of the first
+/// node that references it.
 ///
 /// # Errors
 ///
 /// [`ErrorCode::UnsupportedImage`] for unknown formats and unreadable
 /// files, [`ErrorCode::LimitExceeded`] beyond the limits and
-/// [`ErrorCode::InvalidDocument`] for a buffer referenced as two kinds.
+/// [`ErrorCode::InvalidDocument`] for a buffer referenced as two kinds and
+/// a malformed channel.
 pub(crate) fn load(
     document: &Document,
-    buffers: Vec<Vec<u8>>,
+    mut buffers: Vec<Vec<u8>>,
     cache: &AssetCache,
     fonts: &FontRegistry,
     limits: &Limits,
 ) -> Result<Assets, Error> {
+    let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
     let mut loader = Loader {
         assets: Assets {
             slots: buffers.iter().map(|_| None).collect(),
+            channel,
         },
         pending: buffers.into_iter().map(Some).collect(),
         cache,

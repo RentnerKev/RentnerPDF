@@ -4,6 +4,7 @@ import type {
     AnchorAttributes,
     BookmarkInput,
     CellAttributes,
+    DataTableAttributes,
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
@@ -243,14 +244,35 @@ export function keep(
  * Builds a table from its rows: `table({ columns: [{ width: '1fr' },
  * { width: '30mm', align: 'right' }] }, [row({ header: true }, [...]),
  * ...])`. Header rows come first and footer rows last.
+ *
+ * With `data` it builds a data-driven table instead: `table({ data: items,
+ * columns: [{ key: 'name', header: 'Item' }, ...] })`, one row per item.
  */
+export function table<Row extends object>(
+    attributes: DataTableAttributes<Row>,
+): { t: 'table' } & TableNodeInput
 export function table(
-    attributes: TableAttributes = {},
+    attributes?: TableAttributes,
+    rows?: readonly ({ t: 'row' } & RowNodeInput)[],
+): { t: 'table' } & TableNodeInput
+export function table(
+    attributes: TableAttributes | DataTableAttributes<object> = {},
     rows: readonly ({ t: 'row' } & RowNodeInput)[] = [],
 ): { t: 'table' } & TableNodeInput {
     const result: { t: 'table' } & TableNodeInput = { t: 'table' }
     if (attributes.columns !== undefined) {
         result.columns = attributes.columns.map((column) => ({ ...column }))
+    }
+    if (attributes.data !== undefined) {
+        const data = attributes as DataTableAttributes<object>
+        result.data = data.data
+        if (data.rowClassName !== undefined) {
+            result.rowClassName = data.rowClassName
+        }
+        if (data.headerClassName !== undefined) {
+            result.headerClassName = data.headerClassName
+        }
+        if (data.footer !== undefined) result.footer = { ...data.footer }
     }
     if (attributes.cellClassName !== undefined) {
         result.cellClassName = attributes.cellClassName

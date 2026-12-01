@@ -4,11 +4,15 @@
 // between the paths is an import change. The `…Attributes` types are the
 // props without children; the factories take them.
 import type {
+    TableColumn as IrTableColumn,
+    NumberFormat,
     Orientation,
     PageSize,
     RunningTotals,
     Style,
-    TableColumn,
+    StyleLength,
+    TableFooter,
+    TextAlign,
 } from '../../ir/ir.generated.ts'
 import type {
     ImageSource,
@@ -141,25 +145,132 @@ export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
     readonly role?: string
 }
 
-export interface TableAttributes extends ViewAttributes {
-    /**
-     * One description per column: `width` (points, `'auto'`, `'1fr'`,
-     * `'30mm'`, `'25%'`), the default text `align` of its cells, and for
-     * number columns `sum` (running totals) and `format` (how `value`
-     * cells and sums are written).
-     */
-    readonly columns?: readonly TableColumn[]
+/**
+ * How a column of an element table is laid out: `width` (points,
+ * `'auto'`, `'1fr'`, `'30mm'`, `'25%'`), the default text `align` of its
+ * cells, and for number columns `sum` (running totals) and `format` (how
+ * `value` cells and sums are written).
+ */
+export type TableColumnLayout = Pick<
+    IrTableColumn,
+    'width' | 'align' | 'sum' | 'format'
+>
+
+/** Props of both element and data-driven tables. */
+export interface TableBaseAttributes extends ViewAttributes {
     /** Classes every cell gets before its own, for example `px-2 py-1`. */
     readonly cellClassName?: string
     /** Repeat the header rows on every page the table spans (default `true`). */
     readonly repeatHeader?: boolean
-    /** Repeat the footer rows on every page the table spans (default `true`). */
+    /**
+     * Repeat the footer rows on every page the table spans (default `true`;
+     * data tables: `false`, their footer shows the grand totals).
+     */
     readonly repeatFooter?: boolean
     /**
      * Carried-forward and brought-forward rows with the running sums of the
      * `sum` columns at every page break of the table.
      */
     readonly runningTotals?: RunningTotals
+}
+
+export interface TableAttributes extends TableBaseAttributes {
+    /** One layout description per column. */
+    readonly columns?: readonly TableColumnLayout[]
+    /** Element tables have `Row` children instead of `data`. */
+    readonly data?: undefined
+}
+
+/**
+ * A cell value of a data-driven table: a string, a number or bigint
+ * (written with `String()`, or integer minor units in a number column), or
+ * `null`/`undefined` for an empty cell.
+ */
+export type TableCellValue = string | number | bigint | null | undefined
+
+/** The keys of `Row` whose values a table cell can show. */
+export type TableColumnKey<Row extends object> = {
+    [Key in keyof Row & string]: [Row[Key]] extends [TableCellValue]
+        ? Key
+        : never
+}[keyof Row & string]
+
+/** What every column of a data-driven table has. */
+export interface TableColumnBase<Key extends string> {
+    /** The row property the column shows. */
+    readonly key: Key
+    /** The text of the column's header cell. */
+    readonly header?: string
+    /** Points, `'auto'` (default), `'1fr'`, a length such as `'30mm'`, or `'25%'`. */
+    readonly width?: StyleLength
+    /** Default text alignment of the column's cells, header included. */
+    readonly align?: TextAlign
+    /** Classes of the column's body cells, after the table's `cellClassName`. */
+    readonly className?: string
+}
+
+/** A text column: strings, and numbers written with `String()`. */
+export interface TextTableColumn<
+    Key extends string,
+> extends TableColumnBase<Key> {
+    readonly sum?: false
+    readonly format?: undefined
+}
+
+/**
+ * A number column of integers in minor units (cents): written with
+ * `format`, added up with `sum` in running totals and the footer.
+ */
+export interface NumberTableColumn<
+    Key extends string,
+> extends TableColumnBase<Key> {
+    /** Add the column's values in the running totals and the footer. */
+    readonly sum?: boolean
+    /** How the values and sums are written, for example `1.234,56 €`. */
+    readonly format?: NumberFormat
+}
+
+/**
+ * A column of `<Table data columns>`: which property of the rows it shows,
+ * its header, width, alignment and classes. Columns with `format` or
+ * `sum` hold numbers in integer minor units; the others show text.
+ *
+ * ```ts
+ * const columns = [
+ *     { key: 'name', header: 'Item', width: '1fr' },
+ *     { key: 'amountCents', header: 'Amount', align: 'right', sum: true,
+ *       format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' } },
+ * ] satisfies TableColumn<Item>[]
+ * ```
+ */
+export type TableColumn<Row extends object = Record<string, TableCellValue>> = {
+    [Key in TableColumnKey<Row>]: [Row[Key]] extends [number | null | undefined]
+        ? NumberTableColumn<Key>
+        : TextTableColumn<Key>
+}[TableColumnKey<Row>]
+
+/**
+ * A data-driven table (D-09): one row per item of `data`, one cell per
+ * column. The rows travel to the engine as columns of compact data and are
+ * laid out like `Row`/`Cell` tables, with repeated header rows, zebra rows
+ * (`rowClassName="odd:bg-gray-50"`), running totals and a totals footer.
+ */
+export interface DataTableAttributes<
+    Row extends object,
+> extends TableBaseAttributes {
+    /** The rows: objects whose `key` properties the columns show. */
+    readonly data: readonly Row[]
+    /** The columns, typed with `satisfies TableColumn<Row>[]`. */
+    readonly columns: readonly TableColumn<Row>[]
+    /** Classes of every body row; `odd:`/`even:` count the body rows. */
+    readonly rowClassName?: string
+    /** Classes of the header row built from the columns' `header`s. */
+    readonly headerClassName?: string
+    /**
+     * A footer row: `label` over the columns before the first `sum` column,
+     * then the total of every `sum` column.
+     */
+    readonly footer?: TableFooter
 }
 
 export interface RowAttributes extends BoxAttributes {
@@ -209,6 +320,13 @@ export interface ViewProps<TNode> extends ViewAttributes {
 export interface TableProps<TNode> extends TableAttributes {
     /** `Row` elements; header rows come first and footer rows last. */
     readonly children?: TNode
+}
+
+export interface DataTableProps<
+    Row extends object,
+> extends DataTableAttributes<Row> {
+    /** A data table's rows come from `data`. */
+    readonly children?: undefined
 }
 
 export interface RowProps<TNode> extends RowAttributes {

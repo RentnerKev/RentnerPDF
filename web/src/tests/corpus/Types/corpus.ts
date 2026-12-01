@@ -14,12 +14,18 @@ export type CorpusImagePath =
     | 'images/seal.svg'
     | 'pdf/letterhead.pdf'
 
+/** A buffer of the columnar channel of a corpus document, below `fixtures/`. */
+export type CorpusChannelPath =
+    `channel/${string}.${'text' | 'ends' | 'values'}`
+
 /** A corpus document as committed in `fixtures/documents`. */
 export interface CorpusWire {
     /** The parsed IR JSON, image nodes referencing `assets` by index. */
     readonly ir: unknown
-    /** The image files below `fixtures/`, in asset index order. */
-    readonly assets: readonly CorpusImagePath[]
+    /** The image and channel files below `fixtures/`, in asset index order. */
+    readonly assets: readonly (CorpusImagePath | CorpusChannelPath)[]
+    /** The channel buffers to commit, by path. */
+    readonly channel: ReadonlyMap<CorpusChannelPath, Uint8Array>
 }
 
 /** A document of the Phase 1 exit corpus (`fixtures/documents/<name>.json`). */

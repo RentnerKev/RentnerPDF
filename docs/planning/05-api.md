@@ -62,7 +62,8 @@ function Invoice({ data }: { data: InvoiceData }) {
                     data={data.items}
                     columns={invoiceColumns}
                     repeatHeader
-                    className="text-sm odd:bg-gray-50"
+                    className="text-sm"
+                    rowClassName="odd:bg-gray-50"
                 />
             </Page>
         </Document>
@@ -121,6 +122,16 @@ Implementation details settled in Phase 2 round 1, graphics and navigation (`web
 - **Letterhead:** `<Page letterhead={{ src, page }}>` draws page `page` (from 0, default 0) of an existing PDF behind the content of every page the template creates, at its own size from the top left corner, above the `bg-*` color and below the content; padding is unaffected. Only the page's content and resources are embedded (as a form XObject, once per document), not its annotations, outline or metadata. Files that are not PDFs, cannot be parsed, are encrypted or have no pages fail with `UNSUPPORTED_IMAGE` at `pages[i].letterhead`; a missing page with `INVALID_DOCUMENT` at `….letterhead.page`. Page templates (first/following pages with different stationery) arrive with round 2.
 - **Images:** JPEGs pass through byte for byte (tested); PNGs with alpha get a soft mask; GIFs use their first frame; fit modes and keyword positions work as described for `Image` and now also for `Svg`. The pixel limit is checked on the file header before anything is decoded.
 - **Asset cache:** `createEngine({ cache: { imageBytesMax } })` sets the engine-scoped cache of decoded images, parsed SVGs and letterhead PDFs (default 64 MiB, `0` disables it, at most 4 GiB). Entries are found by content, so the same logo read from disk for every invoice is decoded once; output bytes are identical with and without the cache. `shapedRunsMax` remains a Phase 4 option.
+
+#### Data-driven tables (Phase 2 round 2)
+
+Implementation details settled in Phase 2 round 2 (`web/src/components`, `web/src/engine/channel.ts`; Rust `channel`, `decode`, `style/document/table.rs`, `layout/tree/table.rs`):
+
+- **API:** `<Table data={rows} columns={columns} />` and `table({ data, columns, … })`. A column is `{ key, header?, width?, align?, className?, sum?, format? }`, typed with `satisfies TableColumn<Row>[]`: `key` must be a property of `Row` whose values a cell can show (`string`, `number`, `bigint`, `null`, `undefined`; a `Date` key is a type error), and `sum`/`format` are only allowed on number properties. Columns with `format` or `sum: true` are **number columns**: their values are integers in minor units (cents) within `±Number.MAX_SAFE_INTEGER`, written with the format; `null` and `undefined` leave the cell empty. All other columns show text: strings as they are, numbers and bigints with `String()`. Anything else (objects, dates) fails with `INVALID_DOCUMENT` at `….data[row].key`, with the JSX source of the table.
+- **Table props:** the element-table props (`cellClassName`, `repeatHeader`, `repeatFooter`, `runningTotals`, `className`, …) plus `rowClassName` (every body row; `first:`, `last:`, `odd:` and `even:` count the body rows, so `odd:bg-gray-50` stripes from the first row), `headerClassName` (the header row built from the columns' `header`s; there is no header row when no column has one) and `footer: { label?, className? }`, a footer row with `label` over the columns before the first `sum` column and the grand total of every `sum` column. A column's `className` applies to its body cells after `cellClassName`; `align` applies to all of its cells, header and footer included. A data table has no children (`INVALID_DOCUMENT`); element rows next to data rows and custom cell components are follow-ups.
+- **Footer and running totals:** `runningTotals` works as for element tables, with the running sums of the number cells. The footer appears once, after the last row: `repeatFooter` defaults to `false` for data tables, because the footer shows the grand total (with `repeatFooter` it shows it on every page).
+- **Layout:** a data table is laid out and paginated exactly like the element table with the same rows and cells (a property test compares the page fragments of random tables, and a TS test the PDF bytes). Empty cells have no line box, like empty HTML cells. IR paths address body rows like element rows (`….children[row].children[column]`); the header row is `….columns`, the footer row `….footer`. Class warnings point at the column (`….columns[i]`) or `….rowClassName` and are reported once per table, not once per row.
+- **IR v0:** table `{ t: 'table', rows, rowClassName?, headerClassName?, footer?, columns: [{ key?, header?, className?, text?: { at, len }, values?: { at, len }, width?, align?, sum?, format? }], … }` and document `channel: { text?, ends?, values? }` (asset indices). `rows` makes it a data table; a column holds `text` or `values`, `len` must equal `rows`, and the ranges must lie within the channel buffers (`INVALID_DOCUMENT` at `….columns[i].text`). `sum` and `format` need `values`; the data fields on element tables, `footer` without a `sum` column and children on a data table are `INVALID_DOCUMENT`. Rows and cells count against `maxNodes` before anything is allocated for them (`LIMIT_EXCEEDED` at `….rows`), and the channel's buffers against `maxAssetBytes`. The channel format is in [04 – Architecture](04-architecture.md#d-06--bindings-and-boundary-transfer).
 
 ### React components
 
@@ -301,10 +312,10 @@ const invoiceColumns = [
     { key: 'amountCents', header: 'Amount', width: '30mm', align: 'right', format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }, sum: true },
 ] satisfies TableColumn<Item>[]
 
-<Table data={items} columns={invoiceColumns} repeatHeader runningTotals={{ carryForwardLabel: 'Carried forward', broughtForwardLabel: 'Brought forward' }} className="text-sm odd:bg-gray-50" />
+<Table data={items} columns={invoiceColumns} repeatHeader runningTotals={{ carryForwardLabel: 'Carried forward', broughtForwardLabel: 'Brought forward' }} footer={{ label: 'Total' }} className="text-sm" rowClassName="odd:bg-gray-50" />
 ```
 
-Rows travel as compact data (see D-06), cells are rendered natively in Rust, and custom cell components remain possible for columns that need them. This keeps the React API natural while large business documents stay fast.
+Rows travel as compact data (see D-06), cells are rendered natively in Rust, and custom cell components remain possible for columns that need them. This keeps the React API natural while large business documents stay fast. Implemented in Phase 2 round 2 for the own runtime and the factories; see [the implementation details](#data-driven-tables-phase-2-round-2). Custom cell components are a follow-up.
 
 ## D-10 – Dynamic page content
 

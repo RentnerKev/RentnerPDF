@@ -7,6 +7,7 @@ import type { HostName } from '../components/Types/host.ts'
 import type {
     AnchorAttributes,
     CellAttributes,
+    DataTableAttributes,
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
@@ -385,6 +386,16 @@ function build(
             }
             break
         case 'Table':
+            if ((props as TableAttributes).data !== undefined) {
+                // A data table's rows come from `data`.
+                noChildren(items, element)
+                item = {
+                    kind: 'node',
+                    value: table(props as DataTableAttributes<object>),
+                    element,
+                }
+                break
+            }
             item = {
                 kind: 'node',
                 value: table(props as TableAttributes, rowsOf(items, element)),

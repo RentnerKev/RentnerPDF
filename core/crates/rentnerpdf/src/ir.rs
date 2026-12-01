@@ -15,7 +15,8 @@ pub use style::{
     TextAlign, TextDecoration, TextTransform, VerticalAlign,
 };
 pub use table::{
-    CellNode, NumberFormat, RowChild, RowNode, RunningTotals, TableChild, TableColumn, TableNode,
+    CellNode, ChannelRange, NumberFormat, RowChild, RowNode, RunningTotals, TableChild,
+    TableColumn, TableFooter, TableNode,
 };
 
 /// IR version this engine reads.
@@ -32,6 +33,28 @@ pub struct Document {
     #[cfg_attr(feature = "typescript", ts(as = "Option<Meta>", optional))]
     pub meta: Meta,
     pub pages: Vec<Page>,
+    /// The columnar channel with the cells of data-driven tables.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub channel: Option<DataChannel>,
+}
+
+/// The columnar channel (D-06): the cells of all data-driven tables of a
+/// document, in asset buffers next to the JSON instead of inside it.
+/// Columns reference their cells as [`ChannelRange`]s. The buffers are
+/// little-endian, as JavaScript typed arrays are on every supported platform.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct DataChannel {
+    /// Asset index of the text cells, concatenated as one UTF-8 buffer.
+    pub text: Option<u32>,
+    /// Asset index of one `u32` per text cell: where it ends in `text`,
+    /// in UTF-16 code units (JavaScript string lengths) from the start.
+    /// A cell starts where the previous one ends.
+    pub ends: Option<u32>,
+    /// Asset index of one `f64` per number cell: an integer in minor units
+    /// within ±(2^53 − 1), or NaN for an empty cell.
+    pub values: Option<u32>,
 }
 
 /// Document information written to the PDF info dictionary and XMP metadata.

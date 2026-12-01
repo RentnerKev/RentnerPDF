@@ -32,7 +32,7 @@ const list = <T extends string>(
 
 export const usage = `Usage: bun run bench [options]
 
-  --scenario s1,s2,s3,s5     scenarios to run (default: all)
+  --scenario s1,s2,s4        scenarios to run (default: all: s1–s5, s12)
   --library react-pdf,pdfmake,rentnerpdf
                              libraries to run (default: all)
   --runtime bun,node         runtimes to use (default: all on the PATH)

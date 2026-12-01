@@ -5,6 +5,7 @@
 //! Styling and layout both walk a table with these helpers, so the styles
 //! they pair with boxes (in document pre-order) stay in step.
 
+use crate::channel::Channel;
 use crate::ir::{CellNode, NumberFormat, RowChild, RowNode, TableChild, TableNode};
 
 /// The largest magnitude of a cell `value`: JavaScript's
@@ -307,6 +308,46 @@ pub(crate) fn widest_sums(table: &TableNode, grid: &TableGrid) -> Vec<Option<Str
             Some(format_value(value, column.format.as_ref()))
         })
         .collect()
+}
+
+/// The sums of a data table's `sum` columns, indexed by column.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DataSums {
+    /// The sum over all body rows: the footer's totals.
+    pub(crate) totals: Vec<i128>,
+    /// The widest text a running sum shows, like [`widest_sums`]; `None`
+    /// for columns that are not summed.
+    pub(crate) widest: Vec<Option<String>>,
+}
+
+/// Sums the number cells of a data table's `sum` columns.
+pub(crate) fn data_sums(table: &TableNode, channel: &Channel) -> DataSums {
+    let rows = table
+        .rows
+        .and_then(|rows| usize::try_from(rows).ok())
+        .unwrap_or(0);
+    let mut totals = vec![0_i128; table.columns.len()];
+    let mut widest = vec![None; table.columns.len()];
+    for (col, column) in table.columns.iter().enumerate() {
+        let Some(range) = column.values.filter(|_| column.sum == Some(true)) else {
+            continue;
+        };
+        let mut running = 0_i128;
+        let mut largest = 0_u128;
+        let mut negative = false;
+        for row in 0..rows {
+            if let Some(value) = channel.value(range, row) {
+                running += i128::from(value);
+                largest = largest.max(running.unsigned_abs());
+                negative |= running < 0;
+            }
+        }
+        let magnitude = i128::try_from(largest).unwrap_or(i128::MAX);
+        let value = if negative { -magnitude } else { magnitude };
+        totals[col] = running;
+        widest[col] = Some(format_value(value, column.format.as_ref()));
+    }
+    DataSums { totals, widest }
 }
 
 #[cfg(test)]

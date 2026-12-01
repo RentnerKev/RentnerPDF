@@ -70,6 +70,15 @@ Status (01.12.2026), round 1, graphics and navigation: done in a second branch, 
 
 Moved on from round 1: inline links inside paragraphs (need `Span`), link alt text and structure for tagged PDF (Phase 5), the WASM size growth from krilla-svg (+45 % gzip; trimming in Phase 4), and a generated list of the Rust crates compiled into the binaries for the third-party notices.
 
+Status (01.12.2026), round 2, data-driven tables: done in their own branch, next to page templates and placeholders; details in [05 – API](05-api.md#data-driven-tables-phase-2-round-2) and [04 – Architecture](04-architecture.md#d-06--bindings-and-boundary-transfer):
+
+- **API:** `<Table data columns>` and `table({ data, columns })` with columns typed by `satisfies TableColumn<Row>[]` (`key`, `header`, `width`, `align`, `className`, and `format`/`sum` for number columns in minor units), `rowClassName` for zebra rows, `headerClassName`, a `footer` with the grand totals, and the element tables' `cellClassName`, repeated header, running totals and carried-forward rows.
+- **Columnar channel (D-06):** text cells as one UTF-8 buffer with UTF-16 end offsets, minor units in one `Float64Array`, referenced from the JSON as `{ at, len }` and sent as assets through both bindings; decoded in Rust without per-cell allocations, validated against the limits; malformed UTF-16 is repaired in the encoder. The data path builds the element tables' table box directly, so layout, fragmentation and totals are shared.
+- **Quality:** Rust behaviour tests (decoding, offsets, malformed channels, limits, warnings), a property test that compares random data tables with the equivalent element tables page fragment by page fragment (plus the table invariants), TS tests for the encoder and the component (byte-identical PDFs to the element table), the 10,000-row corpus document `data-table` (193 pages) in the snapshot, visual (selected pages plus a hash of all pages), determinism and WebAssembly parity suites.
+- **Benchmarks:** S4 (10,000 rows, repeated header, zebra rows; 200 pages in every library) runs for React-PDF, pdfmake and RentnerPDF with the correctness gate; an S12-style statement (24,000 rows with running totals, 500 pages) runs for RentnerPDF only, the other libraries have no running totals.
+
+Moved on from the data tables: custom cell components and element rows next to data rows, the React path (Phase 3), and a cache of shaped runs (Phase 4: shaping and the box tree dominate a 10,000-row render, and the box tree's memory per cell dominates peak RSS).
+
 ## Phase 3 – `0.3.0` "React and Tailwind developer experience"
 
 - React integration per Spike E (`@rentnerkev/pdf/react`, `renderToPdf`, hooks, context, `use()`/Suspense), with the same component names and prop types as the own runtime.

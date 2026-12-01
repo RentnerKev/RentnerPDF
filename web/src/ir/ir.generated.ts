@@ -4,7 +4,11 @@ export type Document = {
 /**
  * IR version; must equal [`IR_VERSION`].
  */
-v: number, meta?: Meta, pages: Array<Page>, };
+v: number, meta?: Meta, pages: Array<Page>, 
+/**
+ * The columnar channel with the cells of data-driven tables.
+ */
+channel?: DataChannel, };
 
 export type Meta = { title?: string, author?: string, subject?: string, keywords?: Array<string>, 
 /**
@@ -207,7 +211,8 @@ cellClassName?: string,
 repeatHeader?: boolean, 
 /**
  * Repeat the footer rows at the bottom of every page the table spans.
- * Default `true`; with `false` they appear once, after the last body row.
+ * Default `true` (data tables: `false`, their footer holds the grand
+ * totals); with `false` they appear once, after the last body row.
  */
 repeatFooter?: boolean, 
 /**
@@ -215,6 +220,26 @@ repeatFooter?: boolean,
  * the `sum` columns at every page break of the table.
  */
 runningTotals?: RunningTotals, 
+/**
+ * Makes this a data-driven table with this many body rows, whose
+ * cells the columns reference in the document's columnar channel
+ * (`text` and `values`). A data table has no `children`.
+ */
+rows?: number, 
+/**
+ * Data tables: classes of every body row, for example `odd:bg-gray-50`;
+ * `first:`, `last:`, `odd:` and `even:` count the body rows.
+ */
+rowClassName?: string, 
+/**
+ * Data tables: classes of the header row built from the columns'
+ * `header`s, for example `font-bold border-b`.
+ */
+headerClassName?: string, 
+/**
+ * Data tables: a footer row with the totals of the `sum` columns.
+ */
+footer?: TableFooter, 
 /**
  * Tailwind CSS v4 utility classes of the table box, for example `text-sm`.
  */
@@ -258,7 +283,30 @@ sum?: boolean,
 /**
  * How the cells' `value`s and the running sums are written.
  */
-format?: NumberFormat, };
+format?: NumberFormat, 
+/**
+ * Data tables: the row property the column shows, for messages.
+ */
+key?: string, 
+/**
+ * Data tables: the text of the column's header cell.
+ */
+header?: string, 
+/**
+ * Data tables: classes of the column's body cells, after the table's
+ * `cellClassName`.
+ */
+className?: string, 
+/**
+ * Data tables: the column's text cells, `len` consecutive entries of
+ * the channel's `ends` from `at`.
+ */
+text?: ChannelRange, 
+/**
+ * Data tables: the column's number cells in integer minor units,
+ * `len` consecutive entries of the channel's `values` from `at`.
+ */
+values?: ChannelRange, };
 
 export type NumberFormat = { 
 /**
@@ -348,6 +396,35 @@ role?: string,
  * Language of this cell as a BCP 47 tag.
  */
 lang?: string, };
+
+export type ChannelRange = { at: number, len: number, };
+
+export type TableFooter = { 
+/**
+ * For example `Total`.
+ */
+label?: string, 
+/**
+ * Classes of the footer row, for example `font-bold border-t`.
+ */
+className?: string, };
+
+export type DataChannel = { 
+/**
+ * Asset index of the text cells, concatenated as one UTF-8 buffer.
+ */
+text?: number, 
+/**
+ * Asset index of one `u32` per text cell: where it ends in `text`,
+ * in UTF-16 code units (JavaScript string lengths) from the start.
+ * A cell starts where the previous one ends.
+ */
+ends?: number, 
+/**
+ * Asset index of one `f64` per number cell: an integer in minor units
+ * within ±(2^53 − 1), or NaN for an empty cell.
+ */
+values?: number, };
 
 export type Style = { display?: Display, width?: StyleLength, height?: StyleLength, minWidth?: StyleLength, minHeight?: StyleLength, maxWidth?: StyleLength, maxHeight?: StyleLength, padding?: StyleLength, paddingTop?: StyleLength, paddingRight?: StyleLength, paddingBottom?: StyleLength, paddingLeft?: StyleLength, margin?: StyleLength, marginTop?: StyleLength, marginRight?: StyleLength, marginBottom?: StyleLength, marginLeft?: StyleLength, flexDirection?: FlexDirection, flexWrap?: FlexWrap, flexGrow?: number, flexShrink?: number, flexBasis?: StyleLength, alignItems?: AlignItems, alignSelf?: AlignSelf, justifyContent?: JustifyContent, gap?: StyleLength, rowGap?: StyleLength, columnGap?: StyleLength, 
 /**

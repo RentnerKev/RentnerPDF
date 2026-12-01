@@ -15,6 +15,9 @@
 //!   `core/target/tmp/visual/<document>/`.
 //! - `RENTNERPDF_UPDATE_BASELINES=1` (`bun run test:visual:update`) writes new
 //!   or changed baselines and removes stale ones instead of failing.
+//! - Documents with more than [`FULL_PAGES`] pages (the 10,000-row data
+//!   table) have baselines for the first two, the middle and the last two
+//!   pages only; the snapshot suite hashes all of their pages.
 
 mod common;
 
@@ -41,6 +44,18 @@ const CHANNEL_TOLERANCE: u8 = 2;
 /// Differing pixels a page may have before it fails.
 const MAX_DIFFERENT_PIXELS: usize = 16;
 const UPDATE_VARIABLE: &str = "RENTNERPDF_UPDATE_BASELINES";
+/// Documents with more pages get baselines for selected pages only.
+const FULL_PAGES: usize = 24;
+
+/// The pages of a `count`-page document that have baselines (from 0).
+fn selected_pages(count: usize) -> Vec<usize> {
+    if count <= FULL_PAGES {
+        return (0..count).collect();
+    }
+    let mut pages = vec![0, 1, count / 2, count - 2, count - 1];
+    pages.dedup();
+    pages
+}
 
 /// An RGB raster, 3 bytes per pixel, rows top to bottom.
 #[derive(Debug, PartialEq, Eq)]
@@ -50,14 +65,17 @@ struct Raster {
     rgb: Vec<u8>,
 }
 
-fn rasterize(pdf: Vec<u8>) -> Vec<Raster> {
+/// Rasterizes the [`selected_pages`] of `pdf`, with their indices.
+fn rasterize(pdf: Vec<u8>) -> Vec<(usize, Raster)> {
     let pdf = Pdf::new(pdf).expect("hayro parses the PDF");
     let cache = RenderCache::new();
     let interpreter = InterpreterSettings::default();
     let settings = RenderSettings::default();
-    pdf.pages()
-        .iter()
-        .map(|page| {
+    let pages = pdf.pages();
+    selected_pages(pages.len())
+        .into_iter()
+        .filter_map(|index| Some((index, pages.get(index)?)))
+        .map(|(index, page)| {
             let (width, height) = page.render_dimensions();
             let width = (width * SCALE).round() as u16;
             let height = (height * SCALE).round() as u16;
@@ -92,11 +110,12 @@ fn rasterize(pdf: Vec<u8>) -> Vec<Raster> {
             // Opaque white background: premultiplied equals straight RGB.
             let (pixels, _) = pixmap.data_as_u8_slice().as_chunks::<4>();
             let rgb = pixels.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
-            Raster {
+            let raster = Raster {
                 width: u32::from(width),
                 height: u32::from(height),
                 rgb,
-            }
+            };
+            (index, raster)
         })
         .collect()
 }
@@ -194,11 +213,11 @@ fn write(path: &Path, bytes: &[u8]) {
 }
 
 /// Baseline files of a document that do not belong to one of its `pages`.
-fn stale_pages(directory: &Path, pages: usize) -> Vec<PathBuf> {
+fn stale_pages(directory: &Path, pages: &[usize]) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return Vec::new();
     };
-    let expected: Vec<String> = (0..pages).map(page_file).collect();
+    let expected: Vec<String> = pages.iter().copied().map(page_file).collect();
     let mut stale: Vec<PathBuf> = entries
         .map(|entry| entry.expect("directory entry").path())
         .filter(|path| {
@@ -222,7 +241,8 @@ fn check_document(engine: &Engine, document: &CorpusDocument, update: bool) -> V
         .join("visual")
         .join(&document.name);
     let mut failures = Vec::new();
-    for (index, actual) in pages.iter().enumerate() {
+    for (index, actual) in &pages {
+        let index = *index;
         let baseline = directory.join(page_file(index));
         let expected = std::fs::read(&baseline)
             .map_err(|error| error.to_string())
@@ -273,7 +293,8 @@ fn check_document(engine: &Engine, document: &CorpusDocument, update: bool) -> V
             }
         }
     }
-    for stale in stale_pages(&directory, pages.len()) {
+    let indices: Vec<usize> = pages.iter().map(|(index, _)| *index).collect();
+    for stale in stale_pages(&directory, &indices) {
         if update {
             std::fs::remove_file(&stale)
                 .unwrap_or_else(|error| panic!("remove {}: {error}", stale.display()));

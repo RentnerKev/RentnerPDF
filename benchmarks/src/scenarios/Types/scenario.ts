@@ -2,7 +2,7 @@ import type { CatalogImages } from '../../lib/catalog.ts'
 import type { InvoiceView } from './invoice-view.ts'
 import type { ReportData } from './report.ts'
 
-export type ScenarioId = 's1' | 's2' | 's3' | 's5'
+export type ScenarioId = 's1' | 's2' | 's3' | 's4' | 's5' | 's12'
 
 export interface Party {
     readonly name: string
@@ -45,6 +45,11 @@ interface ScenarioBase {
      * orchestrator and every child await it before anything is measured.
      */
     readonly prepare?: () => Promise<void>
+    /**
+     * Large documents: warm samples at least (default 12) and documents in
+     * the throughput batch (default 200), so slow libraries finish.
+     */
+    readonly sampling?: { readonly minSamples: number; readonly batch: number }
 }
 
 export interface HelloScenario extends ScenarioBase {
@@ -87,5 +92,26 @@ export interface ImagesScenario extends ScenarioBase {
     readonly images: () => CatalogImages
 }
 
+/** One booking of the table scenarios; `amount` is `amountCents` printed. */
+export interface LedgerRow {
+    readonly date: string
+    readonly voucher: string
+    readonly text: string
+    readonly account: string
+    readonly amountCents: number
+    readonly amount: string
+}
+
+export interface TableScenario extends ScenarioBase {
+    readonly kind: 'table'
+    readonly rows: readonly LedgerRow[]
+    /** Carried-forward and brought-forward rows at every page break (S12). */
+    readonly runningTotals: boolean
+}
+
 export type Scenario =
-    HelloScenario | InvoiceScenario | ReportScenario | ImagesScenario
+    | HelloScenario
+    | InvoiceScenario
+    | ReportScenario
+    | ImagesScenario
+    | TableScenario

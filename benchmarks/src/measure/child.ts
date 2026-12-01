@@ -56,15 +56,23 @@ const warmRun = async (
     if (out) await writeFile(out, first)
 
     const gc = forceGc()
+    const sampling = scenario.sampling
     const stats = await measure(
         async () => {
             do_not_optimize(await renderer.render(scenario))
         },
-        { gc: gc ?? false, min_cpu_time: quick ? 250e6 : 2e9 },
+        {
+            gc: gc ?? false,
+            min_cpu_time: quick ? 250e6 : 2e9,
+            ...(sampling === undefined
+                ? {}
+                : { min_samples: quick ? 2 : sampling.minSamples }),
+        },
     )
     memory.sample()
 
-    const documents = quick ? 20 : 200
+    const documents =
+        sampling === undefined ? (quick ? 20 : 200) : quick ? 1 : sampling.batch
     const batchStart = performance.now()
     for (let index = 0; index < documents; index += 1) {
         // oxlint-disable-next-line no-await-in-loop -- sequential throughput is the measured quantity

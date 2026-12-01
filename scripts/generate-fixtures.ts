@@ -6,24 +6,37 @@ import { corpusWire } from '../web/src/tests/corpus/wire.ts'
 
 // Writes the corpus documents (web/src/tests/corpus) as the engine receives
 // them to fixtures/documents for the Rust suites: <name>.json with the IR and,
-// for documents with images, <name>.assets.json with their files below
-// fixtures/ in asset order. Removes stale files and formats the result like
+// for documents with images or data tables, <name>.assets.json with their
+// files below fixtures/ in asset order; the columnar channel's buffers go to
+// fixtures/channel. Removes stale files and formats the result like
 // `bun run format`. web/src/tests/corpus/corpus.test.ts fails when the
 // committed files drift from the JSX sources.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const directory = resolve(root, 'fixtures/documents')
+const channelDirectory = resolve(root, 'fixtures/channel')
 mkdirSync(directory, { recursive: true })
+mkdirSync(channelDirectory, { recursive: true })
 
 const wires = await Promise.all(
     corpusDocuments.map(async ({ name, element }) => ({
         name,
-        wire: await corpusWire(element),
+        wire: await corpusWire(name, element),
     })),
 )
 const files = new Map<string, unknown>()
+const channelFiles = new Map<string, Uint8Array>()
 for (const { name, wire } of wires) {
     files.set(`${name}.json`, wire.ir)
     if (wire.assets.length > 0) files.set(`${name}.assets.json`, wire.assets)
+    for (const [path, bytes] of wire.channel) {
+        channelFiles.set(path.slice('channel/'.length), bytes)
+    }
+}
+for (const file of readdirSync(channelDirectory)) {
+    if (!channelFiles.has(file)) rmSync(resolve(channelDirectory, file))
+}
+for (const [file, bytes] of channelFiles) {
+    writeFileSync(resolve(channelDirectory, file), bytes)
 }
 
 for (const file of readdirSync(directory)) {
