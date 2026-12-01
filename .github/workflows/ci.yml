@@ -199,3 +199,69 @@ jobs:
               # Hosted runners are too noisy for comparable numbers (D-12); this only proves the pipeline.
               working-directory: benchmarks
               run: bun run bench --quick --runtime bun --cold-runs 1
+
+    react:
+        # The React path (D-09) on the oldest supported React 19.x, the latest
+        # release and React's canary channel: Bun tests with React's
+        # development and production builds, and a Node.js smoke test of the
+        # built package. React stays a dev dependency; the matrix only swaps
+        # the installed version.
+        name: react ${{ matrix.react }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                react: ['19.0.0', latest, canary]
+        env:
+            NODE_VERSION: '24'
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Install React ${{ matrix.react }}
+              # Canary builds are newer than the one-day minimum release age.
+              env:
+                  REACT_VERSION: ${{ matrix.react }}
+              run: >-
+                  bun add --dev --exact
+                  --minimum-release-age-excludes=react,react-dom,scheduler
+                  "react@$REACT_VERSION" "react-dom@$REACT_VERSION"
+
+            - name: Build native binding and package
+              run: bun run build
+
+            - name: Test the React path (development build)
+              run: bun test web/src/tests/react
+
+            - name: Test the React path (production build)
+              env:
+                  NODE_ENV: production
+              run: bun test web/src/tests/react
+
+            - name: Smoke-test the built package on Node.js (development build)
+              run: node .github/scripts/ci/react-smoke.ts
+
+            - name: Smoke-test the built package on Node.js (production build)
+              env:
+                  NODE_ENV: production
+              run: node .github/scripts/ci/react-smoke.ts
