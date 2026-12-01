@@ -26,7 +26,7 @@ export const tableScenario: TableScenario = {
         rows.at(-1)?.amount ?? '',
     ],
     allText: [...headers, ...ledgerSample(rows, 97)],
-    sampling: { minSamples: 5, batch: 5 },
+    sampling: { minSamples: 5, batch: 5, coldRuns: 3 },
 }
 
 const statementRows = ledgerRows(24_000, 1226)
@@ -54,5 +54,5 @@ export const statementScenario: TableScenario = {
     ],
     allText: [...headers, ...ledgerSample(statementRows, 211)],
     note: `Only RentnerPDF has running totals; the sum of all rows is ${formatLedgerCents(total)}.`,
-    sampling: { minSamples: 3, batch: 3 },
+    sampling: { minSamples: 3, batch: 3, coldRuns: 3 },
 }

@@ -325,16 +325,16 @@ export const dataTableFactory = table({ data: items, columns: itemColumns })
 // @ts-expect-error -- `key` must be a property of the rows.
 export const unknownKey = [{ key: 'price' }] satisfies TableColumn<Item>[]
 
-// @ts-expect-error -- text columns cannot be summed.
 export const summedText = [
+    // @ts-expect-error -- text columns cannot be summed.
     { key: 'name', sum: true },
 ] satisfies TableColumn<Item>[]
 
 // @ts-expect-error -- dates are not cell values; format them as strings.
 export const dateColumn = [{ key: 'delivered' }] satisfies TableColumn<Item>[]
 
-// @ts-expect-error -- a data table's rows come from `data`, not children.
 export const dataWithChildren = (
+    // @ts-expect-error -- a data table's rows come from `data`, not children.
     <Table data={items} columns={itemColumns}>
         <Row />
     </Table>
