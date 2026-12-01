@@ -636,8 +636,8 @@ Typed `style` has `hyphens`, `textAlign: 'justify'` and `textWrapStyle: 'pretty'
 const terms = (
     <View lang="de-DE" className="flex flex-col gap-2 text-sm">
         <Text className="hyphens-auto text-justify">
-            Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen
-            und Leistungen des Abrechnungszeitraums.
+            Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen und
+            Leistungen des Abrechnungszeitraums.
         </Text>
         <Text lang="en-GB" className="hyphens-auto text-pretty">
             English text in the same document uses the English patterns.

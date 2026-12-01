@@ -312,8 +312,7 @@ impl Segment<'_> {
     fn ends_with_hyphen(&self, breakpoint: usize) -> bool {
         let paragraph = self.paragraph;
         breakpoint.checked_sub(1).is_some_and(|last| {
-            paragraph.text[paragraph.clusters[last].text.clone()]
-                .ends_with(['-', '\u{2010}'])
+            paragraph.text[paragraph.clusters[last].text.clone()].ends_with(['-', '\u{2010}'])
         })
     }
 }

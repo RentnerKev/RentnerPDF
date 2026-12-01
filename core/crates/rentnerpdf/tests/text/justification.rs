@@ -25,21 +25,39 @@ fn spaces(paragraph: &Paragraph, line: &rentnerpdf::text::Line) -> usize {
 #[test]
 fn every_line_but_the_last_fills_the_width() {
     let paragraph = layout(TEXT, &justified(200.0));
-    let ragged = layout(TEXT, &ParagraphStyle { max_width: 200.0, ..ParagraphStyle::default() });
+    let ragged = layout(
+        TEXT,
+        &ParagraphStyle {
+            max_width: 200.0,
+            ..ParagraphStyle::default()
+        },
+    );
     let lines = paragraph.lines();
     assert!(lines.len() > 3);
     // Justification does not move breaks.
     assert_eq!(
         lines.iter().map(|line| line.clusters()).collect::<Vec<_>>(),
-        ragged.lines().iter().map(|line| line.clusters()).collect::<Vec<_>>()
+        ragged
+            .lines()
+            .iter()
+            .map(|line| line.clusters())
+            .collect::<Vec<_>>()
     );
     let (last, others) = lines.split_last().expect("lines");
     for (line, natural) in others.iter().zip(ragged.lines()) {
-        assert!((line.width() - 200.0).abs() < 1e-3, "width {}", line.width());
+        assert!(
+            (line.width() - 200.0).abs() < 1e-3,
+            "width {}",
+            line.width()
+        );
         assert_eq!(line.x(), 0.0);
         let expected = (200.0 - natural.width()) / spaces(&paragraph, line) as f32;
         assert!((line.word_spacing() - expected).abs() < 1e-4);
-        let fragments: f32 = line.fragments().iter().map(|fragment| fragment.width()).sum();
+        let fragments: f32 = line
+            .fragments()
+            .iter()
+            .map(|fragment| fragment.width())
+            .sum();
         assert!((fragments - 200.0).abs() < 1e-3);
     }
     // The last line is start-aligned at its natural width.
@@ -52,7 +70,12 @@ fn every_line_but_the_last_fills_the_width() {
 fn lines_before_a_forced_break_are_not_stretched() {
     let paragraph = layout("Erste Zeile\nzweite Zeile mit mehr Text", &justified(300.0));
     assert_eq!(paragraph.lines().len(), 2);
-    assert!(paragraph.lines().iter().all(|line| line.word_spacing() == 0.0));
+    assert!(
+        paragraph
+            .lines()
+            .iter()
+            .all(|line| line.word_spacing() == 0.0)
+    );
 }
 
 #[test]
@@ -82,7 +105,14 @@ fn no_break_spaces_stretch_and_letter_spacing_is_kept() {
     let paragraph = layout(text, &style);
     let first = &paragraph.lines()[0];
     assert!((first.width() - 160.0).abs() < 1e-3);
-    let natural = layout(text, &ParagraphStyle { letter_spacing: 1.0, max_width: 160.0, ..ParagraphStyle::default() });
+    let natural = layout(
+        text,
+        &ParagraphStyle {
+            letter_spacing: 1.0,
+            max_width: 160.0,
+            ..ParagraphStyle::default()
+        },
+    );
     let separators = line_text(&paragraph, first)
         .chars()
         .filter(|&c| c == ' ' || c == '\u{A0}')
@@ -104,7 +134,11 @@ fn justified_hyphenated_lines_fill_the_width_with_their_hyphen() {
     assert!(lines.iter().any(|line| line.is_hyphenated()));
     for line in &lines[..lines.len() - 1] {
         if spaces(&paragraph, line) > 0 {
-            assert!((line.width() - 110.0).abs() < 1e-3, "{:?}", line_text(&paragraph, line));
+            assert!(
+                (line.width() - 110.0).abs() < 1e-3,
+                "{:?}",
+                line_text(&paragraph, line)
+            );
         }
     }
 }
@@ -133,7 +167,11 @@ fn right_to_left_and_mixed_font_lines_justify_alike() {
         let lines = paragraph.lines();
         assert!(lines.len() > 1, "{text}");
         for line in &lines[..lines.len() - 1] {
-            assert!((line.width() - 150.0).abs() < 1e-3, "{:?}", line_text(&paragraph, line));
+            assert!(
+                (line.width() - 150.0).abs() < 1e-3,
+                "{:?}",
+                line_text(&paragraph, line)
+            );
             assert!(line.x().abs() < 1e-3);
             let mut x = 0.0;
             for fragment in line.fragments() {

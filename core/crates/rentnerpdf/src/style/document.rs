@@ -16,8 +16,8 @@ use super::color::Rgba;
 use super::computed::ComputedStyle;
 use super::decl::{
     Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens,
-    LineHeight as SpecifiedLineHeight, TextAlign as SpecifiedTextAlign,
-    TextWrapStyle as SpecifiedTextWrapStyle, TextTransform,
+    LineHeight as SpecifiedLineHeight, TextAlign as SpecifiedTextAlign, TextTransform,
+    TextWrapStyle as SpecifiedTextWrapStyle,
 };
 use super::inline;
 use super::units::Length;
@@ -501,7 +501,10 @@ impl Styler<'_> {
     /// language without embedded patterns: only soft hyphens break there.
     fn check_hyphenation(&mut self, lang: Option<&str>, path: &str) -> Result<(), Error> {
         let message = match lang {
-            None => "`hyphens: auto` needs a language: set `lang` on the document, a view or the text".to_owned(),
+            None => {
+                "`hyphens: auto` needs a language: set `lang` on the document, a view or the text"
+                    .to_owned()
+            }
             Some(lang) if hyphenation_patterns(lang).is_none() => format!(
                 "`hyphens: auto` has no effect for `{lang}`: hyphenation patterns are embedded for {HYPHENATION_LANGUAGES}"
             ),

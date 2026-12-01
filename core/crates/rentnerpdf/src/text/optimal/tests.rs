@@ -141,10 +141,7 @@ fn brute_force(segment: &Segment<'_>) -> f64 {
 }
 
 fn word() -> impl Strategy<Value = Word> {
-    (
-        5.0f32..90.0,
-        prop::option::weighted(0.3, 0.2f32..0.8),
-    )
+    (5.0f32..90.0, prop::option::weighted(0.3, 0.2f32..0.8))
         .prop_map(|(width, split)| Word { width, split })
 }
 

@@ -41,7 +41,9 @@ pub use style::{
     FontStyle, Hyphens, LineHeight, ParagraphStyle, TextAlign, TextDirection, TextWrapStyle,
 };
 
-pub(crate) use hyphenation::{LANGUAGES as HYPHENATION_LANGUAGES, patterns as hyphenation_patterns};
+pub(crate) use hyphenation::{
+    LANGUAGES as HYPHENATION_LANGUAGES, patterns as hyphenation_patterns,
+};
 
 pub(crate) use fonts::{FontOrigin, FontRegistry};
 pub(crate) use model::{LineLayout, ShapedText};

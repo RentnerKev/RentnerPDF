@@ -50,20 +50,24 @@ fn style() -> impl Strategy<Value = ParagraphStyle> {
             TextWrapStyle::Pretty,
             TextWrapStyle::Balance,
         ]),
-        prop::sample::select(vec![TextAlign::Start, TextAlign::Justify, TextAlign::Center]),
+        prop::sample::select(vec![
+            TextAlign::Start,
+            TextAlign::Justify,
+            TextAlign::Center,
+        ]),
         prop::sample::select(vec![Hyphens::None, Hyphens::Manual, Hyphens::Auto]),
         prop::sample::select(vec!["de", "en-GB"]),
     )
-        .prop_map(|(max_width, text_wrap_style, text_align, hyphens, language)| {
-            ParagraphStyle {
+        .prop_map(
+            |(max_width, text_wrap_style, text_align, hyphens, language)| ParagraphStyle {
                 max_width,
                 text_wrap_style,
                 text_align,
                 hyphens,
                 language: Some(language.to_owned()),
                 ..ParagraphStyle::default()
-            }
-        })
+            },
+        )
 }
 
 fn text() -> impl Strategy<Value = String> {
@@ -102,7 +106,10 @@ fn check(paragraph: &Paragraph, style: &ParagraphStyle) -> Result<(), TestCaseEr
             prop_assert!(!line.is_hyphenated());
         }
         // Only a line without an inner opportunity may overflow.
-        let inner = range.clone().skip(1).any(|index| clusters[index].break_before());
+        let inner = range
+            .clone()
+            .skip(1)
+            .any(|index| clusters[index].break_before());
         prop_assert!(
             line.width() <= style.max_width + 1e-3 || !inner,
             "line {} is {} wide",
