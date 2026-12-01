@@ -21,6 +21,7 @@ export {
 export type {
     AnchorAttributes,
     AnchorProps,
+    AttachmentAttributes,
     BookmarkInput,
     BoxAttributes,
     CellAttributes,
@@ -124,8 +125,16 @@ export {
 } from './ir/factories.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
-export type { HeaderScope, Standard } from './ir/ir.generated.ts'
 export type {
+    FacturX,
+    FacturXLevel,
+    HeaderScope,
+    Relationship,
+    Standard,
+} from './ir/ir.generated.ts'
+export type {
+    AttachmentInput,
+    AttachmentSource,
     CellNodeInput,
     DocumentInput,
     ImageNodeInput,

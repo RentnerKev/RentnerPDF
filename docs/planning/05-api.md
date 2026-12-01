@@ -224,7 +224,7 @@ const doc = document({ title: 'Report' }, [
 
 | Component                            | Purpose                                                                                                 |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `Document`                           | Metadata (title, author, subject, keywords, lang, creator, creation date), standard selection           |
+| `Document`                           | Metadata (title, author, subject, keywords, lang, creator, creation date), standards, attachments       |
 | `Page` / `Section`                   | Size, orientation, margins, header/footer, template variants (first, odd/even, last)                    |
 | `View`                               | Generic box: block, flex or grid container                                                              |
 | `Text`, `Span`                       | Paragraphs and inline runs                                                                              |
@@ -445,10 +445,9 @@ type BatchResult =
 
 interface RenderOptions {
     signal?: AbortSignal // Phase 4: rejects at once with ABORTED, the engine stops at its next page or paragraph
-    standard?: 'pdf-a-2b' | 'pdf-a-2u' | 'pdf-a-3b' | 'pdf-ua-1' // final list after the D-20 capability check (Spike D)
     compression?: 'fast' | 'balanced' | 'small' // krilla currently has a fixed level; needs an upstream option
-    deterministic?: boolean
-    attachments?: Attachment[] // e.g. ZUGFeRD/Factur-X XML
+    // Standards and attachments are Document props since Phase 5 (see below);
+    // output is always deterministic, so `deterministic` was dropped.
 }
 
 // React path (from @rentnerkev/pdf/react); Phase 3 round 1 implements
@@ -471,12 +470,43 @@ declare function render(
 
 Settled in Phase 4 round 1 (01.12.2026; architecture in [04](04-architecture.md#concurrency-model), limits in [07](07-security.md#d-14--resource-limits)):
 
-- **Implemented now:** `threads`, `cache.shapedRunsMax`, `limits`, `engine.threads`, `stats()`, `renderMany`, `renderToStream` and `signal` in `RenderOptions` on both backends. `standard`, `compression`, `deterministic`, `attachments`, `registerFont` and `Disposable` remain planned (Phase 5 and later); WebAssembly accepts `threads` and keeps one.
+- **Implemented now:** `threads`, `cache.shapedRunsMax`, `limits`, `engine.threads`, `stats()`, `renderMany`, `renderToStream` and `signal` in `RenderOptions` on both backends. Phase 5 moved `standard` and `attachments` to the `Document` (they describe the document, travel in the IR and work on every path, including React and `renderMany`) and dropped `deterministic` (the engine never reads the clock, so every render is deterministic). `compression` waits for an upstream krilla option; `registerFont` and `Disposable` remain planned (see the roadmap's Phase 5 status). WebAssembly accepts `threads` and keeps one.
 - **Inputs:** `renderMany` and `renderToStream` take every `RenderInput` (JSX elements are evaluated per document) rather than only `DocumentInput`.
 - **Batch results:** the plan's `AsyncIterable<RenderResult>` became `AsyncIterable<BatchResult>`: per-document errors must not end the batch, so a result is either a `RenderResult` with `index` and `ok: true`, or `{ index, ok: false, error }`. With `stopOnError: true` the first error is thrown instead, and an overload narrows the items to `BatchRendered`. The input is read only when a slot is free (an `AsyncIterable` from a database cursor works), results come in input order, and a `break`, an error or the batch `signal` cancels the documents in progress before the iteration returns.
 - **Signals:** a signal that aborts rejects the promise at once with `ABORTED` (the reason as `cause`) and cancels the native render through a cancel token; a render waiting for a thread stops when it starts. `renderSync` and WebAssembly renders block their thread, so a signal only stops them before they start. Time limits are `AbortSignal.timeout(ms)`; the React path keeps its `timeoutMs`, which now covers the engine as well.
 - **Streams:** chunks of 64 KiB of the finished PDF, `ReadableStream<Uint8Array<ArrayBuffer>>` so `new Response(stream)` type-checks like `PdfBytes`. The render starts when the stream is created; cancelling the stream cancels it. Incremental output while pages are written is post-1.0 (krilla buffers the document, D-11).
 - **Validation:** `threads` (integer 1–1024 or `'auto'`), cache sizes (integers 0 to 2³² − 1) and limits (known names, non-negative safe integers or `Infinity`) are checked by `createEngine` before an engine exists: `RangeError` for values, `TypeError` for unknown limit names.
+
+## Standards and attachments (Phase 5)
+
+Settled on 01.12.2026 (PDF/A and ZUGFeRD part of Phase 5; tagged PDF and PDF/UA-1 follow in a parallel branch with the same shape):
+
+```tsx
+<Document
+    title="Rechnung RE-2026-0042"
+    creationDate="2026-12-01T09:30:00+01:00" // required by PDF/A; the engine never reads the clock
+    standard="pdf-a-3b" // or 'pdf-a-2b' | 'pdf-a-2u' | 'pdf-a-3u', or a list with at most one per family
+    attachments={[
+        {
+            name: 'factur-x.xml',
+            src: xml, // bytes or a string (UTF-8), sent as an asset buffer of its own (D-06)
+            mimeType: 'text/xml', // required by PDF/A-3
+            description: 'Factur-X invoice', // required by PDF/A-3
+            relationship: 'Alternative', // Source | Data | Alternative | Supplement | Unspecified (default)
+            modificationDate: '2026-12-01', // opt-in; PDF/A-3 falls back to creationDate
+        },
+    ]}
+    facturX={{ conformanceLevel: 'EN 16931' }} // optional documentFileName, default factur-x.xml
+>
+```
+
+- **IR:** `Document.standards` (`["pdf-a-3b"]`), `Document.attachments` (`{ asset, name, mimeType?, description?, relationship?, modificationDate? }`) and `Document.facturX` (`{ conformanceLevel, documentFileName? }`). The factories take the same props (`document({ standard, attachments, facturX }, pages)`); the React path serializes them as JSON attributes of `rpdf-document` and puts attachment bytes into its registry. `RenderOptions` keeps `signal` only.
+- **Writer:** krilla's validators for PDF/A-2b, 2u, 3b and 3u: the output intent with krilla's sRGB ICC profile (CC0, see `THIRD_PARTY_NOTICES.md`), the `pdfaid` part and conformance in the XMP metadata, ICC-based colors. The metadata (title, author, subject, keywords, language, creator, producer, dates) goes to the info dictionary and XMP as before. Documents without a standard keep their exact bytes.
+- **Factur-X / ZUGFeRD 2.1+:** the `fx` namespace (`urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`) with `DocumentType` `INVOICE`, `DocumentFileName`, `Version` `1.0` and `ConformanceLevel`, described by a PDF/A extension schema through krilla's custom XMP schemas, which the pinned revision `e750d27` already has (no krilla bump). It needs PDF/A-3 and an attachment of that name. The engine never creates or parses the invoice XML; ZUGFeRD 1.0/2.0 schemas are not written.
+- **Errors, decided per feature** (`STANDARD_VIOLATION` with the IR path, never a file that claims a conformance it lacks): no `creationDate` (`meta.creationDate`); letterheads, since krilla cannot verify another PDF's content (`pages[i].letterhead`, also variants; flattening is a follow-up); attachments in PDF/A-2, which allows only PDF/A files the engine cannot verify (`attachments[0]`); attachments without `mimeType` or `description` in PDF/A-3; and what krilla finds while writing: characters without a glyph (`.notdef`), glyphs without Unicode in the `u` levels, fonts whose license forbids embedding, SVG gradients that need PostScript functions (at the SVG's path), strings beyond the PDF/A limits. Malformed fields are `INVALID_DOCUMENT`: two PDF/A levels, unknown standards or Factur-X levels, `facturX` without PDF/A-3 or without its attachment, attachment names that are empty, repeated or contain slashes, invalid MIME types or dates, and an attachment whose buffer a node uses.
+- **Relationships:** `/AFRelationship` and the catalog's `/AF` array exist in PDF 2.0 and PDF/A-3; krilla writes PDF 1.7 otherwise, so attachments of documents without a PDF/A-3 standard carry name, MIME type, description and date, but no relationship.
+- **Determinism:** no date is ever taken from the clock; the same input gives the same bytes with and without standards (Rust tests), and on native and WebAssembly (parity test).
+- **Validation:** veraPDF checks the corpus as PDF/A-3b and Mustang checks the ZUGFeRD recipe's invoice in the `Standards` workflow ([08 – Testing](08-testing.md)).
 
 Assets are bytes (`Uint8Array`), never paths or URLs in the core API. `node:fs` helpers live in `@rentnerkev/pdf/node` so browser/edge bundles never touch the file system.
 

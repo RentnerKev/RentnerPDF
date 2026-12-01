@@ -35,6 +35,7 @@ export type {
 export type { RenderToPdfOptions } from './react/Types/render.ts'
 export type {
     AnchorProps,
+    AttachmentAttributes,
     BookmarkInput,
     CellProps,
     CellRole,
@@ -66,3 +67,9 @@ export type {
     ViewProps,
     ViewRole,
 } from './components/Types/props.ts'
+export type {
+    FacturX,
+    FacturXLevel,
+    Relationship,
+    Standard,
+} from './ir/ir.generated.ts'

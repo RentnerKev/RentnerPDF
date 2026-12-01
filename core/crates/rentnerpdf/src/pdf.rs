@@ -3,7 +3,9 @@
 //! embeds each image once, however often it is drawn; krilla-svg draws SVGs
 //! as vectors, with their text as real text in the engine's fonts. Anchors
 //! become named destinations, links become link annotations and the outline
-//! becomes bookmarks. Tagged documents (`tags`) get marked content, tagged
+//! becomes bookmarks. A document with a standard is validated by krilla
+//! while it is written (see [`crate::standard`]); attachments become
+//! embedded files. Tagged documents (`tags`) get marked content, tagged
 //! link annotations and the structure tree.
 
 mod tags;
@@ -11,6 +13,7 @@ mod tags;
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::Range;
+use std::sync::Arc;
 
 use krilla::Document as PdfDocument;
 use krilla::action::{Action, LinkAction};
@@ -73,8 +76,11 @@ pub(crate) fn write(
     source: &Document,
     cancel: &CancelToken,
 ) -> Result<Vec<u8>, Error> {
-    let mut document = PdfDocument::new_with(tags::settings(source)?);
-    document.set_metadata(crate::metadata::metadata(&source.meta));
+    let mut document = PdfDocument::new_with(crate::standard::settings(&source.standards)?);
+    document.set_metadata(crate::metadata::metadata(
+        &source.meta,
+        source.factur_x.as_ref(),
+    ));
     let tagged = list.structure.is_some();
     let mut leaves = tags::Leaves::default();
     // Every anchor is a named destination, so `file.pdf#id` links from
@@ -91,9 +97,34 @@ pub(crate) fn write(
     if !list.outline.is_empty() || source.is_pdfua() {
         document.set_outline(outline(&list.outline));
     }
-    // IR paths of drawn images and letterheads; krilla reports their errors
-    // with a location, which is the index into this list plus one.
+    // IR paths of attachments, drawn images and letterheads; krilla reports
+    // their errors with a location, which is the index into this list plus
+    // one.
+    let attachment_paths: Vec<String> = (0..source.attachments.len())
+        .map(|index| format!("attachments[{index}]"))
+        .collect();
     let mut asset_paths: Vec<&str> = Vec::new();
+    // PDF/A-3 requires a modification date of every attachment.
+    let file_date = source
+        .standards
+        .iter()
+        .any(|standard| standard.pdfa_part() == Some(3))
+        .then_some(source.meta.creation_date.as_deref())
+        .flatten();
+    for (attachment, path) in source.attachments.iter().zip(&attachment_paths) {
+        let data = assets
+            .file(attachment.asset)
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "attachment missing at write time"))?;
+        asset_paths.push(path);
+        let location = u64::try_from(asset_paths.len())
+            .ok()
+            .and_then(NonZeroU64::new);
+        let file =
+            crate::attachments::embedded_file(attachment, Arc::clone(data), file_date, location);
+        document
+            .embed_file(file)
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate attachment name"))?;
+    }
     for page in &list.pages {
         cancel.check()?;
         let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
@@ -171,7 +202,12 @@ pub(crate) fn write(
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
                 .and_then(|index| asset_paths.get(index.wrapping_sub(1)))
+                .copied()
         };
+        if let KrillaError::Validation(report) = &error {
+            let errors: Vec<_> = report.iter().map(|(error, _)| error.clone()).collect();
+            return crate::standard::violation_error(&errors, at);
+        }
         let (code, path) = match &error {
             KrillaError::Font(..) => (ErrorCode::UnsupportedFont, None),
             KrillaError::Image(_, location, _)
@@ -184,12 +220,11 @@ pub(crate) fn write(
             KrillaError::Pdf(_, error, _) => {
                 format!("the letterhead PDF cannot be embedded: {error}")
             }
-            KrillaError::Validation(report) => return tags::validation_error(report),
             _ => format!("PDF serialization failed: {error:?}"),
         };
         let error = Error::new(code, message);
         match path {
-            Some(path) => error.at(*path),
+            Some(path) => error.at(path),
             None => error,
         }
     })

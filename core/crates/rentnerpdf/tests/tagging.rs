@@ -325,6 +325,21 @@ fn pdf_ua_1_writes_its_identification() {
 }
 
 #[test]
+fn pdf_ua_1_combines_with_pdf_a() {
+    let json = r#"{"v":0,"meta":{"title":"Report","lang":"en","creationDate":"2026-12-01"},"standards":["pdf-a-3b","pdf-ua-1"],"pages":[{"children":[{"t":"text","role":"h1","text":"Hello"}]}]}"#;
+    let pdf = render(json);
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("pdfaid:part>3<"), "PDF/A identification");
+    assert!(text.contains("pdfuaid:part>1<"), "PDF/UA identification");
+    assert_eq!(outline(&pdf), "Document{Lang=en}(H1{T=Hello}(mc))");
+
+    let twice = r#"{"v":0,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1","pdf-ua-1"],"pages":[{}]}"#;
+    let error = engine().render(twice).expect_err("selected twice");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("standards[1]"));
+}
+
+#[test]
 fn pdf_ua_1_needs_title_language_alt_text_and_no_letterhead() {
     let without = |meta: &str| {
         format!(

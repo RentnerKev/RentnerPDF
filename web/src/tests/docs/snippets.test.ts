@@ -44,8 +44,10 @@ const modules = [
     'usage/accessibility.tsx',
     'usage/errors.tsx',
     'usage/performance.tsx',
+    'usage/standards.tsx',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
+    'recipes/zugferd.tsx',
 ] as const
 
 type Module = Record<string, unknown>
@@ -73,6 +75,7 @@ beforeAll(async () => {
         copyFileSync(join(root, from), join(workspace, to))
     copy('fixtures/images/rgb.png', 'logo.png')
     copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
+    copy('fixtures/zugferd/factur-x.xml', 'factur-x.xml')
     copy('web/src/fonts/NotoSans-Regular.ttf', 'fonts/Brand-Regular.ttf')
     copy('web/src/fonts/NotoSans-Bold.ttf', 'fonts/Brand-Bold.ttf')
     writeFileSync(
@@ -206,6 +209,13 @@ describe('usage snippets', () => {
         ])
     })
 
+    test('PDF/A with an attachment renders without warnings', () => {
+        const pdf = Buffer.from(cleanResult('usage/standards.tsx').pdf)
+        const text = pdf.toString('latin1')
+        expect(text).toContain('<pdfaid:part>3</pdfaid:part>')
+        expect(text).toContain('/AFRelationship/Data')
+    })
+
     test('batch renders one PDF per customer', () => {
         const pdfs = exported<Uint8Array[]>('usage/performance.tsx', 'pdfs')
         expect(pdfs).toHaveLength(20)
@@ -239,5 +249,20 @@ describe('migration snippets', () => {
         )
         expect(result.warnings).toEqual([])
         expect(result.pageCount).toBe(1)
+    })
+})
+
+describe('recipe snippets', () => {
+    test('the ZUGFeRD invoice is PDF/A-3b with its XML attached', () => {
+        const result = cleanResult('recipes/zugferd.tsx')
+        expect(result.pageCount).toBe(1)
+        const pdf = readFileSync(join(workspace, 'RE-2026-0042.pdf'))
+        expect(Buffer.compare(pdf, result.pdf)).toBe(0)
+        const text = pdf.toString('latin1')
+        expect(text).toContain('<pdfaid:part>3</pdfaid:part>')
+        expect(text).toContain('/AFRelationship/Alternative')
+        expect(text).toContain(
+            '<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>',
+        )
     })
 })

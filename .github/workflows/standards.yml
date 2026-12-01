@@ -1,0 +1,101 @@
+name: Standards
+
+# Standards output against the reference validators (Phase 5, 08 – Testing):
+# the corpus documents rendered as PDF/A-3b and as PDF/UA-1 must pass
+# veraPDF, and the ZUGFeRD recipe's EN 16931 invoice must pass Mustang.
+# Linux only. The validators are pinned with SHA-256 checksums in
+# scripts/standards/tools.ts and cached by that file. Another veraPDF
+# flavour is one more `--flavour` argument of scripts/validate-pdf.ts.
+
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/**
+            - fixtures/**
+            - scripts/validate-pdf.ts
+            - scripts/standards/**
+            - package.json
+            - bun.lock
+            - .github/workflows/standards.yml
+    push:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/**
+            - fixtures/**
+            - scripts/validate-pdf.ts
+            - scripts/standards/**
+            - package.json
+            - bun.lock
+            - .github/workflows/standards.yml
+    workflow_dispatch:
+
+concurrency:
+    group: standards-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    BUN_VERSION: 1.4.5
+    CARGO_TERM_COLOR: always
+    CARGO_BUILD_WARNINGS: deny
+
+jobs:
+    validate:
+        name: veraPDF and Mustang
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Set up Java
+              # veraPDF and Mustang need Java 17 or later.
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+              with:
+                  distribution: temurin
+                  java-version: '21'
+                  java-package: jre
+
+            - name: Cache validators
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: node_modules/.cache/rentnerpdf-standards
+                  key: standards-validators-${{ hashFiles('scripts/standards/tools.ts') }}
+
+            - name: Install verified validators
+              # Downloads what the cache lacks and checks every jar's SHA-256.
+              run: bun scripts/validate-pdf.ts --install
+
+            - name: Build native binding
+              run: bun run build:native:debug
+
+            - name: Validate PDF/A-3b, PDF/UA-1 and ZUGFeRD
+              run: bun scripts/validate-pdf.ts --flavour 3b --flavour ua1 --zugferd --out standards-output
+
+            - name: Upload rendered PDFs
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: standards-output
+                  path: standards-output
+                  if-no-files-found: ignore
+                  retention-days: 7

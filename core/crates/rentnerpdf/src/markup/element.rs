@@ -213,16 +213,23 @@ fn require<T>(kind: Kind, value: Option<T>, name: &str) -> Result<T, Error> {
     value.ok_or_else(|| invalid(format!("<{}> needs the attribute `{name}`", kind.tag())))
 }
 
-/// A document element's attributes: its metadata and output options; the
-/// pages follow as children.
+/// The document's metadata, options, standards, attachments and Factur-X
+/// descriptor; its pages follow as child elements.
 pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, Debug<'a>), Error> {
     let mut meta = Meta::default();
-    let mut tagged = None;
-    let mut standards = Vec::new();
+    let mut document = Document {
+        v: IR_VERSION,
+        meta: Meta::default(),
+        pages: Vec::new(),
+        channel: None,
+        standards: Vec::new(),
+        attachments: Vec::new(),
+        factur_x: None,
+        tagged: None,
+    };
     let debug = read(Kind::Document, attributes, |name, value| {
         Some(match name {
-            "tagged" => set(&mut tagged, values::boolean(value)),
-            "standards" => values::json(value).map(|list| standards = list),
+            "tagged" => set(&mut document.tagged, values::boolean(value)),
             "title" => set(&mut meta.title, values::string(value)),
             "author" => set(&mut meta.author, values::string(value)),
             "subject" => set(&mut meta.subject, values::string(value)),
@@ -230,17 +237,15 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
             "lang" => set(&mut meta.lang, values::string(value)),
             "creator" => set(&mut meta.creator, values::string(value)),
             "creation-date" => set(&mut meta.creation_date, values::string(value)),
+            "standards" => values::json(value).map(|standards| document.standards = standards),
+            "attachments" => {
+                values::json(value).map(|attachments| document.attachments = attachments)
+            }
+            "factur-x" => set(&mut document.factur_x, values::json(value)),
             _ => return None,
         })
     })?;
-    let document = Document {
-        v: IR_VERSION,
-        meta,
-        pages: Vec::new(),
-        channel: None,
-        standards,
-        tagged,
-    };
+    document.meta = meta;
     Ok((document, debug))
 }
 

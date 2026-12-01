@@ -16,7 +16,7 @@ pub use fields::{
     MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberStyle, PageScope, Placeholder,
     TextContent, TextPart, TotalPagesField,
 };
-pub use standard::Standard;
+pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
     FlexWrap, FontStyle, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style, StyleLength,
@@ -51,6 +51,14 @@ pub struct Document {
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Standard>>", optional))]
     pub standards: Vec<Standard>,
+    /// Files embedded in the PDF, in the order viewers list them.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Attachment>>", optional))]
+    pub attachments: Vec<Attachment>,
+    /// The Factur-X / ZUGFeRD descriptor in the XMP metadata.
+    #[serde(rename = "facturX")]
+    #[cfg_attr(feature = "typescript", ts(rename = "facturX", optional))]
+    pub factur_x: Option<FacturX>,
     /// Writes a tagged PDF: a structure tree in reading order (headings,
     /// paragraphs, lists, tables with their headers, figures with alt
     /// text, links), with headers, footers, page numbers and decoration

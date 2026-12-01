@@ -1,6 +1,7 @@
-//! Tagged PDF output: the serialize settings of a document's standards,
-//! marked content for the display list's [`MarkSpan`]s and the structure
-//! tree as krilla's tag tree.
+//! Tagged PDF output: marked content for the display list's [`MarkSpan`]s
+//! and the structure tree as krilla's tag tree. krilla's serialize settings
+//! (tagging is on by default; PDF/UA-1 adds its validator) come from
+//! [`crate::standard`].
 //!
 //! krilla requires every identifier it hands out to have exactly one parent
 //! in the tag tree. The structure tree places every content key the painter
@@ -10,8 +11,6 @@
 use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroU32};
 
-use krilla::SerializeSettings;
-use krilla::configure::{Accessibility, ConfigurationBuilder, ValidationError, ValidationReport};
 use krilla::geom::Rect;
 use krilla::surface::Surface;
 use krilla::tagging::{
@@ -20,30 +19,7 @@ use krilla::tagging::{
 };
 
 use crate::display::{ArtifactKind, ContentKey, ElementKind, Kid, Mark, MarkSpan, Structure};
-use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, HeaderScope};
-
-/// krilla's settings for `document`: the defaults for untagged documents,
-/// so their bytes do not change; tagging and the PDF/UA-1 validator for
-/// tagged ones.
-pub(super) fn settings(document: &Document) -> Result<SerializeSettings, Error> {
-    let mut settings = SerializeSettings::default();
-    if !document.is_tagged() {
-        return Ok(settings);
-    }
-    settings.enable_tagging = true;
-    let mut configuration = ConfigurationBuilder::new();
-    if document.is_pdfua() {
-        configuration = configuration.with_accessibility_validator(Accessibility::UA1);
-    }
-    settings.configuration = configuration.finish().map_err(|error| {
-        Error::new(
-            ErrorCode::Internal,
-            format!("the PDF standards cannot be combined: {error:?}"),
-        )
-    })?;
-    Ok(settings)
-}
+use crate::ir::HeaderScope;
 
 /// The identifiers krilla returned for marked content and tagged
 /// annotations, per content key in paint order.
@@ -235,42 +211,5 @@ fn tag_kind(kind: &ElementKind, alt: Option<&str>) -> TagKind {
             .with_col_span(span(*col_span))
             .into(),
         ElementKind::Link => Tag::Link.into(),
-    }
-}
-
-/// The error for krilla's report of what keeps the document from its
-/// standard: the first problem, described.
-pub(super) fn validation_error(report: &ValidationReport) -> Error {
-    let detail = report.first().map_or_else(
-        || "unknown problem".to_owned(),
-        |(error, _)| describe(error),
-    );
-    let more = report.len().saturating_sub(1);
-    let message = if more == 0 {
-        format!("the PDF does not meet its standard: {detail}")
-    } else {
-        format!("the PDF does not meet its standard: {detail} (and {more} more problems)")
-    };
-    Error::new(ErrorCode::StandardViolation, message)
-}
-
-fn describe(error: &ValidationError) -> String {
-    match error {
-        ValidationError::ContainsNotDefGlyph(_, _, text) => {
-            format!("no font has a glyph for {text:?}; register a font that covers it")
-        }
-        ValidationError::NoCodepointMapping(..) | ValidationError::InvalidCodepointMapping(..) => {
-            "a glyph does not map to a character".to_owned()
-        }
-        ValidationError::RestrictedLicense(_) => {
-            "a font's license does not allow embedding it".to_owned()
-        }
-        ValidationError::NoDocumentTitle => "the document has no title".to_owned(),
-        ValidationError::NoDocumentLanguage => "the document has no language".to_owned(),
-        ValidationError::MissingAltText(_) => "a figure has no alt text".to_owned(),
-        ValidationError::MissingHeadingTitle => "a heading has no text".to_owned(),
-        ValidationError::MissingAnnotationAltText(_) => "a link has no description".to_owned(),
-        ValidationError::EmbeddedPDF(_) => "embedded PDF pages (letterheads)".to_owned(),
-        other => format!("{other:?}"),
     }
 }

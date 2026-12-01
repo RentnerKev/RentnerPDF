@@ -16,6 +16,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Tables](#tables)
 - [Page templates and placeholders](#page-templates-and-placeholders)
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
+- [PDF/A and attachments](#pdfa-and-attachments)
 - [Accessibility: tagged PDF and PDF/UA-1](#accessibility-tagged-pdf-and-pdfua-1)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
 - [Limits](#limits)
@@ -907,6 +908,38 @@ const navigation = (
 - `Link` wraps boxes (inline links in a paragraph need inline text runs, which are not supported yet). `#id` jumps to a node with that `id` or an `Anchor`; ids also work from other documents (`contract.pdf#terms`).
 - `Text` with `role="h1"` … `"h6"` becomes a bookmark at its level. `bookmark="Title"` or `{ title, level }` adds or renames one; `false` removes it.
 
+## PDF/A and attachments
+
+`standard` makes the PDF conform to PDF/A-2b, 2u, 3b or 3u (`'pdf-a-2b'` … `'pdf-a-3u'`; `'pdf-ua-1'` is [accessibility](#accessibility-tagged-pdf-and-pdfua-1)): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, letterheads (pages of other PDFs), characters no font covers, attachments in PDF/A-2, attachments without `mimeType` or `description` in PDF/A-3. `attachments` embed files, in PDF/A-3 or without a standard:
+
+<!-- snippet: web/src/tests/docs/usage/standards.tsx#standards -->
+
+```tsx
+const archived = (
+    <Document
+        title="Annual report 2026"
+        lang="en-GB"
+        creationDate="2026-12-01T09:30:00+01:00" // PDF/A needs a date
+        standard="pdf-a-3b"
+        attachments={[
+            {
+                name: 'revenue.csv',
+                src: csv, // bytes, or a string embedded as UTF-8
+                mimeType: 'text/csv',
+                description: 'Monthly revenue behind the charts',
+                relationship: 'Data',
+            },
+        ]}
+    >
+        <Page className="p-page">
+            <Text role="h1">Annual report 2026</Text>
+        </Page>
+    </Document>
+)
+```
+
+`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3; `modificationDate` is optional (PDF/A-3 falls back to `creationDate`, the engine never reads the clock). For electronic invoices, `facturX={{ conformanceLevel: 'EN 16931' }}` adds the Factur-X / ZUGFeRD descriptor; see the [ZUGFeRD recipe](recipes/zugferd.md). The same props work with React and the `document()` factory.
+
 ## Accessibility: tagged PDF and PDF/UA-1
 
 `tagged` on `Document` writes a structure tree, so screen readers, reflow and text export follow headings, lists and tables in reading order. `standard="pdf-ua-1"` also makes the file a PDF/UA-1 document (ISO 14289-1): tagged, with the title in the viewer's title bar and the PDF/UA identification in its metadata.
@@ -1018,7 +1051,7 @@ try {
 | `LIMIT_EXCEEDED`     | A [limit](#limits) was hit                                                                   |
 | `INCOMPLETE_RENDER`  | The React render did not complete (an error or pending `<Suspense>` boundary)                |
 | `ABORTED`            | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render                              |
-| `STANDARD_VIOLATION` | The document breaks its `standard`, for example PDF/UA-1 without `title` or alt text         |
+| `STANDARD_VIOLATION` | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
 | `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack.

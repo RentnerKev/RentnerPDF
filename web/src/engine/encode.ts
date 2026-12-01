@@ -1,10 +1,11 @@
 // Encodes a document for the engine (D-06): the structure as UTF-8 JSON, and
-// image bytes, SVG markup and letterhead PDFs as separate asset buffers that
-// the JSON references by index. The cells of data-driven tables go into the
+// image bytes, SVG markup, letterhead PDFs and attachments as separate asset
+// buffers that the JSON references by index. The cells of data-driven tables go into the
 // columnar channel, three more asset buffers (`channel.ts`). Subtrees without
 // either are passed to JSON.stringify unchanged, so documents without assets
 // cost no copy beyond the page objects.
 import type {
+    Attachment,
     Letterhead,
     Node,
     Page,
@@ -13,6 +14,7 @@ import type {
     TableChild,
 } from '../ir/ir.generated.ts'
 import type {
+    AttachmentInput,
     DocumentInput,
     LetterheadInput,
     NodeInput,
@@ -21,7 +23,7 @@ import type {
     TableNodeInput,
 } from '../ir/Types/input.ts'
 import { IR_VERSION } from '../ir/version.ts'
-import { Assets, isImageSource } from './assets.ts'
+import { Assets, isAttachmentSource, isImageSource } from './assets.ts'
 import { ColumnarChannel, encodeDataTable } from './channel.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
@@ -92,6 +94,17 @@ class DocumentEncoder {
             )
         }
         return result
+    }
+
+    attachments(attachments: readonly AttachmentInput[]): Attachment[] {
+        return attachments.map(({ src, ...fields }, index) => {
+            if (!isAttachmentSource(src)) {
+                throw new Error(
+                    `INVALID_DOCUMENT: attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string (at attachments[${index}].src)`,
+                )
+            }
+            return { asset: this.assets.attachment(src), ...fields }
+        })
     }
 
     #letterhead(letterhead: LetterheadInput, path: string): Letterhead {
@@ -238,10 +251,15 @@ export function encodeDocument(document: DocumentInput): EncodedDocument {
     const channel = encoder.channel.finish((buffer) =>
         encoder.assets.push(buffer),
     )
-    const json = JSON.stringify(
-        channel === undefined
-            ? { ...document, v: document.v ?? IR_VERSION, pages }
-            : { ...document, v: document.v ?? IR_VERSION, pages, channel },
-    )
+    const encoded: Record<string, unknown> = {
+        ...document,
+        v: document.v ?? IR_VERSION,
+        pages,
+    }
+    if (channel !== undefined) encoded.channel = channel
+    if (document.attachments !== undefined) {
+        encoded.attachments = encoder.attachments(document.attachments)
+    }
+    const json = JSON.stringify(encoded)
     return { ir: utf8.encode(json), assets: encoder.assets.buffers }
 }

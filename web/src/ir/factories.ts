@@ -2,6 +2,7 @@
 // these calls, and code without JSX can use them directly.
 import type {
     AnchorAttributes,
+    AttachmentAttributes,
     BookmarkInput,
     CellAttributes,
     DataTableAttributes,
@@ -35,6 +36,7 @@ import type {
     TotalPagesField,
 } from './ir.generated.ts'
 import type {
+    AttachmentInput,
     CellNodeInput,
     DocumentInput,
     ImageNodeInput,
@@ -193,14 +195,27 @@ export function document(
         documentMeta === undefined
             ? { v: IR_VERSION, pages: [...pages] }
             : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
-    const { standard, tagged } = attributes
+    const { standard, attachments, facturX, tagged } = attributes
     if (standard !== undefined) {
         result.standards =
             typeof standard === 'string' ? [standard] : [...standard]
     }
+    if (attachments !== undefined) {
+        result.attachments = attachments.map(attachmentOf)
+    }
+    if (facturX !== undefined) result.facturX = { ...facturX }
     if (tagged !== undefined) result.tagged = tagged
     return result
 }
+
+/** An attachment with its date as ISO 8601. */
+const attachmentOf = ({
+    modificationDate,
+    ...rest
+}: AttachmentAttributes): AttachmentInput =>
+    modificationDate === undefined
+        ? { ...rest }
+        : { ...rest, modificationDate: isoDate(modificationDate) }
 
 /**
  * Builds a page template from its attributes, header, footer, variants and
