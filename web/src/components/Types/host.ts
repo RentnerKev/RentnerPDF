@@ -6,5 +6,7 @@ export type HostName =
     | 'Text'
     | 'Image'
     | 'Svg'
+    | 'Link'
+    | 'Anchor'
     | 'PageBreak'
     | 'Keep'

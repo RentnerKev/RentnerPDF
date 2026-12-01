@@ -5,9 +5,11 @@
 import { hostName } from '../components/host.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
+    AnchorAttributes,
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
+    LinkAttributes,
     PageAttributes,
     SvgAttributes,
     TextAttributes,
@@ -15,9 +17,11 @@ import type {
 } from '../components/Types/props.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import {
+    anchor,
     document,
     image,
     keep,
+    link,
     page,
     pageBreak,
     svg,
@@ -342,6 +346,21 @@ function build(
                 element,
             }
             break
+        case 'Link':
+            item = {
+                kind: 'node',
+                value: link(props as LinkAttributes, nodesOf(items, element)),
+                element,
+            }
+            break
+        case 'Anchor':
+            noChildren(items, element)
+            item = {
+                kind: 'node',
+                value: anchor(props as AnchorAttributes),
+                element,
+            }
+            break
         case 'PageBreak':
             noChildren(items, element)
             item = { kind: 'node', value: pageBreak(), element }
@@ -417,7 +436,7 @@ const nodesOf = (items: readonly Item[], parent: PdfElement): NodeInput[] => {
     return nodes
 }
 
-/** `Image`, `Svg` and `PageBreak` render no children; blank text is ignored. */
+/** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */
 const noChildren = (items: readonly Item[], parent: PdfElement): void => {
     const child = items.find(
         (item) => item.kind !== 'text' || !isBlank(item.value),

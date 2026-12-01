@@ -1,43 +1,115 @@
 //! Painting: page fragments become display-list items in fragment order, so
-//! a box's background and borders come before its content.
+//! a box's background and borders come before its content. Link boxes get a
+//! clickable area per fragment; anchors and outline entries point at the
+//! first fragment of their box.
+
+use std::collections::BTreeMap;
 
 use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::tree::{BoxId, BoxKind, BoxTree};
-use crate::display::{Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem};
+use crate::display::{
+    Anchor, Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem, LinkArea,
+    OutlineEntry, Position,
+};
 
 pub(super) fn paint(tree: &BoxTree, pagination: &Pagination) -> DisplayList {
-    let pages = pagination
-        .pages
-        .iter()
-        .filter_map(|page| {
-            let template = tree.templates.get(page.template)?;
-            let mut painter = Painter {
-                tree,
-                items: Vec::new(),
-            };
-            if let Some(background) = template.background {
-                painter.rect(0.0, 0.0, template.width, template.height, background);
-            }
-            for fragment in &page.fragments {
-                painter.fragment(fragment);
-            }
-            Some(DisplayPage {
-                width: template.width,
-                height: template.height,
-                items: painter.items,
-            })
-        })
-        .collect();
-    DisplayList { pages }
+    // The first fragment of every box with an anchor or outline entry; box
+    // ids follow document order.
+    let mut positions = BTreeMap::new();
+    let mut pages = Vec::with_capacity(pagination.pages.len());
+    for page in &pagination.pages {
+        let Some(template) = tree.templates.get(page.template) else {
+            continue;
+        };
+        let mut painter = Painter {
+            tree,
+            page: pages.len(),
+            items: Vec::new(),
+            links: Vec::new(),
+            positions: &mut positions,
+        };
+        if let Some(background) = template.background {
+            painter.rect(0.0, 0.0, template.width, template.height, background);
+        }
+        for fragment in &page.fragments {
+            painter.fragment(fragment);
+        }
+        let (items, links) = (painter.items, painter.links);
+        pages.push(DisplayPage {
+            width: template.width,
+            height: template.height,
+            items,
+            links,
+        });
+    }
+    let mut anchors = Vec::new();
+    let mut outline = Vec::new();
+    for (id, position) in positions {
+        let Some(nav) = &tree.node(id).nav else {
+            continue;
+        };
+        if let Some(name) = &nav.id {
+            anchors.push(Anchor {
+                name: name.clone(),
+                position,
+            });
+        }
+        if let Some(mark) = &nav.bookmark {
+            outline.push(OutlineEntry {
+                title: mark.title.clone(),
+                level: mark.level,
+                position,
+            });
+        }
+    }
+    DisplayList {
+        pages,
+        anchors,
+        outline,
+    }
 }
 
 struct Painter<'t> {
     tree: &'t BoxTree,
+    /// Index of the page in the output.
+    page: usize,
     items: Vec<DisplayItem>,
+    links: Vec<LinkArea>,
+    positions: &'t mut BTreeMap<BoxId, Position>,
 }
 
 impl Painter<'_> {
+    /// Records what a box fragment at `x`, `y` adds to navigation: the
+    /// clickable area of a link and, for the box's first fragment, where
+    /// its anchor and outline entry point.
+    fn navigate(&mut self, id: BoxId, x: f32, y: f32, height: f32, first: bool) {
+        let node = self.tree.node(id);
+        let Some(nav) = &node.nav else {
+            return;
+        };
+        let width = node.layout.size.width;
+        if let Some(target) = &nav.link
+            && width > 0.0
+            && height > 0.0
+        {
+            self.links.push(LinkArea {
+                x,
+                y,
+                width,
+                height,
+                target: target.clone(),
+            });
+        }
+        if first && (nav.id.is_some() || nav.bookmark.is_some()) {
+            self.positions.entry(id).or_insert(Position {
+                page: self.page,
+                x,
+                y,
+            });
+        }
+    }
+
     fn rect(&mut self, x: f32, y: f32, width: f32, height: f32, fill: Fill) {
         if width > 0.0 && height > 0.0 {
             self.items.push(DisplayItem::Rect(FilledRect {
@@ -52,15 +124,31 @@ impl Painter<'_> {
 
     fn fragment(&mut self, fragment: &Fragment) {
         match &fragment.kind {
-            FragmentKind::Box { first, last } => self.decoration(
-                fragment.node,
-                fragment.x,
-                fragment.y,
-                fragment.height,
-                *first,
-                *last,
-            ),
+            FragmentKind::Box { first, last } => {
+                self.navigate(
+                    fragment.node,
+                    fragment.x,
+                    fragment.y,
+                    fragment.height,
+                    *first,
+                );
+                self.decoration(
+                    fragment.node,
+                    fragment.x,
+                    fragment.y,
+                    fragment.height,
+                    *first,
+                    *last,
+                );
+            }
             FragmentKind::Lines { lines, .. } => {
+                self.navigate(
+                    fragment.node,
+                    fragment.x,
+                    fragment.y,
+                    fragment.height,
+                    lines.start == 0,
+                );
                 self.lines(fragment.node, fragment.x, fragment.y, lines.clone());
             }
             FragmentKind::Atomic { .. } | FragmentKind::Positioned => {
@@ -162,6 +250,7 @@ impl Painter<'_> {
         if node.is_hidden() {
             return;
         }
+        self.navigate(id, x, y, node.layout.size.height, true);
         self.decoration(id, x, y, node.layout.size.height, true, true);
         match &node.kind {
             BoxKind::Text(leaf) => {

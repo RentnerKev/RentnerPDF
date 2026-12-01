@@ -2,6 +2,7 @@
 // typecheck script runs them with both runtimes: `react-jsxdev` from the
 // config and `--jsx react-jsx`.
 import {
+    Anchor,
     type Component,
     createContext,
     Document,
@@ -11,12 +12,14 @@ import {
     Image,
     Keep,
     type KeepProps,
+    Link,
     Page,
     PageBreak,
     type PageProps,
     type PdfElement,
     type PdfNode,
     renderToIr,
+    Svg,
     Text,
     type TextProps,
     useContext,
@@ -101,6 +104,34 @@ export const imageWithChildren = <Image src={logo}>Caption</Image>
 
 // @ts-expect-error -- a page break takes no props.
 export const styledBreak = <PageBreak className="mt-4" />
+
+export const navigation = (
+    <Document creator="Billing" creationDate={new Date(0)}>
+        <Page>
+            <Text role="h1" bookmark={false} id="top">
+                Title
+            </Text>
+            <Svg src="<svg/>" className="w-32" bookmark="Chart" />
+            <Svg src={logo} bookmark={{ title: 'Logo', level: 2 }} />
+            <Link href="#top" className="underline">
+                <Text>Back to top</Text>
+            </Link>
+            <Anchor id="end" />
+        </Page>
+    </Document>
+)
+
+// @ts-expect-error -- a link needs its target.
+export const linkWithoutHref = <Link>Go</Link>
+
+// @ts-expect-error -- an anchor needs its name.
+export const anchorWithoutId = <Anchor />
+
+// @ts-expect-error -- an SVG has no children.
+export const svgWithChildren = <Svg src="<svg/>">Caption</Svg>
+
+// @ts-expect-error -- `bookmark: true` is not a title.
+export const bookmarkTrue = <Text bookmark>Heading</Text>
 
 export const viaJsx: PdfElement = jsx(Document, {
     title: 'Programmatic',

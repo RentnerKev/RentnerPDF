@@ -14,12 +14,59 @@ pub(crate) struct Fill {
 
 pub(crate) struct DisplayList {
     pub(crate) pages: Vec<DisplayPage>,
+    /// Link destinations of nodes with an `id`, in document order.
+    pub(crate) anchors: Vec<Anchor>,
+    /// The document outline (bookmarks) in document order.
+    pub(crate) outline: Vec<OutlineEntry>,
 }
 
 pub(crate) struct DisplayPage {
     pub(crate) width: f32,
     pub(crate) height: f32,
     pub(crate) items: Vec<DisplayItem>,
+    /// Clickable areas, written as link annotations.
+    pub(crate) links: Vec<LinkArea>,
+}
+
+/// Where a link goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LinkTarget {
+    /// A URI opened by the viewer's application.
+    Uri(String),
+    /// The anchor of the node with this `id`.
+    Anchor(String),
+}
+
+/// A clickable rectangle of one page fragment of a link box.
+pub(crate) struct LinkArea {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) target: LinkTarget,
+}
+
+/// The top left corner of a node's first fragment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Position {
+    /// Index of the page in the output.
+    pub(crate) page: usize,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+}
+
+/// A named destination: where links to `#name` jump.
+pub(crate) struct Anchor {
+    pub(crate) name: String,
+    pub(crate) position: Position,
+}
+
+/// One bookmark; entries nest by `level` in list order.
+pub(crate) struct OutlineEntry {
+    pub(crate) title: String,
+    /// From 1.
+    pub(crate) level: u8,
+    pub(crate) position: Position,
 }
 
 pub(crate) enum DisplayItem {

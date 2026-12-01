@@ -35,6 +35,8 @@ pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Resul
     let document: Document = serde_json::from_slice(input)
         .map_err(|error| Error::new(ErrorCode::InvalidDocument, error.to_string()))?;
     validate(&document, assets.len(), limits)?;
+    crate::metadata::validate(&document.meta)?;
+    crate::navigation::validate(&document)?;
     Ok(document)
 }
 

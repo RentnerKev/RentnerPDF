@@ -1,16 +1,22 @@
 //! Writes a display list with krilla (D-20). krilla derives ToUnicode and
 //! ActualText from each glyph's text range, subsets the embedded fonts and
 //! embeds each image once, however often it is drawn; krilla-svg draws SVGs
-//! as vectors, with their text as real text in the engine's fonts.
+//! as vectors, with their text as real text in the engine's fonts. Anchors
+//! become named destinations, links become link annotations and the outline
+//! becomes bookmarks.
 
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::ops::Range;
 
+use krilla::action::{Action, LinkAction};
+use krilla::annotation::{Annotation, LinkAnnotation, Target};
 use krilla::color::rgb;
+use krilla::destination::{Destination, NamedDestination, XyzDestination};
 use krilla::error::KrillaError;
 use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
-use krilla::metadata::Metadata;
 use krilla::num::NormalizedF32;
+use krilla::outline::{Outline, OutlineNode};
 use krilla::page::PageSettings;
 use krilla::paint::{Fill as PdfFill, FillRule};
 use krilla::surface::{Location, Surface};
@@ -19,7 +25,10 @@ use krilla::{Document as PdfDocument, SerializeSettings};
 use krilla_svg::{SurfaceExt, SvgSettings};
 
 use crate::assets::Assets;
-use crate::display::{DisplayItem, DisplayList, Fill, FilledRect, ImageItem};
+use crate::display::{
+    DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
+    Position,
+};
 use crate::error::{Error, ErrorCode};
 use crate::ir::Meta;
 use crate::text::{FontRegistry, ShapedGlyph};
@@ -57,7 +66,20 @@ pub(crate) fn write(
     meta: &Meta,
 ) -> Result<Vec<u8>, Error> {
     let mut document = PdfDocument::new_with(SerializeSettings::default());
-    document.set_metadata(metadata(meta));
+    document.set_metadata(crate::metadata::metadata(meta));
+    // Every anchor is a named destination, so `file.pdf#id` links from
+    // other documents reach it too.
+    let mut anchors = HashMap::with_capacity(list.anchors.len());
+    for anchor in &list.anchors {
+        let destination = NamedDestination::new(anchor.name.clone(), xyz(anchor.position));
+        document
+            .register_named_destination(destination.clone())
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate anchor at write time"))?;
+        anchors.insert(anchor.name.as_str(), destination);
+    }
+    if !list.outline.is_empty() {
+        document.set_outline(outline(&list.outline));
+    }
     // IR paths of drawn images; krilla reports image errors with a location,
     // which is the index into this list plus one.
     let mut image_paths: Vec<&str> = Vec::new();
@@ -98,6 +120,11 @@ pub(crate) fn write(
             }
         }
         surface.finish();
+        for link in &page.links {
+            if let Some(annotation) = link_annotation(link, &anchors) {
+                pdf_page.add_annotation(annotation);
+            }
+        }
         pdf_page.finish();
     }
     document.finish().map_err(|error| {
@@ -193,22 +220,56 @@ fn draw_image(
     Ok(())
 }
 
-fn metadata(meta: &Meta) -> Metadata {
-    let mut metadata = Metadata::new().producer(format!("RentnerPDF {}", crate::engine_version()));
-    if let Some(title) = &meta.title {
-        metadata = metadata.title(title.clone());
+fn xyz(position: Position) -> XyzDestination {
+    XyzDestination::new(position.page, Point::from_xy(position.x, position.y))
+}
+
+/// A link annotation over `link`; `None` for an area too small to click and
+/// for a link to a node that is not drawn (`display: none`).
+fn link_annotation(
+    link: &LinkArea,
+    anchors: &HashMap<&str, NamedDestination>,
+) -> Option<Annotation> {
+    let rect = Rect::from_xywh(link.x, link.y, link.width, link.height)?;
+    let target = match &link.target {
+        LinkTarget::Uri(uri) => Target::Action(Action::Link(LinkAction::new(uri.clone()))),
+        LinkTarget::Anchor(name) => {
+            Target::Destination(Destination::Named(anchors.get(name.as_str())?.clone()))
+        }
+    };
+    Some(Annotation::new_link(
+        LinkAnnotation::new(rect, target),
+        None,
+    ))
+}
+
+/// Nests the flat outline: an entry is a child of the closest earlier entry
+/// with a lower level.
+fn outline(entries: &[OutlineEntry]) -> Outline {
+    fn attach(outline: &mut Outline, open: &mut [(u8, OutlineNode)], node: OutlineNode) {
+        match open.last_mut() {
+            Some((_, parent)) => parent.push_child(node),
+            None => outline.push_child(node),
+        }
     }
-    if let Some(author) = &meta.author {
-        metadata = metadata.authors(vec![author.clone()]);
+    let mut outline = Outline::new();
+    // Entries that may still get children, from the top level down.
+    let mut open: Vec<(u8, OutlineNode)> = Vec::new();
+    for entry in entries {
+        while let Some((level, _)) = open.last()
+            && *level >= entry.level
+        {
+            if let Some((_, node)) = open.pop() {
+                attach(&mut outline, &mut open, node);
+            }
+        }
+        open.push((
+            entry.level,
+            OutlineNode::new(entry.title.clone(), xyz(entry.position)),
+        ));
     }
-    if let Some(subject) = &meta.subject {
-        metadata = metadata.description(subject.clone());
+    while let Some((_, node)) = open.pop() {
+        attach(&mut outline, &mut open, node);
     }
-    if !meta.keywords.is_empty() {
-        metadata = metadata.keywords(meta.keywords.clone());
-    }
-    if let Some(lang) = &meta.lang {
-        metadata = metadata.language(lang.clone());
-    }
-    metadata
+    outline
 }

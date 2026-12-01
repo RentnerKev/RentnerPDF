@@ -10,7 +10,19 @@ export type Meta = { title?: string, author?: string, subject?: string, keywords
 /**
  * Natural language of the document as a BCP 47 tag, for example `de-DE`.
  */
-lang?: string, };
+lang?: string, 
+/**
+ * The application that created the content, for example `Billing 4.2`.
+ * The producer is always `RentnerPDF` with its version.
+ */
+creator?: string, 
+/**
+ * Creation date, for example `2026-12-01T09:30:00Z`: a date
+ * (`YYYY-MM-DD`) or a date and time (`THH:MM`, optional `:SS` and
+ * fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
+ * no default, so the same input always gives the same bytes.
+ */
+creationDate?: string, };
 
 export type Page = { size?: PageSize, orientation?: Orientation, 
 /**
@@ -49,7 +61,18 @@ role?: string,
 /**
  * Language of this subtree as a BCP 47 tag.
  */
-lang?: string, };
+lang?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, 
+/**
+ * Makes the box a link: `#id` jumps to the node with that `id`; an
+ * `http`, `https`, `mailto` or `tel` URI opens in the viewer's
+ * application. Each page fragment of the box is clickable.
+ */
+href?: string, bookmark?: Bookmark, };
 
 export type TextNode = { text: string, 
 /**
@@ -71,7 +94,12 @@ lang?: string,
 /**
  * Replacement text for assistive technology.
  */
-alt?: string, };
+alt?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, bookmark?: Bookmark, };
 
 export type ImageNode = { 
 /**
@@ -95,7 +123,12 @@ style?: Style,
  * Structure role for tagged PDF, for example `artifact` for a
  * decorative image (used from Phase 5).
  */
-role?: string, };
+role?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, bookmark?: Bookmark, };
 
 export type SvgNode = { 
 /**
@@ -119,7 +152,25 @@ style?: Style,
  * Structure role for tagged PDF, for example `artifact` for a
  * decorative graphic (used from Phase 5).
  */
-role?: string, };
+role?: string, 
+/**
+ * Anchor name that links (`#id`) and the outline point to; unique in
+ * the document.
+ */
+id?: string, bookmark?: Bookmark, };
+
+export type Bookmark = { 
+/**
+ * The entry's text; text nodes default to their text, other nodes
+ * need one.
+ */
+title?: string, 
+/**
+ * Nesting level from 1; defaults to the heading level of a heading,
+ * else 1. `0` removes the node from the outline, for example a heading
+ * that should not get an automatic entry.
+ */
+level?: number, };
 
 export type Style = { display?: Display, width?: StyleLength, height?: StyleLength, minWidth?: StyleLength, minHeight?: StyleLength, maxWidth?: StyleLength, maxHeight?: StyleLength, padding?: StyleLength, paddingTop?: StyleLength, paddingRight?: StyleLength, paddingBottom?: StyleLength, paddingLeft?: StyleLength, margin?: StyleLength, marginTop?: StyleLength, marginRight?: StyleLength, marginBottom?: StyleLength, marginLeft?: StyleLength, flexDirection?: FlexDirection, flexWrap?: FlexWrap, flexGrow?: number, flexShrink?: number, flexBasis?: StyleLength, alignItems?: AlignItems, alignSelf?: AlignSelf, justifyContent?: JustifyContent, gap?: StyleLength, rowGap?: StyleLength, columnGap?: StyleLength, 
 /**

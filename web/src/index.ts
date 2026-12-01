@@ -1,9 +1,11 @@
 import { nativeBinding } from './native/loader.ts'
 
 export {
+    Anchor,
     Document,
     Image,
     Keep,
+    Link,
     Page,
     PageBreak,
     Svg,
@@ -11,6 +13,9 @@ export {
     View,
 } from './components/components.ts'
 export type {
+    AnchorAttributes,
+    AnchorProps,
+    BookmarkInput,
     BoxAttributes,
     DocumentAttributes,
     DocumentProps,
@@ -18,6 +23,9 @@ export type {
     ImageProps,
     KeepAttributes,
     KeepProps,
+    LinkAttributes,
+    LinkProps,
+    NavigationAttributes,
     PageAttributes,
     PageBreakProps,
     PageProps,
@@ -48,9 +56,11 @@ export type {
     RentnerPdfWarningCode,
 } from './engine/Types/render-result.ts'
 export {
+    anchor,
     document,
     image,
     keep,
+    link,
     page,
     pageBreak,
     svg,

@@ -43,6 +43,33 @@ pub struct Meta {
     pub keywords: Vec<String>,
     /// Natural language of the document as a BCP 47 tag, for example `de-DE`.
     pub lang: Option<String>,
+    /// The application that created the content, for example `Billing 4.2`.
+    /// The producer is always `RentnerPDF` with its version.
+    pub creator: Option<String>,
+    /// Creation date, for example `2026-12-01T09:30:00Z`: a date
+    /// (`YYYY-MM-DD`) or a date and time (`THH:MM`, optional `:SS` and
+    /// fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
+    /// no default, so the same input always gives the same bytes.
+    #[serde(rename = "creationDate")]
+    #[cfg_attr(feature = "typescript", ts(rename = "creationDate"))]
+    pub creation_date: Option<String>,
+}
+
+/// An entry of the document outline (bookmarks). Text nodes with a heading
+/// role (`h1`–`h6`) get one automatically, titled with their text, at the
+/// heading's level; `bookmark` adds one to any node or changes it. Entries
+/// nest by level in document order and point at the node's first fragment.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct Bookmark {
+    /// The entry's text; text nodes default to their text, other nodes
+    /// need one.
+    pub title: Option<String>,
+    /// Nesting level from 1; defaults to the heading level of a heading,
+    /// else 1. `0` removes the node from the outline, for example a heading
+    /// that should not get an automatic entry.
+    pub level: Option<u8>,
 }
 
 /// A page template; content that does not fit continues on further pages of
@@ -160,7 +187,7 @@ pub enum Node {
     Svg(SvgNode),
 }
 
-/// A generic box that groups children.
+/// A generic box that groups children; with `href` it is a link.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
@@ -177,6 +204,14 @@ pub struct ViewNode {
     pub role: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
     pub lang: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    /// Makes the box a link: `#id` jumps to the node with that `id`; an
+    /// `http`, `https`, `mailto` or `tel` URI opens in the viewer's
+    /// application. Each page fragment of the box is clickable.
+    pub href: Option<String>,
+    pub bookmark: Option<Bookmark>,
 }
 
 /// A paragraph of text; `\n` starts a new line.
@@ -196,6 +231,10 @@ pub struct TextNode {
     pub lang: Option<String>,
     /// Replacement text for assistive technology.
     pub alt: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    pub bookmark: Option<Bookmark>,
 }
 
 /// A raster image (PNG, JPEG, GIF or WebP), laid out as an atomic replaced
@@ -218,6 +257,10 @@ pub struct ImageNode {
     /// Structure role for tagged PDF, for example `artifact` for a
     /// decorative image (used from Phase 5).
     pub role: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    pub bookmark: Option<Bookmark>,
 }
 
 /// An SVG drawn as vectors, laid out like an image: an atomic replaced box
@@ -241,4 +284,8 @@ pub struct SvgNode {
     /// Structure role for tagged PDF, for example `artifact` for a
     /// decorative graphic (used from Phase 5).
     pub role: Option<String>,
+    /// Anchor name that links (`#id`) and the outline point to; unique in
+    /// the document.
+    pub id: Option<String>,
+    pub bookmark: Option<Bookmark>,
 }

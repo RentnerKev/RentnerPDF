@@ -66,3 +66,9 @@ page 6: 300.00 x 200.00
   text 12.00 69.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 18 of a template that overflows its page."
   text 12.00 81.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 19 of a template that overflows its page."
   text 12.00 93.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 20 of a template that overflows its page."
+
+outline
+  "A5 portrait" page 1 38.85 38.85
+  "A5 landscape" page 2 38.85 38.85
+  "US Letter" page 3 82.50 64.50
+  "300 × 200 pt" page 4 22.50 22.50

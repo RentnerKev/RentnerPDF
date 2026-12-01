@@ -6,6 +6,32 @@
 import type { Orientation, PageSize, Style } from '../../ir/ir.generated.ts'
 import type { ImageSource, SvgSource } from '../../ir/Types/input.ts'
 
+/**
+ * An outline entry (bookmark): a title, `{ title, level }`, or `false` to
+ * keep a heading (`role="h1"` … `"h6"`) out of the outline. Headings are
+ * entries automatically, titled with their text, at their heading level.
+ */
+export type BookmarkInput =
+    | string
+    | false
+    | {
+          /** Defaults to the text of a `Text`; other nodes need one. */
+          readonly title?: string
+          /** Nesting level from 1; defaults to the heading level, else 1. */
+          readonly level?: number
+      }
+
+/** Anchor and outline props of every content node. */
+export interface NavigationAttributes {
+    /**
+     * Anchor name: `Link href="#id"` jumps here, and so do links to
+     * `file.pdf#id` from other documents. Unique in the document.
+     */
+    readonly id?: string
+    /** Adds, changes or (with `false`) removes the node's outline entry. */
+    readonly bookmark?: BookmarkInput
+}
+
 /** Styling shared by pages, views and text. */
 export interface BoxAttributes {
     /** Tailwind CSS v4 utility classes, for example `flex gap-4`. */
@@ -22,6 +48,15 @@ export interface DocumentAttributes {
     readonly keywords?: readonly string[]
     /** Natural language of the document as a BCP 47 tag, for example `de-DE`. */
     readonly lang?: string
+    /** The application that created the content, for example `Billing 4.2`. */
+    readonly creator?: string
+    /**
+     * Creation date written to the PDF: a `Date` (stored in UTC) or an ISO
+     * 8601 string such as `2026-12-01` or `2026-12-01T09:30:00+01:00`.
+     * Without it the PDF has no date, so the same input always gives the
+     * same bytes.
+     */
+    readonly creationDate?: Date | string
 }
 
 export interface PageAttributes extends BoxAttributes {
@@ -30,14 +65,29 @@ export interface PageAttributes extends BoxAttributes {
     readonly orientation?: Orientation
 }
 
-export interface ViewAttributes extends BoxAttributes {
+export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
     /** Structure role for tagged PDF, for example `section` (used from Phase 5). */
     readonly role?: string
     /** Language of this subtree as a BCP 47 tag. */
     readonly lang?: string
 }
 
-export interface TextAttributes extends BoxAttributes {
+export interface LinkAttributes extends ViewAttributes {
+    /**
+     * `#id` jumps to the node with that `id`; an `http`, `https`, `mailto`
+     * or `tel` URI opens in the viewer's application.
+     */
+    readonly href: string
+}
+
+export interface AnchorAttributes {
+    /** The anchor name that `Link href="#id"` jumps to. */
+    readonly id: string
+    /** An outline entry at the anchor's position. */
+    readonly bookmark?: BookmarkInput
+}
+
+export interface TextAttributes extends BoxAttributes, NavigationAttributes {
     /** Structure role for tagged PDF, for example `h1` or `p` (used from Phase 5). */
     readonly role?: string
     /** Language of this text as a BCP 47 tag. */
@@ -49,7 +99,7 @@ export interface TextAttributes extends BoxAttributes {
 /** Content of a `text()` node; numbers are converted with `String()`. */
 export type TextContent = string | number | bigint
 
-export interface ImageAttributes extends BoxAttributes {
+export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
     /**
      * The image file as bytes: PNG, JPEG, GIF (first frame) or WebP. Read
      * files or fetch URLs yourself; RentnerPDF never touches paths or the
@@ -62,7 +112,7 @@ export interface ImageAttributes extends BoxAttributes {
     readonly role?: string
 }
 
-export interface SvgAttributes extends BoxAttributes {
+export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
     /**
      * SVG markup as a string, or the bytes of an `.svg` file. RentnerPDF
      * never loads files or URLs it references: raster images inside must be
@@ -86,12 +136,12 @@ export interface DocumentProps<TNode> extends DocumentAttributes {
 }
 
 export interface PageProps<TNode> extends PageAttributes {
-    /** Content elements: `View`, `Text`, `Image`, `Svg`, `PageBreak`, `Keep`. */
+    /** Content elements: `View`, `Text`, `Image`, `Svg`, `Link`, `Anchor`, `PageBreak`, `Keep`. */
     readonly children?: TNode
 }
 
 export interface ViewProps<TNode> extends ViewAttributes {
-    /** Content elements: `View`, `Text`, `Image`, `Svg`, `PageBreak`, `Keep`. */
+    /** Content elements: `View`, `Text`, `Image`, `Svg`, `Link`, `Anchor`, `PageBreak`, `Keep`. */
     readonly children?: TNode
 }
 
@@ -103,6 +153,14 @@ export type SvgProps = SvgAttributes
 
 /** A page break takes no props. */
 export type PageBreakProps = Record<never, never>
+
+export interface LinkProps<TNode> extends LinkAttributes {
+    /** The clickable content: `View`, `Text`, `Image`, `Svg` and so on. */
+    readonly children?: TNode
+}
+
+/** An anchor has no children. */
+export type AnchorProps = AnchorAttributes
 
 export interface KeepProps<TNode> extends KeepAttributes {
     /** The content to keep together on one page. */

@@ -13,6 +13,7 @@ use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, Node};
+use crate::navigation::{self, Navigation};
 use crate::style::{
     BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition,
     PageStyle, Position,
@@ -130,6 +131,8 @@ pub(super) struct BoxNode {
     pub(super) hoisted: Vec<NodeId>,
     /// How pagination treats the box; set after sizing.
     pub(super) flow: Flow,
+    /// Anchor, link and outline entry of the box, if it has any.
+    pub(super) nav: Option<Box<Navigation>>,
 }
 
 impl BoxNode {
@@ -355,6 +358,7 @@ impl Builder<'_> {
                     )?
                 }
             };
+            self.tree.node_mut(id).nav = navigation::of(child);
             ids.push((id, style.computed.order.unwrap_or(0)));
         }
         let parent_node = self.tree.node_mut(parent);
@@ -413,6 +417,7 @@ impl Builder<'_> {
             layout: taffy::Layout::with_order(0),
             hoisted: Vec::new(),
             flow: Flow::default(),
+            nav: None,
         });
         Ok(id)
     }

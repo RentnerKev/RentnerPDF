@@ -17,6 +17,8 @@ mod error;
 pub mod ir;
 mod layout;
 mod limits;
+mod metadata;
+mod navigation;
 mod pdf;
 mod style;
 pub mod text;

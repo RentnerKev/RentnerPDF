@@ -80,3 +80,7 @@ page 1: 595.28 x 841.89
   text 390.68 792.20 w=41.82 noto sans 400 normal 7.00pt #4a5565 "Beispielbank"
   text 390.68 801.82 w=116.72 noto sans 400 normal 7.00pt #4a5565 "IBAN DE00 0000 0000 0000 0000 00"
   text 390.68 811.45 w=59.09 noto sans 400 normal 7.00pt #4a5565 "BIC XXXXDEXXXXX"
+
+outline
+  "Beispiel GmbH" page 1 136.56 44.69
+    "Rechnung RE-2026-0042" page 1 70.87 279.10

@@ -14,7 +14,7 @@ use std::sync::LazyLock;
 
 use super::STYLES;
 use crate::assets::{self, AssetCache};
-use crate::display::{DisplayItem, DisplayList, Fill};
+use crate::display::{DisplayItem, DisplayList, Fill, LinkTarget};
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::style::style_document;
@@ -60,7 +60,8 @@ fn color(fill: Fill) -> String {
     text
 }
 
-/// One line per display item; lengths in points with two decimals.
+/// One line per display item, link area, anchor and outline entry; lengths
+/// in points with two decimals.
 fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
     let faces: Vec<_> = fonts.infos().collect();
     let mut out = format!(
@@ -126,6 +127,54 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                 }
             }
         }
+        for link in &page.links {
+            let target = match &link.target {
+                LinkTarget::Uri(uri) => uri.clone(),
+                LinkTarget::Anchor(name) => format!("#{name}"),
+            };
+            let _ = writeln!(
+                out,
+                "  link {:.2} {:.2} {:.2}x{:.2} -> {target}",
+                link.x, link.y, link.width, link.height
+            );
+        }
+    }
+    if !list.anchors.is_empty() {
+        out.push_str(
+            "
+anchors
+",
+        );
+    }
+    for anchor in &list.anchors {
+        let position = anchor.position;
+        let _ = writeln!(
+            out,
+            "  #{} page {} {:.2} {:.2}",
+            anchor.name,
+            position.page + 1,
+            position.x,
+            position.y
+        );
+    }
+    if !list.outline.is_empty() {
+        out.push_str(
+            "
+outline
+",
+        );
+    }
+    for entry in &list.outline {
+        let position = entry.position;
+        let indent = "  ".repeat(usize::from(entry.level));
+        let _ = writeln!(
+            out,
+            "{indent}{:?} page {} {:.2} {:.2}",
+            entry.title,
+            position.page + 1,
+            position.x,
+            position.y
+        );
     }
     out
 }
