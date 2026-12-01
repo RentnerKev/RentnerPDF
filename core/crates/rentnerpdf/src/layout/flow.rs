@@ -7,7 +7,10 @@
 //! | ------------------------------------- | ---------- | --------------------------------------- |
 //! | Block container, flex column, page    | `Children` | Between children; children fragment     |
 //! | Text node                             | `Lines`    | Between lines; widows/orphans           |
-//! | Flex row, grid                        | `Bands`    | Between flex lines / grid rows (atomic) |
+//! | Flex row without wrapping             | `Bands`    | Never; one atomic band                  |
+//! | Wrapping flex row                     | `Bands`    | Between flex lines (atomic)             |
+//! | Grid                                  | `Bands`    | Between rows (atomic); spanning items   |
+//! |                                       |            | join rows                               |
 //! | Explicit `height`/`max-height`, empty | `Atomic`   | Never; moves or is forced whole         |
 //! | Image                                 | `Atomic`   | Never; moves or is forced whole         |
 //! | Table                                 | `Table`    | Between body row blocks; header, footer |
@@ -16,6 +19,15 @@
 //! Positions come from the continuous layout: the space between two
 //! siblings is the difference of their Taffy positions, so collapsed
 //! margins, gaps and `justify-content` survive fragmentation unchanged.
+//!
+//! Bands come from the items' layout order, not from their vertical
+//! positions alone: a margin, an alignment or an empty box can put an item
+//! below a later item of the same line. A flex line or grid row is a run of
+//! consecutive items that ends where the next item wraps back along the
+//! main axis; runs are then taken top to bottom and merged where they
+//! overlap. So a band holds whole lines or rows, and items keep document
+//! order unless the layout itself reorders them (`wrap-reverse`, explicit
+//! grid placement).
 
 use super::table::TableFlow;
 use super::tree::{BoxId, BoxKind, BoxTree, Break};
@@ -31,6 +43,16 @@ pub(crate) struct Band {
     pub(super) top: f32,
     pub(super) bottom: f32,
     pub(super) items: Box<[BoxId]>,
+}
+
+/// A flex line, grid row or band being collected; items keep their index in
+/// layout order.
+struct Run {
+    top: f32,
+    bottom: f32,
+    /// The run's last item in layout order.
+    last: BoxId,
+    items: Vec<(usize, BoxId)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -160,7 +182,7 @@ impl BoxTree {
                     flow.mode = Mode::Children(children.into_boxed_slice());
                     end
                 } else {
-                    let bands = self.bands(&children);
+                    let bands = self.bands(&node.style, &children);
                     let end = bands.last().map_or(head, |band| band.bottom);
                     flow.mode = Mode::Bands(bands.into_boxed_slice());
                     end
@@ -181,34 +203,44 @@ impl BoxTree {
         is_table(parent) || is_table(parent.and_then(|parent| self.node(parent).parent))
     }
 
-    /// Groups items into bands of overlapping vertical extent: the lines of
-    /// a wrapping flex row, the rows of a grid (rows joined by spanning items).
-    fn bands(&self, items: &[BoxId]) -> Vec<Band> {
-        /// A band being collected; items keep their layout order index.
-        struct Pending {
-            top: f32,
-            bottom: f32,
-            items: Vec<(usize, BoxId)>,
-        }
-        let extent = |id: BoxId| {
+    /// Groups the items of a flex row or grid (in layout order) into bands
+    /// of whole flex lines or grid rows, top to bottom; see the module docs.
+    fn bands(&self, style: &taffy::Style, items: &[BoxId]) -> Vec<Band> {
+        let is_flex = style.display == taffy::Display::Flex;
+        let single_line = is_flex && style.flex_wrap == taffy::FlexWrap::NoWrap;
+        let reversed = is_flex && style.flex_direction == taffy::FlexDirection::RowReverse;
+        // Lines and rows: runs of consecutive items.
+        let mut runs: Vec<Run> = Vec::new();
+        for (order, &id) in items.iter().enumerate() {
             let layout = &self.node(id).layout;
-            (layout.location.y, layout.location.y + layout.size.height)
-        };
-        let mut sorted: Vec<(usize, BoxId)> = items.iter().copied().enumerate().collect();
-        sorted.sort_by(|(_, a), (_, b)| extent(*a).0.total_cmp(&extent(*b).0));
-        let mut bands: Vec<Pending> = Vec::new();
-        for (order, id) in sorted {
-            let (top, bottom) = extent(id);
-            match bands.last_mut() {
-                Some(band) if top < band.bottom - EPSILON => {
-                    band.bottom = band.bottom.max(bottom);
-                    band.items.push((order, id));
+            let (top, bottom) = (layout.location.y, layout.location.y + layout.size.height);
+            match runs.last_mut() {
+                Some(run) if single_line || !self.wraps_back(run.last, id, reversed) => {
+                    run.top = run.top.min(top);
+                    run.bottom = run.bottom.max(bottom);
+                    run.last = id;
+                    run.items.push((order, id));
                 }
-                _ => bands.push(Pending {
+                _ => runs.push(Run {
                     top,
                     bottom,
+                    last: id,
                     items: vec![(order, id)],
                 }),
+            }
+        }
+        // `wrap-reverse` stacks lines upwards and explicit grid placement
+        // can put later rows higher: bands go by position. Runs that overlap
+        // (rows joined by a spanning item) form one band.
+        runs.sort_by(|a, b| a.top.total_cmp(&b.top));
+        let mut bands: Vec<Run> = Vec::new();
+        for run in runs {
+            match bands.last_mut() {
+                Some(band) if run.top < band.bottom - EPSILON => {
+                    band.bottom = band.bottom.max(run.bottom);
+                    band.items.extend(run.items);
+                }
+                _ => bands.push(run),
             }
         }
         bands
@@ -223,6 +255,27 @@ impl BoxTree {
                 }
             })
             .collect()
+    }
+
+    /// Whether `next` starts a new flex line or grid row after `previous`:
+    /// items of a line follow each other along the main axis (leftwards
+    /// in a `row-reverse` flex row), so a margin box that starts before the
+    /// previous one ends has wrapped back. Vertical positions cannot tell:
+    /// an offset or empty item may sit below a later item of its line.
+    fn wraps_back(&self, previous: BoxId, next: BoxId, reversed: bool) -> bool {
+        let margin_box = |id: BoxId| {
+            let layout = &self.node(id).layout;
+            let start = layout.location.x - layout.margin.left;
+            let end = layout.location.x + layout.size.width + layout.margin.right;
+            (start, end)
+        };
+        let (previous_start, previous_end) = margin_box(previous);
+        let (next_start, next_end) = margin_box(next);
+        if reversed {
+            next_end > previous_start + EPSILON
+        } else {
+            next_start < previous_end - EPSILON
+        }
     }
 
     /// `top`/`left` (or `bottom`/`right`) of a relatively positioned box,
