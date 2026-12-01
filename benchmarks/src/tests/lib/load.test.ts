@@ -20,6 +20,7 @@ import type {
     ServerResult,
 } from '../../measure/Types/result.ts'
 import { massRuns } from '../../orchestrate/mass.ts'
+import { failure } from '../../orchestrate/paths.ts'
 import { invoiceScenario } from '../../scenarios/invoice.ts'
 import { massScenario } from '../../scenarios/load.ts'
 
@@ -192,5 +193,32 @@ describe('published comparisons', () => {
         expect(section).toContain(
             '| S13 | node | pass / pass | timer drift p99 |',
         )
+    })
+})
+
+describe('child failures', () => {
+    const outcome = {
+        code: null,
+        stdout: '',
+        stderr: '',
+        wallMs: 7_200_000,
+        signal: null,
+    }
+
+    test('name a timeout or an out-of-memory kill', () => {
+        expect(failure({ ...outcome, signal: 'SIGTERM' })).toBe(
+            'killed by SIGTERM after 120 min (timeout or out of memory)',
+        )
+    })
+
+    test('quote the last stderr lines, else the exit code', () => {
+        expect(
+            failure({
+                ...outcome,
+                code: 1,
+                stderr: ['a', 'b', 'c', 'FATAL heap', ''].join('\n'),
+            }),
+        ).toBe('b c FATAL heap')
+        expect(failure({ ...outcome, code: 134 })).toBe('exit code 134')
     })
 })

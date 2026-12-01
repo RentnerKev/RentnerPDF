@@ -107,20 +107,23 @@ jobs:
 
             - name: Run the benchmarks
               # Errors and crashes are results too (S11 stability); the
-              # report lists them. Only a missing result file fails the job.
+              # report lists them. The harness writes partial results after
+              # every record, so a step timeout still leaves a result file.
+              timeout-minutes: 320
               env:
                   GROUP: ${{ matrix.group }}
                   SCENARIOS: ${{ matrix.scenarios }}
               run: |
                   bun run bench --scenario "$SCENARIOS" --runtime bun,node --out "results/report-$GROUP.json" \
                     || echo "::warning::Some $GROUP runs reported errors or gate failures; see the report."
-                  test -f "benchmarks/results/report-$GROUP.json"
 
             - name: Upload results
+              if: ${{ !cancelled() }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: benchmark-results-${{ matrix.group }}
                   path: benchmarks/results/report-${{ matrix.group }}.json
+                  if-no-files-found: error
                   retention-days: 90
 
     publish:

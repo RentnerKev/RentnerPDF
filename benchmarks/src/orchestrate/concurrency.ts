@@ -15,7 +15,13 @@ import type {
 } from '../measure/Types/result.ts'
 import { invoiceScenario } from '../scenarios/invoice.ts'
 import { concurrencyScenario } from '../scenarios/load.ts'
-import { childScripts, failure, harnessRoot, outDir } from './paths.ts'
+import {
+    childScripts,
+    childTimeoutMs,
+    failure,
+    harnessRoot,
+    outDir,
+} from './paths.ts'
 
 /** S9: every concurrency level in a fresh process; its first PDF passes the gate. */
 export const measureConcurrency = async (
@@ -44,13 +50,13 @@ export const measureConcurrency = async (
             childScripts.concurrency,
             jobArgv(job),
             harnessRoot,
-            3_600_000,
+            childTimeoutMs(false),
         )
         if (outcome.code !== 0) {
             return {
                 ...base,
                 concurrency: points,
-                error: `${label}: ${failure(outcome.stderr, outcome.code)}`,
+                error: `${label}: ${failure(outcome)}`,
             }
         }
         const point = resultLine(outcome.stdout)

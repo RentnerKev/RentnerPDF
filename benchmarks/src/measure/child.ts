@@ -129,12 +129,17 @@ const warmRun = async (
         memory.sample()
     }
     const batchSeconds = (performance.now() - batchStart) / 1000
+    const warm = summarize(stats.samples.map((ns) => ns / 1e6))
 
     return {
         setupMs,
         firstRenderMs,
-        warm: summarize(stats.samples.map((ns) => ns / 1e6)),
-        throughput: { documents, docsPerSecond: documents / batchSeconds },
+        warm,
+        // Without a batch (S11), throughput follows from the warm median.
+        throughput:
+            documents === 0
+                ? { documents: 0, docsPerSecond: 1000 / warm.medianMs }
+                : { documents, docsPerSecond: documents / batchSeconds },
         memory: peaks(),
         outputBytes: first.byteLength,
         gcBetweenSamples: gc !== undefined,

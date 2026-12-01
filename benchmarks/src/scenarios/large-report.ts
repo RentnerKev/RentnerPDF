@@ -46,5 +46,7 @@ export const largeReportScenario: ReportScenario = {
     },
     textInOrder: true,
     note: 'Stability: a library that crashes or runs out of memory is reported as an error with its message. Page labels other than the first and last are not part of the text check.',
-    sampling: { minSamples: 3, batch: 1, coldRuns: 0 },
+    // One warm sample: a 5,000-page render takes minutes in the slowest
+    // library and engine; the first render is measured too.
+    sampling: { minSamples: 1, batch: 0, coldRuns: 0 },
 }

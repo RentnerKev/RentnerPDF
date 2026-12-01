@@ -5,10 +5,19 @@
             "id": "native-binary-size",
             "description": "Native binding, release build (rentnerpdf.<target>.node)",
             "unit": "bytes",
-            "metric": { "kind": "binary-size", "binary": "native" },
+            "metric": {
+                "kind": "binary-size",
+                "binary": "native"
+            },
             "platforms": {
-                "linux": { "baseline": 12000000, "tolerance": 0.02 },
-                "windows": { "baseline": 11470848, "tolerance": 0.02 }
+                "linux": {
+                    "baseline": 12000000,
+                    "tolerance": 0.02
+                },
+                "windows": {
+                    "baseline": 11470848,
+                    "tolerance": 0.02
+                }
             },
             "variance": "pending"
         },
@@ -16,9 +25,15 @@
             "id": "wasm-binary-size",
             "description": "WebAssembly module (rentnerpdf_wasm_bg.wasm)",
             "unit": "bytes",
-            "metric": { "kind": "binary-size", "binary": "wasm" },
+            "metric": {
+                "kind": "binary-size",
+                "binary": "wasm"
+            },
             "platforms": {
-                "linux": { "baseline": 10269965, "tolerance": 0.02 }
+                "linux": {
+                    "baseline": 10269965,
+                    "tolerance": 0.02
+                }
             },
             "variance": "pending"
         },
@@ -26,9 +41,15 @@
             "id": "wasm-gzip-size",
             "description": "WebAssembly module, gzip level 9 (download size)",
             "unit": "bytes",
-            "metric": { "kind": "binary-size", "binary": "wasm-gzip" },
+            "metric": {
+                "kind": "binary-size",
+                "binary": "wasm-gzip"
+            },
             "platforms": {
-                "linux": { "baseline": 3500000, "tolerance": 0.02 }
+                "linux": {
+                    "baseline": 3500000,
+                    "tolerance": 0.02
+                }
             },
             "variance": "pending"
         },
@@ -44,7 +65,14 @@
                 "field": "peak-rss"
             },
             "platforms": {
-                "linux": { "baseline": 90000000, "tolerance": 0.1 }
+                "linux": {
+                    "baseline": 90000000,
+                    "tolerance": 0.1
+                },
+                "windows": {
+                    "baseline": 90000000,
+                    "tolerance": 0.1
+                }
             },
             "variance": "pending"
         },
@@ -60,7 +88,14 @@
                 "field": "peak-rss"
             },
             "platforms": {
-                "linux": { "baseline": 300000000, "tolerance": 0.1 }
+                "linux": {
+                    "baseline": 300000000,
+                    "tolerance": 0.1
+                },
+                "windows": {
+                    "baseline": 300000000,
+                    "tolerance": 0.1
+                }
             },
             "variance": "pending"
         },
@@ -76,7 +111,14 @@
                 "field": "render-heap"
             },
             "platforms": {
-                "linux": { "baseline": 300000, "tolerance": 0.2 }
+                "linux": {
+                    "baseline": 300000,
+                    "tolerance": 0.2
+                },
+                "windows": {
+                    "baseline": 300000,
+                    "tolerance": 0.2
+                }
             },
             "variance": "pending"
         },
@@ -92,7 +134,14 @@
                 "field": "render-heap"
             },
             "platforms": {
-                "linux": { "baseline": 30000000, "tolerance": 0.2 }
+                "linux": {
+                    "baseline": 30000000,
+                    "tolerance": 0.2
+                },
+                "windows": {
+                    "baseline": 30000000,
+                    "tolerance": 0.2
+                }
             },
             "variance": "pending"
         },
@@ -108,7 +157,12 @@
                 "field": "drift-p99"
             },
             "platforms": {
-                "linux": { "max": 20 }
+                "linux": {
+                    "max": 20
+                },
+                "windows": {
+                    "max": 20
+                }
             },
             "variance": "pending"
         },
@@ -124,7 +178,12 @@
                 "field": "event-loop-p99"
             },
             "platforms": {
-                "linux": { "max": 20 }
+                "linux": {
+                    "max": 20
+                },
+                "windows": {
+                    "max": 20
+                }
             },
             "variance": "pending"
         },
@@ -150,7 +209,14 @@
                 }
             },
             "platforms": {
-                "linux": { "baseline": 1.15, "tolerance": 0.15 }
+                "linux": {
+                    "baseline": 1.15,
+                    "tolerance": 0.15
+                },
+                "windows": {
+                    "baseline": 1.15,
+                    "tolerance": 0.15
+                }
             },
             "variance": "pending"
         },
@@ -176,7 +242,14 @@
                 }
             },
             "platforms": {
-                "linux": { "baseline": 0.15, "tolerance": 0.2 }
+                "linux": {
+                    "baseline": 0.15,
+                    "tolerance": 0.2
+                },
+                "windows": {
+                    "baseline": 0.15,
+                    "tolerance": 0.2
+                }
             },
             "variance": "pending"
         },
@@ -202,7 +275,14 @@
                 }
             },
             "platforms": {
-                "linux": { "baseline": 0.4, "tolerance": 0.2 }
+                "linux": {
+                    "baseline": 0.4,
+                    "tolerance": 0.2
+                },
+                "windows": {
+                    "baseline": 0.4,
+                    "tolerance": 0.2
+                }
             },
             "variance": "pending"
         }

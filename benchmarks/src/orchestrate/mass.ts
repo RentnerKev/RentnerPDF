@@ -17,7 +17,13 @@ import type {
 } from '../measure/Types/result.ts'
 import { massScenario } from '../scenarios/load.ts'
 import type { MassPlan } from '../scenarios/Types/load.ts'
-import { childScripts, failure, harnessRoot, outDir } from './paths.ts'
+import {
+    childScripts,
+    childTimeoutMs,
+    failure,
+    harnessRoot,
+    outDir,
+} from './paths.ts'
 
 export interface MassRun {
     readonly workers: number
@@ -66,13 +72,13 @@ export const measureMass = async (
             childScripts.mass,
             jobArgv(job),
             harnessRoot,
-            3_600_000,
+            childTimeoutMs(false),
         )
         if (outcome.code !== 0) {
             return {
                 ...base,
                 mass: points,
-                error: `${label}: ${failure(outcome.stderr, outcome.code)}`,
+                error: `${label}: ${failure(outcome)}`,
             }
         }
         const point = resultLine(outcome.stdout)

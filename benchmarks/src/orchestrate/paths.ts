@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { ChildOutcome } from '../lib/child-process.ts'
 
 /** The harness package (`benchmarks/`), the working directory of children. */
 export const harnessRoot = fileURLToPath(new URL('../..', import.meta.url))
@@ -17,6 +18,20 @@ export const childScripts = {
     server: script('server.ts'),
 } as const
 
-/** The last three stderr lines of a failed child, or its exit code. */
-export const failure = (stderr: string, code: number | null): string =>
-    stderr.trim().split(/\r?\n/).slice(-3).join(' ') || `exit code ${code}`
+/**
+ * Child timeout: a render of a large document takes minutes in the slowest
+ * library and engine (S11 on WebAssembly under Node.js: about 9 minutes).
+ */
+export const childTimeoutMs = (large: boolean): number =>
+    large ? 7_200_000 : 3_600_000
+
+/** Why a child failed: the last stderr lines, the signal or the exit code. */
+export const failure = (outcome: ChildOutcome): string => {
+    const stderr = outcome.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
+    if (outcome.signal !== null) {
+        const minutes = (outcome.wallMs / 60_000).toFixed(0)
+        const killed = `killed by ${outcome.signal} after ${minutes} min (timeout or out of memory)`
+        return stderr ? `${killed}: ${stderr}` : killed
+    }
+    return stderr || `exit code ${outcome.code}`
+}

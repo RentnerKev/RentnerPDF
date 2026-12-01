@@ -14,13 +14,19 @@ import type {
 } from '../measure/Types/result.ts'
 import { scenarios } from '../scenarios/index.ts'
 import type { DocumentScenarioId } from '../scenarios/Types/scenario.ts'
-import { childScripts, failure, harnessRoot, outDir } from './paths.ts'
+import {
+    childScripts,
+    childTimeoutMs,
+    failure,
+    harnessRoot,
+    outDir,
+} from './paths.ts'
 
 const coldStart = async (
     runtime: Runtime,
     args: string[],
     runs: number,
-    timeoutMs: number | undefined,
+    timeoutMs: number,
 ): Promise<TimeSummary> => {
     // One discarded run warms the OS file cache, as hyperfine's --warmup does.
     const durations: number[] = []
@@ -33,8 +39,7 @@ const coldStart = async (
             harnessRoot,
             timeoutMs,
         )
-        if (outcome.code !== 0)
-            throw new Error(failure(outcome.stderr, outcome.code))
+        if (outcome.code !== 0) throw new Error(failure(outcome))
         if (index > 0) durations.push(outcome.wallMs)
     }
     return summarize(durations)
@@ -53,8 +58,7 @@ export const measureDocument = async (
     const base = { library, scenario, runtime }
     const out = join(outDir, `${library}-${scenario}-${runtime}.pdf`)
     const { sampling } = scenarios[scenario]
-    // A render of a large document takes minutes in the slowest library.
-    const timeoutMs = sampling === undefined ? undefined : 3_600_000
+    const timeoutMs = childTimeoutMs(sampling !== undefined)
     const warmOutcome = await runChild(
         runtime,
         childScripts.document,
@@ -63,7 +67,7 @@ export const measureDocument = async (
         timeoutMs,
     )
     if (warmOutcome.code !== 0) {
-        return { ...base, error: failure(warmOutcome.stderr, warmOutcome.code) }
+        return { ...base, error: failure(warmOutcome) }
     }
     const warm = resultLine(warmOutcome.stdout)
     if (!isWarmResult(warm)) return { ...base, error: 'malformed child result' }

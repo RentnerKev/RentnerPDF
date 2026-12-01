@@ -56,6 +56,15 @@ const main = async (): Promise<void> => {
     )
 
     const records: RunRecord[] = []
+    const results: BenchmarkResults = {
+        environment: environment(versions, args.quick),
+        libraries: libraryInfo,
+        records,
+    }
+    const stamp = results.environment.date.replaceAll(/[:.]/g, '-')
+    const file = args.out ?? join(resultsDir, `${stamp}.json`)
+    const json = (): string => `${JSON.stringify(results, null, 2)}\n`
+    await mkdir(dirname(file), { recursive: true })
     // Inputs such as the S5 images are written once, before any process
     // is measured.
     for (const scenario of args.scenarios) {
@@ -76,21 +85,15 @@ const main = async (): Promise<void> => {
                 )
                 records.push(record)
                 process.stdout.write(recordStatus(record))
+                // Partial results survive a run that is stopped later.
+                // oxlint-disable-next-line no-await-in-loop -- see above
+                await writeFile(file, json())
             }
         }
     }
 
-    const results: BenchmarkResults = {
-        environment: environment(versions, args.quick),
-        libraries: libraryInfo,
-        records,
-    }
-    const stamp = results.environment.date.replaceAll(/[:.]/g, '-')
-    const file = args.out ?? join(resultsDir, `${stamp}.json`)
-    const json = `${JSON.stringify(results, null, 2)}\n`
-    await mkdir(dirname(file), { recursive: true })
-    await writeFile(file, json)
-    await writeFile(join(resultsDir, 'latest.json'), json)
+    await writeFile(file, json())
+    await writeFile(join(resultsDir, 'latest.json'), json())
     const report = markdownReport(results)
     await writeFile(join(resultsDir, 'report.md'), report)
     process.stdout.write(`\n${report}\nResults: ${file}\n`)

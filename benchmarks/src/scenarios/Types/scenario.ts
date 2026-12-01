@@ -58,8 +58,8 @@ interface ScenarioBase {
     readonly prepare?: () => Promise<void>
     /**
      * Large documents, so slow libraries finish: warm samples at least
-     * (default 12), documents in the throughput batch (default 200) and
-     * cold-start runs at most. `--quick` renders them once per library,
+     * (default 12), documents in the throughput batch (default 200; 0
+     * derives throughput from the warm median) and cold-start runs at most. `--quick` renders them once per library,
      * without warm samples, batch or cold starts.
      */
     readonly sampling?: {

@@ -7,6 +7,8 @@ export interface ChildOutcome {
     readonly stderr: string
     /** Wall time from spawn to exit, including runtime startup. */
     readonly wallMs: number
+    /** The signal that ended the child: the timeout, or the OS on out-of-memory. */
+    readonly signal: NodeJS.Signals | null
 }
 
 const command = (runtime: Runtime, script: string): [string, string[]] =>
@@ -39,8 +41,14 @@ export const runChild = (
             stderr += chunk
         })
         child.once('error', reject)
-        child.once('close', (code) => {
-            resolve({ code, stdout, stderr, wallMs: performance.now() - start })
+        child.once('close', (code, signal) => {
+            resolve({
+                code,
+                stdout,
+                stderr,
+                wallMs: performance.now() - start,
+                signal,
+            })
         })
     })
 

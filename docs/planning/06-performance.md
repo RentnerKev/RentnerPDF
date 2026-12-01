@@ -1,6 +1,6 @@
 # 06 – Performance strategy and benchmark system
 
-Status: **Accepted (30.11.2026)**, scenarios extended for the maintainer's focus areas; the benchmark machine is still open. Decisions: D-12 (benchmark infrastructure), D-13 (performance budgets).
+Status: **Accepted (30.11.2026)**, scenarios extended for the maintainer's focus areas; the benchmark machine is still open. Decisions: D-12 (benchmark infrastructure), D-13 (performance budgets). Phase 4 round 1 (01.12.2026): S8–S11 and S13 implemented, budgets enforced in CI, first hosted-runner report in [benchmarks.md](../benchmarks.md).
 
 Rule zero: **no performance claim without a published, reproducible measurement.** The README and website only quote numbers from the benchmark system described here, with date, versions and hardware.
 
@@ -56,6 +56,14 @@ Each scenario is defined once as data (content, fonts, images) and implemented p
 | S13 | **Event-loop blocking under load:** HTTP server (Node `http` and `Bun.serve`) renders S2 invoices at fixed concurrency while a probe calls `/health` | Event-loop delay (p50/p99/max), `/health` p99 latency, PDF throughput                                    |
 | S14 | **DX path cost:** S2, S4 and S12 written with factories, own JSX runtime and React (`react-dom/static`)                                              | Overhead of each authoring path, JS heap peak                                                            |
 
+Implemented in the harness (Phase 4 round 1, details in the [harness README](../../benchmarks/README.md)): S1–S5, S8–S14 except S6 and S7. How the load scenarios realize the table:
+
+- **S8:** distinct invoices in the S2 layout (number, customer, quantities and prices per index); 1,000 invoices at 1, 2, 4, 8 and 16 workers for the scaling curve, 10,000 with one worker per logical core. React-PDF, pdfmake and the WebAssembly engine run in a `worker_threads` pool with one engine per worker (rule 4); the native engine keeps that many `render()` calls in flight on one engine, which renders on the libuv thread pool (4 threads by default). It switches to `renderMany()` once the engine thread pool lands. Every output gets a cheap PDF check; the first and last invoice of each batch pass the gate.
+- **S9:** the S2 invoice with N calls in flight in one process, no worker pools for any library.
+- **S10:** no scenario of its own: the variant `rentnerpdf-wasm` runs every scenario, and the report compares it with the native engine, plus the WebAssembly linear memory after the last render.
+- **S11:** the S3 report at 5,000 pages; crashes and out-of-memory are reported with their message (stability).
+- **S13:** 8 `/invoice` requests in flight for 10 s against `node:http` (Node.js) or `Bun.serve` (Bun), a `/health` probe every 10 ms; the server measures a 1 ms timer-drift probe in every runtime and `monitorEventLoopDelay` on Node.js. Bun implements `monitorEventLoopDelay` too, but its numbers are not verified against Node's, so the drift probe compares runtimes. The React path also runs S13.
+
 ### Libraries
 
 PDFKit, jsPDF, pdfmake, React-PDF, pdf-lib (where its low-level model can express the scenario), and the newer engines identified in [02 – Market](02-market.md). Typst (via its JS bindings or CLI) serves as a high-performance reference, clearly labeled as a different category.
@@ -95,14 +103,32 @@ PDFKit, jsPDF, pdfmake, React-PDF, pdf-lib (where its low-level model can expres
 | B. Dedicated bare-metal or fixed cloud machine for public numbers + CI regression tracking with an instruction-counting service (for example CodSpeed) | Stable public numbers, deterministic PR regression signals | Machine cost/maintenance; service dependency                           |
 | C. Only local developer machines                                                                                                                       | Zero cost                                                  | Not reproducible, not credible                                         |
 
+**Status (01.12.2026):** the machine of option B does not exist yet, and CodSpeed needs an account the maintainer has to create. Until then the [report](../benchmarks.md) comes from GitHub-hosted runners (option A, labelled as such), and the budgets of D-13 use metrics that stay stable there.
+
 **Recommendation:** B. PR-level regression tracking with CodSpeed's CPU simulation (instruction counts with a cache model, deterministic, free credits for OSI-licensed non-commercial projects) for Rust benchmarks written with divan, plus its Node integration (tinybench/vitest) for the binding layer. Syscalls are excluded from the simulation, so I/O-heavy effects and multithreaded scaling still need the dedicated machine. Public comparison numbers come from that machine with documented specs, re-run for every minor release. Everyone can reproduce locally with `bun run bench:install && bun run bench --scenario s2`.
 
 ### D-13 – Performance budgets
 
 After Phase 0 establishes baselines, CI enforces budgets for selected metrics (for example S1 warm latency, S2 throughput, S12 peak RSS, S13 event-loop delay p99, S14 React-path overhead, WASM binary size, native binary size). A budget failure blocks the PR unless the regression is accepted explicitly with a justification in the PR. No absolute budget numbers are set before measurements exist.
 
+**Implementation (Phase 4 round 1, 01.12.2026).** The budgets live in [`benchmarks/budgets.json`](../../benchmarks/budgets.json); `bun run bench:budgets` measures them and the `Performance` workflow enforces them on every pull request and main push ([automation](../../.github/AUTOMATION.md)). Policy:
+
+- **Only metrics that hosted runners measure stably.** Absolute wall times move by tens of percent between runner machines, so no budget uses them directly. Sizes are deterministic per commit and platform; peak RSS and the V8 heap of one render depend on the code, not the machine's speed; time budgets are ratios of two libraries or two authoring paths measured back to back on the same runner, so the machine's speed cancels out; the event-loop budget is an absolute bound far above RentnerPDF's measured value and far below a blocking library's.
+- **Median of three harness repeats** per budget (binary sizes once), each repeat a fresh process per library, all on Node.js 24.
+- **Limits:** a baseline with a relative tolerance, or an absolute `max`. Each tolerance is at least three times the spread measured on hosted runners (table below), so a budget fails on a real regression, not on a noisy runner.
+- **Platforms:** Linux checks every budget; Windows checks the budgets whose variance there allows it (table below). The WebAssembly module is the same on every platform, so its sizes are checked on Linux.
+- **Loosening is a regression too.** A raised baseline, tolerance or `max`, or a removed budget, compared with `budgets.json` on the base branch, needs the same acceptance as a failing budget.
+
+**How to accept a regression.** When a change is worth its cost (a feature that needs a bigger binary, a cache that trades memory for speed), a maintainer:
+
+1. adds the `performance-regression-accepted` label to the pull request;
+2. adds one line per failing or loosened budget to the PR body, `Performance-Regression-Accepted: <budget id>: <justification>` (at least 12 characters, no placeholder);
+3. updates the baseline in `budgets.json` in the same pull request, from the `budgets-<os>-attempt-<n>` artifact of the failing run: `bun run bench:budgets --from <measurements.json> --update`, so later pull requests compare against the new value.
+
+The label and body changes re-run the check, which then reports the budget as "accepted" with its justification in the job summary. A dependency update that moves a ratio budget (for example a faster pdfmake) is accepted the same way. Without the label, a justification line does nothing; the label alone does not accept a budget either.
+
 ### Publication
 
 - `benchmarks/` directory in this repository with its own `package.json` (competitor libraries stay out of the main package's dependencies), scenario data, adapters, runner and report generator. Phase 0 built it for S1/S2 with React-PDF and pdfmake ([usage and method](../../benchmarks/README.md)); further scenarios and libraries are added as the engine grows.
-- Results page on the documentation site with charts, methodology, raw JSON downloads and a changelog of methodology changes.
+- Results page on the documentation site with charts, methodology, raw JSON downloads and a changelog of methodology changes. Until the documentation site exists, the results page is the generated [benchmarks.md](../benchmarks.md) with its raw data in [benchmark-results.json](../benchmark-results.json): the `Benchmark report` workflow (weekly, on demand, or with the `benchmark-report` label on a pull request) runs every scenario, library and runtime on GitHub-hosted Linux runners, and a maintainer commits the generated files from its artifact. It leads with the four focus areas, lists every case where another library beats RentnerPDF, and is labelled as hosted-runner numbers until the machine of D-12 exists.
 - Each published result links the exact commit of the benchmark code that produced it.
