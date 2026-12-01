@@ -3,12 +3,16 @@
 //! embeds each image once, however often it is drawn; krilla-svg draws SVGs
 //! as vectors, with their text as real text in the engine's fonts. Anchors
 //! become named destinations, links become link annotations and the outline
-//! becomes bookmarks.
+//! becomes bookmarks. A document with a standard is validated by krilla
+//! while it is written (see [`crate::standard`]); attachments become
+//! embedded files.
 
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::Range;
+use std::sync::Arc;
 
+use krilla::Document as PdfDocument;
 use krilla::action::{Action, LinkAction};
 use krilla::annotation::{Annotation, LinkAnnotation, Target};
 use krilla::color::rgb;
@@ -21,7 +25,6 @@ use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 use krilla::paint::{Fill as PdfFill, FillRule};
 use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
-use krilla::{Document as PdfDocument, SerializeSettings};
 use krilla_svg::{SurfaceExt, SvgSettings};
 
 use crate::assets::Assets;
@@ -31,7 +34,7 @@ use crate::display::{
     PageLabel, PdfPageItem, Position,
 };
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Meta, PageNumberStyle};
+use crate::ir::{Document, PageNumberStyle};
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 
 struct PdfGlyph<'a>(&'a ShapedGlyph);
@@ -60,18 +63,21 @@ impl krilla::text::Glyph for PdfGlyph<'_> {
     }
 }
 
-/// Writes the PDF; `cancel` is checked for every page. krilla serializes
-/// the whole document in its final step (fonts, images, page streams),
-/// which cannot be interrupted.
+/// Writes the PDF of `source`, laid out as `list`; `cancel` is checked for
+/// every page. krilla serializes the whole document in its final step
+/// (fonts, images, page streams), which cannot be interrupted.
 pub(crate) fn write(
     list: &DisplayList,
     fonts: &FontRegistry,
     assets: &Assets,
-    meta: &Meta,
+    source: &Document,
     cancel: &CancelToken,
 ) -> Result<Vec<u8>, Error> {
-    let mut document = PdfDocument::new_with(SerializeSettings::default());
-    document.set_metadata(crate::metadata::metadata(meta));
+    let mut document = PdfDocument::new_with(crate::standard::settings(&source.standards)?);
+    document.set_metadata(crate::metadata::metadata(
+        &source.meta,
+        source.factur_x.as_ref(),
+    ));
     // Every anchor is a named destination, so `file.pdf#id` links from
     // other documents reach it too.
     let mut anchors = HashMap::with_capacity(list.anchors.len());
@@ -85,11 +91,36 @@ pub(crate) fn write(
     if !list.outline.is_empty() {
         document.set_outline(outline(&list.outline));
     }
-    // IR paths of drawn images and letterheads; krilla reports their errors
-    // with a location, which is the index into this list plus one.
+    // IR paths of attachments, drawn images and letterheads; krilla reports
+    // their errors with a location, which is the index into this list plus
+    // one.
+    let attachment_paths: Vec<String> = (0..source.attachments.len())
+        .map(|index| format!("attachments[{index}]"))
+        .collect();
     let mut asset_paths: Vec<&str> = Vec::new();
     // krilla fonts of variable font instances, made once per render.
     let mut instances: HashMap<&FontInstance, krilla::text::Font> = HashMap::new();
+    // PDF/A-3 requires a modification date of every attachment.
+    let file_date = source
+        .standards
+        .iter()
+        .any(|standard| standard.pdfa_part() == Some(3))
+        .then_some(source.meta.creation_date.as_deref())
+        .flatten();
+    for (attachment, path) in source.attachments.iter().zip(&attachment_paths) {
+        let data = assets
+            .file(attachment.asset)
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "attachment missing at write time"))?;
+        asset_paths.push(path);
+        let location = u64::try_from(asset_paths.len())
+            .ok()
+            .and_then(NonZeroU64::new);
+        let file =
+            crate::attachments::embedded_file(attachment, Arc::clone(data), file_date, location);
+        document
+            .embed_file(file)
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate attachment name"))?;
+    }
     for page in &list.pages {
         cancel.check()?;
         let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
@@ -165,7 +196,12 @@ pub(crate) fn write(
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
                 .and_then(|index| asset_paths.get(index.wrapping_sub(1)))
+                .copied()
         };
+        if let KrillaError::Validation(report) = &error {
+            let errors: Vec<_> = report.iter().map(|(error, _)| error.clone()).collect();
+            return crate::standard::violation_error(&errors, at);
+        }
         let (code, path) = match &error {
             KrillaError::Font(..) => (ErrorCode::UnsupportedFont, None),
             KrillaError::Image(_, location, _)
@@ -182,7 +218,7 @@ pub(crate) fn write(
         };
         let error = Error::new(code, message);
         match path {
-            Some(path) => error.at(*path),
+            Some(path) => error.at(path),
             None => error,
         }
     })

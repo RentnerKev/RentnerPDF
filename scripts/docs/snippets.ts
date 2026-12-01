@@ -15,6 +15,7 @@
 export const snippetDocuments = [
     'docs/usage.md',
     'docs/migrating-from-react-pdf.md',
+    'docs/recipes/zugferd.md',
 ] as const
 
 /** Languages whose code blocks must carry a marker. */

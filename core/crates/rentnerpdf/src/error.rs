@@ -25,6 +25,9 @@ pub enum ErrorCode {
     IncompleteRender,
     /// The render was cancelled through its [`CancelToken`](crate::CancelToken).
     Aborted,
+    /// The document uses something the standard it selects forbids, for
+    /// example a letterhead in PDF/A or a character without a glyph.
+    StandardViolation,
     /// A bug in the engine or one of its dependencies.
     Internal,
 }
@@ -42,6 +45,7 @@ impl ErrorCode {
             Self::LimitExceeded => "LIMIT_EXCEEDED",
             Self::IncompleteRender => "INCOMPLETE_RENDER",
             Self::Aborted => "ABORTED",
+            Self::StandardViolation => "STANDARD_VIOLATION",
             Self::Internal => "INTERNAL",
         }
     }

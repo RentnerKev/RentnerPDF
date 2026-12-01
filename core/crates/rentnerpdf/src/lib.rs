@@ -11,6 +11,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod assets;
+mod attachments;
 mod cancel;
 mod channel;
 mod decode;
@@ -26,6 +27,7 @@ mod metadata;
 mod navigation;
 mod parallel;
 mod pdf;
+mod standard;
 mod style;
 mod table;
 pub mod text;

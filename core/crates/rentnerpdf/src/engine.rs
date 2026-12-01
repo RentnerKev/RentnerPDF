@@ -532,13 +532,7 @@ impl Engine {
         }
         warnings.extend(output.warnings);
         let page_count = output.display.pages.len();
-        let pdf = write(
-            &output.display,
-            &self.fonts,
-            &assets,
-            &document.meta,
-            &cancel,
-        )?;
+        let pdf = write(&output.display, &self.fonts, &assets, &document, &cancel)?;
         Ok(RenderOutput {
             pdf,
             page_count,

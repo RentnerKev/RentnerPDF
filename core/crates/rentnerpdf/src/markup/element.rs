@@ -6,9 +6,9 @@ use serde::Deserialize;
 use super::values::{self, ValueError};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    CellNode, CustomPageSize, ImageNode, Letterhead, MarkerField, Meta, NamedPageSize, Override,
-    Page, PageNumberField, PageSize, PageVariant, Placeholder, RowNode, SvgNode, TableNode,
-    TextContent, TextNode, TotalPagesField, ViewNode,
+    CellNode, CustomPageSize, Document, IR_VERSION, ImageNode, Letterhead, MarkerField, Meta,
+    NamedPageSize, Override, Page, PageNumberField, PageSize, PageVariant, Placeholder, RowNode,
+    SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
 };
 use crate::ir::{RegionKind, VariantKind};
 
@@ -213,8 +213,19 @@ fn require<T>(kind: Kind, value: Option<T>, name: &str) -> Result<T, Error> {
     value.ok_or_else(|| invalid(format!("<{}> needs the attribute `{name}`", kind.tag())))
 }
 
-pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Meta, Debug<'a>), Error> {
+/// The document's metadata, standards, attachments and Factur-X
+/// descriptor; its pages follow as child elements.
+pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, Debug<'a>), Error> {
     let mut meta = Meta::default();
+    let mut document = Document {
+        v: IR_VERSION,
+        meta: Meta::default(),
+        pages: Vec::new(),
+        channel: None,
+        standards: Vec::new(),
+        attachments: Vec::new(),
+        factur_x: None,
+    };
     let debug = read(Kind::Document, attributes, |name, value| {
         Some(match name {
             "title" => set(&mut meta.title, values::string(value)),
@@ -225,10 +236,16 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Meta, Debu
             "dir" => set(&mut meta.dir, values::keyword(value)),
             "creator" => set(&mut meta.creator, values::string(value)),
             "creation-date" => set(&mut meta.creation_date, values::string(value)),
+            "standards" => values::json(value).map(|standards| document.standards = standards),
+            "attachments" => {
+                values::json(value).map(|attachments| document.attachments = attachments)
+            }
+            "factur-x" => set(&mut document.factur_x, values::json(value)),
             _ => return None,
         })
     })?;
-    Ok((meta, debug))
+    document.meta = meta;
+    Ok((document, debug))
 }
 
 /// A variant's letterhead; its header and footer come from slots.

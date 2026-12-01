@@ -10,8 +10,8 @@ use super::lexer::{Lexer, Token};
 use super::values;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    CellNode, Document, IR_VERSION, Meta, Node, Override, Page, Placeholder, RegionKind, RowChild,
-    RowNode, TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind, ViewNode,
+    CellNode, Document, Node, Override, Page, Placeholder, RegionKind, RowChild, RowNode,
+    TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind, ViewNode,
 };
 use crate::limits::Limits;
 
@@ -95,10 +95,8 @@ impl CellContent {
 
 /// What an open element has collected so far.
 enum State {
-    Document {
-        meta: Box<Meta>,
-        pages: Vec<Page>,
-    },
+    /// The document's fields; pages are added as they end.
+    Document(Box<Document>),
     Page {
         page: Box<Page>,
         slots: u16,
@@ -274,12 +272,8 @@ impl<'a> Builder<'a> {
         let at = |error: Error| error.at(Self::path_of(&self.frames, Some(segment)));
         let (state, debug): (State, Debug<'a>) = match kind {
             Kind::Document => {
-                let (meta, debug) = element::document(attributes).map_err(at)?;
-                let state = State::Document {
-                    meta: Box::new(meta),
-                    pages: Vec::new(),
-                };
-                (state, debug)
+                let (document, debug) = element::document(attributes).map_err(at)?;
+                (State::Document(Box::new(document)), debug)
             }
             Kind::Page => {
                 let (page, debug) = element::page(attributes).map_err(at)?;
@@ -420,8 +414,8 @@ impl<'a> Builder<'a> {
             ));
         }
         match (&parent.state, kind) {
-            (State::Document { pages, .. }, Kind::Page) => Ok(Segment::Page(pages.len())),
-            (State::Document { .. }, _) => misplaced(format!(
+            (State::Document(document), Kind::Page) => Ok(Segment::Page(document.pages.len())),
+            (State::Document(_), _) => misplaced(format!(
                 "{} must be inside a <Page>; found it directly inside <Document>",
                 kind.component()
             )),
@@ -527,17 +521,12 @@ impl<'a> Builder<'a> {
             });
         }
         match frame.state {
-            State::Document { meta, pages } => {
-                self.document = Some(Document {
-                    v: IR_VERSION,
-                    meta: *meta,
-                    pages,
-                    channel: None,
-                });
+            State::Document(document) => {
+                self.document = Some(*document);
                 return Ok(());
             }
             State::Page { page, .. } => match self.parent()? {
-                State::Document { pages, .. } => pages.push(*page),
+                State::Document(document) => document.pages.push(*page),
                 _ => return Err(misfit()),
             },
             State::Slot {

@@ -55,10 +55,36 @@ const invoice = (
     </Document>
 )
 
+// PDF/A-3b with an attachment and the Factur-X descriptor (Phase 5).
+const archivedInvoice = (
+    <Document
+        title="Invoice"
+        lang="de-DE"
+        creationDate="2026-12-01T09:30:00+01:00"
+        standard="pdf-a-3b"
+        attachments={[
+            {
+                name: 'factur-x.xml',
+                src: fixture('zugferd/factur-x.xml'),
+                mimeType: 'text/xml',
+                description: 'Factur-X invoice',
+                relationship: 'Alternative',
+            },
+        ]}
+        facturX={{ conformanceLevel: 'EN 16931' }}
+    >
+        <Page className="p-page">
+            <Image src={fixture('images/rgba.png')} />
+            <Text className="text-xl font-bold">Rechnung</Text>
+        </Page>
+    </Document>
+)
+
 const documents: [string, () => DocumentInput | typeof invoice][] = [
     ['hello fixture', () => fixtureDocument('hello')],
     ['contract fixture with images', () => fixtureDocument('contract')],
     ['JSX invoice with every image format', () => invoice],
+    ['PDF/A-3b invoice with an attachment', () => archivedInvoice],
     // The output corpus (web/src/tests/corpus): native and WebAssembly bytes
     // must match for every document the Rust suites check.
     ...corpusDocuments.map(

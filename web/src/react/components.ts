@@ -11,6 +11,7 @@ import type {
     CellProps,
     DataTableAttributes,
     DataTableProps,
+    DocumentAttributes,
     DocumentProps,
     ImageProps,
     KeepProps,
@@ -27,7 +28,7 @@ import type {
     TotalPagesProps,
     ViewProps,
 } from '../components/Types/props.ts'
-import { isImageSource } from '../engine/assets.ts'
+import { isAttachmentSource, isImageSource } from '../engine/assets.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import {
     anchor,
@@ -47,6 +48,7 @@ import {
     totalPages,
     view,
 } from '../ir/factories.ts'
+import type { Attachment } from '../ir/ir.generated.ts'
 import type { LetterheadInput } from '../ir/Types/input.ts'
 import { markupProps } from './attributes.ts'
 import { RegistryContext, type RenderRegistry } from './registry.ts'
@@ -151,6 +153,37 @@ const letterheadFields = (
 
 const variantNames = ['first', 'odd', 'even', 'last'] as const
 
+/**
+ * The document's fields as markup attributes: the metadata, standards and
+ * Factur-X descriptor, and attachments with their content in the registry.
+ */
+const documentFields = (
+    registry: RenderRegistry,
+    attributes: DocumentAttributes,
+): Record<string, unknown> => {
+    const { meta, standards, attachments, facturX } = document(attributes)
+    const fields: Record<string, unknown> = { ...meta, standards, facturX }
+    if (attachments !== undefined) {
+        const seen = new Map<unknown, number>()
+        const encoded: Attachment[] = []
+        for (const [index, { src, ...rest }] of attachments.entries()) {
+            if (!isAttachmentSource(src)) {
+                throw invalid(
+                    `attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string (at attachments[${index}].src)`,
+                )
+            }
+            const occurrence = seen.get(src) ?? 0
+            seen.set(src, occurrence + 1)
+            encoded.push({
+                asset: registry.attachment(src, occurrence),
+                ...rest,
+            })
+        }
+        fields.attachments = encoded
+    }
+    return fields
+}
+
 /** The root of every document: metadata and `Page` children. */
 export const Document = component<DocumentProps<ReactNode>>(
     'Document',
@@ -158,7 +191,7 @@ export const Document = component<DocumentProps<ReactNode>>(
         element(
             registry,
             'rpdf-document',
-            document(attributes).meta ?? {},
+            documentFields(registry, attributes),
             children,
         ),
 )

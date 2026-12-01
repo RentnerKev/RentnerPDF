@@ -5,6 +5,7 @@
 // into separate asset buffers (`asset`) and the table cells into the
 // columnar channel (`rows`, the columns' `text` and `values`).
 import type {
+    Attachment,
     CellNode,
     Document,
     ImageNode,
@@ -26,6 +27,20 @@ export type SvgSource = string | Uint8Array | ArrayBuffer
 
 /** The bytes of a PDF file. */
 export type PdfSource = Uint8Array | ArrayBuffer
+
+/**
+ * The content of an attachment: bytes, or a string such as invoice XML,
+ * embedded as UTF-8.
+ */
+export type AttachmentSource = string | Uint8Array | ArrayBuffer
+
+/**
+ * A file embedded in the PDF with its content; the encoder replaces `src`
+ * with `asset`, a buffer of its own.
+ */
+export type AttachmentInput = Omit<Attachment, 'asset'> & {
+    readonly src: AttachmentSource
+}
 
 /**
  * A page of an existing PDF drawn behind the content of every page of a
@@ -128,7 +143,11 @@ export type PageInput = Omit<
  * A document to render, as the factories and JSX build it; `v` defaults to
  * the IR version this package writes.
  */
-export type DocumentInput = Omit<Document, 'v' | 'pages' | 'channel'> & {
+export type DocumentInput = Omit<
+    Document,
+    'v' | 'pages' | 'channel' | 'attachments'
+> & {
     v?: number
     pages: PageInput[]
+    attachments?: AttachmentInput[]
 }

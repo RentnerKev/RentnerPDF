@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { snippetDocuments, syncSnippets } from './docs/snippets.ts'
 
 // Copies the snippet files' code into the marked code blocks of the guides
-// (docs/usage.md, docs/migrating-from-react-pdf.md). `--check` only
-// reports guides that are out of date; web/src/tests/docs runs the same
-// check in `bun test`.
+// (docs/usage.md, docs/migrating-from-react-pdf.md, docs/recipes/zugferd.md).
+// `--check` only reports guides that are out of date; web/src/tests/docs
+// runs the same check in `bun test`.
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const check = process.argv.includes('--check')

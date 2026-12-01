@@ -5,6 +5,7 @@
 // props without children; the factories take them.
 import type {
     Dir,
+    FacturX,
     TableColumn as IrTableColumn,
     MarkerSelect,
     NumberFormat,
@@ -13,13 +14,16 @@ import type {
     PageNumbering,
     PageScope,
     PageSize,
+    Relationship,
     RunningTotals,
+    Standard,
     Style,
     StyleLength,
     TableFooter,
     TextAlign,
 } from '../../ir/ir.generated.ts'
 import type {
+    AttachmentSource,
     ImageSource,
     LetterheadInput,
     SvgSource,
@@ -79,9 +83,50 @@ export interface DocumentAttributes {
      * Creation date written to the PDF: a `Date` (stored in UTC) or an ISO
      * 8601 string such as `2026-12-01` or `2026-12-01T09:30:00+01:00`.
      * Without it the PDF has no date, so the same input always gives the
-     * same bytes.
+     * same bytes. PDF/A requires it.
      */
     readonly creationDate?: Date | string
+    /**
+     * Standards the PDF conforms to: `'pdf-a-2b'`, `'pdf-a-2u'`,
+     * `'pdf-a-3b'` or `'pdf-a-3u'`, or a list with at most one of each
+     * family. The engine validates the document while writing it; what the
+     * standard forbids fails the render with `STANDARD_VIOLATION`.
+     */
+    readonly standard?: Standard | readonly Standard[]
+    /**
+     * Files embedded in the PDF, such as the XML of an electronic invoice:
+     * `{ name: 'factur-x.xml', src: xml, mimeType: 'text/xml',
+     * description: 'Factur-X invoice', relationship: 'Alternative' }`.
+     */
+    readonly attachments?: readonly AttachmentAttributes[]
+    /**
+     * The Factur-X / ZUGFeRD descriptor in the XMP metadata, for an
+     * invoice XML attached as `factur-x.xml` (needs a PDF/A-3 standard):
+     * `{ conformanceLevel: 'EN 16931' }`.
+     */
+    readonly facturX?: FacturX
+}
+
+/** A file embedded in the PDF. */
+export interface AttachmentAttributes {
+    /** The file name viewers show, for example `factur-x.xml`; unique. */
+    readonly name: string
+    /** The content: bytes, or a string (embedded as UTF-8). */
+    readonly src: AttachmentSource
+    /** MIME type, for example `text/xml`. Required by PDF/A-3. */
+    readonly mimeType?: string
+    /** A description viewers show. Required by PDF/A-3. */
+    readonly description?: string
+    /**
+     * How the file relates to the document; default `'Unspecified'`.
+     * Written in PDF/A-3 (`/AFRelationship`).
+     */
+    readonly relationship?: Relationship
+    /**
+     * The file's modification date, like `creationDate`. Without it the
+     * file has no date; in PDF/A-3 it gets the document's `creationDate`.
+     */
+    readonly modificationDate?: Date | string
 }
 
 export interface PageAttributes extends BoxAttributes {

@@ -8,7 +8,20 @@ v: number, meta?: Meta, pages: Array<Page>,
 /**
  * The columnar channel with the cells of data-driven tables.
  */
-channel?: DataChannel, };
+channel?: DataChannel, 
+/**
+ * Standards the PDF conforms to, at most one of each family, for
+ * example `["pdf-a-3b"]`.
+ */
+standards?: Array<Standard>, 
+/**
+ * Files embedded in the PDF, in the order viewers list them.
+ */
+attachments?: Array<Attachment>, 
+/**
+ * The Factur-X / ZUGFeRD descriptor in the XMP metadata.
+ */
+facturX?: FacturX, };
 
 export type Meta = { title?: string, author?: string, subject?: string, keywords?: Array<string>, 
 /**
@@ -32,6 +45,57 @@ creator?: string,
  * no default, so the same input always gives the same bytes.
  */
 creationDate?: string, };
+
+export type Standard = "pdf-a-2b" | "pdf-a-2u" | "pdf-a-3b" | "pdf-a-3u";
+
+export type Attachment = { 
+/**
+ * Index of the file's bytes in the asset buffers passed next to the
+ * JSON (D-06); an attachment needs a buffer no node uses.
+ */
+asset: number, 
+/**
+ * The file name viewers show and save the file as, for example
+ * `factur-x.xml`; unique in the document.
+ */
+name: string, 
+/**
+ * MIME type, for example `text/xml` or `application/pdf`. Required by
+ * PDF/A-3.
+ */
+mimeType?: string, 
+/**
+ * A description viewers show next to the file. Required by PDF/A-3.
+ */
+description?: string, 
+/**
+ * How the file relates to the document (`/AFRelationship`); default
+ * `Unspecified`. Written in PDF/A-3, whose associated files carry it;
+ * other PDFs (PDF 1.7) have no associated files.
+ */
+relationship?: Relationship, 
+/**
+ * The file's modification date, in the format of `meta.creationDate`.
+ * The engine never reads the clock: without it the file has no date,
+ * except in PDF/A-3, which requires one and gets the document's
+ * `creationDate`.
+ */
+modificationDate?: string, };
+
+export type Relationship = "Source" | "Data" | "Alternative" | "Supplement" | "Unspecified";
+
+export type FacturX = { 
+/**
+ * The profile of the invoice XML.
+ */
+conformanceLevel: FacturXLevel, 
+/**
+ * The attachment that holds the invoice XML; default `factur-x.xml`
+ * (XRechnung in ZUGFeRD uses `xrechnung.xml`).
+ */
+documentFileName?: string, };
+
+export type FacturXLevel = "MINIMUM" | "BASIC WL" | "BASIC" | "EN 16931" | "EXTENDED" | "XRECHNUNG";
 
 export type Page = { size?: PageSize, orientation?: Orientation, 
 /**
