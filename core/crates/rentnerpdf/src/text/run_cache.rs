@@ -17,10 +17,13 @@
 //! into the young one; when it is full, it replaces the old one, and a run
 //! found in the old generation moves back into the young one. Runs not used
 //! during two generations are dropped, an approximation of least recently
-//! used. Only runs up to [`MAX_CACHED_RUN_BYTES`] are cached: labels, cells
-//! and short lines repeat, whole paragraphs rarely do.
+//! used. A run is cached from its second occurrence: a doorkeeper of
+//! recently seen runs (as in TinyLFU) keeps documents of mostly distinct
+//! values, such as account numbers in a large table, from churning the
+//! cache. Only runs up to [`MAX_CACHED_RUN_BYTES`] are cached: labels,
+//! cells and short lines repeat, whole paragraphs rarely do.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, BuildHasherDefault, Hasher, RandomState};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -157,6 +160,8 @@ impl Hasher for IdentityHasher {
 
 type Buckets = HashMap<u64, Vec<Entry>, BuildHasherDefault<IdentityHasher>>;
 
+type Seen = HashSet<u64, BuildHasherDefault<IdentityHasher>>;
+
 #[derive(Default)]
 struct Generation {
     buckets: Buckets,
@@ -192,8 +197,18 @@ impl Generation {
 struct Shard {
     young: Generation,
     old: Generation,
+    /// Hashes of runs shaped once and not cached yet (the doorkeeper).
+    seen: Seen,
     hits: u64,
     misses: u64,
+}
+
+/// The result of [`RunCache::lookup`].
+pub(super) enum Lookup {
+    Hit(Arc<[RawGlyph]>),
+    /// Not cached; the hash for [`RunCache::insert`], `None` when the run
+    /// is not cacheable.
+    Miss(Option<u64>),
 }
 
 /// Numbers for `Engine::stats`.
@@ -246,35 +261,41 @@ impl RunCache {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The cached glyphs of the run, if any.
-    pub(super) fn get(&self, key: &RunKey<'_>) -> Option<Arc<[RawGlyph]>> {
+    /// The cached glyphs of the run, or the hash to insert it with.
+    pub(super) fn lookup(&self, key: &RunKey<'_>) -> Lookup {
         if !self.enabled() || !key.cacheable() {
-            return None;
+            return Lookup::Miss(None);
         }
         let hash = key.hash(&self.state);
         let mut shard = self.shard(hash);
         if let Some(entry) = shard.young.find(hash, key) {
             let glyphs = Arc::clone(&entry.glyphs);
             shard.hits += 1;
-            return Some(glyphs);
+            return Lookup::Hit(glyphs);
         }
         let Some(entry) = shard.old.take(hash, key) else {
             shard.misses += 1;
-            return None;
+            return Lookup::Miss(Some(hash));
         };
         shard.hits += 1;
         let glyphs = Arc::clone(&entry.glyphs);
         self.push(&mut shard, hash, entry);
-        Some(glyphs)
+        Lookup::Hit(glyphs)
     }
 
-    /// Caches the glyphs harfrust returned for the run.
-    pub(super) fn insert(&self, key: &RunKey<'_>, glyphs: &[RawGlyph]) {
-        if !self.enabled() || !key.cacheable() {
+    /// Offers the glyphs harfrust returned for a run that
+    /// [`RunCache::lookup`] missed with `hash`: the first offer only marks
+    /// the run as seen, the second caches it.
+    pub(super) fn insert(&self, hash: u64, key: &RunKey<'_>, glyphs: &[RawGlyph]) {
+        let mut shard = self.shard(hash);
+        if !shard.seen.remove(&hash) {
+            // The doorkeeper holds as many hashes as a shard holds runs.
+            if shard.seen.len() >= self.young_limit * 2 {
+                shard.seen.clear();
+            }
+            shard.seen.insert(hash);
             return;
         }
-        let hash = key.hash(&self.state);
-        let mut shard = self.shard(hash);
         // Another thread may have shaped the same run meanwhile.
         if shard.young.find(hash, key).is_some() || shard.old.find(hash, key).is_some() {
             return;

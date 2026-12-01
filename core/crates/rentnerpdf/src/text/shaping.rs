@@ -15,7 +15,7 @@ use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, Sh
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fonts::{Face, FontId, FontRegistry};
 use super::model::{Cluster, Glyph, Run, ShapedParagraph};
-use super::run_cache::{RawGlyph, RunCache, RunKey, context_after, context_before};
+use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::ParagraphStyle;
 use crate::error::{Error, ErrorCode};
 
@@ -259,12 +259,14 @@ fn shape_run(
         pre: context_before(&text[segment.input_line.start..bytes.start]),
         post: context_after(&text[bytes.end..segment.input_line.end]),
     };
-    let cached = context.runs.get(&key);
-    let glyphs: &[RawGlyph] = match &cached {
-        Some(glyphs) => glyphs,
-        None => {
+    let lookup = context.runs.lookup(&key);
+    let glyphs: &[RawGlyph] = match &lookup {
+        Lookup::Hit(glyphs) => glyphs,
+        Lookup::Miss(hash) => {
             shape_with_harfrust(context, scratch, face, &key)?;
-            context.runs.insert(&key, &scratch.glyphs);
+            if let Some(hash) = *hash {
+                context.runs.insert(hash, &key, &scratch.glyphs);
+            }
             &scratch.glyphs
         }
     };

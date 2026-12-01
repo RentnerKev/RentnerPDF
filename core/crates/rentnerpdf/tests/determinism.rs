@@ -193,27 +193,27 @@ fn cold_warm_disabled_and_thrashing_caches_produce_identical_bytes() {
             },
         );
         let cold = render(&cached, &input);
+        // Runs are cached from their second occurrence: the second render
+        // caches what the first one saw, the third finds every run.
         let warm = render(&cached, &input);
-        let stats = cached.stats();
-        assert!(
-            cold == expected,
-            "{}: a cold cache changes the bytes",
-            input.0
-        );
-        assert!(
-            warm == expected,
-            "{}: a warm cache changes the bytes",
-            input.0
-        );
+        let before = cached.stats();
+        let hot = render(&cached, &input);
+        let after = cached.stats();
+        for (state, pdf) in [("cold", cold), ("warm", warm), ("hot", hot)] {
+            assert!(
+                pdf == expected,
+                "{}: a {state} cache changes the bytes",
+                input.0
+            );
+        }
         assert!(
             render(&thrashed, &input) == expected,
             "{}: evictions change the bytes",
             input.0
         );
-        // The warm render found every run of the cold one.
-        assert!(
-            stats.shaped_run_hits >= stats.shaped_run_misses,
-            "{}",
+        assert_eq!(
+            after.shaped_run_misses, before.shaped_run_misses,
+            "{}: the third render found every run",
             input.0
         );
     }
@@ -235,14 +235,19 @@ fn the_warm_render_of_a_long_document_takes_its_runs_from_the_cache() {
     let json = long_document(600);
     let first = engine.render(&json).expect("renders");
     let cold = engine.stats();
+    // The repeated label is cached on its second occurrence and found from
+    // the third on, within the first render.
     assert!(cold.shaped_runs > 0);
-    // Labels and amounts repeat within the document already.
     assert!(cold.shaped_run_hits > 0);
+    // The second render caches the runs the first one saw once.
     assert!(engine.render(&json).expect("renders") == first);
     let warm = engine.stats();
+    assert!(warm.shaped_runs > cold.shaped_runs);
+    assert!(engine.render(&json).expect("renders") == first);
+    let hot = engine.stats();
     assert_eq!(
-        warm.shaped_run_misses, cold.shaped_run_misses,
-        "the second render shaped no run again"
+        hot.shaped_run_misses, warm.shaped_run_misses,
+        "the third render shaped no run again"
     );
-    assert_eq!(warm.renders_active, 0);
+    assert_eq!(hot.renders_active, 0);
 }

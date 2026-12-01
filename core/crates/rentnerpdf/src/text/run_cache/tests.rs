@@ -6,7 +6,9 @@ use std::str::FromStr;
 
 use harfrust::Language;
 
-use super::{MAX_CACHED_RUN_BYTES, RawGlyph, RunCache, RunKey, context_after, context_before};
+use super::{
+    Lookup, MAX_CACHED_RUN_BYTES, RawGlyph, RunCache, RunKey, context_after, context_before,
+};
 use crate::text::FontId;
 
 fn key<'a>(text: &'a str, language: Option<&'a Language>) -> RunKey<'a> {
@@ -20,6 +22,27 @@ fn key<'a>(text: &'a str, language: Option<&'a Language>) -> RunKey<'a> {
         pre: "",
         post: "",
     }
+}
+
+/// The cached glyphs of `key`, if any.
+fn get(cache: &RunCache, key: &RunKey<'_>) -> Option<Vec<RawGlyph>> {
+    match cache.lookup(key) {
+        Lookup::Hit(glyphs) => Some(glyphs.to_vec()),
+        Lookup::Miss(_) => None,
+    }
+}
+
+/// Shapes `key` as the shaper does: a lookup, then an offer of the glyphs.
+fn shape(cache: &RunCache, key: &RunKey<'_>, glyphs: &[RawGlyph]) {
+    if let Lookup::Miss(Some(hash)) = cache.lookup(key) {
+        cache.insert(hash, key, glyphs);
+    }
+}
+
+/// Shapes `key` twice: the doorkeeper admits it on the second offer.
+fn admit(cache: &RunCache, key: &RunKey<'_>, glyphs: &[RawGlyph]) {
+    shape(cache, key, glyphs);
+    shape(cache, key, glyphs);
 }
 
 fn glyphs(id: u32) -> Vec<RawGlyph> {
@@ -37,8 +60,8 @@ fn a_run_is_found_by_every_input_of_shaping() {
     let cache = RunCache::new(64);
     let german = Language::from_str("de").expect("language");
     let base = key("Summe", None);
-    cache.insert(&base, &glyphs(1));
-    assert_eq!(cache.get(&base).as_deref(), Some(glyphs(1).as_slice()));
+    admit(&cache, &base, &glyphs(1));
+    assert_eq!(get(&cache, &base), Some(glyphs(1)));
 
     let variants = [
         RunKey {
@@ -73,11 +96,15 @@ fn a_run_is_found_by_every_input_of_shaping() {
         },
     ];
     for variant in &variants {
-        assert!(cache.get(variant).is_none());
+        assert!(get(&cache, variant).is_none());
     }
     let stats = cache.stats();
+    // Admitting took two misses.
     assert_eq!((stats.entries, stats.hits), (1, 1));
-    assert_eq!(stats.misses, u64::try_from(variants.len()).expect("small"));
+    assert_eq!(
+        stats.misses,
+        2 + u64::try_from(variants.len()).expect("small")
+    );
 }
 
 #[test]
@@ -86,41 +113,51 @@ fn the_cache_holds_at_most_its_bound() {
         let cache = RunCache::new(max);
         let texts: Vec<String> = (0..max * 3).map(|index| format!("run {index}")).collect();
         for text in &texts {
-            cache.insert(&key(text, None), &glyphs(1));
+            admit(&cache, &key(text, None), &glyphs(1));
             assert!(cache.stats().entries <= max, "bound {max}");
         }
-        // The last run inserted is always found.
+        // The last run admitted is always found.
         let last = texts.last().expect("texts");
-        assert!(cache.get(&key(last, None)).is_some(), "bound {max}");
+        assert!(get(&cache, &key(last, None)).is_some(), "bound {max}");
     }
 }
 
 #[test]
 fn a_used_run_survives_a_generation() {
     let cache = RunCache::new(4);
-    cache.insert(&key("kept", None), &glyphs(1));
+    admit(&cache, &key("kept", None), &glyphs(1));
     for index in 0..8 {
         // Using the run moves it into the young generation again.
-        assert!(cache.get(&key("kept", None)).is_some(), "round {index}");
-        cache.insert(&key(&format!("other {index}"), None), &glyphs(2));
+        assert!(get(&cache, &key("kept", None)).is_some(), "round {index}");
+        admit(&cache, &key(&format!("other {index}"), None), &glyphs(2));
     }
-    assert!(cache.get(&key("other 0", None)).is_none());
+    assert!(get(&cache, &key("other 0", None)).is_none());
 }
 
 #[test]
 fn a_zero_bound_and_long_runs_are_not_cached() {
     let disabled = RunCache::new(0);
-    disabled.insert(&key("Summe", None), &glyphs(1));
-    assert!(disabled.get(&key("Summe", None)).is_none());
+    admit(&disabled, &key("Summe", None), &glyphs(1));
+    assert!(get(&disabled, &key("Summe", None)).is_none());
     assert_eq!(disabled.stats().entries, 0);
 
     let cache = RunCache::new(64);
     let long = "x".repeat(MAX_CACHED_RUN_BYTES + 1);
-    cache.insert(&key(&long, None), &glyphs(1));
-    assert!(cache.get(&key(&long, None)).is_none());
+    admit(&cache, &key(&long, None), &glyphs(1));
+    assert!(get(&cache, &key(&long, None)).is_none());
     let exact = "x".repeat(MAX_CACHED_RUN_BYTES);
-    cache.insert(&key(&exact, None), &glyphs(1));
-    assert!(cache.get(&key(&exact, None)).is_some());
+    admit(&cache, &key(&exact, None), &glyphs(1));
+    assert!(get(&cache, &key(&exact, None)).is_some());
+}
+
+#[test]
+fn a_run_is_cached_from_its_second_occurrence() {
+    let cache = RunCache::new(64);
+    shape(&cache, &key("once", None), &glyphs(1));
+    assert!(get(&cache, &key("once", None)).is_none());
+    assert_eq!(cache.stats().entries, 0);
+    shape(&cache, &key("once", None), &glyphs(1));
+    assert_eq!(get(&cache, &key("once", None)), Some(glyphs(1)));
 }
 
 #[test]

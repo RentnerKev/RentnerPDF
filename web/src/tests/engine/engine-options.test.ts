@@ -78,13 +78,17 @@ describe('shaped-run cache', () => {
         const engine = await createEngine()
         const document = longDocument(600)
         const first = await engine.render(document)
-        const cold = engine.stats()
-        expect(cold.shapedRuns).toBeGreaterThan(0)
+        // Runs are cached from their second occurrence: the second render
+        // caches what the first one saw, the third finds every run.
         const second = await engine.render(document)
         const warm = engine.stats()
+        expect(warm.shapedRuns).toBeGreaterThan(0)
+        const third = await engine.render(document)
+        const hot = engine.stats()
         expect(Buffer.compare(first, second)).toBe(0)
-        expect(warm.shapedRunMisses).toBe(cold.shapedRunMisses)
-        expect(warm.shapedRunHits).toBeGreaterThan(cold.shapedRunHits)
+        expect(Buffer.compare(first, third)).toBe(0)
+        expect(hot.shapedRunMisses).toBe(warm.shapedRunMisses)
+        expect(hot.shapedRunHits).toBeGreaterThan(warm.shapedRunHits)
 
         const uncached = await createEngine({ cache: { shapedRunsMax: 0 } })
         expect(Buffer.compare(await uncached.render(document), first)).toBe(0)
@@ -98,6 +102,9 @@ describe('shaped-run cache', () => {
         for (const backend of ['native', 'wasm'] as const) {
             // oxlint-disable-next-line no-await-in-loop -- one backend at a time
             const engine = await createEngine({ backend })
+            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            await engine.render(labelDocument('stats'))
+            // A run is cached from its second occurrence.
             // oxlint-disable-next-line no-await-in-loop -- one backend at a time
             await engine.render(labelDocument('stats'))
             const stats = engine.stats()
