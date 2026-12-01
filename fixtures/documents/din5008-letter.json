@@ -158,136 +158,207 @@
                     "className": "mt-[4.23mm]"
                 },
                 {
-                    "t": "view",
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "14mm",
+                            "align": "right"
+                        },
+                        {
+                            "width": "24mm",
+                            "align": "right",
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            }
+                        },
+                        {
+                            "width": "24mm",
+                            "align": "right",
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            }
+                        }
+                    ],
+                    "cellClassName": "py-1 pl-2 first:pl-0",
                     "className": "mt-[4.23mm] text-[9pt]",
                     "children": [
                         {
-                            "t": "view",
-                            "className": "flex flex-row gap-2 border-b border-gray-900 pb-1 font-bold",
+                            "t": "row",
+                            "header": true,
+                            "className": "border-b border-gray-900 font-bold",
                             "children": [
                                 {
-                                    "t": "text",
-                                    "text": "Beschreibung",
-                                    "className": "flex-1"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Beschreibung"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "Menge",
-                                    "className": "w-[14mm] text-right"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Menge"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "Einzelpreis",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Einzelpreis"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "Gesamt",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gesamt"
+                                        }
+                                    ]
                                 }
                             ]
                         },
                         {
-                            "t": "view",
-                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "t": "row",
+                            "className": "border-b-[0.5pt] border-gray-300",
                             "children": [
                                 {
-                                    "t": "text",
-                                    "text": "Wartung der Serverumgebung (Monatspauschale)",
-                                    "className": "flex-1"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Wartung der Serverumgebung (Monatspauschale)"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "1",
-                                    "className": "w-[14mm] text-right"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "1"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "480,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 48000
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "480,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 48000
                                 }
                             ]
                         },
                         {
-                            "t": "view",
-                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "t": "row",
+                            "className": "border-b-[0.5pt] border-gray-300",
                             "children": [
                                 {
-                                    "t": "text",
-                                    "text": "Einrichtung Arbeitsplatz-PC inkl. Datenübernahme",
-                                    "className": "flex-1"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Einrichtung Arbeitsplatz-PC inkl. Datenübernahme"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "3",
-                                    "className": "w-[14mm] text-right"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "3"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "95,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 9500
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "285,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 28500
                                 }
                             ]
                         },
                         {
-                            "t": "view",
-                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "t": "row",
+                            "className": "border-b-[0.5pt] border-gray-300",
                             "children": [
                                 {
-                                    "t": "text",
-                                    "text": "Firewall-Lizenz, Laufzeit 12 Monate",
-                                    "className": "flex-1"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Firewall-Lizenz, Laufzeit 12 Monate"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "1",
-                                    "className": "w-[14mm] text-right"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "1"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "349,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 34900
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "349,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 34900
                                 }
                             ]
                         },
                         {
-                            "t": "view",
-                            "className": "flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1",
+                            "t": "row",
+                            "className": "border-b-[0.5pt] border-gray-300",
                             "children": [
                                 {
-                                    "t": "text",
-                                    "text": "Anfahrtspauschale",
-                                    "className": "flex-1"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Anfahrtspauschale"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "2",
-                                    "className": "w-[14mm] text-right"
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "2"
+                                        }
+                                    ]
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "35,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 3500
                                 },
                                 {
-                                    "t": "text",
-                                    "text": "70,00 €",
-                                    "className": "w-[24mm] text-right"
+                                    "t": "cell",
+                                    "value": 7000
                                 }
                             ]
                         }

@@ -1,12 +1,21 @@
-// An invoice-like business letter after DIN 5008 form B, without tables:
-// letterhead with a logo (PNG), fold and hole marks, address field with
-// return address line, info block, subject, body text, items and totals as
-// flex rows, closing and a footer. All names, addresses and numbers are
-// placeholders.
+// An invoice-like business letter after DIN 5008 form B: letterhead with a
+// logo (PNG), fold and hole marks, address field with return address line,
+// info block, subject, body text, the items as a table with amounts in
+// minor units, totals as flex rows, closing and a footer. All names,
+// addresses and numbers are placeholders.
 //
 // The page padding holds the margins; the absolutely positioned letterhead,
 // marks and footer are measured from the paper edges.
-import { Document, Image, Page, Text, View } from '../../../index.ts'
+import {
+    Cell,
+    Document,
+    Image,
+    Page,
+    Row,
+    Table,
+    Text,
+    View,
+} from '../../../index.ts'
 import type { PdfElement } from '../../../jsx/Types/element.ts'
 import { corpusImage } from '../images.ts'
 
@@ -29,21 +38,14 @@ const info: readonly (readonly [string, string])[] = [
     ['Telefon', '+49 000 000000-0'],
 ]
 
-const items: readonly (readonly [string, string, string, string])[] = [
-    [
-        'Wartung der Serverumgebung (Monatspauschale)',
-        '1',
-        '480,00 €',
-        '480,00 €',
-    ],
-    [
-        'Einrichtung Arbeitsplatz-PC inkl. Datenübernahme',
-        '3',
-        '95,00 €',
-        '285,00 €',
-    ],
-    ['Firewall-Lizenz, Laufzeit 12 Monate', '1', '349,00 €', '349,00 €'],
-    ['Anfahrtspauschale', '2', '35,00 €', '70,00 €'],
+const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+
+/** Description, quantity and unit price in cents. */
+const items: readonly (readonly [string, number, number])[] = [
+    ['Wartung der Serverumgebung (Monatspauschale)', 1, 48_000],
+    ['Einrichtung Arbeitsplatz-PC inkl. Datenübernahme', 3, 9_500],
+    ['Firewall-Lizenz, Laufzeit 12 Monate', 1, 34_900],
+    ['Anfahrtspauschale', 2, 3_500],
 ]
 
 const totals: readonly (readonly [string, string])[] = [
@@ -66,27 +68,36 @@ function Mark({ className }: { className: string }): PdfElement {
     )
 }
 
-function ItemRow({
-    cells,
-    header = false,
-}: {
-    cells: readonly [string, string, string, string]
-    header?: boolean
-}): PdfElement {
-    const [description, quantity, price, amount] = cells
+function Items(): PdfElement {
     return (
-        <View
-            className={
-                header
-                    ? 'flex flex-row gap-2 border-b border-gray-900 pb-1 font-bold'
-                    : 'flex flex-row gap-2 border-b-[0.5pt] border-gray-300 py-1'
-            }
+        <Table
+            columns={[
+                { width: '1fr' },
+                { width: '14mm', align: 'right' },
+                { width: '24mm', align: 'right', format: euro },
+                { width: '24mm', align: 'right', format: euro },
+            ]}
+            cellClassName="py-1 pl-2 first:pl-0"
+            className="mt-[4.23mm] text-[9pt]"
         >
-            <Text className="flex-1">{description}</Text>
-            <Text className="w-[14mm] text-right">{quantity}</Text>
-            <Text className="w-[24mm] text-right">{price}</Text>
-            <Text className="w-[24mm] text-right">{amount}</Text>
-        </View>
+            <Row header className="border-b border-gray-900 font-bold">
+                <Cell>Beschreibung</Cell>
+                <Cell>Menge</Cell>
+                <Cell>Einzelpreis</Cell>
+                <Cell>Gesamt</Cell>
+            </Row>
+            {items.map(([description, quantity, cents]) => (
+                <Row
+                    key={description}
+                    className="border-b-[0.5pt] border-gray-300"
+                >
+                    <Cell>{description}</Cell>
+                    <Cell>{quantity}</Cell>
+                    <Cell value={cents} />
+                    <Cell value={quantity * cents} />
+                </Row>
+            ))}
+        </Table>
     )
 }
 
@@ -188,20 +199,7 @@ export function Din5008Letter(): PdfElement {
                     und per Fernwartung erbracht.
                 </Text>
 
-                <View className="mt-[4.23mm] text-[9pt]">
-                    <ItemRow
-                        header
-                        cells={[
-                            'Beschreibung',
-                            'Menge',
-                            'Einzelpreis',
-                            'Gesamt',
-                        ]}
-                    />
-                    {items.map((cells) => (
-                        <ItemRow key={cells[0]} cells={cells} />
-                    ))}
-                </View>
+                <Items />
 
                 <View className="mt-3 ml-auto flex w-[70mm] flex-col gap-1 text-[9pt]">
                     {totals.map(([label, value]) => (
