@@ -19,18 +19,6 @@ const nativeTargets: readonly NativeTarget[] = [
         cpu: 'arm64',
     },
     {
-        triple: 'x86_64-apple-darwin',
-        name: 'darwin-x64',
-        os: 'darwin',
-        cpu: 'x64',
-    },
-    {
-        triple: 'aarch64-apple-darwin',
-        name: 'darwin-arm64',
-        os: 'darwin',
-        cpu: 'arm64',
-    },
-    {
         triple: 'x86_64-unknown-linux-gnu',
         name: 'linux-x64-gnu',
         os: 'linux',

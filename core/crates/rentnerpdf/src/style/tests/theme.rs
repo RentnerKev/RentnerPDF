@@ -18,7 +18,7 @@ fn embedded_theme_files_read_without_problems() {
     let Some(families) = theme.font_family("sans") else {
         panic!("--font-sans");
     };
-    assert_eq!(families.first().map(AsRef::as_ref), Some("-apple-system"));
+    assert!(families.iter().any(|family| family.as_ref() == "Noto Sans"));
     // `--theme(--font-sans--font-feature-settings, initial)` falls back.
     assert_eq!(
         theme.var("--default-font-feature-settings"),
