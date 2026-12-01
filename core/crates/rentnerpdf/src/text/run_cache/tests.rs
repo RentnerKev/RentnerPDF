@@ -1,6 +1,12 @@
 //! The run cache's bookkeeping (colocated, see 08 – Testing): keys,
 //! generations and the bound. That cached shaping renders the same bytes is
 //! checked through the public API in `tests/determinism.rs`.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test code asserts invariants"
+)]
 
 use std::str::FromStr;
 
