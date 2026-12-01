@@ -1,4 +1,5 @@
-// Compile-time checks for the engine API of Phase 4 (tsconfig.type-tests.json).
+// Compile-time checks for the engine API of Phases 4 and 7a
+// (tsconfig.type-tests.json).
 import type {
     BatchRendered,
     BatchResult,
@@ -6,8 +7,17 @@ import type {
     Engine,
     EngineOptions,
     EngineStats,
+    FontSource,
+    ir,
     Limits,
+    PageSize,
+    Style,
 } from '../../index.ts'
+import type {
+    PageNumbering as ReactPageNumbering,
+    Style as ReactStyle,
+} from '../../react.ts'
+import type { WorkerEngine } from '../../worker.ts'
 
 type Equal<A, B> =
     (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
@@ -55,4 +65,45 @@ export const stats = (): number => {
     const { shapedRunHits, rendersQueued } =
         engine.stats() satisfies EngineStats
     return shapedRunHits + rendersQueued
+}
+
+// Phase 7a lifecycle: fonts as bytes, registered later; engines dispose.
+export const fonts = {
+    fonts: [new Uint8Array(4), new ArrayBuffer(4)],
+} satisfies EngineOptions
+
+// @ts-expect-error: fonts are bytes, never paths
+export const fontPath: EngineOptions = { fonts: ['fonts/Brand.ttf'] }
+
+export async function lifecycle(font: FontSource): Promise<void> {
+    const registered: Promise<void> = engine.registerFont(font)
+    await registered
+    const closing: Promise<void> = engine.close()
+    await closing
+    engine satisfies Disposable & AsyncDisposable
+    {
+        await using scoped = engine
+        void scoped
+    }
+    {
+        using scoped = engine
+        void scoped
+    }
+}
+
+// The IR types that props use come from both JSX entries without `ir.`.
+export const propTypes: true[] = [
+    true satisfies Equal<Style, ir.Style>,
+    true satisfies Equal<ReactStyle, ir.Style>,
+    true satisfies Equal<PageSize, ir.PageSize>,
+    true satisfies Equal<ReactPageNumbering, ir.PageNumbering>,
+]
+
+// The worker engine shares the lifecycle; `terminate()` became `close()`.
+export async function workerLifecycle(worker: WorkerEngine): Promise<void> {
+    await worker.registerFont(new ArrayBuffer(4))
+    await worker.close()
+    worker satisfies Disposable & AsyncDisposable
+    // @ts-expect-error: renamed to close()
+    worker.terminate()
 }

@@ -39,8 +39,8 @@ mod workers;
 pub use cancel::CancelToken;
 pub use diagnostic::{WrapDiagnostic, WrapReason};
 pub use engine::{
-    CacheOptions, Engine, EngineOptions, EngineStats, InputFormat, RenderInput, RenderOutput,
-    Threads,
+    CacheOptions, Engine, EngineOptions, EngineStats, FontSet, InputFormat, RenderInput,
+    RenderOutput, Threads,
 };
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;

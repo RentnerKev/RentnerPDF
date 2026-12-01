@@ -79,5 +79,7 @@ test('the WebAssembly smoke also renders through the worker subpath', () => {
     const wasm = smokeSource(true)
     expect(wasm).toContain("from '@rentnerkev/pdf/worker'")
     expect(wasm).toContain('createWorkerEngine({ worker: channel.port1 })')
+    expect(wasm).toContain('await worker.close()')
+    expect(wasm).toContain("error.code !== 'ENGINE_CLOSED'")
     expect(smokeSource(false)).not.toContain('@rentnerkev/pdf/worker')
 })

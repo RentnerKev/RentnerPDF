@@ -18,6 +18,7 @@ use std::sync::LazyLock;
 
 use crate::assets::{self, AssetCache};
 use crate::display::{DisplayItem, DisplayList, Fill, LinkTarget};
+use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
@@ -40,7 +41,7 @@ static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
 
 /// The corpus fonts (`fixtures/fonts/corpus.json`) as user fonts: the four
 /// bundled Noto Sans faces, then the fonts of the S6 typography documents.
-static FAMILY: LazyLock<FontRegistry> = LazyLock::new(|| {
+static FAMILY: LazyLock<FontSet> = LazyLock::new(|| {
     let root = manifest().join("../../..");
     let file: serde_json::Value = serde_json::from_slice(
         &std::fs::read(root.join("fixtures/fonts/corpus.json")).expect("corpus fonts"),
@@ -52,7 +53,7 @@ static FAMILY: LazyLock<FontRegistry> = LazyLock::new(|| {
         let data = std::fs::read(root.join(path)).expect("corpus font");
         fonts.register(data, FontOrigin::User).expect("valid font");
     }
-    fonts
+    FontSet::new(0, 0, fonts)
 });
 
 /// The corpus theme (`fixtures/themes/corpus.json`), as every corpus engine
@@ -260,9 +261,9 @@ fn snapshot(document: &Document) -> String {
     // Texts are shaped on four threads, so the snapshots also cover
     // parallel shaping.
     let parallel = Parallel::new(Some(&POOL));
-    let text = super::text_context(&FAMILY, &limits);
+    let text = super::text_context(FAMILY.registry(), &limits);
     let output = layout(&ir, &styles, text, parallel, &assets).expect("layout");
-    abridge(dump(&document.name, &output.display, &FAMILY))
+    abridge(dump(&document.name, &output.display, FAMILY.registry()))
 }
 
 /// The pages a long document's snapshot keeps (from 0).

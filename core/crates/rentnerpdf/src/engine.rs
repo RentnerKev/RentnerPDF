@@ -2,10 +2,15 @@
 //! class strings, shaped runs, decoded images) and, natively, its threads,
 //! shared by every render.
 
+mod fonts;
+
 use std::num::NonZeroUsize;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, OnceLock};
+use std::sync::{Mutex, PoisonError, RwLock};
+
+pub use fonts::FontSet;
 
 use crate::assets::{self, AssetCache};
 use crate::cancel::CancelToken;
@@ -25,6 +30,9 @@ use crate::text::{
 use crate::warning::Warning;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::workers::Workers;
+
+/// Gives every engine an id, so a [`FontSet`] cannot reach another engine.
+static NEXT_ENGINE: AtomicU64 = AtomicU64::new(1);
 
 /// Options for [`Engine::new`].
 #[derive(Debug, Clone, Default)]
@@ -144,6 +152,7 @@ pub struct RenderInput<'a> {
     format: InputFormat,
     channel: Option<DataChannel>,
     cancel: Option<CancelToken>,
+    fonts: Option<FontSet>,
 }
 
 /// How the document of a [`RenderInput`] is written.
@@ -167,6 +176,7 @@ impl<'a> RenderInput<'a> {
             format: InputFormat::Json,
             channel: None,
             cancel: None,
+            fonts: None,
         }
     }
 
@@ -204,6 +214,18 @@ impl<'a> RenderInput<'a> {
         self
     }
 
+    /// Renders with `fonts`, a set the same engine returned from
+    /// [`Engine::fonts`] earlier, instead of the fonts the engine has when
+    /// the render starts. Bindings that queue renders for a thread take the
+    /// set when the render is called, so a font registered meanwhile does
+    /// not change the output. A set of another engine fails the render with
+    /// [`ErrorCode::InvalidDocument`].
+    #[must_use]
+    pub fn with_fonts(mut self, fonts: FontSet) -> Self {
+        self.fonts = Some(fonts);
+        self
+    }
+
     /// The document bytes: IR JSON or markup, see [`RenderInput::format`].
     #[must_use]
     pub fn ir(&self) -> &[u8] {
@@ -228,6 +250,12 @@ impl<'a> RenderInput<'a> {
     #[must_use]
     pub fn cancel_token(&self) -> Option<&CancelToken> {
         self.cancel.as_ref()
+    }
+
+    /// The font set of [`RenderInput::with_fonts`].
+    #[must_use]
+    pub fn fonts(&self) -> Option<&FontSet> {
+        self.fonts.as_ref()
     }
 }
 
@@ -254,11 +282,17 @@ pub struct RenderOutput {
 
 /// Renders IR documents to PDF bytes.
 ///
-/// An engine is immutable while rendering, so one instance can serve
-/// concurrent renders from several threads; natively it also owns threads
-/// for them ([`Engine::spawn`]).
+/// One instance serves concurrent renders from several threads; natively it
+/// also owns threads for them ([`Engine::spawn`]). Fonts can be registered
+/// while renders run: each render keeps the [`FontSet`] it started with
+/// (or the one it was pinned to), and later renders use the new font.
 pub struct Engine {
-    fonts: FontRegistry,
+    id: u64,
+    /// The current fonts; registering swaps in a grown copy.
+    fonts: RwLock<FontSet>,
+    /// Serializes registrations, so none is lost while another parses its
+    /// font outside the `fonts` lock.
+    registering: Mutex<()>,
     limits: Limits,
     strict: bool,
     styles: StyleSystem,
@@ -302,8 +336,11 @@ impl Engine {
     pub fn new(options: EngineOptions) -> Result<Self, Error> {
         let (styles, theme_warnings) = StyleSystem::from_options(&options.theme);
         let threads = options.threads.resolve();
-        let mut engine = Self {
-            fonts: FontRegistry::default(),
+        let id = NEXT_ENGINE.fetch_add(1, Ordering::Relaxed);
+        let engine = Self {
+            id,
+            fonts: RwLock::new(FontSet::new(id, 0, FontRegistry::default())),
+            registering: Mutex::new(()),
             limits: options.limits,
             strict: options.strict,
             styles,
@@ -326,17 +363,21 @@ impl Engine {
         Ok(engine)
     }
 
-    /// Registers another font; fonts keep their registration order.
+    /// Registers another font, also while renders run: renders that already
+    /// started keep their fonts, later renders use it too. It works like a
+    /// font appended to [`EngineOptions::fonts`], except that the default
+    /// family stays the family of the engine's first font: a font of a new
+    /// family adds that family and comes last in the fallback chain, a font
+    /// of a family registered before adds a face to it, and a family the
+    /// default fonts define is replaced by the new one.
     ///
     /// # Errors
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed,
-    /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`].
-    pub fn register_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
-        self.check_font_size(&data)?;
-        self.fonts.register(data, FontOrigin::User)?;
-        self.assets.fonts_changed();
-        Ok(())
+    /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`]. The
+    /// engine's fonts are unchanged then.
+    pub fn register_font(&self, data: Vec<u8>) -> Result<(), Error> {
+        self.register(data, FontOrigin::User)
     }
 
     /// Registers a default font: it serves its family only while no font
@@ -346,26 +387,45 @@ impl Engine {
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed,
     /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`].
-    pub fn register_default_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
-        self.check_font_size(&data)?;
-        self.fonts.register(data, FontOrigin::Default)?;
-        self.assets.fonts_changed();
-        Ok(())
+    pub fn register_default_font(&self, data: Vec<u8>) -> Result<(), Error> {
+        self.register(data, FontOrigin::Default)
     }
 
-    fn check_font_size(&self, data: &[u8]) -> Result<(), Error> {
+    /// Parses the font into a copy of the current set and swaps it in.
+    fn register(&self, data: Vec<u8>, origin: FontOrigin) -> Result<(), Error> {
+        let _registering = self
+            .registering
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let current = self.fonts();
+        let count = current.faces().len();
         if data.len() > self.limits.max_font_bytes {
             return Err(Error::new(
                 ErrorCode::LimitExceeded,
                 format!(
-                    "font {} has {} bytes, the limit is {}",
-                    self.fonts.infos().len(),
+                    "font {count} has {} bytes, the limit is {}",
                     data.len(),
                     self.limits.max_font_bytes
                 ),
             ));
         }
+        let mut registry = current.registry().clone();
+        registry.register(data, origin)?;
+        let next = FontSet::new(self.id, current.generation() + 1, registry);
+        let generation = next.generation();
+        // Nobody panics while holding the lock: it guards a clone and a swap.
+        *self.fonts.write().unwrap_or_else(PoisonError::into_inner) = next;
+        self.assets.fonts_changed(generation);
         Ok(())
+    }
+
+    /// The engine's current fonts: what renders that start now use.
+    #[must_use]
+    pub fn fonts(&self) -> FontSet {
+        self.fonts
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// The `INVALID_THEME` warnings for the parts of
@@ -378,9 +438,11 @@ impl Engine {
     }
 
     /// What the engine read from every registered font, in registration order
-    /// (the order of [`FontId`](crate::text::FontId)).
-    pub fn faces(&self) -> impl ExactSizeIterator<Item = &FaceInfo> {
-        self.fonts.infos()
+    /// (the order of [`FontId`](crate::text::FontId)); see also
+    /// [`FontSet::faces`].
+    #[must_use]
+    pub fn faces(&self) -> Vec<FaceInfo> {
+        self.fonts().faces().cloned().collect()
     }
 
     /// The thread count of [`EngineOptions::threads`]; always 1 on
@@ -439,9 +501,13 @@ impl Engine {
         Parallel::default()
     }
 
-    fn text_context<'a>(&'a self, cancel: &'a CancelToken) -> TextContext<'a> {
+    fn text_context<'a>(
+        &'a self,
+        fonts: &'a FontRegistry,
+        cancel: &'a CancelToken,
+    ) -> TextContext<'a> {
         TextContext {
-            fonts: &self.fonts,
+            fonts,
             runs: &self.runs,
             limits: &self.limits,
             cancel,
@@ -457,7 +523,8 @@ impl Engine {
     /// for an invalid style.
     pub fn layout_paragraph(&self, text: &str, style: &ParagraphStyle) -> Result<Paragraph, Error> {
         let cancel = CancelToken::new();
-        Typesetter::new(self.text_context(&cancel)).paragraph(text, style)
+        let fonts = self.fonts();
+        Typesetter::new(self.text_context(fonts.registry(), &cancel)).paragraph(text, style)
     }
 
     /// Renders an IR document given as UTF-8 JSON (or React markup, see
@@ -467,7 +534,8 @@ impl Engine {
     /// The same input, assets and fonts always produce the same bytes,
     /// whatever the thread count and the state of the caches. The render
     /// runs on the calling thread and hands independent work to the
-    /// engine's pool.
+    /// engine's pool. It uses the engine's fonts as they are when it starts
+    /// (see [`Engine::fonts`]), or the set of [`RenderInput::with_fonts`].
     ///
     /// # Errors
     ///
@@ -497,7 +565,18 @@ impl Engine {
             format,
             channel,
             cancel,
+            fonts,
         } = input.into();
+        let fonts = match fonts {
+            Some(fonts) if fonts.engine() != self.id => {
+                return Err(Error::new(
+                    ErrorCode::InvalidDocument,
+                    "the render's font set belongs to another engine",
+                ));
+            }
+            Some(fonts) => fonts,
+            None => self.fonts(),
+        };
         let _active = Active::new(&self.active);
         let cancel = cancel.unwrap_or_default();
         cancel.check()?;
@@ -517,14 +596,14 @@ impl Engine {
             &document,
             assets,
             &self.assets,
-            &self.fonts,
+            &fonts,
             &self.limits,
             &cancel,
         )?;
         let (styles, mut warnings) = style_document(&document, &self.styles, self.strict)?;
         warnings.extend(tagging_warnings);
         cancel.check()?;
-        let text = self.text_context(&cancel);
+        let text = self.text_context(fonts.registry(), &cancel);
         let output = layout(&document, &styles, text, self.parallel(), &assets)?;
         if self.strict
             && let Some(missing) = output.warnings.first()
@@ -537,7 +616,13 @@ impl Engine {
         }
         warnings.extend(output.warnings);
         let page_count = output.display.pages.len();
-        let pdf = write(&output.display, &self.fonts, &assets, &document, &cancel)?;
+        let pdf = write(
+            &output.display,
+            fonts.registry(),
+            &assets,
+            &document,
+            &cancel,
+        )?;
         Ok(RenderOutput {
             pdf,
             page_count,

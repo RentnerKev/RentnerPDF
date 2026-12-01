@@ -92,6 +92,16 @@ export interface Backend {
     /** The IR paths of the markup's elements that carry a `debug` id. */
     markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
     stats(): EngineStats
+    /**
+     * Registers a font for the renders called from now on; renders already
+     * called keep their fonts.
+     */
+    registerFont(font: Uint8Array): void
+    /**
+     * Releases the engine (the native handle, the WebAssembly instance).
+     * Called once, after every render has settled; nothing is called after.
+     */
+    close(): void
 }
 
 /** What every backend needs to create its engine. */

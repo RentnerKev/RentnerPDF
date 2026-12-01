@@ -90,7 +90,7 @@ describe('buildPlayground', () => {
                 '%PDF-',
             )
         } finally {
-            engine.terminate()
+            await engine.close()
         }
     })
 

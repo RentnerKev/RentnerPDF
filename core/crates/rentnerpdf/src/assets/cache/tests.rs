@@ -13,9 +13,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::AssetCache;
-use crate::assets::{Asset, Kind, raster};
+use crate::assets::{Asset, Kind, SvgFonts, raster, svg};
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
+use crate::text::FontRegistry;
 
 fn fixture(path: &str) -> Vec<u8> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -26,7 +27,7 @@ fn fixture(path: &str) -> Vec<u8> {
 
 /// Loads `bytes` and counts the reads that were not cache hits.
 fn load(cache: &AssetCache, bytes: Vec<u8>, reads: &Cell<usize>) -> Result<Asset, Error> {
-    cache.load(Kind::Raster, bytes, |source| {
+    cache.load(Kind::Raster, 0, bytes, |source| {
         reads.set(reads.get() + 1);
         raster::read(source, &Limits::default()).map(|image| Asset::Raster(Arc::new(image)))
     })
@@ -112,4 +113,41 @@ fn failed_reads_are_not_cached() {
     }
     assert_eq!(reads.get(), 2);
     assert_eq!(cache.bytes(), 0);
+}
+
+#[test]
+fn svgs_are_kept_per_font_generation() {
+    let cache = AssetCache::new(super::DEFAULT_MAX_BYTES);
+    let fonts = SvgFonts::new(&FontRegistry::default());
+    let reads = Cell::new(0);
+    let svg = |generation: u64| {
+        cache
+            .load(Kind::Svg, generation, fixture("chart.svg"), |source| {
+                reads.set(reads.get() + 1);
+                svg::read(&source, &fonts, &Limits::default()).map(|svg| Asset::Svg(Arc::new(svg)))
+            })
+            .expect("svg")
+    };
+    let raster = load(&cache, fixture("rgb.png"), &reads).expect("raster");
+    svg(0);
+    svg(0);
+    assert_eq!(reads.get(), 2);
+
+    // A registration drops the SVGs parsed with the old fonts, not images.
+    cache.fonts_changed(1);
+    assert_eq!(cache.bytes(), raster.cost());
+    assert!(same(
+        &load(&cache, fixture("rgb.png"), &reads).expect("hit"),
+        &raster
+    ));
+    assert_eq!(reads.get(), 2);
+
+    // A render that still has the old fonts parses its SVG, but never
+    // stores it for later renders.
+    svg(0);
+    svg(0);
+    assert_eq!(reads.get(), 4);
+    svg(1);
+    svg(1);
+    assert_eq!(reads.get(), 5);
 }

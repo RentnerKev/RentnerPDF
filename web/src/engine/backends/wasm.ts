@@ -1,3 +1,4 @@
+import { assertIrVersion } from '../../ir/version.ts'
 import type { WasmBinding } from '../../wasm/loader.ts'
 import type { Backend, BackendOptions } from '../Types/backend.ts'
 
@@ -19,6 +20,7 @@ export function createWasmBackend(
         theme,
     }: BackendOptions,
 ): Backend {
+    assertIrVersion('WebAssembly', binding.irVersion())
     const options = new binding.EngineOptions()
     options.strict = strict
     options.imageCacheBytes = imageCacheBytes
@@ -83,5 +85,14 @@ export function createWasmBackend(
         markupDebugPaths: (markup) =>
             guard(() => binding.markupDebugPaths(markup)),
         stats: () => guard(() => engine.stats()),
+        registerFont: (font) => guard(() => engine.registerFont(font)),
+        close: () => {
+            try {
+                engine.free()
+            } catch {
+                // A trapped module may fail to free; the instance is
+                // unusable either way and nothing refers to it any more.
+            }
+        },
     }
 }

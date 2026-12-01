@@ -149,6 +149,26 @@ fn other_ir_versions_are_rejected_with_their_path() {
 }
 
 #[test]
+fn the_ir_version_is_checked_before_unknown_fields() {
+    // A newer document with fields this engine does not know names the
+    // version, not the first unknown field.
+    let newer =
+        render_error(r#"{"v":7,"pages":[{"children":[{"t":"chart"}]}],"futureField":true}"#);
+    assert_eq!(newer.path(), Some("v"));
+    assert_eq!(
+        newer.message(),
+        "IR version 7 is not supported, this engine reads version 0"
+    );
+    // The current version keeps the precise field error.
+    let current = render_error(r#"{"v":0,"pages":[],"futureField":true}"#);
+    assert_eq!(current.path(), None);
+    assert!(current.message().contains("futureField"), "{current}");
+    // A version that is no number is a plain decoding error.
+    let text = render_error(r#"{"v":"1","pages":[]}"#);
+    assert!(text.message().contains("invalid type"), "{text}");
+}
+
+#[test]
 fn custom_page_sizes_must_be_valid_pdf_boxes() {
     let error = render_error(r#"{"v":0,"pages":[{},{"size":{"width":2,"height":100}}]}"#);
     assert_eq!(error.code(), ErrorCode::InvalidDocument);

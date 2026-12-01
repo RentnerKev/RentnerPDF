@@ -15,7 +15,7 @@ import {
     Text,
     View,
 } from '../../index.ts'
-import { backendOf } from '../../engine/markup.ts'
+import { internalsOf } from '../../engine/markup.ts'
 import { renderToPdf } from '../../react.ts'
 import { corpusDocuments } from '../corpus/documents.tsx'
 import { corpusFonts, corpusTheme } from '../corpus/theme.ts'
@@ -125,8 +125,8 @@ describe('WebAssembly backend', () => {
         const markup = new TextEncoder().encode(
             '<rpdf-document><rpdf-page><rpdf-row></rpdf-row></rpdf-page></rpdf-document>',
         )
-        const error = await backendOf(wasm)
-            .renderMarkup({ markup, assets: [] })
+        const error = await internalsOf(wasm)
+            .backend.renderMarkup({ markup, assets: [] })
             .catch((caught: unknown) => caught)
         expect((error as Error).message).toStartWith('INVALID_DOCUMENT:')
     })

@@ -7,6 +7,7 @@ import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
 import type { Evaluated } from '../jsx/Types/evaluate.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
+import { fontList } from './fonts.ts'
 import { engineNumbers } from './options.ts'
 import { toWarning } from './render-result.ts'
 import type { BackendWarning, PreparedEngineOptions } from './Types/backend.ts'
@@ -14,17 +15,19 @@ import type { EngineOptions, RenderInput } from './Types/engine.ts'
 import type { RenderWarning } from './Types/render-result.ts'
 
 /**
- * Validates `options` (threads, cache sizes, limits, theme) and converts
- * them into the backends' settings; throws before any engine exists.
+ * Validates `options` (fonts, threads, cache sizes, limits, theme) and
+ * converts them into the backends' settings; throws before any engine
+ * exists.
  */
 export function prepareEngineOptions(
     options: EngineOptions,
 ): PreparedEngineOptions {
+    const fonts = fontList(options.fonts)
     const numbers = engineNumbers(options)
     const theme = normalizeTheme(options.theme, options.rootFontSize)
     return {
         settings: {
-            fonts: options.fonts ?? [],
+            fonts,
             strict: options.strict ?? false,
             imageCacheBytes: numbers.imageCacheBytes,
             shapedRunsMax: numbers.shapedRunsMax,

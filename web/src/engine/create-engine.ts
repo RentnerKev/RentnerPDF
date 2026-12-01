@@ -3,6 +3,8 @@ import { createBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
+import { fontBytes } from './fonts.ts'
+import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
 import { registerBackend } from './markup.ts'
 import { pdfBytes } from './pdf-bytes.ts'
 import {
@@ -31,7 +33,7 @@ const rethrow = (error: unknown, locate?: SourceLocator): never => {
 /**
  * Creates an engine with its fonts; reuse it for every render. The engine
  * runs natively where the addon loads and on WebAssembly otherwise (see
- * `EngineOptions.backend`).
+ * `EngineOptions.backend`). `close()` releases it.
  */
 export async function createEngine(
     options: EngineOptions = {},
@@ -52,49 +54,67 @@ export async function createEngine(
         prepared.themeWarnings,
         backend.themeWarnings,
     )
+    const lifecycle = new EngineLifecycle()
 
-    const render = async (
+    const render = (
         input: RenderInput,
         signal: AbortSignal | undefined,
-    ): Promise<PdfBytes> => {
-        throwIfAborted(signal)
-        const { document, locate } = await prepare(input)
-        throwIfAborted(signal)
-        try {
-            const pdf = backend.render(encodeDocument(document), signal)
-            return pdfBytes(await raceAbort(pdf, signal))
-        } catch (error) {
-            return rethrow(error, locate)
-        }
-    }
+    ): Promise<PdfBytes> =>
+        lifecycle.run(signal, async (call) => {
+            throwIfAborted(call)
+            const { document, locate } = await prepare(input)
+            throwIfAborted(call)
+            try {
+                const pdf = lifecycle.track(
+                    backend.render(encodeDocument(document), call),
+                )
+                return pdfBytes(await raceAbort(pdf, call))
+            } catch (error) {
+                return rethrow(error, locate)
+            }
+        })
 
-    const renderDetailed = async (
+    const renderDetailed = (
         input: RenderInput,
         signal: AbortSignal | undefined,
-    ): Promise<RenderResult> => {
-        throwIfAborted(signal)
-        const { document, locate } = await prepare(input)
-        throwIfAborted(signal)
-        try {
-            const result = backend.renderDetailed(
-                encodeDocument(document),
-                signal,
-            )
-            return toRenderResult(await raceAbort(result, signal), locate)
-        } catch (error) {
-            return rethrow(error, locate)
-        }
-    }
+    ): Promise<RenderResult> =>
+        lifecycle.run(signal, async (call) => {
+            throwIfAborted(call)
+            const { document, locate } = await prepare(input)
+            throwIfAborted(call)
+            try {
+                const result = lifecycle.track(
+                    backend.renderDetailed(encodeDocument(document), call),
+                )
+                return toRenderResult(await raceAbort(result, call), locate)
+            } catch (error) {
+                return rethrow(error, locate)
+            }
+        })
 
     // Twice the threads: a finished document that waits for an earlier
     // one does not leave a thread idle.
     const batchConcurrency = backend.name === 'wasm' ? 1 : backend.threads * 2
 
-    const renderMany = (
+    // The batch is one call of the engine: closing the engine ends it.
+    async function* renderMany(
         documents: Iterable<RenderInput> | AsyncIterable<RenderInput>,
         batch: BatchOptions = {},
-    ): AsyncIterable<BatchResult> =>
-        renderBatch(documents, batch, batchConcurrency, renderDetailed)
+    ): AsyncGenerator<BatchResult, void, undefined> {
+        const call = lifecycle.begin(batch.signal)
+        try {
+            yield* renderBatch(
+                documents,
+                { ...batch, signal: call.signal },
+                batchConcurrency,
+                renderDetailed,
+            )
+        } finally {
+            call.end()
+        }
+    }
+
+    const close = (): Promise<void> => lifecycle.close(() => backend.close())
 
     const engine: Engine = {
         backend: backend.name,
@@ -105,6 +125,7 @@ export async function createEngine(
         renderDetailed: (input, renderOptions?: RenderOptions) =>
             renderDetailed(input, renderOptions?.signal),
         renderSync: (input, renderOptions?: RenderOptions) => {
+            lifecycle.assertOpen()
             throwIfAborted(renderOptions?.signal)
             const { document, locate } = prepareSync(input)
             try {
@@ -118,9 +139,28 @@ export async function createEngine(
         renderMany: renderMany as Engine['renderMany'],
         renderToStream: (input, renderOptions?: RenderOptions) =>
             pdfStream((signal) => render(input, signal), renderOptions?.signal),
-        stats: () => backend.stats(),
+        stats: () => {
+            lifecycle.assertOpen()
+            return backend.stats()
+        },
+        // Registers before it returns, so a render called right after the
+        // call already sees the font; failures become rejections.
+        registerFont: async (font) => {
+            lifecycle.assertOpen()
+            try {
+                backend.registerFont(fontBytes(font, 'font'))
+            } catch (error) {
+                rethrow(error)
+            }
+        },
+        close,
+        [DISPOSE]: () => {
+            void close()
+        },
+        [ASYNC_DISPOSE]: close,
     }
-    // `@rentnerkev/pdf/react` renders markup through the same backend.
-    registerBackend(engine, backend)
+    // `@rentnerkev/pdf/react` renders markup through the same backend and
+    // lifecycle.
+    registerBackend(engine, backend, lifecycle)
     return engine
 }

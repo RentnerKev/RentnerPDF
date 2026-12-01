@@ -12,7 +12,7 @@ import { notoSans } from '../fixtures.ts'
 const engines: WorkerEngine[] = []
 
 afterAll(() => {
-    for (const engine of engines) engine.terminate()
+    for (const engine of engines) void engine.close()
 })
 
 const inChannel = async (): Promise<WorkerEngine> => {
