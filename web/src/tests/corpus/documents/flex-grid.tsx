@@ -50,7 +50,11 @@ function Figure({
     children?: PdfNode
 }): PdfElement {
     return (
-        <View className="flex flex-col items-center gap-1">
+        <View
+            role="figure"
+            alt={`Sample image: ${caption}`}
+            className="flex flex-col items-center gap-1"
+        >
             {children}
             <Text className="text-xs text-gray-600">{caption}</Text>
         </View>

@@ -1,7 +1,7 @@
 //! Display list: positioned drawing operations per page, the boundary between
 //! layout and the PDF writer (D-20). Coordinates are points, origin top left.
 
-use crate::ir::PageNumberStyle;
+use crate::ir::{HeaderScope, PageNumberStyle};
 use crate::text::{FontInstance, ShapedGlyph};
 
 /// A fill color: gamma-encoded sRGB channels and opacity, each `0.0..=1.0`.
@@ -19,16 +19,129 @@ pub(crate) struct DisplayList {
     pub(crate) anchors: Vec<Anchor>,
     /// The document outline (bookmarks) in document order.
     pub(crate) outline: Vec<OutlineEntry>,
+    /// The structure tree of a tagged document, in reading order.
+    pub(crate) structure: Option<Structure>,
 }
 
 pub(crate) struct DisplayPage {
     pub(crate) width: f32,
     pub(crate) height: f32,
     pub(crate) items: Vec<DisplayItem>,
+    /// Tagged documents: whose content the items are, as runs of items in
+    /// paint order; empty for untagged documents.
+    pub(crate) marks: Vec<MarkSpan>,
     /// Clickable areas, written as link annotations.
     pub(crate) links: Vec<LinkArea>,
     /// The page's label (`/PageLabels`), when the document numbers pages.
     pub(crate) label: Option<PageLabel>,
+}
+
+/// The leaf of the structure tree a box's painted content belongs to: the
+/// box's index in the layout tree. A box split over pages has one key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct ContentKey(pub(crate) u32);
+
+/// What the items of a [`MarkSpan`] are in a tagged document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mark {
+    /// Real content of the structure tree's leaf `key`.
+    Content(ContentKey),
+    /// Not part of the structure (pagination, decoration).
+    Artifact(ArtifactKind),
+}
+
+/// Why content is an artifact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ArtifactKind {
+    /// Backgrounds, borders and decorative content (`role="artifact"`).
+    Layout,
+    /// The page background and its letterhead.
+    Background,
+    /// A page header.
+    Header,
+    /// A page footer.
+    Footer,
+    /// Repeated table header and footer rows and running totals.
+    Pagination,
+}
+
+/// The items from `start` up to the start of the next span carry `mark`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MarkSpan {
+    pub(crate) start: usize,
+    pub(crate) mark: Mark,
+}
+
+/// The structure tree of a tagged document (D-20: written by krilla as
+/// its tag tree). Elements reference their content by [`ContentKey`]; the
+/// writer collects the marked content of each key in paint order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Structure {
+    /// Every element; [`Kid::Element`] indexes it.
+    pub(crate) elements: Vec<Element>,
+    /// The children of the document element, in reading order.
+    pub(crate) roots: Vec<Kid>,
+}
+
+/// A structure element.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Element {
+    pub(crate) kind: ElementKind,
+    /// The language of the element where it differs from its parent's.
+    pub(crate) lang: Option<String>,
+    /// Replacement text (figures, links, texts with `alt`).
+    pub(crate) alt: Option<String>,
+    /// Children in reading order.
+    pub(crate) kids: Vec<Kid>,
+}
+
+/// A child of a structure element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kid {
+    Element(usize),
+    /// The marked content of a box, in paint order.
+    Content(ContentKey),
+    /// The link annotations of a link box, in page order.
+    Annotations(ContentKey),
+}
+
+/// The standard structure types RentnerPDF writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ElementKind {
+    Part,
+    Section,
+    Article,
+    Division,
+    BlockQuote,
+    Caption,
+    Paragraph,
+    /// `H1`–`H6` with the heading's text as title.
+    Heading {
+        level: u8,
+        title: String,
+    },
+    Code,
+    Span,
+    List,
+    ListItem,
+    Label,
+    ListBody,
+    Figure,
+    Table,
+    TableHead,
+    TableBody,
+    TableFoot,
+    TableRow,
+    HeaderCell {
+        scope: HeaderScope,
+        row_span: u32,
+        col_span: u32,
+    },
+    DataCell {
+        row_span: u32,
+        col_span: u32,
+    },
+    Link,
 }
 
 /// The number a PDF viewer shows for a page.
@@ -54,6 +167,10 @@ pub(crate) struct LinkArea {
     pub(crate) width: f32,
     pub(crate) height: f32,
     pub(crate) target: LinkTarget,
+    /// The link box, whose structure element takes the annotation.
+    pub(crate) key: ContentKey,
+    /// Tagged documents: what the link says, for assistive technology.
+    pub(crate) alt: Option<String>,
 }
 
 /// The top left corner of a node's first fragment.

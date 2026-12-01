@@ -1,0 +1,128 @@
+name: Performance
+
+# Performance budgets (D-13 in docs/planning/06-performance.md): binary
+# sizes, peak RSS and JS heap of S2/S12, the S13 event-loop bound and time
+# ratios that cancel machine speed, measured with the benchmark harness and
+# compared with benchmarks/budgets.json. A failing budget fails the job
+# unless a maintainer accepts it: the `performance-regression-accepted`
+# label plus one `Performance-Regression-Accepted: <budget>: <why>` line per
+# budget in the PR body. Label and body changes re-run the check.
+#
+# Maintainer decision (01.12.2026): no measuring while features are still
+# being built. Until the measuring phase after Phase 6 the check runs on
+# demand only; then these triggers come back:
+#
+#     pull_request:
+#         branches: [main]
+#         types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+#     push:
+#         branches: [main]
+
+on:
+    workflow_dispatch:
+
+concurrency:
+    group: performance-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    BUN_VERSION: 1.4.5
+    NODE_VERSION: '24'
+    CARGO_TERM_COLOR: always
+    CARGO_BUILD_WARNINGS: deny
+    WASM_BINDGEN_VERSION: 0.2.130
+    WASM_BINDGEN_SHA256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
+
+jobs:
+    budgets:
+        name: budgets ${{ matrix.os }}
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest]
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  # The merge commit's first parent is the base branch, whose
+                  # budget file shows loosened budgets.
+                  fetch-depth: 2
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Install package dependencies
+              run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Build RentnerPDF
+              run: bun run build
+
+            - name: Install verified wasm-bindgen
+              # The WebAssembly module is the same on every platform; its
+              # size budgets apply on Linux.
+              if: runner.os == 'Linux'
+              run: |
+                  archive="wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl"
+                  curl --fail --silent --show-error --location \
+                    --output "$RUNNER_TEMP/$archive.tar.gz" \
+                    "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/$archive.tar.gz"
+                  echo "$WASM_BINDGEN_SHA256  $RUNNER_TEMP/$archive.tar.gz" | sha256sum --check --strict
+                  tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
+                  install -m 0755 "$RUNNER_TEMP/$archive/wasm-bindgen" "$RUNNER_TEMP/wasm-bindgen"
+
+            - name: Build WebAssembly engine
+              if: runner.os == 'Linux'
+              env:
+                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
+              run: bun run build:wasm
+
+            - name: Install harness dependencies
+              working-directory: benchmarks
+              run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Read the acceptance and the base budgets
+              # Label and body come from the event payload as data.
+              if: github.event_name == 'pull_request'
+              run: |
+                  bun .github/scripts/ci/performance-acceptance.ts "$RUNNER_TEMP/acceptance.json"
+                  git show HEAD^1:benchmarks/budgets.json > "$RUNNER_TEMP/base-budgets.json" \
+                    || echo '{}' > "$RUNNER_TEMP/base-budgets.json"
+
+            - name: Check budgets
+              run: |
+                  args=(--summary "$GITHUB_STEP_SUMMARY")
+                  if [ -f "$RUNNER_TEMP/acceptance.json" ]; then
+                    args+=(--acceptance "$RUNNER_TEMP/acceptance.json" --base "$RUNNER_TEMP/base-budgets.json")
+                  fi
+                  bun run bench:budgets "${args[@]}"
+
+            - name: Upload measurements
+              # `bun run bench:budgets --from <measurements.json> --update`
+              # turns them into baselines.
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: budgets-${{ matrix.os }}-attempt-${{ github.run_attempt }}
+                  path: benchmarks/results/budgets
+                  if-no-files-found: ignore
+                  retention-days: 30

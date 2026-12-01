@@ -154,15 +154,22 @@ const letterheadFields = (
 const variantNames = ['first', 'odd', 'even', 'last'] as const
 
 /**
- * The document's fields as markup attributes: the metadata, standards and
- * Factur-X descriptor, and attachments with their content in the registry.
+ * The document's fields as markup attributes: the metadata, standards,
+ * `tagged` and Factur-X descriptor, and attachments with their content in
+ * the registry.
  */
 const documentFields = (
     registry: RenderRegistry,
     attributes: DocumentAttributes,
 ): Record<string, unknown> => {
-    const { meta, standards, attachments, facturX } = document(attributes)
-    const fields: Record<string, unknown> = { ...meta, standards, facturX }
+    const { meta, standards, attachments, facturX, tagged } =
+        document(attributes)
+    const fields: Record<string, unknown> = {
+        ...meta,
+        standards,
+        facturX,
+        tagged,
+    }
     if (attachments !== undefined) {
         const seen = new Map<unknown, number>()
         const encoded: Attachment[] = []

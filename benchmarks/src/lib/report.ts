@@ -1,31 +1,21 @@
-import type { BenchmarkResults, RunRecord } from '../measure/Types/result.ts'
-import { scenarios } from '../scenarios/index.ts'
+import type {
+    BenchmarkResults,
+    LibraryInfo,
+    RunRecord,
+} from '../measure/Types/result.ts'
+import {
+    isDocumentScenarioId,
+    scenarioIds,
+    scenarios,
+} from '../scenarios/index.ts'
+import { loadScenarios } from '../scenarios/load.ts'
+import type { Scenario } from '../scenarios/Types/scenario.ts'
+import { formatBytes, formatMs, gateLabel, table } from './format.ts'
+import { backendSection } from './report-backends.ts'
+import { loadSection } from './report-load.ts'
 
-export const formatMs = (value: number | undefined): string => {
-    if (value === undefined || Number.isNaN(value)) return '–'
-    return `${value.toFixed(value < 10 ? 2 : 1)} ms`
-}
-
-export const formatBytes = (value: number | undefined): string => {
-    if (value === undefined || Number.isNaN(value)) return '–'
-    if (value < 1024) return `${value} B`
-    if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KiB`
-    return `${(value / 1024 ** 2).toFixed(1)} MiB`
-}
-
-const table = (header: readonly string[], rows: readonly string[][]): string =>
-    [
-        `| ${header.join(' | ')} |`,
-        `| ${header.map(() => '---').join(' | ')} |`,
-        ...rows.map((row) => `| ${row.join(' | ')} |`),
-    ].join('\n')
-
-const gateLabel = (record: RunRecord): string => {
-    if (record.unsupported) return 'not supported'
-    if (record.error) return 'error'
-    if (!record.gate) return '–'
-    return record.gate.passed ? 'pass' : 'FAIL'
-}
+/** Gate details quote whole paragraphs; the report keeps the start. */
+const detailLength = 240
 
 const recordRow = (record: RunRecord): string[] => {
     const warm = record.warm
@@ -77,7 +67,10 @@ const checkRows = (records: readonly RunRecord[]): string[][] =>
                 record.runtime,
                 entry.required ? entry.name : `${entry.name} (info)`,
                 entry.status,
-                entry.detail.replaceAll('|', '/'),
+                (entry.detail.length > detailLength
+                    ? `${entry.detail.slice(0, detailLength)}…`
+                    : entry.detail
+                ).replaceAll('|', '/'),
             ]),
     ])
 
@@ -173,47 +166,82 @@ export const authoringSection = (records: readonly RunRecord[]): string => {
     ].join('\n')
 }
 
+const documentSection = (
+    scenario: Scenario,
+    records: readonly RunRecord[],
+): string => {
+    const notes = unsupportedNotes(records)
+    return [
+        `## ${scenario.id.toUpperCase()} – ${scenario.title}`,
+        '',
+        table(
+            [
+                'Library',
+                'Runtime',
+                'Gate',
+                'Warm median',
+                'Warm p95',
+                'Docs/s',
+                'Cold start',
+                'First render',
+                'Peak RSS',
+                'Heap peak',
+                'File size',
+            ],
+            records.map(recordRow),
+        ),
+        ...(notes.length > 0 ? ['', ...notes] : []),
+        ...(scenario.note === undefined ? [] : ['', `> ${scenario.note}`]),
+    ].join('\n')
+}
+
+/** Every scenario that ran, in the report's order, then S10 and S14. */
+export const scenarioSections = (records: readonly RunRecord[]): string[] => {
+    const sections = scenarioIds.map((id) => {
+        const own = records.filter((record) => record.scenario === id)
+        if (own.length === 0) return ''
+        return isDocumentScenarioId(id)
+            ? documentSection(scenarios[id], own)
+            : loadSection(loadScenarios[id], own)
+    })
+    return [
+        ...sections,
+        backendSection(records),
+        authoringSection(records),
+    ].filter((section) => section !== '')
+}
+
+export const librariesTable = (libraries: readonly LibraryInfo[]): string =>
+    table(
+        ['Library', 'Package', 'Version', 'Install size', 'Packages'],
+        libraries.map((library) => [
+            library.id,
+            library.packageName,
+            library.version,
+            formatBytes(library.installBytes),
+            String(library.installPackages),
+        ]),
+    )
+
+/** Errors and every check that did not pass, informational ones included. */
+export const gateFindings = (records: readonly RunRecord[]): string => {
+    const checks = checkRows(records)
+    return checks.length === 0
+        ? 'All checks passed.'
+        : table(
+              ['Library', 'Scenario', 'Runtime', 'Check', 'Status', 'Detail'],
+              checks,
+          )
+}
+
+export const methodLine =
+    'Warm: median and p95 of renders in a warm process (mitata). Docs/s: sequential batch. Cold start: wall time of a fresh process that loads the library, sets it up and renders once. Peak RSS: `process.resourceUsage().maxRSS` of the warm process.'
+
 export const markdownReport = (results: BenchmarkResults): string => {
     const env = results.environment
     const runtimes = Object.entries(env.runtimes)
         .map(([name, version]) => `${name} ${version}`)
         .join(', ')
-    const sections = Object.values(scenarios)
-        .map((scenario) => {
-            const records = results.records.filter(
-                (record) => record.scenario === scenario.id,
-            )
-            if (records.length === 0) return ''
-            const notes = unsupportedNotes(records)
-            return [
-                `## ${scenario.id.toUpperCase()} – ${scenario.title}`,
-                '',
-                table(
-                    [
-                        'Library',
-                        'Runtime',
-                        'Gate',
-                        'Warm median',
-                        'Warm p95',
-                        'Docs/s',
-                        'Cold start',
-                        'First render',
-                        'Peak RSS',
-                        'Heap peak',
-                        'File size',
-                    ],
-                    records.map(recordRow),
-                ),
-                ...(notes.length > 0 ? ['', ...notes] : []),
-                ...(scenario.note === undefined
-                    ? []
-                    : ['', `> ${scenario.note}`]),
-            ].join('\n')
-        })
-        .filter((section) => section !== '')
-    const authoring = authoringSection(results.records)
-    if (authoring !== '') sections.push(authoring)
-    const checks = checkRows(results.records)
     return [
         '# Benchmark results',
         '',
@@ -224,35 +252,17 @@ export const markdownReport = (results: BenchmarkResults): string => {
         '',
         '## Libraries',
         '',
-        table(
-            ['Library', 'Package', 'Version', 'Install size', 'Packages'],
-            results.libraries.map((library) => [
-                library.id,
-                library.packageName,
-                library.version,
-                formatBytes(library.installBytes),
-                String(library.installPackages),
-            ]),
-        ),
+        librariesTable(results.libraries),
         '',
-        ...sections.flatMap((section) => [section, '']),
+        ...scenarioSections(results.records).flatMap((section) => [
+            section,
+            '',
+        ]),
         '## Gate findings',
         '',
-        checks.length === 0
-            ? 'All checks passed.'
-            : table(
-                  [
-                      'Library',
-                      'Scenario',
-                      'Runtime',
-                      'Check',
-                      'Status',
-                      'Detail',
-                  ],
-                  checks,
-              ),
+        gateFindings(results.records),
         '',
-        'Warm: median and p95 of renders in a warm process (mitata). Docs/s: sequential batch. Cold start: wall time of a fresh process that loads the library, sets it up and renders once. Peak RSS: `process.resourceUsage().maxRSS` of the warm process.',
+        methodLine,
         '',
     ].join('\n')
 }

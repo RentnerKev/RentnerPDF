@@ -41,6 +41,7 @@ const modules = [
     'usage/tables.tsx',
     'usage/templates.tsx',
     'usage/assets.tsx',
+    'usage/accessibility.tsx',
     'usage/errors.tsx',
     'usage/i18n.tsx',
     'usage/performance.tsx',
@@ -196,6 +197,14 @@ describe('usage snippets', () => {
         expect(cleanResult('usage/tables.tsx').pageCount).toBeGreaterThan(10)
         expect(cleanResult('usage/templates.tsx').pageCount).toBeGreaterThan(3)
         cleanResult('usage/assets.tsx')
+    })
+
+    test('the accessible report renders as PDF/UA-1 without warnings', () => {
+        const pdf = new TextDecoder('latin1').decode(
+            cleanResult('usage/accessibility.tsx').pdf,
+        )
+        expect(pdf).toContain('/StructTreeRoot')
+        expect(pdf).toContain('pdfuaid:part>1<')
     })
 
     test('errors, warnings, strict mode and diagnostics are as documented', () => {

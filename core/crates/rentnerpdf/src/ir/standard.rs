@@ -1,5 +1,5 @@
 //! Output standards and files embedded in the document (Phase 5): PDF/A
-//! conformance levels, attachments with their relationship to the
+//! conformance levels and PDF/UA-1, attachments with their relationship to the
 //! document, and the Factur-X / ZUGFeRD descriptor in the XMP metadata.
 
 use serde::Deserialize;
@@ -13,6 +13,11 @@ use serde::Deserialize;
 /// visual appearance; levels `u` also require every glyph to map to
 /// Unicode, so text can be searched and copied. PDF/A-2 allows only
 /// PDF/A files as attachments; PDF/A-3 allows any file.
+///
+/// PDF/UA-1 (ISO 14289-1) writes a tagged PDF (see `tagged`) whose title
+/// viewers show in their title bar, with the PDF/UA identification in the
+/// XMP metadata. It needs `meta.title`, `meta.lang` and alt text for every
+/// image, SVG and figure that is not decorative.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum Standard {
@@ -24,6 +29,8 @@ pub enum Standard {
     PdfA3b,
     #[serde(rename = "pdf-a-3u")]
     PdfA3u,
+    #[serde(rename = "pdf-ua-1")]
+    PdfUa1,
 }
 
 impl Standard {
@@ -35,6 +42,7 @@ impl Standard {
             Self::PdfA2u => "pdf-a-2u",
             Self::PdfA3b => "pdf-a-3b",
             Self::PdfA3u => "pdf-a-3u",
+            Self::PdfUa1 => "pdf-ua-1",
         }
     }
 
@@ -44,6 +52,7 @@ impl Standard {
         match self {
             Self::PdfA2b | Self::PdfA2u => Some(2),
             Self::PdfA3b | Self::PdfA3u => Some(3),
+            Self::PdfUa1 => None,
         }
     }
 }

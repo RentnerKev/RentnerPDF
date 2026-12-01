@@ -1,15 +1,18 @@
 import type { InstallSize } from '../../lib/install-size.ts'
+import type { Parallelism } from '../../measure/Types/result.ts'
 import type { Scenario, ScenarioId } from '../../scenarios/Types/scenario.ts'
 
 /**
- * The libraries, and RentnerPDF's other authoring paths for S14: `rentnerpdf`
- * is the own JSX runtime, `rentnerpdf-factories` the factories and
- * `rentnerpdf-react` the React components.
+ * The libraries, and RentnerPDF's variants: `rentnerpdf` is the own JSX
+ * runtime on the native engine, `rentnerpdf-wasm` the same on the
+ * WebAssembly engine (S10), `rentnerpdf-factories` the factories and
+ * `rentnerpdf-react` the React components (S14).
  */
 export type LibraryId =
     | 'react-pdf'
     | 'pdfmake'
     | 'rentnerpdf'
+    | 'rentnerpdf-wasm'
     | 'rentnerpdf-factories'
     | 'rentnerpdf-react'
 
@@ -30,6 +33,8 @@ export interface Assets {
 
 export interface Renderer {
     render(scenario: Scenario): Promise<Uint8Array>
+    /** Current linear memory of a WebAssembly engine, in bytes (S10). */
+    wasmMemoryBytes?(): number
 }
 
 export interface Adapter {
@@ -57,4 +62,11 @@ export interface Library {
      * millisecond (S14); costs one more render.
      */
     readonly heapProbe?: boolean
+    /**
+     * How S8 renders in parallel: `workers` runs a `worker_threads` pool
+     * with one engine per worker (fairness rule 4), `async` keeps
+     * concurrent `render()` calls in flight on one engine. Default:
+     * `workers`.
+     */
+    readonly parallelism?: Parallelism
 }

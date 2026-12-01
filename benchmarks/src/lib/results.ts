@@ -1,4 +1,11 @@
-import type { BenchmarkResults, WarmResult } from '../measure/Types/result.ts'
+import type {
+    BenchmarkResults,
+    ConcurrencyPoint,
+    LatencySummary,
+    MassPoint,
+    ServerMeasurement,
+    WarmResult,
+} from '../measure/Types/result.ts'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -32,3 +39,37 @@ export const isBenchmarkResults = (value: unknown): value is BenchmarkResults =>
     typeof value.environment.date === 'string' &&
     Array.isArray(value.libraries) &&
     Array.isArray(value.records)
+
+const isLatency = (value: unknown): value is LatencySummary =>
+    isRecord(value) &&
+    isNumber(value.samples) &&
+    isNumber(value.p50Ms) &&
+    isNumber(value.p99Ms) &&
+    isNumber(value.maxMs)
+
+export const isMassPoint = (value: unknown): value is MassPoint =>
+    isRecord(value) &&
+    isNumber(value.workers) &&
+    (value.parallelism === 'workers' || value.parallelism === 'async') &&
+    isNumber(value.documents) &&
+    isNumber(value.docsPerSecond) &&
+    isNumber(value.cpuMsPerDocument) &&
+    isNumber(value.maxRssBytes)
+
+export const isConcurrencyPoint = (value: unknown): value is ConcurrencyPoint =>
+    isRecord(value) &&
+    isNumber(value.concurrency) &&
+    isNumber(value.documents) &&
+    isNumber(value.docsPerSecond) &&
+    isLatency(value.latency) &&
+    isNumber(value.maxRssBytes)
+
+export const isServerMeasurement = (
+    value: unknown,
+): value is ServerMeasurement =>
+    isRecord(value) &&
+    (value.server === 'node:http' || value.server === 'Bun.serve') &&
+    isLatency(value.drift) &&
+    (value.eventLoopDelay === undefined || isLatency(value.eventLoopDelay)) &&
+    isNumber(value.cpuMs) &&
+    isNumber(value.maxRssBytes)

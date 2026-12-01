@@ -222,8 +222,11 @@ export const wrongStyle = <View style={{ colour: 'red' }} />
 // @ts-expect-error -- `className` is a string (use clsx/cn for lists).
 export const classList = <Text className={['a', 'b']} />
 
-// @ts-expect-error -- `alt` exists on Text only.
-export const viewAlt = <View alt="x" />
+// @ts-expect-error -- roles are the tagged-PDF roles of the node kind.
+export const viewRole = <View role="heading" />
+
+// @ts-expect-error -- a cell is a header or data cell.
+export const cellRole = <Cell role="figure" />
 
 // @ts-expect-error -- keywords are a list of strings.
 export const keywordString = <Document keywords="a, b" />

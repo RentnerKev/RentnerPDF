@@ -1,6 +1,8 @@
-//! Output standards (PDF/A, Phase 5): what a selected standard requires
-//! of the document before anything is laid out, krilla's configuration,
-//! and krilla's validation errors as `STANDARD_VIOLATION` with an IR path.
+//! Output standards (PDF/A and PDF/UA-1, Phase 5): what a selected
+//! standard requires of the document before anything is laid out, krilla's
+//! configuration, and krilla's validation errors as `STANDARD_VIOLATION`
+//! with an IR path. PDF/UA-1's own requirements (title, language, alt
+//! text, no letterheads) are checked with the tagging (`crate::tagging`).
 //!
 //! Decided per feature (05 – API, "Standards and attachments"):
 //!
@@ -16,7 +18,7 @@
 //!   PostScript, strings beyond the PDF limits) fails the render too. The
 //!   engine never writes a file that claims a conformance it lacks.
 
-use krilla::configure::{Archival, ConfigurationBuilder, ValidationError};
+use krilla::configure::{Accessibility, Archival, ConfigurationBuilder, ValidationError};
 use krilla::embed::EmbedError;
 use krilla::surface::Location;
 
@@ -28,12 +30,26 @@ use crate::ir::{Document, Standard};
 ///
 /// # Errors
 ///
-/// [`ErrorCode::InvalidDocument`] for two standards of one family or a
-/// Factur-X descriptor without its attachment or a PDF/A-3 standard, and
+/// [`ErrorCode::InvalidDocument`] for two standards of one family, a
+/// standard selected twice or a Factur-X descriptor without its attachment
+/// or a PDF/A-3 standard, and
 /// [`ErrorCode::StandardViolation`] for content the standard forbids.
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     let mut pdfa: Option<Standard> = None;
     for (index, standard) in document.standards.iter().enumerate() {
+        if standard.pdfa_part().is_none()
+            && document
+                .standards
+                .iter()
+                .take(index)
+                .any(|other| other == standard)
+        {
+            return Err(Error::new(
+                ErrorCode::InvalidDocument,
+                format!("{} is selected twice", standard.as_str()),
+            )
+            .at(format!("standards[{index}]")));
+        }
         if standard.pdfa_part().is_some() {
             if let Some(first) = pdfa {
                 return Err(Error::new(
@@ -128,12 +144,13 @@ fn violation(message: impl Into<String>, path: impl Into<String>) -> Error {
 pub(crate) fn settings(standards: &[Standard]) -> Result<krilla::SerializeSettings, Error> {
     let mut builder = ConfigurationBuilder::new();
     for standard in standards {
-        builder = builder.with_archival_validator(match standard {
-            Standard::PdfA2b => Archival::A2_B,
-            Standard::PdfA2u => Archival::A2_U,
-            Standard::PdfA3b => Archival::A3_B,
-            Standard::PdfA3u => Archival::A3_U,
-        });
+        builder = match standard {
+            Standard::PdfA2b => builder.with_archival_validator(Archival::A2_B),
+            Standard::PdfA2u => builder.with_archival_validator(Archival::A2_U),
+            Standard::PdfA3b => builder.with_archival_validator(Archival::A3_B),
+            Standard::PdfA3u => builder.with_archival_validator(Archival::A3_U),
+            Standard::PdfUa1 => builder.with_accessibility_validator(Accessibility::UA1),
+        };
     }
     let configuration = builder.finish().map_err(|error| {
         Error::new(
@@ -232,6 +249,26 @@ pub(crate) fn violation_error<'a>(
         ValidationError::MissingDocumentDate => (
             "the standard needs a creation date in the metadata".to_owned(),
             None,
+        ),
+        ValidationError::NoDocumentTitle => (
+            "the standard needs a document title (`title`)".to_owned(),
+            None,
+        ),
+        ValidationError::NoDocumentLanguage => (
+            "the standard needs the document language (`lang`)".to_owned(),
+            None,
+        ),
+        ValidationError::MissingAltText(location) => (
+            "a figure has no alt text".to_owned(),
+            *location,
+        ),
+        ValidationError::MissingHeadingTitle => (
+            "a heading has no text".to_owned(),
+            None,
+        ),
+        ValidationError::MissingAnnotationAltText(location) => (
+            "a link has no description".to_owned(),
+            *location,
         ),
         other => (format!("the standard does not allow {other:?}"), None),
     };

@@ -1,0 +1,1606 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Accessible annual report",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "p-page text-sm",
+            "header": {
+                "t": "view",
+                "className": "mb-4 flex flex-row items-center justify-between border-b border-gray-300 pb-1",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "Annual report 2026",
+                        "className": "text-xs text-gray-500"
+                    },
+                    {
+                        "t": "image",
+                        "alt": "",
+                        "className": "h-3",
+                        "asset": 1
+                    }
+                ]
+            },
+            "footer": {
+                "t": "text",
+                "text": [
+                    "Page ",
+                    {
+                        "t": "pageNumber"
+                    },
+                    " of ",
+                    {
+                        "t": "totalPages"
+                    }
+                ],
+                "className": "mt-4 text-center text-xs text-gray-500"
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Accessible annual report",
+                    "className": "text-2xl font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "This report is a tagged PDF: screen readers follow its headings, lists and tables in reading order, and the running header and the page numbers are left out as artifacts.",
+                    "className": "mt-2 text-gray-700"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-5 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Highlights",
+                            "className": "text-base font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-1",
+                            "role": "list",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-2",
+                                    "role": "listitem",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "1.",
+                                            "className": "w-4 text-teal-700",
+                                            "role": "label"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Revenue grew in every region.",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-2",
+                                    "role": "listitem",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "2.",
+                                            "className": "w-4 text-teal-700",
+                                            "role": "label"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "The southern region opened two new sites.",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-2",
+                                    "role": "listitem",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "3.",
+                                            "className": "w-4 text-teal-700",
+                                            "role": "label"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Customer satisfaction reached its highest value.",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-5 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Revenue by quarter",
+                            "className": "text-base font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-start gap-4",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Bar chart: revenue rose in each of the four quarters",
+                                    "className": "w-[80mm]",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Figure 1: revenue per quarter.",
+                                            "className": "text-xs text-gray-600",
+                                            "role": "caption"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "„Ein gutes Jahr für alle Regionen.“",
+                                            "className": "mt-2 italic",
+                                            "role": "blockquote",
+                                            "lang": "de-DE"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-5 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Monthly revenue by region",
+                            "className": "text-base font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "1fr"
+                                },
+                                {
+                                    "width": "22mm",
+                                    "align": "right"
+                                },
+                                {
+                                    "width": "22mm",
+                                    "align": "right"
+                                },
+                                {
+                                    "width": "22mm",
+                                    "align": "right"
+                                },
+                                {
+                                    "width": "22mm",
+                                    "align": "right"
+                                }
+                            ],
+                            "cellClassName": "px-1 py-0.5",
+                            "className": "text-xs",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "header": true,
+                                    "className": "border-b border-gray-400 font-bold",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "North"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "East"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "South"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "West"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 1"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1200 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "900 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1500 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "700 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 2"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1237 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "953 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1529 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "741 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 3"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1274 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1006 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1558 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "782 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 4"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1311 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1059 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1587 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "823 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 5"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1348 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1112 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1616 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "864 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 6"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1385 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1165 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1645 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "905 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 7"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1422 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1218 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1674 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "946 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 8"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1459 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "921 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1703 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "987 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 9"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1496 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "974 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1732 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "728 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 10"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1533 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1027 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1761 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "769 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 11"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1570 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1080 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1790 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "810 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 12"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1207 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1133 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1819 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "851 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 13"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1244 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1186 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1848 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "892 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 14"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1281 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1239 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1877 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "933 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 15"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1318 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "942 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1906 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "974 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 16"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1355 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "995 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1935 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "715 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 17"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1392 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1048 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1964 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "756 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 18"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1429 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1101 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1993 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "797 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 19"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1466 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1154 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1522 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "838 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 20"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1503 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1207 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1551 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "879 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 21"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1540 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "910 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1580 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "920 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 22"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1577 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "963 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1609 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "961 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 23"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1214 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1016 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1638 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "702 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "even:bg-gray-50",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "font-semibold",
+                                            "role": "th",
+                                            "scope": "row",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Month 24"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1251 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1069 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1667 €"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "743 €"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-5 flex flex-col gap-2",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Further reading",
+                            "className": "text-base font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "text-teal-700 underline",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "All reports on example.com"
+                                }
+                            ],
+                            "href": "https://example.com/reports"
+                        },
+                        {
+                            "t": "view",
+                            "className": "text-teal-700 underline",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Back to the highlights"
+                                }
+                            ],
+                            "href": "#highlights-end"
+                        },
+                        {
+                            "t": "text",
+                            "text": "End of the report.",
+                            "className": "text-gray-700",
+                            "id": "highlights-end"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "standards": ["pdf-ua-1"]
+}

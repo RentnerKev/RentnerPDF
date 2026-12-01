@@ -4,6 +4,7 @@
 // for the Rust snapshot, visual and determinism suites. The columnar channel
 // of data tables is committed as `fixtures/channel/<name>.<buffer>`. Every
 // corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
+import { Accessibility } from './documents/accessibility.tsx'
 import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
@@ -88,6 +89,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 's6-fonts',
         covers: 'S6: per-character fallback across scripts, font-family stacks, COLRv1 emoji sequences, one variable font at several weights and widths with font-variation-settings',
         element: <S6Fonts />,
+    },
+    {
+        name: 'accessibility',
+        covers: 'PDF/UA-1 tagged report: headings, sections, a labelled list, a figure with alt text, a decorative image, a caption and a German quote, a table with column and row headers repeated over a page break, links, header and footer artifacts',
+        element: <Accessibility />,
     },
     {
         name: 'data-table',

@@ -20,6 +20,8 @@ const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
     'IGNORED_VARIANT',
     'NO_EFFECT',
     'INVALID_THEME',
+    'UNKNOWN_ROLE',
+    'MISSING_ALT_TEXT',
     'MISSING_GLYPH',
 ])
 

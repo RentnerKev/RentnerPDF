@@ -6,11 +6,23 @@ import { parseRunArgs } from '../../lib/run-args.ts'
 describe('parseRunArgs', () => {
     test('defaults to every scenario, library and available runtime', () => {
         const args = parseRunArgs([], ['bun'])
-        expect(args.scenarios).toEqual(['s1', 's2', 's3', 's4', 's5', 's12'])
+        expect(args.scenarios).toEqual([
+            's1',
+            's2',
+            's3',
+            's4',
+            's5',
+            's8',
+            's9',
+            's11',
+            's12',
+            's13',
+        ])
         expect(args.libraries).toEqual([
             'react-pdf',
             'pdfmake',
             'rentnerpdf',
+            'rentnerpdf-wasm',
             'rentnerpdf-factories',
             'rentnerpdf-react',
         ])
@@ -42,14 +54,14 @@ describe('parseRunArgs', () => {
     })
 
     test('rejects unknown values and options', () => {
-        expect(() => parseRunArgs(['--scenario', 's9'], ['bun'])).toThrow(
+        expect(() => parseRunArgs(['--scenario', 's6'], ['bun'])).toThrow(
             'unknown scenario',
         )
         expect(() => parseRunArgs(['--fast', 'yes'], ['bun'])).toThrow(
             'unknown option',
         )
-        expect(() => parseRunArgs(['--cold-runs', '0'], ['bun'])).toThrow(
-            'positive integer',
+        expect(() => parseRunArgs(['--cold-runs', '-1'], ['bun'])).toThrow(
+            'non-negative integer',
         )
         expect(() => parseRunArgs(['--out'], ['bun'])).toThrow('missing value')
     })

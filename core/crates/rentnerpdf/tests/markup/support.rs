@@ -131,6 +131,11 @@ pub fn markup(document: &Value, noise: &mut Noise) -> String {
     if let Some(Value::Object(meta)) = document.get("meta") {
         attributes(&mut out, meta, &[], noise);
     }
+    for key in ["standards", "tagged", "attachments", "facturX"] {
+        if let Some(value) = document.get(key) {
+            attribute(&mut out, key, value, noise);
+        }
+    }
     out.push('>');
     for page in document["pages"].as_array().into_iter().flatten() {
         noise.between(&mut out);

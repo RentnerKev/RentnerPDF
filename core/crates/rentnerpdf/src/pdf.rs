@@ -7,7 +7,10 @@
 //! become named destinations, links become link annotations and the outline
 //! becomes bookmarks. A document with a standard is validated by krilla
 //! while it is written (see [`crate::standard`]); attachments become
-//! embedded files.
+//! embedded files. Tagged documents (`tags`) get marked content, tagged
+//! link annotations and the structure tree.
+
+mod tags;
 
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
@@ -80,6 +83,8 @@ pub(crate) fn write(
         &source.meta,
         source.factur_x.as_ref(),
     ));
+    let tagged = list.structure.is_some();
+    let mut leaves = tags::Leaves::default();
     // Every anchor is a named destination, so `file.pdf#id` links from
     // other documents reach it too.
     let mut anchors = HashMap::with_capacity(list.anchors.len());
@@ -90,7 +95,8 @@ pub(crate) fn write(
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate anchor at write time"))?;
         anchors.insert(anchor.name.as_str(), destination);
     }
-    if !list.outline.is_empty() {
+    // PDF/UA needs an outline, even an empty one.
+    if !list.outline.is_empty() || source.is_pdfua() {
         document.set_outline(outline(&list.outline));
     }
     // IR paths of attachments, drawn images and letterheads; krilla reports
@@ -136,7 +142,11 @@ pub(crate) fn write(
         }
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
-        for item in &page.items {
+        let mut marker = tags::Marker::new(&page.marks, page.width, page.height);
+        for (index, item) in page.items.iter().enumerate() {
+            if tagged {
+                marker.before(index, &mut surface, &mut leaves);
+            }
             match item {
                 DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
                 DisplayItem::Glyphs(run) => {
@@ -185,13 +195,26 @@ pub(crate) fn write(
                 }
             }
         }
+        marker.end(&mut surface);
         surface.finish();
         for link in &page.links {
             if let Some(annotation) = link_annotation(link, &anchors) {
-                pdf_page.add_annotation(annotation);
+                if tagged {
+                    let id = pdf_page.add_tagged_annotation(annotation);
+                    leaves.annotation(link.key, id);
+                } else {
+                    pdf_page.add_annotation(annotation);
+                }
             }
         }
         pdf_page.finish();
+    }
+    if let Some(structure) = &list.structure {
+        document.set_tag_tree(tags::tag_tree(
+            structure,
+            leaves,
+            source.meta.lang.as_deref(),
+        ));
     }
     document.finish().map_err(|error| {
         let at = |location: &Option<Location>| {
@@ -338,7 +361,7 @@ fn link_annotation(
     };
     Some(Annotation::new_link(
         LinkAnnotation::new(rect, target),
-        None,
+        link.alt.clone(),
     ))
 }
 
