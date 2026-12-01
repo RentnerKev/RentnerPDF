@@ -12,7 +12,8 @@
 //! 4. `paginate`: the region protocol with continuation state from Spike A:
 //!    pages of each template are filled until its content is placed, with
 //!    keep and break rules and wrap diagnostics.
-//! 5. `paint`: page fragments become the display list.
+//! 5. `paint`: page fragments become the display list; running sums of
+//!    tables are shaped for each page in between (`table`).
 
 mod flow;
 mod image;
@@ -20,6 +21,7 @@ mod paginate;
 mod paint;
 mod paint_style;
 mod sizing;
+mod table;
 mod taffy_style;
 mod text;
 mod tree;
@@ -78,8 +80,9 @@ pub(crate) fn layout(
     let mut tree = BoxTree::build(document, styles, fonts, assets)?;
     tree.compute_sizes();
     tree.compute_flows();
-    let pagination = paginate(&tree, limits)?;
-    let display = paint(&tree, &pagination);
+    let mut pagination = paginate(&tree, limits)?;
+    let texts = table::shape_totals(&tree, &mut pagination, fonts)?;
+    let display = paint(&tree, &pagination, &texts);
     let diagnostics = pagination
         .diagnostics
         .iter()

@@ -26,6 +26,10 @@ use crate::ir::{Document, Node, Style};
 use crate::text::{FontStyle, ParagraphStyle, TextAlign};
 use crate::warning::{Warning, WarningCode};
 
+mod table;
+
+pub(crate) use table::{ColumnWidth, TableStyle};
+
 /// Tailwind's preflight sets `line-height: 1.5` on the root element.
 const ROOT_LINE_HEIGHT: f32 = 1.5;
 
@@ -65,6 +69,8 @@ pub(crate) struct NodeStyle {
     pub(crate) orphans: u16,
     /// Inherited text properties of a text node; `None` for views and pages.
     pub(crate) text: Option<TextStyle>,
+    /// Column widths of a table node; `None` for other nodes.
+    pub(crate) table: Option<Box<TableStyle>>,
 }
 
 /// Resolved lengths per side, in points.
@@ -178,6 +184,7 @@ impl Inherited {
             widows: self.widows,
             orphans: self.orphans,
             text,
+            table: None,
         }
     }
 
@@ -361,6 +368,21 @@ impl Styler<'_> {
                     )?;
                     let inherited = parent.child(&style);
                     nodes.push(inherited.node_style(style, None));
+                }
+                Node::Table(table) => {
+                    let style = self.node(
+                        table.class_name.as_deref(),
+                        table.style.as_ref(),
+                        &context,
+                        &path,
+                    )?;
+                    let inherited = parent.child(&style);
+                    let index = nodes.len();
+                    nodes.push(inherited.node_style(style, None));
+                    let table_style = self.table(table, &path, &inherited, nodes)?;
+                    if let Some(node) = nodes.get_mut(index) {
+                        node.table = Some(Box::new(table_style));
+                    }
                 }
             }
         }

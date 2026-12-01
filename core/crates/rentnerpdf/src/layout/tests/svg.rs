@@ -17,7 +17,7 @@ fn place(class: &str, svg: &str) -> (f32, f32, f32, f32, bool) {
     );
     let laid = try_lay_out_with_assets(&json, vec![markup.into_bytes()], &Limits::default())
         .expect("layout");
-    let display = paint(&laid.tree, &laid.pagination);
+    let display = paint(&laid.tree, &laid.pagination, &[]);
     let page = display.pages.first().expect("one page");
     let Some(DisplayItem::Image(ImageItem {
         x,

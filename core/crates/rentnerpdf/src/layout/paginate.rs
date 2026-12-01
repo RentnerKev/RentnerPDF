@@ -24,11 +24,17 @@
 //!   `break-inside-avoid` keeps a box on one page if it fits on one (forced
 //!   breaks inside it still apply); paragraphs keep at least `orphans` lines
 //!   before and `widows` lines after a break.
+//! - Tables break between body row blocks (`table`): header rows repeat at
+//!   the top and footer rows at the bottom of every page, running totals
+//!   add carried-forward and brought-forward rows, and the continuation
+//!   carries the next block and the sums so far.
 
 use std::ops::Range;
 
 use super::flow::{Band, EPSILON, Mode};
 use super::tree::{BoxId, BoxTree, Break, PageTemplate};
+
+mod table;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 
@@ -81,6 +87,13 @@ pub(crate) enum FragmentKind {
     /// An absolutely positioned box, painted whole with its subtree on the
     /// page where its containing block starts.
     Positioned,
+    /// A generated running-total row (`node`) showing `sums`, the running
+    /// sum of each column. `texts` indexes the sums' shaped texts, which
+    /// layout adds after pagination.
+    Totals {
+        sums: Box<[i128]>,
+        texts: Range<usize>,
+    },
 }
 
 pub(crate) struct Page {
@@ -106,6 +119,8 @@ enum Cont {
     Lines { next: usize },
     /// A flex row or grid: the next band.
     Bands { next: usize },
+    /// A table: the next body row block and the running sum per column.
+    Table { next: usize, sums: Box<[i128]> },
 }
 
 enum Step {
@@ -363,6 +378,7 @@ impl Paginator<'_> {
             Mode::Lines => self.place_lines(id, x, cont, tail),
             Mode::Children(children) => self.place_children(id, x, children, cont, tail),
             Mode::Bands(bands) => self.place_bands(id, x, bands, cont, tail),
+            Mode::Table(table) => self.place_table(id, x, table, cont, tail),
         };
         self.shift -= dy;
         step

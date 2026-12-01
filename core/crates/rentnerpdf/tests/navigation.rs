@@ -197,6 +197,31 @@ fn headings_and_bookmarks_build_the_outline() {
 }
 
 #[test]
+fn tables_and_their_cells_take_part_in_navigation() {
+    let pdf = render(&document(&[page(
+        r##"{"t":"view","href":"#prices","className":"h-4"},{"t":"table","id":"prices","bookmark":{"title":"Prices"},"children":[{"t":"row","children":[{"t":"cell","children":[{"t":"view","href":"https://example.com/a","children":[{"t":"text","text":"A"}]}]},{"t":"cell","children":[{"t":"text","text":"B","id":"cell-b"}]}]}]}"##,
+    )]))
+    .expect("render");
+    let pdf_text = text(&pdf);
+    assert!(pdf_text.contains("/Dest(prices)"));
+    assert!(pdf_text.contains("/URI(https://example.com/a)"));
+    assert!(
+        pdf_text.contains("(cell-b)"),
+        "ids inside cells are anchors"
+    );
+    assert!(pdf_text.contains("/Title(Prices)"));
+
+    let error = render(&document(&[page(
+        r##"{"t":"table","children":[{"t":"row","children":[{"t":"cell","children":[{"t":"view","href":"#nowhere"}]}]}]}"##,
+    )]))
+    .expect_err("broken link in a cell");
+    assert_eq!(
+        error.path(),
+        Some("pages[0].children[0].children[0].children[0].children[0].href")
+    );
+}
+
+#[test]
 fn documents_without_headings_or_bookmarks_have_no_outline() {
     let pdf = render(&document(&[page(r#"{"t":"text","text":"Plain"}"#)])).expect("render");
     assert!(!contains(&pdf, "/Outlines"));

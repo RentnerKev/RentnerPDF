@@ -69,7 +69,135 @@
                 }
             ]
         },
-        { "size": { "width": 300, "height": 200 } },
+        {
+            "size": { "width": 300, "height": 200 },
+            "className": "p-[10pt] text-[8pt]",
+            "children": [
+                {
+                    "t": "table",
+                    "role": "table",
+                    "lang": "de-DE",
+                    "className": "border gap-y-[1pt]",
+                    "style": { "marginTop": 4 },
+                    "cellClassName": "px-[3pt]",
+                    "repeatHeader": true,
+                    "repeatFooter": false,
+                    "columns": [
+                        { "width": "1fr" },
+                        { "width": "auto", "align": "center" },
+                        {
+                            "width": 60,
+                            "align": "right",
+                            "sum": true,
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "prefix": "",
+                                "suffix": " €"
+                            }
+                        }
+                    ],
+                    "runningTotals": {
+                        "carryForwardLabel": "Übertrag",
+                        "broughtForwardLabel": "Übertrag",
+                        "className": "font-bold"
+                    },
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "border-b font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [
+                                        { "t": "text", "text": "Position" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [
+                                        { "t": "text", "text": "Logo" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [
+                                        { "t": "text", "text": "Betrag" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "style": { "verticalAlign": "top" },
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "lang": "en",
+                                    "children": [
+                                        { "t": "text", "text": "Maintenance" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "rowSpan": 2,
+                                    "className": "align-middle",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "asset": 0,
+                                            "className": "h-[12pt]"
+                                        }
+                                    ]
+                                },
+                                { "t": "cell", "value": 48000 }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Firewall" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 34900,
+                                    "style": { "verticalAlign": "bottom" }
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "footer": true,
+                            "className": "border-t",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 3,
+                                    "className": "text-right",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Summe 828,00 €"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
         {}
     ]
 }

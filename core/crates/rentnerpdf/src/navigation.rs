@@ -10,14 +10,15 @@
 //!   relative paths).
 //! - Text nodes with a heading role (`h1`–`h6`) are outline entries
 //!   automatically, like the document outline of HTML-to-PDF tools;
-//!   `bookmark` adds an entry to any node, or changes or (with level 0)
-//!   removes a heading's entry.
+//!   `bookmark` adds an entry to any node (tables included), or changes or
+//!   (with level 0) removes a heading's entry.
 
 use std::collections::HashMap;
 
 use crate::display::LinkTarget;
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Bookmark, Document, Node};
+use crate::ir::{Bookmark, Document, Node, TableChild};
+use crate::table::row_cells;
 
 /// URI schemes a link may open.
 const SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
@@ -84,6 +85,13 @@ fn fields(node: &Node) -> Fields<'_> {
             id: svg.id.as_deref(),
             href: None,
             bookmark: svg.bookmark.as_ref(),
+            text: None,
+            heading: None,
+        },
+        Node::Table(table) => Fields {
+            id: table.id.as_deref(),
+            href: None,
+            bookmark: table.bookmark.as_ref(),
             text: None,
             heading: None,
         },
@@ -208,8 +216,18 @@ impl<'a> Checker<'a> {
                 return Err(Error::new(ErrorCode::InvalidDocument, message)
                     .at(format!("{path}.bookmark.title")));
             }
-            if let Node::View(view) = node {
-                self.children(&view.children, &path)?;
+            match node {
+                Node::View(view) => self.children(&view.children, &path)?,
+                Node::Table(table) => {
+                    for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
+                        let row_path = format!("{path}.children[{row_index}]");
+                        for (cell_index, cell) in row_cells(row).enumerate() {
+                            let cell_path = format!("{row_path}.children[{cell_index}]");
+                            self.children(&cell.children, &cell_path)?;
+                        }
+                    }
+                }
+                Node::Text(_) | Node::Image(_) | Node::Svg(_) => {}
             }
         }
         Ok(())

@@ -5,13 +5,17 @@
 //! PDF points (1/72 in). v0 grows with Phase 1; it is not stable before 1.0.
 
 mod style;
+mod table;
 
 use serde::Deserialize;
 
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
     FlexWrap, FontStyle, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style, StyleLength,
-    TextAlign, TextDecoration, TextTransform,
+    TextAlign, TextDecoration, TextTransform, VerticalAlign,
+};
+pub use table::{
+    CellNode, NumberFormat, RowChild, RowNode, RunningTotals, TableChild, TableColumn, TableNode,
 };
 
 /// IR version this engine reads.
@@ -203,6 +207,7 @@ pub enum Node {
     Text(TextNode),
     Image(ImageNode),
     Svg(SvgNode),
+    Table(TableNode),
 }
 
 /// A generic box that groups children; with `href` it is a link.

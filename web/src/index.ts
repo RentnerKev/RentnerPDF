@@ -2,6 +2,7 @@ import { nativeBinding } from './native/loader.ts'
 
 export {
     Anchor,
+    Cell,
     Document,
     Image,
     Keep,
@@ -9,6 +10,8 @@ export {
     Page,
     PageBreak,
     Svg,
+    Row,
+    Table,
     Text,
     View,
 } from './components/components.ts'
@@ -17,6 +20,8 @@ export type {
     AnchorProps,
     BookmarkInput,
     BoxAttributes,
+    CellAttributes,
+    CellProps,
     DocumentAttributes,
     DocumentProps,
     ImageAttributes,
@@ -31,6 +36,10 @@ export type {
     PageProps,
     SvgAttributes,
     SvgProps,
+    RowAttributes,
+    RowProps,
+    TableAttributes,
+    TableProps,
     TextAttributes,
     TextContent,
     TextProps,
@@ -57,6 +66,7 @@ export type {
 } from './engine/Types/render-result.ts'
 export {
     anchor,
+    cell,
     document,
     image,
     keep,
@@ -64,12 +74,15 @@ export {
     page,
     pageBreak,
     svg,
+    row,
+    table,
     text,
     view,
 } from './ir/factories.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
 export type {
+    CellNodeInput,
     DocumentInput,
     ImageNodeInput,
     ImageSource,
@@ -79,6 +92,8 @@ export type {
     PdfSource,
     SvgNodeInput,
     SvgSource,
+    RowNodeInput,
+    TableNodeInput,
     ViewNodeInput,
 } from './ir/Types/input.ts'
 export { IR_VERSION } from './ir/version.ts'

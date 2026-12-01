@@ -2,8 +2,12 @@
 //! asset buffers that travel next to the JSON.
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, IR_VERSION, Node, PageSize};
+use crate::ir::{Document, IR_VERSION, Node, PageSize, TableChild, TableNode};
 use crate::limits::Limits;
+use crate::table::{MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, TableGrid, row_cells};
+
+/// The most columns a table has, as wide as the widest column span.
+const MAX_TABLE_COLUMNS: usize = MAX_COL_SPAN as usize;
 
 /// PDF page boxes must stay within 3–14,400 pt (ISO 32000-1, Annex C).
 const PAGE_EDGE: std::ops::RangeInclusive<f32> = 3.0..=14_400.0;
@@ -96,6 +100,15 @@ fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), E
 /// Class strings beyond the limits are errors, not warnings: they are never
 /// written by hand and would cost parse time and cache memory.
 fn check_class_name(class_name: Option<&str>, path: &str, limits: &Limits) -> Result<(), Error> {
+    check_classes(class_name, || format!("{path}.className"), limits)
+}
+
+/// Checks a class string; `field` is its IR path.
+fn check_classes(
+    class_name: Option<&str>,
+    field: impl Fn() -> String,
+    limits: &Limits,
+) -> Result<(), Error> {
     let Some(class_name) = class_name else {
         return Ok(());
     };
@@ -108,7 +121,7 @@ fn check_class_name(class_name: Option<&str>, path: &str, limits: &Limits) -> Re
                 limits.max_class_name_bytes
             ),
         )
-        .at(format!("{path}.className")));
+        .at(field()));
     }
     let classes = class_name.split_whitespace().count();
     if classes > limits.max_classes {
@@ -119,7 +132,32 @@ fn check_class_name(class_name: Option<&str>, path: &str, limits: &Limits) -> Re
                 limits.max_classes
             ),
         )
-        .at(format!("{path}.className")));
+        .at(field()));
+    }
+    Ok(())
+}
+
+/// Counts one node against the node and depth limits.
+fn count_node(
+    path: impl Fn() -> String,
+    depth: usize,
+    nodes: &mut usize,
+    limits: &Limits,
+) -> Result<(), Error> {
+    *nodes += 1;
+    if *nodes > limits.max_nodes {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("document has more than {} nodes", limits.max_nodes),
+        )
+        .at(path()));
+    }
+    if depth > limits.max_depth {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("nodes are nested deeper than {} levels", limits.max_depth),
+        )
+        .at(path()));
     }
     Ok(())
 }
@@ -134,21 +172,7 @@ fn count_nodes(
     let limits = bounds.limits;
     for (index, node) in children.iter().enumerate() {
         let path = || format!("{parent}.children[{index}]");
-        *nodes += 1;
-        if *nodes > limits.max_nodes {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                format!("document has more than {} nodes", limits.max_nodes),
-            )
-            .at(path()));
-        }
-        if depth > limits.max_depth {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                format!("nodes are nested deeper than {} levels", limits.max_depth),
-            )
-            .at(path()));
-        }
+        count_node(path, depth, nodes, limits)?;
         match node {
             Node::View(view) => {
                 check_class_name(view.class_name.as_deref(), &path(), limits)?;
@@ -163,6 +187,7 @@ fn count_nodes(
                 check_class_name(svg.class_name.as_deref(), &path(), limits)?;
                 check_asset(svg.asset, &path(), bounds)?;
             }
+            Node::Table(table) => check_table(table, &path(), depth, nodes, bounds)?,
         }
     }
     Ok(())
@@ -180,4 +205,118 @@ fn check_asset(asset: u32, path: &str, bounds: &Bounds<'_>) -> Result<(), Error>
         ),
     )
     .at(format!("{path}.asset")))
+}
+
+fn invalid(message: impl Into<String>, path: String) -> Error {
+    Error::new(ErrorCode::InvalidDocument, message).at(path)
+}
+
+/// Validates a table: class strings, column formats, running totals that
+/// have a column to sum, rows that are header or footer but not both,
+/// spans and values in range, and the column count.
+fn check_table(
+    table: &TableNode,
+    path: &str,
+    depth: usize,
+    nodes: &mut usize,
+    bounds: &Bounds<'_>,
+) -> Result<(), Error> {
+    let limits = bounds.limits;
+    check_class_name(table.class_name.as_deref(), path, limits)?;
+    check_classes(
+        table.cell_class_name.as_deref(),
+        || format!("{path}.cellClassName"),
+        limits,
+    )?;
+    if table.columns.len() > MAX_TABLE_COLUMNS {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "table has {} columns, the limit is {MAX_TABLE_COLUMNS}",
+                table.columns.len()
+            ),
+        )
+        .at(format!("{path}.columns")));
+    }
+    for (index, column) in table.columns.iter().enumerate() {
+        if let Some(minor_units) = column.format.as_ref().and_then(|format| format.minor_units)
+            && minor_units > MAX_MINOR_UNITS
+        {
+            return Err(invalid(
+                format!("minorUnits is {minor_units}, at most {MAX_MINOR_UNITS} are supported"),
+                format!("{path}.columns[{index}].format.minorUnits"),
+            ));
+        }
+    }
+    if let Some(totals) = &table.running_totals {
+        let totals_path = format!("{path}.runningTotals");
+        check_class_name(totals.class_name.as_deref(), &totals_path, limits)?;
+        if !table.columns.iter().any(|column| column.sum == Some(true)) {
+            return Err(invalid(
+                "running totals need a column with `sum: true`",
+                totals_path,
+            ));
+        }
+    }
+    for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
+        let row_path = format!("{path}.children[{row_index}]");
+        count_node(|| row_path.clone(), depth + 1, nodes, limits)?;
+        check_class_name(row.class_name.as_deref(), &row_path, limits)?;
+        if row.header == Some(true) && row.footer == Some(true) {
+            return Err(invalid(
+                "a row is a header or a footer row, not both",
+                row_path,
+            ));
+        }
+        let mut row_columns = 0_usize;
+        for (cell_index, cell) in row_cells(row).enumerate() {
+            let cell_path = format!("{row_path}.children[{cell_index}]");
+            count_node(|| cell_path.clone(), depth + 2, nodes, limits)?;
+            check_class_name(cell.class_name.as_deref(), &cell_path, limits)?;
+            if let Some(span) = cell.col_span
+                && !(1..=MAX_COL_SPAN).contains(&span)
+            {
+                return Err(invalid(
+                    format!("colSpan is {span}, it must be 1 to {MAX_COL_SPAN}"),
+                    format!("{cell_path}.colSpan"),
+                ));
+            }
+            if let Some(span) = cell.row_span
+                && !(1..=MAX_ROW_SPAN).contains(&span)
+            {
+                return Err(invalid(
+                    format!("rowSpan is {span}, it must be 1 to {MAX_ROW_SPAN}"),
+                    format!("{cell_path}.rowSpan"),
+                ));
+            }
+            if let Some(value) = cell.value
+                && !(-MAX_VALUE..=MAX_VALUE).contains(&value)
+            {
+                return Err(invalid(
+                    format!(
+                        "value {value} is not a safe integer; use minor units within ±{MAX_VALUE}"
+                    ),
+                    format!("{cell_path}.value"),
+                ));
+            }
+            row_columns += usize::from(cell.col_span.unwrap_or(1));
+            if row_columns > MAX_TABLE_COLUMNS {
+                return Err(Error::new(
+                    ErrorCode::LimitExceeded,
+                    format!("the row spans more than {MAX_TABLE_COLUMNS} columns"),
+                )
+                .at(row_path));
+            }
+            count_nodes(&cell.children, &cell_path, depth + 3, nodes, bounds)?;
+        }
+    }
+    let columns = TableGrid::new(table).columns;
+    if columns > MAX_TABLE_COLUMNS {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("table has {columns} columns, the limit is {MAX_TABLE_COLUMNS}"),
+        )
+        .at(path.to_owned()));
+    }
+    Ok(())
 }

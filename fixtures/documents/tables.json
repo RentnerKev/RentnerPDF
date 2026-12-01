@@ -1,0 +1,1754 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Kontoauszug November 2026",
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[12mm] text-[8pt] leading-[1.3] text-gray-900",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Kontoauszug November 2026",
+                    "className": "text-[14pt] font-bold text-blue-800",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Konto DE00 0000 0000 0000 0000 00 · Beispiel GmbH",
+                    "className": "mt-[1mm] text-gray-600"
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "20mm"
+                        },
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "auto",
+                            "align": "right",
+                            "sum": true,
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            }
+                        }
+                    ],
+                    "cellClassName": "px-[1.5mm] py-[1mm]",
+                    "repeatFooter": false,
+                    "runningTotals": {
+                        "carryForwardLabel": "Übertrag",
+                        "broughtForwardLabel": "Übertrag aus Vorseite",
+                        "className": "bg-gray-200 font-bold"
+                    },
+                    "className": "mt-[4mm] border-b border-gray-900",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "border-b border-gray-900 bg-blue-800 font-bold text-white",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Datum"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Buchungstext"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-right",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Betrag"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "01.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 1250
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "02.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -9169,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "03.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 17088
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "04.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 25007
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "05.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dauerauftrag Miete Lager"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -32926,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "06.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 40845
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "07.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 48764
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "08.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -56683,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "09.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 64602
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "10.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 72521
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "11.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dauerauftrag Miete Lager"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -80440,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "12.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 88359
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "13.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 96278
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "14.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -104197,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "15.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 112116
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "16.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 120035
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "17.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dauerauftrag Miete Lager"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -127954,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "18.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 135873
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "19.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 143792
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "20.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -151711,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "21.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 159630
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "22.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 167549
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "23.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dauerauftrag Miete Lager"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -175468,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "24.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 183387
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "25.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 191306
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "26.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -199225,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "27.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 207144
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "28.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 215063
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "01.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dauerauftrag Miete Lager"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -222982,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "02.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 230901
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "03.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 238820
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "04.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -246739,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "05.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 4658
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "06.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 12577
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "07.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dauerauftrag Miete Lager"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -20496,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "08.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 28415
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "09.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 36334
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "10.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -44253,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "11.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 52172
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "12.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 60091
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "13.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dauerauftrag Miete Lager"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -68010,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "14.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 75929
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "15.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Überweisung Musterkunde AG, Rechnung RE-2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 83848
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "16.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lastschrift Beispielstrom GmbH"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": -91767,
+                                    "className": "text-red-700"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "17.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gutschrift Wartungsvertrag"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 99686
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "odd:bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-top",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "18.11.2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner und Ordner für die Buchhaltung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 107605
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "footer": true,
+                            "className": "border-t border-gray-900 font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Saldo der Buchungen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 1489625
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Leistungsübersicht",
+                    "className": "mt-[8mm] text-[11pt] font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "25%"
+                        },
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "auto",
+                            "align": "center"
+                        },
+                        {
+                            "width": "24mm",
+                            "align": "right",
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            }
+                        }
+                    ],
+                    "cellClassName": "border-b-[0.5pt] border-gray-300 px-[1.5mm] py-[1mm]",
+                    "className": "mt-[6mm] break-inside-avoid gap-x-[1mm]",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "className": "border-b border-gray-900",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Leistung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "className": "border-b border-gray-900 text-center",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Abrechnung"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "text-[7pt] text-gray-600",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Bereich"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Position"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Intervall"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Betrag"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "rowSpan": 2,
+                                    "className": "bg-blue-50 align-middle font-bold text-blue-800",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Infrastruktur"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "align-bottom",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Server-Wartung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "monatlich"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 48000
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-bottom",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Backup-Überwachung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "täglich"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 12000
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "rowSpan": 3,
+                                    "className": "bg-blue-50 align-middle font-bold text-blue-800",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Sicherheit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "align-bottom",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Firewall-Lizenz"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "jährlich"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 34900
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-bottom",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Virenschutz, 25 Arbeitsplätze"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "jährlich"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 62500
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "align-bottom",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Sicherheitsaudit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "einmalig"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 89000
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "footer": true,
+                            "className": "font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 3,
+                                    "className": "text-right",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Summe netto"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 246400
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

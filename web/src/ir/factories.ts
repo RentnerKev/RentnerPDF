@@ -3,6 +3,7 @@
 import type {
     AnchorAttributes,
     BookmarkInput,
+    CellAttributes,
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
@@ -10,17 +11,22 @@ import type {
     NavigationAttributes,
     PageAttributes,
     SvgAttributes,
+    RowAttributes,
+    TableAttributes,
     TextAttributes,
     TextContent,
     ViewAttributes,
 } from '../components/Types/props.ts'
 import type { Bookmark, Meta, TextNode } from './ir.generated.ts'
 import type {
+    CellNodeInput,
     DocumentInput,
     ImageNodeInput,
     NodeInput,
     PageInput,
     SvgNodeInput,
+    RowNodeInput,
+    TableNodeInput,
     ViewNodeInput,
 } from './Types/input.ts'
 import { IR_VERSION } from './version.ts'
@@ -231,4 +237,81 @@ export function keep(
     if (withNext === true) classes.push('break-after-avoid')
     if (className !== undefined && className !== '') classes.push(className)
     return view({ ...attributes, className: classes.join(' ') }, children)
+}
+
+/**
+ * Builds a table from its rows: `table({ columns: [{ width: '1fr' },
+ * { width: '30mm', align: 'right' }] }, [row({ header: true }, [...]),
+ * ...])`. Header rows come first and footer rows last.
+ */
+export function table(
+    attributes: TableAttributes = {},
+    rows: readonly ({ t: 'row' } & RowNodeInput)[] = [],
+): { t: 'table' } & TableNodeInput {
+    const result: { t: 'table' } & TableNodeInput = { t: 'table' }
+    if (attributes.columns !== undefined) {
+        result.columns = attributes.columns.map((column) => ({ ...column }))
+    }
+    if (attributes.cellClassName !== undefined) {
+        result.cellClassName = attributes.cellClassName
+    }
+    if (attributes.repeatHeader !== undefined) {
+        result.repeatHeader = attributes.repeatHeader
+    }
+    if (attributes.repeatFooter !== undefined) {
+        result.repeatFooter = attributes.repeatFooter
+    }
+    if (attributes.runningTotals !== undefined) {
+        result.runningTotals = { ...attributes.runningTotals }
+    }
+    if (attributes.className !== undefined) {
+        result.className = attributes.className
+    }
+    if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.role !== undefined) result.role = attributes.role
+    if (attributes.lang !== undefined) result.lang = attributes.lang
+    navigation(result, attributes)
+    if (rows.length > 0) result.children = [...rows]
+    return result
+}
+
+/** Builds a table row from its cells; `header` and `footer` mark the section. */
+export function row(
+    attributes: RowAttributes = {},
+    cells: readonly ({ t: 'cell' } & CellNodeInput)[] = [],
+): { t: 'row' } & RowNodeInput {
+    const result: { t: 'row' } & RowNodeInput = { t: 'row' }
+    if (attributes.header !== undefined) result.header = attributes.header
+    if (attributes.footer !== undefined) result.footer = attributes.footer
+    if (attributes.className !== undefined) {
+        result.className = attributes.className
+    }
+    if (attributes.style !== undefined) result.style = attributes.style
+    if (cells.length > 0) result.children = [...cells]
+    return result
+}
+
+/**
+ * Builds a table cell: `cell({ colSpan: 2 }, [text('Total')])`, or with
+ * text directly: `cell({ className: 'font-bold' }, 'Total')`. A cell with
+ * a `value` and no content shows the value in its column's format.
+ */
+export function cell(
+    attributes: CellAttributes = {},
+    content: readonly NodeInput[] | TextContent = [],
+): { t: 'cell' } & CellNodeInput {
+    const result: { t: 'cell' } & CellNodeInput = { t: 'cell' }
+    if (attributes.colSpan !== undefined) result.colSpan = attributes.colSpan
+    if (attributes.rowSpan !== undefined) result.rowSpan = attributes.rowSpan
+    if (attributes.value !== undefined) result.value = attributes.value
+    if (attributes.className !== undefined) {
+        result.className = attributes.className
+    }
+    if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.role !== undefined) result.role = attributes.role
+    if (attributes.lang !== undefined) result.lang = attributes.lang
+    const children =
+        typeof content === 'object' ? [...content] : [text(content)]
+    if (children.length > 0) result.children = children
+    return result
 }

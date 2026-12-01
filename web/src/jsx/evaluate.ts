@@ -6,18 +6,22 @@ import { hostName } from '../components/host.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
     AnchorAttributes,
+    CellAttributes,
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
     LinkAttributes,
     PageAttributes,
     SvgAttributes,
+    RowAttributes,
+    TableAttributes,
     TextAttributes,
     ViewAttributes,
 } from '../components/Types/props.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import {
     anchor,
+    cell,
     document,
     image,
     keep,
@@ -25,10 +29,18 @@ import {
     page,
     pageBreak,
     svg,
+    row,
+    table,
     text,
     view,
 } from '../ir/factories.ts'
-import type { DocumentInput, NodeInput, PageInput } from '../ir/Types/input.ts'
+import type {
+    CellNodeInput,
+    DocumentInput,
+    NodeInput,
+    PageInput,
+    RowNodeInput,
+} from '../ir/Types/input.ts'
 import { isContext, runInScope } from './context.ts'
 import { Fragment, isElement } from './element.ts'
 import { formatSource, hasSource, sourceOf } from './source.ts'
@@ -372,6 +384,30 @@ function build(
                 element,
             }
             break
+        case 'Table':
+            item = {
+                kind: 'node',
+                value: table(props as TableAttributes, rowsOf(items, element)),
+                element,
+            }
+            break
+        case 'Row':
+            item = {
+                kind: 'row',
+                value: row(props as RowAttributes, cellsOf(items, element)),
+                element,
+            }
+            break
+        case 'Cell':
+            item = {
+                kind: 'cell',
+                value: cell(
+                    props as CellAttributes,
+                    cellContentOf(items, element),
+                ),
+                element,
+            }
+            break
         default: {
             const unreachable: never = name
             throw new TypeError(`Unknown built-in component ${unreachable}`)
@@ -404,7 +440,19 @@ const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
             )
         case 'node':
             return invalid(
-                `${describeItem(item)} must be inside a <Page>; found it directly inside <Document>`,
+                parentName === 'Table' || parentName === 'Row'
+                    ? `<${parentName}> children are ${parentName === 'Table' ? '<Row>' : '<Cell>'} elements; found ${describeItem(item)}`
+                    : `${describeItem(item)} must be inside a <Page>; found it directly inside <Document>`,
+                sourceOf(item.element) ?? sourceOf(parent),
+            )
+        case 'row':
+            return invalid(
+                `<Row> must be a direct child of <Table>; found it inside <${parentName}>`,
+                sourceOf(item.element) ?? sourceOf(parent),
+            )
+        case 'cell':
+            return invalid(
+                `<Cell> must be a direct child of <Row>; found it inside <${parentName}>`,
                 sourceOf(item.element) ?? sourceOf(parent),
             )
         default: {
@@ -434,6 +482,53 @@ const nodesOf = (items: readonly Item[], parent: PdfElement): NodeInput[] => {
         }
     }
     return nodes
+}
+
+const rowsOf = (
+    items: readonly Item[],
+    parent: PdfElement,
+): ({ t: 'row' } & RowNodeInput)[] => {
+    const rows: ({ t: 'row' } & RowNodeInput)[] = []
+    for (const item of items) {
+        if (item.kind === 'row') rows.push(item.value)
+        else if (item.kind !== 'text' || !isBlank(item.value)) {
+            throw misplaced(item, parent)
+        }
+    }
+    return rows
+}
+
+const cellsOf = (
+    items: readonly Item[],
+    parent: PdfElement,
+): ({ t: 'cell' } & CellNodeInput)[] => {
+    const cells: ({ t: 'cell' } & CellNodeInput)[] = []
+    for (const item of items) {
+        if (item.kind === 'cell') cells.push(item.value)
+        else if (item.kind !== 'text' || !isBlank(item.value)) {
+            throw misplaced(item, parent)
+        }
+    }
+    return cells
+}
+
+/**
+ * A cell's content: content nodes, or strings and numbers concatenated into
+ * one text node (blank text alone is no content).
+ */
+const cellContentOf = (
+    items: readonly Item[],
+    parent: PdfElement,
+): NodeInput[] | string => {
+    const content = items.filter(
+        (item) => item.kind !== 'text' || !isBlank(item.value),
+    )
+    if (content.length > 0 && content.every((item) => item.kind === 'text')) {
+        return items
+            .map((item) => (item.kind === 'text' ? item.value : ''))
+            .join('')
+    }
+    return nodesOf(items, parent)
 }
 
 /** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */

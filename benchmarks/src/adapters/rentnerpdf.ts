@@ -1,8 +1,11 @@
 import { pathToFileURL } from 'node:url'
 import type {
+    CellProps,
     DocumentProps,
     ImageProps,
     PageProps,
+    RowProps,
+    TableProps,
     TextProps,
     ViewProps,
 } from '../../../web/src/components/Types/props.ts'
@@ -12,6 +15,7 @@ import type {
     PdfNode,
 } from '../../../web/src/jsx/Types/element.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
     CatalogCell,
@@ -30,9 +34,12 @@ interface RentnerPdf {
     }>
     Document: Component<DocumentProps<PdfNode>>
     Page: Component<PageProps<PdfNode>>
-    Text: Component<TextProps<PdfNode>>
     View: Component<ViewProps<PdfNode>>
+    Text: Component<TextProps<PdfNode>>
     Image: Component<ImageProps>
+    Table: Component<TableProps<PdfNode>>
+    Row: Component<RowProps<PdfNode>>
+    Cell: Component<CellProps<PdfNode>>
 }
 
 /** `@rentnerkev/pdf/jsx-runtime`: what the JSX transform compiles to. */
@@ -201,6 +208,154 @@ const catalogComponent = (
         })
     }
 
+// The S2 invoice, written as JSX (compiled to `jsx()` as above). Sizes and
+// colors match the other adapters: 9 pt text with the font's own line
+// height (`leading-[normal]`, as React-PDF and pdfmake), 42/57/64 pt margins, the
+// item table with relative column widths, zebra rows and a rule below the
+// header row, totals in a 200 pt block, the footer 28 pt above the paper
+// edge. Cells print the shared, pre-formatted strings.
+//
+//     <Document title={view.title}>
+//         <Page size="A4" className="pt-14 px-19 pb-[64pt] text-[9pt] leading-[normal]">
+//             <View className="mb-[28pt] flex justify-between">
+//                 <Image src={logo} style={{ width, height }} />
+//                 <View className="text-right">{supplier lines}</View>
+//             </View>
+//             <Text className={senderClass}>{view.senderLine}</Text>
+//             <View className="mb-[24pt] flex justify-between">…</View>
+//             <Text className="mb-[12pt] text-[16pt] font-bold">{view.title}</Text>
+//             <Table columns={columns} cellClassName="px-[3pt]">
+//                 <Row header className={headerClass}>{header cells}</Row>
+//                 {view.rows.map((row) => <Row className={rowClass}>{cells}</Row>)}
+//             </Table>
+//             <View className="mt-[10pt] ml-auto w-[200pt]">{totals}</View>
+//             <View className={footerClass}><Text>{view.footerLine}</Text></View>
+//         </Page>
+//     </Document>
+const muted = 'text-[7pt] text-[#6b7280]'
+const headerClass = 'border-b border-[#111827] py-[4pt] font-bold'
+const rowClass = 'py-[3pt] even:bg-[#f3f4f6]'
+const footerClass = `absolute bottom-[28pt] left-[57pt] right-[57pt] ${muted}`
+
+const invoiceComponent = (
+    { Document, Page, View, Text, Image, Table, Row, Cell }: RentnerPdf,
+    { jsx }: JsxRuntime,
+    logo: { png: Uint8Array; widthPt: number; heightPt: number },
+): Component<{ view: InvoiceView }> =>
+    function Invoice({ view }) {
+        const columns = view.columns.map((column) => ({
+            width: `${column.weight}fr`,
+            align: column.align,
+        }))
+        const cells = (values: readonly string[]): PdfElement[] =>
+            view.columns.map((_, index) =>
+                jsx(Cell, { children: values[index] ?? '' }),
+            )
+        return jsx(Document, {
+            title: view.title,
+            children: jsx(Page, {
+                size: 'A4',
+                className: 'pt-14 px-19 pb-[64pt] text-[9pt] leading-[normal]',
+                children: [
+                    jsx(View, {
+                        className: 'mb-[28pt] flex justify-between',
+                        children: [
+                            jsx(Image, {
+                                src: logo.png,
+                                style: {
+                                    width: logo.widthPt,
+                                    height: logo.heightPt,
+                                },
+                            }),
+                            jsx(View, {
+                                className: 'text-right',
+                                children: view.supplierLines.map(
+                                    (line, index) =>
+                                        jsx(Text, {
+                                            className:
+                                                index === 0 ? 'font-bold' : '',
+                                            children: line,
+                                        }),
+                                ),
+                            }),
+                        ],
+                    }),
+                    jsx(Text, {
+                        className: `mb-[6pt] ${muted}`,
+                        children: view.senderLine,
+                    }),
+                    jsx(View, {
+                        className: 'mb-[24pt] flex justify-between',
+                        children: [
+                            jsx(View, {
+                                children: view.recipientLines.map((line) =>
+                                    jsx(Text, { children: line }),
+                                ),
+                            }),
+                            jsx(View, {
+                                children: view.meta.map(([label, value]) =>
+                                    jsx(View, {
+                                        className: 'flex justify-end',
+                                        children: [
+                                            jsx(Text, {
+                                                className:
+                                                    'w-[80pt] text-[#6b7280]',
+                                                children: label,
+                                            }),
+                                            jsx(Text, { children: value }),
+                                        ],
+                                    }),
+                                ),
+                            }),
+                        ],
+                    }),
+                    jsx(Text, {
+                        className: 'mb-[12pt] text-[16pt] font-bold',
+                        children: view.title,
+                    }),
+                    jsx(Table, {
+                        columns,
+                        cellClassName: 'px-[3pt]',
+                        children: [
+                            jsx(Row, {
+                                header: true,
+                                className: headerClass,
+                                children: cells(
+                                    view.columns.map((column) => column.header),
+                                ),
+                            }),
+                            ...view.rows.map((values) =>
+                                jsx(Row, {
+                                    className: rowClass,
+                                    children: cells(values),
+                                }),
+                            ),
+                        ],
+                    }),
+                    jsx(View, {
+                        className: 'mt-[10pt] ml-auto w-[200pt]',
+                        children: view.totals.map(([label, value], index) =>
+                            jsx(View, {
+                                className:
+                                    index === view.totals.length - 1
+                                        ? 'flex justify-between py-[2pt] font-bold'
+                                        : 'flex justify-between py-[2pt]',
+                                children: [
+                                    jsx(Text, { children: label }),
+                                    jsx(Text, { children: value }),
+                                ],
+                            }),
+                        ),
+                    }),
+                    jsx(View, {
+                        className: footerClass,
+                        children: jsx(Text, { children: view.footerLine }),
+                    }),
+                ],
+            }),
+        })
+    }
+
 export const rentnerPdfAdapter: Adapter = {
     setup: async (assets) => {
         const { pdf, runtime } = await load()
@@ -213,6 +368,7 @@ export const rentnerPdfAdapter: Adapter = {
         const Hello = helloComponent(pdf, runtime)
         const Report = reportComponent(pdf, runtime)
         const Catalog = catalogComponent(pdf, runtime)
+        const Invoice = invoiceComponent(pdf, runtime, assets.logo)
         const element = (scenario: Scenario): PdfElement => {
             switch (scenario.kind) {
                 case 'hello':
@@ -222,9 +378,7 @@ export const rentnerPdfAdapter: Adapter = {
                 case 'images':
                     return runtime.jsx(Catalog, { scenario })
                 case 'invoice':
-                    throw new Error(
-                        `RentnerPDF cannot render ${scenario.id} yet`,
-                    )
+                    return runtime.jsx(Invoice, { view: scenario.view })
             }
         }
         return {

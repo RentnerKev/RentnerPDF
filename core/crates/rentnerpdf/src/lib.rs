@@ -21,6 +21,7 @@ mod metadata;
 mod navigation;
 mod pdf;
 mod style;
+mod table;
 pub mod text;
 mod warning;
 

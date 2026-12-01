@@ -9,7 +9,6 @@ import {
     renderToBuffer,
 } from '@react-pdf/renderer'
 import { createElement as h, type ReactElement } from 'react'
-import { pageLabel } from '../lib/invoice.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
@@ -194,10 +193,6 @@ const invoiceDocument = (view: InvoiceView, logo: Logo): PdfDocument =>
                 View,
                 { style: styles.footer, fixed: true },
                 h(Text, null, view.footerLine),
-                h(Text, {
-                    render: ({ pageNumber, totalPages }) =>
-                        pageLabel(pageNumber, totalPages),
-                }),
             ),
         ),
     )

@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import {
+    cell,
     document,
     image,
     IR_VERSION,
     keep,
     page,
     pageBreak,
+    row,
+    table,
     text,
     view,
 } from '../../index.ts'
@@ -160,5 +163,92 @@ describe('factories', () => {
         keywords.push('y')
         expect(built.children).toHaveLength(1)
         expect(meta?.keywords).toEqual(['x'])
+    })
+
+    test('build tables, rows and cells', () => {
+        const format = { minorUnits: 2, suffix: ' €' }
+        const columns = [{ width: '1fr' }, { width: 80, sum: true, format }]
+        const totals = { carryForwardLabel: 'a', broughtForwardLabel: 'b' }
+        const built = table(
+            {
+                columns,
+                cellClassName: 'px-2',
+                repeatHeader: false,
+                repeatFooter: true,
+                runningTotals: totals,
+                className: 'text-sm',
+                style: { marginTop: 4 },
+                role: 'table',
+                lang: 'de',
+            },
+            [
+                row({ header: true, className: 'font-bold' }, [
+                    cell({ colSpan: 2 }, 'Items'),
+                ]),
+                row({ footer: true, style: { color: 'red' } }, [
+                    cell({ value: 1250, rowSpan: 1, role: 'td', lang: 'en' }),
+                    cell({ className: 'align-top' }, [text('x'), text('y')]),
+                    cell({}, 42),
+                ]),
+            ],
+        )
+        expect(built).toEqual({
+            t: 'table',
+            columns: [{ width: '1fr' }, { width: 80, sum: true, format }],
+            cellClassName: 'px-2',
+            repeatHeader: false,
+            repeatFooter: true,
+            runningTotals: totals,
+            className: 'text-sm',
+            style: { marginTop: 4 },
+            role: 'table',
+            lang: 'de',
+            children: [
+                {
+                    t: 'row',
+                    header: true,
+                    className: 'font-bold',
+                    children: [
+                        {
+                            t: 'cell',
+                            colSpan: 2,
+                            children: [{ t: 'text', text: 'Items' }],
+                        },
+                    ],
+                },
+                {
+                    t: 'row',
+                    footer: true,
+                    style: { color: 'red' },
+                    children: [
+                        {
+                            t: 'cell',
+                            value: 1250,
+                            rowSpan: 1,
+                            role: 'td',
+                            lang: 'en',
+                        },
+                        {
+                            t: 'cell',
+                            className: 'align-top',
+                            children: [
+                                { t: 'text', text: 'x' },
+                                { t: 'text', text: 'y' },
+                            ],
+                        },
+                        {
+                            t: 'cell',
+                            children: [{ t: 'text', text: '42' }],
+                        },
+                    ],
+                },
+            ],
+        })
+        // Columns and totals are copies, not the caller's objects.
+        expect(built.columns?.[0]).not.toBe(columns[0])
+        expect(built.runningTotals).not.toBe(totals)
+        expect(table()).toEqual({ t: 'table' })
+        expect(row()).toEqual({ t: 'row' })
+        expect(cell()).toEqual({ t: 'cell' })
     })
 })

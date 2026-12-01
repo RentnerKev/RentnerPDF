@@ -4,7 +4,6 @@ import type {
     TDocumentDefinitions,
     TableCell,
 } from 'pdfmake/interfaces'
-import { pageLabel } from '../lib/invoice.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
@@ -129,19 +128,12 @@ const invoiceDocument = (
         defaultStyle: { font: 'Roboto', fontSize: 9 },
         images: { logo: logoDataUrl },
         content,
-        footer: (currentPage, pageCount) => ({
-            columns: [
-                { text: view.footerLine },
-                {
-                    text: pageLabel(currentPage, pageCount),
-                    alignment: 'right',
-                    width: 'auto',
-                },
-            ],
+        footer: {
+            text: view.footerLine,
             fontSize: 7,
             color: muted,
             margin: [57, 28, 57, 0],
-        }),
+        },
     }
 }
 

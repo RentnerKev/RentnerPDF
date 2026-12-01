@@ -10,3 +10,6 @@ export type HostName =
     | 'Anchor'
     | 'PageBreak'
     | 'Keep'
+    | 'Table'
+    | 'Row'
+    | 'Cell'

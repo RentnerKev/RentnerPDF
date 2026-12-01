@@ -4,11 +4,14 @@
 // encoder moves it into separate asset buffers and writes their index
 // (`asset`).
 import type {
+    CellNode,
     Document,
     ImageNode,
     Letterhead,
     Page,
     SvgNode,
+    RowNode,
+    TableNode,
     TextNode,
     ViewNode,
 } from '../ir.generated.ts'
@@ -46,12 +49,28 @@ export type ViewNodeInput = Omit<ViewNode, 'children'> & {
     children?: NodeInput[]
 }
 
+/** A table cell whose content may contain image nodes with bytes. */
+export type CellNodeInput = Omit<CellNode, 'children'> & {
+    children?: NodeInput[]
+}
+
+/** A table row of cells. */
+export type RowNodeInput = Omit<RowNode, 'children'> & {
+    children?: ({ t: 'cell' } & CellNodeInput)[]
+}
+
+/** A table whose cells may contain image nodes with bytes. */
+export type TableNodeInput = Omit<TableNode, 'children'> & {
+    children?: ({ t: 'row' } & RowNodeInput)[]
+}
+
 /** A content node; `t` selects the kind. */
 export type NodeInput =
     | ({ t: 'view' } & ViewNodeInput)
     | ({ t: 'text' } & TextNode)
     | ({ t: 'image' } & ImageNodeInput)
     | ({ t: 'svg' } & SvgNodeInput)
+    | ({ t: 'table' } & TableNodeInput)
 
 /** A page whose content and letterhead may carry bytes. */
 export type PageInput = Omit<Page, 'children' | 'letterhead'> & {

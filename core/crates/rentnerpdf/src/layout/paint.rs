@@ -4,16 +4,21 @@
 //! first fragment of their box.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
+use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
     Anchor, Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem, LinkArea,
     OutlineEntry, PdfPageItem, Position,
 };
+use crate::table::TotalsContent;
 
-pub(super) fn paint(tree: &BoxTree, pagination: &Pagination) -> DisplayList {
+/// Paints `pagination`; `texts` are the shaped running sums that
+/// [`FragmentKind::Totals`] fragments index.
+pub(super) fn paint(tree: &BoxTree, pagination: &Pagination, texts: &[TextLeaf]) -> DisplayList {
     // The first fragment of every box with an anchor or outline entry; box
     // ids follow document order.
     let mut positions = BTreeMap::new();
@@ -28,6 +33,8 @@ pub(super) fn paint(tree: &BoxTree, pagination: &Pagination) -> DisplayList {
             items: Vec::new(),
             links: Vec::new(),
             positions: &mut positions,
+            texts,
+            overrides: Vec::new(),
         };
         if let Some(background) = template.background {
             painter.rect(0.0, 0.0, template.width, template.height, background);
@@ -88,6 +95,10 @@ struct Painter<'t> {
     items: Vec<DisplayItem>,
     links: Vec<LinkArea>,
     positions: &'t mut BTreeMap<BoxId, Position>,
+    texts: &'t [TextLeaf],
+    /// Text boxes painted with another text while painting a running-total
+    /// row: the box and the index of its text in `texts`.
+    overrides: Vec<(BoxId, usize)>,
 }
 
 impl Painter<'_> {
@@ -160,12 +171,36 @@ impl Painter<'_> {
                     fragment.height,
                     lines.start == 0,
                 );
-                self.lines(fragment.node, fragment.x, fragment.y, lines.clone());
+                let tree = self.tree;
+                if let Some(leaf) = tree.node(fragment.node).text() {
+                    self.lines(fragment.node, leaf, fragment.x, fragment.y, lines.clone());
+                }
             }
             FragmentKind::Atomic { .. } | FragmentKind::Positioned => {
                 self.subtree(fragment.node, fragment.x, fragment.y);
             }
+            FragmentKind::Totals { texts, .. } => {
+                self.totals(fragment.node, fragment.x, fragment.y, texts.clone());
+            }
         }
+    }
+
+    /// A running-total row: its label and empty cells as built, its sum
+    /// cells with the texts shaped for this page.
+    fn totals(&mut self, row: BoxId, x: f32, y: f32, texts: Range<usize>) {
+        let tree = self.tree;
+        let Some((_, generated)) = tree.generated_row(row) else {
+            return;
+        };
+        self.overrides = generated
+            .cells
+            .iter()
+            .filter(|cell| cell.content == TotalsContent::Sum)
+            .map(|cell| cell.text)
+            .zip(texts)
+            .collect();
+        self.subtree(row, x, y);
+        self.overrides.clear();
     }
 
     /// Background and borders of a box fragment `height` tall; the top
@@ -196,13 +231,10 @@ impl Painter<'_> {
         }
     }
 
-    /// Lines `range` of a text box at `x`; `top` is the top of the first line.
-    fn lines(&mut self, id: BoxId, x: f32, top: f32, range: std::ops::Range<usize>) {
-        let node = self.tree.node(id);
-        let BoxKind::Text(leaf) = &node.kind else {
-            return;
-        };
-        let layout = &node.layout;
+    /// Lines `range` of `leaf`, the text of box `id`, at `x`; `top` is the
+    /// top of the first line.
+    fn lines(&mut self, id: BoxId, leaf: &TextLeaf, x: f32, top: f32, range: Range<usize>) {
+        let layout = &self.tree.node(id).layout;
         let content_x = x + layout.border.left + layout.padding.left;
         let lines = &leaf.lines.lines;
         let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
@@ -266,10 +298,18 @@ impl Painter<'_> {
         match &node.kind {
             BoxKind::Text(leaf) => {
                 let top = y + node.flow.head;
-                self.lines(id, x, top, 0..leaf.lines.lines.len());
+                let texts = self.texts;
+                let leaf = self
+                    .overrides
+                    .iter()
+                    .find(|(text, _)| *text == id)
+                    .and_then(|&(_, index)| texts.get(index))
+                    .unwrap_or(leaf);
+                self.lines(id, leaf, x, top, 0..leaf.lines.lines.len());
             }
             BoxKind::Image(leaf) => self.image(id, leaf, x, y),
             BoxKind::Container => {
+                let content_y = y + node.content_offset;
                 for &child in &node.children {
                     let child_node = self.tree.node(child);
                     if child_node.is_out_of_flow() {
@@ -277,7 +317,39 @@ impl Painter<'_> {
                     }
                     let (dx, dy) = child_node.flow.offset;
                     let location = child_node.layout.location;
-                    self.subtree(child, x + location.x + dx, y + location.y + dy);
+                    self.subtree(child, x + location.x + dx, content_y + location.y + dy);
+                }
+            }
+            BoxKind::Table(table) => {
+                // Rows first, then cells, so cells spanning rows stay on top.
+                for row in &table.rows {
+                    let row_node = self.tree.node(row.id);
+                    if row_node.is_hidden() {
+                        continue;
+                    }
+                    let layout = &row_node.layout;
+                    self.decoration(
+                        row.id,
+                        x + layout.location.x,
+                        y + layout.location.y,
+                        layout.size.height,
+                        true,
+                        true,
+                    );
+                }
+                for row in &table.rows {
+                    let row_node = self.tree.node(row.id);
+                    if row_node.is_hidden() {
+                        continue;
+                    }
+                    let row_x = x + row_node.layout.location.x;
+                    let row_y = y + row_node.layout.location.y;
+                    for cell in table.row_cells(row) {
+                        let cell_node = self.tree.node(cell.id);
+                        let (dx, dy) = cell_node.flow.offset;
+                        let location = cell_node.layout.location;
+                        self.subtree(cell.id, row_x + location.x + dx, row_y + location.y + dy);
+                    }
                 }
             }
         }

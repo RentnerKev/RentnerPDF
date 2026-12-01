@@ -158,6 +158,19 @@ impl Loader<'_> {
                 Node::Image(image) => self.asset(image.asset, Kind::Raster)?,
                 Node::Svg(svg) => self.asset(svg.asset, Kind::Svg)?,
                 Node::Text(_) => {}
+                Node::Table(table) => {
+                    for (row_index, crate::ir::TableChild::Row(row)) in
+                        table.children.iter().enumerate()
+                    {
+                        self.path.push(row_index);
+                        for (cell_index, cell) in crate::table::row_cells(row).enumerate() {
+                            self.path.push(cell_index);
+                            self.children(&cell.children)?;
+                            self.path.pop();
+                        }
+                        self.path.pop();
+                    }
+                }
             }
             self.path.pop();
         }

@@ -17,7 +17,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
 
 > [!IMPORTANT]
-> RentnerPDF is in **Phase 2** (pre-release). The engine already renders documents written in JSX or with the factories: pages, views, wrapped text, images and SVGs styled with Tailwind classes, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Tables, headers and footers follow in Phase 2. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
+> RentnerPDF has completed **Phase 1** (the `0.1.0` feature set) and is working on Phase 2 (business documents); it is still pre-release. The engine renders documents written in JSX or with the factories: pages, views, wrapped text, images, SVGs and multi-page tables styled with Tailwind classes, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Page headers, footers and page numbers follow in Phase 2. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
 
 ## Planned features
 
@@ -95,6 +95,7 @@ const pdf: Uint8Array = await render(<Invoice id="2026-001" />)
 - **Links and bookmarks:** `Link href="https://…"` (or `mailto:`, `tel:`) opens a URI, `Link href="#terms"` jumps to the node with `id="terms"` (or an `Anchor`). Text with a heading role (`role="h1"` … `"h6"`) becomes a bookmark; `bookmark` adds, renames or (`false`) removes one.
 - **Letterheads:** `Page letterhead={{ src: pdfBytes }}` draws a page of an existing PDF behind every page, for company stationery.
 - **Metadata:** `Document` takes `title`, `author`, `subject`, `keywords`, `lang`, `creator` and an optional `creationDate`; without it the output has no date and stays byte-identical.
+- **Tables:** `<Table columns={[{ width: '1fr' }, { width: '30mm', align: 'right', sum: true, format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' } }]}>` with `<Row header>`, `<Row>` and `<Row footer>` of `<Cell>`s. Columns take lengths, percentages, `fr` and `auto` (sized from the content); cells span columns and rows (`colSpan`, `rowSpan`), align with `align-top`/`align-middle`/`align-bottom`, and `<Cell value={1250} />` shows minor units in the column's format. Tables break between rows, repeat header and footer rows on every page, stripe with `odd:`/`even:` and add carried-forward and brought-forward rows with `runningTotals={{ carryForwardLabel: 'Übertrag', broughtForwardLabel: 'Übertrag' }}`.
 - **Page flow:** `PageBreak` starts the following content on a new page; `Keep` keeps its children on one page when they fit (`withNext` also keeps it with the box after it).
 - **Context:** `createContext`/`useContext` work like in React. In an `async` component, read context before the first `await`.
 - **Text:** `Text` concatenates strings and numbers; nested elements inside `Text` are not supported yet.

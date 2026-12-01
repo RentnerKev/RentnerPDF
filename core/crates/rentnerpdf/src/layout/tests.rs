@@ -14,6 +14,7 @@ mod properties;
 mod scenarios;
 mod snapshots;
 mod svg;
+mod tables;
 
 use std::path::PathBuf;
 use std::sync::LazyLock;

@@ -1,8 +1,10 @@
 import type { SourceLocator } from '../../engine/Types/errors.ts'
 import type {
+    CellNodeInput,
     DocumentInput,
     NodeInput,
     PageInput,
+    RowNodeInput,
 } from '../../ir/Types/input.ts'
 import type { PdfElement } from './element.ts'
 
@@ -21,6 +23,16 @@ export type Item =
     | {
           readonly kind: 'node'
           readonly value: NodeInput
+          readonly element: PdfElement
+      }
+    | {
+          readonly kind: 'row'
+          readonly value: { t: 'row' } & RowNodeInput
+          readonly element: PdfElement
+      }
+    | {
+          readonly kind: 'cell'
+          readonly value: { t: 'cell' } & CellNodeInput
           readonly element: PdfElement
       }
     | { readonly kind: 'text'; readonly value: string }
