@@ -127,8 +127,8 @@ impl Engine {
             .map_err(|error| to_js(&error))
     }
 
-    /// Renders like `render` and also returns the page count and warnings
-    /// as a plain object.
+    /// Renders like `render` and also returns the page count, warnings and
+    /// wrap diagnostics as a plain object.
     #[wasm_bindgen(js_name = renderDetailed, unchecked_return_type = "RenderResult")]
     pub fn render_detailed(
         &self,
@@ -164,6 +164,17 @@ impl Engine {
         let page_count = u32::try_from(output.page_count).unwrap_or(u32::MAX);
         set(&result, "pageCount", &page_count.into())?;
         set(&result, "warnings", &warnings.into())?;
+        let diagnostics = Array::new();
+        for diagnostic in &output.diagnostics {
+            let object = Object::new();
+            let page = u32::try_from(diagnostic.page()).unwrap_or(u32::MAX);
+            set(&object, "page", &page.into())?;
+            set(&object, "path", &diagnostic.path().into())?;
+            set(&object, "reason", &diagnostic.reason().as_str().into())?;
+            set(&object, "message", &diagnostic.message().into())?;
+            diagnostics.push(&object);
+        }
+        set(&result, "diagnostics", &diagnostics.into())?;
         Ok(result.into())
     }
 }
@@ -182,6 +193,18 @@ export interface RenderResult {
     pdf: Uint8Array;
     pageCount: number;
     warnings: RenderWarning[];
+    diagnostics: WrapDiagnostic[];
+}
+
+/** Why content moved to another page or was forced onto one. */
+export interface WrapDiagnostic {
+    /** Index of the output page, from 0. */
+    page: number;
+    /** IR path of the node, for example `pages[0].children[2]`. */
+    path: string;
+    /** Stable reason such as `KEEP_WITH_NEXT`. */
+    reason: string;
+    message: string;
 }
 
 /** A warning from `renderDetailed`. */

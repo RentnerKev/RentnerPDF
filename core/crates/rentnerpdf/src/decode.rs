@@ -2,7 +2,10 @@
 //! asset buffers that travel next to the JSON.
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, IR_VERSION, Node, PageSize, TableChild, TableNode};
+use crate::ir::{
+    Document, IR_VERSION, MAX_NUMBERING_START, MarkerSet, Node, PageSize, Placeholder, TableChild,
+    TableNode, TextContent, TextPart,
+};
 use crate::limits::Limits;
 use crate::table::{MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, TableGrid, row_cells};
 
@@ -48,6 +51,8 @@ pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Resul
 struct Bounds<'a> {
     limits: &'a Limits,
     assets: usize,
+    /// Validating a header or footer, where markers have no effect.
+    in_region: bool,
 }
 
 fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), Error> {
@@ -72,7 +77,15 @@ fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), E
         )
         .at("pages"));
     }
-    let bounds = Bounds { limits, assets };
+    let bounds = Bounds {
+        limits,
+        assets,
+        in_region: false,
+    };
+    let region_bounds = Bounds {
+        in_region: true,
+        ..bounds
+    };
     let mut nodes = 0;
     for (index, page) in document.pages.iter().enumerate() {
         let path = format!("pages[{index}]");
@@ -89,10 +102,26 @@ fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), E
             .at(format!("{path}.size")));
         }
         check_class_name(page.class_name.as_deref(), &path, limits)?;
-        if let Some(letterhead) = &page.letterhead {
-            check_asset(letterhead.asset, &format!("{path}.letterhead"), &bounds)?;
+        for (letterhead_path, letterhead) in page.letterheads(index) {
+            check_asset(letterhead.asset, &letterhead_path, &bounds)?;
+        }
+        if let Some(start) = page
+            .numbering
+            .as_ref()
+            .and_then(|numbering| numbering.start)
+            && !(1..=MAX_NUMBERING_START).contains(&start)
+        {
+            return Err(invalid(
+                format!("numbering.start is {start}, it must be 1 to {MAX_NUMBERING_START}"),
+                format!("{path}.numbering.start"),
+            ));
         }
         count_nodes(&page.children, &path, 1, &mut nodes, &bounds)?;
+        for (slot, node) in page.regions() {
+            let region_path = slot.path(index);
+            count_node(|| region_path.clone(), 1, &mut nodes, limits)?;
+            check_node(node, &region_path, 1, &mut nodes, &region_bounds)?;
+        }
     }
     Ok(())
 }
@@ -169,25 +198,94 @@ fn count_nodes(
     nodes: &mut usize,
     bounds: &Bounds<'_>,
 ) -> Result<(), Error> {
-    let limits = bounds.limits;
     for (index, node) in children.iter().enumerate() {
         let path = || format!("{parent}.children[{index}]");
-        count_node(path, depth, nodes, limits)?;
-        match node {
-            Node::View(view) => {
-                check_class_name(view.class_name.as_deref(), &path(), limits)?;
-                count_nodes(&view.children, &path(), depth + 1, nodes, bounds)?;
-            }
-            Node::Text(text) => check_class_name(text.class_name.as_deref(), &path(), limits)?,
-            Node::Image(image) => {
-                check_class_name(image.class_name.as_deref(), &path(), limits)?;
-                check_asset(image.asset, &path(), bounds)?;
-            }
-            Node::Svg(svg) => {
-                check_class_name(svg.class_name.as_deref(), &path(), limits)?;
-                check_asset(svg.asset, &path(), bounds)?;
-            }
-            Node::Table(table) => check_table(table, &path(), depth, nodes, bounds)?,
+        count_node(path, depth, nodes, bounds.limits)?;
+        check_node(node, &path(), depth, nodes, bounds)?;
+    }
+    Ok(())
+}
+
+/// Checks one node, counted already, and its subtree.
+fn check_node(
+    node: &Node,
+    path: &str,
+    depth: usize,
+    nodes: &mut usize,
+    bounds: &Bounds<'_>,
+) -> Result<(), Error> {
+    let limits = bounds.limits;
+    match node {
+        Node::View(view) => {
+            check_class_name(view.class_name.as_deref(), path, limits)?;
+            check_markers(&view.markers, false, path, bounds)?;
+            count_nodes(&view.children, path, depth + 1, nodes, bounds)?;
+        }
+        Node::Text(text) => {
+            check_class_name(text.class_name.as_deref(), path, limits)?;
+            check_markers(&text.markers, true, path, bounds)?;
+            check_placeholders(&text.text, path)?;
+        }
+        Node::Image(image) => {
+            check_class_name(image.class_name.as_deref(), path, limits)?;
+            check_asset(image.asset, path, bounds)?;
+        }
+        Node::Svg(svg) => {
+            check_class_name(svg.class_name.as_deref(), path, limits)?;
+            check_asset(svg.asset, path, bounds)?;
+        }
+        Node::Table(table) => check_table(table, path, depth, nodes, bounds)?,
+    }
+    Ok(())
+}
+
+/// Markers need a name and, except on text nodes, a value; headers and
+/// footers cannot set them.
+fn check_markers(
+    markers: &[MarkerSet],
+    is_text: bool,
+    path: &str,
+    bounds: &Bounds<'_>,
+) -> Result<(), Error> {
+    if markers.is_empty() {
+        return Ok(());
+    }
+    if bounds.in_region {
+        return Err(invalid(
+            "headers and footers cannot set markers; set them in the page content",
+            format!("{path}.markers"),
+        ));
+    }
+    for (index, marker) in markers.iter().enumerate() {
+        if marker.name.is_empty() {
+            return Err(invalid(
+                "a marker needs a name",
+                format!("{path}.markers[{index}].name"),
+            ));
+        }
+        if marker.value.is_none() && !is_text {
+            return Err(invalid(
+                "a marker of a view needs a value; only text nodes default to their text",
+                format!("{path}.markers[{index}].value"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// `marker` placeholders need a name.
+fn check_placeholders(text: &TextContent, path: &str) -> Result<(), Error> {
+    let TextContent::Parts(parts) = text else {
+        return Ok(());
+    };
+    for (index, part) in parts.iter().enumerate() {
+        if let TextPart::Field(Placeholder::Marker(marker)) = part
+            && marker.name.is_empty()
+        {
+            return Err(invalid(
+                "a marker placeholder needs the name of a marker",
+                format!("{path}.text[{index}].name"),
+            ));
         }
     }
     Ok(())

@@ -13,3 +13,6 @@ export type HostName =
     | 'Table'
     | 'Row'
     | 'Cell'
+    | 'PageNumber'
+    | 'TotalPages'
+    | 'Marker'

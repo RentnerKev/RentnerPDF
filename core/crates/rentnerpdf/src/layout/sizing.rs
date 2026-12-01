@@ -2,7 +2,9 @@
 //! through the low-level API (`LayoutPartialTree`, `CacheTree`, the
 //! container traits and `LayoutContainingBlock`), with text leaves measured
 //! by the text pipeline. Each page template is laid out once at its content
-//! width with unlimited height; pagination fragments that result.
+//! width with unlimited height; pagination fragments that result. Headers
+//! and footers are laid out on their own, again for every page when their
+//! texts have placeholders.
 
 use taffy::{
     AvailableSpace, BlockContext, CacheTree, LayoutBlockContainer, LayoutContainingBlock,
@@ -35,12 +37,50 @@ impl BoxTree {
         &mut self.nodes[usize::from(node)]
     }
 
-    /// Lays out every page template, then breaks each text leaf into lines
-    /// at its final content width.
-    pub(super) fn compute_sizes(&mut self) {
+    /// Lays out every header and footer at its page's width.
+    pub(super) fn compute_region_sizes(&mut self) {
+        for index in 0..self.regions.len() {
+            self.layout_region(index);
+        }
+    }
+
+    /// Lays out region `index` again from scratch, so texts set for another
+    /// page take effect, and breaks its texts into lines.
+    pub(super) fn layout_region(&mut self, index: usize) {
+        let Some(region) = self.regions.get(index) else {
+            return;
+        };
+        let (root, end) = (region.root, region.end);
+        let width = usize::try_from(self.node(root).child_index)
+            .ok()
+            .and_then(|template| self.templates.get(template))
+            .map_or(0.0, |template| template.width);
+        let range = root.index()..end;
+        for node in self.nodes.get_mut(range.clone()).unwrap_or(&mut []) {
+            node.cache.clear();
+        }
+        compute_root_layout(
+            self,
+            root.into(),
+            taffy::Size {
+                width: AvailableSpace::Definite(width),
+                height: AvailableSpace::MaxContent,
+            },
+        );
+        self.set_text_widths(range.clone());
+        self.compute_flows_in(range);
+    }
+
+    /// Lays out every page template's content at its content width; the
+    /// page box is at least `min_heights[template]` tall.
+    pub(super) fn compute_page_sizes(&mut self, min_heights: &[f32]) {
         for index in 0..self.templates.len() {
             let template = &self.templates[index];
             let (root, width) = (template.root, template.width);
+            if let Some(&height) = min_heights.get(index) {
+                self.node_mut(root).style.min_size.height =
+                    taffy::LengthPercentageAuto::length(height.max(0.0));
+            }
             compute_root_layout(
                 self,
                 root.into(),
@@ -50,7 +90,20 @@ impl BoxTree {
                 },
             );
         }
+        self.set_text_widths(0..self.nodes.len());
+    }
+
+    /// Forgets every cached measurement, for another layout pass.
+    pub(super) fn clear_caches(&mut self) {
         for node in &mut self.nodes {
+            node.cache.clear();
+        }
+    }
+
+    /// Breaks the text leaves of `range` into lines at their final content
+    /// width.
+    fn set_text_widths(&mut self, range: std::ops::Range<usize>) {
+        for node in self.nodes.get_mut(range).unwrap_or(&mut []) {
             let layout = &node.layout;
             let content_width = layout.size.width
                 - layout.padding.left

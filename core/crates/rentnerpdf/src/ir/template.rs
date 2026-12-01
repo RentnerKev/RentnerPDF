@@ -1,0 +1,191 @@
+//! Page templates: headers and footers, the variants that change them on
+//! the first, odd, even and last pages of a template, and page numbering.
+//!
+//! Every IR page is a template (a section): its content flows over as many
+//! pages as it needs. Its header sits at the top and its footer at the
+//! bottom of the page's content box (inside the page padding); the content
+//! takes the space between them.
+
+use serde::{Deserialize, Deserializer};
+
+use super::fields::PageNumberStyle;
+use super::{Letterhead, Node, Page};
+
+/// Overrides for some pages of a template. A page takes each field from
+/// the first variant that sets it, in the order `last`, `first`, `odd` or
+/// `even`, then the template itself; `null` removes the template's header,
+/// footer or letterhead on those pages.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
+pub struct PageVariant {
+    /// The header of these pages; `null` for none.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
+    pub header: Override<Node>,
+    /// The footer of these pages; `null` for none.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
+    pub footer: Override<Node>,
+    /// The letterhead of these pages; `null` for none.
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(as = "Option<Option<Letterhead>>", optional)
+    )]
+    pub letterhead: Override<Letterhead>,
+}
+
+/// A variant's field: not set (the next variant in line decides), `null`
+/// (removed) or a value.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Override<T> {
+    #[default]
+    Unset,
+    Remove,
+    Set(T),
+}
+
+impl<T> Override<T> {
+    /// `None` when not set; `Some(None)` when removed.
+    #[must_use]
+    pub fn get(&self) -> Option<Option<&T>> {
+        match self {
+            Self::Unset => None,
+            Self::Remove => Some(None),
+            Self::Set(value) => Some(Some(value)),
+        }
+    }
+}
+
+/// A present field: `null` removes, any other value sets. A missing field
+/// is [`Override::Unset`] through `#[serde(default)]`.
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Override<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match Option::<T>::deserialize(deserializer)? {
+            Some(value) => Self::Set(value),
+            None => Self::Remove,
+        })
+    }
+}
+
+/// Page numbers of a template's pages.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct PageNumbering {
+    /// The number of the template's first page; without it, numbering
+    /// continues from the previous page. From 1.
+    pub start: Option<u32>,
+    /// How `pageNumber` placeholders and the PDF page labels write the
+    /// numbers; default decimal.
+    pub format: Option<PageNumberStyle>,
+}
+
+/// The most a numbering may start at, so page numbers stay PDF integers.
+pub(crate) const MAX_NUMBERING_START: u32 = 999_999_999;
+
+/// Which variant of a template a header or footer belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VariantKind {
+    First,
+    Odd,
+    Even,
+    Last,
+}
+
+impl VariantKind {
+    pub(crate) const ALL: [Self; 4] = [Self::First, Self::Odd, Self::Even, Self::Last];
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::First => "first",
+            Self::Odd => "odd",
+            Self::Even => "even",
+            Self::Last => "last",
+        }
+    }
+}
+
+/// A header or a footer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RegionKind {
+    Header,
+    Footer,
+}
+
+/// Where a header or footer is defined: on the template or on a variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RegionSlot {
+    pub(crate) variant: Option<VariantKind>,
+    pub(crate) kind: RegionKind,
+}
+
+impl RegionSlot {
+    /// The IR path of the region's node, for example `pages[0].header` or
+    /// `pages[1].first.footer`.
+    pub(crate) fn path(self, page: usize) -> String {
+        let field = match self.kind {
+            RegionKind::Header => "header",
+            RegionKind::Footer => "footer",
+        };
+        match self.variant {
+            Some(variant) => format!("pages[{page}].{}.{field}", variant.name()),
+            None => format!("pages[{page}].{field}"),
+        }
+    }
+}
+
+impl Page {
+    /// The variant of `kind`, if the template has one.
+    pub(crate) fn variant(&self, kind: VariantKind) -> Option<&PageVariant> {
+        match kind {
+            VariantKind::First => self.first.as_ref(),
+            VariantKind::Odd => self.odd.as_ref(),
+            VariantKind::Even => self.even.as_ref(),
+            VariantKind::Last => self.last.as_ref(),
+        }
+    }
+
+    /// Every header and footer node of the template and its variants, in a
+    /// fixed order: the template's header and footer, then those of `first`,
+    /// `odd`, `even` and `last`.
+    pub(crate) fn regions(&self) -> Vec<(RegionSlot, &Node)> {
+        let mut slots = vec![
+            (None, RegionKind::Header, self.header.as_ref()),
+            (None, RegionKind::Footer, self.footer.as_ref()),
+        ];
+        for kind in VariantKind::ALL {
+            if let Some(variant) = self.variant(kind) {
+                let header = variant.header.get().flatten();
+                let footer = variant.footer.get().flatten();
+                slots.push((Some(kind), RegionKind::Header, header));
+                slots.push((Some(kind), RegionKind::Footer, footer));
+            }
+        }
+        slots
+            .into_iter()
+            .filter_map(|(variant, kind, node)| Some((RegionSlot { variant, kind }, node?)))
+            .collect()
+    }
+
+    /// Every letterhead of the template and its variants with its IR path.
+    pub(crate) fn letterheads(&self, page: usize) -> Vec<(String, &Letterhead)> {
+        let mut letterheads = Vec::new();
+        if let Some(letterhead) = &self.letterhead {
+            letterheads.push((format!("pages[{page}].letterhead"), letterhead));
+        }
+        for kind in VariantKind::ALL {
+            if let Some(letterhead) = self
+                .variant(kind)
+                .and_then(|variant| variant.letterhead.get().flatten())
+            {
+                letterheads.push((
+                    format!("pages[{page}].{}.letterhead", kind.name()),
+                    letterhead,
+                ));
+            }
+        }
+        letterheads
+    }
+}

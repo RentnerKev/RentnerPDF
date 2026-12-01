@@ -11,11 +11,15 @@ import type {
     ImageAttributes,
     KeepAttributes,
     LinkAttributes,
+    MarkerProps,
     PageAttributes,
+    PageNumberProps,
+    PageVariantProps,
     SvgAttributes,
     RowAttributes,
     TableAttributes,
     TextAttributes,
+    TotalPagesProps,
     ViewAttributes,
 } from '../components/Types/props.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
@@ -26,14 +30,19 @@ import {
     image,
     keep,
     link,
+    marker,
     page,
     pageBreak,
+    pageNumber,
     svg,
     row,
     table,
     text,
+    type TextInput,
+    totalPages,
     view,
 } from '../ir/factories.ts'
+import type { Placeholder } from '../ir/ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
@@ -46,7 +55,12 @@ import { Fragment, isElement } from './element.ts'
 import { formatSource, hasSource, sourceOf } from './source.ts'
 import type { Scope } from './Types/context.ts'
 import type { PdfElement, SourceLocation } from './Types/element.ts'
-import type { Evaluated, Evaluation, Item } from './Types/evaluate.ts'
+import type {
+    Evaluated,
+    Evaluation,
+    Item,
+    RegionItems,
+} from './Types/evaluate.ts'
 
 type Items = Item[] | Promise<Item[]>
 
@@ -296,9 +310,138 @@ function buildHost(
     evaluation: Evaluation,
 ): Item | Promise<Item> {
     const children = evaluateNode(childrenOf(element), scope, evaluation)
-    return children instanceof Promise
-        ? children.then((items) => build(name, element, items, evaluation))
-        : build(name, element, children, evaluation)
+    let regions: RegionItems | Promise<RegionItems> | undefined
+    try {
+        regions =
+            name === 'Page'
+                ? evaluateRegions(element, scope, evaluation)
+                : undefined
+    } catch (error) {
+        // Pending children must not reject unobserved.
+        if (children instanceof Promise) void children.catch(ignore)
+        throw error
+    }
+    if (children instanceof Promise || regions instanceof Promise) {
+        return Promise.all([children, regions]).then(([items, evaluated]) =>
+            build(name, element, items, evaluation, evaluated),
+        )
+    }
+    return build(name, element, children, evaluation, regions)
+}
+
+const variantNames = ['first', 'odd', 'even', 'last'] as const
+
+/**
+ * Evaluates a page's `header` and `footer` props and those of its
+ * variants, which are elements like children.
+ */
+function evaluateRegions(
+    element: PdfElement,
+    scope: Scope | null,
+    evaluation: Evaluation,
+): RegionItems | Promise<RegionItems> {
+    const pending: Promise<void>[] = []
+    const evaluateProp = (
+        value: unknown,
+        store: (items: Item[]) => void,
+    ): void => {
+        let items: Items
+        try {
+            items = evaluateNode(value, scope, evaluation)
+        } catch (error) {
+            // Regions evaluated before must not reject unobserved.
+            for (const part of pending) void part.catch(ignore)
+            throw error
+        }
+        if (items instanceof Promise) pending.push(items.then(store))
+        else store(items)
+    }
+    const result: {
+        header?: Item[]
+        footer?: Item[]
+        variants: Record<
+            string,
+            { header?: Item[] | null; footer?: Item[] | null }
+        >
+    } = { variants: {} }
+    const header: unknown = Reflect.get(element.props, 'header')
+    const footer: unknown = Reflect.get(element.props, 'footer')
+    if (header !== undefined && header !== null) {
+        evaluateProp(header, (items) => (result.header = items))
+    }
+    if (footer !== undefined && footer !== null) {
+        evaluateProp(footer, (items) => (result.footer = items))
+    }
+    for (const key of variantNames) {
+        const variant: unknown = Reflect.get(element.props, key)
+        if (typeof variant !== 'object' || variant === null) continue
+        const evaluated: { header?: Item[] | null; footer?: Item[] | null } = {}
+        result.variants[key] = evaluated
+        for (const slot of ['header', 'footer'] as const) {
+            const value: unknown = Reflect.get(variant, slot)
+            if (value === null) evaluated[slot] = null
+            else if (value !== undefined) {
+                evaluateProp(value, (items) => (evaluated[slot] = items))
+            }
+        }
+    }
+    return pending.length === 0
+        ? result
+        : Promise.all(pending).then(() => result)
+}
+
+/**
+ * A header or footer node from evaluated items: one node as it is, several
+ * in a view; `undefined` without nodes.
+ */
+const regionNode = (
+    items: readonly Item[],
+    parent: PdfElement,
+): NodeInput | undefined => {
+    const nodes = nodesOf(items, parent)
+    if (nodes.length <= 1) return nodes[0]
+    return view({}, nodes)
+}
+
+/** The page's header, footer and variants from their evaluated items. */
+const pageRegions = (
+    props: PageAttributes,
+    regions: RegionItems | undefined,
+    parent: PdfElement,
+): Parameters<typeof page>[0] => {
+    if (regions === undefined) return props
+    const attributes: Record<string, unknown> = { ...props }
+    for (const key of ['header', 'footer', ...variantNames]) {
+        Reflect.deleteProperty(attributes, key)
+    }
+    if (regions.header !== undefined) {
+        attributes.header = regionNode(regions.header, parent)
+    }
+    if (regions.footer !== undefined) {
+        attributes.footer = regionNode(regions.footer, parent)
+    }
+    for (const key of variantNames) {
+        const evaluated = regions.variants[key]
+        if (evaluated === undefined) continue
+        const source = Reflect.get(props, key) as PageVariantProps<unknown>
+        const variant: {
+            header?: NodeInput | null
+            footer?: NodeInput | null
+            letterhead?: PageVariantProps<NodeInput>['letterhead']
+        } = {}
+        for (const slot of ['header', 'footer'] as const) {
+            const items = evaluated[slot]
+            if (items === undefined) continue
+            // A variant's empty header or footer removes the template's one.
+            variant[slot] =
+                items === null ? null : (regionNode(items, parent) ?? null)
+        }
+        if (source.letterhead !== undefined) {
+            variant.letterhead = source.letterhead
+        }
+        attributes[key] = variant
+    }
+    return attributes as Parameters<typeof page>[0]
 }
 
 function build(
@@ -306,6 +449,7 @@ function build(
     element: PdfElement,
     items: readonly Item[],
     evaluation: Evaluation,
+    regions?: RegionItems,
 ): Item {
     // JSX and jsx() type-checked the props against the component's props.
     const { props } = element
@@ -324,7 +468,10 @@ function build(
         case 'Page':
             item = {
                 kind: 'page',
-                value: page(props as PageAttributes, nodesOf(items, element)),
+                value: page(
+                    pageRegions(props as PageAttributes, regions, element),
+                    nodesOf(items, element),
+                ),
                 element,
             }
             break
@@ -408,6 +555,30 @@ function build(
                 element,
             }
             break
+        case 'PageNumber':
+            noChildren(items, element)
+            item = {
+                kind: 'field',
+                value: pageNumber(props as PageNumberProps),
+                element,
+            }
+            break
+        case 'TotalPages':
+            noChildren(items, element)
+            item = {
+                kind: 'field',
+                value: totalPages(props as TotalPagesProps),
+                element,
+            }
+            break
+        case 'Marker':
+            noChildren(items, element)
+            item = {
+                kind: 'field',
+                value: marker(props as MarkerProps),
+                element,
+            }
+            break
         default: {
             const unreachable: never = name
             throw new TypeError(`Unknown built-in component ${unreachable}`)
@@ -453,6 +624,11 @@ const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
         case 'cell':
             return invalid(
                 `<Cell> must be a direct child of <Row>; found it inside <${parentName}>`,
+                sourceOf(item.element) ?? sourceOf(parent),
+            )
+        case 'field':
+            return invalid(
+                `${describeItem(item)} must be inside <Text>; found it in <${parentName}>`,
                 sourceOf(item.element) ?? sourceOf(parent),
             )
         default: {
@@ -513,20 +689,21 @@ const cellsOf = (
 }
 
 /**
- * A cell's content: content nodes, or strings and numbers concatenated into
- * one text node (blank text alone is no content).
+ * A cell's content: content nodes, or strings, numbers and placeholders
+ * joined into one text node (blank text alone is no content).
  */
 const cellContentOf = (
     items: readonly Item[],
     parent: PdfElement,
-): NodeInput[] | string => {
+): NodeInput[] | TextInput => {
     const content = items.filter(
         (item) => item.kind !== 'text' || !isBlank(item.value),
     )
-    if (content.length > 0 && content.every((item) => item.kind === 'text')) {
-        return items
-            .map((item) => (item.kind === 'text' ? item.value : ''))
-            .join('')
+    if (
+        content.length > 0 &&
+        content.every((item) => item.kind === 'text' || item.kind === 'field')
+    ) {
+        return textOf(items, parent)
     }
     return nodesOf(items, parent)
 }
@@ -544,18 +721,24 @@ const noChildren = (items: readonly Item[], parent: PdfElement): void => {
     )
 }
 
-const textOf = (items: readonly Item[], parent: PdfElement): string => {
-    let content = ''
+const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
+    const parts: (string | Placeholder)[] = []
     for (const item of items) {
+        if (item.kind === 'field') {
+            parts.push(item.value)
+            continue
+        }
         if (item.kind !== 'text') {
             throw invalid(
-                `<Text> children must be strings or numbers; nested elements such as ${describeItem(item)} are not supported yet`,
+                `<Text> children must be strings, numbers and the placeholders <PageNumber>, <TotalPages> and <Marker>; nested elements such as ${describeItem(item)} are not supported yet`,
                 sourceOf(item.element) ?? sourceOf(parent),
             )
         }
-        content += item.value
+        parts.push(item.value)
     }
-    return content
+    return parts.every((part) => typeof part === 'string')
+        ? parts.join('')
+        : parts
 }
 
 const pathSegment = /[^.[\]]+/g

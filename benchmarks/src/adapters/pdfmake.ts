@@ -4,6 +4,7 @@ import type {
     TDocumentDefinitions,
     TableCell,
 } from 'pdfmake/interfaces'
+import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
@@ -147,6 +148,15 @@ const reportDocument = (report: ReportData): TDocumentDefinitions => ({
     pageSize: 'A4',
     pageMargins: [57, 42, 57, 64],
     defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.2 },
+    // The page number in the bottom margin of every page, its top at 805 pt
+    // (778 pt margin top + 27 pt) as in the other libraries.
+    footer: (currentPage, pageCount) => ({
+        text: reportPageLabel(currentPage, pageCount),
+        alignment: 'right',
+        fontSize: 7,
+        color: '#6b7280',
+        margin: [57, 27, 57, 0],
+    }),
     styles: {
         chapter: { fontSize: 18, bold: true, margin: [0, 0, 0, 12] },
         section: { fontSize: 12, bold: true, margin: [0, 10, 0, 4] },

@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use crate::display::LinkTarget;
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Bookmark, Document, Node, TableChild};
+use crate::ir::{Bookmark, Document, Node, TableChild, TextContent};
 use crate::table::row_cells;
 
 /// URI schemes a link may open.
@@ -45,7 +45,7 @@ struct Fields<'a> {
     href: Option<&'a str>,
     bookmark: Option<&'a Bookmark>,
     /// The text of a text node.
-    text: Option<&'a str>,
+    text: Option<&'a TextContent>,
     /// `1`–`6` for a text node with the role `h1`–`h6`.
     heading: Option<u8>,
 }
@@ -108,11 +108,11 @@ fn title_text(text: &str) -> String {
 fn outline_mark(fields: &Fields<'_>) -> Result<Option<OutlineMark>, &'static str> {
     let (title, level) = match (fields.bookmark, fields.heading) {
         (None, None) => return Ok(None),
-        (None, Some(level)) => (fields.text.map(title_text), level),
+        (None, Some(level)) => (fields.text.map(|text| title_text(&text.literal())), level),
         (Some(bookmark), heading) => {
             let title = match (&bookmark.title, fields.text) {
                 (Some(title), _) => Some(title_text(title)),
-                (None, Some(text)) => Some(title_text(text)),
+                (None, Some(text)) => Some(title_text(&text.literal())),
                 (None, None) => {
                     return Err("a bookmark of a view, image or SVG needs a title");
                 }
@@ -162,6 +162,9 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     let mut checker = Checker::default();
     for (index, page) in document.pages.iter().enumerate() {
         checker.children(&page.children, &format!("pages[{index}]"))?;
+        for (slot, node) in page.regions() {
+            checker.node(node, slot.path(index))?;
+        }
     }
     for (path, href) in &checker.links {
         let invalid = |message: String| {
@@ -195,40 +198,44 @@ struct Checker<'a> {
 impl<'a> Checker<'a> {
     fn children(&mut self, children: &'a [Node], parent: &str) -> Result<(), Error> {
         for (index, node) in children.iter().enumerate() {
-            let path = format!("{parent}.children[{index}]");
-            let fields = fields(node);
-            if let Some(id) = fields.id {
-                let invalid = |message: String| {
-                    Error::new(ErrorCode::InvalidDocument, message).at(format!("{path}.id"))
-                };
-                if id.is_empty() {
-                    return Err(invalid("an id must not be empty".to_owned()));
-                }
-                if let Some(first) = self.ids.get(id) {
-                    return Err(invalid(format!("id \"{id}\" is already used at {first}")));
-                }
-                self.ids.insert(id, path.clone());
+            self.node(node, format!("{parent}.children[{index}]"))?;
+        }
+        Ok(())
+    }
+
+    fn node(&mut self, node: &'a Node, path: String) -> Result<(), Error> {
+        let fields = fields(node);
+        if let Some(id) = fields.id {
+            let invalid = |message: String| {
+                Error::new(ErrorCode::InvalidDocument, message).at(format!("{path}.id"))
+            };
+            if id.is_empty() {
+                return Err(invalid("an id must not be empty".to_owned()));
             }
-            if let Some(href) = fields.href {
-                self.links.push((path.clone(), href));
+            if let Some(first) = self.ids.get(id) {
+                return Err(invalid(format!("id \"{id}\" is already used at {first}")));
             }
-            if let Err(message) = outline_mark(&fields) {
-                return Err(Error::new(ErrorCode::InvalidDocument, message)
-                    .at(format!("{path}.bookmark.title")));
-            }
-            match node {
-                Node::View(view) => self.children(&view.children, &path)?,
-                Node::Table(table) => {
-                    for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
-                        let row_path = format!("{path}.children[{row_index}]");
-                        for (cell_index, cell) in row_cells(row).enumerate() {
-                            let cell_path = format!("{row_path}.children[{cell_index}]");
-                            self.children(&cell.children, &cell_path)?;
-                        }
+            self.ids.insert(id, path.clone());
+        }
+        if let Some(href) = fields.href {
+            self.links.push((path.clone(), href));
+        }
+        if let Err(message) = outline_mark(&fields) {
+            return Err(Error::new(ErrorCode::InvalidDocument, message)
+                .at(format!("{path}.bookmark.title")));
+        }
+        match node {
+            Node::View(view) => self.children(&view.children, &path)?,
+            Node::Table(table) => {
+                for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
+                    let row_path = format!("{path}.children[{row_index}]");
+                    for (cell_index, cell) in row_cells(row).enumerate() {
+                        let cell_path = format!("{row_path}.children[{cell_index}]");
+                        self.children(&cell.children, &cell_path)?;
                     }
                 }
-                Node::Text(_) | Node::Image(_) | Node::Svg(_) => {}
             }
+            Node::Text(_) | Node::Image(_) | Node::Svg(_) => {}
         }
         Ok(())
     }

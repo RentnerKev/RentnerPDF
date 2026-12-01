@@ -2,18 +2,25 @@
 //! arena (D-11) built in document pre-order, so a parent's id is always
 //! smaller than its children's.
 
+use std::collections::HashMap;
+
 use taffy::NodeId;
 
+use super::fields::{FieldText, Segment, estimate};
 use super::flow::Flow;
 use super::image::{ImageLeaf, Natural};
 use super::paint_style::{Decoration, fill};
 use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
+use super::template::{Numbering, Region, Slots, TemplateLetterhead, Variants};
 use super::text::TextLeaf;
 use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, Node};
+use crate::ir::{
+    Document, Letterhead, MarkerSet, Node, PageNumberStyle, Placeholder, RegionKind, TextContent,
+    TextPart, VariantKind,
+};
 use crate::navigation::{self, Navigation};
 use crate::style::{
     BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition,
@@ -147,6 +154,12 @@ pub(super) struct BoxNode {
     pub(super) flow: Flow,
     /// Anchor, link and outline entry of the box, if it has any.
     pub(super) nav: Option<Box<Navigation>>,
+    /// Running markers the box sets where it starts: marker name (an index
+    /// into [`BoxTree::marker_names`]) and value.
+    pub(super) markers: Option<Box<[(usize, String)]>>,
+    /// Whether the box or a descendant sets markers or has text with
+    /// placeholders, so the walk after pagination visits it.
+    pub(super) dynamic: bool,
 }
 
 impl BoxNode {
@@ -179,28 +192,32 @@ pub(super) struct PageTemplate {
     pub(super) root: BoxId,
     pub(super) width: f32,
     pub(super) height: f32,
-    /// Top and bottom of the content area on every page of the template.
+    /// Top and bottom of the page's content box (inside the page padding);
+    /// headers and footers take their space from it.
     pub(super) content_top: f32,
     pub(super) content_bottom: f32,
     pub(super) background: Option<Fill>,
-    /// A PDF page drawn behind the content of every page.
-    pub(super) letterhead: Option<TemplateLetterhead>,
-}
-
-/// A letterhead page with its size in points.
-pub(super) struct TemplateLetterhead {
-    pub(super) asset: u32,
-    pub(super) page: u32,
-    pub(super) width: f32,
-    pub(super) height: f32,
-    /// IR path of the page's letterhead.
-    pub(super) path: String,
+    /// Headers, footers and letterheads of the template and its variants.
+    pub(super) variants: Variants,
+    pub(super) numbering: Numbering,
 }
 
 pub(super) struct BoxTree {
     pub(super) nodes: Vec<BoxNode>,
     pub(super) templates: Vec<PageTemplate>,
+    /// Headers and footers of every template, in template order.
+    pub(super) regions: Vec<Region>,
+    pub(super) letterheads: Vec<TemplateLetterhead>,
     pub(super) calc: CalcTable,
+    /// Names of the running markers that nodes set or placeholders show.
+    pub(super) marker_names: Vec<String>,
+    /// The first value set for each marker in document order: the estimate
+    /// placeholders are measured with before pagination.
+    pub(super) marker_first_values: Vec<Option<String>>,
+    /// Texts with placeholders in the content (not in headers or footers).
+    pub(super) body_fields: Vec<BoxId>,
+    /// Whether the content sets markers or has texts with placeholders.
+    pub(super) has_dynamic_content: bool,
 }
 
 impl BoxTree {
@@ -216,15 +233,26 @@ impl BoxTree {
             tree: Self {
                 nodes: Vec::new(),
                 templates: Vec::with_capacity(document.pages.len()),
+                regions: Vec::new(),
+                letterheads: Vec::new(),
                 calc: CalcTable::default(),
+                marker_names: Vec::new(),
+                marker_first_values: Vec::new(),
+                body_fields: Vec::new(),
+                has_dynamic_content: false,
             },
             typesetter: Typesetter::new(fonts),
             fonts,
             assets,
+            names: HashMap::new(),
+            template: 0,
+            region: None,
+            fields: Vec::new(),
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
         }
+        builder.estimate_fields()?;
         Ok(builder.tree)
     }
 
@@ -257,7 +285,15 @@ impl BoxTree {
             }
         }
         let mut indices = indices.into_iter().rev();
-        let mut path = format!("pages[{}]", indices.next().unwrap_or(0));
+        let root_index = indices.next().unwrap_or(0);
+        let mut path = match self.region_of_root(current) {
+            Some(region) => {
+                // The region's node is the implicit root's only child.
+                indices.next();
+                region.path.clone()
+            }
+            None => format!("pages[{root_index}]"),
+        };
         for index in indices {
             path.push_str(&format!(".children[{index}]"));
         }
@@ -265,6 +301,14 @@ impl BoxTree {
             path.push_str(suffix);
         }
         path
+    }
+
+    /// The IR path of child `index` of `parent`.
+    pub(super) fn child_path(&self, parent: BoxId, index: usize) -> String {
+        match self.region_of_root(parent) {
+            Some(region) => region.path.clone(),
+            None => format!("{}.children[{index}]", self.path(parent)),
+        }
     }
 }
 
@@ -275,6 +319,14 @@ struct Builder<'a> {
     typesetter: Typesetter<'a>,
     fonts: &'a FontRegistry,
     assets: &'a Assets,
+    /// Marker names to their index.
+    names: HashMap<String, usize>,
+    /// The template being built.
+    template: usize,
+    /// The region being built, if any.
+    region: Option<usize>,
+    /// Every text with placeholders, shaped with estimates after the build.
+    fields: Vec<BoxId>,
 }
 
 impl Builder<'_> {
@@ -285,28 +337,101 @@ impl Builder<'_> {
         style: &PageStyle,
         lang: Option<&str>,
     ) -> Result<(), Error> {
+        self.template = index;
         let (width, height) = page.dimensions();
         let content_top = style.padding.top;
         let content_bottom = height - style.padding.bottom;
-        let role = NodeRole::Root {
+        let role = |min_height: f32| NodeRole::Root {
             width,
             padding_left: style.padding.left,
             padding_right: style.padding.right,
-            min_height: (content_bottom - content_top).max(0.0),
+            min_height,
         };
-        let root = self.push(&style.node, role, None, index, BoxKind::Container)?;
-        let letterhead = page.letterhead.as_ref().and_then(|letterhead| {
-            let page = letterhead.page.unwrap_or(0);
-            let pdf = self.assets.pdf(letterhead.asset)?;
-            let &(width, height) = pdf.pages.get(usize::try_from(page).ok()?)?;
-            Some(TemplateLetterhead {
-                asset: letterhead.asset,
-                page,
-                width,
-                height,
-                path: format!("pages[{index}].letterhead"),
-            })
-        });
+        let root = self.push(
+            &style.node,
+            role((content_bottom - content_top).max(0.0)),
+            None,
+            index,
+            BoxKind::Container,
+        )?;
+        let mut styles = style.nodes.iter();
+        self.children(root, &page.children, &mut styles, lang)?;
+
+        let mut variants = Variants {
+            base: Slots {
+                header: Some(None),
+                footer: Some(None),
+                letterhead: Some(self.letterhead(index, None, page.letterhead.as_ref())),
+            },
+            ..Variants::default()
+        };
+        for kind in VariantKind::ALL {
+            let Some(variant) = page.variant(kind) else {
+                continue;
+            };
+            let letterhead = variant
+                .letterhead
+                .get()
+                .map(|letterhead| self.letterhead(index, Some(kind), letterhead));
+            // Regions are filled in below, once they are built.
+            let slots = Slots {
+                header: variant.header.get().map(|_| None),
+                footer: variant.footer.get().map(|_| None),
+                letterhead,
+            };
+            match kind {
+                VariantKind::First => variants.first = Some(slots),
+                VariantKind::Odd => variants.odd = Some(slots),
+                VariantKind::Even => variants.even = Some(slots),
+                VariantKind::Last => variants.last = Some(slots),
+            }
+        }
+
+        for ((slot, node), region_style) in page.regions().into_iter().zip(&style.regions) {
+            let region_root = self.push(
+                &region_style.root,
+                role(0.0),
+                None,
+                index,
+                BoxKind::Container,
+            )?;
+            let region = self.tree.regions.len();
+            self.tree.regions.push(Region {
+                root: region_root,
+                end: 0,
+                kind: slot.kind,
+                path: slot.path(index),
+                dynamic: false,
+            });
+            self.region = Some(region);
+            let built = self.children(
+                region_root,
+                std::slice::from_ref(node),
+                &mut region_style.nodes.iter(),
+                lang,
+            );
+            self.region = None;
+            built?;
+            let end = self.tree.nodes.len();
+            if let Some(entry) = self.tree.regions.get_mut(region) {
+                entry.end = end;
+            }
+            let slots = match slot.variant {
+                None => Some(&mut variants.base),
+                Some(VariantKind::First) => variants.first.as_mut(),
+                Some(VariantKind::Odd) => variants.odd.as_mut(),
+                Some(VariantKind::Even) => variants.even.as_mut(),
+                Some(VariantKind::Last) => variants.last.as_mut(),
+            };
+            if let Some(slots) = slots {
+                match slot.kind {
+                    RegionKind::Header => slots.header = Some(Some(region)),
+                    RegionKind::Footer => slots.footer = Some(Some(region)),
+                }
+            }
+        }
+
+        let numbering = page.numbering.as_ref();
         self.tree.templates.push(PageTemplate {
             root,
             width,
@@ -314,10 +439,141 @@ impl Builder<'_> {
             content_top,
             content_bottom,
             background: style.background.map(fill),
-            letterhead,
+            variants,
+            numbering: Numbering {
+                start: numbering.and_then(|numbering| numbering.start),
+                format: numbering
+                    .and_then(|numbering| numbering.format)
+                    .unwrap_or(PageNumberStyle::Decimal),
+                labeled: numbering.is_some(),
+            },
         });
-        let mut styles = style.nodes.iter();
-        self.children(root, &page.children, &mut styles, lang)?;
+        Ok(())
+    }
+
+    /// Registers a letterhead of template `index` (of `variant`, if any);
+    /// `None` for none or a page the PDF does not have (decoding rejects it).
+    fn letterhead(
+        &mut self,
+        index: usize,
+        variant: Option<VariantKind>,
+        letterhead: Option<&Letterhead>,
+    ) -> Option<usize> {
+        let letterhead = letterhead?;
+        let page = letterhead.page.unwrap_or(0);
+        let pdf = self.assets.pdf(letterhead.asset)?;
+        let &(width, height) = pdf.pages.get(usize::try_from(page).ok()?)?;
+        let path = match variant {
+            None => format!("pages[{index}].letterhead"),
+            Some(kind) => format!("pages[{index}].{}.letterhead", kind.name()),
+        };
+        self.tree.letterheads.push(TemplateLetterhead {
+            asset: letterhead.asset,
+            page,
+            width,
+            height,
+            path,
+        });
+        Some(self.tree.letterheads.len() - 1)
+    }
+
+    /// The index of marker `name`.
+    fn marker_name(&mut self, name: &str) -> usize {
+        if let Some(&index) = self.names.get(name) {
+            return index;
+        }
+        let index = self.tree.marker_names.len();
+        self.tree.marker_names.push(name.to_owned());
+        self.tree.marker_first_values.push(None);
+        self.names.insert(name.to_owned(), index);
+        index
+    }
+
+    /// Records the markers a content node sets; a marker without a value
+    /// takes the node's text.
+    fn markers(&mut self, id: BoxId, markers: &[MarkerSet], text: Option<&TextContent>) {
+        if markers.is_empty() {
+            return;
+        }
+        let mut set = Vec::with_capacity(markers.len());
+        for marker in markers {
+            let Some(value) = marker
+                .value
+                .clone()
+                .or_else(|| text.map(TextContent::literal))
+            else {
+                continue;
+            };
+            let name = self.marker_name(&marker.name);
+            if let Some(first) = self.tree.marker_first_values.get_mut(name)
+                && first.is_none()
+            {
+                *first = Some(value.clone());
+            }
+            set.push((name, value));
+        }
+        self.tree.node_mut(id).markers = Some(set.into_boxed_slice());
+        self.mark_dynamic(id);
+    }
+
+    /// Marks `id` and its ancestors for the walk after pagination.
+    fn mark_dynamic(&mut self, id: BoxId) {
+        self.tree.has_dynamic_content = true;
+        let mut current = Some(id);
+        while let Some(id) = current {
+            let node = self.tree.node_mut(id);
+            if node.dynamic {
+                break;
+            }
+            node.dynamic = true;
+            current = node.parent;
+        }
+    }
+
+    /// The segments of a text with placeholders, or `None` for plain text.
+    fn segments(&mut self, text: &TextContent) -> Option<Box<[Segment]>> {
+        let TextContent::Parts(parts) = text else {
+            return None;
+        };
+        if !text.has_fields() {
+            return None;
+        }
+        let mut segments = Vec::with_capacity(parts.len());
+        for part in parts {
+            segments.push(match part {
+                TextPart::Text(literal) => Segment::Text(literal.clone()),
+                TextPart::Field(Placeholder::PageNumber(field)) => {
+                    Segment::PageNumber(field.format)
+                }
+                TextPart::Field(Placeholder::TotalPages(field)) => Segment::TotalPages(
+                    field.scope.unwrap_or_default(),
+                    field.format.unwrap_or_default(),
+                ),
+                TextPart::Field(Placeholder::Marker(field)) => Segment::Marker(
+                    self.marker_name(&field.name),
+                    field.select.unwrap_or_default(),
+                ),
+            });
+        }
+        Some(segments.into_boxed_slice())
+    }
+
+    /// Shapes every text with placeholders with its estimated values.
+    fn estimate_fields(&mut self) -> Result<(), Error> {
+        for id in std::mem::take(&mut self.fields) {
+            let text = match &self.tree.node(id).kind {
+                BoxKind::Text(leaf) => match &leaf.fields {
+                    Some(field) => estimate(&self.tree, field),
+                    None => continue,
+                },
+                BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => continue,
+            };
+            let path = self.tree.path(id);
+            if let BoxKind::Text(leaf) = &mut self.tree.node_mut(id).kind {
+                leaf.set_text(&mut self.typesetter, &text)
+                    .map_err(|error| error.at(path))?;
+            }
+        }
         Ok(())
     }
 
@@ -342,16 +598,25 @@ impl Builder<'_> {
                         index,
                         BoxKind::Container,
                     )?;
+                    self.markers(id, &view.markers, None);
                     let lang = view.lang.as_deref().or(lang);
                     self.children(id, &view.children, styles, lang)?;
                     id
                 }
                 Node::Text(text) => {
+                    let segments = self.segments(&text.text);
+                    // Texts with placeholders are shaped with estimates once
+                    // the tree is built.
+                    let initial = match (&segments, &text.text) {
+                        (Some(_), _) => String::new(),
+                        (None, TextContent::Plain(plain)) => plain.clone(),
+                        (None, content) => content.literal(),
+                    };
                     let leaf = match &style.text {
                         Some(text_style) => TextLeaf::new(
                             &mut self.typesetter,
                             self.fonts,
-                            &text.text,
+                            &initial,
                             text_style,
                             text.lang.as_deref().or(lang),
                         ),
@@ -360,21 +625,44 @@ impl Builder<'_> {
                             "text node without text style",
                         )),
                     };
-                    let leaf = match leaf {
+                    let mut leaf = match leaf {
                         Ok(leaf) => leaf,
                         Err(error) => {
                             // The path needs the node's place in the tree.
-                            let path = format!("{}.children[{index}]", self.tree.path(parent));
-                            return Err(error.at(path));
+                            return Err(error.at(self.tree.child_path(parent, index)));
                         }
                     };
-                    self.push(
+                    let has_fields = segments.is_some();
+                    leaf.fields = segments.map(|segments| {
+                        Box::new(FieldText {
+                            segments,
+                            template: self.template,
+                            current: String::new(),
+                        })
+                    });
+                    let id = self.push(
                         style,
                         NodeRole::Text,
                         Some(parent),
                         index,
                         BoxKind::Text(Box::new(leaf)),
-                    )?
+                    )?;
+                    if has_fields {
+                        self.fields.push(id);
+                        match self.region {
+                            Some(region) => {
+                                if let Some(region) = self.tree.regions.get_mut(region) {
+                                    region.dynamic = true;
+                                }
+                            }
+                            None => {
+                                self.tree.body_fields.push(id);
+                                self.mark_dynamic(id);
+                            }
+                        }
+                    }
+                    self.markers(id, &text.markers, Some(&text.text));
+                    id
                 }
                 Node::Image(image) => {
                     let asset = self.assets.raster(image.asset).ok_or_else(|| {
@@ -480,6 +768,8 @@ impl Builder<'_> {
             hoisted: Vec::new(),
             flow: Flow::default(),
             nav: None,
+            markers: None,
+            dynamic: false,
         });
         Ok(id)
     }

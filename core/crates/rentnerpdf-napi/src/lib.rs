@@ -56,12 +56,26 @@ pub struct NativeWarning {
     pub suggestion: Option<String>,
 }
 
+/// A wrap diagnostic from `renderDetailed`: why content moved to another
+/// page or was forced onto one.
+#[napi(object)]
+pub struct NativeWrapDiagnostic {
+    /// Index of the output page, from 0.
+    pub page: u32,
+    /// IR path of the node, for example `pages[0].children[2]`.
+    pub path: String,
+    /// Stable reason such as `KEEP_WITH_NEXT`.
+    pub reason: String,
+    pub message: String,
+}
+
 /// The result of `renderDetailed`.
 #[napi(object)]
 pub struct NativeRenderResult {
     pub pdf: Buffer,
     pub page_count: u32,
     pub warnings: Vec<NativeWarning>,
+    pub diagnostics: Vec<NativeWrapDiagnostic>,
 }
 
 /// A native engine with its registered fonts; safe to share between renders.
@@ -202,10 +216,21 @@ impl Task for RenderDetailedTask {
                 suggestion: warning.suggestion().map(str::to_owned),
             })
             .collect();
+        let diagnostics = output
+            .diagnostics
+            .iter()
+            .map(|diagnostic| NativeWrapDiagnostic {
+                page: u32::try_from(diagnostic.page()).unwrap_or(u32::MAX),
+                path: diagnostic.path().to_owned(),
+                reason: diagnostic.reason().as_str().to_owned(),
+                message: diagnostic.message().to_owned(),
+            })
+            .collect();
         Ok(NativeRenderResult {
             page_count: u32::try_from(output.page_count).unwrap_or(u32::MAX),
             pdf: output.pdf.into(),
             warnings,
+            diagnostics,
         })
     }
 }

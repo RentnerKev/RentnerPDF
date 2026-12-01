@@ -9,6 +9,7 @@ import {
     renderToBuffer,
 } from '@react-pdf/renderer'
 import { createElement as h, type ReactElement } from 'react'
+import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
@@ -220,6 +221,20 @@ const reportStyles = StyleSheet.create({
         marginBottom: 4,
     },
     paragraph: { marginBottom: 6 },
+    // The page number's top at 805 pt, as in the other libraries (27 pt
+    // below the 64 pt bottom margin's top). React-PDF 4.9.2 fails on a
+    // `render` text positioned with `bottom` ("unsupported number"), so it
+    // is placed from the top.
+    footer: {
+        position: 'absolute',
+        top: 805,
+        left: 57,
+        right: 57,
+        fontSize: 7,
+        lineHeight: 9 / 7,
+        textAlign: 'right',
+        color: '#6b7280',
+    },
 })
 
 // Chapters start on new pages (`break`); like the other adapters, S3 has no
@@ -270,6 +285,14 @@ const reportDocument = (report: ReportData): PdfDocument =>
                     ),
                 ]),
             ]),
+            // The page number in the bottom margin of every page.
+            h(Text, {
+                key: 'footer',
+                fixed: true,
+                style: reportStyles.footer,
+                render: ({ pageNumber, totalPages }) =>
+                    reportPageLabel(pageNumber, totalPages),
+            }),
         ),
     )
 

@@ -1,4 +1,8 @@
-import { reportStrings, textReport } from '../lib/text-report.ts'
+import {
+    reportPageLabel,
+    reportStrings,
+    textReport,
+} from '../lib/text-report.ts'
 import type { ReportScenario } from './Types/scenario.ts'
 
 // 25 chapters of about three and a half pages; each starts on a new page, so
@@ -13,19 +17,27 @@ const report = textReport({
 
 const chapters = report.chapters
 const middle = chapters[12]?.sections[2]?.paragraphs[1] ?? ''
+const pages = 100
 
 export const reportScenario: ReportScenario = {
     id: 's3',
     kind: 'report',
     title: '100-page text report (headings, paragraphs)',
-    pages: 100,
+    pages,
     report,
     expectedText: [
         chapters[0]?.title ?? '',
         chapters.at(-1)?.title ?? '',
         middle.slice(0, 80),
         chapters.at(-1)?.sections.at(-1)?.paragraphs.at(-1)?.slice(-80) ?? '',
+        reportPageLabel(1, pages),
+        reportPageLabel(pages, pages),
     ],
-    allText: reportStrings(report),
-    note: 'Defined without page numbers until RentnerPDF gets page-number placeholders (D-10, Phase 2); all libraries render it without them.',
+    allText: [
+        ...reportStrings(report),
+        ...Array.from({ length: pages }, (_, index) =>
+            reportPageLabel(index + 1, pages),
+        ),
+    ],
+    note: 'Headings have no keep-with-next in any library (pdfmake would re-run its layout for it).',
 }

@@ -3,6 +3,7 @@
 
 use crate::assets::{self, AssetCache};
 use crate::decode::decode;
+use crate::diagnostic::WrapDiagnostic;
 use crate::error::Error;
 use crate::layout::layout;
 use crate::limits::Limits;
@@ -108,6 +109,9 @@ pub struct RenderOutput {
     /// Problems the engine worked around, in document order; a problem that
     /// repeats (the same class on many nodes) is reported once, at its first node.
     pub warnings: Vec<Warning>,
+    /// Why content moved to another page or was forced onto one, in the
+    /// order pagination met them.
+    pub diagnostics: Vec<WrapDiagnostic>,
 }
 
 /// Renders IR documents to PDF bytes.
@@ -199,8 +203,9 @@ impl Engine {
         self.render_detailed(input).map(|output| output.pdf)
     }
 
-    /// Renders like [`Engine::render`] and also returns the page count and
-    /// the warnings, such as unknown classes with a "did you mean".
+    /// Renders like [`Engine::render`] and also returns the page count, the
+    /// warnings, such as unknown classes with a "did you mean", and the wrap
+    /// diagnostics ("why did this block move?").
     ///
     /// # Errors
     ///
@@ -213,13 +218,14 @@ impl Engine {
         let document = decode(ir, &assets, &self.limits)?;
         let assets = assets::load(&document, assets, &self.assets, &self.fonts, &self.limits)?;
         let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
-        let display = layout(&document, &styles, &self.fonts, &assets, &self.limits)?.display;
-        let page_count = display.pages.len();
-        let pdf = write(&display, &self.fonts, &assets, &document.meta)?;
+        let output = layout(&document, &styles, &self.fonts, &assets, &self.limits)?;
+        let page_count = output.display.pages.len();
+        let pdf = write(&output.display, &self.fonts, &assets, &document.meta)?;
         Ok(RenderOutput {
             pdf,
             page_count,
             warnings,
+            diagnostics: output.diagnostics,
         })
     }
 }

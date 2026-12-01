@@ -3,63 +3,65 @@
 //! 1. `tree`: the box tree, one node per page and IR node in an index arena
 //!    (D-11), with Taffy styles converted from the computed styles
 //!    (`taffy_style`), every text node shaped once (`text`) and image nodes
-//!    as replaced boxes sized from their headers (`image`).
+//!    as replaced boxes sized from their headers (`image`). Headers and
+//!    footers are subtrees of their own (`template`); texts with
+//!    placeholders are shaped with estimated values (`fields`).
 //! 2. `sizing`: Taffy's block, flexbox and grid algorithms on that tree
 //!    through the low-level API; text leaves are measured by the text
-//!    pipeline (min-content, max-content, height for a width). Each page
-//!    template is laid out once, at its content width.
+//!    pipeline (min-content, max-content, height for a width). Headers and
+//!    footers are measured first; each page template is laid out once, at
+//!    its content width.
 //! 3. `flow`: how each sized box fragments (children, lines, bands, atomic).
 //! 4. `paginate`: the region protocol with continuation state from Spike A:
 //!    pages of each template are filled until its content is placed, with
-//!    keep and break rules and wrap diagnostics.
-//! 5. `paint`: page fragments become the display list; running sums of
+//!    keep and break rules and wrap diagnostics, in the content area its
+//!    header and footer leave.
+//! 5. `fields` and `regions`: the facts of every page (numbers, counts,
+//!    markers); headers and footers are filled with them and painted per
+//!    page. When a header or footer needs more room than was reserved, or a
+//!    text with placeholders in the content changes, the document is laid
+//!    out again with the new values (at most [`MAX_PASSES`] times).
+//! 6. `paint`: page fragments become the display list; running sums of
 //!    tables are shaped for each page in between (`table`).
 
+mod fields;
 mod flow;
 mod image;
 mod paginate;
 mod paint;
 mod paint_style;
+mod regions;
 mod sizing;
 mod table;
 mod taffy_style;
+mod template;
 mod text;
 mod tree;
 
-pub(crate) use paginate::WrapReason;
-
 use crate::assets::Assets;
+use crate::diagnostic::WrapDiagnostic;
 use crate::display::DisplayList;
 use crate::error::Error;
 use crate::ir::Document;
 use crate::limits::Limits;
 use crate::style::DocumentStyles;
-use crate::text::FontRegistry;
-use paginate::paginate;
+use crate::text::{FontRegistry, Typesetter};
+use fields::Facts;
+use flow::EPSILON;
+use paginate::{Pagination, paginate};
 use paint::paint;
+use regions::{RegionPaint, paint_regions};
+use template::{Area, Place};
 use tree::BoxTree;
 
-/// Why content moved to another page or was forced onto one, for one box.
-/// `renderDetailed()` exposes these in Phase 2 ("why did this block move?").
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(
-    dead_code,
-    reason = "renderDetailed() exposes wrap diagnostics in Phase 2 (D-03)"
-)]
-pub(crate) struct WrapDiagnostic {
-    /// Index of the page in the output.
-    pub(crate) page: usize,
-    /// IR path of the box, for example `pages[0].children[3]`.
-    pub(crate) path: String,
-    pub(crate) reason: WrapReason,
-}
+/// How often a document is laid out at most: the first pass measures
+/// placeholders with estimates; later passes use the values the previous
+/// pass found. Values that still change in the last pass are painted
+/// anyway (a header may then overlap the content).
+const MAX_PASSES: usize = 3;
 
 pub(crate) struct LayoutOutput {
     pub(crate) display: DisplayList,
-    #[allow(
-        dead_code,
-        reason = "renderDetailed() exposes wrap diagnostics in Phase 2 (D-03)"
-    )]
     pub(crate) diagnostics: Vec<WrapDiagnostic>,
 }
 
@@ -67,9 +69,11 @@ pub(crate) struct LayoutOutput {
 ///
 /// # Errors
 ///
-/// Font errors of text nodes (with their IR path) and
+/// Font errors of text nodes (with their IR path),
 /// [`ErrorCode::LimitExceeded`](crate::ErrorCode::LimitExceeded) beyond
-/// `limits.max_pages` pages.
+/// `limits.max_pages` pages and
+/// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) when a
+/// header and footer leave no room for content.
 pub(crate) fn layout(
     document: &Document,
     styles: &DocumentStyles,
@@ -77,25 +81,102 @@ pub(crate) fn layout(
     assets: &Assets,
     limits: &Limits,
 ) -> Result<LayoutOutput, Error> {
-    let mut tree = BoxTree::build(document, styles, fonts, assets)?;
-    tree.compute_sizes();
-    tree.compute_flows();
-    let mut pagination = paginate(&tree, limits)?;
+    let Run {
+        tree,
+        mut pagination,
+        facts,
+        regions,
+    } = run(document, styles, fonts, assets, limits)?;
     let texts = table::shape_totals(&tree, &mut pagination, fonts)?;
-    let display = paint(&tree, &pagination, &texts);
+    let display = paint(&tree, &pagination, &texts, regions, &facts, fonts)?;
     let diagnostics = pagination
         .diagnostics
         .iter()
-        .map(|diagnostic| WrapDiagnostic {
-            page: diagnostic.page,
-            path: tree.path(diagnostic.node),
-            reason: diagnostic.reason,
+        .map(|diagnostic| {
+            WrapDiagnostic::new(
+                diagnostic.page,
+                tree.path(diagnostic.node),
+                diagnostic.reason,
+            )
         })
         .collect();
     Ok(LayoutOutput {
         display,
         diagnostics,
     })
+}
+
+/// A paginated document with its headers and footers painted.
+struct Run {
+    tree: BoxTree,
+    pagination: Pagination,
+    facts: Facts,
+    regions: RegionPaint,
+}
+
+/// Builds, sizes and paginates `document`, again while headers, footers or
+/// placeholders in the content change (bounded by [`MAX_PASSES`]).
+fn run(
+    document: &Document,
+    styles: &DocumentStyles,
+    fonts: &FontRegistry,
+    assets: &Assets,
+    limits: &Limits,
+) -> Result<Run, Error> {
+    let mut tree = BoxTree::build(document, styles, fonts, assets)?;
+    let mut typesetter = Typesetter::new(fonts);
+    // The height kept for each header and footer; it only grows, so the
+    // passes converge.
+    let mut reserved = vec![0.0_f32; tree.regions.len()];
+    let mut pass = 1;
+    loop {
+        tree.compute_region_sizes();
+        for (index, region) in tree.regions.iter().enumerate() {
+            if let Some(height) = reserved.get_mut(index) {
+                *height = height.max(tree.node(region.root).layout.size.height);
+            }
+        }
+        // A template shorter than a page ends on its first page: its page
+        // box is as tall as that page's content area.
+        let single = Place {
+            first: true,
+            last: true,
+            odd: true,
+        };
+        let min_heights: Vec<f32> = tree
+            .templates
+            .iter()
+            .map(|template| {
+                let look = template.variants.look(single);
+                tree.area(template, look, &reserved)
+                    .map_or(0.0, Area::height)
+            })
+            .collect();
+        tree.compute_page_sizes(&min_heights);
+        tree.compute_flows();
+        let pagination = paginate(&tree, &reserved, limits)?;
+        let facts = fields::collect(&tree, &pagination);
+        let pending = tree.pending_body_fields(&facts);
+        let regions = paint_regions(&mut tree, &pagination, &facts, &mut typesetter)?;
+        let mut again = !pending.is_empty();
+        for (height, needed) in reserved.iter_mut().zip(&regions.heights) {
+            if *needed > *height + EPSILON {
+                *height = *needed;
+                again = true;
+            }
+        }
+        if !again || pass >= MAX_PASSES {
+            return Ok(Run {
+                tree,
+                pagination,
+                facts,
+                regions,
+            });
+        }
+        tree.apply_body_fields(pending, &mut typesetter)?;
+        tree.clear_caches();
+        pass += 1;
+    }
 }
 
 #[cfg(test)]

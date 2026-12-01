@@ -124,12 +124,14 @@ pub fn engine() -> Engine {
     .expect("Noto Sans is a valid font")
 }
 
-/// Number of page objects (`/Type/Page`, not `/Pages`); krilla writes compact,
-/// uncompressed object dictionaries.
+/// Number of page objects (`/Type/Page`, not `/Pages` or `/PageLabel`); krilla
+/// writes compact, uncompressed object dictionaries.
 pub fn page_count(pdf: &[u8]) -> usize {
     let text = String::from_utf8_lossy(pdf);
     text.match_indices("/Type/Page")
-        .filter(|(index, matched)| !text[index + matched.len()..].starts_with('s'))
+        .filter(|(index, matched)| {
+            !text[index + matched.len()..].starts_with(|next: char| next.is_ascii_alphabetic())
+        })
         .count()
 }
 

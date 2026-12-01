@@ -64,6 +64,6 @@ describe('scenario notes', () => {
             records: [record],
         })
         expect(report).toContain('## S3 – 100-page text report')
-        expect(report).toContain('> Defined without page numbers')
+        expect(report).toContain('> Headings have no keep-with-next')
     })
 })

@@ -7,25 +7,37 @@ import type {
     ImageProps,
     KeepProps,
     LinkProps,
+    MarkerProps,
     PageBreakProps,
+    PageNumberProps,
     PageProps,
     SvgProps,
     RowProps,
     TableProps,
     TextProps,
+    TotalPagesProps,
     ViewProps,
 } from './Types/props.ts'
 
 /** The root of every document: metadata and `Page` children. */
 export const Document = host<DocumentProps<PdfNode>>('Document')
 
-/** A page: size, orientation and page box styling (`p-page` for margins). */
+/**
+ * A page template: size, orientation, page box styling (`p-page` for
+ * margins), a `header` and `footer` on every page with `first`, `odd`,
+ * `even` and `last` variants, and `numbering`. Content that does not fit
+ * continues on further pages of the template.
+ */
 export const Page = host<PageProps<PdfNode>>('Page')
 
 /** A generic box: block, flex or grid container. */
 export const View = host<ViewProps<PdfNode>>('View')
 
-/** A paragraph of text; its string and number children are concatenated. */
+/**
+ * A paragraph of text; its string and number children are concatenated,
+ * and `PageNumber`, `TotalPages` and `Marker` placeholders are filled in
+ * per page.
+ */
 export const Text = host<TextProps<PdfNode>>('Text')
 
 /**
@@ -76,6 +88,24 @@ export const Keep = host<KeepProps<PdfNode>>('Keep')
  * with header and footer rows repeated and optional running totals.
  */
 export const Table = host<TableProps<PdfNode>>('Table')
+
+/**
+ * The number of the page the text is on, inside a `Text`: counted from 1
+ * over the document unless a `Page` sets `numbering`.
+ */
+export const PageNumber = host<PageNumberProps>('PageNumber')
+
+/**
+ * The number of pages of the document (or of the page template with
+ * `scope="section"`), inside a `Text`: `Page <PageNumber /> of <TotalPages />`.
+ */
+export const TotalPages = host<TotalPagesProps>('TotalPages')
+
+/**
+ * The value of a running marker on the page, inside a `Text`, for example
+ * the current chapter in a header: nodes set it with their `marker` prop.
+ */
+export const Marker = host<MarkerProps>('Marker')
 
 /** A table row; `header` and `footer` rows repeat on every page. */
 export const Row = host<RowProps<PdfNode>>('Row')
