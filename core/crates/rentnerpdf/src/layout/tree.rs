@@ -162,6 +162,18 @@ pub(super) struct PageTemplate {
     pub(super) content_top: f32,
     pub(super) content_bottom: f32,
     pub(super) background: Option<Fill>,
+    /// A PDF page drawn behind the content of every page.
+    pub(super) letterhead: Option<TemplateLetterhead>,
+}
+
+/// A letterhead page with its size in points.
+pub(super) struct TemplateLetterhead {
+    pub(super) asset: u32,
+    pub(super) page: u32,
+    pub(super) width: f32,
+    pub(super) height: f32,
+    /// IR path of the page's letterhead.
+    pub(super) path: String,
 }
 
 pub(super) struct BoxTree {
@@ -249,6 +261,18 @@ impl Builder<'_> {
             min_height: (content_bottom - content_top).max(0.0),
         };
         let root = self.push(&style.node, role, None, index, BoxKind::Container)?;
+        let letterhead = page.letterhead.as_ref().and_then(|letterhead| {
+            let page = letterhead.page.unwrap_or(0);
+            let pdf = self.assets.pdf(letterhead.asset)?;
+            let &(width, height) = pdf.pages.get(usize::try_from(page).ok()?)?;
+            Some(TemplateLetterhead {
+                asset: letterhead.asset,
+                page,
+                width,
+                height,
+                path: format!("pages[{index}].letterhead"),
+            })
+        });
         self.tree.templates.push(PageTemplate {
             root,
             width,
@@ -256,6 +280,7 @@ impl Builder<'_> {
             content_top,
             content_bottom,
             background: style.background.map(fill),
+            letterhead,
         });
         let mut styles = style.nodes.iter();
         self.children(root, &page.children, &mut styles, lang)?;

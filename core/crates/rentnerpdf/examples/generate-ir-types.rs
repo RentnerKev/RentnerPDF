@@ -7,9 +7,9 @@ use std::path::Path;
 
 use rentnerpdf::ir::{
     AlignItems, AlignSelf, Bookmark, BorderStyle, BreakBetween, BreakInside, CustomPageSize,
-    Display, Document, FlexDirection, FlexWrap, FontStyle, ImageNode, JustifyContent, LineHeight,
-    Meta, NamedPageSize, Node, ObjectFit, ObjectPosition, Orientation, Page, PageSize, Style,
-    StyleLength, SvgNode, TextAlign, TextDecoration, TextNode, TextTransform, ViewNode,
+    Display, Document, FlexDirection, FlexWrap, FontStyle, ImageNode, JustifyContent, Letterhead,
+    LineHeight, Meta, NamedPageSize, Node, ObjectFit, ObjectPosition, Orientation, Page, PageSize,
+    Style, StyleLength, SvgNode, TextAlign, TextDecoration, TextNode, TextTransform, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -19,6 +19,7 @@ fn main() -> std::io::Result<()> {
         Document::decl(&config),
         Meta::decl(&config),
         Page::decl(&config),
+        Letterhead::decl(&config),
         PageSize::decl(&config),
         NamedPageSize::decl(&config),
         CustomPageSize::decl(&config),

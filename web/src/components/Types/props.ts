@@ -4,7 +4,11 @@
 // between the paths is an import change. The `…Attributes` types are the
 // props without children; the factories take them.
 import type { Orientation, PageSize, Style } from '../../ir/ir.generated.ts'
-import type { ImageSource, SvgSource } from '../../ir/Types/input.ts'
+import type {
+    ImageSource,
+    LetterheadInput,
+    SvgSource,
+} from '../../ir/Types/input.ts'
 
 /**
  * An outline entry (bookmark): a title, `{ title, level }`, or `false` to
@@ -63,6 +67,12 @@ export interface PageAttributes extends BoxAttributes {
     /** `A3`, `A4`, `A5`, `Letter`, `Legal` or `{ width, height }` in points. */
     readonly size?: PageSize
     readonly orientation?: Orientation
+    /**
+     * Stationery: `{ src: pdfBytes, page: 0 }` draws that page of an existing
+     * PDF behind the content of every page this template creates, at its own
+     * size from the top left corner (above `bg-*`, below the content).
+     */
+    readonly letterhead?: LetterheadInput
 }
 
 export interface ViewAttributes extends BoxAttributes, NavigationAttributes {

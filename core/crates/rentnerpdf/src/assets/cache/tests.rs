@@ -36,6 +36,7 @@ fn same(a: &Asset, b: &Asset) -> bool {
     match (a, b) {
         (Asset::Raster(a), Asset::Raster(b)) => Arc::ptr_eq(a, b),
         (Asset::Svg(a), Asset::Svg(b)) => Arc::ptr_eq(a, b),
+        (Asset::Pdf(a), Asset::Pdf(b)) => Arc::ptr_eq(a, b),
         _ => false,
     }
 }

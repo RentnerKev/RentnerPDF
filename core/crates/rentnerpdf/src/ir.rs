@@ -92,9 +92,27 @@ pub struct Page {
     /// Typed style properties; they win over `className` like inline styles.
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub style: Option<Style>,
+    /// A page of an existing PDF drawn behind the content of every page of
+    /// this template, for example company stationery.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub letterhead: Option<Letterhead>,
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
     pub children: Vec<Node>,
+}
+
+/// A page of a PDF used as page background (stationery). It is drawn at its
+/// own size from the page's top left corner, above the `bg-*` color and
+/// below the content; the page's padding is unaffected.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct Letterhead {
+    /// Index of the PDF file in the asset buffers passed next to the JSON
+    /// (D-06).
+    pub asset: u32,
+    /// Page of the PDF, from 0; default 0.
+    pub page: Option<u32>,
 }
 
 impl Page {

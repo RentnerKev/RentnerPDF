@@ -38,7 +38,7 @@ const withSources = (
 
 /**
  * An IR fixture (`<directory>/<name>.json`, `ir/` by default) as the
- * TypeScript API builds it: image and SVG nodes get the bytes listed in
+ * TypeScript API builds it: image and SVG nodes and letterheads get the bytes listed in
  * `<directory>/<name>.assets.json` as `src`.
  */
 export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
@@ -59,6 +59,14 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
     // The parsed JSON is ours to change.
     for (const page of wire.pages) {
         page.children = withSources(page.children, assets)
+        const letterhead = page.letterhead as
+            { asset?: number; page?: number } | undefined
+        if (letterhead !== undefined) {
+            const { asset, ...rest } = letterhead
+            const src = assets[asset ?? -1]
+            if (src === undefined) throw new Error(`missing asset ${asset}`)
+            page.letterhead = { ...rest, src }
+        }
     }
     return wire
 }

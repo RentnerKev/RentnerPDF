@@ -4,19 +4,22 @@
 //!
 //! - `raster`: PNG, JPEG, GIF and WebP images for image nodes.
 //! - `svg`: SVG markup for SVG nodes, drawn as vectors.
+//! - `pdf`: PDF files whose pages are letterheads behind page content.
 
 mod cache;
+mod pdf;
 mod raster;
 mod svg;
 
 use std::sync::Arc;
 
 pub(crate) use cache::{AssetCache, DEFAULT_MAX_BYTES};
+pub(crate) use pdf::PdfAsset;
 pub(crate) use raster::RasterImage;
 pub(crate) use svg::{SvgFonts, SvgImage};
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, Node};
+use crate::ir::{Document, Letterhead, Node};
 use crate::limits::Limits;
 use crate::text::FontRegistry;
 
@@ -25,6 +28,7 @@ use crate::text::FontRegistry;
 pub(crate) enum Kind {
     Raster,
     Svg,
+    Pdf,
 }
 
 impl Kind {
@@ -32,6 +36,7 @@ impl Kind {
         match self {
             Self::Raster => "an image",
             Self::Svg => "an SVG",
+            Self::Pdf => "a letterhead PDF",
         }
     }
 }
@@ -41,6 +46,7 @@ impl Kind {
 pub(crate) enum Asset {
     Raster(Arc<RasterImage>),
     Svg(Arc<SvgImage>),
+    Pdf(Arc<PdfAsset>),
 }
 
 impl Asset {
@@ -48,6 +54,7 @@ impl Asset {
         match self {
             Self::Raster(_) => Kind::Raster,
             Self::Svg(_) => Kind::Svg,
+            Self::Pdf(_) => Kind::Pdf,
         }
     }
 
@@ -56,6 +63,7 @@ impl Asset {
         match self {
             Self::Raster(image) => image.cost,
             Self::Svg(svg) => svg.cost,
+            Self::Pdf(pdf) => pdf.cost,
         }
     }
 }
@@ -75,14 +83,21 @@ impl Assets {
     pub(crate) fn raster(&self, index: u32) -> Option<&RasterImage> {
         match self.get(index)? {
             Asset::Raster(image) => Some(image),
-            Asset::Svg(_) => None,
+            Asset::Svg(_) | Asset::Pdf(_) => None,
         }
     }
 
     pub(crate) fn svg(&self, index: u32) -> Option<&SvgImage> {
         match self.get(index)? {
             Asset::Svg(svg) => Some(svg),
-            Asset::Raster(_) => None,
+            Asset::Raster(_) | Asset::Pdf(_) => None,
+        }
+    }
+
+    pub(crate) fn pdf(&self, index: u32) -> Option<&PdfAsset> {
+        match self.get(index)? {
+            Asset::Pdf(pdf) => Some(pdf),
+            Asset::Raster(_) | Asset::Svg(_) => None,
         }
     }
 }
@@ -114,6 +129,9 @@ pub(crate) fn load(
     };
     for (index, page) in document.pages.iter().enumerate() {
         loader.path.push(index);
+        if let Some(letterhead) = &page.letterhead {
+            loader.letterhead(index, letterhead)?;
+        }
         loader.children(&page.children)?;
         loader.path.pop();
     }
@@ -144,6 +162,32 @@ impl Loader<'_> {
             self.path.pop();
         }
         Ok(())
+    }
+
+    fn letterhead(&mut self, page: usize, letterhead: &Letterhead) -> Result<(), Error> {
+        let path = format!("pages[{page}].letterhead");
+        self.asset(letterhead.asset, Kind::Pdf)
+            .map_err(|error| match error.path() {
+                // Read errors point at the letterhead, not at the page.
+                Some(at) if at == format!("pages[{page}]") => error.at(path.clone()),
+                _ => error,
+            })?;
+        let requested = letterhead.page.unwrap_or(0);
+        let count = self
+            .assets
+            .pdf(letterhead.asset)
+            .map_or(0, |pdf| pdf.pages.len());
+        if usize::try_from(requested).is_ok_and(|requested| requested < count) {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorCode::InvalidDocument,
+            format!(
+                "the letterhead PDF has {count} page{}; page {requested} (from 0) does not exist",
+                if count == 1 { "" } else { "s" }
+            ),
+        )
+        .at(format!("{path}.page")))
     }
 
     fn asset(&mut self, index: u32, kind: Kind) -> Result<(), Error> {
@@ -178,6 +222,7 @@ impl Loader<'_> {
             }
             Kind::Svg => svg::read(&source, cache.svg_fonts(fonts), limits)
                 .map(|svg| Asset::Svg(Arc::new(svg))),
+            Kind::Pdf => pdf::read(source).map(|pdf| Asset::Pdf(Arc::new(pdf))),
         };
         match self.cache.load(kind, bytes, read) {
             Ok(asset) => {

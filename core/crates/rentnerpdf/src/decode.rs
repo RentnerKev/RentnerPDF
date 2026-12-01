@@ -85,6 +85,9 @@ fn validate(document: &Document, assets: usize, limits: &Limits) -> Result<(), E
             .at(format!("{path}.size")));
         }
         check_class_name(page.class_name.as_deref(), &path, limits)?;
+        if let Some(letterhead) = &page.letterhead {
+            check_asset(letterhead.asset, &format!("{path}.letterhead"), &bounds)?;
+        }
         count_nodes(&page.children, &path, 1, &mut nodes, &bounds)?;
     }
     Ok(())

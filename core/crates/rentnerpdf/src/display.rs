@@ -73,6 +73,21 @@ pub(crate) enum DisplayItem {
     Glyphs(GlyphRun),
     Rect(FilledRect),
     Image(ImageItem),
+    PdfPage(PdfPageItem),
+}
+
+/// A page of an embedded PDF (a letterhead) drawn at its own size.
+pub(crate) struct PdfPageItem {
+    /// Index of the PDF in the render's asset buffers.
+    pub(crate) asset: u32,
+    /// Page of the PDF, from 0.
+    pub(crate) page: u32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    /// IR path of the letterhead, for errors while the PDF is written.
+    pub(crate) path: String,
 }
 
 /// A raster image scaled to `width` × `height` at `(x, y)`.

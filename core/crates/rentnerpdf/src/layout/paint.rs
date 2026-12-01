@@ -10,7 +10,7 @@ use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
     Anchor, Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem, LinkArea,
-    OutlineEntry, Position,
+    OutlineEntry, PdfPageItem, Position,
 };
 
 pub(super) fn paint(tree: &BoxTree, pagination: &Pagination) -> DisplayList {
@@ -31,6 +31,17 @@ pub(super) fn paint(tree: &BoxTree, pagination: &Pagination) -> DisplayList {
         };
         if let Some(background) = template.background {
             painter.rect(0.0, 0.0, template.width, template.height, background);
+        }
+        if let Some(letterhead) = &template.letterhead {
+            painter.items.push(DisplayItem::PdfPage(PdfPageItem {
+                asset: letterhead.asset,
+                page: letterhead.page,
+                x: 0.0,
+                y: 0.0,
+                width: letterhead.width,
+                height: letterhead.height,
+                path: letterhead.path.clone(),
+            }));
         }
         for fragment in &page.fragments {
             painter.fragment(fragment);

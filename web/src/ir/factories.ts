@@ -92,6 +92,10 @@ export function page(
     if (attributes.orientation !== undefined) {
         result.orientation = attributes.orientation
     }
+    if (attributes.letterhead !== undefined) {
+        const { src, page: index } = attributes.letterhead
+        result.letterhead = index === undefined ? { src } : { src, page: index }
+    }
     if (attributes.className !== undefined) {
         result.className = attributes.className
     }

@@ -1,6 +1,6 @@
 // Encodes a document for the engine (D-06): the structure as UTF-8 JSON, and
-// image bytes and SVG markup as separate asset buffers that the JSON
-// references by index. Subtrees without them are passed to JSON.stringify
+// image bytes, SVG markup and letterhead PDFs as separate asset buffers that
+// the JSON references by index. Subtrees without them are passed to JSON.stringify
 // unchanged, so documents without assets cost no copy.
 import type { Node, Page } from '../ir/ir.generated.ts'
 import type {
@@ -51,10 +51,24 @@ class DocumentEncoder {
     pages(pages: readonly PageInput[]): Page[] {
         return this.#list(pages, (page) => {
             const children = this.#nodes(page.children)
+            const { letterhead, ...rest } = page
+            if (letterhead !== undefined) {
+                const { src, ...position } = letterhead
+                if (!isImageSource(src)) {
+                    throw new Error(
+                        `INVALID_DOCUMENT: letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer) (at ${this.#pathText()}.letterhead.src)`,
+                    )
+                }
+                return {
+                    ...rest,
+                    children,
+                    letterhead: { ...position, asset: this.assets.index(src) },
+                }
+            }
             // An unchanged subtree has no image nodes: it is wire IR already.
             return children === page.children
                 ? (page as Page)
-                : { ...page, children }
+                : { ...rest, children }
         })
     }
 

@@ -125,6 +125,18 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                     }
                     out.push('\n');
                 }
+                DisplayItem::PdfPage(embedded) => {
+                    let _ = writeln!(
+                        out,
+                        "  pdf-page {:.2} {:.2} {:.2}x{:.2} asset={} page={}",
+                        embedded.x,
+                        embedded.y,
+                        embedded.width,
+                        embedded.height,
+                        embedded.asset,
+                        embedded.page
+                    );
+                }
             }
         }
         for link in &page.links {

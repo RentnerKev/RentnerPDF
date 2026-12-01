@@ -33,7 +33,23 @@ className?: string,
 /**
  * Typed style properties; they win over `className` like inline styles.
  */
-style?: Style, children?: Array<Node>, };
+style?: Style, 
+/**
+ * A page of an existing PDF drawn behind the content of every page of
+ * this template, for example company stationery.
+ */
+letterhead?: Letterhead, children?: Array<Node>, };
+
+export type Letterhead = { 
+/**
+ * Index of the PDF file in the asset buffers passed next to the JSON
+ * (D-06).
+ */
+asset: number, 
+/**
+ * Page of the PDF, from 0; default 0.
+ */
+page?: number, };
 
 export type PageSize = NamedPageSize | CustomPageSize;
 

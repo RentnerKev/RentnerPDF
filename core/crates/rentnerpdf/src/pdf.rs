@@ -27,7 +27,7 @@ use krilla_svg::{SurfaceExt, SvgSettings};
 use crate::assets::Assets;
 use crate::display::{
     DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
-    Position,
+    PdfPageItem, Position,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::Meta;
@@ -80,9 +80,9 @@ pub(crate) fn write(
     if !list.outline.is_empty() {
         document.set_outline(outline(&list.outline));
     }
-    // IR paths of drawn images; krilla reports image errors with a location,
-    // which is the index into this list plus one.
-    let mut image_paths: Vec<&str> = Vec::new();
+    // IR paths of drawn images and letterheads; krilla reports their errors
+    // with a location, which is the index into this list plus one.
+    let mut asset_paths: Vec<&str> = Vec::new();
     for page in &list.pages {
         let settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
@@ -111,11 +111,18 @@ pub(crate) fn write(
                     );
                 }
                 DisplayItem::Image(image) => {
-                    image_paths.push(&image.path);
-                    let location = u64::try_from(image_paths.len())
+                    asset_paths.push(&image.path);
+                    let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
                     draw_image(&mut surface, image, assets, location)?;
+                }
+                DisplayItem::PdfPage(embedded) => {
+                    asset_paths.push(&embedded.path);
+                    let location = u64::try_from(asset_paths.len())
+                        .ok()
+                        .and_then(NonZeroU64::new);
+                    draw_pdf_page(&mut surface, embedded, assets, location)?;
                 }
             }
         }
@@ -131,17 +138,20 @@ pub(crate) fn write(
         let at = |location: &Option<Location>| {
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
-                .and_then(|index| image_paths.get(index.wrapping_sub(1)))
+                .and_then(|index| asset_paths.get(index.wrapping_sub(1)))
         };
         let (code, path) = match &error {
             KrillaError::Font(..) => (ErrorCode::UnsupportedFont, None),
-            KrillaError::Image(_, location, _) | KrillaError::SixteenBitImage(_, location) => {
-                (ErrorCode::UnsupportedImage, at(location))
-            }
+            KrillaError::Image(_, location, _)
+            | KrillaError::SixteenBitImage(_, location)
+            | KrillaError::Pdf(_, _, location) => (ErrorCode::UnsupportedImage, at(location)),
             _ => (ErrorCode::Internal, None),
         };
         let message = match &error {
             KrillaError::Image(_, _, message) => format!("the image cannot be decoded: {message}"),
+            KrillaError::Pdf(_, error, _) => {
+                format!("the letterhead PDF cannot be embedded: {error}")
+            }
             _ => format!("PDF serialization failed: {error:?}"),
         };
         let error = Error::new(code, message);
@@ -217,6 +227,31 @@ fn draw_image(
     if clip.is_some() {
         surface.pop();
     }
+    Ok(())
+}
+
+fn draw_pdf_page(
+    surface: &mut Surface<'_>,
+    item: &PdfPageItem,
+    assets: &Assets,
+    location: Option<Location>,
+) -> Result<(), Error> {
+    let pdf = assets
+        .pdf(item.asset)
+        .ok_or_else(|| Error::new(ErrorCode::Internal, "letterhead missing at write time"))?;
+    let (Some(size), Ok(page)) = (
+        Size::from_wh(item.width, item.height),
+        usize::try_from(item.page),
+    ) else {
+        return Ok(());
+    };
+    if let Some(location) = location {
+        surface.set_location(location);
+    }
+    surface.push_transform(&Transform::from_translate(item.x, item.y));
+    surface.draw_pdf_page(&pdf.document, size, page);
+    surface.pop();
+    surface.reset_location();
     Ok(())
 }
 

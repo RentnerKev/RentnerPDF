@@ -35,10 +35,12 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# krilla main is pinned until 0.9 (D-20); its manifest pins pdf-writer and
-# xmp-writer revisions. Review when krilla 0.9 is on crates.io.
+# krilla main is pinned until 0.9 (D-20); its manifest pins pdf-writer,
+# xmp-writer and (feature `pdf`) hayro revisions. Review when krilla 0.9 is
+# on crates.io.
 allow-git = [
     "https://github.com/LaurenzV/krilla",
     "https://github.com/typst/pdf-writer",
     "https://github.com/LaurenzV/xmp-writer",
+    "https://github.com/LaurenzV/hayro",
 ]
