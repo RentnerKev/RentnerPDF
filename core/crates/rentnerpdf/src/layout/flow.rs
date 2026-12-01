@@ -69,9 +69,16 @@ impl BoxTree {
     /// Classifies every box after sizing. Children come after their parents
     /// in the arena, so a reverse pass sees each child before its parent.
     pub(super) fn compute_flows(&mut self) {
-        for index in (0..self.nodes.len()).rev() {
-            let flow = self.classify(index);
-            self.nodes[index].flow = flow;
+        self.compute_flows_in(0..self.nodes.len());
+    }
+
+    /// Classifies the boxes of `range`, a whole subtree.
+    pub(super) fn compute_flows_in(&mut self, range: std::ops::Range<usize>) {
+        for index in range.rev() {
+            if index < self.nodes.len() {
+                let flow = self.classify(index);
+                self.nodes[index].flow = flow;
+            }
         }
     }
 

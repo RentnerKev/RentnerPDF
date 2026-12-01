@@ -295,7 +295,7 @@ describe('invalid trees', () => {
                 </Document>,
             ),
         ).toThrow(
-            '<Text> children must be strings or numbers; nested elements such as <View> are not supported yet',
+            '<Text> children must be strings, numbers and the placeholders <PageNumber>, <TotalPages> and <Marker>; nested elements such as <View> are not supported yet',
         )
     })
 

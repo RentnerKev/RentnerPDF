@@ -125,15 +125,19 @@ pub(crate) fn load(
         cache,
         fonts,
         limits,
+        prefix: String::new(),
         path: Vec::new(),
     };
     for (index, page) in document.pages.iter().enumerate() {
-        loader.path.push(index);
-        if let Some(letterhead) = &page.letterhead {
-            loader.letterhead(index, letterhead)?;
+        for (path, letterhead) in page.letterheads(index) {
+            loader.letterhead(path, letterhead)?;
         }
+        loader.prefix = format!("pages[{index}]");
         loader.children(&page.children)?;
-        loader.path.pop();
+        for (slot, node) in page.regions() {
+            loader.prefix = slot.path(index);
+            loader.node(node)?;
+        }
     }
     Ok(loader.assets)
 }
@@ -145,7 +149,10 @@ struct Loader<'a> {
     cache: &'a AssetCache,
     fonts: &'a FontRegistry,
     limits: &'a Limits,
-    /// Page index, then child indices of the current node.
+    /// IR path of the page or header or footer being read, for example
+    /// `pages[0]` or `pages[0].footer`.
+    prefix: String,
+    /// Child indices of the current node below `prefix`.
     path: Vec<usize>,
 }
 
@@ -153,38 +160,41 @@ impl Loader<'_> {
     fn children(&mut self, children: &[Node]) -> Result<(), Error> {
         for (index, node) in children.iter().enumerate() {
             self.path.push(index);
-            match node {
-                Node::View(view) => self.children(&view.children)?,
-                Node::Image(image) => self.asset(image.asset, Kind::Raster)?,
-                Node::Svg(svg) => self.asset(svg.asset, Kind::Svg)?,
-                Node::Text(_) => {}
-                Node::Table(table) => {
-                    for (row_index, crate::ir::TableChild::Row(row)) in
-                        table.children.iter().enumerate()
-                    {
-                        self.path.push(row_index);
-                        for (cell_index, cell) in crate::table::row_cells(row).enumerate() {
-                            self.path.push(cell_index);
-                            self.children(&cell.children)?;
-                            self.path.pop();
-                        }
-                        self.path.pop();
-                    }
-                }
-            }
+            self.node(node)?;
             self.path.pop();
         }
         Ok(())
     }
 
-    fn letterhead(&mut self, page: usize, letterhead: &Letterhead) -> Result<(), Error> {
-        let path = format!("pages[{page}].letterhead");
-        self.asset(letterhead.asset, Kind::Pdf)
-            .map_err(|error| match error.path() {
-                // Read errors point at the letterhead, not at the page.
-                Some(at) if at == format!("pages[{page}]") => error.at(path.clone()),
-                _ => error,
-            })?;
+    fn node(&mut self, node: &Node) -> Result<(), Error> {
+        match node {
+            Node::View(view) => self.children(&view.children)?,
+            Node::Image(image) => self.asset(image.asset, Kind::Raster)?,
+            Node::Svg(svg) => self.asset(svg.asset, Kind::Svg)?,
+            Node::Text(_) => {}
+            Node::Table(table) => {
+                for (row_index, crate::ir::TableChild::Row(row)) in
+                    table.children.iter().enumerate()
+                {
+                    self.path.push(row_index);
+                    for (cell_index, cell) in crate::table::row_cells(row).enumerate() {
+                        self.path.push(cell_index);
+                        self.children(&cell.children)?;
+                        self.path.pop();
+                    }
+                    self.path.pop();
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Reads a letterhead PDF; `path` is the letterhead's IR path, where
+    /// read errors point.
+    fn letterhead(&mut self, path: String, letterhead: &Letterhead) -> Result<(), Error> {
+        self.prefix.clone_from(&path);
+        self.path.clear();
+        self.asset(letterhead.asset, Kind::Pdf)?;
         let requested = letterhead.page.unwrap_or(0);
         let count = self
             .assets
@@ -247,9 +257,8 @@ impl Loader<'_> {
     }
 
     fn ir_path(&self) -> String {
-        let mut indices = self.path.iter();
-        let mut path = format!("pages[{}]", indices.next().copied().unwrap_or(0));
-        for index in indices {
+        let mut path = self.prefix.clone();
+        for index in &self.path {
             path.push_str(&format!(".children[{index}]"));
         }
         path

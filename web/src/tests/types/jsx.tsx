@@ -15,9 +15,12 @@ import {
     Keep,
     type KeepProps,
     Link,
+    Marker,
     Page,
     PageBreak,
+    PageNumber,
     type PageProps,
+    type PageVariantProps,
     type PdfElement,
     type PdfNode,
     renderToIr,
@@ -28,6 +31,7 @@ import {
     type TableProps,
     Text,
     type TextProps,
+    TotalPages,
     useContext,
     View,
     type ViewProps,
@@ -244,7 +248,11 @@ type Equal<A, B> =
     (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
         ? true
         : false
-type NonNode<P> = Omit<P, 'children'>
+// Props that hold nodes: children, and a page's header, footer and variants.
+type NonNode<P> = Omit<
+    P,
+    'children' | 'header' | 'footer' | 'first' | 'odd' | 'even' | 'last'
+>
 export const sharedDocument: Equal<
     NonNode<DocumentProps<PdfNode>>,
     NonNode<DocumentProps<string>>
@@ -277,3 +285,43 @@ export const sharedCell: Equal<
     NonNode<CellProps<PdfNode>>,
     NonNode<CellProps<string>>
 > = true
+export const sharedPageRegions: Equal<
+    PageProps<string>['first'],
+    PageVariantProps<string> | undefined
+> = true
+export const regionNodes: Equal<
+    PageProps<PdfNode>['header'],
+    PdfNode | undefined
+> = true
+
+export const templates = (
+    <Document>
+        <Page
+            numbering={{ start: 1, format: 'upperRoman' }}
+            header={<Text marker="ignored">Head</Text>}
+            footer={
+                <Text>
+                    <PageNumber /> / <TotalPages scope="section" />{' '}
+                    <Marker name="chapter" select="firstExcept" />
+                </Text>
+            }
+            first={{ header: null }}
+            last={{ footer: <Text>End</Text>, letterhead: null }}
+        >
+            <View marker={{ name: 'customer', value: 'ACME' }} />
+            <Text marker={['chapter', { name: 'part' }]}>Intro</Text>
+        </Page>
+    </Document>
+)
+
+// @ts-expect-error -- a view's marker needs a value; only text has one.
+export const viewMarkerWithoutValue = <View marker="chapter" />
+
+// @ts-expect-error -- tables set no markers.
+export const tableMarker = <Table marker={{ name: 'a', value: 'b' }} />
+
+// @ts-expect-error -- placeholders take no children.
+export const placeholderChildren = <PageNumber>1</PageNumber>
+
+// @ts-expect-error -- the page number formats are the PDF label styles.
+export const unknownFormat = <PageNumber format="arabic" />

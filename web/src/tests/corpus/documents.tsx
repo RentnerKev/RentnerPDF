@@ -7,6 +7,7 @@ import { FlexGrid } from './documents/flex-grid.tsx'
 import { Graphics } from './documents/graphics.tsx'
 import { Navigation } from './documents/navigation.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
+import { PageTemplates } from './documents/page-templates.tsx'
 import { Pagination } from './documents/pagination.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Typography } from './documents/typography.tsx'
@@ -47,6 +48,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'graphics',
         covers: 'letterhead PDF, SVG chart and seal (preserveAspectRatio, object-*), every object-fit mode and position, PNG alpha, GIF, WebP',
         element: <Graphics />,
+    },
+    {
+        name: 'page-templates',
+        covers: 'headers and footers with page x of y and section counts, a running chapter marker, first/even/last variants, a letterhead on the first page only, Roman numbering and a restart, a repeated table header with the page number',
+        element: <PageTemplates />,
     },
     {
         name: 'navigation',

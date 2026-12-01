@@ -2,7 +2,6 @@
 //! the `viewBox`, and the placement by `preserveAspectRatio` unless
 //! `object-fit` or `object-position` say otherwise.
 
-use super::super::paint::paint;
 use super::try_lay_out_with_assets;
 use crate::display::{DisplayItem, ImageItem};
 use crate::limits::Limits;
@@ -15,9 +14,9 @@ fn place(class: &str, svg: &str) -> (f32, f32, f32, f32, bool) {
     let markup = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" {svg}><rect width="10" height="10"/></svg>"#
     );
-    let laid = try_lay_out_with_assets(&json, vec![markup.into_bytes()], &Limits::default())
+    let mut laid = try_lay_out_with_assets(&json, vec![markup.into_bytes()], &Limits::default())
         .expect("layout");
-    let display = paint(&laid.tree, &laid.pagination, &[]);
+    let display = laid.display();
     let page = display.pages.first().expect("one page");
     let Some(DisplayItem::Image(ImageItem {
         x,

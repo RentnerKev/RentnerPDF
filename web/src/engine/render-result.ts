@@ -1,9 +1,15 @@
-import type { BackendRenderResult, BackendWarning } from './Types/backend.ts'
+import type {
+    BackendRenderResult,
+    BackendWarning,
+    BackendWrapDiagnostic,
+} from './Types/backend.ts'
 import type { SourceLocator } from './Types/errors.ts'
 import type {
     RenderResult,
     RenderWarning,
     RentnerPdfWarningCode,
+    WrapDiagnostic,
+    WrapReason,
 } from './Types/render-result.ts'
 
 const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
@@ -35,9 +41,38 @@ const toWarning = (
     }
 }
 
+const wrapReasons: ReadonlySet<string> = new Set<WrapReason>([
+    'KEEP_WITH_NEXT',
+    'KEEP_TOGETHER',
+    'KEEP_TOGETHER_TOO_TALL',
+    'WIDOWS_ORPHANS',
+    'DOES_NOT_FIT',
+    'FORCED_OVERSIZE',
+])
+
+const isWrapReason = (value: string): value is WrapReason =>
+    wrapReasons.has(value)
+
+const toDiagnostic = (
+    { page, path, reason, message }: BackendWrapDiagnostic,
+    locate: SourceLocator | undefined,
+): WrapDiagnostic => {
+    if (!isWrapReason(reason)) {
+        throw new TypeError(`unknown wrap reason from the engine: ${reason}`)
+    }
+    const source = locate?.(path)
+    return {
+        page,
+        path,
+        reason,
+        message,
+        ...(source === undefined ? {} : { source }),
+    }
+}
+
 /**
  * Converts a binding's result; absent optional fields stay absent. `locate`
- * adds the JSX source of each warning's node.
+ * adds the JSX source of each warning's and diagnostic's node.
  */
 export const toRenderResult = (
     result: BackendRenderResult,
@@ -46,4 +81,7 @@ export const toRenderResult = (
     pdf: result.pdf,
     pageCount: result.pageCount,
     warnings: result.warnings.map((warning) => toWarning(warning, locate)),
+    diagnostics: result.diagnostics.map((diagnostic) =>
+        toDiagnostic(diagnostic, locate),
+    ),
 })

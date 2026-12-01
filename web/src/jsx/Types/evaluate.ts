@@ -1,4 +1,5 @@
 import type { SourceLocator } from '../../engine/Types/errors.ts'
+import type { Placeholder } from '../../ir/ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
@@ -35,7 +36,28 @@ export type Item =
           readonly value: { t: 'cell' } & CellNodeInput
           readonly element: PdfElement
       }
+    | {
+          readonly kind: 'field'
+          readonly value: Placeholder
+          readonly element: PdfElement
+      }
     | { readonly kind: 'text'; readonly value: string }
+
+/** The evaluated header and footer props of a `Page`, before it is built. */
+export interface RegionItems {
+    readonly header?: Item[]
+    readonly footer?: Item[]
+    /** Per variant: evaluated items, or `null` for a removed header or footer. */
+    readonly variants: Partial<
+        Record<
+            'first' | 'odd' | 'even' | 'last',
+            {
+                readonly header?: Item[] | null
+                readonly footer?: Item[] | null
+            }
+        >
+    >
+}
 
 /** State of one evaluation. */
 export interface Evaluation {

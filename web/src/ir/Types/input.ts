@@ -72,10 +72,36 @@ export type NodeInput =
     | ({ t: 'svg' } & SvgNodeInput)
     | ({ t: 'table' } & TableNodeInput)
 
-/** A page whose content and letterhead may carry bytes. */
-export type PageInput = Omit<Page, 'children' | 'letterhead'> & {
+/**
+ * Header, footer and letterhead overrides for some pages of a template;
+ * `null` removes the template's one on those pages.
+ */
+export interface PageVariantInput {
+    header?: NodeInput | null
+    footer?: NodeInput | null
+    letterhead?: LetterheadInput | null
+}
+
+/** A page whose content, header, footer and letterheads may carry bytes. */
+export type PageInput = Omit<
+    Page,
+    | 'children'
+    | 'letterhead'
+    | 'header'
+    | 'footer'
+    | 'first'
+    | 'odd'
+    | 'even'
+    | 'last'
+> & {
     children?: NodeInput[]
     letterhead?: LetterheadInput
+    header?: NodeInput
+    footer?: NodeInput
+    first?: PageVariantInput
+    odd?: PageVariantInput
+    even?: PageVariantInput
+    last?: PageVariantInput
 }
 
 /**

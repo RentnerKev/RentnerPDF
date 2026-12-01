@@ -30,33 +30,22 @@
 //!   the top and footer rows at the bottom of every page, running totals
 //!   add carried-forward and brought-forward rows, and the continuation
 //!   carries the next block and the sums so far.
+//! - Each page's content area is its template's content box minus the
+//!   space reserved for the page's header and footer (`template`). The last
+//!   page of a template takes the `last` variant: when its content does not
+//!   fit that variant's area, the page ends where that area would end and
+//!   the rest continues on a new last page.
 
 use std::ops::Range;
 
 use super::flow::{Band, EPSILON, Mode};
+use super::template::{Area, PageLook, Place};
 use super::tree::{BoxId, BoxTree, Break, PageTemplate};
 
 mod table;
+pub(crate) use crate::diagnostic::WrapReason;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
-
-/// Why content moved to another page or overflowed it ("wrap diagnostics").
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WrapReason {
-    /// The box moved because the next one could not start on the page.
-    KeepWithNext,
-    /// A `break-inside-avoid` box moved to keep it on one page.
-    KeepTogether,
-    /// A `break-inside-avoid` box is taller than the space an empty page
-    /// leaves for it and was split.
-    KeepTogetherTooTall,
-    /// Lines moved (or a split broke the rules) because of widows and orphans.
-    WidowsOrphans,
-    /// The box did not fit in the rest of the page and moved.
-    DoesNotFit,
-    /// Content taller than an empty page was placed anyway and overflows it.
-    ForcedOversize,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Diagnostic {
@@ -100,6 +89,10 @@ pub(crate) enum FragmentKind {
 
 pub(crate) struct Page {
     pub(crate) template: usize,
+    /// The page's header, footer and letterhead.
+    pub(crate) look: PageLook,
+    /// The page's content area.
+    pub(crate) area: Area,
     pub(crate) fragments: Vec<Fragment>,
 }
 
@@ -147,12 +140,19 @@ struct Checkpoint {
     placed: usize,
 }
 
-/// Paginates every page template of `tree`.
+/// Paginates every page template of `tree`; `reserved` is the height kept
+/// for each header and footer.
 ///
 /// # Errors
 ///
-/// [`ErrorCode::LimitExceeded`] beyond `limits.max_pages` pages.
-pub(super) fn paginate(tree: &BoxTree, limits: &Limits) -> Result<Pagination, Error> {
+/// [`ErrorCode::LimitExceeded`] beyond `limits.max_pages` pages and
+/// [`ErrorCode::InvalidDocument`] when a header and footer leave no room for
+/// content.
+pub(super) fn paginate(
+    tree: &BoxTree,
+    reserved: &[f32],
+    limits: &Limits,
+) -> Result<Pagination, Error> {
     let mut paginator = Paginator {
         tree,
         page: 0,
@@ -168,6 +168,7 @@ pub(super) fn paginate(tree: &BoxTree, limits: &Limits) -> Result<Pagination, Er
     };
     let mut pages: Vec<Page> = Vec::new();
     for (index, template) in tree.templates.iter().enumerate() {
+        let variants = &template.variants;
         let mut cont = None;
         let mut first = true;
         let mut after_forced_break = false;
@@ -178,12 +179,51 @@ pub(super) fn paginate(tree: &BoxTree, limits: &Limits) -> Result<Pagination, Er
                     format!("layout needs more than {} pages", limits.max_pages),
                 ));
             }
-            paginator.start_page(pages.len(), template, !first && !after_forced_break);
-            let step = paginator.place(template.root, 0.0, cont.take(), 0.0);
+            let number = pages.len();
+            let unforced_top = !first && !after_forced_break;
+            let place = Place {
+                first,
+                last: false,
+                odd: number.is_multiple_of(2),
+            };
+            let mut look = variants.look(place);
+            let mut area = tree.area(template, look, reserved)?;
+            // The continuation this page starts from, to place it again as
+            // the template's last page.
+            let start = variants.has_last().then(|| cont.clone());
+            let mark = paginator.diagnostics.len();
+            let mut step = paginator.fill(number, template, area, unforced_top, cont.take());
+            if let (Step::Done, Some(start)) = (&step, start) {
+                let last_look = variants.look(Place {
+                    last: true,
+                    ..place
+                });
+                let last_area = tree.area(template, last_look, reserved)?;
+                if same_area(last_area, area) {
+                    (look, area) = (last_look, last_area);
+                } else {
+                    paginator.undo(mark);
+                    step = paginator.fill(number, template, last_area, unforced_top, start.clone());
+                    if matches!(step, Step::Done) {
+                        (look, area) = (last_look, last_area);
+                    } else {
+                        // The rest does not fit the last page's area: this
+                        // page ends where that area would, the rest goes on.
+                        paginator.undo(mark);
+                        let limited = Area {
+                            top: area.top,
+                            bottom: (area.top + last_area.height()).min(area.bottom),
+                        };
+                        step = paginator.fill(number, template, limited, unforced_top, start);
+                    }
+                }
+            }
             let progressed = paginator.placed > 0;
             after_forced_break = std::mem::take(&mut paginator.forced_break);
             pages.push(Page {
                 template: index,
+                look,
+                area,
                 fragments: std::mem::take(&mut paginator.fragments),
             });
             match step {
@@ -194,6 +234,26 @@ pub(super) fn paginate(tree: &BoxTree, limits: &Limits) -> Result<Pagination, Er
                     paginator
                         .diagnostics
                         .retain(|diagnostic| diagnostic.page != page);
+                    // The page before is the template's last one now.
+                    let count = pages.len();
+                    let previous_first = count
+                        .checked_sub(2)
+                        .and_then(|before| pages.get(before))
+                        .is_none_or(|before| before.template != index);
+                    if let Some(previous) = pages.last_mut()
+                        && previous.template == index
+                    {
+                        let last_look = variants.look(Place {
+                            first: previous_first,
+                            last: true,
+                            odd: (count - 1).is_multiple_of(2),
+                        });
+                        if let Ok(last_area) = tree.area(template, last_look, reserved)
+                            && same_area(last_area, previous.area)
+                        {
+                            previous.look = last_look;
+                        }
+                    }
                     break;
                 }
                 Step::Done => break,
@@ -212,6 +272,10 @@ pub(super) fn paginate(tree: &BoxTree, limits: &Limits) -> Result<Pagination, Er
         pages,
         diagnostics: paginator.diagnostics,
     })
+}
+
+fn same_area(a: Area, b: Area) -> bool {
+    (a.top - b.top).abs() <= EPSILON && (a.bottom - b.bottom).abs() <= EPSILON
 }
 
 struct Paginator<'t> {
@@ -236,15 +300,32 @@ struct Paginator<'t> {
 }
 
 impl Paginator<'_> {
-    fn start_page(&mut self, page: usize, template: &PageTemplate, unforced_top: bool) {
+    /// Fills page `page` with `template`'s content from `cont` within `area`.
+    fn fill(
+        &mut self,
+        page: usize,
+        template: &PageTemplate,
+        area: Area,
+        unforced_top: bool,
+        cont: Option<Cont>,
+    ) -> Step {
         self.page = page;
-        self.top = template.content_top;
-        self.bottom = template.content_bottom;
-        self.y = template.content_top;
+        self.top = area.top;
+        self.bottom = area.bottom;
+        self.y = area.top;
         self.placed = 0;
         self.unforced_top = unforced_top;
         self.forced_break = false;
         self.shift = 0.0;
+        self.place(template.root, 0.0, cont, 0.0)
+    }
+
+    /// Discards the page being filled and the diagnostics after `mark`.
+    fn undo(&mut self, mark: usize) {
+        self.fragments.clear();
+        self.diagnostics.truncate(mark);
+        self.placed = 0;
+        self.forced_break = false;
     }
 
     fn checkpoint(&self) -> Checkpoint {

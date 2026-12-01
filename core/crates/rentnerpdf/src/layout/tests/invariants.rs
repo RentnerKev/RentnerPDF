@@ -21,12 +21,19 @@
 //!    carried-forward sums.
 //! 8. Text boxes are as tall as their lines at their final width, so
 //!    pagination and painting agree with the continuous layout.
+//! 9. Page templates: every page shows the header, footer and letterhead
+//!    its place selects (first, odd/even, last page of its template); page
+//!    numbers count up by one from 1 or a template's `numbering.start`; the
+//!    page counts are the document's and the template's; the first and
+//!    last marker values of every page are those of the content that
+//!    starts on it, and a page without one carries the last value before.
 
 use std::collections::{HashMap, HashSet};
 
 use super::super::flow::{EPSILON, Mode};
 use super::super::paginate::{FragmentKind, WrapReason};
 use super::super::table::{TableBox, TableFlow};
+use super::super::template::Place;
 use super::super::tree::{BoxId, BoxKind, Break};
 use super::{Laid, Unit};
 use crate::table::Section;
@@ -51,7 +58,109 @@ pub(super) fn check(laid: &Laid) -> Check {
     breaks(laid, &units, &inside_atomic)?;
     tables(laid, &inside_atomic)?;
     diagnostics(laid, &units)?;
-    text_boxes(laid)
+    text_boxes(laid)?;
+    templates(laid)?;
+    markers(laid)
+}
+
+fn templates(laid: &Laid) -> Check {
+    let pages = &laid.pagination.pages;
+    ensure!(
+        laid.facts.pages.len() == pages.len() && laid.facts.total() == pages.len(),
+        "{} facts for {} pages",
+        laid.facts.pages.len(),
+        pages.len()
+    );
+    let mut previous = 0;
+    for (index, page) in pages.iter().enumerate() {
+        let template = &laid.tree.templates[page.template];
+        let first = index == 0 || pages[index - 1].template != page.template;
+        let last = pages
+            .get(index + 1)
+            .is_none_or(|next| next.template != page.template);
+        let place = Place {
+            first,
+            last,
+            odd: index.is_multiple_of(2),
+        };
+        let expected = template.variants.look(place);
+        ensure!(
+            page.look == expected,
+            "page {index} shows {:?}, its place {place:?} selects {expected:?}",
+            page.look
+        );
+        let facts = &laid.facts.pages[index];
+        let number = match template.numbering.start {
+            Some(start) if first => u64::from(start),
+            _ => previous + 1,
+        };
+        ensure!(
+            facts.number == number,
+            "page {index} has number {}, expected {number}",
+            facts.number
+        );
+        previous = number;
+        let section = pages
+            .iter()
+            .filter(|other| other.template == page.template)
+            .count();
+        ensure!(
+            facts.section_pages == section,
+            "page {index}: {} section pages, the template has {section}",
+            facts.section_pages
+        );
+    }
+    Ok(())
+}
+
+fn markers(laid: &Laid) -> Check {
+    // Marker values set by each text and the page it starts on: the page
+    // of its first line, or of the atomic box it is painted with.
+    let units = laid.units();
+    let mut set: Vec<(usize, BoxId, usize, &str)> = Vec::new();
+    for index in 0..laid.tree.nodes.len() {
+        let id = BoxId::from_index(index);
+        let Some(markers) = &laid.tree.node(id).markers else {
+            continue;
+        };
+        let Some(page) = units
+            .iter()
+            .find(|unit| laid.contains(unit.fragment.node, id))
+            .map(|unit| unit.page)
+        else {
+            continue;
+        };
+        for (name, value) in markers.iter() {
+            set.push((page, id, *name, value));
+        }
+    }
+    for name in 0..laid.tree.marker_names.len() {
+        let mut entry: Option<&str> = None;
+        for (index, facts) in laid.facts.pages.iter().enumerate() {
+            let values = &facts.markers[name];
+            let on_page: Vec<&str> = set
+                .iter()
+                .filter(|(page, _, marker, _)| *page == index && *marker == name)
+                .map(|(_, _, _, value)| *value)
+                .collect();
+            ensure!(
+                values.entry.as_deref() == entry,
+                "page {index}: marker {name} enters as {:?}, expected {entry:?}",
+                values.entry
+            );
+            ensure!(
+                values.first.as_deref() == on_page.first().copied()
+                    && values.last.as_deref() == on_page.last().copied(),
+                "page {index}: marker {name} first/last {:?}/{:?}, the content sets {on_page:?}",
+                values.first,
+                values.last
+            );
+            if let Some(last) = on_page.last() {
+                entry = Some(last);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Boxes placed whole and everything inside them: their own flows never
@@ -190,8 +299,7 @@ fn completeness_and_order(laid: &Laid, units: &[Unit<'_>]) -> Check {
 
 fn content_box(laid: &Laid) -> Check {
     for (index, page) in laid.pagination.pages.iter().enumerate() {
-        let template = &laid.tree.templates[page.template];
-        let (top, bottom) = (template.content_top, template.content_bottom);
+        let (top, bottom) = (page.area.top, page.area.bottom);
         let page_forced = laid.pagination.diagnostics.iter().any(|diagnostic| {
             diagnostic.page == index && diagnostic.reason == WrapReason::ForcedOversize
         });

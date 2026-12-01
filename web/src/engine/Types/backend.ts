@@ -24,11 +24,20 @@ export interface BackendWarning {
     readonly suggestion?: string
 }
 
+/** A wrap diagnostic as both bindings return it. */
+export interface BackendWrapDiagnostic {
+    readonly page: number
+    readonly path: string
+    readonly reason: string
+    readonly message: string
+}
+
 /** A `renderDetailed` result as both bindings return it. */
 export interface BackendRenderResult {
     readonly pdf: Uint8Array
     readonly pageCount: number
     readonly warnings: readonly BackendWarning[]
+    readonly diagnostics: readonly BackendWrapDiagnostic[]
 }
 
 /** An engine of one backend with its fonts registered. */

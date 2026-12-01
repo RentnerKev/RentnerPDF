@@ -6,6 +6,18 @@ export interface RenderResult {
     pdf: Uint8Array;
     pageCount: number;
     warnings: RenderWarning[];
+    diagnostics: WrapDiagnostic[];
+}
+
+/** Why content moved to another page or was forced onto one. */
+export interface WrapDiagnostic {
+    /** Index of the output page, from 0. */
+    page: number;
+    /** IR path of the node, for example `pages[0].children[2]`. */
+    path: string;
+    /** Stable reason such as `KEEP_WITH_NEXT`. */
+    reason: string;
+    message: string;
 }
 
 /** A warning from `renderDetailed`. */
@@ -44,8 +56,8 @@ export class Engine {
      */
     registerFont(data: Uint8Array | number[]): void;
     /**
-     * Renders like `render` and also returns the page count and warnings
-     * as a plain object.
+     * Renders like `render` and also returns the page count, warnings and
+     * wrap diagnostics as a plain object.
      */
     renderDetailed(input: Uint8Array | number[], assets?: Uint8Array[] | null): RenderResult;
     /**

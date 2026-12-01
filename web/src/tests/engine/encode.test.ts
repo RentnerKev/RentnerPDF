@@ -197,4 +197,65 @@ describe('encodeDocument', () => {
             'INVALID_DOCUMENT: image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering (at pages[0].children[1].children[0].src)',
         )
     })
+
+    test('encodes assets in headers, footers and variants', () => {
+        const logo = new Uint8Array([1, 2, 3])
+        const stationery = new Uint8Array([4, 5])
+        const input = document({}, [
+            page(
+                {
+                    header: view({}, [image({ src: logo })]),
+                    footer: text('Footer'),
+                    first: {
+                        header: image({ src: logo }),
+                        letterhead: { src: stationery },
+                    },
+                    last: { footer: null, letterhead: null },
+                },
+                [text('Body')],
+            ),
+        ])
+        const { ir, assets } = encodeDocument(input)
+        expect(decode(ir)).toEqual({
+            v: IR_VERSION,
+            pages: [
+                {
+                    header: {
+                        t: 'view',
+                        children: [{ t: 'image', asset: 0 }],
+                    },
+                    footer: { t: 'text', text: 'Footer' },
+                    first: {
+                        header: { t: 'image', asset: 0 },
+                        letterhead: { asset: 1 },
+                    },
+                    last: { footer: null, letterhead: null },
+                    children: [{ t: 'text', text: 'Body' }],
+                },
+            ],
+        })
+        expect(assets).toEqual([logo, stationery])
+    })
+
+    test('names the path of invalid sources in headers and variants', () => {
+        const header = {
+            pages: [
+                {
+                    header: {
+                        t: 'view',
+                        children: [{ t: 'image', src: 'logo.png' }],
+                    },
+                },
+            ],
+        } as unknown as DocumentInput
+        expect(() => encodeDocument(header)).toThrow(
+            '(at pages[0].header.children[0].src)',
+        )
+        const letterhead = {
+            pages: [{}, { even: { letterhead: { src: 'paper.pdf' } } }],
+        } as unknown as DocumentInput
+        expect(() => encodeDocument(letterhead)).toThrow(
+            '(at pages[1].even.letterhead.src)',
+        )
+    })
 })
