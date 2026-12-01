@@ -49,6 +49,8 @@ The documents in `web/src/tests/corpus` (written with the public JSX API, placeh
 | Visual regression with hayro (`core/crates/rentnerpdf/tests/visual/`) | `bun run test:visual`      | `bun run test:visual:update`    |
 | Determinism (repeated renders, engines, threads)                      | `bun run test:determinism` | –                               |
 
+Every corpus engine registers the fonts in `fixtures/fonts/corpus.json` (Noto Sans first, then the script, emoji and variable fonts of the S6 typography documents `s6-*`). The text round trip (`cd core && cargo test --locked -p rentnerpdf --test typography`) extracts the text of every `s6-*` document from its PDF and compares it with the logical input; a new `s6-*` document is checked automatically.
+
 The update commands set `RENTNERPDF_UPDATE_SNAPSHOTS=1` or `RENTNERPDF_UPDATE_BASELINES=1`; they rewrite only what changed and remove stale files. Review the snapshot diff and look at the new baseline PNGs before committing them. A failing visual run writes `actual`, `expected` and `diff` PNGs per page to `core/target/tmp/visual/<document>/`; CI uploads them as the `visual-diff-<os>` artifact. `cd core && cargo run --example render-documents -- <dir>` renders the corpus to PDF files for a look in real viewers.
 
 For changes to the text pipeline (`core/crates/rentnerpdf/src/text`), also run the Parley differential oracle with `cd core/oracles/text && cargo run --locked`. It compares cluster mapping, glyphs, bidi levels and line breaks with `parley_engine` on `fixtures/text/corpus.json` and runs in CI as the `text oracle` job.

@@ -1,6 +1,8 @@
 //! Writes a display list with krilla (D-20). krilla derives ToUnicode and
-//! ActualText from each glyph's text range, subsets the embedded fonts and
-//! embeds each image once, however often it is drawn; krilla-svg draws SVGs
+//! ActualText from each glyph's text range (and marks right-to-left words as
+//! `/ReversedChars`), subsets the embedded fonts (a variable font instance
+//! is a font of its own, instanced while subsetting), draws color glyphs as
+//! Type 3 glyphs and embeds each image once, however often it is drawn; krilla-svg draws SVGs
 //! as vectors, with their text as real text in the engine's fonts. Anchors
 //! become named destinations, links become link annotations and the outline
 //! becomes bookmarks. A document with a standard is validated by krilla
