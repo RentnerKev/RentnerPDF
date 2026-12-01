@@ -210,6 +210,8 @@ Status (01.12.2026) – tagged PDF and PDF/UA-1 ([05 – API](05-api.md#tagged-p
 
 Moved on: inline structure (`Span`, `Link`, `Em`, `Strong` in a paragraph) with inline text runs, `Note`/`Reference`/`TOC`/`Formula`, `Headers` for irregular tables, list numbering detection, figure `BBox`, PDF/A-2a/3a on top of the PDF/A work, and PDF/UA-2 (after 1.0).
 
+Status (01.12.2026): **complete.** The exit criteria pass in the `Standards` workflow (PRs #42 and #43): every corpus document validates as PDF/A-3b and as PDF/UA-1 with veraPDF 1.30.4 (letterheads left out), and the ZUGFeRD recipe's EN 16931 invoice validates with Mustang 2.26.0. Follow-up before the Phase 7 API review: `registerFont` and `Disposable` as one engine lifecycle step for the Node-API class, both backends and the worker engine.
+
 ## Phase 6 – `0.6.0` "Typography and i18n"
 
 - Bidi/RTL, complex scripts, font fallback chains, emoji/color fonts, variable fonts.
