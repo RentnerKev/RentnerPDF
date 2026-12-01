@@ -8,8 +8,15 @@ import { fileURLToPath } from 'node:url'
 // Node.js, Bun, browsers and Cloudflare Workers. The output goes to
 // web/src/wasm/pkg (git-ignored), where the WASM backend's loader finds it
 // during development and tests; the generated declarations are committed as
-// web/src/wasm/binding.generated.d.ts. Release packaging builds the same
-// files in .github/workflows/platforms.yml. `--debug` skips optimizations.
+// web/src/wasm/binding.generated.d.ts. Release packaging runs this script in
+// .github/workflows/platforms.yml.
+//
+// A release build uses the `wasm-release` Cargo profile (core/Cargo.toml:
+// fat LTO, one codegen unit) and drops the name and producers sections, so
+// panic traces show no function names. `--debug` builds the unoptimized dev
+// profile and keeps the names. binaryen's wasm-opt is not used: it shrank
+// the raw module by 6–8 % but made it larger after gzip and brotli and the
+// renders up to 8 % slower (04 – Architecture, "Size, Phase 4").
 //
 // The wasm-bindgen CLI (on PATH, or the WASM_BINDGEN environment variable)
 // must match the wasm-bindgen crate in core/Cargo.lock:
@@ -17,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const debug = process.argv.includes('--debug')
-const profile = debug ? 'debug' : 'release'
+const profile = debug ? 'debug' : 'wasm-release'
 
 const lockedVersion = (): string => {
     const lock = readFileSync(resolve(root, 'core/Cargo.lock'), 'utf8')
@@ -51,7 +58,7 @@ execFileSync(
     [
         'build',
         '--locked',
-        ...(debug ? [] : ['--release']),
+        ...(debug ? [] : ['--profile', profile]),
         '-p',
         'rentnerpdf-wasm',
         '--target',
@@ -67,6 +74,9 @@ execFileSync(
     [
         '--target',
         'web',
+        ...(debug
+            ? []
+            : ['--remove-name-section', '--remove-producers-section']),
         '--out-dir',
         output,
         resolve(

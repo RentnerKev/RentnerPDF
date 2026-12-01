@@ -142,13 +142,14 @@ jobs:
               with:
                   persist-credentials: false
 
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
             - name: Install pinned Rust toolchain
               working-directory: core
               run: rustup toolchain install
-
-            - name: Build WebAssembly module
-              working-directory: core
-              run: cargo build --locked --release -p rentnerpdf-wasm --target wasm32-unknown-unknown
 
             - name: Install verified wasm-bindgen
               shell: bash
@@ -161,18 +162,21 @@ jobs:
                   tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
                   install -m 0755 "$RUNNER_TEMP/$archive/wasm-bindgen" "$RUNNER_TEMP/wasm-bindgen"
 
-            - name: Generate JavaScript bindings
-              run: '"$RUNNER_TEMP/wasm-bindgen" --target web --out-dir wasm-out core/target/wasm32-unknown-unknown/release/rentnerpdf_wasm.wasm'
+            - name: Build WebAssembly module and bindings
+              # The release recipe of scripts/build-wasm.ts (wasm-release profile, no name section).
+              env:
+                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
+              run: bun run build:wasm
 
             - name: Check generated binding typings
               # web/src/wasm/binding.generated.d.ts types the package's WASM loader.
-              run: cmp wasm-out/rentnerpdf_wasm.d.ts web/src/wasm/binding.generated.d.ts
+              run: git diff --exit-code -- web/src/wasm
 
             - name: Upload WebAssembly package files
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: wasm
-                  path: wasm-out
+                  path: web/src/wasm/pkg
                   if-no-files-found: error
                   retention-days: 7
 
