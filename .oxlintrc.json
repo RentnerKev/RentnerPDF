@@ -28,5 +28,31 @@
         ],
         "import/no-cycle": "off",
         "unicorn/filename-case": "off"
-    }
+    },
+    "overrides": [
+        {
+            "files": ["web/playground/src/**"],
+            "plugins": [
+                "typescript",
+                "import",
+                "unicorn",
+                "promise",
+                "node",
+                "oxc",
+                "react",
+                "jsx-a11y"
+            ],
+            "rules": {
+                "react/rules-of-hooks": "error",
+                "react/exhaustive-deps": "error",
+                "react/jsx-key": "error",
+                "react/jsx-no-target-blank": "error",
+                "react/react-in-jsx-scope": "off",
+                "jsx-a11y/label-has-associated-control": "error",
+                "jsx-a11y/no-autofocus": "error",
+                "jsx-a11y/iframe-has-title": "error",
+                "jsx-a11y/anchor-is-valid": "error"
+            }
+        }
+    ]
 }

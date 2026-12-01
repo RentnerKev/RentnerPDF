@@ -22,7 +22,9 @@ const supportedTargets = new Set([
     'linux-arm64-musl',
 ])
 
-const require = createRequire(import.meta.url)
+// Created on first use: browser bundles of the main entry replace
+// `node:module` with an empty module, so nothing may call it while loading.
+let requireModule: NodeJS.Require | undefined
 let cachedBinding: NativeBinding | undefined
 
 /**
@@ -72,9 +74,10 @@ export function loadNativeBinding(
             : []),
     ]
     const failures: unknown[] = []
+    requireModule ??= createRequire(import.meta.url)
     for (const candidate of candidates) {
         try {
-            return require(candidate) as NativeBinding
+            return requireModule(candidate) as NativeBinding
         } catch (error) {
             failures.push(error)
         }

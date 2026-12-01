@@ -113,6 +113,15 @@ Status (01.12.2026), round 1, React integration (D-09); details in [05 – API](
 
 Moved to round 2: framework recipes (Node, Bun, TanStack Start, Next.js) and the decision on the Vite plugin (D-23), consumer tests in a copy of TanStack Dummy (Node, Bun, Cloudflare presets), `docs/usage.md` and migration notes from React-PDF, the WASM playground, and the S13 event-loop measurement for React renders.
 
+Status (01.12.2026), round 2 – usage docs, migration notes and playground alpha (the framework recipes, consumer tests and D-23 run in a parallel branch):
+
+- **[Usage guide](../usage.md):** installation from packed tarballs (verified with npm and Bun), both JSX paths and the factories, the engine options and backends, every component, `className`/`style`/themes, element and data tables, page templates and placeholders, assets and links, errors, warnings, `strict`, wrap diagnostics, limits and performance tips. Every TypeScript block is a region of a file in `web/src/tests/docs/`: `bun run typecheck` checks them, `bun run test` renders them and fails when the guide drifts (`bun run docs:snippets` copies the regions into the guides).
+- **[Migrating from React-PDF](../migrating-from-react-pdf.md):** output differences (block layout, CSS units, line height, fonts, bytes instead of paths), component, style, font, `fixed`/`render`, break and render-function mappings, what has no equivalent yet, and the S2 invoice side by side (the React-PDF version checked by hand with React-PDF 4.9.2, the RentnerPDF version rendered by the tests on one page without warnings).
+- **Playground alpha** (`web/playground`, `bun run playground:dev` with rebuilds on changes, `bun run playground:build` for a static build): a local React app built with Bun's bundler; a TSX editor with four examples (invoice, report, data table, factories), the document transpiled by the local Bun server (`Bun.Transpiler`) and rendered in the browser by the WebAssembly engine, a PDF preview from a blob URL, and the render's warnings, wrap diagnostics, errors with component stacks, page count and time. An import map gives the editor's code and the app one shared `@rentnerkev/pdf` instance. Tests build it into a temporary directory and render through the built browser bundle. It is never deployed.
+- **Browser bundles:** the native loader creates its `require` on first use, so a browser bundle of the main entry loads (Bun's bundler replaces `node:` modules with empty ones) and renders with `backend: 'wasm'`.
+
+Moved on from round 2: `browser`/`workerd` conditional exports of the main package (the playground bundles the source entry), an in-browser transpiler (static hosting of the playground, which also needs the maintainer's approval), editor highlighting and completion, JSX source locations in the playground, rendering in a Web Worker, `@rentnerkev/pdf/react` in the playground, and checking the exit criterion end to end once the recipes have landed.
+
 ## Phase 4 – `0.4.0` "Performance"
 
 - Engine-scoped caches (fonts, shaped runs, styles; the image cache landed in Phase 2), engine thread pool, `renderMany()`, `renderToStream()`.

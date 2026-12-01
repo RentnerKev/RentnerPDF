@@ -53,6 +53,12 @@ The update commands set `RENTNERPDF_UPDATE_SNAPSHOTS=1` or `RENTNERPDF_UPDATE_BA
 
 For changes to the text pipeline (`core/crates/rentnerpdf/src/text`), also run the Parley differential oracle with `cd core/oracles/text && cargo run --locked`. It compares cluster mapping, glyphs, bidi levels and line breaks with `parley_engine` on `fixtures/text/corpus.json` and runs in CI as the `text oracle` job.
 
+### Guides and playground
+
+The TypeScript code blocks of `docs/usage.md` and `docs/migrating-from-react-pdf.md` are regions of the files in `web/src/tests/docs/` (`// #region name`, referenced by a `<!-- snippet: path#name -->` comment above the block). Edit the snippet file, then run `bun run docs:snippets` to copy it into the guide. `bun run typecheck` checks the snippet files; `bun run test` renders every snippet and fails when a guide drifts from them. React-PDF code in the migration notes is marked `<!-- not-checked: … -->`.
+
+The playground (`web/playground`, [notes](../web/playground/README.md)) is a local web app built with Bun's bundler. `bun run playground:dev` serves it on `http://127.0.0.1:4173` and rebuilds it when the app, the examples, `web/src` or the WebAssembly engine change; `bun run playground:build` writes a static build to `web/playground/dist` (git-ignored). Both need `bun run build:wasm` first. Its tests in `web/src/tests/playground` build it into a temporary directory. It is never deployed.
+
 `bun run verify` runs the complete local suite, including the WASM build and packaging check. CI remains the source of required merge checks. If repository automation formats your changes, review its commit before merging. Long-running benchmarks and soak tests are reserved for release preparation or an explicit request.
 
 ## Pull requests

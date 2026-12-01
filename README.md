@@ -17,7 +17,15 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
 
 > [!IMPORTANT]
-> RentnerPDF has completed **Phase 2** (business documents, the `0.2.0` feature set) and is working on Phase 3 (React and Tailwind developer experience); it is still pre-release. The engine renders documents written in JSX, with React (`@rentnerkev/pdf/react`) or with the factories: pages, views, wrapped text, images, SVGs and multi-page tables (element-based or data-driven for 10,000+ rows) styled with Tailwind classes and your app's design tokens, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Page templates with headers, footers and page numbers are included; the React integration follows in Phase 3. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
+> RentnerPDF has completed **Phase 2** (business documents, the `0.2.0` feature set) and is working on Phase 3 (React and Tailwind developer experience); it is still pre-release. The engine renders documents written in JSX, with React (`@rentnerkev/pdf/react`) or with the factories: pages, views, wrapped text, images, SVGs and multi-page tables (element-based or data-driven for 10,000+ rows) styled with Tailwind classes and your app's design tokens, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Page templates with headers, footers and page numbers are included. There is **no npm release yet**; to try it, build it from source (see [Development](#development)) or install packed tarballs ([usage guide](docs/usage.md#install)).
+
+## Documentation
+
+- [Usage guide](docs/usage.md): install, engine, components, styling and themes, tables, page templates, errors and diagnostics, limits, performance
+- [Migrating from React-PDF](docs/migrating-from-react-pdf.md): component and prop mapping, what has no equivalent yet, a side-by-side invoice
+- [Framework recipes](docs/recipes/README.md): Node.js, Bun, TanStack Start, Next.js
+- [Tailwind support matrix](docs/tailwind-support.md): every utility and what it does on paper
+- Playground: `bun run build:wasm`, then `bun run playground:dev` serves a local JSX editor with a live PDF preview on WebAssembly at `http://127.0.0.1:4173` and rebuilds on changes; `bun run playground:build` writes a static build to `web/playground/dist` ([notes](web/playground/README.md))
 
 ## Planned features
 
@@ -243,12 +251,14 @@ bun run verify
 
 The WebAssembly tests load the local build from `bun run build:wasm` (wasm-bindgen must match the version in `core/Cargo.lock`).
 
-| Path            | Content                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| `web/src`       | TypeScript package source and tests                                                                  |
-| `core/`         | Rust workspace: `rentnerpdf` (engine), `rentnerpdf-napi` (Node-API), `rentnerpdf-wasm` (WebAssembly) |
-| `.github/`      | Workflows, automation scripts and their tests                                                        |
-| `docs/planning` | Architecture and planning documents                                                                  |
+| Path             | Content                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `web/src`        | TypeScript package source and tests                                                                  |
+| `web/playground` | Local playground app (React UI, examples): `bun run playground:dev`, `bun run playground:build`      |
+| `core/`          | Rust workspace: `rentnerpdf` (engine), `rentnerpdf-napi` (Node-API), `rentnerpdf-wasm` (WebAssembly) |
+| `.github/`       | Workflows, automation scripts and their tests                                                        |
+| `docs`           | Usage guide, migration notes, recipes, Tailwind support matrix                                       |
+| `docs/planning`  | Architecture and planning documents                                                                  |
 
 See [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
 
