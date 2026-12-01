@@ -1,0 +1,195 @@
+/** @jsxImportSource react */
+// Compile-time checks for @rentnerkev/pdf/react (tsconfig.type-tests.json):
+// the React components take exactly the own runtime's props with
+// `ReactNode` as node type, so switching paths is an import change.
+import {
+    createContext,
+    type ReactElement,
+    type ReactNode,
+    use,
+    useContext,
+} from 'react'
+import * as own from '../../index.ts'
+import * as react from '../../react.ts'
+
+type Equal<A, B> =
+    (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+        ? true
+        : false
+
+type PropsOf<C> = C extends (props: infer P) => unknown ? P : never
+
+// Props that hold nodes: children, and a page's header, footer and variants.
+type NonNode<P> = Omit<
+    P,
+    'children' | 'header' | 'footer' | 'first' | 'odd' | 'even' | 'last'
+>
+
+/** The React component's props equal the shared props with `ReactNode`. */
+type ReactProps<C extends keyof typeof react, P> = Equal<
+    PropsOf<(typeof react)[C]>,
+    P
+>
+
+/** The non-node props of both paths are the same. */
+type SharedProps<C extends keyof typeof react & keyof typeof own> = Equal<
+    NonNode<PropsOf<(typeof react)[C]>>,
+    NonNode<PropsOf<(typeof own)[C]>>
+>
+
+export const documentProps: ReactProps<
+    'Document',
+    own.DocumentProps<ReactNode>
+> = true
+export const pageProps: ReactProps<'Page', own.PageProps<ReactNode>> = true
+export const viewProps: ReactProps<'View', own.ViewProps<ReactNode>> = true
+export const textProps: ReactProps<'Text', own.TextProps<ReactNode>> = true
+export const imageProps: ReactProps<'Image', own.ImageProps> = true
+export const svgProps: ReactProps<'Svg', own.SvgProps> = true
+export const linkProps: ReactProps<'Link', own.LinkProps<ReactNode>> = true
+export const anchorProps: ReactProps<'Anchor', own.AnchorProps> = true
+export const pageBreakProps: ReactProps<'PageBreak', own.PageBreakProps> = true
+export const keepProps: ReactProps<'Keep', own.KeepProps<ReactNode>> = true
+export const rowProps: ReactProps<'Row', own.RowProps<ReactNode>> = true
+export const cellProps: ReactProps<'Cell', own.CellProps<ReactNode>> = true
+export const pageNumberProps: ReactProps<'PageNumber', own.PageNumberProps> =
+    true
+export const totalPagesProps: ReactProps<'TotalPages', own.TotalPagesProps> =
+    true
+export const markerProps: ReactProps<'Marker', own.MarkerProps> = true
+
+export const sharedDocument: SharedProps<'Document'> = true
+export const sharedPage: SharedProps<'Page'> = true
+export const sharedView: SharedProps<'View'> = true
+export const sharedText: SharedProps<'Text'> = true
+export const sharedImage: SharedProps<'Image'> = true
+export const sharedSvg: SharedProps<'Svg'> = true
+export const sharedLink: SharedProps<'Link'> = true
+export const sharedAnchor: SharedProps<'Anchor'> = true
+export const sharedPageBreak: SharedProps<'PageBreak'> = true
+export const sharedKeep: SharedProps<'Keep'> = true
+export const sharedRow: SharedProps<'Row'> = true
+export const sharedCell: SharedProps<'Cell'> = true
+export const sharedPageNumber: SharedProps<'PageNumber'> = true
+export const sharedTotalPages: SharedProps<'TotalPages'> = true
+export const sharedMarker: SharedProps<'Marker'> = true
+
+interface Item {
+    readonly name: string
+    readonly amountCents: number | null
+}
+
+// Tables are generic over the row type in both paths.
+export const sharedTable: Equal<
+    NonNode<Parameters<typeof react.Table<Item>>[0]>,
+    NonNode<Parameters<typeof own.Table<Item>>[0]>
+> = true
+
+export const regionNodes: Equal<
+    PropsOf<typeof react.Page>['header'],
+    ReactNode | undefined
+> = true
+
+// Every component of the own runtime has a React twin of the same name.
+type OwnComponentName =
+    | 'Anchor'
+    | 'Cell'
+    | 'Document'
+    | 'Image'
+    | 'Keep'
+    | 'Link'
+    | 'Marker'
+    | 'Page'
+    | 'PageBreak'
+    | 'PageNumber'
+    | 'Row'
+    | 'Svg'
+    | 'Table'
+    | 'Text'
+    | 'TotalPages'
+    | 'View'
+export const sameNames: Equal<
+    Extract<keyof typeof own, OwnComponentName>,
+    Extract<keyof typeof react, OwnComponentName>
+> = true
+
+// The 05 – API example: hooks, context, use() and a data table.
+const BrandContext = createContext({ accent: 'text-brand' })
+
+function Heading({
+    children,
+    className,
+}: {
+    children: ReactNode
+    className?: string
+}) {
+    const brand = useContext(BrandContext)
+    return (
+        <react.Text
+            role="h1"
+            className={`text-2xl font-bold ${brand.accent} ${className ?? ''}`}
+        >
+            {children}
+        </react.Text>
+    )
+}
+
+const invoiceColumns = [
+    { key: 'name', header: 'Item', width: '1fr' },
+    {
+        key: 'amountCents',
+        header: 'Amount',
+        align: 'right',
+        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        sum: true,
+    },
+] satisfies react.TableColumn<Item>[]
+
+export function Invoice({
+    invoice,
+}: {
+    invoice: Promise<{ number: string; overdue: boolean; items: Item[] }>
+}): ReactElement {
+    const data = use(invoice)
+    return (
+        <react.Document title={`Invoice ${data.number}`} lang="de-DE">
+            <react.Page
+                size="A4"
+                className="px-[20mm] py-[15mm]"
+                footer={
+                    <react.Text className="text-xs text-right">
+                        Page <react.PageNumber /> of <react.TotalPages />
+                    </react.Text>
+                }
+            >
+                <Heading className={data.overdue ? 'text-red-600' : undefined}>
+                    Invoice
+                </Heading>
+                <react.Table
+                    data={data.items}
+                    columns={invoiceColumns}
+                    repeatHeader
+                />
+            </react.Page>
+        </react.Document>
+    )
+}
+
+export const rendering: Promise<Uint8Array> = react.renderToPdf(
+    <Invoice
+        invoice={Promise.resolve({ number: '1', overdue: false, items: [] })}
+    />,
+    { timeoutMs: 10_000, signal: AbortSignal.timeout(20_000) },
+)
+
+export const wrongProps = (
+    // @ts-expect-error -- the props are checked like in the own runtime.
+    <react.Text className={1}>x</react.Text>
+)
+
+export const dataWithChildren = (
+    // @ts-expect-error -- a data table's rows come from `data`, not children.
+    <react.Table data={[] as Item[]} columns={invoiceColumns}>
+        <react.Row />
+    </react.Table>
+)

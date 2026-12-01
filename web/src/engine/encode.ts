@@ -11,57 +11,21 @@ import type {
     PageVariant,
     RowChild,
     TableChild,
-    TableColumn,
 } from '../ir/ir.generated.ts'
 import type {
     DocumentInput,
-    ImageSource,
     LetterheadInput,
     NodeInput,
     PageInput,
     PageVariantInput,
-    SvgSource,
     TableNodeInput,
 } from '../ir/Types/input.ts'
 import { IR_VERSION } from '../ir/version.ts'
-import { ColumnarChannel } from './channel.ts'
+import { Assets, isImageSource } from './assets.ts'
+import { ColumnarChannel, encodeDataTable } from './channel.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
 const utf8 = new TextEncoder()
-
-const isImageSource = (value: unknown): value is ImageSource =>
-    value instanceof Uint8Array || value instanceof ArrayBuffer
-
-/**
- * Collects asset buffers; the same buffer object, or the same SVG string,
- * gets one index.
- */
-class Assets {
-    readonly buffers: Uint8Array[] = []
-    readonly #indices = new Map<SvgSource, number>()
-
-    index(source: SvgSource): number {
-        let index = this.#indices.get(source)
-        if (index === undefined) {
-            index = this.buffers.length
-            this.buffers.push(
-                typeof source === 'string'
-                    ? utf8.encode(source)
-                    : source instanceof Uint8Array
-                      ? source
-                      : new Uint8Array(source),
-            )
-            this.#indices.set(source, index)
-        }
-        return index
-    }
-
-    /** Adds a buffer that no other node shares; returns its index. */
-    push(buffer: Uint8Array): number {
-        this.buffers.push(buffer)
-        return this.buffers.length - 1
-    }
-}
 
 const variantNames = ['first', 'odd', 'even', 'last'] as const
 
@@ -207,26 +171,15 @@ class DocumentEncoder {
         columns = [],
         ...rest
     }: { t: 'table' } & TableNodeInput): Node {
-        const path = this.#pathText()
-        if (!Array.isArray(data)) {
-            throw new Error(
-                `INVALID_DOCUMENT: table data must be an array of row objects (at ${path}.data)`,
-            )
-        }
-        const encoded = columns.map((column, index): TableColumn => {
-            const { key } = column
-            if (typeof key !== 'string') {
-                throw new Error(
-                    `INVALID_DOCUMENT: a column of a data table needs the \`key\` of the row property it shows (at ${path}.columns[${index}].key)`,
-                )
-            }
-            return column.format !== undefined || column.sum === true
-                ? { ...column, values: this.channel.values(data, key, path) }
-                : { ...column, text: this.channel.text(data, key, path) }
-        })
+        const encoded = encodeDataTable(
+            data,
+            columns,
+            this.channel,
+            this.#pathText(),
+        )
         // `rest` keeps `t` as the first key; element rows are not allowed
         // here and the engine rejects them.
-        return { ...rest, rows: data.length, columns: encoded } as Node
+        return { ...rest, ...encoded } as Node
     }
 
     #rows(rows: TableNodeInput['children']): TableChild[] | undefined {

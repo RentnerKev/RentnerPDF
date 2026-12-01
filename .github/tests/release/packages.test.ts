@@ -127,6 +127,31 @@ describe('main package', () => {
             '@rentnerkev/pdf-wasm': { optional: true },
         })
     })
+
+    test('keeps the optional React peers next to the WebAssembly peer', () => {
+        const manifest = mainManifest(
+            {
+                ...raw,
+                peerDependencies: { react: '^19.0.0', 'react-dom': '^19.0.0' },
+                peerDependenciesMeta: {
+                    react: { optional: true },
+                    'react-dom': { optional: true },
+                },
+            },
+            root,
+            [nativeTarget('x86_64-unknown-linux-gnu')],
+        )
+        expect(manifest.peerDependencies).toEqual({
+            react: '^19.0.0',
+            'react-dom': '^19.0.0',
+            '@rentnerkev/pdf-wasm': '1.2.3',
+        })
+        expect(manifest.peerDependenciesMeta).toEqual({
+            react: { optional: true },
+            'react-dom': { optional: true },
+            '@rentnerkev/pdf-wasm': { optional: true },
+        })
+    })
 })
 
 describe('wasm package', () => {

@@ -1,5 +1,7 @@
-// The WebAssembly backend renders the same documents as the native one.
+// The WebAssembly backend renders the same documents as the native one,
+// through the IR and through the React path's markup.
 import { describe, expect, test } from 'bun:test'
+import { createElement as createReactElement } from 'react'
 import {
     createEngine,
     Document,
@@ -13,8 +15,11 @@ import {
     Text,
     View,
 } from '../../index.ts'
+import { backendOf } from '../../engine/markup.ts'
+import { renderToPdf } from '../../react.ts'
 import { corpusDocuments } from '../corpus/documents.tsx'
 import { fixture, fixtureDocument, notoSans, pageCount } from '../fixtures.ts'
+import { Invoice as ReactInvoice } from '../react/scenarios/invoice.react.tsx'
 
 const engines = async (
     options: Parameters<typeof createEngine>[0] = {},
@@ -76,6 +81,23 @@ describe('WebAssembly backend', () => {
             expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
         })
     }
+
+    test('renders the React path like the native backend', async () => {
+        const [native, wasm] = await engines()
+        const element = createReactElement(ReactInvoice, {
+            logo: fixture('images/rgb.png'),
+        })
+        const expected = await renderToPdf(element, { engine: native })
+        const actual = await renderToPdf(element, { engine: wasm })
+        expect(Buffer.compare(actual, expected)).toBe(0)
+        const markup = new TextEncoder().encode(
+            '<rpdf-document><rpdf-page><rpdf-row></rpdf-row></rpdf-page></rpdf-document>',
+        )
+        const error = await backendOf(wasm)
+            .renderMarkup({ markup, assets: [] })
+            .catch((caught: unknown) => caught)
+        expect((error as Error).message).toStartWith('INVALID_DOCUMENT:')
+    })
 
     test('renderSync renders on the calling thread', async () => {
         const [native, wasm] = await engines({ fonts: [notoSans] })

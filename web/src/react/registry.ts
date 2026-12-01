@@ -1,0 +1,126 @@
+// The per-render registry of the React path (D-09): React drops bytes and
+// objects on custom elements, so the components register image bytes, SVG
+// markup, letterhead PDFs and table data here and write only an index into
+// the markup. One registry belongs to one `renderToPdf` call and reaches the
+// components through context.
+import { createContext } from 'react'
+import { Assets } from '../engine/assets.ts'
+import {
+    type ChannelCells,
+    ColumnarChannel,
+    encodeDataTable,
+} from '../engine/channel.ts'
+import type {
+    ChannelRange,
+    DataChannel,
+    TableColumn,
+} from '../ir/ir.generated.ts'
+import type { SvgSource, TableColumnInput } from '../ir/Types/input.ts'
+
+/** What crosses into the engine next to the markup. */
+export interface RegisteredAssets {
+    readonly assets: Uint8Array[]
+    readonly channel?: DataChannel
+}
+
+/**
+ * Collects the assets and table cells of one React render. Entries are keyed
+ * by object identity (and SVG strings by value), so a logo used on every page
+ * or a component that React renders again after it suspended registers once.
+ */
+export class RenderRegistry {
+    readonly #assets = new Assets()
+    readonly #channel = new ColumnarChannel()
+    /** Cell ranges by rows array, then by column kind and key. */
+    readonly #ranges = new WeakMap<object, Map<string, ChannelRange>>()
+    /** Owner stacks of elements by their `debug` id (development builds). */
+    readonly #stacks: string[] = []
+    #finished = false
+
+    readonly #cells: ChannelCells = {
+        text: (rows, key, path) =>
+            this.#range(rows, `t:${key}`, () =>
+                this.#channel.text(rows, key, path),
+            ),
+        values: (rows, key, path) =>
+            this.#range(rows, `v:${key}`, () =>
+                this.#channel.values(rows, key, path),
+            ),
+    }
+
+    /** The asset index of image bytes, SVG markup or a PDF file. */
+    asset(source: SvgSource): number {
+        this.#open()
+        return this.#assets.index(source)
+    }
+
+    /**
+     * Writes a data table's cells to the columnar channel: the row count and
+     * the columns with their cell ranges, as the IR has them.
+     */
+    dataTable(
+        data: unknown,
+        columns: readonly TableColumnInput[],
+    ): { rows: number; columns: TableColumn[] } {
+        this.#open()
+        return encodeDataTable(data, columns, this.#cells, 'Table')
+    }
+
+    /** Records an element's owner stack; returns its `debug` id. */
+    debugId(stack: string): string {
+        this.#stacks.push(stack)
+        return String(this.#stacks.length - 1)
+    }
+
+    /** The owner stack of the element with this `debug` id. */
+    stack(debug: string): string | undefined {
+        return this.#stacks[Number(debug)]
+    }
+
+    /** Whether any element recorded an owner stack. */
+    get hasStacks(): boolean {
+        return this.#stacks.length > 0
+    }
+
+    /** Ends the render: the asset buffers, the channel's buffers last. */
+    finish(): RegisteredAssets {
+        this.#open()
+        this.#finished = true
+        const channel = this.#channel.finish((buffer) =>
+            this.#assets.push(buffer),
+        )
+        return channel === undefined
+            ? { assets: this.#assets.buffers }
+            : { assets: this.#assets.buffers, channel }
+    }
+
+    #range(
+        rows: readonly object[],
+        key: string,
+        add: () => ChannelRange,
+    ): ChannelRange {
+        let ranges = this.#ranges.get(rows)
+        if (ranges === undefined) {
+            ranges = new Map()
+            this.#ranges.set(rows, ranges)
+        }
+        let range = ranges.get(key)
+        if (range === undefined) {
+            range = add()
+            ranges.set(key, range)
+        }
+        return range
+    }
+
+    #open(): void {
+        if (this.#finished) {
+            throw new Error(
+                'INTERNAL: a RentnerPDF component rendered after its render finished',
+            )
+        }
+    }
+}
+
+/** The registry of the render in progress; `null` outside `renderToPdf()`. */
+export const RegistryContext = createContext<RenderRegistry | null>(null)
+RegistryContext.displayName = 'RentnerPdfRegistry'

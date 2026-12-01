@@ -5,6 +5,7 @@ import { createBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
+import { registerBackend } from './markup.ts'
 import { toRenderResult } from './render-result.ts'
 import type { Backend } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
@@ -65,7 +66,7 @@ export async function createEngine(
     } catch (error) {
         return rethrow(error)
     }
-    return {
+    const engine: Engine = {
         backend: backend.name,
         render: async (input) => {
             const { document, locate } = await prepare(input)
@@ -95,4 +96,7 @@ export async function createEngine(
             }
         },
     }
+    // `@rentnerkev/pdf/react` renders markup through the same backend.
+    registerBackend(engine, backend)
+    return engine
 }
