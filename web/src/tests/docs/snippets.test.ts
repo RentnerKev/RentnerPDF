@@ -1,0 +1,221 @@
+// The code blocks of docs/usage.md and docs/migrating-from-react-pdf.md come
+// from the snippet files next to this test (`bun run docs:snippets`). This
+// test fails when a guide drifts from its snippets, and renders every snippet
+// module: they run in a temporary working directory that holds the files
+// they read (logo.png, fonts/, letterhead.pdf, src/styles.css).
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import {
+    copyFileSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+    snippetDocuments,
+    syncSnippets,
+} from '../../../../scripts/docs/snippets.ts'
+import { createElement } from 'react'
+import type { Engine, RenderResult } from '../../index.ts'
+import { renderToPdfDetailed } from '../../react.ts'
+import { pageCount } from '../fixtures.ts'
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
+const read = (file: string): string =>
+    readFileSync(join(root, file), 'utf8').replaceAll('\r\n', '\n')
+
+const isPdf = (bytes: Uint8Array): boolean =>
+    new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+
+const modules = [
+    'usage/quick-start.tsx',
+    'usage/engine.tsx',
+    'usage/react.tsx',
+    'usage/factories.tsx',
+    'usage/components.tsx',
+    'usage/styling.tsx',
+    'usage/tables.tsx',
+    'usage/templates.tsx',
+    'usage/assets.tsx',
+    'usage/errors.tsx',
+    'usage/performance.tsx',
+    'migration/mapping.tsx',
+    'migration/invoice.tsx',
+] as const
+
+type Module = Record<string, unknown>
+const loaded = new Map<string, Module>()
+let workspace = ''
+
+const exported = <T>(module: string, name: string): T => {
+    const value = loaded.get(module)?.[name]
+    if (value === undefined) throw new Error(`${module} exports no ${name}`)
+    return value as T
+}
+
+const cleanResult = (module: string, name = 'result'): RenderResult => {
+    const result = exported<RenderResult>(module, name)
+    expect(isPdf(result.pdf)).toBe(true)
+    expect(result.warnings).toEqual([])
+    return result
+}
+
+beforeAll(async () => {
+    workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-docs-'))
+    mkdirSync(join(workspace, 'fonts'))
+    mkdirSync(join(workspace, 'src'))
+    const copy = (from: string, to: string): void =>
+        copyFileSync(join(root, from), join(workspace, to))
+    copy('fixtures/images/rgb.png', 'logo.png')
+    copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
+    copy('web/src/fonts/NotoSans-Regular.ttf', 'fonts/Brand-Regular.ttf')
+    copy('web/src/fonts/NotoSans-Bold.ttf', 'fonts/Brand-Bold.ttf')
+    writeFileSync(
+        join(workspace, 'src/styles.css'),
+        "@import 'tailwindcss';\n\n@theme {\n    --color-brand: #0f766e;\n}\n",
+    )
+    const cwd = process.cwd()
+    process.chdir(workspace)
+    try {
+        const imported = await Promise.all(
+            modules.map(
+                async (module) =>
+                    (await import(
+                        new URL(module, import.meta.url).href
+                    )) as Module,
+            ),
+        )
+        for (const [index, module] of modules.entries()) {
+            loaded.set(module, imported[index] ?? {})
+        }
+    } finally {
+        process.chdir(cwd)
+    }
+})
+
+afterAll(() => {
+    if (workspace !== '') rmSync(workspace, { recursive: true, force: true })
+})
+
+describe('guides', () => {
+    for (const document of snippetDocuments) {
+        test(`${document} matches its snippets`, () => {
+            const markdown = read(document)
+            const result = syncSnippets(markdown, read)
+            expect(result.problems).toEqual([])
+            expect(result.markdown).toBe(markdown)
+        })
+    }
+})
+
+describe('usage snippets', () => {
+    test('quick start writes a PDF', () => {
+        const pdf = exported<Uint8Array>('usage/quick-start.tsx', 'pdf')
+        expect(isPdf(pdf)).toBe(true)
+        expect(readFileSync(join(workspace, 'invoice.pdf'))).toEqual(
+            Buffer.from(pdf),
+        )
+    })
+
+    test('engine methods render the same bytes', () => {
+        const module = 'usage/engine.tsx'
+        const pdf = exported<Uint8Array>(module, 'pdf')
+        expect(exported<Uint8Array>(module, 'sameBytes')).toEqual(pdf)
+        expect(exported<number>(module, 'pageCount')).toBe(1)
+        expect(exported<unknown[]>(module, 'warnings')).toEqual([])
+        expect(exported<unknown[]>(module, 'diagnostics')).toEqual([])
+        expect(exported<string>(module, 'backend')).toBe('wasm')
+    })
+
+    test('React route handler returns a PDF response', async () => {
+        const invoiceResponse = exported<(id: string) => Promise<Response>>(
+            'usage/react.tsx',
+            'invoiceResponse',
+        )
+        const response = await invoiceResponse('2026-001')
+        expect(response.headers.get('content-type')).toBe('application/pdf')
+        expect(isPdf(new Uint8Array(await response.arrayBuffer()))).toBe(true)
+    })
+
+    test('factories render and renderToIr returns the IR', () => {
+        const module = 'usage/factories.tsx'
+        expect(isPdf(exported<Uint8Array>(module, 'pdf'))).toBe(true)
+        expect(exported(module, 'ir')).toMatchObject({
+            pages: [{ children: [{ t: 'text', text: 'Hello' }] }],
+        })
+    })
+
+    test('components render', () => {
+        const pdf = exported<Uint8Array>('usage/components.tsx', 'pdf')
+        expect(isPdf(pdf)).toBe(true)
+        expect(pageCount(pdf)).toBeGreaterThanOrEqual(5)
+    })
+
+    test('styling and themes render without warnings', () => {
+        cleanResult('usage/styling.tsx')
+        cleanResult('usage/styling.tsx', 'appResult')
+        expect(
+            exported<unknown[]>('usage/styling.tsx', 'themeWarnings'),
+        ).toEqual([])
+    })
+
+    test('tables, templates and assets render without warnings', () => {
+        expect(cleanResult('usage/tables.tsx').pageCount).toBeGreaterThan(10)
+        expect(cleanResult('usage/templates.tsx').pageCount).toBeGreaterThan(3)
+        cleanResult('usage/assets.tsx')
+    })
+
+    test('errors, warnings, strict mode and diagnostics are as documented', () => {
+        const module = 'usage/errors.tsx'
+        expect(exported<string>(module, 'report')).toStartWith(
+            'INVALID_DOCUMENT: ',
+        )
+        expect(exported<unknown[]>(module, 'warnings')).toMatchObject([
+            { code: 'UNKNOWN_CLASS', class: 'pading-4', suggestion: 'p-4' },
+            { code: 'IGNORED_VARIANT', class: 'hover:underline' },
+        ])
+        expect(exported<string>(module, 'strictCode')).toBe('UNSUPPORTED_CLASS')
+        expect(exported<unknown[]>(module, 'diagnostics')).toMatchObject([
+            { page: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]' },
+        ])
+    })
+
+    test('batch renders one PDF per customer', () => {
+        const pdfs = exported<Uint8Array[]>('usage/performance.tsx', 'pdfs')
+        expect(pdfs).toHaveLength(20)
+        expect(pdfs.every(isPdf)).toBe(true)
+    })
+})
+
+describe('migration snippets', () => {
+    test('the mapping examples render, write and wrap the PDF', async () => {
+        const module = 'migration/mapping.tsx'
+        const pdf = exported<Uint8Array>(module, 'pdf')
+        expect(isPdf(pdf)).toBe(true)
+        expect(pageCount(pdf)).toBeGreaterThanOrEqual(3)
+        const response = exported<Response>(module, 'response')
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(pdf)
+        expect(exported<Blob>(module, 'blob').size).toBe(pdf.byteLength)
+    })
+
+    test('the S2 invoice renders on one page without warnings', async () => {
+        const module = 'migration/invoice.tsx'
+        expect(isPdf(exported<Uint8Array>(module, 'pdf'))).toBe(true)
+        const InvoiceDocument = exported<(props: { invoice: unknown }) => null>(
+            module,
+            'InvoiceDocument',
+        )
+        const result = await renderToPdfDetailed(
+            createElement(InvoiceDocument, {
+                invoice: exported(module, 'sampleInvoice'),
+            }),
+            { engine: exported<Engine>(module, 'engine') },
+        )
+        expect(result.warnings).toEqual([])
+        expect(result.pageCount).toBe(1)
+    })
+})

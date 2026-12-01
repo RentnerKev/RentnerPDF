@@ -23,8 +23,12 @@
         "jsx": "react-jsxdev",
         "jsxImportSource": "@rentnerkev/pdf",
         "paths": {
+            "@rentnerkev/pdf": ["./web/src/index.ts"],
             "@rentnerkev/pdf/jsx-runtime": ["./web/src/jsx-runtime.ts"],
-            "@rentnerkev/pdf/jsx-dev-runtime": ["./web/src/jsx-dev-runtime.ts"]
+            "@rentnerkev/pdf/jsx-dev-runtime": ["./web/src/jsx-dev-runtime.ts"],
+            "@rentnerkev/pdf/node": ["./web/src/node.ts"],
+            "@rentnerkev/pdf/react": ["./web/src/react.ts"],
+            "@rentnerkev/pdf/tailwind-merge": ["./web/src/tailwind-merge.ts"]
         },
         "types": ["node"]
     },
