@@ -230,7 +230,7 @@ const blob = new Blob([pdf], { type: 'application/pdf' })
 ```
 
 - Without React, `render()` or `engine.render()` from `@rentnerkev/pdf` return the same bytes.
-- Streaming output (`renderToStream`) is planned; a PDF is written completely before it is returned.
+- `engine.renderToStream()` (own JSX runtime and factories) returns a `ReadableStream`; on the React path, wrap the bytes as above. Both write the whole PDF before the first chunk; writing pages into the stream while they are rendered is planned after 1.0.
 - In the browser, the WebAssembly engine renders to bytes that `new Blob()` and `URL.createObjectURL()` show in an `<iframe>` (see the [playground](usage.md#playground)). `PDFViewer`, `PDFDownloadLink`, `BlobProvider` and `usePDF` have no equivalent yet.
 
 ## No equivalent yet
