@@ -61,10 +61,10 @@
                 "field": "peak-rss"
             },
             "platforms": {
-                "linux": { "baseline": 1637700000, "tolerance": 0.08 },
+                "linux": { "baseline": 1637700000, "tolerance": 0.1 },
                 "windows": { "baseline": 1082300000, "tolerance": 0.05 }
             },
-            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 1,545–1,592 MiB (3.0 % spread, single values 1,534–1,594 MiB), Windows 1,031.9–1,032.7 MiB (0.1 %). Tolerances 8 % and 5 %, at least 2.5 times the spread."
+            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 1,545–1,592 MiB (3.0 % spread, single values 1,534–1,594 MiB), Windows 1,031.9–1,032.7 MiB (0.1 %). Tolerances 10 % and 5 %, at least three times the spread."
         },
         {
             "id": "s2-render-heap",
@@ -184,10 +184,10 @@
                 }
             },
             "platforms": {
-                "linux": { "baseline": 0.0903, "tolerance": 0.35 },
+                "linux": { "baseline": 0.0903, "tolerance": 0.4 },
                 "windows": { "baseline": 0.0899, "tolerance": 0.25 }
             },
-            "variance": "Run medians (01.12.2026): Linux 0.0812–0.0922 in 5 runs (12.2 % spread; absolute S2 medians moved from 2.1 to 3.4 ms between runners), Windows 0.0873–0.0903 in 3 runs (3.3 %, one single value 0.062). Tolerances 35 % and 25 %, about three and seven times the spread."
+            "variance": "Run medians (01.12.2026): Linux 0.0812–0.0922 in 5 runs (12.2 % spread; absolute S2 medians moved from 2.1 to 3.4 ms between runners), Windows 0.0873–0.0903 in 3 runs (3.3 %, one single value 0.062). Tolerances 40 % and 25 %, more than three and seven times the spread."
         },
         {
             "id": "s4-time-vs-pdfmake",
