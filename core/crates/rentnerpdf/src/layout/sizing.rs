@@ -93,11 +93,18 @@ impl BoxTree {
                     let entry = tree.by_node(node);
                     let resolve = |handle, basis| calc.resolve(handle, basis);
                     match &entry.kind {
+                        // Taffy passes no known size to the measure function when
+                        // it performs layout, so a known width was shrunk to fit
+                        // and clamped to the min-content width. Lines break at the
+                        // box's final width (a word wider than the box overflows
+                        // it), so the height must be measured at that width too.
                         BoxKind::Text(leaf) => compute_leaf_layout(
                             inputs,
                             &entry.style,
                             resolve,
-                            |known, available| leaf.measure(known, available),
+                            |known, available| {
+                                leaf.measure(known.or(inputs.known_dimensions), available)
+                            },
                         ),
                         // A replaced box: its own used size becomes the known size.
                         BoxKind::Image(leaf) => {

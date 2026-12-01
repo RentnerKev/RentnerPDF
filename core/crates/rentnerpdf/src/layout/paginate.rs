@@ -15,7 +15,9 @@
 //!   ones to the last; other fragments reach the bottom of the page.
 //! - Spacing between siblings (collapsed margins, gaps) that adjoins an
 //!   unforced break is truncated; after a forced break it is kept (CSS
-//!   Fragmentation 3, §5.2).
+//!   Fragmentation 3, §5.2). Space after the last content of a page's flow
+//!   (the last child's bottom margin) is truncated as well: it never moves
+//!   content to another page.
 //! - `break-before-page`/`break-after-page` force breaks except at the top
 //!   of a page and after the last box; when a box cannot start on a page,
 //!   the break moves back over `break-after-avoid` (`keep-with-next`) and
