@@ -235,6 +235,12 @@ impl DataSpec {
 
 /// A document of `height`-point pages with `before` above the table.
 fn document(height: u16, before: usize, table: Value, channel: bool) -> String {
+    templated(height, before, table, channel, false)
+}
+
+/// Like [`document`], with a page header and a footer with the page number
+/// when `regions` is set.
+fn templated(height: u16, before: usize, table: Value, channel: bool, regions: bool) -> String {
     let mut children: Vec<Value> = (0..before)
         .map(|index| json!({ "t": "text", "text": format!("Absatz {index}") }))
         .collect();
@@ -249,6 +255,14 @@ fn document(height: u16, before: usize, table: Value, channel: bool) -> String {
     });
     if channel {
         document["channel"] = json!({ "text": 0, "ends": 1, "values": 2 });
+    }
+    if regions {
+        document["pages"][0]["header"] =
+            json!({ "t": "text", "text": "Journal", "className": "mb-[4pt]" });
+        document["pages"][0]["footer"] = json!({
+            "t": "text",
+            "text": ["Seite ", { "t": "pageNumber" }, " von ", { "t": "totalPages" }],
+        });
     }
     document.to_string()
 }
@@ -394,6 +408,27 @@ fn ledger(rows: usize) -> DataSpec {
 #[test]
 fn a_ledger_paginates_like_the_element_table() {
     let (data, element) = both(&ledger(60), 260, 1);
+    assert!(data.page_count() > 2, "{} pages", data.page_count());
+    same_layout(&data, &element).unwrap();
+    invariants::check(&data).unwrap();
+}
+
+#[test]
+fn a_ledger_between_header_and_footer_paginates_like_the_element_table() {
+    let spec = ledger(60);
+    let (table, buffers) = spec.data();
+    let data = try_lay_out_with_assets(
+        &templated(300, 1, table, true, true),
+        buffers,
+        &Limits::default(),
+    )
+    .unwrap_or_else(|error| panic!("data table: {error}"));
+    let element = try_lay_out_with_assets(
+        &templated(300, 1, spec.element(), false, true),
+        Vec::new(),
+        &Limits::default(),
+    )
+    .unwrap_or_else(|error| panic!("element table: {error}"));
     assert!(data.page_count() > 2, "{} pages", data.page_count());
     same_layout(&data, &element).unwrap();
     invariants::check(&data).unwrap();

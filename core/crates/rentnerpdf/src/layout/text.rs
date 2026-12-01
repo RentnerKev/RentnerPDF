@@ -3,6 +3,7 @@
 
 use taffy::AvailableSpace;
 
+use super::fields::FieldText;
 use super::paint_style::fill;
 use crate::display::Fill;
 use crate::error::Error;
@@ -26,6 +27,8 @@ pub(crate) struct TextLeaf {
     max_content_height: f32,
     /// The lines at the final content width, set after sizing.
     pub(super) lines: LineLayout,
+    /// Placeholders of the text and the text it is shaped with.
+    pub(super) fields: Option<Box<FieldText>>,
 }
 
 impl TextLeaf {
@@ -54,7 +57,32 @@ impl TextLeaf {
             shaped,
             style,
             transform: text_style.text_transform,
+            fields: None,
         })
+    }
+
+    /// Shapes `text` in place of the current text, with the same style;
+    /// placeholders stay. Lines are broken again by the next sizing.
+    pub(super) fn set_text(
+        &mut self,
+        typesetter: &mut Typesetter<'_>,
+        text: &str,
+    ) -> Result<(), Error> {
+        let transformed = transform(text, self.transform);
+        self.shaped = if self.style.font_size > 0.0 {
+            typesetter.shape(transformed.as_deref().unwrap_or(text), &self.style)?
+        } else {
+            ShapedText::default()
+        };
+        let max_content_layout = self.shaped.lines_at(&self.style, f32::INFINITY);
+        self.min_content = self.shaped.min_content_width();
+        self.max_content = max_content_layout.width;
+        self.max_content_height = max_content_layout.height;
+        self.lines = LineLayout::default();
+        if let Some(fields) = &mut self.fields {
+            text.clone_into(&mut fields.current);
+        }
+        Ok(())
     }
 
     /// The same paragraph style with another text, broken into lines at
@@ -81,6 +109,7 @@ impl TextLeaf {
             shaped,
             style: self.style.clone(),
             transform: self.transform,
+            fields: None,
         };
         leaf.set_width(width);
         Ok(leaf)

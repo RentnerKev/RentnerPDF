@@ -12,6 +12,7 @@
 mod assets;
 mod channel;
 mod decode;
+mod diagnostic;
 mod display;
 mod engine;
 mod error;
@@ -26,6 +27,7 @@ mod table;
 pub mod text;
 mod warning;
 
+pub use diagnostic::{WrapDiagnostic, WrapReason};
 pub use engine::{CacheOptions, Engine, EngineOptions, RenderInput, RenderOutput};
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;

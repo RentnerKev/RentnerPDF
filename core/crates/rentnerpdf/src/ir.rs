@@ -4,11 +4,17 @@
 //! `web/src/ir/ir.generated.ts` from them (feature `typescript`). Lengths are
 //! PDF points (1/72 in). v0 grows with Phase 1; it is not stable before 1.0.
 
+mod fields;
 mod style;
 mod table;
+mod template;
 
 use serde::Deserialize;
 
+pub use fields::{
+    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberStyle, PageScope, Placeholder,
+    TextContent, TextPart, TotalPagesField,
+};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
     FlexWrap, FontStyle, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style, StyleLength,
@@ -18,6 +24,8 @@ pub use table::{
     CellNode, ChannelRange, NumberFormat, RowChild, RowNode, RunningTotals, TableChild,
     TableColumn, TableFooter, TableNode,
 };
+pub(crate) use template::{MAX_NUMBERING_START, RegionKind, VariantKind};
+pub use template::{Override, PageNumbering, PageVariant};
 
 /// IR version this engine reads.
 pub const IR_VERSION: u32 = 0;
@@ -99,8 +107,10 @@ pub struct Bookmark {
     pub level: Option<u8>,
 }
 
-/// A page template; content that does not fit continues on further pages of
-/// the same size.
+/// A page template (a section); content that does not fit continues on
+/// further pages of the same size. The header sits at the top and the
+/// footer at the bottom of every page's content box; the content takes the
+/// space between them.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(deny_unknown_fields)]
@@ -123,6 +133,29 @@ pub struct Page {
     /// this template, for example company stationery.
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub letterhead: Option<Letterhead>,
+    /// Content at the top of every page's content box, laid out at the
+    /// content width; placeholders in it show each page's values.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub header: Option<Node>,
+    /// Content at the bottom of every page's content box.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub footer: Option<Node>,
+    /// Overrides for the template's first page.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub first: Option<PageVariant>,
+    /// Overrides for odd pages (page 1, 3, … of the document).
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub odd: Option<PageVariant>,
+    /// Overrides for even pages of the document.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub even: Option<PageVariant>,
+    /// Overrides for the template's last page, the page where its content
+    /// ends.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub last: Option<PageVariant>,
+    /// Restarts or restyles the page numbers from this template on.
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub numbering: Option<PageNumbering>,
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
     pub children: Vec<Node>,
@@ -258,6 +291,11 @@ pub struct ViewNode {
     /// application. Each page fragment of the box is clickable.
     pub href: Option<String>,
     pub bookmark: Option<Bookmark>,
+    /// Running markers set where the box starts (`{ name, value }`), shown
+    /// by `marker` placeholders in headers and footers.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<MarkerSet>>", optional))]
+    pub markers: Vec<MarkerSet>,
 }
 
 /// A paragraph of text; `\n` starts a new line.
@@ -265,7 +303,9 @@ pub struct ViewNode {
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct TextNode {
-    pub text: String,
+    /// The text, or strings and placeholders (`pageNumber`, `totalPages`,
+    /// `marker`) that the engine fills per page.
+    pub text: TextContent,
     /// Tailwind CSS v4 utility classes, for example `text-sm text-gray-600`.
     #[serde(rename = "className")]
     pub class_name: Option<String>,
@@ -281,6 +321,11 @@ pub struct TextNode {
     /// the document.
     pub id: Option<String>,
     pub bookmark: Option<Bookmark>,
+    /// Running markers set where the text starts; a marker without a value
+    /// takes the text.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<MarkerSet>>", optional))]
+    pub markers: Vec<MarkerSet>,
 }
 
 /// A raster image (PNG, JPEG, GIF or WebP), laid out as an atomic replaced

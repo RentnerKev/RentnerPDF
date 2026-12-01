@@ -179,6 +179,23 @@ describe('Table with data and columns', () => {
         )
     })
 
+    test('reports table breaks as wrap diagnostics with the JSX source', async () => {
+        const engine = await createEngine({ backend: 'native' })
+        const result = await engine.renderDetailed(<Ledger rows={bookings} />)
+        const breaks = result.diagnostics.filter(
+            (diagnostic) => diagnostic.reason === 'DOES_NOT_FIT',
+        )
+        expect(breaks).toHaveLength(result.pageCount - 1)
+        for (const diagnostic of breaks) {
+            expect(diagnostic.path).toStartWith(
+                'pages[0].children[0].children[',
+            )
+            expect(diagnostic.source?.fileName).toEndWith(
+                'data-tables.test.tsx',
+            )
+        }
+    })
+
     test('reports class problems at the column', async () => {
         const engine = await createEngine({ backend: 'native' })
         const result = await engine.renderDetailed(

@@ -6,7 +6,9 @@
 mod common;
 
 use common::{default_engine, noto_sans};
-use rentnerpdf::{Engine, EngineOptions, Error, ErrorCode, Limits, RenderInput, WarningCode};
+use rentnerpdf::{
+    Engine, EngineOptions, Error, ErrorCode, Limits, RenderInput, WarningCode, WrapReason,
+};
 use serde_json::{Value, json};
 
 /// Channel buffers built like the TypeScript encoder builds them.
@@ -60,6 +62,12 @@ fn document(table: Value) -> String {
 /// A ledger with `rows` rows: date, text and amount (summed).
 fn ledger(rows: usize) -> (Value, Vec<Vec<u8>>) {
     let mut channel = Channel::default();
+    let table = ledger_in(&mut channel, rows);
+    (table, channel.buffers())
+}
+
+/// The ledger table with its cells appended to `channel`.
+fn ledger_in(channel: &mut Channel, rows: usize) -> Value {
     let dates: Vec<String> = (0..rows)
         .map(|row| format!("{:02}.12.2026", row % 28 + 1))
         .collect();
@@ -79,7 +87,7 @@ fn ledger(rows: usize) -> (Value, Vec<Vec<u8>>) {
     let dates = channel.text(&dates.iter().map(String::as_str).collect::<Vec<_>>());
     let texts = channel.text(&texts);
     let amounts = channel.values(&amounts);
-    let table = json!({
+    json!({
         "t": "table",
         "rows": rows,
         "cellClassName": "px-2 py-1",
@@ -100,8 +108,7 @@ fn ledger(rows: usize) -> (Value, Vec<Vec<u8>>) {
         ],
         "runningTotals": { "carryForwardLabel": "Übertrag", "broughtForwardLabel": "Übertrag" },
         "footer": { "label": "Summe", "className": "font-bold border-t" },
-    });
-    (table, channel.buffers())
+    })
 }
 
 fn render(
@@ -363,4 +370,67 @@ fn class_warnings_name_the_column() {
         .expect("unknown class warning");
     assert_eq!(warning.path(), Some("pages[0].children[1].columns[1]"));
     assert_eq!(output.warnings.len(), 1, "reported once for 20 rows");
+}
+
+#[test]
+fn data_table_breaks_are_wrap_diagnostics() {
+    let (table, buffers) = ledger(200);
+    let output = render(&default_engine(), &document(table), buffers).expect("render");
+    let breaks: Vec<_> = output
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.reason() == WrapReason::DoesNotFit)
+        .collect();
+    // One per table break, at the first body row of the next page.
+    assert_eq!(
+        breaks.len(),
+        output.page_count - 1,
+        "{:?}",
+        output.diagnostics
+    );
+    for (index, diagnostic) in breaks.iter().enumerate() {
+        assert_eq!(diagnostic.page(), index);
+        assert!(
+            diagnostic
+                .path()
+                .starts_with("pages[0].children[1].children["),
+            "{diagnostic}"
+        );
+    }
+}
+
+#[test]
+fn data_tables_work_in_page_templates() {
+    // A small data table in the header shares the channel with the body's.
+    let mut channel = Channel::default();
+    let lines = channel.text(&["Kontoauszug 12/2026", "Konto 4711"]);
+    let table = ledger_in(&mut channel, 120);
+    let json = json!({
+        "v": 0,
+        "pages": [{
+            "className": "p-[20mm] text-[10pt]",
+            "header": {
+                "t": "table",
+                "rows": 2,
+                "className": "mb-2",
+                "columns": [{ "key": "line", "text": lines }],
+            },
+            "footer": {
+                "t": "text",
+                "text": ["Seite ", { "t": "pageNumber" }, " von ", { "t": "totalPages" }],
+            },
+            "children": [{ "t": "text", "text": "Kontoauszug" }, table],
+        }],
+        "channel": { "text": 0, "ends": 1, "values": 2 },
+    })
+    .to_string();
+    let output = render(&default_engine(), &json, channel.buffers()).expect("render");
+    assert!(output.page_count >= 3, "{} pages", output.page_count);
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    // The header shows on every page; the table breaks below it.
+    assert!(output.diagnostics.iter().all(|diagnostic| {
+        diagnostic
+            .path()
+            .starts_with("pages[0].children[1].children[")
+    }));
 }

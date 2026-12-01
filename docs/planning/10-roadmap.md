@@ -56,7 +56,7 @@ Status (01.12.2026): **complete.** The exit criteria pass on `main` at `d586e56`
 
 Exit: invoice, report and 10k-row table corpus pass; S4/S5 benchmarks run against all competitors.
 
-Phase 2 runs in two rounds: round 1 is graphics and navigation plus tables (two parallel branches), round 2 page templates, placeholders, wrap diagnostics and data-driven tables.
+Phase 2 runs in two rounds: round 1 is graphics and navigation plus tables (two parallel branches), round 2 page templates, placeholders, wrap diagnostics and data-driven tables (two parallel branches).
 
 Status (01.12.2026), round 1, tables: element-based `Table`/`Row`/`Cell` from JSX and factories to the PDF. Column sizing (fixed, percentage, `fr`, `auto` from min/max-content), column and row spans, cell padding, borders and backgrounds from `className`, zebra rows with `odd:`/`even:` counted per section, vertical alignment (`align-*`), header and footer rows repeated on every page (or once), rows kept atomic with keep and forced breaks between them, rows taller than a page forced with a diagnostic, and running totals with carried-forward and brought-forward rows from integer `value` cells and a number format that the data-driven `columns` of round 2 reuse. Table splits record wrap diagnostics in the internal model. Tests: scenario and property tests (every body row once and in order, header on every table page, carried-forward equals the running sum, brought-forward equals the previous carried-forward), a table corpus document with snapshots and visual baselines, and S2 for all three libraries (without "Page x of y" until placeholders). Open for round 2: `renderDetailed()` diagnostics, page templates and placeholders (`pageNumber`/`totalPages`), data-driven tables with the columnar channel and S4; later: collapsing borders, splitting rows taller than a page, baseline alignment of cells.
 
@@ -69,6 +69,15 @@ Status (01.12.2026), round 1, graphics and navigation: done in a second branch, 
 - **Quality and benchmarks:** corpus documents `graphics` and `navigation` in the snapshot, visual, determinism and WebAssembly parity suites (links and bookmarks in the snapshots); S5 (50 JPEGs + 20 alpha PNGs) runs for React-PDF, pdfmake and RentnerPDF with an image count in the correctness gate.
 
 Moved on from round 1: inline links inside paragraphs (need `Span`), link alt text and structure for tagged PDF (Phase 5), the WASM size growth from krilla-svg (+45 % gzip; trimming in Phase 4), and a generated list of the Rust crates compiled into the binaries for the third-party notices.
+
+Status (01.12.2026), round 2, page templates, placeholders and diagnostics; details in [05 – API](05-api.md) and [04 – Architecture](04-architecture.md#d-03--layout-and-pagination-model):
+
+- **Headers, footers and page templates:** `Page` `header`/`footer` and the variants `first`, `odd`, `even` and `last` (header, footer, letterhead, `null` removes), so first and following pages get different stationery; every `Page` is a section with optional `numbering` (restart, Roman and alphabetic formats) and PDF page labels.
+- **Placeholders (D-10):** `PageNumber`, `TotalPages` (document or section) and `Marker` (running headers with `first`, `last`, `start`, `firstExcept`, set by `marker` on texts and views) evaluated in Rust after pagination, in headers, footers and the content, as real text; headers whose values change their height and content texts get the bounded re-run.
+- **Wrap diagnostics:** `renderDetailed()` returns them (Rust `RenderOutput.diagnostics`, napi, WASM, TypeScript with JSX source locations).
+- **Quality and benchmarks:** scenario tests, property invariants for variants, page numbers, counts and markers (5,000 cases locally), Rust behaviour and TypeScript tests, the corpus document `page-templates` in the snapshot, visual, determinism and WebAssembly parity suites; S3 prints "Page x of y" in all three libraries again.
+
+Moved on from round 2: page-number cross references ("see page 12") and per-page JavaScript callbacks (D-10 keeps them out), `Section` as a separate component (a `Page` template already is a section), "Page x of y" in S2 (back once the data-table work in parallel has landed), markers on tables and images (wrap them in a `View`), and mirrored margins for odd and even pages.
 
 Status (01.12.2026), round 2, data-driven tables: done in their own branch, next to page templates and placeholders; details in [05 – API](05-api.md#data-driven-tables-phase-2-round-2) and [04 – Architecture](04-architecture.md#d-06--bindings-and-boundary-transfer):
 

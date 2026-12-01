@@ -42,7 +42,65 @@ style?: Style,
  * A page of an existing PDF drawn behind the content of every page of
  * this template, for example company stationery.
  */
-letterhead?: Letterhead, children?: Array<Node>, };
+letterhead?: Letterhead, 
+/**
+ * Content at the top of every page's content box, laid out at the
+ * content width; placeholders in it show each page's values.
+ */
+header?: Node, 
+/**
+ * Content at the bottom of every page's content box.
+ */
+footer?: Node, 
+/**
+ * Overrides for the template's first page.
+ */
+first?: PageVariant, 
+/**
+ * Overrides for odd pages (page 1, 3, … of the document).
+ */
+odd?: PageVariant, 
+/**
+ * Overrides for even pages of the document.
+ */
+even?: PageVariant, 
+/**
+ * Overrides for the template's last page, the page where its content
+ * ends.
+ */
+last?: PageVariant, 
+/**
+ * Restarts or restyles the page numbers from this template on.
+ */
+numbering?: PageNumbering, children?: Array<Node>, };
+
+export type PageVariant = { 
+/**
+ * The header of these pages; `null` for none.
+ */
+header?: Node | null, 
+/**
+ * The footer of these pages; `null` for none.
+ */
+footer?: Node | null, 
+/**
+ * The letterhead of these pages; `null` for none.
+ */
+letterhead?: Letterhead | null, };
+
+export type PageNumbering = { 
+/**
+ * The number of the template's first page; without it, numbering
+ * continues from the previous page. From 1.
+ */
+start?: number, 
+/**
+ * How `pageNumber` placeholders and the PDF page labels write the
+ * numbers; default decimal.
+ */
+format?: PageNumberStyle, };
+
+export type PageNumberStyle = "decimal" | "lowerRoman" | "upperRoman" | "lowerAlpha" | "upperAlpha";
 
 export type Letterhead = { 
 /**
@@ -92,9 +150,19 @@ id?: string,
  * `http`, `https`, `mailto` or `tel` URI opens in the viewer's
  * application. Each page fragment of the box is clickable.
  */
-href?: string, bookmark?: Bookmark, };
+href?: string, bookmark?: Bookmark, 
+/**
+ * Running markers set where the box starts (`{ name, value }`), shown
+ * by `marker` placeholders in headers and footers.
+ */
+markers?: Array<MarkerSet>, };
 
-export type TextNode = { text: string, 
+export type TextNode = { 
+/**
+ * The text, or strings and placeholders (`pageNumber`, `totalPages`,
+ * `marker`) that the engine fills per page.
+ */
+text: TextContent, 
 /**
  * Tailwind CSS v4 utility classes, for example `text-sm text-gray-600`.
  */
@@ -119,7 +187,56 @@ alt?: string,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: Bookmark, };
+id?: string, bookmark?: Bookmark, 
+/**
+ * Running markers set where the text starts; a marker without a value
+ * takes the text.
+ */
+markers?: Array<MarkerSet>, };
+
+export type TextContent = string | Array<TextPart>;
+
+export type TextPart = string | Placeholder;
+
+export type Placeholder = { "t": "pageNumber" } & PageNumberField | { "t": "totalPages" } & TotalPagesField | { "t": "marker" } & MarkerField;
+
+export type PageNumberField = { 
+/**
+ * How the number is written; default the page template's
+ * `numbering.format`, else decimal.
+ */
+format?: PageNumberStyle, };
+
+export type TotalPagesField = { 
+/**
+ * Default `document`.
+ */
+scope?: PageScope, 
+/**
+ * How the count is written; default decimal.
+ */
+format?: PageNumberStyle, };
+
+export type PageScope = "document" | "section";
+
+export type MarkerField = { 
+/**
+ * The marker's name, as content nodes set it (`markers`).
+ */
+name: string, 
+/**
+ * Which value: default `first`.
+ */
+select?: MarkerSelect, };
+
+export type MarkerSelect = "first" | "last" | "start" | "firstExcept";
+
+export type MarkerSet = { name: string, 
+/**
+ * The marker's value; a text node defaults to its text, other nodes
+ * need one.
+ */
+value?: string, };
 
 export type ImageNode = { 
 /**

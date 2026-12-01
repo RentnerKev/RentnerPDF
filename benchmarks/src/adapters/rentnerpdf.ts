@@ -4,10 +4,12 @@ import type {
     DataTableProps,
     DocumentProps,
     ImageProps,
+    PageNumberProps,
     PageProps,
     RowProps,
     TableProps,
     TextProps,
+    TotalPagesProps,
     ViewProps,
 } from '../../../web/src/components/Types/props.ts'
 import type {
@@ -44,6 +46,8 @@ interface RentnerPdf {
     Table: Component<TableProps<PdfNode> | DataTableProps<LedgerRow>>
     Row: Component<RowProps<PdfNode>>
     Cell: Component<CellProps<PdfNode>>
+    PageNumber: Component<PageNumberProps>
+    TotalPages: Component<TotalPagesProps>
 }
 
 /** `@rentnerkev/pdf/jsx-runtime`: what the JSX transform compiles to. */
@@ -94,7 +98,15 @@ const helloComponent = (
 // The S3 report, written as JSX (compiled to `jsx()` as above):
 //
 //     <Document title={report.title}>
-//         <Page size="A4" className="pt-14 px-19 pb-[64pt] text-[10pt] leading-[14pt]">
+//         <Page
+//             size="A4"
+//             className="pt-14 px-19 pb-[28pt] text-[10pt] leading-[14pt]"
+//             footer={
+//                 <Text className="pt-[27pt] text-right text-[7pt] leading-[9pt] text-gray-500">
+//                     Page <PageNumber /> of <TotalPages />
+//                 </Text>
+//             }
+//         >
 //             {report.chapters.map((chapter, index) => [
 //                 <Text role="h1" className={index > 0 ? `${chapterClass} break-before-page` : chapterClass}>
 //                     {chapter.title}
@@ -110,12 +122,14 @@ const helloComponent = (
 //
 // The space above a section heading is padding, which does not collapse
 // with the previous paragraph's margin, as in the other libraries. Like them,
-// S3 has no keep-with-next for headings.
+// S3 has no keep-with-next for headings. The footer takes its space from the
+// content box: 28 pt of page padding plus the footer's 36 pt keep the 64 pt
+// bottom margin of the other libraries, whose footers sit in the margin.
 const chapterClass = 'mb-[12pt] text-[18pt] leading-[24pt] font-bold'
 const sectionClass = 'mb-[4pt] pt-[10pt] text-[12pt] leading-[16pt] font-bold'
 
 const reportComponent = (
-    { Document, Page, Text }: RentnerPdf,
+    { Document, Page, Text, PageNumber, TotalPages }: RentnerPdf,
     { jsx }: JsxRuntime,
 ): Component<{ report: ReportData }> =>
     function Report({ report }) {
@@ -125,7 +139,17 @@ const reportComponent = (
             title: report.title,
             children: jsx(Page, {
                 size: 'A4',
-                className: 'pt-14 px-19 pb-[64pt] text-[10pt] leading-[14pt]',
+                className: 'pt-14 px-19 pb-[28pt] text-[10pt] leading-[14pt]',
+                footer: jsx(Text, {
+                    className:
+                        'pt-[27pt] text-right text-[7pt] leading-[9pt] text-gray-500',
+                    children: [
+                        'Page ',
+                        jsx(PageNumber, {}),
+                        ' of ',
+                        jsx(TotalPages, {}),
+                    ],
+                }),
                 children: report.chapters.map((chapter, index) => [
                     jsx(Text, {
                         role: 'h1',

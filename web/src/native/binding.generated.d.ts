@@ -46,6 +46,7 @@ export interface NativeRenderResult {
   pdf: Buffer
   pageCount: number
   warnings: Array<NativeWarning>
+  diagnostics: Array<NativeWrapDiagnostic>
 }
 
 /** A warning from `renderDetailed`. */
@@ -59,4 +60,18 @@ export interface NativeWarning {
   class?: string
   /** A replacement class ("did you mean"). */
   suggestion?: string
+}
+
+/**
+ * A wrap diagnostic from `renderDetailed`: why content moved to another
+ * page or was forced onto one.
+ */
+export interface NativeWrapDiagnostic {
+  /** Index of the output page, from 0. */
+  page: number
+  /** IR path of the node, for example `pages[0].children[2]`. */
+  path: string
+  /** Stable reason such as `KEEP_WITH_NEXT`. */
+  reason: string
+  message: string
 }

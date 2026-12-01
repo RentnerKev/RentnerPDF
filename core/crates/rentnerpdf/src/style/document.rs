@@ -54,6 +54,16 @@ pub(crate) struct PageStyle {
     /// Styles of the page's content nodes in document order (pre-order:
     /// a view, then its subtree, then its next sibling).
     pub(crate) nodes: Vec<NodeStyle>,
+    /// Styles of the headers and footers in the order of
+    /// [`Page::regions`](crate::ir::Page): each region's implicit root (the
+    /// page's inherited values without classes) and its nodes in pre-order.
+    pub(crate) regions: Vec<RegionStyle>,
+}
+
+/// The styles of one header or footer.
+pub(crate) struct RegionStyle {
+    pub(crate) root: NodeStyle,
+    pub(crate) nodes: Vec<NodeStyle>,
 }
 
 /// What layout needs from one node's style.
@@ -296,11 +306,28 @@ pub(crate) fn style_document(
             .filter(|color| color.a > 0.0);
         let mut nodes = Vec::new();
         styler.children(&page.children, &path, &inherited, &mut nodes)?;
+        let mut regions = Vec::new();
+        for (slot, node) in page.regions() {
+            let mut region_nodes = Vec::new();
+            let context = NodeContext::new(0, 1, Direction::Ltr);
+            styler.node_styles(
+                node,
+                &slot.path(index),
+                &context,
+                &inherited,
+                &mut region_nodes,
+            )?;
+            regions.push(RegionStyle {
+                root: inherited.node_style(Arc::clone(&UNSTYLED), None),
+                nodes: region_nodes,
+            });
+        }
         pages.push(PageStyle {
             padding,
             background,
             node: inherited.node_style(style, None),
             nodes,
+            regions,
         });
     }
     Ok((DocumentStyles { pages }, styler.warnings))
@@ -326,63 +353,72 @@ impl Styler<'_> {
         for (index, child) in children.iter().enumerate() {
             let path = format!("{parent_path}.children[{index}]");
             let context = NodeContext::new(index, count, Direction::Ltr);
-            match child {
-                Node::View(view) => {
-                    let style = self.node(
-                        view.class_name.as_deref(),
-                        view.style.as_ref(),
-                        &context,
-                        &path,
-                    )?;
-                    let inherited = parent.child(&style);
-                    nodes.push(inherited.node_style(style, None));
-                    self.children(&view.children, &path, &inherited, nodes)?;
-                }
-                Node::Text(text) => {
-                    let style = self.node(
-                        text.class_name.as_deref(),
-                        text.style.as_ref(),
-                        &context,
-                        &path,
-                    )?;
-                    let inherited = parent.child(&style);
-                    let text = inherited.text_style();
-                    nodes.push(inherited.node_style(style, Some(text)));
-                }
-                Node::Image(image) => {
-                    let style = self.node(
-                        image.class_name.as_deref(),
-                        image.style.as_ref(),
-                        &context,
-                        &path,
-                    )?;
-                    let inherited = parent.child(&style);
-                    nodes.push(inherited.node_style(style, None));
-                }
-                Node::Svg(svg) => {
-                    let style = self.node(
-                        svg.class_name.as_deref(),
-                        svg.style.as_ref(),
-                        &context,
-                        &path,
-                    )?;
-                    let inherited = parent.child(&style);
-                    nodes.push(inherited.node_style(style, None));
-                }
-                Node::Table(table) => {
-                    let style = self.node(
-                        table.class_name.as_deref(),
-                        table.style.as_ref(),
-                        &context,
-                        &path,
-                    )?;
-                    let inherited = parent.child(&style);
-                    let index = nodes.len();
-                    nodes.push(inherited.node_style(style, None));
-                    let table_style = self.table(table, &path, &inherited, nodes)?;
-                    if let Some(node) = nodes.get_mut(index) {
-                        node.table = Some(Box::new(table_style));
-                    }
+            self.node_styles(child, &path, &context, parent, nodes)?;
+        }
+        Ok(())
+    }
+
+    /// Styles `node` at `path` and its subtree, in pre-order.
+    fn node_styles(
+        &mut self,
+        child: &Node,
+        path: &str,
+        context: &NodeContext,
+        parent: &Inherited,
+        nodes: &mut Vec<NodeStyle>,
+    ) -> Result<(), Error> {
+        match child {
+            Node::View(view) => {
+                let style = self.node(
+                    view.class_name.as_deref(),
+                    view.style.as_ref(),
+                    context,
+                    path,
+                )?;
+                let inherited = parent.child(&style);
+                nodes.push(inherited.node_style(style, None));
+                self.children(&view.children, path, &inherited, nodes)?;
+            }
+            Node::Text(text) => {
+                let style = self.node(
+                    text.class_name.as_deref(),
+                    text.style.as_ref(),
+                    context,
+                    path,
+                )?;
+                let inherited = parent.child(&style);
+                let text = inherited.text_style();
+                nodes.push(inherited.node_style(style, Some(text)));
+            }
+            Node::Image(image) => {
+                let style = self.node(
+                    image.class_name.as_deref(),
+                    image.style.as_ref(),
+                    context,
+                    path,
+                )?;
+                let inherited = parent.child(&style);
+                nodes.push(inherited.node_style(style, None));
+            }
+            Node::Svg(svg) => {
+                let style =
+                    self.node(svg.class_name.as_deref(), svg.style.as_ref(), context, path)?;
+                let inherited = parent.child(&style);
+                nodes.push(inherited.node_style(style, None));
+            }
+            Node::Table(table) => {
+                let style = self.node(
+                    table.class_name.as_deref(),
+                    table.style.as_ref(),
+                    context,
+                    path,
+                )?;
+                let inherited = parent.child(&style);
+                let index = nodes.len();
+                nodes.push(inherited.node_style(style, None));
+                let table_style = self.table(table, path, &inherited, nodes)?;
+                if let Some(node) = nodes.get_mut(index) {
+                    node.table = Some(Box::new(table_style));
                 }
             }
         }

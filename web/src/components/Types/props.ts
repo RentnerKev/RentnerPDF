@@ -5,8 +5,12 @@
 // props without children; the factories take them.
 import type {
     TableColumn as IrTableColumn,
+    MarkerSelect,
     NumberFormat,
     Orientation,
+    PageNumberStyle,
+    PageNumbering,
+    PageScope,
     PageSize,
     RunningTotals,
     Style,
@@ -83,6 +87,56 @@ export interface PageAttributes extends BoxAttributes {
      * size from the top left corner (above `bg-*`, below the content).
      */
     readonly letterhead?: LetterheadInput
+    /**
+     * Restarts the page numbers at `start` from this template on, or writes
+     * them in another `format` (`'lowerRoman'` for a preface). The PDF's
+     * page labels show the same numbers.
+     */
+    readonly numbering?: PageNumbering
+}
+
+/**
+ * Overrides for some pages of a template: its first page, odd or even pages
+ * of the document, or its last page (where its content ends). `null`
+ * removes the template's header, footer or letterhead on those pages.
+ */
+export interface PageVariantProps<TNode> {
+    readonly header?: TNode | null
+    readonly footer?: TNode | null
+    readonly letterhead?: LetterheadInput | null
+}
+
+/**
+ * Headers, footers and their variants. A header sits at the top and a
+ * footer at the bottom of every page's content box (inside the page
+ * padding); the content takes the space between them. A page takes each of
+ * header, footer and letterhead from `last`, `first`, `odd`/`even`, then
+ * the template itself, whichever sets it first.
+ */
+export interface PageRegionProps<TNode> {
+    /** Content at the top of every page, for example a running title. */
+    readonly header?: TNode
+    /** Content at the bottom of every page, for example "Page 1 of 3". */
+    readonly footer?: TNode
+    readonly first?: PageVariantProps<TNode>
+    readonly odd?: PageVariantProps<TNode>
+    readonly even?: PageVariantProps<TNode>
+    readonly last?: PageVariantProps<TNode>
+}
+
+/** A running marker and its value, for example the current customer. */
+export interface MarkerAssignment {
+    readonly name: string
+    readonly value: string
+}
+
+/**
+ * A running marker a text sets; without a value it takes the text, for
+ * example a chapter heading.
+ */
+export interface TextMarkerAssignment {
+    readonly name: string
+    readonly value?: string
 }
 
 export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
@@ -90,6 +144,12 @@ export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
     readonly role?: string
     /** Language of this subtree as a BCP 47 tag. */
     readonly lang?: string
+    /**
+     * Sets running markers where the box starts, like CSS `string-set`:
+     * `<Marker name="customer" />` in a header or footer shows the value
+     * on every page.
+     */
+    readonly marker?: MarkerAssignment | readonly MarkerAssignment[]
 }
 
 export interface LinkAttributes extends ViewAttributes {
@@ -114,10 +174,44 @@ export interface TextAttributes extends BoxAttributes, NavigationAttributes {
     readonly lang?: string
     /** Replacement text for assistive technology. */
     readonly alt?: string
+    /**
+     * Sets running markers where the text starts: a name takes the text as
+     * value (`<Text role="h1" marker="chapter">Results</Text>`).
+     */
+    readonly marker?:
+        | string
+        | TextMarkerAssignment
+        | readonly (string | TextMarkerAssignment)[]
 }
 
 /** Content of a `text()` node; numbers are converted with `String()`. */
 export type TextContent = string | number | bigint
+
+/** The current page's number. */
+export interface PageNumberProps {
+    /** How the number is written; default the template's `numbering.format`, else decimal. */
+    readonly format?: PageNumberStyle
+}
+
+/** The number of pages of the document, or of the page template (`'section'`). */
+export interface TotalPagesProps {
+    /** Default `'document'`. */
+    readonly scope?: PageScope
+    /** How the count is written; default decimal. */
+    readonly format?: PageNumberStyle
+}
+
+/**
+ * A running marker's value on the current page, like CSS `string()`:
+ * `first` (default) and `last` take the first or last value set on the
+ * page, else the value in effect where the page starts; `start` the value
+ * in effect at the top of the page; `firstExcept` is empty on pages that
+ * set the marker.
+ */
+export interface MarkerProps {
+    readonly name: string
+    readonly select?: MarkerSelect
+}
 
 export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
     /**
@@ -156,8 +250,11 @@ export type TableColumnLayout = Pick<
     'width' | 'align' | 'sum' | 'format'
 >
 
-/** Props of both element and data-driven tables. */
-export interface TableBaseAttributes extends ViewAttributes {
+/**
+ * Props of both element and data-driven tables. Tables set no markers; a
+ * `View` around the table can.
+ */
+export interface TableBaseAttributes extends Omit<ViewAttributes, 'marker'> {
     /** Classes every cell gets before its own, for example `px-2 py-1`. */
     readonly cellClassName?: string
     /** Repeat the header rows on every page the table spans (default `true`). */
@@ -307,7 +404,8 @@ export interface DocumentProps<TNode> extends DocumentAttributes {
     readonly children?: TNode
 }
 
-export interface PageProps<TNode> extends PageAttributes {
+export interface PageProps<TNode>
+    extends PageAttributes, PageRegionProps<TNode> {
     /** Content elements: `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak`, `Keep`. */
     readonly children?: TNode
 }
@@ -366,9 +464,10 @@ export interface KeepProps<TNode> extends KeepAttributes {
 
 export interface TextProps<TNode> extends TextAttributes {
     /**
-     * Strings and numbers, concatenated; components inside `Text` may return
-     * them too. Nested elements such as `View` or a nested `Text` are not part
-     * of IR v0 yet and fail with `INVALID_DOCUMENT`.
+     * Strings and numbers, concatenated, and the placeholders `PageNumber`,
+     * `TotalPages` and `Marker`; components inside `Text` may return them
+     * too. Nested elements such as `View` or a nested `Text` are not part of
+     * IR v0 yet and fail with `INVALID_DOCUMENT`.
      */
     readonly children?: TNode
 }

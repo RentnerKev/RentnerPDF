@@ -16,12 +16,13 @@ mod scenarios;
 mod snapshots;
 mod svg;
 mod tables;
+mod templates;
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use super::flow::EPSILON;
-use super::paginate::{Fragment, FragmentKind, Pagination, WrapReason, paginate};
+use super::paginate::{Fragment, FragmentKind, Pagination, WrapReason};
 use super::tree::{BoxId, BoxTree};
 use crate::assets::{self, AssetCache, Assets};
 use crate::decode::decode;
@@ -46,6 +47,10 @@ static STYLES: LazyLock<StyleSystem> = LazyLock::new(StyleSystem::new);
 struct Laid {
     tree: BoxTree,
     pagination: Pagination,
+    /// What placeholders show on each page.
+    facts: super::fields::Facts,
+    /// Headers and footers, painted per page.
+    regions: Option<super::regions::RegionPaint>,
 }
 
 /// One line or atomic box on a page: the units pagination places.
@@ -73,14 +78,30 @@ fn try_lay_out_with_assets(
     let document = decode(json.as_bytes(), &assets, limits)?;
     let assets: Assets = assets::load(&document, assets, &AssetCache::new(0), &FONTS, limits)?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
-    let mut tree = BoxTree::build(&document, &styles, &FONTS, &assets)?;
-    tree.compute_sizes();
-    tree.compute_flows();
-    let pagination = paginate(&tree, limits)?;
-    Ok(Laid { tree, pagination })
+    let run = super::run(&document, &styles, &FONTS, &assets, limits)?;
+    Ok(Laid {
+        tree: run.tree,
+        pagination: run.pagination,
+        facts: run.facts,
+        regions: Some(run.regions),
+    })
 }
 
 impl Laid {
+    /// The display list, with headers and footers (once per `Laid`).
+    fn display(&mut self) -> crate::display::DisplayList {
+        let regions = self.regions.take().expect("painted once");
+        super::paint::paint(
+            &self.tree,
+            &self.pagination,
+            &[],
+            regions,
+            &self.facts,
+            &FONTS,
+        )
+        .expect("paint")
+    }
+
     fn page_count(&self) -> usize {
         self.pagination.pages.len()
     }

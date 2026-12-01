@@ -6,7 +6,7 @@
 //! becomes bookmarks.
 
 use std::collections::HashMap;
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::Range;
 
 use krilla::action::{Action, LinkAction};
@@ -17,7 +17,7 @@ use krilla::error::KrillaError;
 use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
 use krilla::num::NormalizedF32;
 use krilla::outline::{Outline, OutlineNode};
-use krilla::page::PageSettings;
+use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 use krilla::paint::{Fill as PdfFill, FillRule};
 use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
@@ -27,10 +27,10 @@ use krilla_svg::{SurfaceExt, SvgSettings};
 use crate::assets::Assets;
 use crate::display::{
     DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
-    PdfPageItem, Position,
+    PageLabel, PdfPageItem, Position,
 };
 use crate::error::{Error, ErrorCode};
-use crate::ir::Meta;
+use crate::ir::{Meta, PageNumberStyle};
 use crate::text::{FontRegistry, ShapedGlyph};
 
 struct PdfGlyph<'a>(&'a ShapedGlyph);
@@ -84,12 +84,15 @@ pub(crate) fn write(
     // with a location, which is the index into this list plus one.
     let mut asset_paths: Vec<&str> = Vec::new();
     for page in &list.pages {
-        let settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
+        let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
                 ErrorCode::Internal,
                 format!("invalid page size {} × {}", page.width, page.height),
             )
         })?;
+        if let Some(label) = page.label {
+            settings = settings.with_page_label(page_label(label));
+        }
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
         for item in &page.items {
@@ -307,4 +310,17 @@ fn outline(entries: &[OutlineEntry]) -> Outline {
         attach(&mut outline, &mut open, node);
     }
     outline
+}
+
+/// A page label as krilla writes it into `/PageLabels`.
+fn page_label(label: PageLabel) -> PdfPageLabel {
+    let style = match label.style {
+        PageNumberStyle::Decimal => NumberingStyle::Arabic,
+        PageNumberStyle::LowerRoman => NumberingStyle::LowerRoman,
+        PageNumberStyle::UpperRoman => NumberingStyle::UpperRoman,
+        PageNumberStyle::LowerAlpha => NumberingStyle::LowerAlpha,
+        PageNumberStyle::UpperAlpha => NumberingStyle::UpperAlpha,
+    };
+    let number = u32::try_from(label.number).ok().and_then(NonZeroU32::new);
+    PdfPageLabel::new(Some(style), None, number)
 }

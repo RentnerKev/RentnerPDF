@@ -1,8 +1,10 @@
 //! Property tests: random documents (nested views, flex rows and columns,
 //! grids, fixed-height boxes, paragraphs of 0–60 words, keep and break
 //! classes, tables with header and footer rows, row spans, row break
-//! classes and running totals, small pages) must satisfy every invariant
-//! in `invariants`, and appending content must never reduce the page count.
+//! classes and running totals, small pages, headers and footers with page
+//! numbers and running markers, first and last page variants, restarted
+//! numbering) must satisfy every invariant in `invariants`, and appending
+//! content must never reduce the page count (without `last` variants).
 //!
 //! CI runs 64 cases per property. Run more locally, preferably in release:
 //!
@@ -120,6 +122,8 @@ enum Item {
         words: usize,
         class: &'static str,
         breaks: &'static str,
+        /// Sets the running marker `m`.
+        marker: bool,
     },
     View {
         layout: Layout,
@@ -130,12 +134,29 @@ enum Item {
     Table(TableSpec),
 }
 
+/// Headers and footers of a template; only on pages at least 200 pt tall,
+/// so they always leave room for content.
+#[derive(Debug, Clone)]
+struct Regions {
+    /// "Page x of y" and the marker, with a bottom border.
+    header: bool,
+    /// The page number and the template's page count.
+    footer: bool,
+    /// The first page has no header.
+    first_without_header: bool,
+    /// Lines of the last page's own footer (0: no `last` variant).
+    last_footer: u8,
+    /// `numbering.start` of the template.
+    start: Option<u8>,
+}
+
 #[derive(Debug, Clone)]
 struct Template {
     width: u16,
     height: u16,
     padding: u8,
     flex_column: bool,
+    regions: Regions,
     items: Vec<Item>,
 }
 
@@ -144,12 +165,33 @@ fn text() -> impl Strategy<Value = Item> {
         0..60usize,
         prop::sample::select(TEXT_CLASSES),
         prop::sample::select(BREAK_CLASSES),
+        prop::bool::weighted(0.15),
     )
-        .prop_map(|(words, class, breaks)| Item::Text {
+        .prop_map(|(words, class, breaks, marker)| Item::Text {
             words,
             class,
             breaks,
+            marker,
         })
+}
+
+fn regions() -> impl Strategy<Value = Regions> {
+    (
+        prop::bool::weighted(0.4),
+        prop::bool::weighted(0.4),
+        prop::bool::weighted(0.2),
+        prop_oneof![3 => Just(0u8), 1 => 1..4u8],
+        prop::option::weighted(0.2, 1..20u8),
+    )
+        .prop_map(
+            |(header, footer, first_without_header, last_footer, start)| Regions {
+                header,
+                footer,
+                first_without_header,
+                last_footer,
+                start,
+            },
+        )
 }
 
 fn row_spec(columns: usize, spans: bool) -> impl Strategy<Value = RowSpec> {
@@ -231,15 +273,19 @@ fn template() -> impl Strategy<Value = Template> {
         120..500u16,
         0..30u8,
         prop::bool::weighted(0.2),
+        regions(),
         prop::collection::vec(item(), 1..12),
     )
-        .prop_map(|(width, height, padding, flex_column, items)| Template {
-            width,
-            height,
-            padding,
-            flex_column,
-            items,
-        })
+        .prop_map(
+            |(width, height, padding, flex_column, regions, items)| Template {
+                width,
+                height,
+                padding,
+                flex_column,
+                regions,
+                items,
+            },
+        )
 }
 
 fn words(count: usize) -> String {
@@ -257,10 +303,16 @@ fn item_json(item: &Item, breaks_apply: bool, out: &mut String) {
             words: count,
             class,
             breaks,
+            marker,
         } => {
             let breaks = if breaks_apply { breaks } else { "" };
+            let marker = if *marker {
+                format!(r#","markers":[{{"name":"m","value":"K{count}"}}]"#)
+            } else {
+                String::new()
+            };
             out.push_str(&format!(
-                r#"{{"t":"text","text":"{}","className":"{class} {breaks}"}}"#,
+                r#"{{"t":"text","text":"{}","className":"{class} {breaks}"{marker}}}"#,
                 words(*count)
             ));
         }
@@ -360,6 +412,39 @@ fn table_json(table: &TableSpec, breaks_apply: bool, out: &mut String) {
     out.push_str("]}");
 }
 
+/// The header, footer, variants and numbering of a template, as fields
+/// that follow `className`.
+fn regions_json(template: &Template) -> String {
+    let regions = &template.regions;
+    if template.height < 200 {
+        return String::new();
+    }
+    let mut out = String::new();
+    if regions.header {
+        out.push_str(
+            r#","header":{"t":"view","className":"pb-[2pt] mb-[2pt] border-b","children":[{"t":"text","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages"}," ",{"t":"marker","name":"m"}]}]}"#,
+        );
+    }
+    if regions.footer {
+        out.push_str(
+            r#","footer":{"t":"text","className":"text-right","text":[{"t":"pageNumber","format":"lowerRoman"},"/",{"t":"totalPages","scope":"section"}]}"#,
+        );
+    }
+    if regions.first_without_header {
+        out.push_str(r#","first":{"header":null}"#);
+    }
+    if regions.last_footer > 0 {
+        let lines = vec!["Thank you"; usize::from(regions.last_footer)].join("\\n");
+        out.push_str(&format!(
+            r#","last":{{"footer":{{"t":"text","text":["{lines} ",{{"t":"pageNumber"}}]}}}}"#
+        ));
+    }
+    if let Some(start) = regions.start {
+        out.push_str(&format!(r#","numbering":{{"start":{start}}}"#));
+    }
+    out
+}
+
 fn document_json(templates: &[Template]) -> String {
     let mut out = String::from(r#"{"v":0,"pages":["#);
     for (index, template) in templates.iter().enumerate() {
@@ -372,8 +457,11 @@ fn document_json(templates: &[Template]) -> String {
             ""
         };
         out.push_str(&format!(
-            r#"{{"size":{{"width":{},"height":{}}},"className":"p-[{}pt] text-[10pt] {flex}","children":["#,
-            template.width, template.height, template.padding
+            r#"{{"size":{{"width":{},"height":{}}},"className":"p-[{}pt] text-[10pt] {flex}"{},"children":["#,
+            template.width,
+            template.height,
+            template.padding,
+            regions_json(template)
         ));
         for (child_index, item) in template.items.iter().enumerate() {
             if child_index > 0 {
@@ -412,11 +500,15 @@ proptest! {
         }
     }
 
+    // Without a `last` variant: a last page that needs more room than the
+    // others moves content to a new last page, and appending content can
+    // make that unnecessary.
     #[test]
     fn appending_content_never_reduces_the_page_count(
-        template in template(),
+        mut template in template(),
         extra in item(),
     ) {
+        template.regions.last_footer = 0;
         let before = lay_out(&document_json(std::slice::from_ref(&template))).page_count();
         let mut longer = template;
         longer.items.push(extra);

@@ -30,6 +30,44 @@ export interface RenderWarning {
     readonly source?: SourceLocation
 }
 
+/**
+ * Why content moved to another page or was forced onto one, shared with the
+ * Rust engine (`rentnerpdf::WrapReason`):
+ *
+ * - `KEEP_WITH_NEXT`: moved to stay with the content after it
+ *   (`keep-with-next`, `break-after-avoid`, `break-before-avoid`).
+ * - `KEEP_TOGETHER`: a `break-inside-avoid` box moved to stay on one page.
+ * - `KEEP_TOGETHER_TOO_TALL`: a `break-inside-avoid` box taller than a page
+ *   was split anyway.
+ * - `WIDOWS_ORPHANS`: lines moved for `widows` and `orphans`.
+ * - `DOES_NOT_FIT`: moved because it did not fit in the rest of the page,
+ *   for example a table row where a table breaks.
+ * - `FORCED_OVERSIZE`: taller than a page, placed anyway; it overflows.
+ */
+export type WrapReason =
+    | 'KEEP_WITH_NEXT'
+    | 'KEEP_TOGETHER'
+    | 'KEEP_TOGETHER_TOO_TALL'
+    | 'WIDOWS_ORPHANS'
+    | 'DOES_NOT_FIT'
+    | 'FORCED_OVERSIZE'
+
+/** A move or forced placement during pagination: "why did this block move?". */
+export interface WrapDiagnostic {
+    /**
+     * Index of the output page, from 0: the page the content could not stay
+     * on, or the page it overflows.
+     */
+    readonly page: number
+    /** IR path of the node, for example `pages[0].children[3]`. */
+    readonly path: string
+    readonly reason: WrapReason
+    /** A sentence explaining the reason. */
+    readonly message: string
+    /** JSX source of the node (development JSX runtime only). */
+    readonly source?: SourceLocation
+}
+
 export interface RenderResult {
     readonly pdf: Uint8Array
     readonly pageCount: number
@@ -38,4 +76,6 @@ export interface RenderResult {
      * many nodes) is reported once, at its first node.
      */
     readonly warnings: readonly RenderWarning[]
+    /** Wrap diagnostics in the order pagination met them. */
+    readonly diagnostics: readonly WrapDiagnostic[]
 }

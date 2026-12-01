@@ -9,22 +9,39 @@ import type {
     ImageAttributes,
     KeepAttributes,
     LinkAttributes,
+    MarkerAssignment,
+    MarkerProps,
     NavigationAttributes,
     PageAttributes,
+    PageNumberProps,
+    PageRegionProps,
+    PageVariantProps,
     SvgAttributes,
     RowAttributes,
     TableAttributes,
     TextAttributes,
     TextContent,
+    TextMarkerAssignment,
+    TotalPagesProps,
     ViewAttributes,
 } from '../components/Types/props.ts'
-import type { Bookmark, Meta, TextNode } from './ir.generated.ts'
+import type {
+    Bookmark,
+    MarkerSet,
+    Meta,
+    Placeholder,
+    TextNode,
+    TextPart,
+    TotalPagesField,
+} from './ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
     ImageNodeInput,
+    LetterheadInput,
     NodeInput,
     PageInput,
+    PageVariantInput,
     SvgNodeInput,
     RowNodeInput,
     TableNodeInput,
@@ -78,6 +95,94 @@ const navigation = (
     if (bookmark !== undefined) target.bookmark = bookmarkOf(bookmark)
 }
 
+/** Copies `marker` onto an IR node as its `markers`. */
+const markersOf = (
+    input:
+        | string
+        | MarkerAssignment
+        | TextMarkerAssignment
+        | readonly (string | MarkerAssignment | TextMarkerAssignment)[]
+        | undefined,
+): MarkerSet[] | undefined => {
+    if (input === undefined) return undefined
+    const list = (Array.isArray(input) ? input : [input]) as readonly (
+        string | TextMarkerAssignment
+    )[]
+    return list.map((entry) =>
+        typeof entry === 'string'
+            ? { name: entry }
+            : entry.value === undefined
+              ? { name: entry.name }
+              : { name: entry.name, value: entry.value },
+    )
+}
+
+/** A text's content: one string, or strings and placeholders. */
+export type TextInput =
+    TextContent | Placeholder | readonly (TextContent | Placeholder)[]
+
+const placeholderKinds: ReadonlySet<unknown> = new Set([
+    'pageNumber',
+    'totalPages',
+    'marker',
+])
+
+const isPlaceholder = (value: unknown): value is Placeholder =>
+    typeof value === 'object' &&
+    value !== null &&
+    placeholderKinds.has(Reflect.get(value, 't'))
+
+/** Whether a cell's content is text (strings, numbers, placeholders). */
+const isTextInput = (
+    content: readonly NodeInput[] | TextInput,
+): content is TextInput =>
+    !Array.isArray(content)
+        ? true
+        : content.length > 0 &&
+          content.every(
+              (part: unknown) =>
+                  typeof part !== 'object' || isPlaceholder(part),
+          )
+
+/** Joins adjacent strings; plain text stays a string. */
+const textContent = (input: TextInput): string | TextPart[] => {
+    const parts: TextPart[] = []
+    const list: readonly (TextContent | Placeholder)[] = Array.isArray(input)
+        ? input
+        : [input as TextContent | Placeholder]
+    for (const part of list) {
+        if (isPlaceholder(part)) {
+            parts.push({ ...part })
+            continue
+        }
+        const value = String(part)
+        const last = parts.at(-1)
+        if (typeof last === 'string') parts[parts.length - 1] = last + value
+        else if (value !== '') parts.push(value)
+    }
+    if (parts.every((part) => typeof part === 'string')) return parts.join('')
+    return parts
+}
+
+const letterheadOf = ({
+    src,
+    page: index,
+}: LetterheadInput): LetterheadInput =>
+    index === undefined ? { src } : { src, page: index }
+
+const variantOf = (variant: PageVariantProps<NodeInput>): PageVariantInput => {
+    const result: PageVariantInput = {}
+    if (variant.header !== undefined) result.header = variant.header
+    if (variant.footer !== undefined) result.footer = variant.footer
+    if (variant.letterhead !== undefined) {
+        result.letterhead =
+            variant.letterhead === null
+                ? null
+                : letterheadOf(variant.letterhead)
+    }
+    return result
+}
+
 /** Builds an IR document from metadata and pages. */
 export function document(
     attributes: DocumentAttributes = {},
@@ -89,9 +194,12 @@ export function document(
         : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
 }
 
-/** Builds a page from its attributes and its child nodes. */
+/**
+ * Builds a page template from its attributes, header, footer, variants and
+ * child nodes: `page({ footer: text(['Page ', pageNumber()]) }, [...])`.
+ */
 export function page(
-    attributes: PageAttributes = {},
+    attributes: PageAttributes & PageRegionProps<NodeInput> = {},
     children: readonly NodeInput[] = [],
 ): PageInput {
     const result: PageInput = {}
@@ -100,13 +208,21 @@ export function page(
         result.orientation = attributes.orientation
     }
     if (attributes.letterhead !== undefined) {
-        const { src, page: index } = attributes.letterhead
-        result.letterhead = index === undefined ? { src } : { src, page: index }
+        result.letterhead = letterheadOf(attributes.letterhead)
     }
     if (attributes.className !== undefined) {
         result.className = attributes.className
     }
     if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.numbering !== undefined) {
+        result.numbering = { ...attributes.numbering }
+    }
+    if (attributes.header !== undefined) result.header = attributes.header
+    if (attributes.footer !== undefined) result.footer = attributes.footer
+    for (const key of ['first', 'odd', 'even', 'last'] as const) {
+        const variant = attributes[key]
+        if (variant !== undefined) result[key] = variantOf(variant)
+    }
     if (children.length > 0) result.children = [...children]
     return result
 }
@@ -124,35 +240,71 @@ export function view(
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.lang !== undefined) result.lang = attributes.lang
     navigation(result, attributes)
+    const markers = markersOf(attributes.marker)
+    if (markers !== undefined) result.markers = markers
     if (children.length > 0) result.children = [...children]
     return result
 }
 
 /**
- * Builds a text node: `text('Hello')` or
- * `text({ className: 'text-sm' }, 'Hello')`.
+ * Builds a text node: `text('Hello')`, `text({ className: 'text-sm' },
+ * 'Hello')` or with placeholders `text(['Page ', pageNumber(), ' of ',
+ * totalPages()])`.
  */
-export function text(content: TextContent): { t: 'text' } & TextNode
+export function text(content: TextInput): { t: 'text' } & TextNode
 export function text(
     attributes: TextAttributes,
-    content?: TextContent,
+    content?: TextInput,
 ): { t: 'text' } & TextNode
 export function text(
-    first: TextAttributes | TextContent,
-    content: TextContent = '',
+    first: TextAttributes | TextInput,
+    content: TextInput = '',
 ): { t: 'text' } & TextNode {
-    if (typeof first !== 'object') return { t: 'text', text: String(first) }
+    if (
+        typeof first !== 'object' ||
+        Array.isArray(first) ||
+        isPlaceholder(first)
+    ) {
+        return { t: 'text', text: textContent(first as TextInput) }
+    }
+    const attributes = first as TextAttributes
     const result: { t: 'text' } & TextNode = {
         t: 'text',
-        text: String(content),
+        text: textContent(content),
     }
-    if (first.className !== undefined) result.className = first.className
-    if (first.style !== undefined) result.style = first.style
-    if (first.role !== undefined) result.role = first.role
-    if (first.lang !== undefined) result.lang = first.lang
-    if (first.alt !== undefined) result.alt = first.alt
-    navigation(result, first)
+    if (attributes.className !== undefined) {
+        result.className = attributes.className
+    }
+    if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.role !== undefined) result.role = attributes.role
+    if (attributes.lang !== undefined) result.lang = attributes.lang
+    if (attributes.alt !== undefined) result.alt = attributes.alt
+    navigation(result, attributes)
+    const markers = markersOf(attributes.marker)
+    if (markers !== undefined) result.markers = markers
     return result
+}
+
+/** The number of the page the text is on: `text(['Page ', pageNumber()])`. */
+export function pageNumber(attributes: PageNumberProps = {}): Placeholder {
+    return attributes.format === undefined
+        ? { t: 'pageNumber' }
+        : { t: 'pageNumber', format: attributes.format }
+}
+
+/** The number of pages of the document, or of the template (`scope: 'section'`). */
+export function totalPages(attributes: TotalPagesProps = {}): Placeholder {
+    const result: { t: 'totalPages' } & TotalPagesField = { t: 'totalPages' }
+    if (attributes.scope !== undefined) result.scope = attributes.scope
+    if (attributes.format !== undefined) result.format = attributes.format
+    return result
+}
+
+/** The value of running marker `name` on the page, for example the chapter. */
+export function marker({ name, select }: MarkerProps): Placeholder {
+    return select === undefined
+        ? { t: 'marker', name }
+        : { t: 'marker', name, select }
 }
 
 /**
@@ -315,12 +467,13 @@ export function row(
 
 /**
  * Builds a table cell: `cell({ colSpan: 2 }, [text('Total')])`, or with
- * text directly: `cell({ className: 'font-bold' }, 'Total')`. A cell with
- * a `value` and no content shows the value in its column's format.
+ * text directly: `cell({ className: 'font-bold' }, 'Total')` (also with
+ * placeholders: `cell({}, ['Page ', pageNumber()])`). A cell with a `value`
+ * and no content shows the value in its column's format.
  */
 export function cell(
     attributes: CellAttributes = {},
-    content: readonly NodeInput[] | TextContent = [],
+    content: readonly NodeInput[] | TextInput = [],
 ): { t: 'cell' } & CellNodeInput {
     const result: { t: 'cell' } & CellNodeInput = { t: 'cell' }
     if (attributes.colSpan !== undefined) result.colSpan = attributes.colSpan
@@ -332,8 +485,9 @@ export function cell(
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.lang !== undefined) result.lang = attributes.lang
-    const children =
-        typeof content === 'object' ? [...content] : [text(content)]
+    const children = isTextInput(content)
+        ? [text(content)]
+        : [...(content as readonly NodeInput[])]
     if (children.length > 0) result.children = children
     return result
 }

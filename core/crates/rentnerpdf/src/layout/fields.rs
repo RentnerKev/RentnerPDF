@@ -1,0 +1,394 @@
+//! Placeholders (D-10): page numbers, page counts and running markers in
+//! text, filled in once the pages are known.
+//!
+//! Text with placeholders is shaped with estimated values before layout
+//! (the first page number of its template, the number of templates, the
+//! first value of the marker in the document). After pagination, every
+//! page's facts are known: its number, the page counts and the markers set
+//! on it. Headers and footers are laid out per page with their page's
+//! values; body text takes the values of the page it starts on, and a
+//! changed value lays the document out again (bounded, see `layout`).
+
+use std::collections::HashMap;
+
+use super::paginate::{FragmentKind, Pagination};
+use super::tree::{BoxId, BoxKind, BoxTree};
+use crate::ir::{MarkerSelect, PageNumberStyle, PageScope};
+
+/// A piece of text with placeholders, with marker names as indices into
+/// [`BoxTree::marker_names`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Segment {
+    Text(String),
+    /// The page's number; `None` takes its template's numbering format.
+    PageNumber(Option<PageNumberStyle>),
+    TotalPages(PageScope, PageNumberStyle),
+    Marker(usize, MarkerSelect),
+}
+
+/// The placeholders of a text leaf and the text it is shaped with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct FieldText {
+    pub(super) segments: Box<[Segment]>,
+    /// The page template of the text, for its numbering and section count.
+    pub(super) template: usize,
+    pub(super) current: String,
+}
+
+/// What placeholders show on one page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct PageFacts {
+    pub(super) number: u64,
+    pub(super) format: PageNumberStyle,
+    pub(super) template: usize,
+    /// Pages of the page's template.
+    pub(super) section_pages: usize,
+    /// Per marker name.
+    pub(super) markers: Vec<MarkerValues>,
+}
+
+/// The values of one marker on one page; `None` is empty.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct MarkerValues {
+    /// In effect where the page starts: the last value set before it.
+    pub(super) entry: Option<String>,
+    pub(super) first: Option<String>,
+    pub(super) last: Option<String>,
+    /// The first value, if it is set before any content of the page.
+    pub(super) start: Option<String>,
+}
+
+impl MarkerValues {
+    fn select(&self, select: MarkerSelect) -> &str {
+        let value = match select {
+            MarkerSelect::First => self.first.as_ref().or(self.entry.as_ref()),
+            MarkerSelect::Last => self.last.as_ref().or(self.entry.as_ref()),
+            MarkerSelect::Start => self.start.as_ref().or(self.entry.as_ref()),
+            MarkerSelect::FirstExcept => match self.first {
+                Some(_) => None,
+                None => self.entry.as_ref(),
+            },
+        };
+        value.map_or("", String::as_str)
+    }
+}
+
+/// The facts of every page.
+pub(super) struct Facts {
+    pub(super) pages: Vec<PageFacts>,
+    /// Where each text with placeholders in the body starts: the page of
+    /// its first fragment.
+    pub(super) first_pages: HashMap<BoxId, usize>,
+}
+
+impl Facts {
+    pub(super) fn total(&self) -> usize {
+        self.pages.len()
+    }
+
+    /// The text of `segments` on page `page`.
+    pub(super) fn resolve(&self, segments: &[Segment], page: usize) -> String {
+        let Some(facts) = self.pages.get(page) else {
+            return String::new();
+        };
+        let mut text = String::new();
+        for segment in segments {
+            match segment {
+                Segment::Text(literal) => text.push_str(literal),
+                Segment::PageNumber(format) => {
+                    text.push_str(&format_number(facts.number, format.unwrap_or(facts.format)));
+                }
+                Segment::TotalPages(scope, format) => {
+                    let count = match scope {
+                        PageScope::Document => self.total(),
+                        PageScope::Section => facts.section_pages,
+                    };
+                    text.push_str(&format_number(count as u64, *format));
+                }
+                Segment::Marker(name, select) => {
+                    if let Some(values) = facts.markers.get(*name) {
+                        text.push_str(values.select(*select));
+                    }
+                }
+            }
+        }
+        text
+    }
+}
+
+/// Estimated values for shaping text before pagination: the template's
+/// first page number, the number of templates as page count and the first
+/// value each marker gets in the document.
+pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> String {
+    let numbering = tree
+        .templates
+        .get(field.template)
+        .map(|template| template.numbering);
+    let number = numbering.and_then(|numbering| numbering.start).unwrap_or(1);
+    let format = numbering.map_or(PageNumberStyle::Decimal, |numbering| numbering.format);
+    let mut text = String::new();
+    for segment in &field.segments {
+        match segment {
+            Segment::Text(literal) => text.push_str(literal),
+            Segment::PageNumber(own) => {
+                text.push_str(&format_number(u64::from(number), own.unwrap_or(format)));
+            }
+            Segment::TotalPages(_, format) => {
+                text.push_str(&format_number(tree.templates.len().max(1) as u64, *format));
+            }
+            Segment::Marker(name, _) => {
+                if let Some(Some(value)) = tree.marker_first_values.get(*name) {
+                    text.push_str(value);
+                }
+            }
+        }
+    }
+    text
+}
+
+/// A page number in `style`. Roman numerals cover 1–3,999 and fall back
+/// to decimal beyond, like CSS counters; letters repeat (`aa`, `bb`) as in
+/// PDF page labels.
+pub(super) fn format_number(value: u64, style: PageNumberStyle) -> String {
+    match style {
+        PageNumberStyle::Decimal => value.to_string(),
+        PageNumberStyle::LowerRoman => {
+            roman(value).map_or_else(|| value.to_string(), |roman| roman.to_lowercase())
+        }
+        PageNumberStyle::UpperRoman => roman(value).unwrap_or_else(|| value.to_string()),
+        PageNumberStyle::LowerAlpha => alpha(value, b'a'),
+        PageNumberStyle::UpperAlpha => alpha(value, b'A'),
+    }
+}
+
+fn roman(value: u64) -> Option<String> {
+    const NUMERALS: [(u64, &str); 13] = [
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ];
+    if !(1..=3999).contains(&value) {
+        return None;
+    }
+    let mut rest = value;
+    let mut out = String::new();
+    for (amount, numeral) in NUMERALS {
+        while rest >= amount {
+            out.push_str(numeral);
+            rest -= amount;
+        }
+    }
+    Some(out)
+}
+
+fn alpha(value: u64, base: u8) -> String {
+    let Some(index) = value.checked_sub(1) else {
+        return value.to_string();
+    };
+    // 26 letters; the letter repeats once more every 26 pages.
+    let letter = char::from(base + u8::try_from(index % 26).unwrap_or(0));
+    let count = usize::try_from(index / 26 + 1)
+        .unwrap_or(usize::MAX)
+        .min(1_000);
+    std::iter::repeat_n(letter, count).collect()
+}
+
+/// A marker set on a page, in document order.
+struct Assignment<'t> {
+    name: usize,
+    value: &'t str,
+    /// Set before any line or atomic box of the page.
+    at_start: bool,
+}
+
+/// Collects the facts of every page: numbers, counts and markers.
+pub(super) fn collect(tree: &BoxTree, pagination: &Pagination) -> Facts {
+    let mut pages = Vec::with_capacity(pagination.pages.len());
+    let mut first_pages = HashMap::new();
+    let mut current: Vec<Option<String>> = vec![None; tree.marker_names.len()];
+    let mut number: u64 = 0;
+    for (index, page) in pagination.pages.iter().enumerate() {
+        let template = tree.templates.get(page.template);
+        let numbering = template.map(|template| template.numbering);
+        let first_of_template = index == 0
+            || pagination
+                .pages
+                .get(index - 1)
+                .is_none_or(|previous| previous.template != page.template);
+        number = match numbering.and_then(|numbering| numbering.start) {
+            Some(start) if first_of_template => u64::from(start),
+            _ => number + 1,
+        };
+        let mut assignments = Vec::new();
+        if tree.has_dynamic_content {
+            let mut walker = Walker {
+                tree,
+                page: index,
+                content_seen: false,
+                assignments: &mut assignments,
+                first_pages: &mut first_pages,
+            };
+            for fragment in &page.fragments {
+                walker.fragment(fragment.node, &fragment.kind);
+            }
+        }
+        let mut markers = Vec::with_capacity(current.len());
+        for (name, entry) in current.iter_mut().enumerate() {
+            let mut values = MarkerValues {
+                entry: entry.clone(),
+                ..MarkerValues::default()
+            };
+            for assignment in assignments
+                .iter()
+                .filter(|assignment| assignment.name == name)
+            {
+                if values.first.is_none() {
+                    values.first = Some(assignment.value.to_owned());
+                    if assignment.at_start {
+                        values.start = Some(assignment.value.to_owned());
+                    }
+                }
+                values.last = Some(assignment.value.to_owned());
+            }
+            if let Some(last) = &values.last {
+                *entry = Some(last.clone());
+            }
+            markers.push(values);
+        }
+        pages.push(PageFacts {
+            number,
+            format: numbering.map_or(PageNumberStyle::Decimal, |numbering| numbering.format),
+            template: page.template,
+            section_pages: 0,
+            markers,
+        });
+    }
+    // Section counts once every page of each template is known.
+    let mut start = 0;
+    while start < pages.len() {
+        let template = pages[start].template;
+        let end = pages[start..]
+            .iter()
+            .position(|facts| facts.template != template)
+            .map_or(pages.len(), |offset| start + offset);
+        for facts in &mut pages[start..end] {
+            facts.section_pages = end - start;
+        }
+        start = end;
+    }
+    Facts { pages, first_pages }
+}
+
+/// Walks one page's fragments (and the subtrees of atomic ones) for
+/// markers and the first page of each text with placeholders.
+struct Walker<'t, 'a> {
+    tree: &'t BoxTree,
+    page: usize,
+    content_seen: bool,
+    assignments: &'a mut Vec<Assignment<'t>>,
+    first_pages: &'a mut HashMap<BoxId, usize>,
+}
+
+impl<'t> Walker<'t, '_> {
+    fn fragment(&mut self, id: BoxId, kind: &FragmentKind) {
+        match kind {
+            FragmentKind::Box { first, .. } => {
+                if *first {
+                    self.node(id);
+                }
+            }
+            FragmentKind::Lines { lines, .. } => {
+                if lines.start == 0 {
+                    self.node(id);
+                }
+                self.content_seen = true;
+            }
+            FragmentKind::Atomic { .. } | FragmentKind::Positioned => {
+                self.subtree(id);
+                self.content_seen = true;
+            }
+            FragmentKind::Totals { .. } => self.content_seen = true,
+        }
+    }
+
+    /// Markers and placeholders of one box where it starts.
+    fn node(&mut self, id: BoxId) {
+        let node = self.tree.node(id);
+        if !node.dynamic {
+            return;
+        }
+        for (name, value) in node.markers.iter().flat_map(|markers| markers.iter()) {
+            self.assignments.push(Assignment {
+                name: *name,
+                value,
+                at_start: !self.content_seen,
+            });
+        }
+        if let BoxKind::Text(leaf) = &node.kind
+            && leaf.fields.is_some()
+        {
+            self.first_pages.entry(id).or_insert(self.page);
+        }
+    }
+
+    /// A box painted whole: its own markers, then its descendants' in
+    /// document order.
+    fn subtree(&mut self, id: BoxId) {
+        let node = self.tree.node(id);
+        if !node.dynamic || node.is_hidden() {
+            return;
+        }
+        self.node(id);
+        for &child in &node.children {
+            self.subtree(child);
+        }
+    }
+}
+
+impl BoxTree {
+    /// Texts with placeholders in the content whose values on the page they
+    /// start on differ from those they were laid out with.
+    pub(super) fn pending_body_fields(&self, facts: &Facts) -> Vec<(BoxId, String)> {
+        let mut pending = Vec::new();
+        for &id in &self.body_fields {
+            let Some(&page) = facts.first_pages.get(&id) else {
+                continue;
+            };
+            if let BoxKind::Text(leaf) = &self.node(id).kind
+                && let Some(fields) = &leaf.fields
+            {
+                let text = facts.resolve(&fields.segments, page);
+                if text != fields.current {
+                    pending.push((id, text));
+                }
+            }
+        }
+        pending
+    }
+
+    /// Shapes the pending texts for the next layout pass.
+    pub(super) fn apply_body_fields(
+        &mut self,
+        pending: Vec<(BoxId, String)>,
+        typesetter: &mut crate::text::Typesetter<'_>,
+    ) -> Result<(), crate::error::Error> {
+        for (id, text) in pending {
+            let path = self.path(id);
+            if let BoxKind::Text(leaf) = &mut self.node_mut(id).kind {
+                leaf.set_text(typesetter, &text)
+                    .map_err(|error| error.at(path))?;
+            }
+        }
+        Ok(())
+    }
+}

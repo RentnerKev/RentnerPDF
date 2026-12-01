@@ -8,6 +8,7 @@ import type {
     NodeInput,
     RenderResult,
     RenderWarning,
+    WrapDiagnostic,
     RowNodeInput,
     TableNodeInput,
     ViewNodeInput,
@@ -313,8 +314,24 @@ export const unknownWarningCode = {
     message: 'unknown',
 } satisfies RenderWarning
 
+export const diagnostic = {
+    page: 0,
+    path: 'pages[0].children[1]',
+    reason: 'KEEP_WITH_NEXT',
+    message: 'moved to the next page to stay with the content after it',
+} satisfies WrapDiagnostic
+
+export const unknownWrapReason = {
+    page: 0,
+    path: 'pages[0]',
+    // @ts-expect-error -- wrap reasons are a closed set.
+    reason: 'MOVED',
+    message: 'moved',
+} satisfies WrapDiagnostic
+
 export const result = {
     pdf: new Uint8Array(),
     pageCount: 1,
     warnings: [warning],
+    diagnostics: [diagnostic],
 } satisfies RenderResult

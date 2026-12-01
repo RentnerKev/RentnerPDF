@@ -86,6 +86,10 @@ export interface TextReportShape {
     readonly sentencesPerParagraph: number
 }
 
+/** The S3 footer: "Page 3 of 100", right-aligned in every library. */
+export const reportPageLabel = (page: number, total: number): string =>
+    `Page ${page} of ${total}`
+
 export const textReport = (shape: TextReportShape): ReportData => {
     const next = random(shape.seed)
     const pick = <T>(values: readonly T[]): T =>
