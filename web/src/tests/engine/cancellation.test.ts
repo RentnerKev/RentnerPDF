@@ -100,10 +100,14 @@ describe('cancellation', () => {
         controller.abort()
         expect(await queued).toMatchObject({ code: 'ABORTED' })
         await busy
-        expect(engine.stats()).toMatchObject({
-            rendersActive: 0,
-            rendersQueued: 0,
-        })
+        // The aborted render leaves the queue when the thread takes it,
+        // which can be a moment after the busy render has settled.
+        expect(
+            await eventually(() => {
+                const { rendersActive, rendersQueued } = engine.stats()
+                return rendersActive === 0 && rendersQueued === 0
+            }, 2000),
+        ).toBe(true)
     })
 
     test('timeoutMs of the React path also stops the engine', async () => {

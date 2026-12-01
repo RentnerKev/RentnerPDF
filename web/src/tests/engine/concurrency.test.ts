@@ -5,7 +5,6 @@
 // engine's own threads do the work. The benchmark suite measures the real
 // S9 numbers; this check guards the behavior.
 import { describe, expect, test } from 'bun:test'
-import { availableParallelism } from 'node:os'
 import { createEngine } from '../../index.ts'
 import { longDocument } from './batch-documents.ts'
 
@@ -45,25 +44,23 @@ describe('S9-style concurrency', () => {
                 mostActive = Math.max(mostActive, stats.rendersActive)
                 mostQueued = Math.max(mostQueued, stats.rendersQueued)
             })
-            const start = performance.now()
             // oxlint-disable-next-line no-await-in-loop -- one level of parallelism at a time
             const pdfs = await Promise.all(
                 Array.from({ length: parallel }, () => engine.render(document)),
             )
-            const wallMs = performance.now() - start
             const maxGapMs = loop.stop()
             for (const pdf of pdfs) {
                 expect(Buffer.compare(pdf, expected)).toBe(0)
             }
             expect(mostActive).toBeLessThanOrEqual(THREADS)
+            // Renders overlap on the engine's threads. How much faster that
+            // is depends on the machine, so the speedup is the benchmark
+            // suite's to measure (S9): on shared CI runners sixteen renders
+            // on four threads sometimes took as long as sixteen in a row.
+            if (parallel >= THREADS) expect(mostActive).toBe(THREADS)
             if (parallel > THREADS) expect(mostQueued).toBeGreaterThan(0)
             // Encoding the documents runs on the event loop; rendering does not.
             expect(maxGapMs).toBeLessThan(Math.max(100, singleMs / 2))
-            if (parallel === 16 && availableParallelism() >= THREADS) {
-                // Sixteen renders on four threads take far less than
-                // sixteen sequential ones.
-                expect(wallMs).toBeLessThan(parallel * singleMs * 0.75)
-            }
         }
         expect(engine.stats()).toMatchObject({
             rendersActive: 0,
