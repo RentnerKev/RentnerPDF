@@ -5,7 +5,8 @@ import { createBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
-import { toRenderResult } from './render-result.ts'
+import { normalizeTheme } from '../theme/normalize.ts'
+import { toRenderResult, toWarning } from './render-result.ts'
 import type { Backend } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
@@ -48,6 +49,7 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const cacheBytes = imageCacheBytes(options)
+    const theme = normalizeTheme(options.theme, options.rootFontSize)
     const defaultFonts =
         options.defaultFont === false ? [] : await loadDefaultFonts()
     let backend: Backend
@@ -59,14 +61,22 @@ export async function createEngine(
                 defaultFonts,
                 strict: options.strict ?? false,
                 imageCacheBytes: cacheBytes,
+                theme: theme.backend,
             },
             options.wasmModule,
         )
     } catch (error) {
         return rethrow(error)
     }
+    const themeWarnings = Object.freeze([
+        ...theme.warnings,
+        ...backend.themeWarnings.map((warning) =>
+            toWarning(warning, undefined),
+        ),
+    ])
     return {
         backend: backend.name,
+        themeWarnings,
         render: async (input) => {
             const { document, locate } = await prepare(input)
             try {

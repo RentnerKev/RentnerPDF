@@ -17,7 +17,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly in browsers and on Cloudflare Workers.
 
 > [!IMPORTANT]
-> RentnerPDF has completed **Phase 2** (business documents, the `0.2.0` feature set) and is working on Phase 3 (React and Tailwind developer experience); it is still pre-release. The engine renders documents written in JSX or with the factories: pages, views, wrapped text, images, SVGs and multi-page tables (element-based or data-driven for 10,000+ rows) styled with Tailwind classes, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Page templates with headers, footers and page numbers are included; the React integration and Tailwind theme tooling follow in Phase 3. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
+> RentnerPDF has completed **Phase 2** (business documents, the `0.2.0` feature set) and is working on Phase 3 (React and Tailwind developer experience); it is still pre-release. The engine renders documents written in JSX or with the factories: pages, views, wrapped text, images, SVGs and multi-page tables (element-based or data-driven for 10,000+ rows) styled with Tailwind classes and your app's design tokens, with block/flex/grid layout, pagination, links, bookmarks, PDF letterheads and the bundled Noto Sans fonts, natively or on WebAssembly. Page templates with headers, footers and page numbers are included; the React integration follows in Phase 3. There is **no npm release yet**; to try it, build it from source (see [Development](#development)).
 
 ## Planned features
 
@@ -103,6 +103,61 @@ const pdf: Uint8Array = await render(<Invoice id="2026-001" />)
 - **Context:** `createContext`/`useContext` work like in React. In an `async` component, read context before the first `await`.
 - **Text:** `Text` concatenates strings and numbers and fills in `PageNumber`, `TotalPages` and `Marker`; other nested elements inside `Text` are not supported yet.
 - **Without JSX:** the factories build the same document: `document({ title }, [page({ size: 'A4' }, [text({ className: 'text-2xl' }, 'Invoice')])])`. `renderToIr(element)` returns that IR for logging and snapshots.
+
+## Tailwind setup (pre-release)
+
+`className` follows Tailwind CSS v4: units like the browser, print units everywhere (`w-[42mm]`), arbitrary values, variants with a meaning on paper (`odd:`, `last:`, `print:`) and "last class wins" like `tailwind-merge`. The [support matrix](docs/tailwind-support.md) lists every utility and what it does on paper; it is generated from the engine's tables.
+
+**Design tokens.** Read your app's Tailwind CSS so PDFs use the same colors, sizes and spacing:
+
+```ts
+import { createEngine } from '@rentnerkev/pdf'
+import { themeFromCssFile } from '@rentnerkev/pdf/node'
+
+const engine = await createEngine({
+    theme: [
+        await themeFromCssFile('src/styles.css'), // follows ./ and @rentnerkev/* imports
+        { '--color-brand': '#0f766e' }, // optional JS overrides, applied last
+    ],
+})
+console.log(engine.themeWarnings) // [] for a sound theme
+```
+
+The engine reads `@theme` blocks, custom properties on `:root` and on `.rentner-pdf` (configurable with `scopes`), and `@media print` blocks; it never runs Tailwind. Keep dark web values on `:root` and paper values in `.rentner-pdf`; the shared `--rentner-*` tokens default to paper colors. `themeFromCss(css)` takes CSS text in any runtime, `rootFontSize` changes what `1rem` is. Problems in the CSS never throw: they are `INVALID_THEME` warnings in `engine.themeWarnings`.
+
+**IntelliSense.** Install [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) and:
+
+- in a React/Tailwind project, add one line after `@import 'tailwindcss';` in your CSS entry: `@import '@rentnerkev/pdf/tailwind.css';`
+- in a Bun/Node service without a frontend, run `bun add -d tailwindcss` and create an editor-only `pdf.css` with both imports and your `@theme` tokens (`themeFromCssFile('pdf.css')` reuses it);
+- for `cn()`, `clsx()` and table props, add to `.vscode/settings.json`:
+
+```json
+{
+    "tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"],
+    "tailwindCSS.classAttributes": [
+        "class",
+        "className",
+        "rowClassName",
+        "headerClassName"
+    ]
+}
+```
+
+Completions and hovers then include the print utilities (`keep-with-next`, `widows-2`, `repeat-header`) and the tokens `bg-paper`, `text-ink` and `p-page`. The language server needs a few seconds after the editor starts before the first suggestions appear.
+
+**tailwind-merge.** `cn()` works unchanged. To let `twMerge` dedupe the print utilities too:
+
+```ts
+import { extendTailwindMerge } from 'tailwind-merge'
+import {
+    rentnerPdfMergeConfig,
+    type RentnerPdfClassGroupId,
+} from '@rentnerkev/pdf/tailwind-merge'
+
+export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
+    rentnerPdfMergeConfig,
+)
+```
 
 ## Development
 

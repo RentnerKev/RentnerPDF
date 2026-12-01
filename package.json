@@ -27,6 +27,15 @@
             "types": "./dist/jsx-dev-runtime.d.ts",
             "import": "./dist/jsx-dev-runtime.js"
         },
+        "./node": {
+            "types": "./dist/node.d.ts",
+            "import": "./dist/node.js"
+        },
+        "./tailwind-merge": {
+            "types": "./dist/tailwind-merge.d.ts",
+            "import": "./dist/tailwind-merge.js"
+        },
+        "./tailwind.css": "./dist/tailwind.css",
         "./package.json": "./package.json"
     },
     "engines": {
@@ -37,7 +46,7 @@
         "build": "bun run build:native && bun run build:ts",
         "build:native": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts --release",
         "build:native:debug": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts",
-        "build:ts": "bun scripts/clean-dist.ts && tsc && bun scripts/copy-binding-types.ts && bun scripts/copy-default-fonts.ts",
+        "build:ts": "bun scripts/clean-dist.ts && tsc && bun scripts/copy-binding-types.ts && bun scripts/copy-default-fonts.ts && bun scripts/copy-tailwind-css.ts",
         "build:wasm": "bun scripts/build-wasm.ts",
         "build:wasm:debug": "bun scripts/build-wasm.ts --debug",
         "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.type-tests.json && tsc --noEmit -p tsconfig.type-tests.json --jsx react-jsx && bun run typecheck:automation",
@@ -49,6 +58,9 @@
         "test:visual:update": "cd core && RENTNERPDF_UPDATE_BASELINES=1 cargo test --locked -p rentnerpdf --test visual",
         "test:determinism": "cd core && cargo test --locked -p rentnerpdf --test determinism",
         "fixtures:generate": "bun scripts/generate-fixtures.ts",
+        "fixtures:tailwind": "bun scripts/tailwind/generate-fixtures.ts",
+        "support-matrix:update": "cd core && RENTNERPDF_UPDATE_SUPPORT_MATRIX=1 cargo test --locked -q -p rentnerpdf --lib style::tests::support_matrix && cd .. && bun fmt docs/tailwind-support.md",
+        "intellisense:check": "bun scripts/tailwind/intellisense.ts",
         "lint": "oxlint --deny-warnings web/src scripts .github/scripts .github/tests benchmarks/src",
         "lint:fix": "oxlint --fix --deny-warnings web/src scripts .github/scripts .github/tests benchmarks/src",
         "format": "bun fmt web/src scripts .github docs fixtures benchmarks/src benchmarks/package.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json .oxlintrc.json bunfig.toml cliff.toml && bun run rust:format",
@@ -98,7 +110,10 @@
         "@napi-rs/cli": "^3.11.1",
         "@types/bun": "^1.4.5",
         "@types/node": "^26.6.6",
+        "clsx": "2.1.1",
         "oxlint": "^1.94.0",
+        "tailwind-merge": "3.7.1",
+        "tailwindcss": "4.3.5",
         "typescript": "7.0.2"
     }
 }

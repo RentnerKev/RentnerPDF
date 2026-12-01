@@ -8,11 +8,20 @@ import type { Backend, BackendOptions } from '../Types/backend.ts'
  */
 export function createWasmBackend(
     binding: WasmBinding,
-    { fonts, defaultFonts, strict, imageCacheBytes }: BackendOptions,
+    { fonts, defaultFonts, strict, imageCacheBytes, theme }: BackendOptions,
 ): Backend {
     const options = new binding.EngineOptions()
     options.strict = strict
     options.imageCacheBytes = imageCacheBytes
+    if (theme !== undefined) {
+        for (const { css, scopes, source } of theme.stylesheets) {
+            options.addThemeStylesheet(css, [...scopes], source)
+        }
+        for (const [name, value] of theme.variables) {
+            options.addThemeVariable(name, value)
+        }
+        options.rootFontSize = theme.rootFontSize
+    }
     const engine = new binding.Engine(options)
     try {
         for (const font of fonts) engine.registerFont(font)
@@ -47,6 +56,7 @@ export function createWasmBackend(
     }
     return {
         name: 'wasm',
+        themeWarnings: engine.themeWarnings(),
         render: async ({ ir, assets }) =>
             guard(() => engine.render(ir, assets)),
         renderDetailed: async ({ ir, assets }) =>

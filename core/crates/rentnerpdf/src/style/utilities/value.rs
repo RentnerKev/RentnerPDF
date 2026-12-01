@@ -94,6 +94,7 @@ fn accepts_modifier(request: &Request<'_, '_>) -> bool {
         | Emit::MaxWidth
         | Emit::MaxHeight
         | Emit::Basis
+        | Emit::Flex
         | Emit::Inset(_) => fraction(request).is_some(),
         _ => false,
     }
@@ -183,6 +184,14 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::RowStart => Ok(vec![Decl::GridRowStart(grid_line(request)?)]),
         Emit::RowEnd => Ok(vec![Decl::GridRowEnd(grid_line(request)?)]),
         Emit::Flex => {
+            // `flex-1/2` is `flex: 50%`: grow and shrink 1 from a % basis.
+            if let Some(basis) = fraction(request) {
+                return Ok(vec![
+                    Decl::FlexGrow(1.0),
+                    Decl::FlexShrink(1.0),
+                    Decl::FlexBasis(Size::Length(basis)),
+                ]);
+            }
             let grow = number(request)?;
             Ok(vec![
                 Decl::FlexGrow(grow),

@@ -10,6 +10,11 @@ export declare class NativeEngine {
    */
   constructor(fonts: Array<Uint8Array>, defaultFonts?: Array<Uint8Array> | undefined | null, options?: NativeEngineOptions | undefined | null)
   /**
+   * `INVALID_THEME` warnings for the parts of the theme the engine
+   * could not read.
+   */
+  themeWarnings(): Array<NativeWarning>
+  /**
    * Renders UTF-8 IR JSON on the calling thread; `assets` are the
    * buffers image nodes reference by index.
    */
@@ -39,6 +44,8 @@ export interface NativeEngineOptions {
    * disables the cache. Default: 64 MiB.
    */
   imageCacheBytes?: number
+  /** The app theme on top of the built-in Tailwind theme. */
+  theme?: NativeTheme
 }
 
 /** The result of `renderDetailed`. */
@@ -49,7 +56,29 @@ export interface NativeRenderResult {
   diagnostics: Array<NativeWrapDiagnostic>
 }
 
-/** A warning from `renderDetailed`. */
+/** An app theme: stylesheets, then variables, in the documented order. */
+export interface NativeTheme {
+  stylesheets: Array<NativeThemeStylesheet>
+  variables: Array<NativeThemeVariable>
+  /** Root font size in CSS pixels; 16 when absent. */
+  rootFontSize?: number
+}
+
+/** One app stylesheet with its scope selectors. */
+export interface NativeThemeStylesheet {
+  css: string
+  scopes: Array<string>
+  /** Where the CSS came from, used as the path of its warnings. */
+  source?: string
+}
+
+/** One JS override, such as `--color-brand: #0f766e`. */
+export interface NativeThemeVariable {
+  name: string
+  value: string
+}
+
+/** A warning from `renderDetailed` or `themeWarnings`. */
 export interface NativeWarning {
   /** Stable code such as `UNKNOWN_CLASS`. */
   code: string

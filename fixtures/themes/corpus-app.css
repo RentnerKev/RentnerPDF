@@ -1,0 +1,46 @@
+/*
+ * The app theme of the output corpus (fixtures/themes/corpus.json): an app's
+ * Tailwind CSS entry with its own tokens, dark web defaults for the shared
+ * --rentner-* tokens on :root and paper values in the .rentner-pdf scope.
+ * Every corpus engine reads it; it only adds names, so the other corpus
+ * documents render as without it.
+ */
+@import 'tailwindcss';
+@import '@rentnerkev/pdf/tailwind.css';
+
+@theme {
+    --color-brand: oklch(51.1% 0.096 186.391);
+    --color-brand-muted: color-mix(in oklab, var(--color-brand) 12%, white);
+    --text-title: 1.75rem;
+    --text-title--line-height: 1.2;
+    --text-title--font-weight: 700;
+    --spacing-gutter: 6mm;
+    --radius-card: 0.5rem;
+}
+
+/* Dark web UI: what the app shows on screen. */
+:root {
+    --rentner-surface: #181a1f;
+    --rentner-foreground: #ffffff;
+    --rentner-border: #2e323b;
+    --rentner-accent: var(--color-brand);
+}
+
+/* Paper: what PDFs use. */
+.rentner-pdf {
+    --rentner-surface: #fdfcf8;
+    --rentner-foreground: #1f2937;
+    --rentner-border: #d6d3d1;
+}
+
+@media print {
+    .rentner-pdf {
+        --rentner-muted: #57534e;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --rentner-muted: #9ca3af;
+    }
+}

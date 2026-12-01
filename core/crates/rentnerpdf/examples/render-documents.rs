@@ -1,5 +1,6 @@
 //! Renders IR documents to PDF files with the bundled Noto Sans family, like
-//! `createEngine()` in the npm package.
+//! `createEngine()` in the npm package, and the corpus theme
+//! (`fixtures/themes/corpus.json`), which only adds tokens.
 //!
 //! ```sh
 //! cargo run --example render-documents -- <output-dir> [<document.json>...]
@@ -13,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use rentnerpdf::{Engine, EngineOptions, RenderInput};
+use rentnerpdf::{Engine, EngineOptions, RenderInput, ThemeOptions, ThemeStylesheet};
 
 const FONTS: [&str; 4] = [
     "NotoSans-Regular.ttf",
@@ -64,6 +65,32 @@ fn assets(input: &Path) -> Result<Vec<Vec<u8>>, String> {
         .collect()
 }
 
+/// The corpus theme, as the corpus suites read it.
+fn corpus_theme() -> Result<ThemeOptions, String> {
+    let fixtures = repository().join("fixtures");
+    let manifest = fixtures.join("themes/corpus.json");
+    let file: serde_json::Value = serde_json::from_slice(&read(&manifest)?)
+        .map_err(|error| format!("{}: {error}", manifest.display()))?;
+    let mut theme = ThemeOptions::default();
+    for stylesheet in file["stylesheets"].as_array().into_iter().flatten() {
+        let path = stylesheet["path"]
+            .as_str()
+            .ok_or("stylesheet without path")?;
+        let css = String::from_utf8(read(&fixtures.join(path))?)
+            .map_err(|error| format!("{path}: {error}"))?;
+        let mut themed = ThemeStylesheet::new(css).with_source(path);
+        if let Some(scopes) = stylesheet["scopes"].as_array() {
+            themed = themed.with_scopes(scopes.iter().filter_map(|scope| scope.as_str()));
+        }
+        theme.stylesheets.push(themed);
+    }
+    for (name, value) in file["variables"].as_object().into_iter().flatten() {
+        let value = value.as_str().ok_or("variable values are strings")?;
+        theme.variables.push((name.clone(), value.to_owned()));
+    }
+    Ok(theme)
+}
+
 fn run() -> Result<usize, String> {
     let mut arguments = std::env::args_os().skip(1);
     let output = PathBuf::from(
@@ -82,6 +109,7 @@ fn run() -> Result<usize, String> {
         .collect::<Result<_, _>>()?;
     let engine = Engine::new(EngineOptions {
         default_fonts,
+        theme: corpus_theme()?,
         ..EngineOptions::default()
     })
     .map_err(|error| error.to_string())?;

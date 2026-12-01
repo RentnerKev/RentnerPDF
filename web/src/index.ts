@@ -129,6 +129,14 @@ export { createContext, useContext } from './jsx/context.ts'
 export { Fragment, isElement } from './jsx/element.ts'
 export { renderToIr, renderToIrSync } from './jsx/evaluate.ts'
 export type { Context, Provider, ProviderProps } from './jsx/Types/context.ts'
+export { DEFAULT_THEME_SCOPES, themeFromCss } from './theme/theme-from-css.ts'
+export type {
+    Theme,
+    ThemeFromCssOptions,
+    ThemeInput,
+    ThemeStylesheet,
+    ThemeVariables,
+} from './theme/Types/theme.ts'
 export type {
     Component,
     Key,

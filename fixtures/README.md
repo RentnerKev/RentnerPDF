@@ -2,19 +2,24 @@
 
 Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests` and the text oracle in `core/oracles/text`.
 
-| Path                                | Content                                                                                                                               |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `ir/`                               | IR documents (JSON) that both sides must accept: the contract between TypeScript and Rust                                             |
-| `ir/<name>.assets.json`             | The asset buffers of `ir/<name>.json` in index order, as paths below `fixtures/`; image nodes reference them by `asset`               |
-| `images/`                           | Small synthetic images (a four-quadrant pattern with a diagonal stripe) and an SVG chart, made for RentnerPDF; no third-party content |
-| `pdf/letterhead.pdf`                | A4 stationery with placeholder company data, rendered with RentnerPDF by `bun scripts/generate-letterhead.tsx`; letterhead tests      |
-| `documents/`                        | Output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`), with `.assets.json` lists like `ir/`            |
-| `channel/<name>.<buffer>`           | The columnar channel (`text`, `ends`, `values`) of a corpus document's data tables, written by `bun run fixtures:generate`            |
-| `classname/tailwind-merge.json`     | `tailwind-merge` 3.7.1 output for representative class lists (Spike F); computed styles must not change with or without `twMerge`     |
-| `text/corpus.json`                  | Text corpus (Latin, German, Arabic, Hebrew, bidi, forced breaks) for the text tests and the Parley oracle                             |
-| `fonts/NotoSansHebrew-Regular.ttf`  | Noto Sans Hebrew Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                 |
-| `fonts/NotoNaskhArabic-Regular.ttf` | Noto Naskh Arabic Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                |
-| `fonts/sources.json`                | Pinned download URLs and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`                   |
+| Path                                | Content                                                                                                                                                                           |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ir/`                               | IR documents (JSON) that both sides must accept: the contract between TypeScript and Rust                                                                                         |
+| `ir/<name>.assets.json`             | The asset buffers of `ir/<name>.json` in index order, as paths below `fixtures/`; image nodes reference them by `asset`                                                           |
+| `images/`                           | Small synthetic images (a four-quadrant pattern with a diagonal stripe) and an SVG chart, made for RentnerPDF; no third-party content                                             |
+| `pdf/letterhead.pdf`                | A4 stationery with placeholder company data, rendered with RentnerPDF by `bun scripts/generate-letterhead.tsx`; letterhead tests                                                  |
+| `documents/`                        | Output corpus written in JSX in `web/src/tests/corpus` (`bun run fixtures:generate`), with `.assets.json` lists like `ir/`                                                        |
+| `channel/<name>.<buffer>`           | The columnar channel (`text`, `ends`, `values`) of a corpus document's data tables, written by `bun run fixtures:generate`                                                        |
+| `classname/tailwind-merge.json`     | `tailwind-merge` 3.7.1 output for representative class lists; computed styles must not change with or without `twMerge` (`bun run fixtures:tailwind`)                             |
+| `classname/tailwind-classes.txt`    | Every class Tailwind CSS IntelliSense suggests for Tailwind 4.3.5 plus `@rentnerkev/pdf/tailwind.css`, for the coverage test and the support matrix                               |
+| `classname/tailwind-variants.txt`   | Every Tailwind 4.3.5 variant with its suggested values, for the coverage test                                                                                                     |
+| `themes/corpus.json`                | The corpus theme every corpus engine reads: `themes/rentner-table/theme.css`, `themes/corpus-app.css` (app tokens, dark `:root` and paper `.rentner-pdf` values) and JS overrides |
+| `themes/rentner-table/`             | `theme.css` of `@rentnerkev/table` 1.4.2 (MIT) and an excerpt of its `tailwind.css`, with a `package.json` for the `themeFromCssFile()` package import tests                      |
+| `themes/tanstack-dummy-styles.css`  | `web/src/styles.css` of the TanstackDummy reference app (commit f681dbd9), a real Tailwind 4 entry for the theme reader tests                                                     |
+| `text/corpus.json`                  | Text corpus (Latin, German, Arabic, Hebrew, bidi, forced breaks) for the text tests and the Parley oracle                                                                         |
+| `fonts/NotoSansHebrew-Regular.ttf`  | Noto Sans Hebrew Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                                                             |
+| `fonts/NotoNaskhArabic-Regular.ttf` | Noto Naskh Arabic Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                                                            |
+| `fonts/sources.json`                | Pinned download URLs and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`                                                               |
 
 Tests use Noto Sans from `web/src/fonts`, the default font family the npm package ships, instead of a second copy here.
 

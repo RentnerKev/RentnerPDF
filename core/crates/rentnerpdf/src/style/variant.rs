@@ -89,7 +89,7 @@ pub(crate) enum VariantKind {
     Unknown,
 }
 
-const INTERACTIVE: &[&str] = &[
+pub(crate) const INTERACTIVE: &[&str] = &[
     "hover",
     "focus",
     "focus-within",
@@ -128,7 +128,7 @@ const INTERACTIVE: &[&str] = &[
     "first-letter",
 ];
 
-const SCREEN: &[&str] = &[
+pub(crate) const SCREEN: &[&str] = &[
     "dark",
     "motion-safe",
     "motion-reduce",
@@ -152,7 +152,7 @@ const SCREEN: &[&str] = &[
     "2xl",
 ];
 
-const STATE_PREFIXES: &[&str] = &[
+pub(crate) const STATE_PREFIXES: &[&str] = &[
     "group-",
     "peer-",
     "has-",
@@ -163,10 +163,10 @@ const STATE_PREFIXES: &[&str] = &[
     "in-",
 ];
 
-const SCREEN_PREFIXES: &[&str] = &["max-", "min-", "@"];
+pub(crate) const SCREEN_PREFIXES: &[&str] = &["max-", "min-", "@"];
 
 /// Tailwind structural variants without an implementation yet.
-const UNSUPPORTED: &[&str] = &[
+pub(crate) const UNSUPPORTED: &[&str] = &[
     "first-of-type",
     "last-of-type",
     "only-of-type",
@@ -175,7 +175,7 @@ const UNSUPPORTED: &[&str] = &[
     "**",
 ];
 
-const UNSUPPORTED_PREFIXES: &[&str] = &["nth-", "not-", "["];
+pub(crate) const UNSUPPORTED_PREFIXES: &[&str] = &["nth-", "not-", "["];
 
 pub(crate) fn classify(variant: &str) -> VariantKind {
     let active = match variant {

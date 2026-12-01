@@ -1,8 +1,9 @@
 import type { DocumentInput } from '../../ir/Types/input.ts'
+import type { ThemeInput } from '../../theme/Types/theme.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import type { WasmModuleSource } from '../../wasm/loader.ts'
 import type { BackendChoice, BackendName } from './backend.ts'
-import type { RenderResult } from './render-result.ts'
+import type { RenderResult, RenderWarning } from './render-result.ts'
 
 /**
  * What the engine renders: a JSX element (evaluated to the IR first; its root
@@ -31,6 +32,21 @@ export interface EngineOptions {
      * render in strict mode.
      */
     strict?: boolean
+    /**
+     * The app's design tokens on top of Tailwind's default theme (D-22):
+     * `themeFromCss()` / `themeFromCssFile()` results, JS overrides such as
+     * `{ '--color-brand': '#0f766e' }`, or a list of both. Override order:
+     * Tailwind's theme, `@rentnerkev/pdf/tailwind.css`, paper values for
+     * `--rentner-*`, the stylesheets' `@theme`, `:root` and scope
+     * selectors, then the JS overrides. Problems never throw; see
+     * `Engine.themeWarnings`.
+     */
+    theme?: ThemeInput
+    /**
+     * Root font size in CSS pixels: `rem` values and the default text size.
+     * Defaults to 16, like browsers (`p-4` = 1rem = 12pt).
+     */
+    rootFontSize?: number
     /** Sizes of the engine's caches, which repeated renders share. */
     cache?: CacheOptions
     /**
@@ -62,6 +78,12 @@ export interface CacheOptions {
 export interface Engine {
     /** The backend this engine renders with. */
     readonly backend: BackendName
+    /**
+     * `INVALID_THEME` warnings for the parts of `EngineOptions.theme` that
+     * could not be read: imports that were not followed, malformed CSS,
+     * invalid token values, undefined variables. Empty for a sound theme.
+     */
+    readonly themeWarnings: readonly RenderWarning[]
     /**
      * Evaluates the components, then renders: off the event loop on the
      * native backend (libuv thread pool); on the calling thread on the

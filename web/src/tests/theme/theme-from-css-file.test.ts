@@ -1,0 +1,211 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+    MAX_IMPORT_DEPTH,
+    MAX_THEME_BYTES,
+    MAX_THEME_FILE_BYTES,
+    themeFromCssFile,
+} from '../../node.ts'
+
+// A throwaway project: an app entry that imports Tailwind, the RentnerPDF
+// tokens, a RentnerKev package's theme (a copy of fixtures/themes/rentner-table
+// in node_modules), local files and files it must not read.
+const fixtures = fileURLToPath(
+    new URL('../../../../fixtures/', import.meta.url),
+)
+let project: string
+
+const write = (path: string, css: string): void => {
+    mkdirSync(join(project, path, '..'), { recursive: true })
+    writeFileSync(join(project, path), css)
+}
+
+const paths = (theme: { stylesheets: readonly { source?: string }[] }) =>
+    theme.stylesheets.map(({ source }) => source?.replace(/^.*?app\//, ''))
+
+beforeAll(() => {
+    project = mkdtempSync(join(tmpdir(), 'rentnerpdf-theme-'))
+    cpSync(
+        join(fixtures, 'themes/rentner-table'),
+        join(project, 'app/node_modules/@rentnerkev/table'),
+        { recursive: true },
+    )
+    write('outside.css', ':root { --outside: 1 }')
+    write(
+        'app/src/tokens.css',
+        "@import './nested/radius.css';\n:root { --rentner-surface: #fafafa }",
+    )
+    write('app/src/nested/radius.css', '@theme { --radius-card: 6px; }')
+    write('app/src/print.css', '.rentner-pdf { --rentner-border: #cccccc }')
+    write('app/src/screen.css', ':root { --rentner-border: #000000 }')
+    write('app/src/cycle-a.css', "@import './cycle-b.css';")
+    write('app/src/cycle-b.css', "@import './cycle-a.css';")
+    write('app/src/secret.txt', 'not css')
+    write(
+        'app/src/styles.css',
+        [
+            "@import 'tailwindcss';",
+            "@import '@rentnerkev/pdf/tailwind.css';",
+            "@import '@rentnerkev/table/tailwind.css';",
+            "@import 'tw-animate-css';",
+            "@import url('https://fonts.example.com/inter.css');",
+            "@import './tokens.css';",
+            "@import './tokens.css';",
+            "@import './print.css' print;",
+            "@import './screen.css' screen;",
+            "@import './cycle-a.css';",
+            "@import '../../outside.css';",
+            "@import './secret.txt';",
+            "@import './missing.css';",
+            "@import '/etc/hosts.css';",
+            "@import '@rentnerkev/unknown/theme.css';",
+            '@theme { --color-primary: #2563eb; }',
+        ].join('\n'),
+    )
+})
+
+afterAll(() => {
+    rmSync(project, { recursive: true, force: true })
+})
+
+describe('themeFromCssFile', () => {
+    test('reads imported files before the importer, once each', async () => {
+        const theme = await themeFromCssFile(
+            join(project, 'app/src/styles.css'),
+        )
+        expect(paths(theme)).toEqual([
+            'node_modules/@rentnerkev/table/theme.css',
+            'node_modules/@rentnerkev/table/tailwind.css',
+            'src/nested/radius.css',
+            'src/tokens.css',
+            'src/print.css',
+            'src/cycle-b.css',
+            'src/cycle-a.css',
+            'src/styles.css',
+        ])
+        expect(
+            theme.stylesheets.every(
+                ({ scopes }) =>
+                    scopes.length === 1 && scopes[0] === '.rentner-pdf',
+            ),
+        ).toBe(true)
+    })
+
+    test('warns about the imports it refuses', async () => {
+        const theme = await themeFromCssFile(
+            join(project, 'app/src/styles.css'),
+        )
+        const messages = theme.warnings.map(({ code, message }) => {
+            expect(code).toBe('INVALID_THEME')
+            return message
+        })
+        expect(messages).toHaveLength(6)
+        const has = (text: string) =>
+            messages.some((message) => message.includes(text))
+        expect(
+            has(
+                "'./cycle-a.css'` is not followed: it imports a file that is already being read",
+            ),
+        ).toBe(true)
+        expect(has("'../../outside.css'` is not followed: it leaves")).toBe(
+            true,
+        )
+        expect(has("'./secret.txt'` is not followed: only .css files")).toBe(
+            true,
+        )
+        expect(has("'./missing.css'` is not followed")).toBe(true)
+        expect(has("'/etc/hosts.css'` is not followed: absolute paths")).toBe(
+            true,
+        )
+        expect(has("'@rentnerkev/unknown/theme.css'` is not followed")).toBe(
+            true,
+        )
+    })
+
+    test('a wider root allows imports outside the entry directory', async () => {
+        const theme = await themeFromCssFile(
+            join(project, 'app/src/styles.css'),
+            { root: project, scopes: [] },
+        )
+        expect(
+            theme.stylesheets.some(({ source }) =>
+                source?.endsWith('/outside.css'),
+            ),
+        ).toBe(true)
+        expect(theme.warnings).toHaveLength(5)
+        expect(theme.stylesheets[0]?.scopes).toEqual([])
+    })
+
+    test('limits the import depth', async () => {
+        for (let level = 0; level <= MAX_IMPORT_DEPTH + 1; level += 1) {
+            write(`app/deep/${level}.css`, `@import './${level + 1}.css';`)
+        }
+        const theme = await themeFromCssFile(join(project, 'app/deep/0.css'))
+        expect(theme.stylesheets).toHaveLength(MAX_IMPORT_DEPTH + 1)
+        expect(theme.warnings.map(({ message }) => message)).toEqual([
+            expect.stringContaining('nest deeper than'),
+        ])
+    })
+
+    test('skips a file larger than the per-file limit', async () => {
+        const token = ':root { --rentner-surface: #ffffff }'
+        write('app/large/big.css', token.padEnd(MAX_THEME_FILE_BYTES + 1, ' '))
+        write('app/large/ok.css', token.padEnd(MAX_THEME_FILE_BYTES, ' '))
+        write('app/large/entry.css', "@import './big.css'; @import './ok.css';")
+        const theme = await themeFromCssFile(
+            join(project, 'app/large/entry.css'),
+        )
+        expect(paths(theme)).toEqual(['large/ok.css', 'large/entry.css'])
+        expect(
+            theme.warnings.map(({ message, path }) => [message, path]),
+        ).toEqual([
+            [
+                `the file has ${MAX_THEME_FILE_BYTES + 1} bytes; themes read at most ${MAX_THEME_FILE_BYTES} bytes per file and ${MAX_THEME_BYTES} in all, so it is skipped`,
+                expect.stringMatching(/large\/big\.css$/),
+            ],
+        ])
+    })
+
+    test('stops at the limit for all files of a theme', async () => {
+        const files = MAX_THEME_BYTES / MAX_THEME_FILE_BYTES
+        const imports: string[] = []
+        for (let index = 0; index < files; index += 1) {
+            write(
+                `app/budget/${index}.css`,
+                `:root { --part-${index}: 1 }`.padEnd(
+                    MAX_THEME_FILE_BYTES,
+                    ' ',
+                ),
+            )
+            imports.push(`@import './${index}.css';`)
+        }
+        write('app/budget/entry.css', imports.join(' '))
+        const theme = await themeFromCssFile(
+            join(project, 'app/budget/entry.css'),
+        )
+        // The entry's own bytes count too, so the last full-size file no longer fits.
+        expect(paths(theme)).toEqual([
+            ...Array.from(
+                { length: files - 1 },
+                (_, index) => `budget/${index}.css`,
+            ),
+            'budget/entry.css',
+        ])
+        expect(theme.warnings).toHaveLength(1)
+        expect(theme.warnings[0]?.message).toStartWith('the file has ')
+        expect(theme.warnings[0]?.path).toEndWith(`budget/${files - 1}.css`)
+        const bytes = theme.stylesheets.reduce(
+            (sum, { css }) => sum + Buffer.byteLength(css),
+            0,
+        )
+        expect(bytes).toBeLessThanOrEqual(MAX_THEME_BYTES)
+    })
+
+    test('the entry file must exist', async () => {
+        expect(themeFromCssFile(join(project, 'nope.css'))).rejects.toThrow()
+        expect(themeFromCssFile('')).rejects.toThrow(TypeError)
+    })
+})

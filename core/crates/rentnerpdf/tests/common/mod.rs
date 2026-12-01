@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use rentnerpdf::{Engine, EngineOptions};
+use rentnerpdf::{Engine, EngineOptions, ThemeOptions, ThemeStylesheet};
 
 fn read(path: PathBuf) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
@@ -58,6 +58,63 @@ pub fn noto_sans_family() -> Vec<Vec<u8>> {
 /// bundled Noto Sans family as default fonts.
 pub fn default_engine() -> Engine {
     engine_with(Vec::new(), noto_sans_family())
+}
+
+/// `fixtures/themes/corpus.json`: stylesheets below `fixtures/` and JS overrides.
+#[derive(serde::Deserialize)]
+struct CorpusThemeFile {
+    stylesheets: Vec<CorpusStylesheet>,
+    variables: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(serde::Deserialize)]
+struct CorpusStylesheet {
+    path: String,
+    scopes: Option<Vec<String>>,
+}
+
+/// The theme every corpus engine reads, as `web/src/tests/corpus/theme.ts`
+/// builds it.
+pub fn corpus_theme() -> ThemeOptions {
+    let file: CorpusThemeFile =
+        serde_json::from_slice(&fixture("themes/corpus.json")).expect("corpus theme");
+    ThemeOptions {
+        stylesheets: file
+            .stylesheets
+            .into_iter()
+            .map(|stylesheet| {
+                let css = String::from_utf8(fixture(&stylesheet.path)).expect("UTF-8 CSS");
+                let themed = ThemeStylesheet::new(css).with_source(stylesheet.path);
+                match stylesheet.scopes {
+                    Some(scopes) => themed.with_scopes(scopes),
+                    None => themed,
+                }
+            })
+            .collect(),
+        variables: file
+            .variables
+            .into_iter()
+            .map(|(name, value)| (name, value.as_str().expect("string value").to_owned()))
+            .collect(),
+        ..ThemeOptions::default()
+    }
+}
+
+/// The engine of the output corpus suites: [`default_engine`] with the
+/// corpus theme.
+pub fn documents_engine() -> Engine {
+    let engine = Engine::new(EngineOptions {
+        default_fonts: noto_sans_family(),
+        theme: corpus_theme(),
+        ..EngineOptions::default()
+    })
+    .expect("valid fonts");
+    assert!(
+        engine.theme_warnings().is_empty(),
+        "corpus theme: {:?}",
+        engine.theme_warnings()
+    );
+    engine
 }
 
 /// A document of the Phase 1 exit corpus.

@@ -1,53 +1,118 @@
-//! Minimal reader for the embedded theme CSS: custom properties in `@theme`
-//! blocks (any options) and in `:root` rules. Everything else, including
-//! nested at-rules such as `@keyframes` and `@utility` blocks, is skipped.
-//! App stylesheets (`themeFromCss()`, Phase 3) extend this reader with
-//! `@import`, scope selectors, `initial` resets and input limits.
+//! Reader for theme CSS (D-22): custom properties in `@theme` blocks (with
+//! their options), on `:root`, `html` and `:host` and on configured scope
+//! selectors, `initial` resets, and the rules inside `@layer` blocks and
+//! `@media` blocks that apply to print. Everything else, including
+//! `@import` (never followed here), `@utility`, `@keyframes` and ordinary
+//! style rules, is skipped. Garbage input produces issues, never panics.
+
+/// Bytes of one stylesheet; the rest is ignored with an issue.
+pub(crate) const MAX_CSS_BYTES: usize = 4 * 1024 * 1024;
+/// Custom-property declarations read from one stylesheet.
+pub(crate) const MAX_DECLARATIONS: usize = 50_000;
+/// Nesting of `@layer`/`@media` blocks the reader descends into.
+pub(crate) const MAX_NESTING: usize = 16;
 
 /// A problem in theme CSS; the embedded files have none (tested).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum CssIssue {
     UnterminatedComment,
     UnterminatedBlock,
-    /// A property in `@theme` that is not a custom property.
+    /// The stylesheet is larger than [`MAX_CSS_BYTES`]; the rest is ignored.
+    TooLarge {
+        bytes: usize,
+    },
+    /// More than [`MAX_DECLARATIONS`] custom properties; the rest is ignored.
+    TooManyDeclarations,
+    /// `@layer`/`@media` blocks nested deeper than [`MAX_NESTING`].
+    NestingTooDeep,
+    /// `@theme` inside another block; Tailwind only allows it at the top level.
+    NestedTheme,
+    /// A property in `@theme` that is not a custom property, or a malformed name.
     IgnoredDeclaration {
+        name: String,
+    },
+    /// A namespace reset such as `--color-*` with a value other than `initial`.
+    InvalidReset {
         name: String,
     },
 }
 
-/// Custom properties in source order.
+/// One `@theme` declaration, applied in source order like Tailwind does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ThemeOp {
+    /// `--name: value`. A `default` declaration (`@theme default`) never
+    /// replaces a variable that a non-default declaration set.
+    Set {
+        name: String,
+        value: String,
+        default: bool,
+    },
+    /// `--name: initial` removes one variable.
+    Remove { name: String, default: bool },
+    /// `--color-*: initial` removes a namespace (`--color`); `--*: initial`
+    /// (`None`) removes every theme variable.
+    Reset { namespace: Option<String> },
+}
+
+/// What a stylesheet contributes to a theme, in source order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ThemeCss {
     /// Declarations from `@theme` blocks.
-    pub(crate) theme: Vec<(String, String)>,
-    /// Declarations from `:root`, `html` and `:host` rules.
-    pub(crate) tokens: Vec<(String, String)>,
+    pub(crate) theme: Vec<ThemeOp>,
+    /// Custom properties from `:root`, `html` and `:host` rules.
+    pub(crate) root: Vec<(String, String)>,
+    /// Custom properties from rules for one of the scope selectors.
+    pub(crate) scope: Vec<(String, String)>,
     pub(crate) issues: Vec<CssIssue>,
 }
 
-pub(crate) fn read_theme_css(css: &str) -> ThemeCss {
+/// Reads the theme-relevant parts of a stylesheet. `scopes` are selectors
+/// such as `.rentner-pdf` whose custom properties override `:root` ones.
+pub(crate) fn read_theme_css(css: &str, scopes: &[&str]) -> ThemeCss {
+    let mut output = ThemeCss::default();
+    let css = if css.len() > MAX_CSS_BYTES {
+        output.issues.push(CssIssue::TooLarge { bytes: css.len() });
+        let mut end = MAX_CSS_BYTES;
+        while !css.is_char_boundary(end) {
+            end -= 1;
+        }
+        css.get(..end).unwrap_or_default()
+    } else {
+        css
+    };
+    let scopes: Vec<String> = scopes.iter().map(|scope| normalize(scope)).collect();
     let mut reader = Reader {
         text: css,
         position: 0,
-        output: ThemeCss::default(),
+        scopes: &scopes,
+        output,
+        declarations: 0,
     };
-    reader.stylesheet();
+    reader.stylesheet(0);
     reader.output
 }
 
-struct Reader<'a> {
+/// A selector with collapsed whitespace, for comparisons.
+fn normalize(selector: &str) -> String {
+    selector.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+struct Reader<'a, 's> {
     text: &'a str,
     position: usize,
+    scopes: &'s [String],
     output: ThemeCss,
+    declarations: usize,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BlockKind {
-    Theme,
+    Theme { default: bool },
     Root,
+    Scope,
 }
 
-impl<'a> Reader<'a> {
+impl<'a> Reader<'a, '_> {
     fn rest(&self) -> &'a str {
         self.text.get(self.position..).unwrap_or_default()
     }
@@ -109,6 +174,10 @@ impl<'a> Reader<'a> {
             self.position += 1;
         }
         self.position = self.position.min(self.text.len());
+        // An escape at the very end can leave the position inside a character.
+        while !self.text.is_char_boundary(self.position) {
+            self.position += 1;
+        }
         self.text.get(start..self.position).unwrap_or_default()
     }
 
@@ -130,37 +199,68 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn stylesheet(&mut self) {
+    /// Rules until the end of input (`nesting` 0) or the closing brace of
+    /// the enclosing `@layer`/`@media` block.
+    fn stylesheet(&mut self, nesting: usize) {
         loop {
             self.skip_trivia();
             match self.peek() {
-                None => return,
+                None => {
+                    if nesting > 0 {
+                        self.output.issues.push(CssIssue::UnterminatedBlock);
+                    }
+                    return;
+                }
+                Some(b'}') if nesting > 0 => {
+                    self.position += 1;
+                    return;
+                }
                 Some(b'}' | b';') => self.position += 1,
-                Some(b'@') => self.at_rule(),
+                Some(b'@') => self.at_rule(nesting),
                 Some(_) => self.qualified_rule(),
             }
         }
     }
 
-    fn at_rule(&mut self) {
+    fn at_rule(&mut self, nesting: usize) {
         self.position += 1;
         let name_len = self
             .rest()
             .find(|character: char| !(character.is_ascii_alphanumeric() || character == '-'))
             .unwrap_or(self.rest().len());
-        let is_theme = self
+        let name = self
             .rest()
             .get(..name_len)
-            .is_some_and(|name| name.eq_ignore_ascii_case("theme"));
+            .unwrap_or_default()
+            .to_ascii_lowercase();
         self.position += name_len;
-        self.read_until(b"{;}");
+        let prelude = self.read_until(b"{;}");
         match self.peek() {
             Some(b';') => self.position += 1,
-            Some(b'{') if is_theme => {
-                self.position += 1;
-                self.declarations(BlockKind::Theme);
-            }
-            Some(b'{') => self.skip_block(),
+            Some(b'{') => match name.as_str() {
+                "theme" if nesting == 0 => {
+                    let default = prelude
+                        .split_whitespace()
+                        .any(|option| option.eq_ignore_ascii_case("default"));
+                    self.position += 1;
+                    self.declarations(BlockKind::Theme { default });
+                }
+                "theme" => {
+                    self.output.issues.push(CssIssue::NestedTheme);
+                    self.skip_block();
+                }
+                // Tailwind projects put `:root` tokens into `@layer base { … }`.
+                "layer" | "media" if name == "layer" || applies_to_print(prelude) => {
+                    if nesting < MAX_NESTING {
+                        self.position += 1;
+                        self.stylesheet(nesting + 1);
+                    } else {
+                        self.output.issues.push(CssIssue::NestingTooDeep);
+                        self.skip_block();
+                    }
+                }
+                _ => self.skip_block(),
+            },
             _ => {}
         }
     }
@@ -175,18 +275,26 @@ impl<'a> Reader<'a> {
             }
             None => return,
         }
-        let is_root = prelude.split(',').any(|selector| {
+        let selectors: Vec<String> = prelude.split(',').map(normalize).collect();
+        let is_scope = selectors
+            .iter()
+            .any(|selector| self.scopes.contains(selector));
+        let is_root = selectors.iter().any(|selector| {
             matches!(
-                selector.trim().to_ascii_lowercase().as_str(),
+                selector.to_ascii_lowercase().as_str(),
                 ":root" | "html" | ":host"
             )
         });
-        if is_root {
-            self.position += 1;
-            self.declarations(BlockKind::Root);
-        } else {
-            self.skip_block();
-        }
+        let kind = match (is_scope, is_root) {
+            (true, _) => BlockKind::Scope,
+            (false, true) => BlockKind::Root,
+            (false, false) => {
+                self.skip_block();
+                return;
+            }
+        };
+        self.position += 1;
+        self.declarations(kind);
     }
 
     fn declarations(&mut self, kind: BlockKind) {
@@ -221,6 +329,7 @@ impl<'a> Reader<'a> {
         match self.peek() {
             Some(b':') => self.position += 1,
             Some(b'{') => {
+                // A nested rule (`& .child { … }`).
                 self.skip_block();
                 return;
             }
@@ -234,18 +343,103 @@ impl<'a> Reader<'a> {
         if self.peek() == Some(b';') {
             self.position += 1;
         }
-        if !name.starts_with("--") {
-            if kind == BlockKind::Theme {
+        if !is_custom_property(name) {
+            if matches!(kind, BlockKind::Theme { .. }) {
                 self.output.issues.push(CssIssue::IgnoredDeclaration {
-                    name: name.to_owned(),
+                    name: truncated(name),
                 });
             }
             return;
         }
-        let entry = (name.to_owned(), value.to_owned());
+        self.declarations += 1;
+        if self.declarations > MAX_DECLARATIONS {
+            if self.declarations == MAX_DECLARATIONS + 1 {
+                self.output.issues.push(CssIssue::TooManyDeclarations);
+            }
+            return;
+        }
+        let value = value
+            .strip_suffix("!important")
+            .map_or(value, str::trim_end)
+            .to_owned();
+        let name = name.to_owned();
         match kind {
-            BlockKind::Theme => self.output.theme.push(entry),
-            BlockKind::Root => self.output.tokens.push(entry),
+            BlockKind::Theme { default } => {
+                if let Some(op) = self.theme_op(name, value, default) {
+                    self.output.theme.push(op);
+                }
+            }
+            BlockKind::Root | BlockKind::Scope if name.ends_with("-*") || name == "--*" => {
+                self.output
+                    .issues
+                    .push(CssIssue::IgnoredDeclaration { name });
+            }
+            BlockKind::Root => self.output.root.push((name, value)),
+            BlockKind::Scope => self.output.scope.push((name, value)),
         }
     }
+
+    fn theme_op(&mut self, name: String, value: String, default: bool) -> Option<ThemeOp> {
+        let initial = value.eq_ignore_ascii_case("initial");
+        // Like Tailwind: `--*` and `--namespace-*` are resets, nothing else.
+        let namespace = match name.as_str() {
+            "--*" => Some(None),
+            _ => name
+                .strip_suffix("-*")
+                .map(|namespace| Some(namespace.to_owned())),
+        };
+        match namespace {
+            Some(namespace) if initial => Some(ThemeOp::Reset { namespace }),
+            Some(_) => {
+                self.output.issues.push(CssIssue::InvalidReset { name });
+                None
+            }
+            None if initial => Some(ThemeOp::Remove { name, default }),
+            None => Some(ThemeOp::Set {
+                name,
+                value,
+                default,
+            }),
+        }
+    }
+}
+
+/// `--name` with name characters only, or a namespace reset such as
+/// `--color-*` or `--*`.
+pub(crate) fn is_custom_property(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("--") else {
+        return false;
+    };
+    if rest == "*" {
+        return true;
+    }
+    let rest = rest.strip_suffix("-*").unwrap_or(rest);
+    // Escapes such as `--spacing-1\.5` are kept as written.
+    !rest.is_empty()
+        && rest.chars().all(|character| {
+            character.is_alphanumeric() || matches!(character, '-' | '_' | '\\' | '.' | '/')
+        })
+}
+
+/// Whether a `@media` prelude matches paper: a query list containing
+/// `print` or `all` without further conditions.
+fn applies_to_print(prelude: &str) -> bool {
+    prelude.split(',').any(|query| {
+        let query = query.trim().to_ascii_lowercase();
+        let query = query.strip_prefix("only ").unwrap_or(&query).trim();
+        matches!(query, "print" | "all")
+    })
+}
+
+/// A name for an issue message, cut to a readable length.
+fn truncated(name: &str) -> String {
+    const MAX: usize = 64;
+    if name.len() <= MAX {
+        return name.to_owned();
+    }
+    let mut end = MAX;
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", name.get(..end).unwrap_or_default())
 }

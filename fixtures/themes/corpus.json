@@ -1,0 +1,7 @@
+{
+    "stylesheets": [
+        { "path": "themes/rentner-table/theme.css" },
+        { "path": "themes/corpus-app.css", "scopes": [".rentner-pdf"] }
+    ],
+    "variables": { "--color-highlight": "#b45309", "--spacing-gutter": "5mm" }
+}
