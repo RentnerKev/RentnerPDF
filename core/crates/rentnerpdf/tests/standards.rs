@@ -360,10 +360,8 @@ fn attachment_fields_are_validated() {
 
 #[test]
 fn an_attachment_needs_a_buffer_no_node_uses() {
-    let json = format!(
-        r#"{{"v":0,"attachments":[{{"asset":0,"name":"logo.png","mimeType":"image/png"}}],"pages":[{{"children":[{{"t":"image","asset":0}}]}}]}}"#
-    );
-    let error = error(render(&json, vec![fixture("images/rgb.png")]));
+    let json = r#"{"v":0,"attachments":[{"asset":0,"name":"logo.png","mimeType":"image/png"}],"pages":[{"children":[{"t":"image","asset":0}]}]}"#;
+    let error = error(render(json, vec![fixture("images/rgb.png")]));
     assert_error(&error, ErrorCode::InvalidDocument, "attachments[0].asset");
     assert!(error.message().contains("an image"), "{error}");
 }

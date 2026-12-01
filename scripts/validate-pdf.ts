@@ -11,12 +11,24 @@
 // PDF/A does not allow letterheads (embedded PDF pages), so they are left
 // out of the corpus documents for the PDF/A flavours.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+    copyFileSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { createEngine, type DocumentInput, type PageInput, type Standard } from '../web/src/index.ts'
+import {
+    createEngine,
+    type DocumentInput,
+    type PageInput,
+    type Standard,
+} from '../web/src/index.ts'
 import { corpusDocuments } from '../web/src/tests/corpus/documents.tsx'
 import { corpusTheme } from '../web/src/tests/corpus/theme.ts'
 import { fixtureDocument } from '../web/src/tests/fixtures.ts'
@@ -70,12 +82,19 @@ if (values.install) {
     if (selected.length === 0 && !values.zugferd) process.exit(0)
 }
 
-const java = values.java ?? (process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'java') : 'java')
+const java =
+    values.java ??
+    (process.env.JAVA_HOME
+        ? join(process.env.JAVA_HOME, 'bin', 'java')
+        : 'java')
 
 /** Explains how to get what is missing and stops with exit code 2. */
 const missing = (problem: string): never => {
     const list = tools
-        .map((tool) => `  - ${tool.name} ${tool.version}: ${tool.url} (SHA-256 ${tool.sha256})`)
+        .map(
+            (tool) =>
+                `  - ${tool.name} ${tool.version}: ${tool.url} (SHA-256 ${tool.sha256})`,
+        )
         .join('\n')
     console.error(`${problem}
 
@@ -93,12 +112,19 @@ const javaVersion = spawnSync(java, ['-version'], { encoding: 'utf8' })
 if (javaVersion.error !== undefined || javaVersion.status !== 0) {
     missing(`Java was not found (${java}).`)
 }
-const verapdfJar = verifiedTool(verapdf, toolsDirectory) ?? missing(`${verapdf.name} ${verapdf.version} is not in ${toolsDirectory}.`)
+const verapdfJar =
+    verifiedTool(verapdf, toolsDirectory) ??
+    missing(`${verapdf.name} ${verapdf.version} is not in ${toolsDirectory}.`)
 const mustangJar = values.zugferd
-    ? (verifiedTool(mustang, toolsDirectory) ?? missing(`${mustang.name} ${mustang.version} is not in ${toolsDirectory}.`))
+    ? (verifiedTool(mustang, toolsDirectory) ??
+      missing(
+          `${mustang.name} ${mustang.version} is not in ${toolsDirectory}.`,
+      ))
     : undefined
 
-const out = resolve(values.out ?? mkdtempSync(join(tmpdir(), 'rentnerpdf-standards-')))
+const out = resolve(
+    values.out ?? mkdtempSync(join(tmpdir(), 'rentnerpdf-standards-')),
+)
 mkdirSync(out, { recursive: true })
 
 const withoutLetterheads = (page: PageInput): PageInput => {
@@ -114,9 +140,15 @@ const withoutLetterheads = (page: PageInput): PageInput => {
     return result
 }
 
-const withStandard = (document: DocumentInput, standard: Standard): DocumentInput => ({
+const withStandard = (
+    document: DocumentInput,
+    standard: Standard,
+): DocumentInput => ({
     ...document,
-    meta: { ...document.meta, creationDate: document.meta?.creationDate ?? creationDate },
+    meta: {
+        ...document.meta,
+        creationDate: document.meta?.creationDate ?? creationDate,
+    },
     pages: document.pages.map(withoutLetterheads),
     standards: [standard],
 })
@@ -131,28 +163,54 @@ for (const flavour of selected) {
     // oxlint-disable-next-line no-await-in-loop -- one flavour after another; its documents render in parallel
     const files = await Promise.all(
         corpusDocuments.map(async ({ name }) => {
-            const document = withStandard(fixtureDocument(name, 'documents'), standard)
+            const document = withStandard(
+                fixtureDocument(name, 'documents'),
+                standard,
+            )
             const file = join(directory, `${name}.pdf`)
             writeFileSync(file, await engine.render(document))
             return file
         }),
     )
-    console.log(`veraPDF ${verapdf.version}, flavour ${flavour}: ${files.length} corpus documents`)
+    console.log(
+        `veraPDF ${verapdf.version}, flavour ${flavour}: ${files.length} corpus documents`,
+    )
     const result = spawnSync(
         java,
-        ['-jar', verapdfJar, '--flavour', flavour, '--format', 'text', ...files],
+        [
+            '-jar',
+            verapdfJar,
+            '--flavour',
+            flavour,
+            '--format',
+            'text',
+            ...files,
+        ],
         { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
     )
     process.stdout.write(result.stdout)
     process.stderr.write(result.stderr)
-    const passed = result.stdout.split('\n').filter((line) => line.startsWith('PASS ')).length
+    const passed = result.stdout
+        .split('\n')
+        .filter((line) => line.startsWith('PASS ')).length
     if (result.status !== 0 || passed !== files.length) {
         failed = true
-        console.error(`veraPDF: ${passed} of ${files.length} documents conform to ${standard}`)
+        console.error(
+            `veraPDF: ${passed} of ${files.length} documents conform to ${standard}`,
+        )
         // The failed rules, for the CI log.
         const details = spawnSync(
             java,
-            ['-jar', verapdfJar, '--flavour', flavour, '--format', 'text', '-v', ...files],
+            [
+                '-jar',
+                verapdfJar,
+                '--flavour',
+                flavour,
+                '--format',
+                'text',
+                '-v',
+                ...files,
+            ],
             { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
         )
         process.stdout.write(details.stdout)
@@ -162,21 +220,37 @@ for (const flavour of selected) {
 if (mustangJar !== undefined) {
     // Runs the recipe as the docs show it, in a directory with its XML.
     const workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-zugferd-'))
-    copyFileSync(resolve(root, 'fixtures/zugferd/factur-x.xml'), join(workspace, 'factur-x.xml'))
+    copyFileSync(
+        resolve(root, 'fixtures/zugferd/factur-x.xml'),
+        join(workspace, 'factur-x.xml'),
+    )
     const cwd = process.cwd()
     process.chdir(workspace)
     try {
-        await import(new URL('../web/src/tests/docs/recipes/zugferd.tsx', import.meta.url).href)
+        await import(
+            new URL(
+                '../web/src/tests/docs/recipes/zugferd.tsx',
+                import.meta.url,
+            ).href
+        )
     } finally {
         process.chdir(cwd)
     }
     const file = join(out, 'zugferd-invoice.pdf')
-    writeFileSync(file, readFileSync(join(workspace, 'invoice.pdf')))
+    writeFileSync(file, readFileSync(join(workspace, 'RE-2026-0042.pdf')))
     rmSync(workspace, { recursive: true, force: true })
     console.log(`Mustang ${mustang.version}: ${file}`)
     const result = spawnSync(
         java,
-        ['-jar', mustangJar, '--no-notices', '--action', 'validate', '--source', file],
+        [
+            '-jar',
+            mustangJar,
+            '--no-notices',
+            '--action',
+            'validate',
+            '--source',
+            file,
+        ],
         { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
     )
     process.stdout.write(result.stdout)
@@ -184,8 +258,7 @@ if (mustangJar !== undefined) {
     // The PDF part, the XML part and the whole file each have a summary.
     const statuses = [...result.stdout.matchAll(/<summary status="(\w+)"/g)]
     const valid =
-        statuses.length > 0 &&
-        statuses.every((status) => status[1] === 'valid')
+        statuses.length > 0 && statuses.every((status) => status[1] === 'valid')
     if (result.status !== 0 || !valid) {
         failed = true
         console.error('Mustang: the ZUGFeRD sample is not valid')

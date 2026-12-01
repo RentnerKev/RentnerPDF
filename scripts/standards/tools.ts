@@ -5,7 +5,14 @@
 // --install` and the Standards workflow download them into the tools
 // directory and verify each download before it is used.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    renameSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -50,7 +57,10 @@ const sha256 = (bytes: Uint8Array): string =>
     createHash('sha256').update(bytes).digest('hex')
 
 /** The tool's path when it is in `directory` with the pinned checksum. */
-export function verifiedTool(tool: Tool, directory: string): string | undefined {
+export function verifiedTool(
+    tool: Tool,
+    directory: string,
+): string | undefined {
     const path = join(directory, tool.file)
     if (!existsSync(path)) return undefined
     return sha256(readFileSync(path)) === tool.sha256 ? path : undefined

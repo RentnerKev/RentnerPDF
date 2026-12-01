@@ -27,15 +27,30 @@ interface Item {
 
 // The same lines and amounts as the XML.
 const items: Item[] = [
-    { description: 'IT-Wartungsvertrag Dezember 2026', quantity: '1', cents: 45000 },
-    { description: 'Einrichtung Firewall, Stunden', quantity: '3 × 85,00 €', cents: 25500 },
+    {
+        description: 'IT-Wartungsvertrag Dezember 2026',
+        quantity: '1',
+        cents: 45000,
+    },
+    {
+        description: 'Einrichtung Firewall, Stunden',
+        quantity: '3 × 85,00 €',
+        cents: 25500,
+    },
 ]
 
 const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
 const columns = [
     { key: 'description', header: 'Leistung', width: '1fr' },
     { key: 'quantity', header: 'Menge', width: '32mm', align: 'right' },
-    { key: 'cents', header: 'Netto', width: '30mm', align: 'right', sum: true, format: euro },
+    {
+        key: 'cents',
+        header: 'Netto',
+        width: '30mm',
+        align: 'right',
+        sum: true,
+        format: euro,
+    },
 ] satisfies TableColumn<Item>[]
 
 const invoice = (
@@ -61,14 +76,21 @@ const invoice = (
             <Text className="text-[8pt] text-gray-600">
                 Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt
             </Text>
-            <Text className="mt-2">{'Beispiel AG\nBeispielweg 2\n54321 Beispielstadt'}</Text>
+            <Text className="mt-2">
+                {'Beispiel AG\nBeispielweg 2\n54321 Beispielstadt'}
+            </Text>
             <Text role="h1" className="mt-10 text-lg font-bold">
                 Rechnung RE-2026-0042
             </Text>
             <Text className="mb-4">
-                Rechnungsdatum 01.12.2026 · Leistungsdatum 30.11.2026 · Ihre Bestellung PO-2026-118
+                Rechnungsdatum 01.12.2026 · Leistungsdatum 30.11.2026 · Ihre
+                Bestellung PO-2026-118
             </Text>
-            <Table data={items} columns={columns} footer={{ label: 'Summe netto' }} />
+            <Table
+                data={items}
+                columns={columns}
+                footer={{ label: 'Summe netto' }}
+            />
             <View className="mt-2 ml-auto w-[80mm]">
                 <View className="flex justify-between">
                     <Text>Umsatzsteuer 19 %</Text>
@@ -80,15 +102,18 @@ const invoice = (
                 </View>
             </View>
             <Text className="mt-8">
-                Zahlbar bis 15.12.2026 ohne Abzug auf IBAN DE02 1203 0000 0000 2020 51.
+                Zahlbar bis 15.12.2026 ohne Abzug auf IBAN DE02 1203 0000 0000
+                2020 51.
             </Text>
-            <Text className="mt-2 text-[8pt] text-gray-600">USt-IdNr. DE123456789</Text>
+            <Text className="mt-2 text-[8pt] text-gray-600">
+                USt-IdNr. DE123456789
+            </Text>
         </Page>
     </Document>
 )
 
 const engine = await createEngine()
-await writeFile('invoice.pdf', await engine.render(invoice))
+await writeFile('RE-2026-0042.pdf', await engine.render(invoice))
 // #endregion invoice
 
 const result = await (await createEngine()).renderDetailed(invoice)
