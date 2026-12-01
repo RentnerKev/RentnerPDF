@@ -26,9 +26,9 @@ mod tree;
 
 pub(crate) use paginate::WrapReason;
 
+use crate::assets::Assets;
 use crate::display::DisplayList;
 use crate::error::Error;
-use crate::images::Images;
 use crate::ir::Document;
 use crate::limits::Limits;
 use crate::style::DocumentStyles;
@@ -72,10 +72,10 @@ pub(crate) fn layout(
     document: &Document,
     styles: &DocumentStyles,
     fonts: &FontRegistry,
-    images: &Images,
+    assets: &Assets,
     limits: &Limits,
 ) -> Result<LayoutOutput, Error> {
-    let mut tree = BoxTree::build(document, styles, fonts, images)?;
+    let mut tree = BoxTree::build(document, styles, fonts, assets)?;
     tree.compute_sizes();
     tree.compute_flows();
     let pagination = paginate(&tree, limits)?;

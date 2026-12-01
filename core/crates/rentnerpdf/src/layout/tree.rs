@@ -9,9 +9,9 @@ use super::image::ImageLeaf;
 use super::paint_style::{Decoration, fill};
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::text::TextLeaf;
+use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
-use crate::images::Images;
 use crate::ir::{Document, Node};
 use crate::style::{
     BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, PageStyle, Position,
@@ -173,7 +173,7 @@ impl BoxTree {
         document: &Document,
         styles: &DocumentStyles,
         fonts: &FontRegistry,
-        images: &Images,
+        assets: &Assets,
     ) -> Result<Self, Error> {
         let mut builder = Builder {
             tree: Self {
@@ -183,7 +183,7 @@ impl BoxTree {
             },
             typesetter: Typesetter::new(fonts),
             fonts,
-            images,
+            assets,
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -224,7 +224,7 @@ struct Builder<'a> {
     tree: BoxTree,
     typesetter: Typesetter<'a>,
     fonts: &'a FontRegistry,
-    images: &'a Images,
+    assets: &'a Assets,
 }
 
 impl Builder<'_> {
@@ -314,7 +314,7 @@ impl Builder<'_> {
                     )?
                 }
                 Node::Image(image) => {
-                    let asset = self.images.get(image.asset).ok_or_else(|| {
+                    let asset = self.assets.raster(image.asset).ok_or_else(|| {
                         Error::new(ErrorCode::Internal, "image asset was not loaded")
                     })?;
                     let leaf =

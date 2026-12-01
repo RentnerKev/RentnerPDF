@@ -18,8 +18,12 @@ pub struct Limits {
     /// Bytes of all asset buffers of one render (images).
     pub max_asset_bytes: usize,
     /// Pixels (width × height) of one image, read from its header before
-    /// anything is decoded, so decompression bombs fail early.
+    /// anything is decoded, so decompression bombs fail early. Raster
+    /// images inside an SVG count too.
     pub max_image_pixels: u64,
+    /// Elements of one SVG after `<use>` references are expanded, counted
+    /// before the SVG is converted, so reference bombs fail early.
+    pub max_svg_elements: usize,
 }
 
 impl Default for Limits {
@@ -37,6 +41,9 @@ impl Default for Limits {
             // About eight times a 12-megapixel photo; decoding one needs up
             // to 4 bytes per pixel (8 for 16-bit images).
             max_image_pixels: 100_000_000,
+            // A detailed chart has a few thousand elements; usvg's own hard
+            // limit is 1,000,000.
+            max_svg_elements: 200_000,
         }
     }
 }

@@ -16,9 +16,9 @@ use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
 use krilla::{Document as PdfDocument, SerializeSettings};
 
+use crate::assets::Assets;
 use crate::display::{DisplayItem, DisplayList, Fill, FilledRect, ImageItem};
 use crate::error::{Error, ErrorCode};
-use crate::images::Images;
 use crate::ir::Meta;
 use crate::text::{FontRegistry, ShapedGlyph};
 
@@ -51,7 +51,7 @@ impl krilla::text::Glyph for PdfGlyph<'_> {
 pub(crate) fn write(
     list: &DisplayList,
     fonts: &FontRegistry,
-    images: &Images,
+    assets: &Assets,
     meta: &Meta,
 ) -> Result<Vec<u8>, Error> {
     let mut document = PdfDocument::new_with(SerializeSettings::default());
@@ -91,7 +91,7 @@ pub(crate) fn write(
                     let location = u64::try_from(image_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
-                    draw_image(&mut surface, image, images, location)?;
+                    draw_image(&mut surface, image, assets, location)?;
                 }
             }
         }
@@ -149,11 +149,11 @@ fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
 fn draw_image(
     surface: &mut Surface<'_>,
     item: &ImageItem,
-    images: &Images,
+    assets: &Assets,
     location: Option<Location>,
 ) -> Result<(), Error> {
-    let image = images
-        .get(item.asset)
+    let image = assets
+        .raster(item.asset)
         .ok_or_else(|| Error::new(ErrorCode::Internal, "image missing at write time"))?;
     // Images too small to see draw nothing.
     let Some(size) = Size::from_wh(item.width, item.height) else {

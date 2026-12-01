@@ -26,6 +26,19 @@ const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)
 }
 
+const MAX_CACHE_BYTES = 2 ** 32 - 1
+
+const imageCacheBytes = ({ cache }: EngineOptions): number | undefined => {
+    const bytes = cache?.imageBytesMax
+    if (bytes === undefined) return undefined
+    if (!Number.isInteger(bytes) || bytes < 0 || bytes > MAX_CACHE_BYTES) {
+        throw new RangeError(
+            `cache.imageBytesMax must be an integer from 0 to ${MAX_CACHE_BYTES}; got ${bytes}`,
+        )
+    }
+    return bytes
+}
+
 /**
  * Creates an engine with its fonts; reuse it for every render. The engine
  * runs natively where the addon loads and on WebAssembly otherwise (see
@@ -34,6 +47,7 @@ const rethrow = (error: unknown, locate?: SourceLocator): never => {
 export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
+    const cacheBytes = imageCacheBytes(options)
     const defaultFonts =
         options.defaultFont === false ? [] : await loadDefaultFonts()
     let backend: Backend
@@ -44,6 +58,7 @@ export async function createEngine(
                 fonts: options.fonts ?? [],
                 defaultFonts,
                 strict: options.strict ?? false,
+                imageCacheBytes: cacheBytes,
             },
             options.wasmModule,
         )

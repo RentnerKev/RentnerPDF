@@ -7,10 +7,11 @@ import type { Backend, BackendOptions } from '../Types/backend.ts'
  */
 export function createNativeBackend(
     binding: NativeBinding,
-    { fonts, defaultFonts, strict }: BackendOptions,
+    { fonts, defaultFonts, strict, imageCacheBytes }: BackendOptions,
 ): Backend {
     const native = new binding.NativeEngine([...fonts], [...defaultFonts], {
         strict,
+        imageCacheBytes,
     })
     return {
         name: 'native',

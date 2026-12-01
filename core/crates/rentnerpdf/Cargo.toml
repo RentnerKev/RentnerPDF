@@ -18,6 +18,7 @@ typescript = ["dep:ts-rs"]
 harfrust.workspace = true
 icu_properties.workspace = true
 icu_segmenter.workspace = true
+imagesize.workspace = true
 krilla.workspace = true
 serde.workspace = true
 serde_json.workspace = true

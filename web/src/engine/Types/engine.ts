@@ -31,6 +31,8 @@ export interface EngineOptions {
      * render in strict mode.
      */
     strict?: boolean
+    /** Sizes of the engine's caches, which repeated renders share. */
+    cache?: CacheOptions
     /**
      * The engine implementation. `auto` (the default) uses the native addon
      * when it loads for this platform and falls back to the WebAssembly
@@ -45,6 +47,16 @@ export interface EngineOptions {
      * as a module). Only the first WebAssembly engine of a process loads it.
      */
     wasmModule?: WasmModuleSource
+}
+
+export interface CacheOptions {
+    /**
+     * Approximate memory in bytes for decoded images, SVGs and letterhead
+     * PDFs, found by their content: the same logo in every invoice is read
+     * once. The least recently used assets go first; `0` disables the
+     * cache. An integer up to 4 GiB; defaults to 64 MiB.
+     */
+    imageBytesMax?: number
 }
 
 export interface Engine {

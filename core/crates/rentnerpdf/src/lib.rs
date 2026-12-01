@@ -9,11 +9,11 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod assets;
 mod decode;
 mod display;
 mod engine;
 mod error;
-mod images;
 pub mod ir;
 mod layout;
 mod limits;
@@ -22,7 +22,7 @@ mod style;
 pub mod text;
 mod warning;
 
-pub use engine::{Engine, EngineOptions, RenderInput, RenderOutput};
+pub use engine::{CacheOptions, Engine, EngineOptions, RenderInput, RenderOutput};
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
 pub use warning::{Warning, WarningCode};

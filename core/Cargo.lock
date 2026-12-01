@@ -1165,6 +1165,7 @@ dependencies = [
  "hayro",
  "icu_properties",
  "icu_segmenter",
+ "imagesize",
  "krilla",
  "miniz_oxide 0.9.1",
  "png",

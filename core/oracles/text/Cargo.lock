@@ -671,6 +671,7 @@ dependencies = [
  "harfrust 0.16.2",
  "icu_properties",
  "icu_segmenter",
+ "imagesize",
  "krilla",
  "serde",
  "serde_json",

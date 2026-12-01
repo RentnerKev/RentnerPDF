@@ -4,7 +4,12 @@ import { createEngine } from '../../index.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
 import { notoSans } from '../fixtures.ts'
 
-const options = { fonts: [notoSans], defaultFonts: [], strict: false }
+const options = {
+    fonts: [notoSans],
+    defaultFonts: [],
+    strict: false,
+    imageCacheBytes: undefined,
+}
 
 const missingAddon = () => {
     throw new Error('no native binding for test-os')

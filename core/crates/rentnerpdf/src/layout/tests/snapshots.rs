@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use super::STYLES;
+use crate::assets::{self, AssetCache};
 use crate::display::{DisplayItem, DisplayList, Fill};
-use crate::images;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::style::style_document;
@@ -141,9 +141,10 @@ fn snapshot(document: &Document) -> String {
     let limits = Limits::default();
     let ir = crate::decode::decode(&document.json, &document.assets, &limits)
         .expect("valid corpus document");
-    let images = images::load(&ir, document.assets.clone(), &limits).expect("images");
+    let assets =
+        assets::load(&ir, document.assets.clone(), &AssetCache::new(0), &limits).expect("assets");
     let (styles, _) = style_document(&ir, &STYLES, false).expect("styles");
-    let output = layout(&ir, &styles, &FAMILY, &images, &limits).expect("layout");
+    let output = layout(&ir, &styles, &FAMILY, &assets, &limits).expect("layout");
     dump(&document.name, &output.display, &FAMILY)
 }
 

@@ -34,6 +34,11 @@ export declare function engineVersion(): string
 export interface NativeEngineOptions {
   /** Unknown classes, invalid values and unsupported utilities become errors. */
   strict?: boolean
+  /**
+   * Approximate memory for decoded images kept between renders; `0`
+   * disables the cache. Default: 64 MiB.
+   */
+  imageCacheBytes?: number
 }
 
 /** The result of `renderDetailed`. */
