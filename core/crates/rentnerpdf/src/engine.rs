@@ -151,7 +151,9 @@ impl Engine {
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
     pub fn register_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
-        self.fonts.register(data, FontOrigin::User).map(|_| ())
+        self.fonts.register(data, FontOrigin::User)?;
+        self.assets.fonts_changed();
+        Ok(())
     }
 
     /// Registers a default font: it serves its family only while no font
@@ -161,7 +163,9 @@ impl Engine {
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
     pub fn register_default_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
-        self.fonts.register(data, FontOrigin::Default).map(|_| ())
+        self.fonts.register(data, FontOrigin::Default)?;
+        self.assets.fonts_changed();
+        Ok(())
     }
 
     /// What the engine read from every registered font, in registration order
@@ -207,7 +211,7 @@ impl Engine {
     ) -> Result<RenderOutput, Error> {
         let RenderInput { ir, assets } = input.into();
         let document = decode(ir, &assets, &self.limits)?;
-        let assets = assets::load(&document, assets, &self.assets, &self.limits)?;
+        let assets = assets::load(&document, assets, &self.assets, &self.fonts, &self.limits)?;
         let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
         let display = layout(&document, &styles, &self.fonts, &assets, &self.limits)?.display;
         let page_count = display.pages.len();

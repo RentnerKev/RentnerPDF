@@ -6,6 +6,7 @@ import {
     image,
     IR_VERSION,
     page,
+    svg,
     text,
     view,
 } from '../../index.ts'
@@ -87,6 +88,43 @@ describe('encodeDocument', () => {
         const before = structuredClone(input)
         encodeDocument(input)
         expect(input).toEqual(before)
+    })
+
+    test('sends SVG markup as UTF-8, once per string or buffer', () => {
+        const markup =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+        const file = new TextEncoder().encode(markup)
+        const { ir, assets } = encodeDocument(
+            document({}, [
+                page({}, [
+                    svg({ src: markup, alt: 'Dot' }),
+                    svg({ src: `${markup}` }),
+                    svg({ src: file, className: 'w-4' }),
+                ]),
+            ]),
+        )
+        expect(decode(ir)).toMatchObject({
+            pages: [
+                {
+                    children: [
+                        { t: 'svg', asset: 0, alt: 'Dot' },
+                        { t: 'svg', asset: 0 },
+                        { t: 'svg', asset: 1, className: 'w-4' },
+                    ],
+                },
+            ],
+        })
+        expect(assets).toEqual([file, file])
+        expect(assets[1]).toBe(file)
+    })
+
+    test('rejects SVG sources that are neither markup nor bytes', () => {
+        const input = {
+            pages: [{ children: [{ t: 'svg', src: 42 }] }],
+        } as unknown as DocumentInput
+        expect(() => encodeDocument(input)).toThrow(
+            'INVALID_DOCUMENT: svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer) (at pages[0].children[0].src)',
+        )
     })
 
     test('rejects image sources that are not bytes, with the path', () => {

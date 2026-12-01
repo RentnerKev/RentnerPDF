@@ -157,6 +157,7 @@ pub enum Node {
     View(ViewNode),
     Text(TextNode),
     Image(ImageNode),
+    Svg(SvgNode),
 }
 
 /// A generic box that groups children.
@@ -216,5 +217,28 @@ pub struct ImageNode {
     pub style: Option<Style>,
     /// Structure role for tagged PDF, for example `artifact` for a
     /// decorative image (used from Phase 5).
+    pub role: Option<String>,
+}
+
+/// An SVG drawn as vectors, laid out like an image: an atomic replaced box
+/// whose natural size comes from the SVG's `width` and `height` (or its
+/// `viewBox`), one SVG user unit per CSS pixel (0.75 pt). Text in the SVG
+/// uses the engine's fonts; external files are never loaded.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct SvgNode {
+    /// Index of the SVG markup (UTF-8) in the asset buffers passed next to
+    /// the JSON (D-06).
+    pub asset: u32,
+    /// Replacement text for assistive technology.
+    pub alt: Option<String>,
+    /// Tailwind CSS v4 utility classes, for example `w-48 object-contain`.
+    #[serde(rename = "className")]
+    pub class_name: Option<String>,
+    /// Typed style properties; they win over `className` like inline styles.
+    pub style: Option<Style>,
+    /// Structure role for tagged PDF, for example `artifact` for a
+    /// decorative graphic (used from Phase 5).
     pub role: Option<String>,
 }

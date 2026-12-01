@@ -5,6 +5,7 @@ import type {
     ImageAttributes,
     KeepAttributes,
     PageAttributes,
+    SvgAttributes,
     TextAttributes,
     TextContent,
     ViewAttributes,
@@ -15,6 +16,7 @@ import type {
     ImageNodeInput,
     NodeInput,
     PageInput,
+    SvgNodeInput,
     ViewNodeInput,
 } from './Types/input.ts'
 import { IR_VERSION } from './version.ts'
@@ -115,6 +117,26 @@ export function image(attributes: ImageAttributes): {
 } & ImageNodeInput {
     const result: { t: 'image' } & ImageNodeInput = {
         t: 'image',
+        src: attributes.src,
+    }
+    if (attributes.alt !== undefined) result.alt = attributes.alt
+    if (attributes.className !== undefined) {
+        result.className = attributes.className
+    }
+    if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.role !== undefined) result.role = attributes.role
+    return result
+}
+
+/**
+ * Builds an SVG node from its markup or file bytes: `svg({ src: '<svg …>',
+ * className: 'w-48' })`. The markup travels to the engine next to the JSON.
+ */
+export function svg(attributes: SvgAttributes): {
+    t: 'svg'
+} & SvgNodeInput {
+    const result: { t: 'svg' } & SvgNodeInput = {
+        t: 'svg',
         src: attributes.src,
     }
     if (attributes.alt !== undefined) result.alt = attributes.alt

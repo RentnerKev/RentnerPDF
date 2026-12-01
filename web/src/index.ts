@@ -6,6 +6,7 @@ export {
     Keep,
     Page,
     PageBreak,
+    Svg,
     Text,
     View,
 } from './components/components.ts'
@@ -20,6 +21,8 @@ export type {
     PageAttributes,
     PageBreakProps,
     PageProps,
+    SvgAttributes,
+    SvgProps,
     TextAttributes,
     TextContent,
     TextProps,
@@ -50,6 +53,7 @@ export {
     keep,
     page,
     pageBreak,
+    svg,
     text,
     view,
 } from './ir/factories.ts'
@@ -61,6 +65,8 @@ export type {
     ImageSource,
     NodeInput,
     PageInput,
+    SvgNodeInput,
+    SvgSource,
     ViewNodeInput,
 } from './ir/Types/input.ts'
 export { IR_VERSION } from './ir/version.ts'

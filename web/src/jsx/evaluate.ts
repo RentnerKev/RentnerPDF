@@ -9,6 +9,7 @@ import type {
     ImageAttributes,
     KeepAttributes,
     PageAttributes,
+    SvgAttributes,
     TextAttributes,
     ViewAttributes,
 } from '../components/Types/props.ts'
@@ -19,6 +20,7 @@ import {
     keep,
     page,
     pageBreak,
+    svg,
     text,
     view,
 } from '../ir/factories.ts'
@@ -332,6 +334,14 @@ function build(
                 element,
             }
             break
+        case 'Svg':
+            noChildren(items, element)
+            item = {
+                kind: 'node',
+                value: svg(props as SvgAttributes),
+                element,
+            }
+            break
         case 'PageBreak':
             noChildren(items, element)
             item = { kind: 'node', value: pageBreak(), element }
@@ -407,7 +417,7 @@ const nodesOf = (items: readonly Item[], parent: PdfElement): NodeInput[] => {
     return nodes
 }
 
-/** `Image` and `PageBreak` render no children; blank text is ignored. */
+/** `Image`, `Svg` and `PageBreak` render no children; blank text is ignored. */
 const noChildren = (items: readonly Item[], parent: PdfElement): void => {
     const child = items.find(
         (item) => item.kind !== 'text' || !isBlank(item.value),
@@ -504,8 +514,8 @@ export function evaluateSync(element: PdfElement): Evaluated {
 
 /**
  * Evaluates a JSX element tree to the IR document the engine renders, for
- * logging, snapshots or caching. Components may be `async`. Image nodes
- * carry their bytes in `src`; the engine sends them next to the JSON.
+ * logging, snapshots or caching. Components may be `async`. Image and SVG
+ * nodes carry their content in `src`; the engine sends it next to the JSON.
  */
 export async function renderToIr(element: PdfElement): Promise<DocumentInput> {
     return (await evaluate(element)).document

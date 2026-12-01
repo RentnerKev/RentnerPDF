@@ -44,6 +44,10 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # embeds PNG, JPEG, GIF and WebP with pure-Rust decoders (png, zune-jpeg, gif,
 # image-webp); JPEGs and opaque PNGs pass through without decoding.
 krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false, features = ["raster-images"] }
+# SVG as PDF vectors through usvg, from the same krilla revision. Its manifest
+# enables usvg's and krilla's default features (system font loading, which
+# the engine never calls, and `simple-text`).
+krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e" }
 # Image dimensions from the file header, checked against the pixel limit
 # before krilla decodes anything; the version krilla uses.
 imagesize = "0.14.0"

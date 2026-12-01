@@ -6,6 +6,7 @@ import type {
     KeepProps,
     PageBreakProps,
     PageProps,
+    SvgProps,
     TextProps,
     ViewProps,
 } from './Types/props.ts'
@@ -29,6 +30,14 @@ export const Text = host<TextProps<PdfNode>>('Text')
  * box with both sizes set.
  */
 export const Image = host<ImageProps>('Image')
+
+/**
+ * An SVG drawn as vectors, from markup or `.svg` bytes. It sizes like an
+ * image: its `width`/`height` (or `viewBox`) in CSS pixels, at most the
+ * container's width, aspect ratio kept. In a box of another aspect ratio it
+ * follows its `preserveAspectRatio` unless `object-*` classes say otherwise.
+ */
+export const Svg = host<SvgProps>('Svg')
 
 /**
  * Starts the content that follows it on a new page: an empty box with

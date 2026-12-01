@@ -33,8 +33,11 @@ fn load(cache: &AssetCache, bytes: Vec<u8>, reads: &Cell<usize>) -> Result<Asset
 }
 
 fn same(a: &Asset, b: &Asset) -> bool {
-    let (Asset::Raster(a), Asset::Raster(b)) = (a, b);
-    Arc::ptr_eq(a, b)
+    match (a, b) {
+        (Asset::Raster(a), Asset::Raster(b)) => Arc::ptr_eq(a, b),
+        (Asset::Svg(a), Asset::Svg(b)) => Arc::ptr_eq(a, b),
+        _ => false,
+    }
 }
 
 #[test]

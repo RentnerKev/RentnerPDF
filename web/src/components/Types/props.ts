@@ -4,7 +4,7 @@
 // between the paths is an import change. The `…Attributes` types are the
 // props without children; the factories take them.
 import type { Orientation, PageSize, Style } from '../../ir/ir.generated.ts'
-import type { ImageSource } from '../../ir/Types/input.ts'
+import type { ImageSource, SvgSource } from '../../ir/Types/input.ts'
 
 /** Styling shared by pages, views and text. */
 export interface BoxAttributes {
@@ -62,6 +62,19 @@ export interface ImageAttributes extends BoxAttributes {
     readonly role?: string
 }
 
+export interface SvgAttributes extends BoxAttributes {
+    /**
+     * SVG markup as a string, or the bytes of an `.svg` file. RentnerPDF
+     * never loads files or URLs it references: raster images inside must be
+     * `data:` URLs, and text uses the engine's fonts.
+     */
+    readonly src: SvgSource
+    /** Replacement text for assistive technology. */
+    readonly alt?: string
+    /** Structure role for tagged PDF, for example `artifact` for a decorative graphic (used from Phase 5). */
+    readonly role?: string
+}
+
 export interface KeepAttributes extends ViewAttributes {
     /** Also keep the group on the same page as the box that follows it (`keep-with-next`). */
     readonly withNext?: boolean
@@ -73,17 +86,20 @@ export interface DocumentProps<TNode> extends DocumentAttributes {
 }
 
 export interface PageProps<TNode> extends PageAttributes {
-    /** Content elements: `View`, `Text`, `Image`, `PageBreak`, `Keep`. */
+    /** Content elements: `View`, `Text`, `Image`, `Svg`, `PageBreak`, `Keep`. */
     readonly children?: TNode
 }
 
 export interface ViewProps<TNode> extends ViewAttributes {
-    /** Content elements: `View`, `Text`, `Image`, `PageBreak`, `Keep`. */
+    /** Content elements: `View`, `Text`, `Image`, `Svg`, `PageBreak`, `Keep`. */
     readonly children?: TNode
 }
 
 /** An image has no children. */
 export type ImageProps = ImageAttributes
+
+/** An SVG has no children; its content is `src`. */
+export type SvgProps = SvgAttributes
 
 /** A page break takes no props. */
 export type PageBreakProps = Record<never, never>

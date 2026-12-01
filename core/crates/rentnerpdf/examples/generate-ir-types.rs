@@ -9,7 +9,7 @@ use rentnerpdf::ir::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, CustomPageSize, Display,
     Document, FlexDirection, FlexWrap, FontStyle, ImageNode, JustifyContent, LineHeight, Meta,
     NamedPageSize, Node, ObjectFit, ObjectPosition, Orientation, Page, PageSize, Style,
-    StyleLength, TextAlign, TextDecoration, TextNode, TextTransform, ViewNode,
+    StyleLength, SvgNode, TextAlign, TextDecoration, TextNode, TextTransform, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -27,6 +27,7 @@ fn main() -> std::io::Result<()> {
         ViewNode::decl(&config),
         TextNode::decl(&config),
         ImageNode::decl(&config),
+        SvgNode::decl(&config),
         Style::decl(&config),
         StyleLength::decl(&config),
         LineHeight::decl(&config),

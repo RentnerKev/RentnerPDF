@@ -1,11 +1,13 @@
 //! Image leaves: atomic replaced boxes like an HTML `<img>` with Tailwind's
-//! preflight (`display: block; max-width: 100%; height: auto`).
+//! preflight (`display: block; max-width: 100%; height: auto`), for raster
+//! images and SVGs.
 //!
-//! The natural size comes from the image header, one image pixel per CSS
-//! pixel (0.75 pt). Layout gives the box CSS's used size of a replaced
-//! element with a natural aspect ratio (CSS 2.2 §10.3.2, §10.4, §10.6.2);
-//! `object-fit` and `object-position` place the image in the content box
-//! when it is painted.
+//! The natural size comes from the image header (one image pixel per CSS
+//! pixel, 0.75 pt) or the SVG's size in user units. Layout gives the box
+//! CSS's used size of a replaced element with a natural aspect ratio (CSS 2.2
+//! §10.3.2, §10.4, §10.6.2); `object-fit` and `object-position` place the
+//! content in the content box when it is painted. Without them, an SVG fits
+//! by its own `preserveAspectRatio`.
 
 use taffy::{AvailableSpace, CalcHandle, LayoutInput, MaybeResolve, ResolveOrZero, SizingMode};
 
@@ -14,8 +16,19 @@ use crate::style::{ComputedStyle, ObjectFit, ObjectPosition, Size};
 /// Points per CSS pixel.
 const PT_PER_PX: f32 = 0.75;
 
+/// What an image or SVG node draws, as layout needs it.
+pub(super) struct Natural {
+    /// Natural width and height in CSS pixels; both positive.
+    pub(super) width: f32,
+    pub(super) height: f32,
+    /// How the content fits a box of another aspect ratio without
+    /// `object-fit` and `object-position` styles.
+    pub(super) fit: ObjectFit,
+    pub(super) position: ObjectPosition,
+}
+
 pub(crate) struct ImageLeaf {
-    /// Index of the image in the render's asset buffers.
+    /// Index of the image or SVG in the render's asset buffers.
     pub(super) asset: u32,
     /// Natural width and height in points; both are positive.
     natural: (f32, f32),
@@ -41,15 +54,13 @@ pub(super) struct Placement {
 }
 
 impl ImageLeaf {
-    pub(super) fn new(asset: u32, width_px: u32, height_px: u32, style: &ComputedStyle) -> Self {
+    pub(super) fn new(asset: u32, natural: &Natural, style: &ComputedStyle) -> Self {
         let percentage = |size: Option<Size>| matches!(size, Some(Size::Length(length)) if length.percent != 0.0);
         Self {
             asset,
-            // Image dimensions are at most 2^32 pixels per side; f32 keeps
-            // them to 24 significant bits, more than layout needs.
-            natural: (width_px as f32 * PT_PER_PX, height_px as f32 * PT_PER_PX),
-            fit: style.object_fit.unwrap_or_default(),
-            position: style.object_position.unwrap_or(ObjectPosition::CENTER),
+            natural: (natural.width * PT_PER_PX, natural.height * PT_PER_PX),
+            fit: style.object_fit.unwrap_or(natural.fit),
+            position: style.object_position.unwrap_or(natural.position),
             compressible: percentage(style.width)
                 || style.max_width.is_none()
                 || percentage(style.max_width),

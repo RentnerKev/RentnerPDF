@@ -13,6 +13,7 @@ mod invariants;
 mod properties;
 mod scenarios;
 mod snapshots;
+mod svg;
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -68,7 +69,7 @@ fn try_lay_out_with_assets(
     limits: &Limits,
 ) -> Result<Laid, crate::Error> {
     let document = decode(json.as_bytes(), &assets, limits)?;
-    let assets: Assets = assets::load(&document, assets, &AssetCache::new(0), limits)?;
+    let assets: Assets = assets::load(&document, assets, &AssetCache::new(0), &FONTS, limits)?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
     let mut tree = BoxTree::build(&document, &styles, &FONTS, &assets)?;
     tree.compute_sizes();

@@ -31,7 +31,7 @@ export type CustomPageSize = { width: number, height: number, };
 
 export type Orientation = "portrait" | "landscape";
 
-export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode;
+export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode | { "t": "svg" } & SvgNode;
 
 export type ViewNode = { children?: Array<Node>, 
 /**
@@ -94,6 +94,30 @@ style?: Style,
 /**
  * Structure role for tagged PDF, for example `artifact` for a
  * decorative image (used from Phase 5).
+ */
+role?: string, };
+
+export type SvgNode = { 
+/**
+ * Index of the SVG markup (UTF-8) in the asset buffers passed next to
+ * the JSON (D-06).
+ */
+asset: number, 
+/**
+ * Replacement text for assistive technology.
+ */
+alt?: string, 
+/**
+ * Tailwind CSS v4 utility classes, for example `w-48 object-contain`.
+ */
+className?: string, 
+/**
+ * Typed style properties; they win over `className` like inline styles.
+ */
+style?: Style, 
+/**
+ * Structure role for tagged PDF, for example `artifact` for a
+ * decorative graphic (used from Phase 5).
  */
 role?: string, };
 

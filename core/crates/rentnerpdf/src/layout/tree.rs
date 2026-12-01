@@ -5,7 +5,7 @@
 use taffy::NodeId;
 
 use super::flow::Flow;
-use super::image::ImageLeaf;
+use super::image::{ImageLeaf, Natural};
 use super::paint_style::{Decoration, fill};
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::text::TextLeaf;
@@ -14,7 +14,8 @@ use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, Node};
 use crate::style::{
-    BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, PageStyle, Position,
+    BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition,
+    PageStyle, Position,
 };
 use crate::text::{FontRegistry, Typesetter};
 
@@ -317,8 +318,34 @@ impl Builder<'_> {
                     let asset = self.assets.raster(image.asset).ok_or_else(|| {
                         Error::new(ErrorCode::Internal, "image asset was not loaded")
                     })?;
-                    let leaf =
-                        ImageLeaf::new(image.asset, asset.width, asset.height, &style.computed);
+                    let natural = Natural {
+                        // At most 2^32 pixels per side; f32 keeps 24
+                        // significant bits, more than layout needs.
+                        width: asset.width as f32,
+                        height: asset.height as f32,
+                        fit: ObjectFit::Fill,
+                        position: ObjectPosition::CENTER,
+                    };
+                    let leaf = ImageLeaf::new(image.asset, &natural, &style.computed);
+                    self.push(
+                        style,
+                        NodeRole::Image,
+                        Some(parent),
+                        index,
+                        BoxKind::Image(Box::new(leaf)),
+                    )?
+                }
+                Node::Svg(svg) => {
+                    let asset = self.assets.svg(svg.asset).ok_or_else(|| {
+                        Error::new(ErrorCode::Internal, "SVG asset was not loaded")
+                    })?;
+                    let natural = Natural {
+                        width: asset.width,
+                        height: asset.height,
+                        fit: asset.fit,
+                        position: asset.position,
+                    };
+                    let leaf = ImageLeaf::new(svg.asset, &natural, &style.computed);
                     self.push(
                         style,
                         NodeRole::Image,

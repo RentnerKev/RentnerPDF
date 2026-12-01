@@ -9,10 +9,11 @@
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use super::{Asset, Kind};
+use super::{Asset, Kind, SvgFonts};
 use crate::error::Error;
+use crate::text::FontRegistry;
 
 /// Default budget: decoded images of about 64 MiB.
 pub(crate) const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -20,6 +21,8 @@ pub(crate) const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
 pub(crate) struct AssetCache {
     max_bytes: usize,
     state: Mutex<State>,
+    /// The engine's fonts for SVG text, built for the first SVG.
+    svg_fonts: OnceLock<SvgFonts>,
 }
 
 #[derive(Default)]
@@ -46,7 +49,30 @@ impl AssetCache {
         Self {
             max_bytes,
             state: Mutex::new(State::default()),
+            svg_fonts: OnceLock::new(),
         }
+    }
+
+    /// The engine's fonts as SVG text sees them.
+    pub(crate) fn svg_fonts(&self, fonts: &FontRegistry) -> &SvgFonts {
+        self.svg_fonts.get_or_init(|| SvgFonts::new(fonts))
+    }
+
+    /// Forgets everything that depends on the registered fonts: the SVG
+    /// font database and parsed SVGs, whose text was laid out with it.
+    pub(crate) fn fonts_changed(&mut self) {
+        self.svg_fonts = OnceLock::new();
+        let state = self.state.get_mut().unwrap_or_else(PoisonError::into_inner);
+        let mut freed = 0;
+        state.entries.retain(|(kind, _), bucket| {
+            if *kind == Kind::Svg {
+                freed += bucket.iter().map(|entry| entry.cost).sum::<usize>();
+                false
+            } else {
+                true
+            }
+        });
+        state.bytes = state.bytes.saturating_sub(freed);
     }
 
     /// The cached asset with the same kind and bytes, or the result of

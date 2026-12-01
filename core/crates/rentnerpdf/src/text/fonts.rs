@@ -71,6 +71,8 @@ pub(crate) enum FontOrigin {
 pub(crate) struct Face {
     pub(crate) shaper: Font,
     pub(crate) pdf: krilla::text::Font,
+    /// The font file, shared with both views (and with SVG text).
+    data: Arc<Vec<u8>>,
     pub(crate) units_per_em: f32,
     /// Ascender and descender per em, both positive.
     pub(crate) ascent: f32,
@@ -107,8 +109,9 @@ impl FontRegistry {
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
-        let pdf = krilla::text::Font::new(krilla::Data::from(data), 0).ok_or_else(invalid)?;
-        let face = Face::new(shaper, pdf);
+        let pdf = krilla::text::Font::new(krilla::Data::from(Arc::clone(&data)), 0)
+            .ok_or_else(invalid)?;
+        let face = Face::new(shaper, pdf, data);
         let key = face.info.family.to_ascii_lowercase();
         match self
             .families
@@ -136,7 +139,7 @@ impl FontRegistry {
 }
 
 impl Face {
-    fn new(shaper: Font, pdf: krilla::text::Font) -> Self {
+    fn new(shaper: Font, pdf: krilla::text::Font, data: Arc<Vec<u8>>) -> Self {
         let metrics = shaper.metrics();
         let line = if metrics.use_typo_metrics {
             metrics.typo_line.or(metrics.hhea_line)
@@ -166,6 +169,7 @@ impl Face {
         Self {
             shaper,
             pdf,
+            data,
             units_per_em,
             ascent,
             descent,

@@ -1,6 +1,7 @@
 //! Writes a display list with krilla (D-20). krilla derives ToUnicode and
 //! ActualText from each glyph's text range, subsets the embedded fonts and
-//! embeds each image once, however often it is drawn.
+//! embeds each image once, however often it is drawn; krilla-svg draws SVGs
+//! as vectors, with their text as real text in the engine's fonts.
 
 use std::num::NonZeroU64;
 use std::ops::Range;
@@ -15,6 +16,7 @@ use krilla::paint::{Fill as PdfFill, FillRule};
 use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
 use krilla::{Document as PdfDocument, SerializeSettings};
+use krilla_svg::{SurfaceExt, SvgSettings};
 
 use crate::assets::Assets;
 use crate::display::{DisplayItem, DisplayList, Fill, FilledRect, ImageItem};
@@ -152,9 +154,14 @@ fn draw_image(
     assets: &Assets,
     location: Option<Location>,
 ) -> Result<(), Error> {
-    let image = assets
-        .raster(item.asset)
-        .ok_or_else(|| Error::new(ErrorCode::Internal, "image missing at write time"))?;
+    let raster = assets.raster(item.asset);
+    let svg = assets.svg(item.asset);
+    if raster.is_none() && svg.is_none() {
+        return Err(Error::new(
+            ErrorCode::Internal,
+            "image missing at write time",
+        ));
+    }
     // Images too small to see draw nothing.
     let Some(size) = Size::from_wh(item.width, item.height) else {
         return Ok(());
@@ -172,7 +179,12 @@ fn draw_image(
         surface.set_location(location);
     }
     surface.push_transform(&Transform::from_translate(item.x, item.y));
-    surface.draw_image(image.pdf.clone(), size);
+    if let Some(image) = raster {
+        surface.draw_image(image.pdf.clone(), size);
+    } else if let Some(svg) = svg {
+        // krilla-svg scales the SVG's natural size to `size` and clips to it.
+        surface.draw_svg(&svg.tree, size, SvgSettings::default());
+    }
     surface.pop();
     surface.reset_location();
     if clip.is_some() {

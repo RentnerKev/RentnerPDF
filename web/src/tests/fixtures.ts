@@ -24,7 +24,7 @@ const withSources = (
     assets: readonly Uint8Array[],
 ): NodeInput[] | undefined =>
     nodes?.map((node) => {
-        if (node.t === 'image') {
+        if (node.t === 'image' || node.t === 'svg') {
             const { asset, ...rest } = node
             const src = assets[asset ?? -1]
             if (src === undefined) throw new Error(`missing asset ${asset}`)
@@ -38,7 +38,7 @@ const withSources = (
 
 /**
  * An IR fixture (`<directory>/<name>.json`, `ir/` by default) as the
- * TypeScript API builds it: image nodes get the bytes listed in
+ * TypeScript API builds it: image and SVG nodes get the bytes listed in
  * `<directory>/<name>.assets.json` as `src`.
  */
 export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {

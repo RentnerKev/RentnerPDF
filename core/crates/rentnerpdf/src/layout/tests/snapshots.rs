@@ -141,8 +141,14 @@ fn snapshot(document: &Document) -> String {
     let limits = Limits::default();
     let ir = crate::decode::decode(&document.json, &document.assets, &limits)
         .expect("valid corpus document");
-    let assets =
-        assets::load(&ir, document.assets.clone(), &AssetCache::new(0), &limits).expect("assets");
+    let assets = assets::load(
+        &ir,
+        document.assets.clone(),
+        &AssetCache::new(0),
+        &FAMILY,
+        &limits,
+    )
+    .expect("assets");
     let (styles, _) = style_document(&ir, &STYLES, false).expect("styles");
     let output = layout(&ir, &styles, &FAMILY, &assets, &limits).expect("layout");
     dump(&document.name, &output.display, &FAMILY)

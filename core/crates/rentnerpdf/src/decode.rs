@@ -152,18 +152,27 @@ fn count_nodes(
             Node::Text(text) => check_class_name(text.class_name.as_deref(), &path(), limits)?,
             Node::Image(image) => {
                 check_class_name(image.class_name.as_deref(), &path(), limits)?;
-                if !usize::try_from(image.asset).is_ok_and(|asset| asset < bounds.assets) {
-                    return Err(Error::new(
-                        ErrorCode::InvalidDocument,
-                        format!(
-                            "asset {} does not exist; the render has {} asset buffers",
-                            image.asset, bounds.assets
-                        ),
-                    )
-                    .at(format!("{}.asset", path())));
-                }
+                check_asset(image.asset, &path(), bounds)?;
+            }
+            Node::Svg(svg) => {
+                check_class_name(svg.class_name.as_deref(), &path(), limits)?;
+                check_asset(svg.asset, &path(), bounds)?;
             }
         }
     }
     Ok(())
+}
+
+fn check_asset(asset: u32, path: &str, bounds: &Bounds<'_>) -> Result<(), Error> {
+    if usize::try_from(asset).is_ok_and(|asset| asset < bounds.assets) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::InvalidDocument,
+        format!(
+            "asset {asset} does not exist; the render has {} asset buffers",
+            bounds.assets
+        ),
+    )
+    .at(format!("{path}.asset")))
 }

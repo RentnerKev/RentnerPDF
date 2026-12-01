@@ -2,6 +2,8 @@
 //! `font-style`, then `font-weight`. Stretch, `unicode-range`, variable axes
 //! and synthetic bold/italic are not supported yet.
 
+use std::sync::Arc;
+
 use super::{Family, FontId, FontOrigin, FontRegistry};
 use crate::text::style::{FontStyle, ParagraphStyle};
 
@@ -69,6 +71,23 @@ impl FontRegistry {
         candidates
             .find(|family| family.origin == FontOrigin::User)
             .or(Some(first))
+    }
+
+    /// What SVG text can use: the files of every face a family name can
+    /// select, in registration order, and the default family's name.
+    pub(crate) fn selectable_faces(&self) -> (Vec<Arc<Vec<u8>>>, Option<&str>) {
+        let faces = self
+            .visible_families()
+            .flat_map(|family| &family.faces)
+            .filter_map(|id| self.face(*id))
+            .map(|face| Arc::clone(&face.data))
+            .collect();
+        let default = self
+            .default_family()
+            .and_then(|family| family.faces.first())
+            .and_then(|id| self.face(*id))
+            .map(|face| face.info.family.as_str());
+        (faces, default)
     }
 
     /// The first user font's family, else the first default font's family.
