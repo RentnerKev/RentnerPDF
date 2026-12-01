@@ -166,4 +166,4 @@ Bun.serve({
 
 ## With React
 
-Projects that already use React on the server can write the same document with `@rentnerkev/pdf/react` and render it with `renderToPdf(<Invoice />, { engine })` (see the [README](../../README.md#with-react)); keep the project's React JSX setup.
+Projects that already use React on the server can write the same document with `@rentnerkev/pdf/react` and render it with `renderToPdf(<Invoice />, { engine })` ([React in the usage guide](../usage.md#react)); keep the project's React JSX setup.

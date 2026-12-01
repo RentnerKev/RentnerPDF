@@ -20,8 +20,10 @@ import {
     syncSnippets,
 } from '../../../../scripts/docs/snippets.ts'
 import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 import type { DocumentInput, Engine, RenderResult } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
+import type { WorkerEngine } from '../../worker.ts'
 import { pageCount } from '../fixtures.ts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -46,6 +48,7 @@ const modules = [
     'usage/i18n.tsx',
     'usage/performance.tsx',
     'usage/standards.tsx',
+    'usage/preview/preview.tsx',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
     'migration/pdfmake.ts',
@@ -193,6 +196,11 @@ describe('usage snippets', () => {
         expect(
             exported<unknown[]>('usage/styling.tsx', 'themeWarnings'),
         ).toEqual([])
+        const twMerge = exported<(classes: string) => string>(
+            'usage/styling.tsx',
+            'twMerge',
+        )
+        expect(twMerge('widows-2 widows-3')).toBe('widows-3')
     })
 
     test('tables, templates and assets render without warnings', () => {
@@ -242,6 +250,37 @@ describe('usage snippets', () => {
         const pdfs = exported<Uint8Array[]>('usage/performance.tsx', 'pdfs')
         expect(pdfs).toHaveLength(20)
         expect(pdfs.every(isPdf)).toBe(true)
+    })
+})
+
+describe('browser preview snippets', () => {
+    const draft = { number: '2026-001', customer: 'Beispiel AG' }
+
+    test('server rendering shows the fallback', () => {
+        const module = 'usage/preview/preview.tsx'
+        for (const name of ['InvoicePreview', 'InvoiceDownload']) {
+            const component = exported<(props: { draft: unknown }) => null>(
+                module,
+                name,
+            )
+            expect(
+                renderToString(createElement(component, { draft })),
+            ).toContain('Rendering …')
+        }
+    })
+
+    test('the worker engine renders the document in a Worker', async () => {
+        const engine = await exported<() => Promise<WorkerEngine>>(
+            'usage/preview/preview.tsx',
+            'pdfEngine',
+        )()
+        const { invoiceDocument } = await import(
+            './usage/preview/invoice-document.tsx'
+        )
+        const result = await engine.renderDetailed(invoiceDocument(draft))
+        expect(isPdf(result.pdf)).toBe(true)
+        expect(result.warnings).toEqual([])
+        engine.terminate()
     })
 })
 

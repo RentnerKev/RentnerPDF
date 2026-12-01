@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { snippetDocuments, syncSnippets } from './docs/snippets.ts'
 
 // Copies the snippet files' code into the marked code blocks of the guides
-// (`snippetDocuments`: the usage guide, the migration guides and the
-// ZUGFeRD recipe).
+// (`snippetDocuments`: the README, the usage guide, the migration guides
+// and the ZUGFeRD recipe).
 // `--check` only reports guides that are out of date; web/src/tests/docs
 // runs the same check in `bun test`.
 

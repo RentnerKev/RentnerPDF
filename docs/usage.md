@@ -1,31 +1,36 @@
 # Usage guide
 
-How to build PDFs with RentnerPDF from React and TypeScript. Coming from React-PDF? Read [Migrating from React-PDF](migrating-from-react-pdf.md) next to this guide. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
+How to build PDFs with RentnerPDF from TypeScript and React. Coming from another library? Read the guide for [React-PDF](migrating-from-react-pdf.md), [pdfmake](migrating-from-pdfmake.md) or [PDFKit](migrating-from-pdfkit.md) next to this one. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
 
 > [!IMPORTANT]
 > RentnerPDF is pre-release: there is **no npm package yet**. Install it from packed tarballs (below). APIs may still change before `1.0.0`.
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
+## Contents
+
 - [Install](#install)
+- [Compatibility](#compatibility): runtimes, platforms, frameworks and what CI checks
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
-- [Engine](#engine): options, backends, render methods
-- [Components](#components)
-- [Styling](#styling): `className`, `style`, themes
-- [Tables](#tables)
-- [Page templates and placeholders](#page-templates-and-placeholders)
+- [Engine](#engine): options, backends, cancellation, batches, streams
+- [Components](#components): document, pages, boxes, text, page flow
+- [Styling](#styling): `className`, `style`, themes, editor support
+- [Tables](#tables): element tables and data tables
+- [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
-- [PDF/A and attachments](#pdfa-and-attachments)
-- [Accessibility: tagged PDF and PDF/UA-1](#accessibility-tagged-pdf-and-pdfua-1)
+- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, hyphenation, justification
+- [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
+- [Accessibility](#accessibility): tagged PDF and PDF/UA-1
+- [Browser preview](#browser-preview): Web Worker, `usePdf()`, `<PdfPreview>`
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
-- [Limits](#limits)
+- [Limits](#limits): resource limits and what is not supported yet
 - [Performance](#performance)
 - [Playground](#playground)
 
 ## Install
 
-Requirements: Node.js 22.14+ or Bun 1.4+; React 19 only for `@rentnerkev/pdf/react`.
+Requirements: Node.js 22.14+ or Bun 1.4+; React 19 only for `@rentnerkev/pdf/react`. What is tested where: [Compatibility](#compatibility).
 
 | Package                      | Content                                                                                               |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -57,6 +62,51 @@ bun add <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarb
 ```
 
 `bun run build:native` builds the native package for the machine it runs on; on other platforms use the WebAssembly tarball. Bun prints a 404 warning for the native package (for example `GET https://registry.npmjs.org/@rentnerkev%2fpdf-win32-x64-msvc - 404`) because the main package's optional dependency is not on npm yet; the tarball next to it satisfies it.
+
+Install and build on the platform you run on: a lockfile or `node_modules` from another operating system can lack the right native package, as with `sharp`.
+
+## Compatibility
+
+What runs where and what the repository's CI checks for it, on every pull request that touches the code (`ci.yml`, `platforms.yml`, `rendering.yml`, `standards.yml`). "Locally" means checked by hand for a recipe, not in CI.
+
+### Runtimes
+
+| Runtime                           | Engine                                            | Status                                                                     | Checked in CI                                                                                                                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 22.14+                    | Native; WebAssembly where no native package loads | Supported                                                                  | Node.js 24: installs of the packed packages on all six native targets and of the WebAssembly package, the React smoke test, the TanStack Start `node-server` output. Node.js 22 and 26 do not run in CI                                                  |
+| Bun 1.4+                          | Native; WebAssembly where no native package loads | Supported                                                                  | Bun 1.4.5: the whole test suite (Linux x64), installs on glibc Linux and Windows (x64, arm64), the TanStack Start `bun` output and `vite dev`. Not on musl                                                                                               |
+| Browsers                          | WebAssembly in a Web Worker                       | Preview helpers; the bundler setup is manual ([details](#browser-preview)) | No browser runs: the worker protocol is tested over a `MessageChannel` and in a Bun `Worker`, `@rentnerkev/pdf/worker` is bundled for browsers without React or the native addon, and the packed WebAssembly package renders through the worker protocol |
+| Deno                              | –                                                 | Not tested                                                                 | –                                                                                                                                                                                                                                                        |
+| Cloudflare Workers, edge runtimes | –                                                 | Not supported yet ([recipe](recipes/cloudflare-workers.md))                | –                                                                                                                                                                                                                                                        |
+
+### Platforms
+
+| Package                            | Built in CI on                                     | Installed and loaded in CI on          | Package managers in CI |
+| ---------------------------------- | -------------------------------------------------- | -------------------------------------- | ---------------------- |
+| `@rentnerkev/pdf-win32-x64-msvc`   | `windows-latest`                                   | `windows-latest`                       | npm, pnpm, Yarn, Bun   |
+| `@rentnerkev/pdf-win32-arm64-msvc` | `windows-latest` (cross-compiled)                  | `windows-11-arm`                       | npm, pnpm, Yarn, Bun   |
+| `@rentnerkev/pdf-linux-x64-gnu`    | `ubuntu-latest`, glibc 2.17 floor                  | `ubuntu-latest`                        | npm, pnpm, Yarn, Bun   |
+| `@rentnerkev/pdf-linux-arm64-gnu`  | `ubuntu-latest` (cross-compiled), glibc 2.17 floor | `ubuntu-24.04-arm`                     | npm, pnpm, Yarn, Bun   |
+| `@rentnerkev/pdf-linux-x64-musl`   | `ubuntu-latest` (cargo-zigbuild)                   | `node:24-alpine` container             | npm, pnpm (Node.js)    |
+| `@rentnerkev/pdf-linux-arm64-musl` | `ubuntu-latest` (cargo-zigbuild)                   | `node:24-alpine` on `ubuntu-24.04-arm` | npm, pnpm (Node.js)    |
+| `@rentnerkev/pdf-wasm`             | `ubuntu-latest`                                    | `ubuntu-latest`, rendering a PDF       | npm, pnpm, Yarn, Bun   |
+
+- **macOS** has no native package and no CI job: `backend: 'auto'` uses the WebAssembly package there (install `@rentnerkev/pdf-wasm` next to the main package), as on any platform without a native package.
+- **Rendering:** the TypeScript suite renders natively on Linux x64; the Rust snapshot, visual and determinism suites run on Linux x64 and Windows x64, whose corpus PDFs must be byte-identical; the TanStack Start check renders its PDF route on both. The other native targets are built, installed and loaded on their own hardware, which checks the binary and the package metadata but renders nothing. Parity tests check that the WebAssembly engine renders the corpus to the same bytes as the native one.
+- **Output:** the corpus rendered as PDF/A-3b and as PDF/UA-1 passes veraPDF 1.30.4, and the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice passes Mustang 2.26.0 (Linux). PDF viewers are not checked automatically.
+- **Package managers:** pnpm 12 and Yarn 4 in CI.
+
+### Frameworks and libraries
+
+| Framework or library                                            | Setup                                         | Checked                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React 19 (`@rentnerkev/pdf/react`)                              | Optional peer dependency                      | CI: React 19.0.0, the latest release and the canary channel, each with React's development and production builds, in Bun and in a Node.js 24 smoke test                                                                                                                                               |
+| TanStack Start (Vite, Nitro)                                    | `rentnerPdf()` from `@rentnerkev/pdf/vite`    | CI on Linux x64 and Windows x64 with TanStack Start 1.169.7, Vite 8.3.8 and Nitro 3.0.261103-rc: builds with the `node-server` and `bun` presets run away from the project and answer the PDF route, the client bundle holds no engine code, `vite dev` renders ([recipe](recipes/tanstack-start.md)) |
+| Other Vite and Nitro apps                                       | `rentnerPdf()`                                | The plugin's unit tests and the TanStack Start check                                                                                                                                                                                                                                                  |
+| Next.js 16                                                      | `serverExternalPackages: ['@rentnerkev/pdf']` | Locally: Next.js 16.4.6 on Windows ([recipe](recipes/nextjs.md))                                                                                                                                                                                                                                      |
+| `node:http`, Express 5, Fastify 5, Hono 4, `Bun.serve`          | None                                          | Locally: Windows, Node.js 25 and Bun 1.4.5 ([recipe](recipes/node-and-bun.md))                                                                                                                                                                                                                        |
+| Tailwind CSS 4, `clsx`, `tailwind-merge` 3                      | [Editor support](#editor-support)             | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.1 in the test suite                                                                                                                                                    |
+| Cloudflare Workers, Next.js' edge runtime, Nitro's edge presets | –                                             | Not supported yet                                                                                                                                                                                                                                                                                     |
 
 ## Quick start
 
@@ -440,10 +490,10 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 
 | Component                            | Props (besides `className`, `style`)                                                                                                                                            | Children                                               |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `creator`, `creationDate`                                                                                                     | `Page`s                                                |
+| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                              | `Page`s                                                |
 | `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead` | content                                                |
-| `View`                               | `id`, `bookmark`, `marker`, `role`, `lang`                                                                                                                                      | content                                                |
-| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `alt`                                                                                            | strings, numbers, `PageNumber`, `TotalPages`, `Marker` |
+| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                        | content                                                |
+| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                     | strings, numbers, `PageNumber`, `TotalPages`, `Marker` |
 | `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`                                                                                                                                  | –                                                      |
 | `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`                                                                                                                        | –                                                      |
 | `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                                                           | `Row`s, `Cell`s, content                               |
@@ -621,36 +671,6 @@ const box = (
 )
 ```
 
-### Line breaking
-
-Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
-
-- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). Patterns are embedded for German, English, Spanish, French and Italian; `en-GB` uses the English (US) patterns. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `\u00AD` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen.
-- `text-justify` stretches the spaces of every line but the last; letters are never spaced apart.
-- `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
-
-Typed `style` has `hyphens`, `textAlign: 'justify'` and `textWrapStyle: 'pretty' | 'balance'`.
-
-<!-- snippet: web/src/tests/docs/usage/styling.tsx#line-breaking -->
-
-```tsx
-const terms = (
-    <View lang="de-DE" className="flex flex-col gap-2 text-sm">
-        <Text className="hyphens-auto text-justify">
-            Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen und
-            Leistungen des Abrechnungszeitraums.
-        </Text>
-        <Text lang="en-GB" className="hyphens-auto text-pretty">
-            English text in the same document uses the English patterns.
-        </Text>
-        <Text className="text-xl font-bold text-balance">
-            Bericht über die Prüfung des Jahresabschlusses
-        </Text>
-        <Text>{'Soft hyphens break here: Liefer\u00ADbedingungen'}</Text>
-    </View>
-)
-```
-
 ### Themes
 
 The engine starts from Tailwind's default theme plus RentnerPDF's paper tokens (`bg-paper`, `text-ink`, `p-page`). Add the app's tokens from CSS, JS overrides, or both:
@@ -686,11 +706,51 @@ const appEngine = await createEngine({
 })
 ```
 
-- The reader takes `@theme` blocks, custom properties on `:root` and on `.rentner-pdf` (`scopes` option), and `@media print`; it never runs Tailwind. Keep dark web values on `:root` and paper values in `.rentner-pdf`.
+- The reader takes `@theme` blocks, custom properties on `:root` and on `.rentner-pdf` (`scopes` option), and `@media print`; it never runs Tailwind. Keep dark web values on `:root` and paper values in `.rentner-pdf`; the shared `--rentner-*` tokens default to paper colors.
 - Override order: Tailwind default → `@rentnerkev/pdf/tailwind.css` → app CSS (`@theme`, `:root`, scopes) → JS overrides.
+- `themeFromCss(css)` works in any runtime; `themeFromCssFile()` (`@rentnerkev/pdf/node`) follows relative imports and `@rentnerkev/*` packages. `rootFontSize` changes what `1rem` is.
 - Broken CSS never throws: problems are `INVALID_THEME` warnings in `engine.themeWarnings`.
 
-**Editor support.** For completions and hovers, add `@import '@rentnerkev/pdf/tailwind.css';` after `@import 'tailwindcss';` in the app's CSS entry and set `tailwindCSS.classFunctions` (`cn`, `clsx`, `twMerge`), `tailwindCSS.classAttributes` (`rowClassName`, `headerClassName`, `cellClassName`) and, for `className` keys in table `columns` and factory props, `tailwindCSS.experimental.classRegex`: see [Tailwind setup](../README.md#tailwind-setup-pre-release). `@rentnerkev/pdf/tailwind-merge` teaches `twMerge` the print utilities.
+### Editor support
+
+Install [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) and:
+
+- in a React/Tailwind project, add one line after `@import 'tailwindcss';` in the CSS entry: `@import '@rentnerkev/pdf/tailwind.css';`
+- in a Bun or Node.js service without a frontend, run `bun add -d tailwindcss` and create an editor-only `pdf.css` with both imports and your `@theme` tokens (`themeFromCssFile('pdf.css')` reuses it);
+- for `cn()`, `clsx()` and the table props, add to `.vscode/settings.json`:
+
+```json
+{
+    "tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"],
+    "tailwindCSS.classAttributes": [
+        "class",
+        "className",
+        "rowClassName",
+        "headerClassName",
+        "cellClassName"
+    ],
+    "tailwindCSS.experimental.classRegex": ["[cC]lassName:\\s*['\"]([^'\"]*)"]
+}
+```
+
+The `classRegex` line covers `className` keys inside objects: data-table `columns`, `footer` and `runningTotals`, and the factories' props. Completions and hovers then include the print utilities (`keep-with-next`, `widows-2`, `repeat-header`) and the tokens `bg-paper`, `text-ink` and `p-page`. The language server needs a few seconds after the editor starts before the first suggestions appear.
+
+`cn()` works unchanged. To let `twMerge` dedupe the print utilities too:
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#tailwind-merge -->
+
+```tsx
+import { extendTailwindMerge } from 'tailwind-merge'
+import {
+    rentnerPdfMergeConfig,
+    type RentnerPdfClassGroupId,
+} from '@rentnerkev/pdf/tailwind-merge'
+
+// twMerge that also knows the print utilities: 'widows-2 widows-3' → 'widows-3'
+export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
+    rentnerPdfMergeConfig,
+)
+```
 
 ## Tables
 
@@ -739,7 +799,7 @@ const items = (
 
 - `columns[i]`: `width` (points, `'auto'` (default), `'1fr'`, `'30mm'`, `'25%'`, `'min-content'`, `'max-content'`), `align`, and for number columns `sum` and `format`.
 - `<Cell value={cents} />` shows an integer in minor units with the column's `format` (`{ minorUnits, decimal, group, prefix, suffix }`); keep money in cents, never floats.
-- `cellClassName` applies to every cell first. `colSpan` and `rowSpan` span cells; `align-top`/`align-middle`/`align-bottom` place cell content. Rows never split; a table breaks between rows.
+- `cellClassName` applies to every cell first. `colSpan` and `rowSpan` span cells; `align-top`/`align-middle`/`align-bottom` place cell content. Rows never split; a table breaks between rows and starts on the next page when its header and first row do not fit.
 - `odd:`/`even:` count rows within their section, so `odd:bg-gray-50` stripes the body from its first row.
 - `runningTotals={{ carryForwardLabel, broughtForwardLabel }}` adds carried-forward and brought-forward rows with the sums of the `sum` columns where the table breaks.
 
@@ -938,9 +998,111 @@ const navigation = (
 - `Link` wraps boxes (inline links in a paragraph need inline text runs, which are not supported yet). `#id` jumps to a node with that `id` or an `Anchor`; ids also work from other documents (`contract.pdf#terms`).
 - `Text` with `role="h1"` … `"h6"` becomes a bookmark at its level. `bookmark="Title"` or `{ title, level }` adds or renames one; `false` removes it.
 
+## Languages, scripts and typography
+
+### Fonts and fallback
+
+The bundled Noto Sans covers Latin, Greek and Cyrillic. For other scripts and emoji, register fonts that cover them; text falls back per character through the registered fonts.
+
+<!-- snippet: web/src/tests/docs/usage/i18n.tsx#fonts -->
+
+```tsx
+import { readFile } from 'node:fs/promises'
+import { createEngine, Document, Page, Text, View } from '@rentnerkev/pdf'
+
+// Text falls back per character: the font-family stack, the default family
+// (the first registered font's), every registered font in this order, then
+// the bundled Noto Sans. Emoji prefer color fonts.
+const engine = await createEngine({
+    fonts: [
+        await readFile('fonts/NotoSansHebrew-Regular.ttf'),
+        await readFile('fonts/NotoColorEmoji.ttf'), // COLR or CBDT
+        await readFile('fonts/OpenSans-Variable.ttf'), // one file, every weight
+    ],
+})
+```
+
+- **Fallback order:** the `font-family` stack (`font-['Inter',sans-serif]`), the default family (the first registered font's), every other registered font in registration order, then the bundled Noto Sans. Emoji (`😀`, `👍🏽`, `🇩🇪`, `1️⃣`, joined sequences) prefer color fonts and stay one glyph; other characters prefer fonts without color glyphs. Characters no font covers draw as empty boxes and produce a `MISSING_GLYPH` warning; `strict` makes it a `FONT_NOT_FOUND` error.
+- **Faces:** a family's faces are separate files; `font-bold`, `italic` and `font-stretch-*` pick them by CSS font matching. There is no synthetic bold or italic and no system font.
+- **Scripts:** Arabic, Hebrew, Devanagari, Thai, Chinese and other scripts are shaped with their script and the text's `lang` (for language-specific forms). Thai, Lao, Khmer and Myanmar break between dictionary words; Chinese and Japanese between characters, never before closing punctuation.
+
+A variable font is registered once and serves every weight, width and slant its axes cover; `font-*`, `font-stretch-*` and `italic` select the instance, and `fontVariationSettings` (or `[font-variation-settings:'wght'_650]`) sets axes directly:
+
+<!-- snippet: web/src/tests/docs/usage/i18n.tsx#variable -->
+
+```tsx
+const weights = (
+    <View className="font-['Open_Sans']">
+        <Text className="font-light">Light</Text>
+        <Text className="font-semibold font-stretch-condensed">
+            SemiBold Condensed
+        </Text>
+        <Text style={{ fontVariationSettings: "'wght' 650" }}>Settings</Text>
+    </View>
+)
+```
+
+### Right-to-left
+
+`dir="rtl"` (on `Document`, `View`, `Text`, `Table` or `Cell`) works like HTML's `dir`:
+
+<!-- snippet: web/src/tests/docs/usage/i18n.tsx#direction -->
+
+```tsx
+const invoice = (
+    <Document lang="he" dir="rtl">
+        <Page className="p-page">
+            {/* text-start is the right edge, flex rows run right to left */}
+            <Text className="text-start text-lg font-bold">חשבונית 2026</Text>
+            <View className="flex flex-row justify-between border-b ps-4">
+                <Text>סה״כ</Text>
+                <Text>₪ 1,234.00</Text>
+            </View>
+            <Text dir="ltr" lang="en">
+                Reference: INV-2026-0042 🎉
+            </Text>
+        </Page>
+    </Document>
+)
+```
+
+- It sets the paragraph direction (`text-start`/`text-end`, the order of mixed text), runs flex rows, grid and table columns from the right, maps logical sides (`ps-*`, `ms-*`, `border-s`, `start-*`) and activates the `rtl:`/`ltr:` variants. `dir="auto"` takes the direction of the first strong character: per line of a `Text`, from the first text inside for a container.
+- Without any `dir`, layout runs left to right and every line of text detects its own direction, so an Arabic paragraph is still right-aligned by `text-start`.
+- Copy and paste, search and text extraction read right-to-left text in logical order.
+
+### Hyphenation and justification
+
+Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
+
+- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). Patterns are embedded for German, English, Spanish, French and Italian; `en-GB` uses the English (US) patterns. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
+- `text-justify` stretches the spaces of every line but the last; letters are never spaced apart.
+- `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
+
+Typed `style` has `hyphens`, `textAlign: 'justify'` and `textWrapStyle: 'pretty' | 'balance'`.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#line-breaking -->
+
+```tsx
+const terms = (
+    <View lang="de-DE" className="flex flex-col gap-2 text-sm">
+        <Text className="hyphens-auto text-justify">
+            Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen und
+            Leistungen des Abrechnungszeitraums.
+        </Text>
+        <Text lang="en-GB" className="hyphens-auto text-pretty">
+            English text in the same document uses the English patterns.
+        </Text>
+        <Text className="text-xl font-bold text-balance">
+            Bericht über die Prüfung des Jahresabschlusses
+        </Text>
+        <Text>{'Soft hyphens break here: Liefer\u00ADbedingungen'}</Text>
+    </View>
+)
+```
+
 ## PDF/A and attachments
 
-`standard` makes the PDF conform to PDF/A-2b, 2u, 3b or 3u (`'pdf-a-2b'` … `'pdf-a-3u'`; `'pdf-ua-1'` is [accessibility](#accessibility-tagged-pdf-and-pdfua-1)): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, letterheads (pages of other PDFs), characters no font covers, attachments in PDF/A-2, attachments without `mimeType` or `description` in PDF/A-3. `attachments` embed files, in PDF/A-3 or without a standard:
+`standard` makes the PDF conform to PDF/A-2b, 2u, 3b or 3u (`'pdf-a-2b'` … `'pdf-a-3u'`; `'pdf-ua-1'` is [accessibility](#accessibility)): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, letterheads (pages of other PDFs), characters no font covers, attachments in PDF/A-2, attachments without `mimeType` or `description` in PDF/A-3. `attachments` embed files, in PDF/A-3 or without a standard:
 
 <!-- snippet: web/src/tests/docs/usage/standards.tsx#standards -->
 
@@ -968,9 +1130,9 @@ const archived = (
 )
 ```
 
-`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3; `modificationDate` is optional (PDF/A-3 falls back to `creationDate`, the engine never reads the clock). For electronic invoices, `facturX={{ conformanceLevel: 'EN 16931' }}` adds the Factur-X / ZUGFeRD descriptor; see the [ZUGFeRD recipe](recipes/zugferd.md). The same props work with React and the `document()` factory.
+`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3; `modificationDate` is optional (PDF/A-3 falls back to `creationDate`, the engine never reads the clock). Attachments are embedded as opaque bytes; their names have at most 255 bytes and no slashes. For electronic invoices, `facturX={{ conformanceLevel: 'EN 16931' }}` adds the Factur-X / ZUGFeRD descriptor; see the [ZUGFeRD recipe](recipes/zugferd.md). The same props work with React and the `document()` factory.
 
-## Accessibility: tagged PDF and PDF/UA-1
+## Accessibility
 
 `tagged` on `Document` writes a structure tree, so screen readers, reflow and text export follow headings, lists and tables in reading order. `standard="pdf-ua-1"` also makes the file a PDF/UA-1 document (ISO 14289-1): tagged, with the title in the viewer's title bar and the PDF/UA identification in its metadata.
 
@@ -1034,72 +1196,107 @@ const report = (
 - **Links** are described by their text (or the `alt` of their images); **`lang`** on any node marks text in another language.
 - **PDF/UA-1 needs** `title`, `lang`, alt text for every image that is not decorative and fonts that have every character; letterheads (embedded PDF pages) are not allowed. CI validates the output with veraPDF.
 
-## Languages, scripts and fonts
+## Browser preview
 
-The bundled Noto Sans covers Latin, Greek and Cyrillic. For other scripts and emoji, register fonts that cover them; text falls back per character through the registered fonts.
+In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `@rentnerkev/pdf/worker` connects the page and the worker; `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` keep a live preview in a React app.
 
-<!-- snippet: web/src/tests/docs/usage/i18n.tsx#fonts -->
+The worker module:
 
-```tsx
-import { readFile } from 'node:fs/promises'
-import { createEngine, Document, Page, Text, View } from '@rentnerkev/pdf'
+<!-- snippet: web/src/tests/docs/usage/preview/pdf.worker.ts -->
 
-// Text falls back per character: the font-family stack, the default family
-// (the first registered font's), every registered font in this order, then
-// the bundled Noto Sans. Emoji prefer color fonts.
-const engine = await createEngine({
-    fonts: [
-        await readFile('fonts/NotoSansHebrew-Regular.ttf'),
-        await readFile('fonts/NotoColorEmoji.ttf'), // COLR or CBDT
-        await readFile('fonts/OpenSans-Variable.ttf'), // one file, every weight
-    ],
-})
+```ts
+// pdf.worker.ts runs in the Web Worker and renders with WebAssembly.
+import { serveRenderWorker } from '@rentnerkev/pdf/worker'
+
+serveRenderWorker()
 ```
 
-- **Fallback order:** the `font-family` stack (`font-['Inter',sans-serif]`), the default family (the first registered font's), every other registered font in registration order, then the bundled Noto Sans. Emoji (`😀`, `👍🏽`, `🇩🇪`, `1️⃣`, joined sequences) prefer color fonts (COLR, CBDT, sbix) and stay one glyph; other characters prefer fonts without color glyphs. Characters no font covers draw as empty boxes and produce a `MISSING_GLYPH` warning; `strict` makes it a `FONT_NOT_FOUND` error.
-- **Scripts:** Arabic, Hebrew, Devanagari, Thai, Chinese and other scripts are shaped with their script and the text's `lang` (for language-specific forms). Thai, Lao, Khmer and Myanmar break between dictionary words; Chinese and Japanese between characters, never before closing punctuation.
+The document, written with the own JSX runtime (or the factories):
 
-`dir="rtl"` (on `Document`, `View`, `Text`, `Table` or `Cell`) works like HTML's `dir`:
-
-<!-- snippet: web/src/tests/docs/usage/i18n.tsx#direction -->
+<!-- snippet: web/src/tests/docs/usage/preview/invoice-document.tsx -->
 
 ```tsx
-const invoice = (
-    <Document lang="he" dir="rtl">
-        <Page className="p-page">
-            {/* text-start is the right edge, flex rows run right to left */}
-            <Text className="text-start text-lg font-bold">חשבונית 2026</Text>
-            <View className="flex flex-row justify-between border-b ps-4">
-                <Text>סה״כ</Text>
-                <Text>₪ 1,234.00</Text>
-            </View>
-            <Text dir="ltr" lang="en">
-                Reference: INV-2026-0042 🎉
-            </Text>
-        </Page>
-    </Document>
-)
+/** @jsxImportSource @rentnerkev/pdf */
+// invoice-document.tsx: documents for the worker engine use the own JSX
+// runtime (or the factories); React elements do not cross to the worker.
+import { Document, Page, Text } from '@rentnerkev/pdf'
+
+export interface Draft {
+    readonly number: string
+    readonly customer: string
+}
+
+export function invoiceDocument(draft: Draft) {
+    return (
+        <Document title={`Invoice ${draft.number}`} lang="en">
+            <Page size="A4" className="p-page text-sm">
+                <Text role="h1" className="text-2xl font-bold">
+                    Invoice {draft.number}
+                </Text>
+                <Text>Customer: {draft.customer}</Text>
+            </Page>
+        </Document>
+    )
+}
 ```
 
-- It sets the paragraph direction (`text-start`/`text-end`, the order of mixed text), runs flex rows, grid and table columns from the right, maps logical sides (`ps-*`, `ms-*`, `border-s`, `start-*`) and activates the `rtl:`/`ltr:` variants. `dir="auto"` takes the direction of the first strong character: per line of a `Text`, from the first text inside for a container.
-- Without any `dir`, layout runs left to right and every line of text detects its own direction, so an Arabic paragraph is still right-aligned by `text-start`.
-- Copy and paste, search and text extraction read right-to-left text in logical order.
+The preview in the React app:
 
-A variable font is registered once and serves every weight, width and slant its axes cover; `font-*`, `font-stretch-*` and `italic` select the instance, and `fontVariationSettings` (or `[font-variation-settings:'wght'_650]`) sets axes directly:
-
-<!-- snippet: web/src/tests/docs/usage/i18n.tsx#variable -->
+<!-- snippet: web/src/tests/docs/usage/preview/preview.tsx#preview -->
 
 ```tsx
-const weights = (
-    <View className="font-['Open_Sans']">
-        <Text className="font-light">Light</Text>
-        <Text className="font-semibold font-stretch-condensed">
-            SemiBold Condensed
-        </Text>
-        <Text style={{ fontVariationSettings: "'wght' 650" }}>Settings</Text>
-    </View>
-)
+import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
+import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf/worker'
+import { invoiceDocument, type Draft } from './invoice-document.tsx'
+
+// One worker engine per page, created on first use, so server rendering
+// never creates a worker.
+let engine: Promise<WorkerEngine> | undefined
+export const pdfEngine = (): Promise<WorkerEngine> =>
+    (engine ??= createWorkerEngine({
+        worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
+            type: 'module',
+        }),
+    }))
+
+// The browser's PDF viewer in an <iframe>; it renders again once the draft
+// has stayed unchanged for 200 ms and keeps the previous PDF meanwhile.
+export function InvoicePreview({ draft }: { draft: Draft }) {
+    return (
+        <PdfPreview
+            document={invoiceDocument(draft)}
+            engine={pdfEngine}
+            title={`Invoice ${draft.number}`}
+            className="h-full w-full"
+            fallback={<p>Rendering …</p>}
+        />
+    )
+}
+
+// The hook behind it: status, page count, warnings, errors and the URL.
+export function InvoiceDownload({ draft }: { draft: Draft }) {
+    const { state } = usePdf(invoiceDocument(draft), { engine: pdfEngine })
+    if (state.status === 'failed') return <p>{String(state.error)}</p>
+    if (state.url === undefined) return <p>Rendering …</p>
+    return (
+        <a href={state.url} download={`invoice-${draft.number}.pdf`}>
+            Download ({state.pageCount} pages)
+        </a>
+    )
+}
 ```
+
+- `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
+- Components are evaluated on the page; the worker receives the encoded document and transfers the PDF back. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `terminate()` stops the worker.
+- `usePdf(document, { engine, debounceMs })` renders when the document changes in content (not in identity), once it has stayed unchanged for `debounceMs` (200 by default); a newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url` (revoked when replaced and on unmount), `pageCount`, `warnings`, `diagnostics` and `error`; the previous PDF stays while a newer one renders or fails. `engine` may be any object with `renderDetailed()` (a `createEngine()` engine too), a promise of one, or a function called when a render starts; keep its identity.
+- `<PdfPreview>` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
+
+Not in this release:
+
+- **Bundler integration.** The worker loads the WebAssembly engine like `createEngine({ backend: 'wasm' })`: the wasm-bindgen glue from `./pkg/` next to the bundled loader or from `@rentnerkev/pdf-wasm` (a bare import the browser resolves only through an import map), and the bundled fonts from `../fonts/`. Bundlers do not copy these yet, so serve them next to the worker bundle as the playground build does ([`scripts/playground/build.ts`](../scripts/playground/build.ts)); `wasmModule` points at a `.wasm` file elsewhere, and `fonts` with `defaultFont: false` replaces the bundled fonts.
+- **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews use the own JSX runtime or the factories.
+- **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
+- In TanStack Start and other Nitro apps, the Vite plugin blocks engine imports in client code; `rentnerPdf({ client: 'allow' })` allows `@rentnerkev/pdf` and `@rentnerkev/pdf/react` there for previews.
 
 ## Errors, warnings and diagnostics
 
@@ -1222,24 +1419,59 @@ Reasons: `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL` (split anyw
 
 ## Limits
 
-The engine refuses documents beyond these limits with `LIMIT_EXCEEDED` and the path of the node (themes get warnings instead). Every document is checked on its own, also in `renderMany()`. Override single limits with `createEngine({ limits: { maxPages: 500 } })`; `Infinity` lifts one, `limits: 'unlimited'` lifts all of them for trusted batch jobs. The parsers keep fixed bounds even then (JSON nests at most 128 values, React markup 256 elements, SVGs 1,000,000 elements), so no input exhausts the stack.
+### Resource limits
 
-| Limit                                   | Option              | Default                                                                                   |
-| --------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
-| Input (JSON or React markup)            | `maxInputBytes`     | 256 MiB                                                                                   |
-| Pages                                   | `maxPages`          | 100,000                                                                                   |
-| Nodes (incl. table rows/cells)          | `maxNodes`          | 10,000,000                                                                                |
-| Nesting depth                           | `maxDepth`          | 60                                                                                        |
-| `className` per node                    | `maxClassNameBytes` | 16 KiB                                                                                    |
-| Classes per `className`                 | `maxClasses`        | 512                                                                                       |
-| Assets (images, SVGs, PDFs, table data) | `maxAssetBytes`     | 256 MiB                                                                                   |
-| Image pixels                            | `maxImagePixels`    | 100,000,000                                                                               |
-| SVG elements (after `<use>`)            | `maxSvgElements`    | 200,000                                                                                   |
-| Text per paragraph (or table cell)      | `maxTextBytes`      | 4 MiB                                                                                     |
-| Font file (checked by `createEngine`)   | `maxFontBytes`      | 64 MiB                                                                                    |
-| Theme CSS                               | –                   | 4 MiB and 50,000 custom properties per stylesheet; `themeFromCssFile()`: 64 files, 16 MiB |
+Document content, images, fonts and SVGs may come from untrusted users; the engine configuration comes from you. Every render checks its own document against these limits, also in `renderMany()` (a batch has no total), and refuses it with `LIMIT_EXCEEDED` and the path of the node:
 
-Time limits are signals: `engine.render(document, { signal: AbortSignal.timeout(10_000) })` ([cancellation](#cancellation)).
+| Limit                                                                   | Option              | Default     | Guards against                                     |
+| ----------------------------------------------------------------------- | ------------------- | ----------- | -------------------------------------------------- |
+| Encoded document (IR JSON or React markup)                              | `maxInputBytes`     | 256 MiB     | Oversized requests                                 |
+| Pages, including pages created by overflow                              | `maxPages`          | 100,000     | Runaway pagination                                 |
+| Content nodes (table rows and cells count)                              | `maxNodes`          | 10,000,000  | Huge trees                                         |
+| Nesting depth below a page                                              | `maxDepth`          | 60          | Deep recursion                                     |
+| Bytes of one `className`                                                | `maxClassNameBytes` | 16 KiB      | Expensive class parsing                            |
+| Classes in one `className`                                              | `maxClasses`        | 512         | Expensive class parsing                            |
+| Asset bytes of one render (images, SVGs, PDFs, attachments, table data) | `maxAssetBytes`     | 256 MiB     | Memory                                             |
+| Pixels of one image, read from its header before decoding               | `maxImagePixels`    | 100,000,000 | Decompression bombs                                |
+| Elements of one SVG after `<use>` references are expanded               | `maxSvgElements`    | 200,000     | Reference bombs                                    |
+| UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`      | 4 MiB       | Shaping memory (about 20 bytes per byte of text)   |
+| Bytes of one font file, checked when the engine registers it            | `maxFontBytes`      | 64 MiB      | Font memory; `createEngine()` fails with the error |
+
+- `createEngine({ limits: { maxPages: 500 } })` overrides single limits; absent ones keep their defaults, `Infinity` lifts one. Unknown names throw a `TypeError` and invalid values a `RangeError` before an engine exists.
+- `limits: 'unlimited'` lifts every limit above, for trusted batch jobs only.
+- Time is not a limit: pass a `signal` (`AbortSignal.timeout(10_000)`), which stops the render at its next page or paragraph with `ABORTED` ([cancellation](#cancellation)). The engine's `threads` bound the CPU a burst of requests can take.
+
+These bounds are fixed and stay with `'unlimited'`, so no input can exhaust the stack:
+
+| Bound                                        | Value                                                                                                      | Result                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| JSON nesting                                 | 128 values                                                                                                 | `INVALID_DOCUMENT`                                    |
+| React markup nesting, attributes per element | `maxDepth` + 4 levels (at most 256), 32 attributes                                                         | `LIMIT_EXCEEDED`                                      |
+| Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                             | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`            |
+| SVG backstop (usvg)                          | 1,000,000 elements, nesting depth 1,024                                                                    | `UNSUPPORTED_IMAGE`                                   |
+| Attachment names                             | 255 bytes, no slashes                                                                                      | `INVALID_DOCUMENT`                                    |
+| Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides | `INVALID_THEME` warnings; the rest is ignored         |
+| Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 4 MiB per file, 16 MiB in all                                                  | `INVALID_THEME` warnings; a missing entry file throws |
+
+The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
+
+### Not supported yet
+
+| Area          | Not supported in this release                                                                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text          | Inline runs inside a paragraph (mixed styles, inline links, `Span`); vertical text; multi-column text flow; text indent; line clamping; truncation and underline (parsed, rendering planned)                                                                         |
+| Typography    | Synthetic bold and italic; system fonts; hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts; inter-character justification for Chinese, Japanese and Thai; language-specific CJK font selection; Dutch hyphenation (license review) |
+| Emoji         | COLR and CBDT color fonts are tested; sbix and SVG-in-OpenType fonts are untested                                                                                                                                                                                    |
+| Graphics      | Rounded corners, opacity, dashed and dotted borders (parsed, rendering planned); shadows; transforms (`rotate-*`, `scale-*`); CSS gradients (after 1.0)                                                                                                              |
+| Pages         | Page references and tables of contents with page numbers; mirrored margins for odd and even pages; markers on tables and images                                                                                                                                      |
+| Tables        | Custom cell components and element rows inside data tables; header associations for irregular tables (`Headers`)                                                                                                                                                     |
+| Standards     | PDF/A-1, PDF/A-4, PDF/A-2a/3a, PDF/UA-2; letterheads in PDF/A and PDF/UA documents; PDF/A files as attachments in PDF/A-2                                                                                                                                            |
+| Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                         |
+| PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                       |
+| Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                         |
+| Runtimes      | Cloudflare Workers and edge runtimes; Deno (untested); bundler integration for browser builds; React documents in the worker engine                                                                                                                                  |
+
+The [roadmap](planning/10-roadmap.md) tracks what comes later.
 
 ## Performance
 
@@ -1266,9 +1498,11 @@ for await (const { pdf } of engine.renderMany(
 
 - **Large tables:** use `<Table data columns>` instead of thousands of `Row`/`Cell` elements, on both JSX paths.
 - **Images:** pass the same buffer for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
-- **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds about 0.03 ms to an invoice, React about 0.4 ms (S14 in [benchmarks](../benchmarks/README.md); indicative numbers in the [roadmap](planning/10-roadmap.md#phase-3--030-react-and-tailwind-developer-experience)).
-- **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is a few percent, as shaping is a small part of a render.
-- **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker: `createWorkerEngine()` and `serveRenderWorker()` from `@rentnerkev/pdf/worker`, and `usePdf()` or `<PdfPreview>` from `@rentnerkev/pdf/react` for live previews ([API](planning/05-api.md#browser-preview-phase-4-round-2)).
+- **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds less to a render than React (S14 in the [benchmarks](../benchmarks/README.md)).
+- **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is small, as shaping is a small part of a render.
+- **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker ([browser preview](#browser-preview)).
+
+The [benchmark report](benchmarks.md) is preliminary; its final numbers are measured at the end of the release candidate.
 
 ## Playground
 
