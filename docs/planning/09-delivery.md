@@ -20,7 +20,7 @@ Name availability is checked in [02 – Market](02-market.md#name-availability).
 Distribution model:
 
 - Native binaries ship as `optionalDependencies` with `os`/`cpu`/`libc` fields; package managers install only the matching one. No `postinstall`, no network downloads.
-- If no native binary matches (exotic platform, broken optional-dependency install), the loader falls back to the WASM package when it is installed and logs a one-time hint.
+- If no native binary matches (exotic platform, broken optional-dependency install), the loader falls back to the WASM package when it is installed and logs a one-time hint. The main package declares `@rentnerkev/pdf-wasm` as an optional peer dependency of the exact same version (since Phase 1 step 5b), so strict layouts such as pnpm's let it import the WASM package that a consumer installs next to it.
 - Known package-manager pitfall: lockfiles generated on one OS may omit other platforms' optional dependencies. The README documents the fix per package manager; CI tests installs from lockfiles created on a different OS.
 
 ### Supported platforms (v1 target)
