@@ -1,0 +1,97 @@
+// `usePdf` compares documents by content, so a component that creates a new
+// element on every render does not start a render each time.
+import { describe, expect, test } from 'bun:test'
+import {
+    Document,
+    Image,
+    Page,
+    Text,
+    View,
+} from '../../components/components.ts'
+import { document, image, page, text } from '../../ir/factories.ts'
+import { sameDocument } from '../../react/same-document.ts'
+
+const invoice = (customer: string, logo: Uint8Array) => (
+    <Document title="Invoice">
+        <Page className="p-8">
+            <Image src={logo} className="w-24" />
+            <View style={{ paddingTop: 12 }}>
+                <Text>{customer}</Text>
+            </View>
+            {[1, 2].map((line) => (
+                <Text key={line}>Line {line}</Text>
+            ))}
+        </Page>
+    </Document>
+)
+
+function Custom() {
+    return <Text>a</Text>
+}
+
+function Other() {
+    return <Text>a</Text>
+}
+
+const irDocument = (bytes: Uint8Array) =>
+    document({ title: 'IR' }, [
+        page({ size: 'A5' }, [text('Hello'), image({ src: bytes })]),
+    ])
+
+describe('sameDocument', () => {
+    test('new elements with equal props are the same document', () => {
+        expect(
+            sameDocument(
+                invoice('ACME', new Uint8Array([1, 2, 3])),
+                invoice('ACME', new Uint8Array([1, 2, 3])),
+            ),
+        ).toBe(true)
+    })
+
+    test('a changed text, prop, image or component is another document', () => {
+        const logo = new Uint8Array([1, 2, 3])
+        expect(
+            sameDocument(invoice('ACME', logo), invoice('ACME GmbH', logo)),
+        ).toBe(false)
+        expect(
+            sameDocument(
+                invoice('ACME', logo),
+                invoice('ACME', new Uint8Array([1, 2, 4])),
+            ),
+        ).toBe(false)
+        expect(
+            sameDocument(<Text className="p-2">a</Text>, <Text>a</Text>),
+        ).toBe(false)
+        expect(sameDocument(<Text>a</Text>, <View>a</View>)).toBe(false)
+        expect(sameDocument(<Custom />, <Other />)).toBe(false)
+    })
+
+    test('IR documents compare by value, bytes by content', () => {
+        expect(
+            sameDocument(
+                irDocument(new Uint8Array([1, 2])),
+                irDocument(new Uint8Array([1, 2])),
+            ),
+        ).toBe(true)
+        expect(
+            sameDocument(
+                irDocument(new Uint8Array([1, 2])),
+                irDocument(new Uint8Array([1, 3])),
+            ),
+        ).toBe(false)
+        expect(
+            sameDocument(new Uint8Array([1, 2]).buffer, new Uint8Array([1, 2])),
+        ).toBe(true)
+    })
+
+    test('promises, class instances and differing shapes compare by identity', () => {
+        const promise = Promise.resolve('x')
+        expect(sameDocument(promise, promise)).toBe(true)
+        expect(sameDocument(promise, Promise.resolve('x'))).toBe(false)
+        expect(sameDocument(new Date(0), new Date(0))).toBe(false)
+        expect(sameDocument({ a: 1 }, { a: 1, b: undefined })).toBe(false)
+        expect(sameDocument([1], { 0: 1, length: 1 })).toBe(false)
+        expect(sameDocument(null, undefined)).toBe(false)
+        expect(sameDocument(Number.NaN, Number.NaN)).toBe(true)
+    })
+})

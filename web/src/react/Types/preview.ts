@@ -1,0 +1,98 @@
+import type { IframeHTMLAttributes, ReactNode } from 'react'
+import type { RenderInput } from '../../engine/Types/engine.ts'
+import type { RenderOptions } from '../../engine/Types/render-options.ts'
+import type {
+    PdfBytes,
+    RenderResult,
+    RenderWarning,
+    WrapDiagnostic,
+} from '../../engine/Types/render-result.ts'
+
+/**
+ * What `usePdf` renders with: an engine from `createWorkerEngine()`
+ * (`@rentnerkev/pdf/worker`, keeps the page responsive) or from
+ * `createEngine()`.
+ */
+export interface PdfRenderer {
+    renderDetailed(
+        input: RenderInput,
+        options?: RenderOptions,
+    ): Promise<RenderResult>
+}
+
+/**
+ * `UsePdfOptions.engine`: a renderer, a promise of one, or a function that
+ * returns either. A function is called only when a render starts, so
+ * server rendering never creates a worker. Keep its identity across
+ * renders (a module-level value or function): a new engine starts a new
+ * render.
+ */
+export type PdfRendererSource =
+    | PdfRenderer
+    | Promise<PdfRenderer>
+    | (() => PdfRenderer | Promise<PdfRenderer>)
+
+export interface UsePdfOptions {
+    readonly engine: PdfRendererSource
+    /**
+     * Milliseconds the document has to stay unchanged before it renders,
+     * so typing in an editor does not start a render per key. Defaults to
+     * 200; `0` renders at once.
+     */
+    readonly debounceMs?: number
+}
+
+/**
+ * `idle`: no document. `rendering`: waiting for `debounceMs` or the
+ * engine. `done`: the latest document rendered. `failed`: it failed (see
+ * `error`); the PDF of an earlier document stays.
+ */
+export type PdfStatus = 'idle' | 'rendering' | 'done' | 'failed'
+
+export interface UsePdfState {
+    readonly status: PdfStatus
+    /** The latest PDF; it stays while a newer document renders or fails. */
+    readonly pdf?: PdfBytes
+    /**
+     * An object URL of `pdf` for an `<iframe>` or a download link, revoked
+     * when a newer PDF replaces it and on unmount.
+     */
+    readonly url?: string
+    readonly pageCount?: number
+    /** Warnings of the latest PDF. */
+    readonly warnings: readonly RenderWarning[]
+    /** Wrap diagnostics of the latest PDF. */
+    readonly diagnostics: readonly WrapDiagnostic[]
+    /**
+     * Why the latest document failed (`status: 'failed'`): a
+     * `RentnerPdfError` or what a component threw.
+     */
+    readonly error?: unknown
+}
+
+export interface UsePdfResult {
+    readonly state: UsePdfState
+}
+
+/** Applies a change to the state, like React's functional `setState`. */
+export type PdfStateUpdate = (
+    change: (state: UsePdfState) => UsePdfState,
+) => void
+
+/** What `schedulePdfRender` needs for one document. */
+export interface PdfRenderSchedule {
+    readonly document: RenderInput
+    readonly engine: PdfRendererSource
+    readonly debounceMs: number
+    readonly update: PdfStateUpdate
+}
+
+export interface PdfPreviewProps
+    extends
+        UsePdfOptions,
+        Omit<IframeHTMLAttributes<HTMLIFrameElement>, 'src' | 'children'> {
+    /** The document to show; `null` shows `fallback`. */
+    readonly document: RenderInput | null | undefined
+    /** Shown until the first PDF is ready. Defaults to nothing. */
+    readonly fallback?: ReactNode
+}

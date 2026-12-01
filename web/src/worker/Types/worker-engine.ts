@@ -1,0 +1,90 @@
+import type { EngineOptions, RenderInput } from '../../engine/Types/engine.ts'
+import type { RenderOptions } from '../../engine/Types/render-options.ts'
+import type {
+    PdfBytes,
+    RenderResult,
+    RenderWarning,
+} from '../../engine/Types/render-result.ts'
+
+/**
+ * The parts of the events a render worker channel delivers that the
+ * protocol reads: `MessageEvent.data` and `ErrorEvent.message`.
+ */
+export interface RenderWorkerEvent {
+    readonly type?: string
+    readonly data?: unknown
+    readonly message?: unknown
+}
+
+/**
+ * One end of the channel between the page and a render worker: a `Worker`
+ * on the page, the worker's global scope inside it, or a `MessagePort`.
+ * Typed by shape, so the package needs no DOM types.
+ */
+export interface RenderWorkerPort {
+    postMessage(message: unknown, transfer: ArrayBuffer[]): void
+    addEventListener(
+        type: 'message' | 'messageerror' | 'error',
+        listener: (event: RenderWorkerEvent) => void,
+    ): void
+    removeEventListener(
+        type: 'message' | 'messageerror' | 'error',
+        listener: (event: RenderWorkerEvent) => void,
+    ): void
+    /** `MessagePort`: starts delivering messages. */
+    start?(): void
+    /** `Worker`: stops the worker (`WorkerEngine.terminate`). */
+    terminate?(): void
+    /** `MessagePort`: closes the port (`WorkerEngine.terminate`). */
+    close?(): void
+}
+
+/**
+ * Options of `createWorkerEngine`: the engine options of `createEngine`
+ * that can cross to a worker (fonts as bytes, theme, limits, `strict`,
+ * caches, `wasmModule`) and the worker to render in. The worker always
+ * renders on WebAssembly with one thread.
+ */
+export interface WorkerEngineOptions extends Omit<
+    EngineOptions,
+    'backend' | 'threads'
+> {
+    /**
+     * The worker that runs `serveRenderWorker()`, for example
+     * `new Worker(new URL('./pdf.worker.ts', import.meta.url), { type: 'module' })`,
+     * or a `MessagePort` whose other end is served. The engine owns it:
+     * `terminate()` stops it, and so does a failed `createWorkerEngine`.
+     */
+    readonly worker: RenderWorkerPort
+}
+
+/**
+ * An engine whose WebAssembly backend renders in a Web Worker, so the page
+ * stays responsive. Components are evaluated on the calling thread (they
+ * are functions); the IR crosses to the worker and the PDF comes back
+ * transferred, without a copy.
+ */
+export interface WorkerEngine {
+    /** The backend the worker renders with. */
+    readonly backend: 'wasm'
+    /** Like `Engine.themeWarnings`. */
+    readonly themeWarnings: readonly RenderWarning[]
+    /**
+     * Evaluates the components on this thread, then renders in the worker.
+     * Renders run one at a time in call order. `signal` rejects at once
+     * with `ABORTED`; a render that has not reached the worker yet never
+     * starts, and a running one finishes in the worker with its result
+     * dropped (the WebAssembly engine cannot be interrupted).
+     */
+    render(input: RenderInput, options?: RenderOptions): Promise<PdfBytes>
+    /** Renders like `render` and also returns the page count and warnings. */
+    renderDetailed(
+        input: RenderInput,
+        options?: RenderOptions,
+    ): Promise<RenderResult>
+    /**
+     * Stops the worker. Renders in progress or waiting reject with
+     * `ABORTED`, and so does every later render.
+     */
+    terminate(): void
+}

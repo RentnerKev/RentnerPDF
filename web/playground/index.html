@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>RentnerPDF Playground</title>
         <link rel="stylesheet" href="/app.css" />
-        <!-- The app and the editor's document share one @rentnerkev/pdf instance. -->
+        <!-- The editor's document imports the app's @rentnerkev/pdf instance. -->
         <script type="importmap">
             {
                 "imports": {
@@ -15,7 +15,7 @@
                 }
             }
         </script>
-        <script type="module" src="/app.js"></script>
+        <script type="module" src="/lib/main.js"></script>
     </head>
     <body
         class="bg-white text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100"

@@ -1,0 +1,135 @@
+// The page's side of the worker protocol. The WebAssembly engine renders
+// synchronously in the worker and cannot be interrupted, so the page keeps
+// the queue: one request at a time goes to the worker, and a request whose
+// signal aborts while it waits is simply never posted. A request that is
+// already in the worker finishes there; its answer is dropped.
+import { abortedError } from '../engine/abort.ts'
+import {
+    WORKER_PROTOCOL,
+    fromWorkerError,
+    isWorkerResponse,
+} from './protocol.ts'
+import type { PendingRequest, WorkerConnection } from './Types/connection.ts'
+import type {
+    WorkerReply,
+    WorkerRequest,
+    WorkerRequestBody,
+} from './Types/protocol.ts'
+import type {
+    RenderWorkerEvent,
+    RenderWorkerPort,
+} from './Types/worker-engine.ts'
+
+const failureMessage = (event: RenderWorkerEvent): string =>
+    typeof event.message === 'string' && event.message !== ''
+        ? `the render worker failed: ${event.message}`
+        : 'the render worker failed, or a message could not be read'
+
+/** Runs `outcome` for a request that has not settled yet. */
+const settle = (request: PendingRequest, outcome: () => void): void => {
+    if (request.settled) return
+    request.settled = true
+    request.cleanup()
+    outcome()
+}
+
+/** Connects to a worker that runs `serveRenderWorker()`. */
+export function connectWorker(port: RenderWorkerPort): WorkerConnection {
+    const waiting: PendingRequest[] = []
+    let active: PendingRequest | undefined
+    let closed: { readonly reason: unknown } | undefined
+    let nextId = 1
+
+    const post = (): void => {
+        if (active !== undefined || closed !== undefined) return
+        const request = waiting.shift()
+        if (request === undefined) return
+        active = request
+        const message: WorkerRequest = {
+            ...request.body,
+            protocol: WORKER_PROTOCOL,
+            id: request.id,
+        }
+        try {
+            port.postMessage(message, request.transfer)
+        } catch (error) {
+            active = undefined
+            settle(request, () => request.reject(error))
+            post()
+        }
+    }
+
+    const onMessage = (event: RenderWorkerEvent): void => {
+        const { data } = event
+        if (!isWorkerResponse(data) || data.id !== active?.id) return
+        const request = active
+        active = undefined
+        if (data.type === 'failed') {
+            const error = fromWorkerError(data.error)
+            settle(request, () => request.reject(error))
+        } else {
+            settle(request, () => request.resolve(data))
+        }
+        post()
+    }
+
+    const close = (reason: unknown): void => {
+        if (closed !== undefined) return
+        closed = { reason }
+        port.removeEventListener('message', onMessage)
+        port.removeEventListener('messageerror', onFailure)
+        port.removeEventListener('error', onFailure)
+        const pending = active === undefined ? waiting : [active, ...waiting]
+        active = undefined
+        waiting.length = 0
+        for (const request of pending) {
+            settle(request, () => request.reject(reason))
+        }
+    }
+
+    // A worker that cannot load its script, throws outside a request or
+    // sends a message that cannot be read leaves its requests unanswered.
+    const onFailure = (event: RenderWorkerEvent): void => {
+        close(new Error(failureMessage(event)))
+    }
+
+    port.addEventListener('message', onMessage)
+    port.addEventListener('messageerror', onFailure)
+    port.addEventListener('error', onFailure)
+    port.start?.()
+
+    const request = (
+        body: WorkerRequestBody,
+        transfer: ArrayBuffer[],
+        signal?: AbortSignal,
+    ): Promise<WorkerReply> =>
+        new Promise<WorkerReply>((resolve, reject) => {
+            if (closed !== undefined) {
+                reject(closed.reason)
+                return
+            }
+            if (signal?.aborted === true) {
+                reject(abortedError(signal.reason))
+                return
+            }
+            const onAbort = (): void => {
+                const index = waiting.indexOf(pending)
+                if (index !== -1) waiting.splice(index, 1)
+                settle(pending, () => reject(abortedError(signal?.reason)))
+            }
+            const pending: PendingRequest = {
+                id: nextId++,
+                body,
+                transfer,
+                resolve,
+                reject,
+                cleanup: () => signal?.removeEventListener('abort', onAbort),
+                settled: false,
+            }
+            signal?.addEventListener('abort', onAbort, { once: true })
+            waiting.push(pending)
+            post()
+        })
+
+    return { request, close }
+}

@@ -1,6 +1,6 @@
 # Playground
 
-A local web app to try RentnerPDF in the browser: a TSX editor with examples, a live PDF preview rendered by the WebAssembly engine, and the render's errors, warnings and wrap diagnostics. It runs locally only and is never deployed.
+A local web app to try RentnerPDF in the browser: a TSX editor with examples, a live PDF preview rendered by the WebAssembly engine in a Web Worker, and the render's errors, warnings and wrap diagnostics. It runs locally only and is never deployed.
 
 ## Run
 
@@ -14,13 +14,14 @@ bun run playground:build    # static build into web/playground/dist (git-ignored
 
 ## How it works
 
-| Part             | Where                                          | What                                                                                            |
-| ---------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| App              | `src/` (React, Tailwind compiled at build)     | Example picker, editor, preview (blob URL in an `<iframe>`), problems panel                     |
-| Examples         | `examples/`                                    | Invoice, report, data table, factories; type-checked and rendered by `web/src/tests/playground` |
-| Library bundle   | `dist/lib/` from `web/src`                     | `@rentnerkev/pdf` for browsers with its WASM engine in `lib/pkg/` and the fonts in `fonts/`     |
-| Server and build | `scripts/playground.ts`, `scripts/playground/` | Bun's bundler; `127.0.0.1` only; `POST /api/transpile` turns the editor's TSX into a module     |
+| Part             | Where                                                                      | What                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| App              | `src/` → `dist/lib/main.js` (React, Tailwind compiled at build)            | Example picker, editor, preview (`usePdf` with an object URL in an `<iframe>`), problems panel                         |
+| Render worker    | `src/render-worker.ts` → `dist/lib/render-worker.js`                       | `serveRenderWorker()`: the WASM engine from `lib/pkg/` and the fonts from `fonts/`                                     |
+| Examples         | `examples/`                                                                | Invoice, report, data table, factories; type-checked and rendered by `web/src/tests/playground`                        |
+| Library entries  | `dist/lib/index.js`, `jsx-runtime.js`, `jsx-dev-runtime.js` from `web/src` | `@rentnerkev/pdf` for the editor's module, through the import map                                                      |
+| Server and build | `scripts/playground.ts`, `scripts/playground/`                             | Bun's bundler (one build, shared chunks); `127.0.0.1` only; `POST /api/transpile` turns the editor's TSX into a module |
 
-An import map in `index.html` gives the app and the editor's module one `@rentnerkev/pdf` instance. The server only transpiles (`Bun.Transpiler`); rendering happens in the browser, on the main thread.
+One build with code splitting gives the app, the worker and the library entries shared modules, so the import map in `index.html` hands the editor's module the app's `@rentnerkev/pdf` instance. The server only transpiles (`Bun.Transpiler`); the module is evaluated on the page and rendered in the worker (`createWorkerEngine` from `@rentnerkev/pdf/worker`), so the editor stays responsive during large renders.
 
-Limitations of the alpha: a plain textarea editor, no JSX source locations (problems show IR paths and component stacks), no `@rentnerkev/pdf/react` in the editor, and static hosting would need a transpiler in the browser.
+Limitations of the alpha: a plain textarea editor, no JSX source locations (problems show IR paths and component stacks), no `@rentnerkev/pdf/react` documents in the editor, and static hosting would need a transpiler in the browser.

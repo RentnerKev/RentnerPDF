@@ -188,6 +188,8 @@ Settled in Phase 4 round 1 (01.12.2026):
 - **Batches:** `renderMany()` is TypeScript over the backend's `renderDetailed`, the same on both backends: a pump reads the input only while fewer than `concurrency` documents are in progress or waiting to be read (default 2 × `threads`, 1 on WebAssembly), results are yielded in input order, a failed document yields `{ ok: false }` unless `stopOnError`, and ending the batch (break, error, signal) cancels the documents in progress and waits for them before it returns. The engine's render threads bound how many render at once, also across batches and plain `render()` calls.
 - **Streams:** `renderToStream()` starts the render at once and hands out the finished bytes in 64 KiB chunks (`subarray`, no copy); true incremental output needs krilla to write into an `io::Write` (D-11) and is post-1.0.
 
+Settled in Phase 4 round 2 (01.12.2026): the Web Worker helper is `@rentnerkev/pdf/worker` ([05 – API](05-api.md#browser-preview-phase-4-round-2)). Components run on the page and the worker receives the encoded IR; as the WebAssembly engine cannot be interrupted, the page queues renders and posts one at a time, so an aborted render that waits never reaches the worker.
+
 ## D-06 – Bindings and boundary transfer
 
 Native first, WASM as the universal fallback. Two questions: which binding toolchain for WASM, and how the IR crosses the boundary.
