@@ -1,0 +1,68 @@
+page-sizes: 6 pages
+
+page 1: 419.53 x 595.28
+  rect 0.00 0.00 419.53x595.28 #f0f9ff
+  rect 28.35 28.35 362.84x57.00 #ffffff
+  rect 28.35 28.35 362.84x1.50 #1e2939
+  rect 28.35 83.85 362.84x1.50 #1e2939
+  rect 28.35 28.35 1.50x57.00 #1e2939
+  rect 389.68 28.35 1.50x57.00 #1e2939
+  text 38.85 55.17 w=81.32 noto sans 700 normal 15.00pt #000000 "A5 portrait"
+  text 38.85 72.34 w=192.17 noto sans 400 normal 9.00pt #4a5565 "419.53 × 595.28 pt, padding 10mm, bg-sky-50"
+
+page 2: 595.28 x 419.53
+  rect 0.00 0.00 595.28x419.53 #ecfdf5
+  rect 28.35 28.35 538.59x57.00 #ffffff
+  rect 28.35 28.35 538.59x1.50 #1e2939
+  rect 28.35 83.85 538.59x1.50 #1e2939
+  rect 28.35 28.35 1.50x57.00 #1e2939
+  rect 565.43 28.35 1.50x57.00 #1e2939
+  text 38.85 55.17 w=98.24 noto sans 700 normal 15.00pt #000000 "A5 landscape"
+  text 38.85 72.34 w=174.11 noto sans 400 normal 9.00pt #4a5565 "595.28 × 419.53 pt, orientation landscape"
+
+page 3: 612.00 x 792.00
+  rect 0.00 0.00 612.00x792.00 #fffbeb
+  rect 72.00 54.00 468.00x57.00 #ffffff
+  rect 72.00 54.00 468.00x1.50 #1e2939
+  rect 72.00 109.50 468.00x1.50 #1e2939
+  rect 72.00 54.00 1.50x57.00 #1e2939
+  rect 538.50 54.00 1.50x57.00 #1e2939
+  text 82.50 80.82 w=69.53 noto sans 700 normal 15.00pt #000000 "US Letter"
+  text 82.50 97.99 w=142.61 noto sans 400 normal 9.00pt #4a5565 "612 × 792 pt, padding 1in × 0.75in"
+
+page 4: 300.00 x 200.00
+  rect 0.00 0.00 300.00x200.00 #fff1f2
+  rect 12.00 12.00 276.00x57.00 #ffffff
+  rect 12.00 12.00 276.00x1.50 #1e2939
+  rect 12.00 67.50 276.00x1.50 #1e2939
+  rect 12.00 12.00 1.50x57.00 #1e2939
+  rect 286.50 12.00 1.50x57.00 #1e2939
+  text 22.50 38.82 w=87.75 noto sans 700 normal 15.00pt #000000 "300 × 200 pt"
+  text 22.50 55.99 w=87.10 noto sans 400 normal 9.00pt #4a5565 "Explicit size in points"
+
+page 5: 300.00 x 200.00
+  rect 0.00 0.00 300.00x200.00 #f5f3ff
+  text 12.00 21.49 w=200.18 noto sans 700 normal 9.00pt #000000 "Continues on a second page of the same size"
+  text 12.00 39.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 1 of a template that overflows its page."
+  text 12.00 51.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 2 of a template that overflows its page."
+  text 12.00 63.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 3 of a template that overflows its page."
+  text 12.00 75.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 4 of a template that overflows its page."
+  text 12.00 87.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 5 of a template that overflows its page."
+  text 12.00 99.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 6 of a template that overflows its page."
+  text 12.00 111.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 7 of a template that overflows its page."
+  text 12.00 123.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 8 of a template that overflows its page."
+  text 12.00 135.49 w=184.40 noto sans 400 normal 9.00pt #000000 "Line 9 of a template that overflows its page."
+  text 12.00 147.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 10 of a template that overflows its page."
+  text 12.00 159.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 11 of a template that overflows its page."
+  text 12.00 171.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 12 of a template that overflows its page."
+  text 12.00 183.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 13 of a template that overflows its page."
+
+page 6: 300.00 x 200.00
+  rect 0.00 0.00 300.00x200.00 #f5f3ff
+  text 12.00 21.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 14 of a template that overflows its page."
+  text 12.00 33.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 15 of a template that overflows its page."
+  text 12.00 45.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 16 of a template that overflows its page."
+  text 12.00 57.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 17 of a template that overflows its page."
+  text 12.00 69.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 18 of a template that overflows its page."
+  text 12.00 81.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 19 of a template that overflows its page."
+  text 12.00 93.49 w=189.55 noto sans 400 normal 9.00pt #000000 "Line 20 of a template that overflows its page."

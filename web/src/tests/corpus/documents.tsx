@@ -1,0 +1,38 @@
+// The Phase 1 exit corpus: documents written with the public JSX API. Their
+// IR is committed as `fixtures/documents/<name>.json`, with the image files
+// of a document listed in `<name>.assets.json` (`bun run fixtures:generate`),
+// for the Rust snapshot, visual and determinism suites.
+import { Din5008Letter } from './documents/din5008-letter.tsx'
+import { FlexGrid } from './documents/flex-grid.tsx'
+import { PageSizes } from './documents/page-sizes.tsx'
+import { Pagination } from './documents/pagination.tsx'
+import { Typography } from './documents/typography.tsx'
+import type { CorpusDocument } from './Types/corpus.ts'
+
+export const corpusDocuments: readonly CorpusDocument[] = [
+    {
+        name: 'din5008-letter',
+        covers: 'invoice-like DIN 5008 letter: logo, address field, info block, items and totals as flex rows, footer',
+        element: <Din5008Letter />,
+    },
+    {
+        name: 'typography',
+        covers: 'type scale, weights, italics, colors, letter spacing, case, alignment, line heights',
+        element: <Typography />,
+    },
+    {
+        name: 'flex-grid',
+        covers: 'spacing, sizing, borders, flex justify/align/wrap/grow, grid tracks and spans, images',
+        element: <FlexGrid />,
+    },
+    {
+        name: 'pagination',
+        covers: 'multi-page flow with widows/orphans, keep-with-next, avoid-inside and forced breaks',
+        element: <Pagination />,
+    },
+    {
+        name: 'page-sizes',
+        covers: 'named and explicit page sizes, landscape, page padding and backgrounds, overflow',
+        element: <PageSizes />,
+    },
+]

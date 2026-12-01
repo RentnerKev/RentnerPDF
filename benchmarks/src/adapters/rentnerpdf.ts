@@ -10,6 +10,8 @@ import type {
     PdfNode,
 } from '../../../web/src/jsx/Types/element.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
+import type { ReportData } from '../scenarios/Types/report.ts'
+import type { Scenario } from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 /** The part of the `@rentnerkev/pdf` API the harness uses. */
@@ -70,6 +72,64 @@ const helloComponent = (
         })
     }
 
+// The S3 report, written as JSX (compiled to `jsx()` as above):
+//
+//     <Document title={report.title}>
+//         <Page size="A4" className="pt-14 px-19 pb-[64pt] text-[10pt] leading-[14pt]">
+//             {report.chapters.map((chapter, index) => [
+//                 <Text role="h1" className={index > 0 ? `${chapterClass} break-before-page` : chapterClass}>
+//                     {chapter.title}
+//                 </Text>,
+//                 <Text className="mb-[6pt]">{chapter.intro}</Text>,
+//                 chapter.sections.map((section) => [
+//                     <Text role="h2" className={sectionClass}>{section.heading}</Text>,
+//                     section.paragraphs.map((paragraph) => <Text className="mb-[6pt]">{paragraph}</Text>),
+//                 ]),
+//             ])}
+//         </Page>
+//     </Document>
+//
+// The space above a section heading is padding, which does not collapse
+// with the previous paragraph's margin, as in the other libraries. Like them,
+// S3 has no keep-with-next for headings.
+const chapterClass = 'mb-[12pt] text-[18pt] leading-[24pt] font-bold'
+const sectionClass = 'mb-[4pt] pt-[10pt] text-[12pt] leading-[16pt] font-bold'
+
+const reportComponent = (
+    { Document, Page, Text }: RentnerPdf,
+    { jsx }: JsxRuntime,
+): Component<{ report: ReportData }> =>
+    function Report({ report }) {
+        const paragraph = (text: string): PdfElement =>
+            jsx(Text, { className: 'mb-[6pt]', children: text })
+        return jsx(Document, {
+            title: report.title,
+            children: jsx(Page, {
+                size: 'A4',
+                className: 'pt-14 px-19 pb-[64pt] text-[10pt] leading-[14pt]',
+                children: report.chapters.map((chapter, index) => [
+                    jsx(Text, {
+                        role: 'h1',
+                        className:
+                            index > 0
+                                ? `${chapterClass} break-before-page`
+                                : chapterClass,
+                        children: chapter.title,
+                    }),
+                    paragraph(chapter.intro),
+                    chapter.sections.map((section) => [
+                        jsx(Text, {
+                            role: 'h2',
+                            className: sectionClass,
+                            children: section.heading,
+                        }),
+                        section.paragraphs.map(paragraph),
+                    ]),
+                ]),
+            }),
+        })
+    }
+
 export const rentnerPdfAdapter: Adapter = {
     setup: async (assets) => {
         const { pdf, runtime } = await load()
@@ -80,17 +140,21 @@ export const rentnerPdfAdapter: Adapter = {
             defaultFont: false,
         })
         const Hello = helloComponent(pdf, runtime)
-        return {
-            render: async (scenario) => {
-                if (scenario.kind !== 'hello') {
+        const Report = reportComponent(pdf, runtime)
+        const element = (scenario: Scenario): PdfElement => {
+            switch (scenario.kind) {
+                case 'hello':
+                    return runtime.jsx(Hello, { text: scenario.text })
+                case 'report':
+                    return runtime.jsx(Report, { report: scenario.report })
+                case 'invoice':
                     throw new Error(
                         `RentnerPDF cannot render ${scenario.id} yet`,
                     )
-                }
-                return engine.render(
-                    runtime.jsx(Hello, { text: scenario.text }),
-                )
-            },
+            }
+        }
+        return {
+            render: async (scenario) => engine.render(element(scenario)),
         }
     },
 }

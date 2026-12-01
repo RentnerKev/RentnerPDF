@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'bun:test'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { createEngine } from '../../index.ts'
+import { fixtureDocument } from '../fixtures.ts'
+import { corpusDocuments } from './documents.tsx'
+import { corpusWire } from './wire.ts'
+
+// The corpus documents are the source of fixtures/documents, which the Rust
+// snapshot, visual and determinism suites read. These tests keep both in sync
+// and check the documents through the native binding; the WebAssembly parity
+// test (web/src/tests/wasm/parity.test.tsx) renders them with both backends.
+const directory = new URL('../../../../fixtures/documents/', import.meta.url)
+
+const committedJson = (file: string): unknown =>
+    JSON.parse(readFileSync(new URL(file, directory), 'utf8'))
+
+const committedAssets = (name: string): unknown =>
+    existsSync(new URL(`${name}.assets.json`, directory))
+        ? committedJson(`${name}.assets.json`)
+        : []
+
+const same = (a: Uint8Array, b: Uint8Array): boolean =>
+    Buffer.compare(a, b) === 0
+
+describe('corpus documents', () => {
+    test('fixtures/documents holds exactly the corpus', () => {
+        const documents = readdirSync(directory)
+            .filter(
+                (file) =>
+                    file.endsWith('.json') && !file.endsWith('.assets.json'),
+            )
+            .toSorted()
+        expect(documents).toEqual(
+            corpusDocuments.map(({ name }) => `${name}.json`).toSorted(),
+        )
+    })
+
+    describe.each(corpusDocuments)('$name', ({ name, element }) => {
+        test('matches its committed IR and assets (otherwise run `bun run fixtures:generate`)', async () => {
+            const wire = await corpusWire(element)
+            expect(wire.ir).toEqual(committedJson(`${name}.json`))
+            expect(wire.assets).toEqual(committedAssets(name))
+        })
+
+        test('renders without warnings', async () => {
+            const engine = await createEngine({ strict: true })
+            const result = await engine.renderDetailed(element)
+            expect(result.warnings).toEqual([])
+            expect(result.pageCount).toBeGreaterThan(0)
+        })
+
+        test('renders byte-identical PDFs from JSX, IR, repeated, concurrent and synchronous renders', async () => {
+            const [engine, other] = await Promise.all([
+                createEngine({ backend: 'native' }),
+                createEngine({ backend: 'native' }),
+            ])
+            const expected = await engine.render(element)
+            const variants = [
+                await engine.render(fixtureDocument(name, 'documents')),
+                await other.render(element),
+                engine.renderSync(element),
+                ...(await Promise.all(
+                    Array.from({ length: 4 }, () => engine.render(element)),
+                )),
+            ]
+            expect(variants.every((pdf) => same(pdf, expected))).toBe(true)
+        })
+    })
+})

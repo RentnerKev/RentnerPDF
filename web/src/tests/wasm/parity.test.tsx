@@ -13,6 +13,7 @@ import {
     Text,
     View,
 } from '../../index.ts'
+import { corpusDocuments } from '../corpus/documents.tsx'
 import { fixture, fixtureDocument, notoSans, pageCount } from '../fixtures.ts'
 
 const engines = async (
@@ -52,6 +53,14 @@ const documents: [string, () => DocumentInput | typeof invoice][] = [
     ['hello fixture', () => fixtureDocument('hello')],
     ['contract fixture with images', () => fixtureDocument('contract')],
     ['JSX invoice with every image format', () => invoice],
+    // The output corpus (web/src/tests/corpus): native and WebAssembly bytes
+    // must match for every document the Rust suites check.
+    ...corpusDocuments.map(
+        ({ name, element }): [string, () => typeof invoice] => [
+            `corpus document ${name}`,
+            () => element,
+        ],
+    ),
 ]
 
 describe('WebAssembly backend', () => {

@@ -1,0 +1,352 @@
+//! Visual regression (D-15): every corpus document in `fixtures/documents` is
+//! rendered with the bundled Noto Sans family (like `createEngine()`),
+//! rasterized with the pure-Rust renderer hayro and compared with the approved
+//! baselines in `tests/visual/<document>/page-<n>.png`.
+//!
+//! - Pages are rasterized at 1 px per point (72 dpi) on white and compared as
+//!   RGB. hayro runs on the scalar SIMD level, so a PDF rasterizes to the same
+//!   pixels on x86-64 and ARM64.
+//! - A pixel differs when one channel differs by more than
+//!   [`CHANNEL_TOLERANCE`]; a page fails when more than
+//!   [`MAX_DIFFERENT_PIXELS`] pixels differ. Moved text, changed colors or a
+//!   missing box exceed this by orders of magnitude.
+//! - On failure, `actual.png`, `expected.png` and `diff.png` (differing
+//!   pixels in red over the faded baseline) per failing page land in
+//!   `core/target/tmp/visual/<document>/`.
+//! - `RENTNERPDF_UPDATE_BASELINES=1` (`bun run test:visual:update`) writes new
+//!   or changed baselines and removes stale ones instead of failing.
+
+mod common;
+
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+
+use common::{CorpusDocument, corpus_documents, default_engine};
+use hayro::hayro_interpret::InterpreterSettings;
+use hayro::hayro_interpret::util::TransformExt;
+use hayro::hayro_syntax::Pdf;
+use hayro::kurbo::Affine;
+use hayro::vello_cpu::color::palette::css::WHITE;
+use hayro::vello_cpu::{
+    Level, Pixmap, RasterizerSettings, RenderContext, RenderSettings as RasterSettings, Resources,
+    TargetInit,
+};
+use hayro::{RenderCache, RenderSettings, render_into};
+use rentnerpdf::Engine;
+
+/// Pixels per PDF point.
+const SCALE: f32 = 1.0;
+/// Largest per-channel difference (0–255) that still counts as equal.
+const CHANNEL_TOLERANCE: u8 = 2;
+/// Differing pixels a page may have before it fails.
+const MAX_DIFFERENT_PIXELS: usize = 16;
+const UPDATE_VARIABLE: &str = "RENTNERPDF_UPDATE_BASELINES";
+
+/// An RGB raster, 3 bytes per pixel, rows top to bottom.
+#[derive(Debug, PartialEq, Eq)]
+struct Raster {
+    width: u32,
+    height: u32,
+    rgb: Vec<u8>,
+}
+
+fn rasterize(pdf: Vec<u8>) -> Vec<Raster> {
+    let pdf = Pdf::new(pdf).expect("hayro parses the PDF");
+    let cache = RenderCache::new();
+    let interpreter = InterpreterSettings::default();
+    let settings = RenderSettings::default();
+    pdf.pages()
+        .iter()
+        .map(|page| {
+            let (width, height) = page.render_dimensions();
+            let width = (width * SCALE).round() as u16;
+            let height = (height * SCALE).round() as u16;
+            let mut context = RenderContext::new_with(
+                width,
+                height,
+                RasterSettings {
+                    level: Level::fallback(),
+                    num_threads: 0,
+                },
+            );
+            let transform =
+                Affine::scale(f64::from(SCALE)) * page.initial_transform(true).to_kurbo();
+            render_into(
+                page,
+                &cache,
+                &interpreter,
+                &settings,
+                &mut context,
+                transform,
+            );
+            context.flush();
+            let mut pixmap = Pixmap::new(width, height);
+            context.render_with(
+                &mut pixmap,
+                &mut Resources::default(),
+                RasterizerSettings {
+                    target_init: TargetInit::Clear(WHITE),
+                    ..RasterizerSettings::default()
+                },
+            );
+            // Opaque white background: premultiplied equals straight RGB.
+            let (pixels, _) = pixmap.data_as_u8_slice().as_chunks::<4>();
+            let rgb = pixels.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
+            Raster {
+                width: u32::from(width),
+                height: u32::from(height),
+                rgb,
+            }
+        })
+        .collect()
+}
+
+fn encode_png(raster: &Raster) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, raster.width, raster.height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::High);
+    let mut writer = encoder.write_header().expect("PNG header");
+    writer.write_image_data(&raster.rgb).expect("PNG data");
+    writer.finish().expect("PNG end");
+    bytes
+}
+
+fn decode_png(bytes: Vec<u8>) -> Result<Raster, String> {
+    let mut reader = png::Decoder::new(Cursor::new(bytes))
+        .read_info()
+        .map_err(|error| error.to_string())?;
+    if reader.output_color_type() != (png::ColorType::Rgb, png::BitDepth::Eight) {
+        return Err(format!(
+            "baseline is {:?}, expected 8-bit RGB",
+            reader.output_color_type()
+        ));
+    }
+    let size = reader
+        .output_buffer_size()
+        .ok_or("baseline too large to decode")?;
+    let mut rgb = vec![0; size];
+    let info = reader
+        .next_frame(&mut rgb)
+        .map_err(|error| error.to_string())?;
+    rgb.truncate(info.buffer_size());
+    Ok(Raster {
+        width: info.width,
+        height: info.height,
+        rgb,
+    })
+}
+
+/// Indices of pixels that differ beyond the tolerance; `None` when the sizes differ.
+fn different_pixels(expected: &Raster, actual: &Raster) -> Option<Vec<usize>> {
+    if (expected.width, expected.height) != (actual.width, actual.height) {
+        return None;
+    }
+    let (expected, _) = expected.rgb.as_chunks::<3>();
+    let (actual, _) = actual.rgb.as_chunks::<3>();
+    Some(
+        expected
+            .iter()
+            .zip(actual)
+            .enumerate()
+            .filter(|(_, (a, b))| {
+                a.iter()
+                    .zip(b.iter())
+                    .any(|(a, b)| a.abs_diff(*b) > CHANNEL_TOLERANCE)
+            })
+            .map(|(index, _)| index)
+            .collect(),
+    )
+}
+
+/// The baseline faded to a quarter of its contrast, differing pixels in red.
+fn diff_image(expected: &Raster, pixels: &[usize]) -> Raster {
+    let mut rgb: Vec<u8> = expected
+        .rgb
+        .iter()
+        .map(|value| 255 - (255 - value) / 4)
+        .collect();
+    for &index in pixels {
+        rgb[index * 3..index * 3 + 3].copy_from_slice(&[255, 0, 0]);
+    }
+    Raster {
+        width: expected.width,
+        height: expected.height,
+        rgb,
+    }
+}
+
+fn baselines() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/visual")
+}
+
+fn page_file(page: usize) -> String {
+    format!("page-{}.png", page + 1)
+}
+
+fn write(path: &Path, bytes: &[u8]) {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .unwrap_or_else(|error| panic!("create {}: {error}", parent.display()));
+    }
+    std::fs::write(path, bytes).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+}
+
+/// Baseline files of a document that do not belong to one of its `pages`.
+fn stale_pages(directory: &Path, pages: usize) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let expected: Vec<String> = (0..pages).map(page_file).collect();
+    let mut stale: Vec<PathBuf> = entries
+        .map(|entry| entry.expect("directory entry").path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_none_or(|name| !expected.iter().any(|file| file == name))
+        })
+        .collect();
+    stale.sort();
+    stale
+}
+
+/// Compares (or, in update mode, writes) the baselines of one document; returns the failures.
+fn check_document(engine: &Engine, document: &CorpusDocument, update: bool) -> Vec<String> {
+    let pdf = engine
+        .render(document.input())
+        .unwrap_or_else(|error| panic!("{} does not render: {error}", document.name));
+    let pages = rasterize(pdf);
+    let directory = baselines().join(&document.name);
+    let output = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("visual")
+        .join(&document.name);
+    let mut failures = Vec::new();
+    for (index, actual) in pages.iter().enumerate() {
+        let baseline = directory.join(page_file(index));
+        let expected = std::fs::read(&baseline)
+            .map_err(|error| error.to_string())
+            .and_then(decode_png);
+        let pixels = match &expected {
+            Ok(expected) => different_pixels(expected, actual),
+            Err(_) => None,
+        };
+        if pixels
+            .as_ref()
+            .is_some_and(|pixels| pixels.len() <= MAX_DIFFERENT_PIXELS)
+        {
+            continue;
+        }
+        if update {
+            write(&baseline, &encode_png(actual));
+            continue;
+        }
+        let label = format!("{} page {}", document.name, index + 1);
+        let stem = format!("page-{}", index + 1);
+        write(
+            &output.join(format!("{stem}.actual.png")),
+            &encode_png(actual),
+        );
+        match (&expected, pixels) {
+            (Err(error), _) => failures.push(format!(
+                "{label}: no usable baseline at {} ({error})",
+                baseline.display()
+            )),
+            (Ok(expected), None) => failures.push(format!(
+                "{label}: size {}×{} px, baseline {}×{} px",
+                actual.width, actual.height, expected.width, expected.height
+            )),
+            (Ok(expected), Some(pixels)) => {
+                write(
+                    &output.join(format!("{stem}.expected.png")),
+                    &encode_png(expected),
+                );
+                write(
+                    &output.join(format!("{stem}.diff.png")),
+                    &encode_png(&diff_image(expected, &pixels)),
+                );
+                failures.push(format!(
+                    "{label}: {} pixels differ (allowed {MAX_DIFFERENT_PIXELS}); see {}",
+                    pixels.len(),
+                    output.display()
+                ));
+            }
+        }
+    }
+    for stale in stale_pages(&directory, pages.len()) {
+        if update {
+            std::fs::remove_file(&stale)
+                .unwrap_or_else(|error| panic!("remove {}: {error}", stale.display()));
+        } else {
+            failures.push(format!(
+                "{}: stale baseline {}",
+                document.name,
+                stale.display()
+            ));
+        }
+    }
+    failures
+}
+
+#[test]
+fn corpus_pages_match_the_baselines() {
+    let update = std::env::var_os(UPDATE_VARIABLE).is_some_and(|value| value == "1");
+    let documents = corpus_documents();
+    let engine = default_engine();
+    let mut failures: Vec<String> = std::thread::scope(|scope| {
+        let handles: Vec<_> = documents
+            .iter()
+            .map(|document| scope.spawn(|| check_document(&engine, document, update)))
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().expect("visual check thread"))
+            .collect()
+    });
+
+    let names: Vec<&str> = documents
+        .iter()
+        .map(|document| document.name.as_str())
+        .collect();
+    let entries = std::fs::read_dir(baselines()).map_or_else(
+        |_| Vec::new(),
+        |entries| {
+            entries
+                .map(|entry| entry.expect("directory entry").path())
+                .collect()
+        },
+    );
+    for path in entries {
+        let known = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| names.contains(&name));
+        if known {
+            continue;
+        }
+        if update {
+            std::fs::remove_dir_all(&path)
+                .unwrap_or_else(|error| panic!("remove {}: {error}", path.display()));
+        } else {
+            failures.push(format!("stale baselines at {}", path.display()));
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "visual regression:\n  {}\nIf the change is intended, run `bun run test:visual:update` \
+         (or set {UPDATE_VARIABLE}=1) and commit the new baselines.",
+        failures.join("\n  ")
+    );
+}
+
+#[test]
+fn rasterizing_is_repeatable() {
+    let documents = corpus_documents();
+    let document = documents
+        .iter()
+        .find(|document| document.name == "din5008-letter")
+        .expect("the letter is part of the corpus");
+    let pdf = default_engine().render(document.input()).expect("renders");
+    assert_eq!(rasterize(pdf.clone()), rasterize(pdf));
+}

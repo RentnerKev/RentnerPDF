@@ -54,6 +54,68 @@ pub fn noto_sans_family() -> Vec<Vec<u8>> {
     .collect()
 }
 
+/// An engine like the npm package's `createEngine()`: no user fonts and the
+/// bundled Noto Sans family as default fonts.
+pub fn default_engine() -> Engine {
+    engine_with(Vec::new(), noto_sans_family())
+}
+
+/// A document of the Phase 1 exit corpus.
+pub struct CorpusDocument {
+    /// File name without `.json`, for example `din5008-letter`.
+    pub name: String,
+    /// IR JSON, generated from `web/src/tests/corpus` (`bun run fixtures:generate`).
+    pub ir: Vec<u8>,
+    /// Asset buffers listed in `<name>.assets.json`; empty without images.
+    pub assets: Vec<Vec<u8>>,
+}
+
+impl CorpusDocument {
+    pub fn input(&self) -> rentnerpdf::RenderInput<'_> {
+        rentnerpdf::RenderInput::new(&self.ir).with_assets(self.assets.clone())
+    }
+}
+
+/// Every `fixtures/documents/<name>.json` with the assets from
+/// `<name>.assets.json`, sorted by name.
+pub fn corpus_documents() -> Vec<CorpusDocument> {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/documents");
+    let entries = std::fs::read_dir(&directory)
+        .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()));
+    let mut documents: Vec<CorpusDocument> = entries
+        .map(|entry| entry.expect("directory entry").path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.ends_with(".json") && !name.ends_with(".assets.json"))
+        })
+        .map(|path| {
+            let name = path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .expect("UTF-8 file name")
+                .to_owned();
+            let assets = if directory.join(format!("{name}.assets.json")).exists() {
+                fixture_assets(&format!("documents/{name}"))
+            } else {
+                Vec::new()
+            };
+            CorpusDocument {
+                name,
+                ir: read(path),
+                assets,
+            }
+        })
+        .collect();
+    documents.sort_by(|a, b| a.name.cmp(&b.name));
+    assert!(
+        !documents.is_empty(),
+        "no documents in {}",
+        directory.display()
+    );
+    documents
+}
+
 pub fn engine() -> Engine {
     Engine::new(EngineOptions {
         fonts: vec![noto_sans("NotoSans-Regular.ttf")],

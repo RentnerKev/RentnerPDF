@@ -357,6 +357,23 @@ fn hidden_boxes_take_no_space_and_positioned_boxes_leave_the_flow() {
 }
 
 #[test]
+fn absolutely_positioned_page_children_are_measured_from_the_page_edges() {
+    let pages = render(&page(
+        200.0,
+        200.0,
+        "p-[20pt]",
+        r##"{"t":"text","text":"Body"},
+            {"t":"view","className":"absolute top-[5pt] left-[5pt] w-[10pt] h-[10pt] bg-[#ff0000]"},
+            {"t":"view","className":"absolute bottom-[5pt] right-[5pt] w-[10pt] h-[10pt] bg-[#00ff00]"},
+            {"t":"view","className":"absolute left-[30pt] w-[10pt] h-[10pt] bg-[#0000ff]"}"##,
+    ));
+    assert_rect(pages[0].rect(RED), 5.0, 5.0, 10.0, 10.0);
+    assert_rect(pages[0].rect(GREEN), 185.0, 185.0, 10.0, 10.0);
+    // Without vertical insets the box keeps its static position in the flow.
+    assert_rect(pages[0].rect(BLUE), 30.0, 20.0 + 18.0, 10.0, 10.0);
+}
+
+#[test]
 fn a_flex_column_page_pushes_margin_auto_content_to_the_page_bottom() {
     let pages = render(&page(
         200.0,

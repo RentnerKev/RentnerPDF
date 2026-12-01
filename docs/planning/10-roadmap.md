@@ -42,6 +42,8 @@ Status (30.11.2026): repository skeleton, CI, security workflows and the distrib
 
 Exit: invoice-like documents without tables render correctly; visual and snapshot suites green on all platforms; determinism check green.
 
+Status (01.12.2026): the exit checks exist. A corpus of five documents written in JSX (among them an invoice-like DIN 5008 letter without tables, with a logo, and a page with JPEG, PNG, GIF and WebP images) runs through display-list snapshots, a visual regression suite with hayro and determinism tests on Linux and Windows, and a cross-platform comparison of the rendered bytes (`Rendering` workflow, [08 – Testing](08-testing.md#implementation-phase-1-step-5b)); the WebAssembly parity test requires the same bytes from the native and the WASM backend for every corpus document. Images, `PageBreak`/`Keep` and the TypeScript WASM backend with the WASI check landed in the same step. Benchmark S3 runs for all three libraries, without page numbers until D-10. Open: the PDFium cross-check (D-15 follow-up).
+
 ## Phase 2 – `0.2.0` "Business documents"
 
 - Tables: column sizing (fixed, fr, auto), multi-page with repeated header/footer rows, row splitting rules, col/row spans, zebra styles.

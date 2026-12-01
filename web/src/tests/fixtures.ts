@@ -37,17 +37,20 @@ const withSources = (
     })
 
 /**
- * An IR fixture (`ir/<name>.json`) as the TypeScript API builds it: image
- * nodes get the bytes listed in `ir/<name>.assets.json` as `src`.
+ * An IR fixture (`<directory>/<name>.json`, `ir/` by default) as the
+ * TypeScript API builds it: image nodes get the bytes listed in
+ * `<directory>/<name>.assets.json` as `src`.
  */
-export function fixtureDocument(name: string): DocumentInput {
+export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
     const wire = JSON.parse(
-        new TextDecoder().decode(fixture(`ir/${name}.json`)),
+        new TextDecoder().decode(fixture(`${directory}/${name}.json`)),
     ) as DocumentInput & { pages: (PageInput & { children?: WireNode[] })[] }
     let assets: Uint8Array[] = []
     try {
         const paths = JSON.parse(
-            new TextDecoder().decode(fixture(`ir/${name}.assets.json`)),
+            new TextDecoder().decode(
+                fixture(`${directory}/${name}.assets.json`),
+            ),
         ) as string[]
         assets = paths.map(fixture)
     } catch {

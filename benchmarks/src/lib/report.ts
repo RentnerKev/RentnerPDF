@@ -113,6 +113,9 @@ export const markdownReport = (results: BenchmarkResults): string => {
                     records.map(recordRow),
                 ),
                 ...(notes.length > 0 ? ['', ...notes] : []),
+                ...(scenario.note === undefined
+                    ? []
+                    : ['', `> ${scenario.note}`]),
             ].join('\n')
         })
         .filter((section) => section !== '')

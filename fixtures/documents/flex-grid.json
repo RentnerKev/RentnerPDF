@@ -1,0 +1,907 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Flex and grid",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "bg-white p-[12mm] text-sm text-gray-900",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Flex and grid",
+                    "className": "text-2xl font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Justify content",
+                            "className": "text-xs font-bold tracking-wide text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-start bg-gray-100 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "justify-start",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "B",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "C",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-center bg-gray-100 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "justify-center",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "B",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "C",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-end bg-gray-100 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "justify-end",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "B",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "C",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-between bg-gray-100 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "justify-between",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "B",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "C",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-around bg-gray-100 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "justify-around",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "B",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "C",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row justify-evenly bg-gray-100 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "justify-evenly",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "B",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 ",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "C",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Align items",
+                            "className": "text-xs font-bold tracking-wide text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-4 gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[18mm] flex-row gap-1 items-start bg-amber-50 p-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-400 px-1 py-2",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "items-start",
+                                                    "className": "text-xs"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-600 px-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B",
+                                                    "className": "text-xs text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[18mm] flex-row gap-1 items-center bg-amber-50 p-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-400 px-1 py-2",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "items-center",
+                                                    "className": "text-xs"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-600 px-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B",
+                                                    "className": "text-xs text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[18mm] flex-row gap-1 items-end bg-amber-50 p-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-400 px-1 py-2",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "items-end",
+                                                    "className": "text-xs"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-600 px-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B",
+                                                    "className": "text-xs text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[18mm] flex-row gap-1 items-stretch bg-amber-50 p-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-400 px-1 py-2",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "items-stretch",
+                                                    "className": "text-xs"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "bg-amber-600 px-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B",
+                                                    "className": "text-xs text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Wrap, grow, shrink and basis",
+                            "className": "text-xs font-bold tracking-wide text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row flex-wrap gap-1 border border-dashed border-gray-400 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 1",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 2",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 3",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 4",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 5",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 6",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 7",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 8",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 9",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 10",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 11",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 12",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 13",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "rounded border border-sky-700 bg-sky-100 px-2 py-0.5 w-[24mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item 14",
+                                            "className": "text-xs text-sky-900"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "grow bg-emerald-200 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "grow",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "basis-1/3 bg-emerald-400 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "basis-1/3",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "w-[30mm] shrink-0 bg-emerald-600 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "w-[30mm] shrink-0",
+                                            "className": "text-xs text-white"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col items-center gap-1 bg-gray-100 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "w-1/2 bg-violet-200 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "w-1/2 in a centered column",
+                                            "className": "text-center text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "mx-auto max-w-[60mm] min-w-[40mm] bg-violet-400 px-2 py-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "mx-auto max-w-[60mm]",
+                                            "className": "text-xs text-white"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Grid tracks and spans",
+                            "className": "text-xs font-bold tracking-wide text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-3 gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "col-span-2 bg-rose-100 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "col-span-2",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "row-span-2 bg-rose-300 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "row-span-2",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-rose-200 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "cell",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-rose-200 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "cell",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-[30mm_1fr_auto] gap-x-3 gap-y-1 border-t border-b border-gray-300 py-1 text-xs",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "30mm",
+                                    "className": "font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1fr",
+                                    "className": "font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "auto",
+                                    "className": "font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Fixed track"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A fractional track takes the remaining width and wraps longer text onto further lines when needed."
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "12,00 €",
+                                    "className": "text-right"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Borders, padding and opacity",
+                            "className": "text-xs font-bold tracking-wide text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "border-4 border-blue-600 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "border-4",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border-t-4 border-l-2 border-t-red-500 border-l-gray-900 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "mixed sides",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-blue-600/50 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "bg-blue-600/50",
+                                            "className": "text-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-gray-900 px-4 py-3",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "px-4 py-3",
+                                            "className": "text-xs text-white"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "ml-auto size-[12mm] bg-lime-500"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Images",
+                            "className": "text-xs font-bold tracking-wide text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-end gap-4",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-[18mm] w-[32mm] object-cover",
+                                            "asset": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "JPEG object-cover",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-[18mm] w-[32mm] bg-gray-200 object-contain",
+                                            "asset": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "JPEG object-contain",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-rose-300 p-1",
+                                            "children": [
+                                                {
+                                                    "t": "image",
+                                                    "className": "size-[16mm]",
+                                                    "asset": 1
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PNG alpha on rose",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "GIF, natural size",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "w-[20mm]",
+                                            "asset": 3
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "WebP w-[20mm]",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

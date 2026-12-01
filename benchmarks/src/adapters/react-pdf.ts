@@ -11,6 +11,8 @@ import {
 import { createElement as h, type ReactElement } from 'react'
 import { pageLabel } from '../lib/invoice.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
+import type { ReportData } from '../scenarios/Types/report.ts'
+import type { Scenario } from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 type PdfDocument = Parameters<typeof renderToBuffer>[0]
@@ -196,6 +198,93 @@ const invoiceDocument = (view: InvoiceView, logo: Logo): PdfDocument =>
         ),
     )
 
+const reportStyles = StyleSheet.create({
+    page: {
+        fontFamily: 'Roboto',
+        fontSize: 10,
+        lineHeight: 1.4,
+        paddingTop: 42,
+        paddingHorizontal: 57,
+        paddingBottom: 64,
+    },
+    chapter: {
+        fontSize: 18,
+        lineHeight: 24 / 18,
+        fontWeight: 'bold',
+        marginBottom: 12,
+    },
+    section: {
+        fontSize: 12,
+        lineHeight: 16 / 12,
+        fontWeight: 'bold',
+        paddingTop: 10,
+        marginBottom: 4,
+    },
+    paragraph: { marginBottom: 6 },
+})
+
+// Chapters start on new pages (`break`); like the other adapters, S3 has no
+// keep-with-next for headings.
+const reportDocument = (report: ReportData): PdfDocument =>
+    h(
+        Document,
+        { title: report.title },
+        h(
+            Page,
+            { size: 'A4', style: reportStyles.page },
+            ...report.chapters.flatMap((chapter, index) => [
+                h(
+                    Text,
+                    {
+                        key: chapter.title,
+                        style: reportStyles.chapter,
+                        break: index > 0,
+                    },
+                    chapter.title,
+                ),
+                h(
+                    Text,
+                    {
+                        key: `${chapter.title} intro`,
+                        style: reportStyles.paragraph,
+                    },
+                    chapter.intro,
+                ),
+                ...chapter.sections.flatMap((section) => [
+                    h(
+                        Text,
+                        {
+                            key: section.heading,
+                            style: reportStyles.section,
+                        },
+                        section.heading,
+                    ),
+                    ...section.paragraphs.map((paragraph, paragraphIndex) =>
+                        h(
+                            Text,
+                            {
+                                key: `${section.heading} ${paragraphIndex}`,
+                                style: reportStyles.paragraph,
+                            },
+                            paragraph,
+                        ),
+                    ),
+                ]),
+            ]),
+        ),
+    )
+
+const document = (scenario: Scenario, logo: Logo): PdfDocument => {
+    switch (scenario.kind) {
+        case 'hello':
+            return helloDocument(scenario.text)
+        case 'invoice':
+            return invoiceDocument(scenario.view, logo)
+        case 'report':
+            return reportDocument(scenario.report)
+    }
+}
+
 const helloDocument = (text: string): PdfDocument =>
     h(
         Document,
@@ -216,6 +305,9 @@ export const reactPdfAdapter: Adapter = {
                 { src: assets.fonts.bold.path, fontWeight: 'bold' },
             ],
         })
+        // React-PDF hyphenates English words by default; the other libraries
+        // do not, so S3 would not print the same lines (fairness rule 1).
+        Font.registerHyphenationCallback((word) => [word])
         const logo: Logo = {
             src: { data: Buffer.from(assets.logo.png), format: 'png' },
             width: assets.logo.widthPt,
@@ -223,11 +315,7 @@ export const reactPdfAdapter: Adapter = {
         }
         return {
             render: async (scenario) =>
-                renderToBuffer(
-                    scenario.kind === 'hello'
-                        ? helloDocument(scenario.text)
-                        : invoiceDocument(scenario.view, logo),
-                ),
+                renderToBuffer(document(scenario, logo)),
         }
     },
 }
