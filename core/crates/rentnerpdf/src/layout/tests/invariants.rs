@@ -12,13 +12,22 @@
 //!    page unless the first could not move; `break-inside-avoid` boxes stay
 //!    on one page or record `KeepTogetherTooTall`.
 //! 6. Diagnostics point at existing pages; forced content has one.
+//! 7. Tables: every body row is placed once and in order on consecutive
+//!    pages; header rows open every table page (the first only without
+//!    `repeatHeader`), footer rows close every page (the last only without
+//!    `repeatFooter`); forced and avoided breaks between row blocks hold;
+//!    the carried-forward row of a page shows the running sum of all body
+//!    rows so far, and the brought-forward row the previous page's
+//!    carried-forward sums.
 
 use std::collections::{HashMap, HashSet};
 
 use super::super::flow::{EPSILON, Mode};
 use super::super::paginate::{FragmentKind, WrapReason};
+use super::super::table::{TableBox, TableFlow};
 use super::super::tree::{BoxId, BoxKind, Break};
 use super::{Laid, Unit};
+use crate::table::Section;
 
 type Check = Result<(), String>;
 
@@ -38,6 +47,7 @@ pub(super) fn check(laid: &Laid) -> Check {
     content_box(laid)?;
     widows_and_orphans(laid)?;
     breaks(laid, &units, &inside_atomic)?;
+    tables(laid, &inside_atomic)?;
     diagnostics(laid, &units)
 }
 
@@ -74,6 +84,23 @@ fn is_leaf(laid: &Laid, id: BoxId) -> bool {
     matches!(laid.tree.node(id).kind, BoxKind::Text(_))
 }
 
+/// Leaves of table header and footer rows: they may repeat, so `tables`
+/// checks them instead of `completeness_and_order`.
+fn repeating_leaves(laid: &Laid) -> HashSet<BoxId> {
+    let mut leaves = HashSet::new();
+    for node in &laid.tree.nodes {
+        let Some(table) = node.table() else {
+            continue;
+        };
+        for row in table.rows.iter().filter(|row| row.section != Section::Body) {
+            let mut nodes = Vec::new();
+            preorder(laid, row.id, &mut nodes);
+            leaves.extend(nodes.into_iter().filter(|id| is_leaf(laid, *id)));
+        }
+    }
+    leaves
+}
+
 fn progress(laid: &Laid, units: &[Unit<'_>]) -> Check {
     for page in 0..laid.page_count() {
         ensure!(
@@ -85,11 +112,13 @@ fn progress(laid: &Laid, units: &[Unit<'_>]) -> Check {
 }
 
 fn completeness_and_order(laid: &Laid, units: &[Unit<'_>]) -> Check {
+    let repeating = repeating_leaves(laid);
+    let leaf = |id: BoxId| is_leaf(laid, id) && !repeating.contains(&id);
     let mut expected = Vec::new();
     for template in &laid.tree.templates {
         let mut nodes = Vec::new();
         preorder(laid, template.root, &mut nodes);
-        expected.extend(nodes.into_iter().filter(|id| is_leaf(laid, *id)));
+        expected.extend(nodes.into_iter().filter(|id| leaf(*id)));
     }
     let mut seen: Vec<BoxId> = Vec::new();
     let mut seen_set = HashSet::new();
@@ -107,14 +136,14 @@ fn completeness_and_order(laid: &Laid, units: &[Unit<'_>]) -> Check {
             FragmentKind::Atomic { .. } => {
                 let mut covered = Vec::new();
                 preorder(laid, node, &mut covered);
-                for id in covered.into_iter().filter(|id| is_leaf(laid, *id)) {
+                for id in covered.into_iter().filter(|id| leaf(*id)) {
                     *atomic_cover.entry(id).or_default() += 1;
                     if seen_set.insert(id) {
                         seen.push(id);
                     }
                 }
             }
-            FragmentKind::Box { .. } | FragmentKind::Positioned => {}
+            FragmentKind::Box { .. } | FragmentKind::Positioned | FragmentKind::Totals { .. } => {}
         }
     }
     ensure!(
@@ -166,7 +195,7 @@ fn content_box(laid: &Laid) -> Check {
         for fragment in &page.fragments {
             let forced = match fragment.kind {
                 FragmentKind::Lines { forced, .. } | FragmentKind::Atomic { forced } => forced,
-                FragmentKind::Box { .. } => page_forced,
+                FragmentKind::Box { .. } | FragmentKind::Totals { .. } => page_forced,
                 FragmentKind::Positioned => true,
             };
             if forced {
@@ -298,6 +327,14 @@ fn breaks(laid: &Laid, units: &[Unit<'_>], inside_atomic: &HashSet<BoxId>) -> Ch
 /// win over `break-inside: avoid`.
 fn has_forced_break_inside(laid: &Laid, id: BoxId) -> bool {
     let node = laid.tree.node(id);
+    if let Mode::Table(table) = &node.flow.mode {
+        return table.body.windows(2).any(|pair| {
+            let [before, after] = pair else {
+                return false;
+            };
+            before.break_after.max(after.break_before) == Break::Page
+        });
+    }
     let Mode::Children(children) = &node.flow.mode else {
         return false;
     };
@@ -314,6 +351,211 @@ fn has_forced_break_inside(laid: &Laid, id: BoxId) -> bool {
     }) || children
         .iter()
         .any(|child| has_forced_break_inside(laid, *child))
+}
+
+/// Where a row's fragments are: (page, y) in placement order.
+fn row_positions(laid: &Laid, row: BoxId) -> Vec<(usize, f32)> {
+    let mut positions = Vec::new();
+    for (page, fragments) in laid.pagination.pages.iter().enumerate() {
+        for fragment in &fragments.fragments {
+            if fragment.node == row && matches!(fragment.kind, FragmentKind::Box { .. }) {
+                positions.push((page, fragment.y));
+            }
+        }
+    }
+    positions
+}
+
+fn tables(laid: &Laid, inside_atomic: &HashSet<BoxId>) -> Check {
+    for (index, node) in laid.tree.nodes.iter().enumerate() {
+        let id = BoxId::from_node(taffy::NodeId::from(index));
+        let (Some(table), Mode::Table(flow)) = (node.table(), &node.flow.mode) else {
+            continue;
+        };
+        if inside_atomic.contains(&id) || node.is_hidden() || flow.body.is_empty() {
+            continue;
+        }
+        table_rows(laid, table, flow, id)?;
+    }
+    Ok(())
+}
+
+fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Check {
+    let path = laid.tree.path(id);
+    // Body rows: once each, in order, on consecutive pages.
+    let mut body_pages: Vec<usize> = Vec::new();
+    let mut previous = (0, f32::MIN);
+    let mut body_extent: HashMap<usize, (f32, f32)> = HashMap::new();
+    for row in table.rows.iter().filter(|row| row.section == Section::Body) {
+        let positions = row_positions(laid, row.id);
+        let [(page, y)] = positions.as_slice() else {
+            return Err(format!(
+                "{} placed {} times",
+                laid.tree.path(row.id),
+                positions.len()
+            ));
+        };
+        ensure!(
+            *page > previous.0 || (*page == previous.0 && *y >= previous.1),
+            "{} placed before the row above it",
+            laid.tree.path(row.id)
+        );
+        previous = (*page, *y);
+        if body_pages.last() != Some(page) {
+            body_pages.push(*page);
+        }
+        let extent = body_extent.entry(*page).or_insert((f32::MAX, f32::MIN));
+        extent.0 = extent.0.min(*y);
+        extent.1 = extent.1.max(*y);
+    }
+    let (Some(&first), Some(&last)) = (body_pages.first(), body_pages.last()) else {
+        return Ok(());
+    };
+    ensure!(
+        body_pages == (first..=last).collect::<Vec<_>>(),
+        "{path}: body rows on pages {body_pages:?}"
+    );
+    // Header and footer rows.
+    for row in table.rows.iter().filter(|row| row.section != Section::Body) {
+        let positions = row_positions(laid, row.id);
+        let pages: Vec<usize> = positions.iter().map(|(page, _)| *page).collect();
+        let expected: Vec<usize> = match (row.section, flow.repeat_header, flow.repeat_footer) {
+            (Section::Header, true, _) | (Section::Footer, _, true) => body_pages.clone(),
+            (Section::Header, false, _) => vec![first],
+            _ => vec![last],
+        };
+        ensure!(
+            pages == expected,
+            "{}: {:?} row on pages {pages:?}, expected {expected:?}",
+            laid.tree.path(row.id),
+            row.section
+        );
+        for (page, y) in positions {
+            let Some(&(top, bottom)) = body_extent.get(&page) else {
+                continue;
+            };
+            let in_place = match row.section {
+                Section::Header => y < top + EPSILON,
+                _ => y > bottom - EPSILON,
+            };
+            ensure!(
+                in_place,
+                "{} at {y} on page {page}, body rows at {top}..{bottom}",
+                laid.tree.path(row.id)
+            );
+        }
+    }
+    // Breaks between row blocks.
+    let block_page = |block: &super::super::table::RowBlock| {
+        table
+            .rows
+            .get(block.rows.start)
+            .and_then(|row| row_positions(laid, row.id).first().map(|(page, _)| *page))
+    };
+    for (index, pair) in flow.body.windows(2).enumerate() {
+        let [before, after] = pair else {
+            continue;
+        };
+        let (Some(before_page), Some(after_page)) = (block_page(before), block_page(after)) else {
+            continue;
+        };
+        // The block opens its page, so moving it gains nothing.
+        let opens_page = index
+            .checked_sub(1)
+            .and_then(|previous| flow.body.get(previous))
+            .and_then(block_page)
+            .is_none_or(|page| page != before_page);
+        match before.break_after.max(after.break_before) {
+            Break::Page => ensure!(
+                after_page > before_page,
+                "{path}: forced break between row blocks {index} and {} on page {after_page}",
+                index + 1
+            ),
+            Break::Avoid => ensure!(
+                after_page == before_page
+                    || opens_page
+                    || laid.has_diagnostic(
+                        table.rows[after.rows.start].id,
+                        WrapReason::ForcedOversize
+                    ),
+                "{path}: row blocks {index} and {} keep together but are on pages {before_page} and {after_page}",
+                index + 1
+            ),
+            Break::Auto => {}
+        }
+    }
+    totals(laid, table, &body_pages, &path)
+}
+
+/// Carried-forward rows equal the running sum, brought-forward rows the
+/// previous carried-forward row.
+fn totals(laid: &Laid, table: &TableBox, body_pages: &[usize], path: &str) -> Check {
+    let Some(totals) = &table.totals else {
+        return Ok(());
+    };
+    let columns = table.columns.len();
+    let mut running = vec![0_i128; columns];
+    let mut after_page: HashMap<usize, Vec<i128>> = HashMap::new();
+    for row in table.rows.iter().filter(|row| row.section == Section::Body) {
+        let page = row_positions(laid, row.id)[0].0;
+        for cell in table.row_cells(row) {
+            if let (Some(value), Some(true)) = (cell.value, totals.sum.get(cell.place.col)) {
+                running[cell.place.col] += i128::from(value);
+            }
+        }
+        after_page.insert(page, running.clone());
+    }
+    let fragments = |row: BoxId| -> Vec<(usize, Vec<i128>)> {
+        let mut found = Vec::new();
+        for (page, fragments) in laid.pagination.pages.iter().enumerate() {
+            for fragment in &fragments.fragments {
+                if let FragmentKind::Totals { sums, .. } = &fragment.kind
+                    && fragment.node == row
+                {
+                    found.push((page, sums.to_vec()));
+                }
+            }
+        }
+        found
+    };
+    let summed = |sums: &[i128]| -> Vec<i128> {
+        (0..columns)
+            .filter(|&col| totals.sum.get(col) == Some(&true))
+            .map(|col| sums.get(col).copied().unwrap_or(0))
+            .collect()
+    };
+    let carried = fragments(totals.carried.id);
+    let brought = fragments(totals.brought.id);
+    let continued = body_pages.split_last().map_or(&[][..], |(_, rest)| rest);
+    ensure!(
+        carried.iter().map(|(page, _)| *page).collect::<Vec<_>>() == continued,
+        "{path}: carried-forward rows on pages {:?}, the table continues from {continued:?}",
+        carried.iter().map(|(page, _)| page).collect::<Vec<_>>()
+    );
+    ensure!(
+        brought.len() == continued.len(),
+        "{path}: {} brought-forward rows for {} page breaks",
+        brought.len(),
+        continued.len()
+    );
+    for ((page, sums), (next_page, next_sums)) in carried.iter().zip(&brought) {
+        let expected = after_page
+            .get(page)
+            .map(|sums| summed(sums))
+            .unwrap_or_default();
+        ensure!(
+            summed(sums) == expected,
+            "{path}: carried forward {:?} on page {page}, running sum {expected:?}",
+            summed(sums)
+        );
+        ensure!(
+            *next_page == page + 1 && summed(next_sums) == summed(sums),
+            "{path}: brought forward {:?} on page {next_page} after {:?} carried on page {page}",
+            summed(next_sums),
+            summed(sums)
+        );
+    }
+    Ok(())
 }
 
 fn diagnostics(laid: &Laid, units: &[Unit<'_>]) -> Check {

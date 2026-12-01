@@ -2,12 +2,13 @@
 // image bytes as separate asset buffers that the JSON references by index.
 // Subtrees without images are passed to JSON.stringify unchanged, so
 // documents without images cost no copy.
-import type { Node, Page } from '../ir/ir.generated.ts'
+import type { Node, Page, RowChild, TableChild } from '../ir/ir.generated.ts'
 import type {
     DocumentInput,
     ImageSource,
     NodeInput,
     PageInput,
+    TableNodeInput,
 } from '../ir/Types/input.ts'
 import { IR_VERSION } from '../ir/version.ts'
 import type { EncodedDocument } from './Types/backend.ts'
@@ -74,9 +75,33 @@ class DocumentEncoder {
                     ? (node as Node)
                     : { ...node, children }
             }
+            case 'table': {
+                const rows = this.#rows(node.children)
+                return rows === node.children
+                    ? (node as Node)
+                    : { ...node, children: rows }
+            }
             default:
                 return node
         }
+    }
+
+    #rows(rows: TableNodeInput['children']): TableChild[] | undefined {
+        if (rows === undefined) return undefined
+        return this.#list(rows, (row) => {
+            const cells =
+                row.children === undefined
+                    ? undefined
+                    : this.#list(row.children, (cell) => {
+                          const children = this.#nodes(cell.children)
+                          return children === cell.children
+                              ? (cell as RowChild)
+                              : { ...cell, children }
+                      })
+            return cells === row.children
+                ? (row as TableChild)
+                : { ...row, children: cells }
+        })
     }
 
     /**

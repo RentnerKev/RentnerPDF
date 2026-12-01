@@ -10,11 +10,14 @@
 //! | Flex row, grid                        | `Bands`    | Between flex lines / grid rows (atomic) |
 //! | Explicit `height`/`max-height`, empty | `Atomic`   | Never; moves or is forced whole         |
 //! | Image                                 | `Atomic`   | Never; moves or is forced whole         |
+//! | Table                                 | `Table`    | Between body row blocks; header, footer |
+//! |                                       |            | and running totals repeat               |
 //!
 //! Positions come from the continuous layout: the space between two
 //! siblings is the difference of their Taffy positions, so collapsed
 //! margins, gaps and `justify-content` survive fragmentation unchanged.
 
+use super::table::TableFlow;
 use super::tree::{BoxId, BoxKind, BoxTree, Break};
 use crate::style::LengthOrAuto;
 
@@ -38,6 +41,7 @@ pub(crate) enum Mode {
     /// In-flow children sorted by their position.
     Children(Box<[BoxId]>),
     Bands(Box<[Band]>),
+    Table(Box<TableFlow>),
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -80,7 +84,7 @@ impl BoxTree {
             offset: self.relative_offset(index),
             ..Flow::default()
         };
-        if node.is_hidden() {
+        if node.is_hidden() || self.is_table_part(index) {
             return flow;
         }
         let definite_height =
@@ -88,6 +92,23 @@ impl BoxTree {
         let is_root = node.parent.is_none();
         let content_end = match &node.kind {
             BoxKind::Image(_) => return flow,
+            BoxKind::Table(_) => {
+                // Without body rows, nothing breaks: the table is atomic.
+                let Some(table) = self
+                    .table_flow(BoxId::from_index(index))
+                    .filter(|table| !table.body.is_empty())
+                else {
+                    return flow;
+                };
+                let end = table
+                    .footer
+                    .as_ref()
+                    .or(table.body.last())
+                    .or(table.header.as_ref())
+                    .map_or(head, |block| block.bottom);
+                flow.mode = Mode::Table(Box::new(table));
+                end
+            }
             BoxKind::Text(leaf) => {
                 if leaf.lines.lines.is_empty() || definite_height {
                     return flow;
@@ -144,6 +165,14 @@ impl BoxTree {
         };
         flow.tail = (height - content_end).max(0.0);
         flow
+    }
+
+    /// Rows and cells of tables (generated ones included) are atomic: the
+    /// table places them.
+    fn is_table_part(&self, index: usize) -> bool {
+        let is_table = |id: Option<BoxId>| id.is_some_and(|id| self.node(id).table().is_some());
+        let parent = self.nodes[index].parent;
+        is_table(parent) || is_table(parent.and_then(|parent| self.node(parent).parent))
     }
 
     /// Groups items into bands of overlapping vertical extent: the lines of

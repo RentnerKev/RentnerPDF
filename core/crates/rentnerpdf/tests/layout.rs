@@ -473,3 +473,86 @@ fn generated_pages_count_against_max_pages() {
     );
     assert_eq!(fits.len(), 1);
 }
+
+/// Rects of one color on a page.
+fn rects(page: &Page, color: [f32; 3]) -> Vec<Rect> {
+    page.rects
+        .iter()
+        .copied()
+        .filter(|rect| rect.color == color)
+        .collect()
+}
+
+/// A table with a blue header row and `rows` green body rows of 12 pt.
+fn table_page(height: f32, rows: usize, table: &str) -> String {
+    let body: Vec<String> = (0..rows)
+        .map(|index| {
+            format!(
+                r#"{{"t":"row","className":"bg-[#00ff00]","children":[{{"t":"cell","children":[{{"t":"text","text":"Row {index}"}}]}},{{"t":"cell","value":{}}}]}}"#,
+                (index + 1) * 100
+            )
+        })
+        .collect();
+    page(
+        200.0,
+        height,
+        "text-[10pt] leading-[12pt]",
+        &format!(
+            r#"{{"t":"table","columns":[{{"width":"1fr"}},{{"width":60,"sum":true,"align":"right","format":{{"minorUnits":2}}}}]{table},"children":[{{"t":"row","header":true,"className":"bg-[#0000ff]","children":[{{"t":"cell","children":[{{"t":"text","text":"Item"}}]}},{{"t":"cell","children":[{{"t":"text","text":"Amount"}}]}}]}},{}]}}"#,
+            body.join(",")
+        ),
+    )
+}
+
+#[test]
+fn tables_repeat_their_header_rows_on_every_page() {
+    // 100 pt pages hold the header and seven 12 pt rows.
+    let pages = render(&table_page(100.0, 15, ""));
+    assert_eq!(pages.len(), 3);
+    let body: Vec<usize> = pages.iter().map(|page| rects(page, GREEN).len()).collect();
+    assert_eq!(body, vec![7, 7, 1]);
+    for page in &pages {
+        let header = rects(page, BLUE);
+        assert_eq!(header.len(), 1);
+        assert_rect(header[0], 0.0, 0.0, 200.0, 12.0);
+        assert_close(rects(page, GREEN)[0].y, 12.0);
+    }
+}
+
+#[test]
+fn table_cells_take_their_column_widths_and_alignment() {
+    let pages = render(&page(
+        300.0,
+        200.0,
+        "text-[10pt] leading-[12pt]",
+        r#"{"t":"table","className":"gap-x-[10pt]","columns":[{"width":80},{"width":"1fr","align":"right"}],"children":[{"t":"row","children":[{"t":"cell","className":"bg-[#ff0000]","children":[{"t":"text","text":"a"}]},{"t":"cell","className":"bg-[#00ff00] px-[5pt]","children":[{"t":"text","text":"b"}]}]}]}"#,
+    ));
+    let page = &pages[0];
+    assert_rect(page.rect(RED), 0.0, 0.0, 80.0, 12.0);
+    assert_rect(page.rect(GREEN), 90.0, 0.0, 210.0, 12.0);
+    // The right column's text ends at its right padding.
+    let right = page.lines[1];
+    assert!(right.x > 270.0 && right.x < 295.0, "{right:?}");
+}
+
+#[test]
+fn running_totals_close_and_open_the_pages_of_a_table() {
+    let totals = r#","runningTotals":{"carryForwardLabel":"Carried forward","broughtForwardLabel":"Brought forward","className":"bg-[#ff0000]"}"#;
+    // 100 pt pages hold the header, six rows and the carried-forward row.
+    let pages = render(&table_page(100.0, 15, totals));
+    assert_eq!(pages.len(), 3);
+    let totals: Vec<Vec<f32>> = pages
+        .iter()
+        .map(|page| rects(page, RED).iter().map(|rect| rect.y).collect())
+        .collect();
+    // Carried forward at the bottom of the first page, brought forward below
+    // the header and carried forward again on the second, brought forward on
+    // the last.
+    assert_eq!(totals[0].len(), 1);
+    assert_eq!(totals[1].len(), 2);
+    assert_eq!(totals[2].len(), 1);
+    assert_close(totals[1][0], 12.0);
+    assert_close(totals[2][0], 12.0);
+    let body: Vec<usize> = pages.iter().map(|page| rects(page, GREEN).len()).collect();
+    assert_eq!(body.iter().sum::<usize>(), 15);
+}

@@ -411,3 +411,39 @@ fn alignment_and_line_width_follow_the_content_box() {
     };
     assert!(count("px-[200pt]") > count("px-0"));
 }
+
+#[test]
+fn table_cells_take_vertical_align_utilities_and_column_widths_warn() {
+    let input = r#"{"v":0,"pages":[{"children":[{"t":"table",
+        "columns":[{"width":"abc"},{"width":"1fr"}],
+        "children":[{"t":"row","className":"align-bottom","children":[
+            {"t":"cell","className":"align-top align-[4px]","children":[{"t":"text","text":"a"}]},
+            {"t":"cell","style":{"verticalAlign":"middle"},"children":[{"t":"text","text":"b"}]}
+        ]}]}]}]}"#;
+    let output = render(input);
+    let summary: Vec<(WarningCode, Option<&str>, Option<&str>)> = output
+        .warnings
+        .iter()
+        .map(|warning| (warning.code(), warning.path(), warning.class()))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            (
+                WarningCode::InvalidValue,
+                Some("pages[0].children[0].columns[0].width"),
+                None
+            ),
+            (
+                WarningCode::UnsupportedClass,
+                Some("pages[0].children[0].children[0].children[0]"),
+                Some("align-[4px]")
+            ),
+        ]
+    );
+    assert!(
+        output.warnings[1].message().contains("align-top"),
+        "{}",
+        output.warnings[1]
+    );
+}

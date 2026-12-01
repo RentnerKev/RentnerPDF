@@ -13,6 +13,7 @@ mod invariants;
 mod properties;
 mod scenarios;
 mod snapshots;
+mod tables;
 
 use std::path::PathBuf;
 use std::sync::LazyLock;

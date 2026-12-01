@@ -1,16 +1,21 @@
 import { nativeBinding } from './native/loader.ts'
 
 export {
+    Cell,
     Document,
     Image,
     Keep,
     Page,
     PageBreak,
+    Row,
+    Table,
     Text,
     View,
 } from './components/components.ts'
 export type {
     BoxAttributes,
+    CellAttributes,
+    CellProps,
     DocumentAttributes,
     DocumentProps,
     ImageAttributes,
@@ -20,6 +25,10 @@ export type {
     PageAttributes,
     PageBreakProps,
     PageProps,
+    RowAttributes,
+    RowProps,
+    TableAttributes,
+    TableProps,
     TextAttributes,
     TextContent,
     TextProps,
@@ -45,22 +54,28 @@ export type {
     RentnerPdfWarningCode,
 } from './engine/Types/render-result.ts'
 export {
+    cell,
     document,
     image,
     keep,
     page,
     pageBreak,
+    row,
+    table,
     text,
     view,
 } from './ir/factories.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
 export type {
+    CellNodeInput,
     DocumentInput,
     ImageNodeInput,
     ImageSource,
     NodeInput,
     PageInput,
+    RowNodeInput,
+    TableNodeInput,
     ViewNodeInput,
 } from './ir/Types/input.ts'
 export { IR_VERSION } from './ir/version.ts'

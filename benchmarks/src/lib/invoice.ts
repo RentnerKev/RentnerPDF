@@ -38,9 +38,6 @@ const services = [
     'Remote support',
 ] as const
 
-export const pageLabel = (page: number, total: number): string =>
-    `Page ${page} of ${total}`
-
 export const invoiceView = (invoice: InvoiceData): InvoiceView => {
     const { supplier, customer } = invoice
     const totals = invoiceTotals(invoice)

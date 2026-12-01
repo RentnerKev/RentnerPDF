@@ -2,6 +2,8 @@
 // typecheck script runs them with both runtimes: `react-jsxdev` from the
 // config and `--jsx react-jsx`.
 import {
+    Cell,
+    type CellProps,
     type Component,
     createContext,
     Document,
@@ -17,6 +19,10 @@ import {
     type PdfElement,
     type PdfNode,
     renderToIr,
+    Row,
+    type RowProps,
+    Table,
+    type TableProps,
     Text,
     type TextProps,
     useContext,
@@ -89,6 +95,52 @@ export const withImages = (
         </Keep>
     </Page>
 )
+
+export const invoiceTable = (
+    <Table
+        columns={[
+            { width: '1fr' },
+            {
+                width: '30mm',
+                align: 'right',
+                sum: true,
+                format: { minorUnits: 2 },
+            },
+        ]}
+        cellClassName="px-2"
+        repeatHeader
+        repeatFooter={false}
+        runningTotals={{
+            carryForwardLabel: 'Übertrag',
+            broughtForwardLabel: 'Übertrag',
+            className: 'font-bold',
+        }}
+        className="text-sm"
+    >
+        <Row header>
+            <Cell>Item</Cell>
+            <Cell className="align-top">Amount</Cell>
+        </Row>
+        <Row className="odd:bg-gray-50">
+            <Cell rowSpan={1} role="th" lang="de">
+                <Text>Coffee</Text>
+            </Cell>
+            <Cell value={1250} />
+        </Row>
+        <Row footer>
+            <Cell colSpan={2}>{42}</Cell>
+        </Row>
+    </Table>
+)
+
+// @ts-expect-error -- column widths are lengths, `auto` or fractions.
+export const wrongColumnWidth = <Table columns={[{ width: true }]} />
+
+// @ts-expect-error -- cell values are numbers in minor units.
+export const stringValue = <Cell value="12.50" />
+
+// @ts-expect-error -- `header` marks a row, not a cell.
+export const headerCell = <Cell header />
 
 // @ts-expect-error -- images need their bytes.
 export const imageWithoutSource = <Image alt="Logo" />
@@ -181,4 +233,16 @@ export const sharedText: Equal<
 export const sharedKeep: Equal<
     NonNode<KeepProps<PdfNode>>,
     NonNode<KeepProps<string>>
+> = true
+export const sharedTable: Equal<
+    NonNode<TableProps<PdfNode>>,
+    NonNode<TableProps<string>>
+> = true
+export const sharedRow: Equal<
+    NonNode<RowProps<PdfNode>>,
+    NonNode<RowProps<string>>
+> = true
+export const sharedCell: Equal<
+    NonNode<CellProps<PdfNode>>,
+    NonNode<CellProps<string>>
 > = true

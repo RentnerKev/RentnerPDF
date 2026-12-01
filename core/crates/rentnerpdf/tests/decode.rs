@@ -34,9 +34,107 @@ fn unknown_fields_and_node_kinds_are_rejected() {
         "{unknown_field}"
     );
 
-    let unknown_node = render_error(r#"{"v":0,"pages":[{"children":[{"t":"table"}]}]}"#);
+    let unknown_node = render_error(r#"{"v":0,"pages":[{"children":[{"t":"chart"}]}]}"#);
     assert_eq!(unknown_node.code(), ErrorCode::InvalidDocument);
-    assert!(unknown_node.message().contains("table"), "{unknown_node}");
+    assert!(unknown_node.message().contains("chart"), "{unknown_node}");
+}
+
+/// A document with one table whose JSON fields are `table`.
+fn table_error(table: &str) -> Error {
+    render_error(&format!(
+        r#"{{"v":0,"pages":[{{"children":[{{"t":"text","text":"x"}},{{"t":"table",{table}}}]}}]}}"#
+    ))
+}
+
+#[test]
+fn invalid_tables_are_rejected_with_their_path() {
+    let cases = [
+        (
+            r#""children":[{"t":"row","header":true,"footer":true}]"#,
+            ErrorCode::InvalidDocument,
+            "pages[0].children[1].children[0]",
+        ),
+        (
+            r#""children":[{"t":"row","children":[{"t":"cell"},{"t":"cell","colSpan":0}]}]"#,
+            ErrorCode::InvalidDocument,
+            "pages[0].children[1].children[0].children[1].colSpan",
+        ),
+        (
+            r#""children":[{"t":"row","children":[{"t":"cell","rowSpan":65535}]}]"#,
+            ErrorCode::InvalidDocument,
+            "pages[0].children[1].children[0].children[0].rowSpan",
+        ),
+        (
+            r#""children":[{"t":"row","children":[{"t":"cell","value":9007199254740992}]}]"#,
+            ErrorCode::InvalidDocument,
+            "pages[0].children[1].children[0].children[0].value",
+        ),
+        (
+            r#""columns":[{"sum":false}],"runningTotals":{"carryForwardLabel":"a","broughtForwardLabel":"b"}"#,
+            ErrorCode::InvalidDocument,
+            "pages[0].children[1].runningTotals",
+        ),
+        (
+            r#""columns":[{},{"format":{"minorUnits":19}}]"#,
+            ErrorCode::InvalidDocument,
+            "pages[0].children[1].columns[1].format.minorUnits",
+        ),
+        (
+            r#""children":[{"t":"row","children":[{"t":"cell","colSpan":1000},{"t":"cell"}]}]"#,
+            ErrorCode::LimitExceeded,
+            "pages[0].children[1].children[0]",
+        ),
+        (
+            r#""children":[{"t":"row","children":[{"t":"cell","rowSpan":2,"colSpan":600}]},{"t":"row","children":[{"t":"cell","colSpan":600}]}]"#,
+            ErrorCode::LimitExceeded,
+            "pages[0].children[1]",
+        ),
+    ];
+    for (table, code, path) in cases {
+        let error = table_error(table);
+        assert_eq!(error.code(), code, "{table}: {error}");
+        assert_eq!(error.path(), Some(path), "{table}: {error}");
+    }
+}
+
+#[test]
+fn table_class_strings_count_against_the_class_limits() {
+    let error = limited(Limits {
+        max_classes: 2,
+        ..Limits::default()
+    })
+    .render(br#"{"v":0,"pages":[{"children":[{"t":"table","cellClassName":"a b c"}]}]}"#)
+    .expect_err("too many classes");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].children[0].cellClassName"));
+}
+
+#[test]
+fn rows_and_cells_belong_to_tables() {
+    let row_outside = render_error(r#"{"v":0,"pages":[{"children":[{"t":"row"}]}]}"#);
+    assert_eq!(row_outside.code(), ErrorCode::InvalidDocument);
+    let text_in_table = table_error(r#""children":[{"t":"text","text":"x"}]"#);
+    assert_eq!(text_in_table.code(), ErrorCode::InvalidDocument);
+    let view_in_row = table_error(r#""children":[{"t":"row","children":[{"t":"view"}]}]"#);
+    assert_eq!(view_in_row.code(), ErrorCode::InvalidDocument);
+    let float_value =
+        table_error(r#""children":[{"t":"row","children":[{"t":"cell","value":1.5}]}]"#);
+    assert_eq!(float_value.code(), ErrorCode::InvalidDocument);
+}
+
+#[test]
+fn table_rows_and_cells_count_against_the_node_limit() {
+    let error = limited(Limits {
+        max_nodes: 3,
+        ..Limits::default()
+    })
+    .render(br#"{"v":0,"pages":[{"children":[{"t":"table","children":[{"t":"row","children":[{"t":"cell"},{"t":"cell"}]}]}]}]}"#)
+    .expect_err("too many nodes");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(
+        error.path(),
+        Some("pages[0].children[0].children[0].children[1]")
+    );
 }
 
 #[test]

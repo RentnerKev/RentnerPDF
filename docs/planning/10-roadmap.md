@@ -56,6 +56,8 @@ Status (01.12.2026): **complete.** The exit criteria pass on `main` at `d586e56`
 
 Exit: invoice, report and 10k-row table corpus pass; S4/S5 benchmarks run against all competitors.
 
+Status (01.12.2026), round 1, tables: element-based `Table`/`Row`/`Cell` from JSX and factories to the PDF. Column sizing (fixed, percentage, `fr`, `auto` from min/max-content), column and row spans, cell padding, borders and backgrounds from `className`, zebra rows with `odd:`/`even:` counted per section, vertical alignment (`align-*`), header and footer rows repeated on every page (or once), rows kept atomic with keep and forced breaks between them, rows taller than a page forced with a diagnostic, and running totals with carried-forward and brought-forward rows from integer `value` cells and a number format that the data-driven `columns` of round 2 reuse. Table splits record wrap diagnostics in the internal model. Tests: scenario and property tests (every body row once and in order, header on every table page, carried-forward equals the running sum, brought-forward equals the previous carried-forward), a table corpus document with snapshots and visual baselines, and S2 for all three libraries (without "Page x of y" until placeholders). Open for round 2: `renderDetailed()` diagnostics, page templates and placeholders (`pageNumber`/`totalPages`), data-driven tables with the columnar channel and S4; later: collapsing borders, splitting rows taller than a page, baseline alignment of cells.
+
 ## Phase 3 – `0.3.0` "React and Tailwind developer experience"
 
 - React integration per Spike E (`@rentnerkev/pdf/react`, `renderToPdf`, hooks, context, `use()`/Suspense), with the same component names and prop types as the own runtime.

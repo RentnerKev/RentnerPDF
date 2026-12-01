@@ -1,0 +1,714 @@
+//! The table algorithm: column widths from the column descriptions and
+//! the cells' min-content and max-content widths, row heights from the
+//! cells laid out at their column widths. It runs as a custom layout mode
+//! inside Taffy's low-level API, so tables size like any other box in
+//! block, flex and grid containers.
+//!
+//! Columns:
+//!
+//! - Every column is at least as wide as the min-content width of its
+//!   cells (its longest word); a cell spanning several columns widens them
+//!   in proportion to their max-content widths.
+//! - A length (or percentage of the table's content width) is used as
+//!   given, `min-content` and `max-content` take the cells' widths.
+//! - `auto` columns grow from their min-content towards their max-content
+//!   width with the free space; `fr` columns share what remains, as in CSS
+//!   grid. Without `fr` columns, `auto` columns also take the rest.
+//! - The table fills its container's width (like a block box) unless its
+//!   style sets a width; columns that need more overflow it.
+//!
+//! Rows are as tall as their tallest cell; a cell spanning several rows
+//! adds what it needs beyond them to its last row. A row's vertical padding
+//! and borders add to its height; `gap-y` separates rows and `gap-x`
+//! columns. Cells are stretched to their rows, and their content sits at
+//! the top, middle (default) or bottom of the free space.
+
+use taffy::{
+    AvailableSpace, LayoutInput, LayoutOutput, LayoutPartialTree, Line, MaybeMath, MaybeResolve,
+    NodeId, RequestedAxis, ResolveOrZero, RunMode, Size, SizingMode,
+};
+
+use super::TableBox;
+use crate::layout::tree::{BoxId, BoxKind, BoxTree};
+use crate::style::ColumnWidth;
+
+/// Lays out the table box `node`: Taffy's entry point for table boxes.
+pub(in crate::layout) fn compute_table_layout(
+    tree: &mut BoxTree,
+    node: NodeId,
+    inputs: LayoutInput,
+) -> LayoutOutput {
+    let id = BoxId::from_node(node);
+    // The table's structure moves out while its cells are laid out, so the
+    // tree can be borrowed mutably; nothing below reads this table's kind.
+    let kind = std::mem::replace(&mut tree.node_mut(id).kind, BoxKind::Container);
+    let BoxKind::Table(mut table) = kind else {
+        tree.node_mut(id).kind = kind;
+        return LayoutOutput::HIDDEN;
+    };
+    let output = Layout::new(tree, id, inputs).run(tree, &mut table, inputs);
+    tree.node_mut(id).kind = BoxKind::Table(table);
+    output
+}
+
+/// How a column takes space.
+#[derive(Debug, Clone, Copy)]
+enum Sizing {
+    Fixed(f32),
+    Auto,
+    Fr(f32),
+}
+
+/// One cell to size: a table cell or a generated running-total cell.
+#[derive(Debug, Clone, Copy)]
+struct Item {
+    id: BoxId,
+    col: usize,
+    col_span: usize,
+}
+
+/// The table's resolved box properties and its cells' intrinsic widths.
+struct Layout {
+    padding: taffy::Rect<f32>,
+    border: taffy::Rect<f32>,
+    size: Size<Option<f32>>,
+    min_size: Size<Option<f32>>,
+    max_size: Size<Option<f32>>,
+    column_gap: f32,
+    row_gap: f32,
+    font_size: f32,
+}
+
+impl Layout {
+    fn new(tree: &BoxTree, id: BoxId, inputs: LayoutInput) -> Self {
+        let node = tree.node(id);
+        let style = &node.style;
+        let calc = |handle, basis| tree.calc.resolve(handle, basis);
+        let parent_width = inputs.parent_size.width;
+        let padding = style.padding.resolve_or_zero(parent_width, calc);
+        let border = style.border.resolve_or_zero(parent_width, calc);
+        Self {
+            padding,
+            border,
+            size: style.size.maybe_resolve(inputs.parent_size, calc),
+            min_size: style.min_size.maybe_resolve(inputs.parent_size, calc),
+            max_size: style.max_size.maybe_resolve(inputs.parent_size, calc),
+            column_gap: style.gap.width.resolve_or_zero(parent_width, calc),
+            row_gap: style.gap.height.resolve_or_zero(parent_width, calc),
+            font_size: node.font_size,
+        }
+    }
+
+    fn insets(&self) -> taffy::Rect<f32> {
+        self.padding + self.border
+    }
+
+    fn run(&self, tree: &mut BoxTree, table: &mut TableBox, inputs: LayoutInput) -> LayoutOutput {
+        let insets = self.insets();
+        let horizontal = insets.left + insets.right;
+        let items = items(table);
+        let columns = table.columns.len();
+        let gaps = |span: usize| self.column_gap * span.saturating_sub(1) as f32;
+        let (col_min, col_max) = intrinsic_widths(tree, &items, columns, &table.columns, gaps);
+
+        let sizing_for = |content_width: Option<f32>| -> Vec<Sizing> {
+            table
+                .columns
+                .iter()
+                .enumerate()
+                .map(|(col, width)| match *width {
+                    ColumnWidth::Auto => Sizing::Auto,
+                    ColumnWidth::Fr(fr) => Sizing::Fr(fr),
+                    ColumnWidth::MinContent => Sizing::Fixed(col_min[col]),
+                    ColumnWidth::MaxContent => Sizing::Fixed(col_max[col]),
+                    // Percentages of an unknown width behave as `auto`, as in CSS.
+                    ColumnWidth::Length(length)
+                        if length.percent != 0.0 && content_width.is_none() =>
+                    {
+                        Sizing::Auto
+                    }
+                    ColumnWidth::Length(length) => {
+                        let points = length.resolve(content_width.unwrap_or(0.0), self.font_size);
+                        Sizing::Fixed(points.max(col_min[col]))
+                    }
+                })
+                .collect()
+        };
+        let all_gaps = gaps(columns);
+        let intrinsic = |maximum: bool| -> f32 {
+            let sizing = sizing_for(None);
+            let mut total = all_gaps;
+            let mut fr_unit: f32 = 0.0;
+            for (col, sizing) in sizing.iter().enumerate() {
+                match *sizing {
+                    Sizing::Fixed(width) => total += width,
+                    Sizing::Auto => total += if maximum { col_max[col] } else { col_min[col] },
+                    Sizing::Fr(fr) if maximum && fr > 0.0 => {
+                        fr_unit = fr_unit.max(col_max[col] / fr)
+                    }
+                    Sizing::Fr(_) => total += col_min[col],
+                }
+            }
+            if maximum {
+                for (col, sizing) in sizing.iter().enumerate() {
+                    if let Sizing::Fr(fr) = *sizing
+                        && fr > 0.0
+                    {
+                        total += (fr * fr_unit).max(col_min[col]);
+                    }
+                }
+            }
+            total
+        };
+
+        // The content width: given, or the space available (a block box
+        // fills it), or the table's intrinsic width when measured.
+        let min_content = intrinsic(false);
+        let outer_width = inputs.known_dimensions.width.or(self.size.width);
+        let content_width = match outer_width {
+            Some(width) => width - horizontal,
+            None => match inputs.available_space.width {
+                AvailableSpace::MinContent => min_content,
+                AvailableSpace::MaxContent => intrinsic(true),
+                AvailableSpace::Definite(available) => (available - horizontal).max(min_content),
+            },
+        };
+        let content_width = (content_width + horizontal)
+            .maybe_clamp(self.min_size.width, self.max_size.width)
+            .max(horizontal)
+            - horizontal;
+        let widths = distribute(
+            &sizing_for(Some(content_width)),
+            &col_min,
+            &col_max,
+            content_width - all_gaps,
+        );
+        let mut offsets = Vec::with_capacity(columns);
+        let mut x = insets.left;
+        for width in &widths {
+            offsets.push(x);
+            x += width + self.column_gap;
+        }
+        let span_width = |col: usize, span: usize| -> f32 {
+            widths
+                .get(col..col + span)
+                .map_or(0.0, |spanned| spanned.iter().sum())
+                + gaps(span)
+        };
+        let parent_size = Size {
+            width: Some(content_width),
+            height: None,
+        };
+
+        // Rows: vertical insets, specified minimum heights and cell heights.
+        let row_count = table.rows.len();
+        let mut row_top_inset = vec![0.0; row_count];
+        let mut row_bottom_inset = vec![0.0; row_count];
+        let mut row_inner = vec![0.0_f32; row_count];
+        for (index, row) in table.rows.iter().enumerate() {
+            let (top, bottom, minimum) = row_box(tree, row.id, content_width);
+            row_top_inset[index] = top;
+            row_bottom_inset[index] = bottom;
+            row_inner[index] = (minimum - top - bottom).max(0.0);
+        }
+        let mut natural = vec![0.0_f32; table.cells.len()];
+        let mut spanning = Vec::new();
+        for (index, cell) in table.cells.iter().enumerate() {
+            let width = span_width(cell.place.col, cell.place.col_span);
+            let height = measure_height(tree, cell.id, width, parent_size);
+            natural[index] = height;
+            if cell.place.row_span == 1 {
+                if let Some(inner) = row_inner.get_mut(cell.place.row) {
+                    *inner = inner.max(height);
+                }
+            } else {
+                spanning.push(index);
+            }
+        }
+        spanning.sort_by_key(|&index| table.cells[index].place.row_span);
+        for index in spanning {
+            let place = table.cells[index].place;
+            let last = (place.row + place.row_span)
+                .min(row_count)
+                .saturating_sub(1);
+            let spanned: f32 = (place.row..=last).map(|row| row_inner[row]).sum::<f32>()
+                + (place.row..last)
+                    .map(|row| row_bottom_inset[row] + self.row_gap + row_top_inset[row + 1])
+                    .sum::<f32>();
+            if let Some(inner) = row_inner.get_mut(last) {
+                *inner += (natural[index] - spanned).max(0.0);
+            }
+        }
+        let mut row_tops = Vec::with_capacity(row_count);
+        let mut y = insets.top;
+        for index in 0..row_count {
+            if index > 0 {
+                y += self.row_gap;
+            }
+            row_tops.push(y);
+            y += row_top_inset[index] + row_inner[index] + row_bottom_inset[index];
+        }
+        let content_height = y - insets.top;
+        let row_height =
+            |index: usize| row_top_inset[index] + row_inner[index] + row_bottom_inset[index];
+
+        let mut height = content_height + insets.top + insets.bottom;
+        if let Some(specified) = self.size.height {
+            height = height.max(specified);
+        }
+        height = height.maybe_max(self.min_size.height);
+        let size = Size {
+            width: content_width + horizontal,
+            height: inputs.known_dimensions.height.unwrap_or(height),
+        };
+        if inputs.run_mode != RunMode::PerformLayout {
+            return LayoutOutput::from_outer_size(size);
+        }
+
+        // Final layout: rows relative to the table, cells relative to their row.
+        table.row_gap = self.row_gap;
+        for (index, row) in table.rows.iter().enumerate() {
+            set_layout(
+                tree,
+                row.id,
+                insets.left,
+                row_tops[index],
+                Size {
+                    width: content_width,
+                    height: row_height(index),
+                },
+                content_width,
+            );
+        }
+        for (index, cell) in table.cells.iter().enumerate() {
+            let place = cell.place;
+            let last = (place.row + place.row_span)
+                .min(row_count)
+                .saturating_sub(1);
+            let (Some(&first_top), Some(&last_top)) = (row_tops.get(place.row), row_tops.get(last))
+            else {
+                continue;
+            };
+            let top = first_top + row_top_inset[place.row];
+            let bottom = last_top + row_height(last) - row_bottom_inset[last];
+            let cell_size = Size {
+                width: span_width(place.col, place.col_span),
+                height: (bottom - top).max(natural[index]),
+            };
+            let x = offsets.get(place.col).copied().unwrap_or(insets.left) - insets.left;
+            place_cell(
+                tree,
+                cell.id,
+                x,
+                row_top_inset[place.row],
+                cell_size,
+                parent_size,
+                natural[index],
+                cell.align,
+            );
+        }
+        if let Some(totals) = &table.totals {
+            for row in [&totals.carried, &totals.brought] {
+                let (top_inset, bottom_inset, minimum) = row_box(tree, row.id, content_width);
+                let sizes: Vec<(f32, f32)> = row
+                    .cells
+                    .iter()
+                    .map(|cell| {
+                        let width = span_width(cell.col, cell.col_span);
+                        (width, measure_height(tree, cell.id, width, parent_size))
+                    })
+                    .collect();
+                let inner = sizes
+                    .iter()
+                    .map(|&(_, height)| height)
+                    .fold((minimum - top_inset - bottom_inset).max(0.0), f32::max);
+                set_layout(
+                    tree,
+                    row.id,
+                    insets.left,
+                    0.0,
+                    Size {
+                        width: content_width,
+                        height: top_inset + inner + bottom_inset,
+                    },
+                    content_width,
+                );
+                for (cell, &(width, natural)) in row.cells.iter().zip(&sizes) {
+                    let x = offsets.get(cell.col).copied().unwrap_or(insets.left) - insets.left;
+                    let cell_size = Size {
+                        width,
+                        height: inner,
+                    };
+                    place_cell(
+                        tree,
+                        cell.id,
+                        x,
+                        top_inset,
+                        cell_size,
+                        parent_size,
+                        natural,
+                        cell.align,
+                    );
+                }
+            }
+        }
+        LayoutOutput::from_outer_size(size)
+    }
+}
+
+/// Every cell to size, including the generated running-total cells.
+fn items(table: &TableBox) -> Vec<Item> {
+    let mut items: Vec<Item> = table
+        .cells
+        .iter()
+        .map(|cell| Item {
+            id: cell.id,
+            col: cell.place.col,
+            col_span: cell.place.col_span,
+        })
+        .collect();
+    if let Some(totals) = &table.totals {
+        for row in [&totals.carried, &totals.brought] {
+            items.extend(row.cells.iter().map(|cell| Item {
+                id: cell.id,
+                col: cell.col,
+                col_span: cell.col_span,
+            }));
+        }
+    }
+    items
+}
+
+/// The min-content and max-content width of each column: single-column
+/// cells first, then spanning cells from the narrowest span, which widen
+/// their columns in proportion to the columns' max-content widths
+/// (preferring columns without a fixed width).
+fn intrinsic_widths(
+    tree: &mut BoxTree,
+    items: &[Item],
+    columns: usize,
+    widths: &[ColumnWidth],
+    gaps: impl Fn(usize) -> f32,
+) -> (Vec<f32>, Vec<f32>) {
+    let mut col_min = vec![0.0_f32; columns];
+    let mut col_max = vec![0.0_f32; columns];
+    let mut spanning = Vec::new();
+    for item in items {
+        if item.col >= columns {
+            continue;
+        }
+        let min = measure_width(tree, item.id, AvailableSpace::MinContent);
+        let max = measure_width(tree, item.id, AvailableSpace::MaxContent).max(min);
+        if item.col_span == 1 {
+            col_min[item.col] = col_min[item.col].max(min);
+            col_max[item.col] = col_max[item.col].max(max);
+        } else {
+            spanning.push((*item, min, max));
+        }
+    }
+    spanning.sort_by_key(|(item, _, _)| item.col_span);
+    for (item, min, max) in spanning {
+        let end = (item.col + item.col_span).min(columns);
+        let range = item.col..end;
+        let gap = gaps(end - item.col);
+        let flexible: Vec<usize> = range
+            .clone()
+            .filter(|&col| !matches!(widths.get(col), Some(ColumnWidth::Length(_))))
+            .collect();
+        let targets: Vec<usize> = if flexible.is_empty() {
+            range.collect()
+        } else {
+            flexible
+        };
+        let weights: Vec<f32> = targets.iter().map(|&col| col_max[col]).collect();
+        grow(&mut col_min, &targets, &weights, min - gap, item.col..end);
+        grow(&mut col_max, &targets, &weights, max - gap, item.col..end);
+    }
+    for (max, min) in col_max.iter_mut().zip(&col_min) {
+        *max = max.max(*min);
+    }
+    (col_min, col_max)
+}
+
+/// Grows `targets` so `values[span]` sums to at least `needed`, in
+/// proportion to `weights` (evenly if they are all zero).
+fn grow(
+    values: &mut [f32],
+    targets: &[usize],
+    weights: &[f32],
+    needed: f32,
+    span: std::ops::Range<usize>,
+) {
+    let current: f32 = values.get(span).map_or(0.0, |spanned| spanned.iter().sum());
+    let extra = needed - current;
+    if extra <= 0.0 || targets.is_empty() {
+        return;
+    }
+    let total: f32 = weights.iter().sum();
+    for (&col, &weight) in targets.iter().zip(weights) {
+        let share = if total > 0.0 {
+            weight / total
+        } else {
+            1.0 / targets.len() as f32
+        };
+        if let Some(value) = values.get_mut(col) {
+            *value += extra * share;
+        }
+    }
+}
+
+/// Column widths for `available` points (the content width without gaps).
+fn distribute(sizing: &[Sizing], col_min: &[f32], col_max: &[f32], available: f32) -> Vec<f32> {
+    let mut widths: Vec<f32> = sizing
+        .iter()
+        .enumerate()
+        .map(|(col, sizing)| match *sizing {
+            Sizing::Fixed(width) => width,
+            Sizing::Auto | Sizing::Fr(_) => col_min[col],
+        })
+        .collect();
+    let used = |widths: &[f32]| widths.iter().sum::<f32>();
+    // `auto` columns grow towards their max-content widths.
+    let mut free = available - used(&widths);
+    if free > 0.0 {
+        let growable: f32 = sizing
+            .iter()
+            .enumerate()
+            .filter(|(_, sizing)| matches!(sizing, Sizing::Auto))
+            .map(|(col, _)| col_max[col] - col_min[col])
+            .sum();
+        if growable > 0.0 {
+            let grow = free.min(growable);
+            for (col, sizing) in sizing.iter().enumerate() {
+                if matches!(sizing, Sizing::Auto) {
+                    widths[col] += (col_max[col] - col_min[col]) / growable * grow;
+                }
+            }
+            free -= grow;
+        }
+    }
+    let has_fr = sizing.iter().any(|sizing| matches!(sizing, Sizing::Fr(_)));
+    if has_fr {
+        // CSS grid's "find the size of an fr": columns whose share is below
+        // their minimum keep the minimum and leave the rest to the others.
+        let fixed: f32 = sizing
+            .iter()
+            .zip(&widths)
+            .filter(|(sizing, _)| !matches!(sizing, Sizing::Fr(_)))
+            .map(|(_, width)| width)
+            .sum();
+        let mut frozen = vec![false; sizing.len()];
+        loop {
+            let frozen_width: f32 = (0..sizing.len())
+                .filter(|&col| frozen[col])
+                .map(|col| widths[col])
+                .sum();
+            let flex: f32 = sizing
+                .iter()
+                .enumerate()
+                .filter(|&(col, _)| !frozen[col])
+                .map(|(_, sizing)| match *sizing {
+                    Sizing::Fr(fr) => fr,
+                    _ => 0.0,
+                })
+                .sum();
+            let space = (available - fixed - frozen_width).max(0.0);
+            let unit = if flex > 0.0 {
+                space / flex.max(1.0)
+            } else {
+                0.0
+            };
+            let mut changed = false;
+            for (col, sizing) in sizing.iter().enumerate() {
+                if let Sizing::Fr(fr) = *sizing
+                    && !frozen[col]
+                    && fr * unit < col_min[col]
+                {
+                    frozen[col] = true;
+                    widths[col] = col_min[col];
+                    changed = true;
+                }
+            }
+            if !changed {
+                for (col, sizing) in sizing.iter().enumerate() {
+                    if let Sizing::Fr(fr) = *sizing
+                        && !frozen[col]
+                    {
+                        widths[col] = fr * unit;
+                    }
+                }
+                break;
+            }
+        }
+    } else if free > 0.0 {
+        // Without `fr` columns, `auto` columns share the rest like an HTML
+        // table at full width: in proportion to their max-content widths.
+        let autos: Vec<usize> = (0..sizing.len())
+            .filter(|&col| matches!(sizing[col], Sizing::Auto))
+            .collect();
+        let total: f32 = autos.iter().map(|&col| col_max[col]).sum();
+        for &col in &autos {
+            let share = if total > 0.0 {
+                col_max[col] / total
+            } else {
+                1.0 / autos.len() as f32
+            };
+            widths[col] += free * share;
+        }
+    }
+    widths
+}
+
+/// Lays out or measures a cell through Taffy (with its cache).
+fn child_layout(
+    tree: &mut BoxTree,
+    id: BoxId,
+    run_mode: RunMode,
+    axis: RequestedAxis,
+    known_dimensions: Size<Option<f32>>,
+    parent_size: Size<Option<f32>>,
+    available_space: Size<AvailableSpace>,
+) -> LayoutOutput {
+    tree.compute_child_layout(
+        id.into(),
+        LayoutInput {
+            run_mode,
+            sizing_mode: SizingMode::InherentSize,
+            axis,
+            known_dimensions,
+            known_dimensions_are_definite: Size {
+                width: true,
+                height: true,
+            },
+            parent_size,
+            available_space,
+            vertical_margins_are_collapsible: Line::FALSE,
+        },
+    )
+}
+
+/// The border-box width of a cell for an intrinsic sizing mode.
+fn measure_width(tree: &mut BoxTree, id: BoxId, mode: AvailableSpace) -> f32 {
+    let available = Size {
+        width: mode,
+        height: AvailableSpace::MaxContent,
+    };
+    let output = child_layout(
+        tree,
+        id,
+        RunMode::ComputeSize,
+        RequestedAxis::Horizontal,
+        Size::NONE,
+        Size::NONE,
+        available,
+    );
+    output.size.width
+}
+
+/// The border-box height of a cell at `width`.
+fn measure_height(
+    tree: &mut BoxTree,
+    id: BoxId,
+    width: f32,
+    parent_size: Size<Option<f32>>,
+) -> f32 {
+    let known = Size {
+        width: Some(width),
+        height: None,
+    };
+    let available = Size {
+        width: AvailableSpace::Definite(width),
+        height: AvailableSpace::MaxContent,
+    };
+    let output = child_layout(
+        tree,
+        id,
+        RunMode::ComputeSize,
+        RequestedAxis::Vertical,
+        known,
+        parent_size,
+        available,
+    );
+    output.size.height
+}
+
+/// A row's top and bottom padding plus border, and its specified minimum
+/// height (`h-*`, `min-h-*`).
+fn row_box(tree: &BoxTree, id: BoxId, content_width: f32) -> (f32, f32, f32) {
+    let style = &tree.node(id).style;
+    let calc = |handle, basis| tree.calc.resolve(handle, basis);
+    let basis = Some(content_width);
+    let padding = style.padding.resolve_or_zero(basis, calc);
+    let border = style.border.resolve_or_zero(basis, calc);
+    let parent = Size {
+        width: basis,
+        height: None,
+    };
+    let minimum = style
+        .size
+        .height
+        .maybe_resolve(parent.height, calc)
+        .unwrap_or(0.0)
+        .max(
+            style
+                .min_size
+                .height
+                .maybe_resolve(parent.height, calc)
+                .unwrap_or(0.0),
+        );
+    (
+        padding.top + border.top,
+        padding.bottom + border.bottom,
+        minimum,
+    )
+}
+
+/// Stores the layout of a row (or a box placed like one) with its padding
+/// and borders, so painting finds them.
+fn set_layout(tree: &mut BoxTree, id: BoxId, x: f32, y: f32, size: Size<f32>, basis: f32) {
+    let style = &tree.node(id).style;
+    let calc = |handle, basis| tree.calc.resolve(handle, basis);
+    let padding = style.padding.resolve_or_zero(Some(basis), calc);
+    let border = style.border.resolve_or_zero(Some(basis), calc);
+    let mut layout = taffy::Layout::with_order(0);
+    layout.location = taffy::Point { x, y };
+    layout.size = size;
+    layout.border = border;
+    layout.padding = padding;
+    tree.set_unrounded_layout(id.into(), &layout);
+}
+
+/// Lays out a cell at its final size and records where its content sits.
+#[allow(clippy::too_many_arguments, reason = "one call site per cell kind")]
+fn place_cell(
+    tree: &mut BoxTree,
+    id: BoxId,
+    x: f32,
+    y: f32,
+    size: Size<f32>,
+    parent_size: Size<Option<f32>>,
+    natural: f32,
+    align: f32,
+) {
+    child_layout(
+        tree,
+        id,
+        RunMode::PerformLayout,
+        RequestedAxis::Both,
+        size.map(Some),
+        parent_size,
+        size.map(AvailableSpace::Definite),
+    );
+    set_layout(tree, id, x, y, size, parent_size.width.unwrap_or(0.0));
+    let node = tree.node_mut(id);
+    // Flex and grid cells align their items themselves.
+    let block = !matches!(
+        node.style.display,
+        taffy::Display::Flex | taffy::Display::Grid
+    );
+    node.content_offset = if block {
+        ((size.height - natural) * align).max(0.0)
+    } else {
+        0.0
+    };
+}

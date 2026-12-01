@@ -7,6 +7,7 @@ use taffy::NodeId;
 use super::flow::Flow;
 use super::image::ImageLeaf;
 use super::paint_style::{Decoration, fill};
+use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::text::TextLeaf;
 use crate::display::Fill;
@@ -25,6 +26,10 @@ pub(crate) struct BoxId(u32);
 impl BoxId {
     pub(super) fn index(self) -> usize {
         self.0 as usize
+    }
+
+    pub(super) fn from_index(index: usize) -> Self {
+        Self(u32::try_from(index).unwrap_or(u32::MAX))
     }
 
     pub(super) fn from_node(node: NodeId) -> Self {
@@ -101,6 +106,9 @@ pub(super) enum BoxKind {
     Text(Box<TextLeaf>),
     /// An image node: an atomic replaced box.
     Image(Box<ImageLeaf>),
+    /// A table node: its children are its rows in visual order, laid out
+    /// by the table algorithm (`layout/table`).
+    Table(Box<TableBox>),
 }
 
 pub(super) struct BoxNode {
@@ -116,6 +124,12 @@ pub(super) struct BoxNode {
     /// Position among the IR parent's children (the page index for roots),
     /// for IR paths in errors and diagnostics.
     pub(super) child_index: u32,
+    /// Set for boxes the engine generates instead of an IR node: the path
+    /// suffix after the parent's path (`.value`, `.runningTotals`).
+    pub(super) generated: Option<&'static str>,
+    /// Vertical offset of the in-flow children when painting: the free
+    /// space above a table cell's content (`vertical-align`).
+    pub(super) content_offset: f32,
     pub(super) breaks: Breaks,
     pub(super) decoration: Decoration,
     /// `position: relative` insets, applied when painting.
@@ -143,7 +157,14 @@ impl BoxNode {
     pub(super) fn text(&self) -> Option<&TextLeaf> {
         match &self.kind {
             BoxKind::Text(leaf) => Some(leaf),
-            BoxKind::Container | BoxKind::Image(_) => None,
+            BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => None,
+        }
+    }
+
+    pub(super) fn table(&self) -> Option<&TableBox> {
+        match &self.kind {
+            BoxKind::Table(table) => Some(table),
+            BoxKind::Container | BoxKind::Text(_) | BoxKind::Image(_) => None,
         }
     }
 }
@@ -200,12 +221,20 @@ impl BoxTree {
     }
 
     /// The IR path of a node, for example `pages[0].children[2].children[1]`.
+    /// Generated boxes and their descendants get the path of the IR node
+    /// they come from with a suffix, for example `….runningTotals`.
     pub(super) fn path(&self, id: BoxId) -> String {
         let mut indices = Vec::new();
+        let mut suffix = None;
         let mut current = id;
         loop {
             let node = self.node(current);
-            indices.push(node.child_index);
+            if let Some(generated) = node.generated {
+                indices.clear();
+                suffix = Some(generated);
+            } else {
+                indices.push(node.child_index);
+            }
             match node.parent {
                 Some(parent) => current = parent,
                 None => break,
@@ -216,9 +245,14 @@ impl BoxTree {
         for index in indices {
             path.push_str(&format!(".children[{index}]"));
         }
+        if let Some(suffix) = suffix {
+            path.push_str(suffix);
+        }
         path
     }
 }
+
+mod table;
 
 struct Builder<'a> {
     tree: BoxTree,
@@ -327,6 +361,7 @@ impl Builder<'_> {
                         BoxKind::Image(Box::new(leaf)),
                     )?
                 }
+                Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };
             ids.push((id, style.computed.order.unwrap_or(0)));
         }
@@ -378,6 +413,8 @@ impl Builder<'_> {
             children: Vec::new(),
             parent,
             child_index: u32::try_from(child_index).unwrap_or(u32::MAX),
+            generated: None,
+            content_offset: 0.0,
             breaks: Breaks::from_style(style),
             decoration,
             relative,

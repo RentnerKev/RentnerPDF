@@ -1,11 +1,14 @@
 import type { PdfNode } from '../jsx/Types/element.ts'
 import { host } from './host.ts'
 import type {
+    CellProps,
     DocumentProps,
     ImageProps,
     KeepProps,
     PageBreakProps,
     PageProps,
+    RowProps,
+    TableProps,
     TextProps,
     ViewProps,
 } from './Types/props.ts'
@@ -41,3 +44,19 @@ export const PageBreak = host<PageBreakProps>('PageBreak')
  * `break-inside-avoid`, plus `break-after-avoid` with `withNext`.
  */
 export const Keep = host<KeepProps<PdfNode>>('Keep')
+
+/**
+ * A table of `Row`s: columns sized from `columns` (`auto`, `fr`, lengths,
+ * percentages) and the cells' content, split between rows across pages
+ * with header and footer rows repeated and optional running totals.
+ */
+export const Table = host<TableProps<PdfNode>>('Table')
+
+/** A table row; `header` and `footer` rows repeat on every page. */
+export const Row = host<RowProps<PdfNode>>('Row')
+
+/**
+ * A table cell spanning `colSpan` columns and `rowSpan` rows. Strings and
+ * numbers become its text; `value` cells show a number in minor units.
+ */
+export const Cell = host<CellProps<PdfNode>>('Cell')

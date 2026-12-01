@@ -4,7 +4,7 @@ use crate::style::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
     ObjectPosition, Overflow, OverflowWrap, Position, Side, Size, TextAlign, TextDecorationLine,
-    TextOverflow, TextTransform, WhiteSpace, WordBreak,
+    TextOverflow, TextTransform, VerticalAlign, WhiteSpace, WordBreak,
 };
 
 /// How a functional utility turns its value into declarations.
@@ -572,6 +572,30 @@ pub(crate) const STATIC: &[Static] = &[
         "object-bottom-right",
         &[Decl::ObjectPosition(ObjectPosition { x: 1.0, y: 1.0 })],
     ),
+    // Tables: where a cell's content sits in its row.
+    utility(
+        "align-baseline",
+        &[Decl::VerticalAlign(VerticalAlign::Baseline)],
+    ),
+    utility("align-top", &[Decl::VerticalAlign(VerticalAlign::Top)]),
+    utility(
+        "align-middle",
+        &[Decl::VerticalAlign(VerticalAlign::Middle)],
+    ),
+    utility(
+        "align-bottom",
+        &[Decl::VerticalAlign(VerticalAlign::Bottom)],
+    ),
+    utility(
+        "align-text-top",
+        &[Decl::VerticalAlign(VerticalAlign::TextTop)],
+    ),
+    utility(
+        "align-text-bottom",
+        &[Decl::VerticalAlign(VerticalAlign::TextBottom)],
+    ),
+    utility("align-sub", &[Decl::VerticalAlign(VerticalAlign::Sub)]),
+    utility("align-super", &[Decl::VerticalAlign(VerticalAlign::Super)]),
     // RentnerPDF print utilities (registered in tailwind.css for IntelliSense).
     utility("keep-with-next", &[Decl::BreakAfter(BreakBetween::Avoid)]),
     utility("repeat-header", &[Decl::RepeatHeader(true)]),
@@ -652,7 +676,10 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     ),
     unsupported("list-", "use the List component"),
     unsupported("indent-", "text indent is not supported yet"),
-    unsupported("align-", "vertical-align is not supported yet"),
+    unsupported(
+        "align-",
+        "use align-top, align-middle, align-bottom or align-baseline",
+    ),
     unsupported("table", "use the Table component"),
     unsupported("border-collapse", "use the Table component"),
     unsupported("border-separate", "use the Table component"),

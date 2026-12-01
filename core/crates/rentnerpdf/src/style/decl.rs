@@ -307,6 +307,19 @@ pub(crate) enum GridLine {
     Span(u16),
 }
 
+/// `vertical-align`; table cells use it to place their content in the row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VerticalAlign {
+    Baseline,
+    Top,
+    Middle,
+    Bottom,
+    TextTop,
+    TextBottom,
+    Sub,
+    Super,
+}
+
 /// `object-fit` of an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum ObjectFit {
@@ -396,6 +409,7 @@ pub(crate) enum Decl {
     RepeatHeader(bool),
     ObjectFit(ObjectFit),
     ObjectPosition(ObjectPosition),
+    VerticalAlign(VerticalAlign),
 }
 
 /// Line height, letter spacing and weight that come with a font-size utility.
