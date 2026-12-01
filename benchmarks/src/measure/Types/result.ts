@@ -20,6 +20,11 @@ export interface MemoryPeaks {
     readonly heapUsedBytes: number
     readonly externalBytes: number
     readonly arrayBuffersBytes: number
+    /**
+     * JS heap of one render above the heap after a full GC, sampled every
+     * millisecond during that render (libraries with `heapProbe`, S14).
+     */
+    readonly renderHeapBytes?: number
 }
 
 /** What a warm child process reports on its last stdout line. */

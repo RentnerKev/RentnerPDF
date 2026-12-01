@@ -34,7 +34,9 @@ export const usage = `Usage: bun run bench [options]
 
   --scenario s1,s2,s4        scenarios to run (default: all: s1–s5, s12)
   --library react-pdf,pdfmake,rentnerpdf
-                             libraries to run (default: all)
+                             libraries to run (default: all); S14 adds the
+                             authoring paths rentnerpdf-factories and
+                             rentnerpdf-react (S2, S4 and S12 only)
   --runtime bun,node         runtimes to use (default: all on the PATH)
   --cold-runs <n>            fresh processes per cold-start measurement (default: 10, quick: 3)
   --quick                    short measurement for smoke tests; numbers are not comparable

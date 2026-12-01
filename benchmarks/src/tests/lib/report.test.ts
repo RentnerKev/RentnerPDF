@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { markdownReport, unsupportedNotes } from '../../lib/report.ts'
-import type { BenchmarkResults, RunRecord } from '../../measure/Types/result.ts'
+import {
+    authoringSection,
+    markdownReport,
+    unsupportedNotes,
+} from '../../lib/report.ts'
+import type {
+    BenchmarkResults,
+    RunRecord,
+    WarmResult,
+} from '../../measure/Types/result.ts'
 
 const unsupported: RunRecord = {
     library: 'rentnerpdf',
@@ -65,5 +73,63 @@ describe('scenario notes', () => {
         })
         expect(report).toContain('## S3 – 100-page text report')
         expect(report).toContain('> Headings have no keep-with-next')
+    })
+})
+
+const warm = (medianMs: number, renderHeapBytes?: number): WarmResult => ({
+    setupMs: 1,
+    firstRenderMs: medianMs * 2,
+    warm: {
+        samples: 3,
+        medianMs,
+        p95Ms: medianMs,
+        meanMs: medianMs,
+        minMs: medianMs,
+        maxMs: medianMs,
+        ci95Ms: 0,
+    },
+    throughput: { documents: 3, docsPerSecond: 1000 / medianMs },
+    memory: {
+        maxRssBytes: 1024 ** 2,
+        heapUsedBytes: 2 * 1024 ** 2,
+        externalBytes: 0,
+        arrayBuffersBytes: 0,
+        ...(renderHeapBytes === undefined ? {} : { renderHeapBytes }),
+    },
+    outputBytes: 1024,
+    gcBetweenSamples: true,
+})
+const record = (
+    library: RunRecord['library'],
+    medianMs: number,
+): RunRecord => ({
+    library,
+    scenario: 's2',
+    runtime: 'node',
+    warm: warm(medianMs, 512 * 1024),
+    gate: { passed: true, checks: [] },
+})
+
+describe('S14 authoring paths', () => {
+    test('compare each path with the factories', () => {
+        const section = authoringSection([
+            record('rentnerpdf-factories', 4),
+            record('rentnerpdf', 5),
+            record('rentnerpdf-react', 6),
+        ])
+        expect(section).toContain('## S14 – Authoring paths')
+        expect(section).toContain(
+            '| S2 | node | factories | pass | 4.00 ms | – | 8.00 ms | 512.0 KiB | 2.0 MiB | – |',
+        )
+        expect(section).toContain(
+            '| S2 | node | own JSX runtime | pass | 5.00 ms | +1.00 ms (1.25×) |',
+        )
+        expect(section).toContain(
+            '| S2 | node | React | pass | 6.00 ms | +2.00 ms (1.50×) |',
+        )
+    })
+
+    test('stay out of reports without the other paths', () => {
+        expect(authoringSection([record('rentnerpdf', 5)])).toBe('')
     })
 })

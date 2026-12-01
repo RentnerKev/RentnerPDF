@@ -81,6 +81,98 @@ const checkRows = (records: readonly RunRecord[]): string[][] =>
             ]),
     ])
 
+/** RentnerPDF's authoring paths in S14, in the report's order. */
+const authoringPaths = [
+    ['rentnerpdf-factories', 'factories'],
+    ['rentnerpdf', 'own JSX runtime'],
+    ['rentnerpdf-react', 'React'],
+] as const
+
+const authoringScenarios = ['s2', 's4', 's12'] as const
+
+const overhead = (
+    median: number | undefined,
+    base: number | undefined,
+): string => {
+    if (median === undefined || base === undefined || base === 0) return '–'
+    const sign = median >= base ? '+' : '−'
+    return `${sign}${formatMs(Math.abs(median - base))} (${(median / base).toFixed(2)}×)`
+}
+
+/**
+ * S14: the same documents through the factories, the own JSX runtime and
+ * React; empty when no authoring path besides the JSX runtime ran.
+ */
+export const authoringSection = (records: readonly RunRecord[]): string => {
+    const paths = new Set<string>(
+        records.map((record) => record.library as string),
+    )
+    if (!paths.has('rentnerpdf-factories') && !paths.has('rentnerpdf-react')) {
+        return ''
+    }
+    const rows: string[][] = []
+    for (const scenario of authoringScenarios) {
+        const runtimes = [
+            ...new Set(
+                records
+                    .filter((record) => record.scenario === scenario)
+                    .map((record) => record.runtime),
+            ),
+        ]
+        for (const runtime of runtimes) {
+            const find = (library: string): RunRecord | undefined =>
+                records.find(
+                    (record) =>
+                        record.library === library &&
+                        record.scenario === scenario &&
+                        record.runtime === runtime,
+                )
+            const base = find('rentnerpdf-factories')?.warm?.warm.medianMs
+            for (const [library, label] of authoringPaths) {
+                const record = find(library)
+                if (record === undefined) continue
+                const warm = record.warm
+                rows.push([
+                    scenario.toUpperCase(),
+                    runtime,
+                    label,
+                    gateLabel(record),
+                    formatMs(warm?.warm.medianMs),
+                    library === 'rentnerpdf-factories'
+                        ? '–'
+                        : overhead(warm?.warm.medianMs, base),
+                    formatMs(warm?.firstRenderMs),
+                    formatBytes(warm?.memory.renderHeapBytes),
+                    formatBytes(warm?.memory.heapUsedBytes),
+                    formatMs(record.cold?.medianMs),
+                ])
+            }
+        }
+    }
+    if (rows.length === 0) return ''
+    return [
+        '## S14 – Authoring paths',
+        '',
+        "The S2 invoice and the S4/S12 ledgers through RentnerPDF's factories, its own JSX runtime and React (`@rentnerkev/pdf/react` with React's production build). Overhead: warm median above the factories. Render heap: JS heap of one render above the heap after a full GC, sampled every millisecond (Bun's JSC heap is not comparable with Node's V8 heap).",
+        '',
+        table(
+            [
+                'Scenario',
+                'Runtime',
+                'Path',
+                'Gate',
+                'Warm median',
+                'Overhead',
+                'First render',
+                'Render heap',
+                'Heap peak',
+                'Cold start',
+            ],
+            rows,
+        ),
+    ].join('\n')
+}
+
 export const markdownReport = (results: BenchmarkResults): string => {
     const env = results.environment
     const runtimes = Object.entries(env.runtimes)
@@ -119,6 +211,8 @@ export const markdownReport = (results: BenchmarkResults): string => {
             ].join('\n')
         })
         .filter((section) => section !== '')
+    const authoring = authoringSection(results.records)
+    if (authoring !== '') sections.push(authoring)
     const checks = checkRows(results.records)
     return [
         '# Benchmark results',

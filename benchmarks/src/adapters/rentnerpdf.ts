@@ -17,7 +17,6 @@ import type {
     PdfElement,
     PdfNode,
 } from '../../../web/src/jsx/Types/element.ts'
-import { ledgerLayout } from '../lib/ledger.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
@@ -28,6 +27,12 @@ import type {
     Scenario,
     TableScenario,
 } from '../scenarios/Types/scenario.ts'
+import {
+    type Build,
+    invoiceDocument,
+    ledgerDocument,
+    type Logo,
+} from './rentnerpdf-documents.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 /** The part of the `@rentnerkev/pdf` API the harness uses. */
@@ -236,225 +241,27 @@ const catalogComponent = (
         })
     }
 
-// The S2 invoice, written as JSX (compiled to `jsx()` as above). Sizes and
-// colors match the other adapters: 9 pt text with the font's own line
-// height (`leading-[normal]`, as React-PDF and pdfmake), 42/57/64 pt margins, the
-// item table with relative column widths, zebra rows and a rule below the
-// header row, totals in a 200 pt block, the footer 28 pt above the paper
-// edge. Cells print the shared, pre-formatted strings.
-//
-//     <Document title={view.title}>
-//         <Page size="A4" className="pt-14 px-19 pb-[64pt] text-[9pt] leading-[normal]">
-//             <View className="mb-[28pt] flex justify-between">
-//                 <Image src={logo} style={{ width, height }} />
-//                 <View className="text-right">{supplier lines}</View>
-//             </View>
-//             <Text className={senderClass}>{view.senderLine}</Text>
-//             <View className="mb-[24pt] flex justify-between">…</View>
-//             <Text className="mb-[12pt] text-[16pt] font-bold">{view.title}</Text>
-//             <Table columns={columns} cellClassName="px-[3pt]">
-//                 <Row header className={headerClass}>{header cells}</Row>
-//                 {view.rows.map((row) => <Row className={rowClass}>{cells}</Row>)}
-//             </Table>
-//             <View className="mt-[10pt] ml-auto w-[200pt]">{totals}</View>
-//             <View className={footerClass}><Text>{view.footerLine}</Text></View>
-//         </Page>
-//     </Document>
-const muted = 'text-[7pt] text-[#6b7280]'
-const headerClass = 'border-b border-[#111827] py-[4pt] font-bold'
-const rowClass = 'py-[3pt] even:bg-[#f3f4f6]'
-const footerClass = `absolute bottom-[28pt] left-[57pt] right-[57pt] ${muted}`
+// The S2 invoice and the S4/S12 ledgers live in rentnerpdf-documents.ts,
+// shared with the factory and React adapters of S14; here they are
+// components whose `h` is the automatic runtime's `jsx()`.
+const jsxBuild =
+    (pdf: RentnerPdf, { jsx }: JsxRuntime): Build<PdfElement> =>
+    (name, props) =>
+        jsx(pdf[name] as Component<object>, props)
 
 const invoiceComponent = (
-    { Document, Page, View, Text, Image, Table, Row, Cell }: RentnerPdf,
-    { jsx }: JsxRuntime,
-    logo: { png: Uint8Array; widthPt: number; heightPt: number },
+    h: Build<PdfElement>,
+    logo: Logo,
 ): Component<{ view: InvoiceView }> =>
     function Invoice({ view }) {
-        const columns = view.columns.map((column) => ({
-            width: `${column.weight}fr`,
-            align: column.align,
-        }))
-        const cells = (values: readonly string[]): PdfElement[] =>
-            view.columns.map((_, index) =>
-                jsx(Cell, { children: values[index] ?? '' }),
-            )
-        return jsx(Document, {
-            title: view.title,
-            children: jsx(Page, {
-                size: 'A4',
-                className: 'pt-14 px-19 pb-[64pt] text-[9pt] leading-[normal]',
-                children: [
-                    jsx(View, {
-                        className: 'mb-[28pt] flex justify-between',
-                        children: [
-                            jsx(Image, {
-                                src: logo.png,
-                                style: {
-                                    width: logo.widthPt,
-                                    height: logo.heightPt,
-                                },
-                            }),
-                            jsx(View, {
-                                className: 'text-right',
-                                children: view.supplierLines.map(
-                                    (line, index) =>
-                                        jsx(Text, {
-                                            className:
-                                                index === 0 ? 'font-bold' : '',
-                                            children: line,
-                                        }),
-                                ),
-                            }),
-                        ],
-                    }),
-                    jsx(Text, {
-                        className: `mb-[6pt] ${muted}`,
-                        children: view.senderLine,
-                    }),
-                    jsx(View, {
-                        className: 'mb-[24pt] flex justify-between',
-                        children: [
-                            jsx(View, {
-                                children: view.recipientLines.map((line) =>
-                                    jsx(Text, { children: line }),
-                                ),
-                            }),
-                            jsx(View, {
-                                children: view.meta.map(([label, value]) =>
-                                    jsx(View, {
-                                        className: 'flex justify-end',
-                                        children: [
-                                            jsx(Text, {
-                                                className:
-                                                    'w-[80pt] text-[#6b7280]',
-                                                children: label,
-                                            }),
-                                            jsx(Text, { children: value }),
-                                        ],
-                                    }),
-                                ),
-                            }),
-                        ],
-                    }),
-                    jsx(Text, {
-                        className: 'mb-[12pt] text-[16pt] font-bold',
-                        children: view.title,
-                    }),
-                    jsx(Table, {
-                        columns,
-                        cellClassName: 'px-[3pt]',
-                        children: [
-                            jsx(Row, {
-                                header: true,
-                                className: headerClass,
-                                children: cells(
-                                    view.columns.map((column) => column.header),
-                                ),
-                            }),
-                            ...view.rows.map((values) =>
-                                jsx(Row, {
-                                    className: rowClass,
-                                    children: cells(values),
-                                }),
-                            ),
-                        ],
-                    }),
-                    jsx(View, {
-                        className: 'mt-[10pt] ml-auto w-[200pt]',
-                        children: view.totals.map(([label, value], index) =>
-                            jsx(View, {
-                                className:
-                                    index === view.totals.length - 1
-                                        ? 'flex justify-between py-[2pt] font-bold'
-                                        : 'flex justify-between py-[2pt]',
-                                children: [
-                                    jsx(Text, { children: label }),
-                                    jsx(Text, { children: value }),
-                                ],
-                            }),
-                        ),
-                    }),
-                    jsx(View, {
-                        className: footerClass,
-                        children: jsx(Text, { children: view.footerLine }),
-                    }),
-                ],
-            }),
-        })
+        return invoiceDocument(h, view, logo)
     }
 
-// S4 and S12, written as JSX (compiled to `jsx()` as above): a data-driven
-// table, whose rows travel to the engine as columns of compact data. The
-// amounts are integer cents written by the column's number format; the
-// other libraries print the same strings, formatted before rendering.
-//
-//     <Document title="Journal">
-//         <Page size="A4" className="pt-[42pt] px-[57pt] pb-[78pt] text-[8pt] leading-[normal]">
-//             <Table
-//                 data={scenario.rows}
-//                 columns={columns}
-//                 cellClassName="px-[3pt]"
-//                 headerClassName="h-[14pt] font-bold bg-[#e5e7eb]"
-//                 rowClassName="h-[14pt] odd:bg-[#f3f4f6]"
-//                 runningTotals={scenario.runningTotals ? totals : undefined}
-//             />
-//         </Page>
-//     </Document>
-const ledgerKeys = [
-    'date',
-    'voucher',
-    'text',
-    'account',
-    'amountCents',
-] as const
-
-const ledgerColumns = ledgerLayout.columns.map((column, index) => {
-    const key = ledgerKeys[index] ?? 'text'
-    const width = column.width === null ? '1fr' : `${column.width}pt`
-    return key === 'amountCents'
-        ? {
-              key,
-              header: column.header,
-              width,
-              align: column.align,
-              sum: true,
-              format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
-          }
-        : { key, header: column.header, width, align: column.align }
-})
-
 const ledgerComponent = (
-    { Document, Page, Table }: RentnerPdf,
-    { jsx }: JsxRuntime,
+    h: Build<PdfElement>,
 ): Component<{ scenario: TableScenario }> =>
     function Ledger({ scenario }) {
-        const { margins, fontSize, rowHeight, cellPaddingX } = ledgerLayout
-        return jsx(Document, {
-            title: 'Journal',
-            children: jsx(Page, {
-                size: 'A4',
-                className: `pt-[${margins.top}pt] px-[${margins.left}pt] pb-[${margins.bottom}pt] text-[${fontSize}pt] leading-[normal]`,
-                children: jsx(Table, {
-                    data: scenario.rows,
-                    columns: ledgerColumns,
-                    cellClassName: `px-[${cellPaddingX}pt]`,
-                    headerClassName: `h-[${rowHeight}pt] font-bold bg-[${ledgerLayout.headerFill}]`,
-                    rowClassName: `h-[${rowHeight}pt] odd:bg-[${ledgerLayout.zebraFill}]`,
-                    ...(scenario.runningTotals
-                        ? {
-                              runningTotals: {
-                                  carryForwardLabel:
-                                      ledgerLayout.carryForwardLabel,
-                                  broughtForwardLabel:
-                                      ledgerLayout.broughtForwardLabel,
-                                  className: `h-[${rowHeight}pt] font-bold`,
-                              },
-                          }
-                        : {}),
-                }),
-            }),
-        })
+        return ledgerDocument(h, scenario)
     }
 
 export const rentnerPdfAdapter: Adapter = {
@@ -469,8 +276,9 @@ export const rentnerPdfAdapter: Adapter = {
         const Hello = helloComponent(pdf, runtime)
         const Report = reportComponent(pdf, runtime)
         const Catalog = catalogComponent(pdf, runtime)
-        const Invoice = invoiceComponent(pdf, runtime, assets.logo)
-        const Ledger = ledgerComponent(pdf, runtime)
+        const h = jsxBuild(pdf, runtime)
+        const Invoice = invoiceComponent(h, assets.logo)
+        const Ledger = ledgerComponent(h)
         const element = (scenario: Scenario): PdfElement => {
             switch (scenario.kind) {
                 case 'hello':

@@ -41,12 +41,41 @@ const trackMemory = () => {
     }
 }
 
+/**
+ * The JS heap one render needs: after a full GC, the peak of `heapUsed`
+ * sampled every millisecond (and when the render ends) above the heap
+ * before it. Timers fire while a render awaits the engine or yields between
+ * React's work chunks; synchronous stretches show up at their end.
+ */
+const probeHeap = async (
+    renderer: Renderer,
+    scenario: Scenario,
+): Promise<number | undefined> => {
+    const gc = forceGc()
+    if (gc === undefined) return undefined
+    gc()
+    const baseline = process.memoryUsage().heapUsed
+    let peak = baseline
+    const sample = (): void => {
+        peak = Math.max(peak, process.memoryUsage().heapUsed)
+    }
+    const timer = setInterval(sample, 1)
+    try {
+        do_not_optimize(await renderer.render(scenario))
+    } finally {
+        clearInterval(timer)
+    }
+    sample()
+    return peak - baseline
+}
+
 const warmRun = async (
     renderer: Renderer,
     scenario: Scenario,
     setupMs: number,
     quick: boolean,
     out: string | undefined,
+    heapProbe: boolean,
 ): Promise<WarmResult> => {
     const memory = trackMemory()
     const firstStart = performance.now()
@@ -54,6 +83,13 @@ const warmRun = async (
     const firstRenderMs = performance.now() - firstStart
     memory.sample()
     if (out) await writeFile(out, first)
+    const renderHeapBytes = heapProbe
+        ? await probeHeap(renderer, scenario)
+        : undefined
+    const peaks = (): MemoryPeaks =>
+        renderHeapBytes === undefined
+            ? memory.peaks()
+            : { ...memory.peaks(), renderHeapBytes }
 
     const gc = forceGc()
     const sampling = scenario.sampling
@@ -64,7 +100,7 @@ const warmRun = async (
             firstRenderMs,
             warm: summarize([firstRenderMs]),
             throughput: { documents: 1, docsPerSecond: 1000 / firstRenderMs },
-            memory: memory.peaks(),
+            memory: peaks(),
             outputBytes: first.byteLength,
             gcBetweenSamples: gc !== undefined,
         }
@@ -98,7 +134,7 @@ const warmRun = async (
         firstRenderMs,
         warm: summarize(stats.samples.map((ns) => ns / 1e6)),
         throughput: { documents, docsPerSecond: documents / batchSeconds },
-        memory: memory.peaks(),
+        memory: peaks(),
         outputBytes: first.byteLength,
         gcBetweenSamples: gc !== undefined,
     }
@@ -124,6 +160,7 @@ const main = async (): Promise<void> => {
         setupMs,
         args.quick,
         args.out,
+        libraries[args.library].heapProbe === true,
     )
     process.stdout.write(`RESULT ${JSON.stringify(result)}\n`)
 }
