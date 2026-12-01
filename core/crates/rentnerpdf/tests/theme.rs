@@ -67,7 +67,11 @@ fn app_tokens_and_sibling_tokens_render() {
         ..ThemeOptions::default()
     };
     let engine = themed_engine(theme, true);
-    assert!(engine.theme_warnings().is_empty(), "{:?}", engine.theme_warnings());
+    assert!(
+        engine.theme_warnings().is_empty(),
+        "{:?}",
+        engine.theme_warnings()
+    );
     // The app's `--color-primary`, and RentnerTable's accent that falls back to it.
     assert_eq!(fills(&render(&engine, "bg-primary")), ["#2563eb"]);
     assert_eq!(fills(&render(&engine, "bg-rentner-accent")), ["#2563eb"]);
@@ -97,7 +101,10 @@ fn scopes_and_js_overrides_win() {
     };
     let engine = themed_engine(theme, true);
     assert_eq!(fills(&render(&engine, "bg-brand")), ["#0f766e"]);
-    assert_eq!(fills(&render(&engine, "bg-(--rentner-surface)")), ["#fdfdfd"]);
+    assert_eq!(
+        fills(&render(&engine, "bg-(--rentner-surface)")),
+        ["#fdfdfd"]
+    );
     assert_eq!(DEFAULT_THEME_SCOPE, ".rentner-pdf");
     assert_eq!(ThemeStylesheet::new("").scopes, [DEFAULT_THEME_SCOPE]);
 }
@@ -137,7 +144,10 @@ fn broken_themes_warn_and_never_fail() {
             .iter()
             .all(|warning| warning.code() == WarningCode::InvalidTheme)
     );
-    let paths: Vec<&str> = warnings.iter().filter_map(|warning| warning.path()).collect();
+    let paths: Vec<&str> = warnings
+        .iter()
+        .filter_map(|warning| warning.path())
+        .collect();
     assert_eq!(
         paths,
         // Unterminated comment and block, the bad name, the bad color.

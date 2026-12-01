@@ -32,7 +32,12 @@ const STATUSES: [(Status, &str); 4] = [
 
 fn status(system: &StyleSystem, class: &str) -> Status {
     match support(system, class) {
-        Support::Supported if system.class_list(class).decls().all(|decl| decl.is_rendered()) => {
+        Support::Supported
+            if system
+                .class_list(class)
+                .decls()
+                .all(|decl| decl.is_rendered()) =>
+        {
             Status::Rendered
         }
         Support::Supported => Status::Parsed,
@@ -92,10 +97,11 @@ fn describe(emit: Emit) -> (&'static str, bool) {
             true,
         ),
         Emit::ColSpan | Emit::RowSpan => ("positive integer, `full`", true),
-        Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => {
-            ("integer, `auto`", true)
-        }
-        Emit::Flex => ("non-negative number (`flex-1`), fraction (`flex-1/2`)", true),
+        Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => ("integer, `auto`", true),
+        Emit::Flex => (
+            "non-negative number (`flex-1`), fraction (`flex-1/2`)",
+            true,
+        ),
         Emit::Grow | Emit::Shrink => ("bare (1) or non-negative number", true),
         Emit::Order => ("integer", true),
         Emit::Opacity => ("0–100, arbitrary fraction or percent", false),
@@ -103,7 +109,10 @@ fn describe(emit: Emit) -> (&'static str, bool) {
     }
 }
 
-fn code_list<'a>(items: impl IntoIterator<Item = &'a str>, wrap: impl Fn(&str) -> String) -> String {
+fn code_list<'a>(
+    items: impl IntoIterator<Item = &'a str>,
+    wrap: impl Fn(&str) -> String,
+) -> String {
     items
         .into_iter()
         .map(|item| format!("`{}`", wrap(item)))
@@ -194,12 +203,12 @@ fn coverage_section(out: &mut String, system: &StyleSystem) {
 fn variants_section(out: &mut String) {
     out.push_str("## Variants\n\n");
     out.push_str("| Variants | On paper |\n| --- | --- |\n");
-    let active: Vec<&str> = ["first", "last", "only", "odd", "even", "ltr", "rtl", "print"]
-        .into_iter()
-        .filter(|name| {
-            matches!(variant::classify(name), variant::VariantKind::Active(_))
-        })
-        .collect();
+    let active: Vec<&str> = [
+        "first", "last", "only", "odd", "even", "ltr", "rtl", "print",
+    ]
+    .into_iter()
+    .filter(|name| matches!(variant::classify(name), variant::VariantKind::Active(_)))
+    .collect();
     let _ = writeln!(
         out,
         "| {} | Active: sibling position (`first`, `last`, `only`, `odd`, `even`), direction (`ltr`, `rtl`); `print` always matches. Stackable; variant rules follow base rules in Tailwind's order |",
@@ -208,24 +217,35 @@ fn variants_section(out: &mut String) {
     let _ = writeln!(
         out,
         "| {} | Ignored with `IGNORED_VARIANT`: interactive states never occur on paper |",
-        code_list(variant::INTERACTIVE.iter().copied(), |name| format!("{name}:"))
+        code_list(variant::INTERACTIVE.iter().copied(), |name| format!(
+            "{name}:"
+        ))
     );
     let _ = writeln!(
         out,
         "| {}, {} | Ignored with `IGNORED_VARIANT`: screen, media, responsive and container variants never match (maintainer decision, D-08) |",
         code_list(variant::SCREEN.iter().copied(), |name| format!("{name}:")),
-        code_list(variant::SCREEN_PREFIXES.iter().copied(), |prefix| format!("{prefix}*:"))
+        code_list(variant::SCREEN_PREFIXES.iter().copied(), |prefix| format!(
+            "{prefix}*:"
+        ))
     );
     let _ = writeln!(
         out,
         "| {} | Ignored with `IGNORED_VARIANT`: state variants never match |",
-        code_list(variant::STATE_PREFIXES.iter().copied(), |prefix| format!("{prefix}*:"))
+        code_list(variant::STATE_PREFIXES.iter().copied(), |prefix| format!(
+            "{prefix}*:"
+        ))
     );
     let _ = writeln!(
         out,
         "| {}, {} | `UNSUPPORTED_CLASS`: structural variants with a meaning on paper, not implemented yet |",
-        code_list(variant::UNSUPPORTED.iter().copied(), |name| format!("{name}:")),
-        code_list(variant::UNSUPPORTED_PREFIXES.iter().copied(), |prefix| format!("{prefix}*:"))
+        code_list(variant::UNSUPPORTED.iter().copied(), |name| format!(
+            "{name}:"
+        )),
+        code_list(
+            variant::UNSUPPORTED_PREFIXES.iter().copied(),
+            |prefix| format!("{prefix}*:")
+        )
     );
     out.push('\n');
 }
@@ -241,7 +261,11 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
             entry.root,
             if entry.negative { "yes" } else { "" },
             values,
-            if rendered { "rendered" } else { "parsed, rendering planned" }
+            if rendered {
+                "rendered"
+            } else {
+                "parsed, rendering planned"
+            }
         );
     }
     let (rendered, parsed): (Vec<&str>, Vec<&str>) = STATIC

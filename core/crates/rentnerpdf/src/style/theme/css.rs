@@ -370,7 +370,9 @@ impl<'a> Reader<'a, '_> {
                 }
             }
             BlockKind::Root | BlockKind::Scope if name.ends_with("-*") || name == "--*" => {
-                self.output.issues.push(CssIssue::IgnoredDeclaration { name });
+                self.output
+                    .issues
+                    .push(CssIssue::IgnoredDeclaration { name });
             }
             BlockKind::Root => self.output.root.push((name, value)),
             BlockKind::Scope => self.output.scope.push((name, value)),

@@ -76,10 +76,11 @@ fn name() -> impl Strategy<Value = String> {
 
 /// A value without characters that end a declaration.
 fn value() -> impl Strategy<Value = String> {
-    "[a-z0-9#%. ]{1,12}".prop_map(|value| value.trim().to_owned()).prop_filter(
-        "non-empty and not a reset",
-        |value| !value.is_empty() && !value.eq_ignore_ascii_case("initial"),
-    )
+    "[a-z0-9#%. ]{1,12}"
+        .prop_map(|value| value.trim().to_owned())
+        .prop_filter("non-empty and not a reset", |value| {
+            !value.is_empty() && !value.eq_ignore_ascii_case("initial")
+        })
 }
 
 proptest! {

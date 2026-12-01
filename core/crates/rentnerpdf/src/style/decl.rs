@@ -428,7 +428,9 @@ impl Decl {
             self,
             Self::Radius(..)
                 | Self::Opacity(_)
-                | Self::BorderStyle(BorderStyle::Dashed | BorderStyle::Dotted | BorderStyle::Double)
+                | Self::BorderStyle(
+                    BorderStyle::Dashed | BorderStyle::Dotted | BorderStyle::Double
+                )
                 | Self::TextDecorationLine(_)
                 | Self::TextDecorationColor(_)
                 | Self::WhiteSpace(_)

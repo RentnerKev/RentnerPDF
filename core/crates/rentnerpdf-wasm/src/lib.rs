@@ -35,6 +35,7 @@ fn render_input(ir: &[u8], assets: Option<Vec<Uint8Array>>) -> rentnerpdf::Rende
 pub struct EngineOptions {
     strict: bool,
     image_cache_bytes: Option<u32>,
+    theme: rentnerpdf::ThemeOptions,
 }
 
 #[wasm_bindgen]
@@ -70,6 +71,42 @@ impl EngineOptions {
     pub fn set_image_cache_bytes(&mut self, bytes: Option<u32>) {
         self.image_cache_bytes = bytes;
     }
+
+    /// Root font size of the theme in CSS pixels; 16 when unset.
+    #[wasm_bindgen(getter, js_name = rootFontSize)]
+    #[must_use]
+    pub fn root_font_size(&self) -> Option<f64> {
+        self.theme.root_font_size.map(f64::from)
+    }
+
+    #[wasm_bindgen(setter, js_name = rootFontSize)]
+    pub fn set_root_font_size(&mut self, size: Option<f64>) {
+        // JavaScript numbers are f64; the engine range-checks the f32 size.
+        self.theme.root_font_size = size.map(|size| size as f32);
+    }
+
+    /// Appends an app stylesheet with its scope selectors; `source` names
+    /// it in warnings.
+    #[wasm_bindgen(js_name = addThemeStylesheet)]
+    pub fn add_theme_stylesheet(
+        &mut self,
+        css: String,
+        scopes: Vec<String>,
+        source: Option<String>,
+    ) {
+        self.theme.stylesheets.push(rentnerpdf::ThemeStylesheet {
+            css,
+            scopes,
+            source,
+        });
+    }
+
+    /// Appends a JS override such as `--color-brand: #0f766e`; overrides
+    /// apply after every stylesheet.
+    #[wasm_bindgen(js_name = addThemeVariable)]
+    pub fn add_theme_variable(&mut self, name: String, value: String) {
+        self.theme.variables.push((name, value));
+    }
 }
 
 /// An engine with its registered fonts.
@@ -91,6 +128,7 @@ impl Engine {
         rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
             strict: options.strict,
             cache,
+            theme: options.theme,
             ..rentnerpdf::EngineOptions::default()
         })
         .map(|inner| Self { inner })
@@ -127,6 +165,13 @@ impl Engine {
             .map_err(|error| to_js(&error))
     }
 
+    /// `INVALID_THEME` warnings for the parts of the theme the engine could
+    /// not read, as plain objects.
+    #[wasm_bindgen(js_name = themeWarnings, unchecked_return_type = "RenderWarning[]")]
+    pub fn theme_warnings(&self) -> Result<JsValue, JsError> {
+        warning_array(self.inner.theme_warnings()).map(Into::into)
+    }
+
     /// Renders like `render` and also returns the page count, warnings and
     /// wrap diagnostics as a plain object.
     #[wasm_bindgen(js_name = renderDetailed, unchecked_return_type = "RenderResult")]
@@ -139,22 +184,7 @@ impl Engine {
             .inner
             .render_detailed(render_input(input, assets))
             .map_err(|error| to_js(&error))?;
-        let warnings = Array::new();
-        for warning in &output.warnings {
-            let object = Object::new();
-            set(&object, "code", &warning.code().as_str().into())?;
-            set(&object, "message", &warning.message().into())?;
-            for (key, value) in [
-                ("path", warning.path()),
-                ("class", warning.class()),
-                ("suggestion", warning.suggestion()),
-            ] {
-                if let Some(value) = value {
-                    set(&object, key, &value.into())?;
-                }
-            }
-            warnings.push(&object);
-        }
+        let warnings = warning_array(&output.warnings)?;
         let result = Object::new();
         set(
             &result,
@@ -177,6 +207,27 @@ impl Engine {
         set(&result, "diagnostics", &diagnostics.into())?;
         Ok(result.into())
     }
+}
+
+/// Warnings as plain objects; absent fields are left out.
+fn warning_array(warnings: &[rentnerpdf::Warning]) -> Result<Array, JsError> {
+    let array = Array::new();
+    for warning in warnings {
+        let object = Object::new();
+        set(&object, "code", &warning.code().as_str().into())?;
+        set(&object, "message", &warning.message().into())?;
+        for (key, value) in [
+            ("path", warning.path()),
+            ("class", warning.class()),
+            ("suggestion", warning.suggestion()),
+        ] {
+            if let Some(value) = value {
+                set(&object, key, &value.into())?;
+            }
+        }
+        array.push(&object);
+    }
+    Ok(array)
 }
 
 /// Sets a property of a plain object.
@@ -207,7 +258,7 @@ export interface WrapDiagnostic {
     message: string;
 }
 
-/** A warning from `renderDetailed`. */
+/** A warning from `renderDetailed` or `themeWarnings`. */
 export interface RenderWarning {
     /** Stable code such as `UNKNOWN_CLASS`. */
     code: string;

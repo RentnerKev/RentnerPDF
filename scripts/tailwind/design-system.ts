@@ -7,6 +7,11 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { __unstable__loadDesignSystem } from 'tailwindcss'
+import type {
+    DesignSystem,
+    LoadDesignSystem,
+    LoadedStylesheet,
+} from './Types/design-system.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const require = createRequire(import.meta.url)
@@ -26,7 +31,10 @@ export const embeddedThemePath = resolve(
 /** The editor entry of a project without a web frontend. */
 export const editorEntryCss = `@import 'tailwindcss';\n@import '${tailwindCssPath.replaceAll('\\', '/')}';\n`
 
-const loadStylesheet = async (id: string, base: string) => {
+const loadStylesheet = async (
+    id: string,
+    base: string,
+): Promise<LoadedStylesheet> => {
     const target = id === 'tailwindcss' ? 'tailwindcss/index.css' : id
     const path =
         target.startsWith('.') || /^(?:[a-zA-Z]:)?\//.test(target)
@@ -35,9 +43,13 @@ const loadStylesheet = async (id: string, base: string) => {
     return { path, base: dirname(path), content: await readFile(path, 'utf8') }
 }
 
+const load = __unstable__loadDesignSystem as unknown as LoadDesignSystem
+
 /** Loads the design system Tailwind CSS IntelliSense would see for `css`. */
-export const loadDesignSystem = (css = editorEntryCss, base = root) =>
-    __unstable__loadDesignSystem(css, { base, loadStylesheet })
+export const loadDesignSystem = (
+    css = editorEntryCss,
+    base = root,
+): Promise<DesignSystem> => load(css, { base, loadStylesheet })
 
 /** Every class IntelliSense suggests, sorted and without duplicates. */
 export const tailwindClassList = async (): Promise<string[]> => {

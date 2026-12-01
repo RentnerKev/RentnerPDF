@@ -20,7 +20,10 @@ pub(crate) enum ThemeIssue {
         origin: Origin,
     },
     /// A reference chain is cyclic or too deep.
-    CyclicVariable { name: String, origin: Origin },
+    CyclicVariable {
+        name: String,
+        origin: Origin,
+    },
     /// A token in a known namespace has a value of the wrong type.
     InvalidToken {
         name: String,
@@ -28,9 +31,14 @@ pub(crate) enum ThemeIssue {
         origin: Origin,
     },
     /// An unusable scope selector (empty, too long, a list or a block).
-    InvalidScope { origin: Origin, scope: String },
+    InvalidScope {
+        origin: Origin,
+        scope: String,
+    },
     /// A JS override whose name is not a custom property.
-    InvalidVariable { name: String },
+    InvalidVariable {
+        name: String,
+    },
     TooManyStylesheets,
     TooManyVariables,
     InvalidRootFontSize,
@@ -42,13 +50,11 @@ impl ThemeIssue {
     pub(crate) fn warning(&self, options: &ThemeOptions) -> Warning {
         let warning = Warning::new(WarningCode::InvalidTheme, self.message());
         match self.origin() {
-            Some(Origin::Stylesheet(index)) => warning.at(
-                options
-                    .stylesheets
-                    .get(index)
-                    .and_then(|stylesheet| stylesheet.source.clone())
-                    .unwrap_or_else(|| format!("theme.stylesheets[{index}]")),
-            ),
+            Some(Origin::Stylesheet(index)) => warning.at(options
+                .stylesheets
+                .get(index)
+                .and_then(|stylesheet| stylesheet.source.clone())
+                .unwrap_or_else(|| format!("theme.stylesheets[{index}]"))),
             Some(Origin::Variables) => warning.at("theme.variables"),
             Some(Origin::BuiltIn) => warning.at("theme"),
             None if *self == Self::InvalidRootFontSize => warning.at("rootFontSize"),
@@ -85,10 +91,14 @@ impl ThemeIssue {
                 "the scope selector `{scope}` is ignored: use up to {MAX_SCOPES} single selectors of at most {MAX_SCOPE_BYTES} bytes, such as `.rentner-pdf`"
             ),
             Self::InvalidVariable { name } => {
-                format!("`{name}` is ignored: theme variables are custom properties such as `--color-brand`")
+                format!(
+                    "`{name}` is ignored: theme variables are custom properties such as `--color-brand`"
+                )
             }
             Self::TooManyStylesheets => {
-                format!("the theme has more than {MAX_STYLESHEETS} stylesheets; the rest are ignored")
+                format!(
+                    "the theme has more than {MAX_STYLESHEETS} stylesheets; the rest are ignored"
+                )
             }
             Self::TooManyVariables => {
                 format!("the theme has more than {MAX_VARIABLES} variables; the rest are ignored")

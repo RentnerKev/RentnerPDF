@@ -40,9 +40,60 @@ pub struct NativeEngineOptions {
     /// Approximate memory for decoded images kept between renders; `0`
     /// disables the cache. Default: 64 MiB.
     pub image_cache_bytes: Option<u32>,
+    /// The app theme on top of the built-in Tailwind theme.
+    pub theme: Option<NativeTheme>,
 }
 
-/// A warning from `renderDetailed`.
+/// An app theme: stylesheets, then variables, in the documented order.
+#[napi(object)]
+pub struct NativeTheme {
+    pub stylesheets: Vec<NativeThemeStylesheet>,
+    pub variables: Vec<NativeThemeVariable>,
+    /// Root font size in CSS pixels; 16 when absent.
+    pub root_font_size: Option<f64>,
+}
+
+/// One app stylesheet with its scope selectors.
+#[napi(object)]
+pub struct NativeThemeStylesheet {
+    pub css: String,
+    pub scopes: Vec<String>,
+    /// Where the CSS came from, used as the path of its warnings.
+    pub source: Option<String>,
+}
+
+/// One JS override, such as `--color-brand: #0f766e`.
+#[napi(object)]
+pub struct NativeThemeVariable {
+    pub name: String,
+    pub value: String,
+}
+
+fn theme_options(theme: Option<NativeTheme>) -> rentnerpdf::ThemeOptions {
+    let Some(theme) = theme else {
+        return rentnerpdf::ThemeOptions::default();
+    };
+    rentnerpdf::ThemeOptions {
+        stylesheets: theme
+            .stylesheets
+            .into_iter()
+            .map(|stylesheet| rentnerpdf::ThemeStylesheet {
+                css: stylesheet.css,
+                scopes: stylesheet.scopes,
+                source: stylesheet.source,
+            })
+            .collect(),
+        variables: theme
+            .variables
+            .into_iter()
+            .map(|variable| (variable.name, variable.value))
+            .collect(),
+        // JavaScript numbers are f64; the engine range-checks the f32 size.
+        root_font_size: theme.root_font_size.map(|size| size as f32),
+    }
+}
+
+/// A warning from `renderDetailed` or `themeWarnings`.
 #[napi(object)]
 pub struct NativeWarning {
     /// Stable code such as `UNKNOWN_CLASS`.
@@ -54,6 +105,16 @@ pub struct NativeWarning {
     pub class: Option<String>,
     /// A replacement class ("did you mean").
     pub suggestion: Option<String>,
+}
+
+fn native_warning(warning: &rentnerpdf::Warning) -> NativeWarning {
+    NativeWarning {
+        code: warning.code().as_str().to_owned(),
+        message: warning.message().to_owned(),
+        path: warning.path().map(str::to_owned),
+        class: warning.class().map(str::to_owned),
+        suggestion: warning.suggestion().map(str::to_owned),
+    }
 }
 
 /// A wrap diagnostic from `renderDetailed`: why content moved to another
@@ -103,11 +164,15 @@ impl NativeEngine {
         {
             cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
         }
+        let (strict, theme) = options.map_or((false, None), |options| {
+            (options.strict.unwrap_or(false), options.theme)
+        });
         let options = rentnerpdf::EngineOptions {
             fonts: copy(&fonts),
             default_fonts: default_fonts.as_deref().map(copy).unwrap_or_default(),
-            strict: options.and_then(|options| options.strict).unwrap_or(false),
+            strict,
             cache,
+            theme: theme_options(theme),
             ..rentnerpdf::EngineOptions::default()
         };
         rentnerpdf::Engine::new(options)
@@ -115,6 +180,17 @@ impl NativeEngine {
                 inner: Arc::new(engine),
             })
             .map_err(|error| to_napi(&error))
+    }
+
+    /// `INVALID_THEME` warnings for the parts of the theme the engine
+    /// could not read.
+    #[napi]
+    pub fn theme_warnings(&self) -> Vec<NativeWarning> {
+        self.inner
+            .theme_warnings()
+            .iter()
+            .map(native_warning)
+            .collect()
     }
 
     /// Renders UTF-8 IR JSON on the calling thread; `assets` are the
@@ -205,17 +281,7 @@ impl Task for RenderDetailedTask {
     }
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
-        let warnings = output
-            .warnings
-            .iter()
-            .map(|warning| NativeWarning {
-                code: warning.code().as_str().to_owned(),
-                message: warning.message().to_owned(),
-                path: warning.path().map(str::to_owned),
-                class: warning.class().map(str::to_owned),
-                suggestion: warning.suggestion().map(str::to_owned),
-            })
-            .collect();
+        let warnings = output.warnings.iter().map(native_warning).collect();
         let diagnostics = output
             .diagnostics
             .iter()

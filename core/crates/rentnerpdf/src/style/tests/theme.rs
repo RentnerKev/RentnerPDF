@@ -212,7 +212,9 @@ fn the_reader_understands_theme_options_and_resets() {
             CssIssue::InvalidReset {
                 name: "--font-*".into()
             },
-            CssIssue::IgnoredDeclaration { name: "--c*".into() },
+            CssIssue::IgnoredDeclaration {
+                name: "--c*".into()
+            },
             CssIssue::NestedTheme,
         ]
     );
@@ -275,10 +277,7 @@ fn the_override_order_follows_the_browser() {
     // JS overrides beat everything.
     assert_eq!(background(&system, "bg-only-theme"), "#000005");
     // `:root` tokens never define utilities.
-    assert_eq!(
-        issue(&system, "bg-late").code,
-        WarningCode::InvalidValue
-    );
+    assert_eq!(issue(&system, "bg-late").code, WarningCode::InvalidValue);
 }
 
 #[test]
@@ -316,10 +315,7 @@ fn default_declarations_never_replace_app_values() {
 #[test]
 fn resets_remove_namespaces_like_tailwind() {
     let system = from_css(&["@theme { --color-*: initial; --color-brand: #0f766e; }"]);
-    assert_eq!(
-        issue(&system, "bg-red-500").code,
-        WarningCode::InvalidValue
-    );
+    assert_eq!(issue(&system, "bg-red-500").code, WarningCode::InvalidValue);
     assert_eq!(background(&system, "bg-brand"), "#0f766e");
     // `--text-*` keeps `--text-shadow-*`; `--font-*` keeps weights.
     let system = from_css(&["@theme { --font-*: initial; --text-*: initial; }"]);
@@ -349,35 +345,33 @@ fn js_overrides_follow_theme_rules() {
         ],
         ..ThemeOptions::default()
     });
-    assert_eq!(issues, [ThemeIssue::InvalidVariable { name: "color".into() }]);
-    assert_eq!(background(&system, "bg-brand"), "#0f766e");
     assert_eq!(
-        issue(&system, "bg-white").code,
-        WarningCode::InvalidValue
+        issues,
+        [ThemeIssue::InvalidVariable {
+            name: "color".into()
+        }]
     );
+    assert_eq!(background(&system, "bg-brand"), "#0f766e");
+    assert_eq!(issue(&system, "bg-white").code, WarningCode::InvalidValue);
     assert!(system.theme().var("--rentner-surface").is_none());
 }
 
 #[test]
 fn print_media_and_layers_apply_on_paper() {
-    let system = from_css(&[
-        "@layer base { :root { --rentner-muted: #555555 } }
+    let system = from_css(&["@layer base { :root { --rentner-muted: #555555 } }
          @media print { .rentner-pdf { --rentner-border: #444444 } }
-         @media screen, (prefers-color-scheme: dark) { :root { --rentner-border: #000000 } }",
-    ]);
+         @media screen, (prefers-color-scheme: dark) { :root { --rentner-border: #000000 } }"]);
     assert_eq!(background(&system, "bg-(--rentner-muted)"), "#555555");
     assert_eq!(background(&system, "bg-(--rentner-border)"), "#444444");
 }
 
 #[test]
 fn var_and_theme_fallbacks_resolve() {
-    let system = from_css(&[
-        "@theme inline {
+    let system = from_css(&["@theme inline {
             --color-a: var(--undefined-token, #010101);
             --color-b: --theme(--color-a, #020202);
             --color-c: var(--missing, var(--also-missing, #030303));
-        }",
-    ]);
+        }"]);
     assert_eq!(background(&system, "bg-a"), "#010101");
     assert_eq!(background(&system, "bg-b"), "#010101");
     assert_eq!(background(&system, "bg-c"), "#030303");
@@ -444,7 +438,10 @@ fn real_tailwind_projects_and_sibling_tokens() {
     assert_eq!(background(&system, "bg-rentner-accent"), "#2563eb");
     // … and its surface to the paper value instead of the dark UI default.
     assert_eq!(background(&system, "bg-rentner-surface"), "#ffffff");
-    assert_eq!(hex(style(&system, "text-rentner-foreground").color), "#111827");
+    assert_eq!(
+        hex(style(&system, "text-rentner-foreground").color),
+        "#111827"
+    );
     // An app that sets dark tokens on `:root` keeps paper colors in `.rentner-pdf`.
     let dark = ":root { --rentner-surface: #181a1f } .rentner-pdf { --rentner-surface: #ffffff }";
     let system = from_css(&[RENTNER_TABLE_THEME_CSS, dark]);

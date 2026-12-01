@@ -46,7 +46,10 @@ const IGNORED_ON_RESET: &[(&str, &[&str])] = &[
             "--text-underline-offset",
         ],
     ),
-    ("--grid-column", &["--grid-column-start", "--grid-column-end"]),
+    (
+        "--grid-column",
+        &["--grid-column-start", "--grid-column-end"],
+    ),
     ("--grid-row", &["--grid-row-start", "--grid-row-end"]),
 ];
 
@@ -74,7 +77,11 @@ impl ThemeSource {
                     default,
                 } => self.set_theme(name, value, default, origin),
                 ThemeOp::Remove { name, default } => {
-                    if !(default && self.theme.get(&name).is_some_and(|existing| !existing.default))
+                    if !(default
+                        && self
+                            .theme
+                            .get(&name)
+                            .is_some_and(|existing| !existing.default))
                     {
                         self.theme.remove(&name);
                     }
@@ -113,7 +120,12 @@ impl ThemeSource {
             }
             return;
         }
-        self.set_theme(name.to_owned(), value.trim().to_owned(), false, Origin::Variables);
+        self.set_theme(
+            name.to_owned(),
+            value.trim().to_owned(),
+            false,
+            Origin::Variables,
+        );
         self.overrides.insert(
             name.to_owned(),
             Entry {
@@ -124,7 +136,12 @@ impl ThemeSource {
     }
 
     fn set_theme(&mut self, name: String, value: String, default: bool, origin: Origin) {
-        if default && self.theme.get(&name).is_some_and(|existing| !existing.default) {
+        if default
+            && self
+                .theme
+                .get(&name)
+                .is_some_and(|existing| !existing.default)
+        {
             return;
         }
         self.theme.insert(

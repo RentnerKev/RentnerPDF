@@ -45,7 +45,11 @@ const ROOT_FONT_SIZE_PX: std::ops::RangeInclusive<f32> = 1.0..=1_000.0;
 static BUILT_IN: LazyLock<(ThemeSource, Vec<ThemeIssue>)> = LazyLock::new(|| {
     let mut source = ThemeSource::default();
     let mut issues = Vec::new();
-    for css in [TAILWIND_THEME_CSS, RENTNERPDF_TAILWIND_CSS, PAPER_TOKENS_CSS] {
+    for css in [
+        TAILWIND_THEME_CSS,
+        RENTNERPDF_TAILWIND_CSS,
+        PAPER_TOKENS_CSS,
+    ] {
         let read = read_theme_css(css, &[]);
         issues.extend(read.issues.iter().map(|issue| ThemeIssue::Css {
             origin: Origin::BuiltIn,

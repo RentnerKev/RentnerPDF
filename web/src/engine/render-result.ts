@@ -18,12 +18,14 @@ const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
     'UNSUPPORTED_CLASS',
     'IGNORED_VARIANT',
     'NO_EFFECT',
+    'INVALID_THEME',
 ])
 
 const isWarningCode = (value: string): value is RentnerPdfWarningCode =>
     warningCodes.has(value)
 
-const toWarning = (
+/** Converts a binding's warning; `locate` adds the JSX source of its node. */
+export const toWarning = (
     { code, message, path, class: className, suggestion }: BackendWarning,
     locate: SourceLocator | undefined,
 ): RenderWarning => {

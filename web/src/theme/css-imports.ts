@@ -1,0 +1,129 @@
+import type { CssImport, ImportKind } from './Types/css-imports.ts'
+
+const isSpace = (character: string | undefined): boolean =>
+    character !== undefined && /\s/.test(character)
+
+/** The index after a string starting at `start` (its quote). */
+const skipString = (css: string, start: number): number => {
+    const quote = css[start]
+    let index = start + 1
+    while (index < css.length && css[index] !== quote) {
+        index += css[index] === '\\' ? 2 : 1
+    }
+    return Math.min(index + 1, css.length)
+}
+
+/** The index after a comment starting at `start`, or the end of the text. */
+const skipComment = (css: string, start: number): number => {
+    const end = css.indexOf('*/', start + 2)
+    return end === -1 ? css.length : end + 2
+}
+
+/** Reads a string literal's content; an unterminated one runs to the end. */
+const unquote = (literal: string): string =>
+    literal.length > 1 && literal.endsWith(literal.charAt(0))
+        ? literal.slice(1, -1)
+        : literal.slice(1)
+
+/** Splits `url(x) layer(base) print` into the specifier and the rest. */
+const parsePrelude = (prelude: string): CssImport | undefined => {
+    const text = prelude.trim()
+    let specifier: string
+    let rest: string
+    let url = false
+    if (text.startsWith('"') || text.startsWith("'")) {
+        const end = skipString(text, 0)
+        specifier = unquote(text.slice(0, end))
+        rest = text.slice(end)
+    } else if (/^url\(/i.test(text)) {
+        const close = text.indexOf(')')
+        if (close === -1) return undefined
+        const inner = text.slice(4, close).trim()
+        specifier =
+            inner.startsWith('"') || inner.startsWith("'")
+                ? unquote(inner)
+                : inner
+        rest = text.slice(close + 1)
+        url = true
+    } else {
+        return undefined
+    }
+    const media = rest
+        .replace(/\b(?:layer|supports|source|theme|prefix)\((?:[^()]|\([^()]*\))*\)/gi, ' ')
+        .replace(/\blayer\b/gi, ' ')
+        .trim()
+        .replace(/\s+/g, ' ')
+    return { specifier, url, media }
+}
+
+/**
+ * The top-level `@import` statements of a stylesheet, in order. Comments,
+ * strings and blocks are skipped; nothing is fetched.
+ */
+export function cssImports(css: string): CssImport[] {
+    const imports: CssImport[] = []
+    let depth = 0
+    let index = 0
+    while (index < css.length) {
+        const character = css[index]
+        if (character === '/' && css[index + 1] === '*') {
+            index = skipComment(css, index)
+        } else if (character === '"' || character === "'") {
+            index = skipString(css, index)
+        } else if (character === '{') {
+            depth += 1
+            index += 1
+        } else if (character === '}') {
+            depth = Math.max(0, depth - 1)
+            index += 1
+        } else if (
+            depth === 0 &&
+            character === '@' &&
+            css.slice(index + 1, index + 7).toLowerCase() === 'import' &&
+            (isSpace(css[index + 7]) || css[index + 7] === '"' || css[index + 7] === "'" || css[index + 7] === 'u')
+        ) {
+            let end = index + 7
+            while (end < css.length && css[end] !== ';' && css[end] !== '{') {
+                if (css[end] === '"' || css[end] === "'") end = skipString(css, end)
+                else if (css[end] === '/' && css[end + 1] === '*') end = skipComment(css, end)
+                else end += 1
+            }
+            const parsed = parsePrelude(css.slice(index + 7, end))
+            if (parsed !== undefined) imports.push(parsed)
+            index = end
+        } else {
+            index += 1
+        }
+    }
+    return imports
+}
+
+/** Whether an import's media query list applies to paper. */
+export const appliesToPrint = (media: string): boolean =>
+    media === '' ||
+    media
+        .split(',')
+        .map((query) => query.trim().toLowerCase().replace(/^only\s+/, ''))
+        .some((query) => query === 'print' || query === 'all')
+
+/** How `themeFromCssFile()` treats an import specifier. */
+export function importKind({ specifier, url }: CssImport): ImportKind {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(specifier) && !/^[a-z]:[\\/]/i.test(specifier)) {
+        return specifier.toLowerCase().startsWith('file:') ? 'refused' : 'skipped'
+    }
+    if (specifier.startsWith('/') || specifier.startsWith('\\') || /^[a-z]:[\\/]/i.test(specifier)) {
+        return 'refused'
+    }
+    if (specifier.startsWith('./') || specifier.startsWith('../')) {
+        return 'relative'
+    }
+    if (url) return 'relative'
+    if (
+        specifier === 'tailwindcss' ||
+        specifier.startsWith('tailwindcss/') ||
+        specifier === '@rentnerkev/pdf/tailwind.css'
+    ) {
+        return 'built-in'
+    }
+    return specifier.startsWith('@rentnerkev/') ? 'package' : 'skipped'
+}
