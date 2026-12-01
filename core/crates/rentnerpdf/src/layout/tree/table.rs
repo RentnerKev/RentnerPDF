@@ -8,7 +8,7 @@
 //! IR paths address body rows like element rows (`children[row]`), the
 //! header row as `.columns` and the footer row as `.footer`.
 
-use super::{BoxId, BoxKind, Builder, NodeRole};
+use super::{BoxId, BoxKind, Builder, NodeRole, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{RunningTotals, TableChild, TableColumn, TableNode};
 use crate::layout::table::{
@@ -239,23 +239,26 @@ impl Builder<'_> {
         style: &NodeStyle,
         lang: Option<&str>,
     ) -> Result<BoxId, Error> {
-        let leaf = match &style.text {
-            Some(text_style) => {
-                TextLeaf::new(&mut self.typesetter, self.fonts, text, text_style, lang)
-            }
-            None => Err(Error::new(
-                ErrorCode::Internal,
-                "text node without text style",
-            )),
-        }
-        .map_err(|error| error.at(self.tree.path(parent)))?;
-        self.push(
+        let Some(text_style) = &style.text else {
+            return Err(
+                Error::new(ErrorCode::Internal, "text node without text style")
+                    .at(self.tree.path(parent)),
+            );
+        };
+        let leaf = TextLeaf::unshaped(self.fonts, text_style, lang);
+        let id = self.push(
             style,
             NodeRole::Text,
             Some(parent),
             0,
             BoxKind::Text(Box::new(leaf)),
-        )
+        )?;
+        self.pending.push(PendingText {
+            id,
+            text: text.to_owned(),
+            at: PendingPath::Parent(parent),
+        });
+        Ok(id)
     }
 }
 

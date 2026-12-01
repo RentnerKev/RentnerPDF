@@ -28,6 +28,11 @@ impl FontId {
     pub fn index(self) -> usize {
         self.0
     }
+
+    #[cfg(test)]
+    pub(crate) fn from_index(index: usize) -> Self {
+        Self(index)
+    }
 }
 
 /// Family, weight and style the engine read from a registered font.

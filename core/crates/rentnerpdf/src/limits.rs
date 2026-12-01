@@ -1,6 +1,12 @@
 //! Resource limits for untrusted input (D-14): generous defaults, configurable.
 
 /// Upper bounds checked while decoding and laying out a document.
+///
+/// Every render checks its own document against them, so a batch of
+/// renders never adds up its documents. [`Limits::unlimited`] lifts all of
+/// them for trusted input; the parsers' fixed bounds stay (JSON nests at
+/// most 128 values, React markup at most 256 elements, usvg reads at most
+/// 1,000,000 SVG elements), so no input can exhaust the stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// Size of the encoded IR input in bytes.
@@ -24,6 +30,37 @@ pub struct Limits {
     /// Elements of one SVG after `<use>` references are expanded, counted
     /// before the SVG is converted, so reference bombs fail early.
     pub max_svg_elements: usize,
+    /// UTF-8 bytes of one paragraph: a text node, a table cell's text or a
+    /// placeholder's text. Shaping needs about 20 bytes of memory per byte
+    /// of text, so one huge text node cannot exhaust memory.
+    pub max_text_bytes: usize,
+    /// Bytes of one font file, checked when the font is registered.
+    pub max_font_bytes: usize,
+}
+
+impl Limits {
+    /// No configurable limit: for trusted batch jobs only.
+    ///
+    /// ```
+    /// let limits = rentnerpdf::Limits::unlimited();
+    /// assert_eq!(limits.max_pages, usize::MAX);
+    /// ```
+    #[must_use]
+    pub fn unlimited() -> Self {
+        Self {
+            max_input_bytes: usize::MAX,
+            max_pages: usize::MAX,
+            max_nodes: usize::MAX,
+            max_depth: usize::MAX,
+            max_class_name_bytes: usize::MAX,
+            max_classes: usize::MAX,
+            max_asset_bytes: usize::MAX,
+            max_image_pixels: u64::MAX,
+            max_svg_elements: usize::MAX,
+            max_text_bytes: usize::MAX,
+            max_font_bytes: usize::MAX,
+        }
+    }
 }
 
 impl Default for Limits {
@@ -44,6 +81,12 @@ impl Default for Limits {
             // A detailed chart has a few thousand elements; usvg's own hard
             // limit is 1,000,000.
             max_svg_elements: 200_000,
+            // A whole novel chapter without a break is far below; shaping
+            // 4 MiB takes about 100 MiB of memory.
+            max_text_bytes: 4 * 1024 * 1024,
+            // Large CJK fonts have 20–30 MiB; collections are read up to
+            // their first face, but the whole file stays in memory.
+            max_font_bytes: 64 * 1024 * 1024,
         }
     }
 }

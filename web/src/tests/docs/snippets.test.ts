@@ -129,6 +129,19 @@ describe('usage snippets', () => {
         expect(exported<unknown[]>(module, 'warnings')).toEqual([])
         expect(exported<unknown[]>(module, 'diagnostics')).toEqual([])
         expect(exported<string>(module, 'backend')).toBe('wasm')
+        expect(exported<Engine>(module, 'service').threads).toBe(4)
+        expect(exported<string>(module, 'cancelled')).toBe('ABORTED')
+        expect(exported<Uint8Array>(module, 'inTime')).toEqual(pdf)
+        expect(exported<number>(module, 'batchPages')).toBe(3)
+    })
+
+    test('a streamed response carries the PDF', async () => {
+        const download = exported<() => Response>(
+            'usage/engine.tsx',
+            'download',
+        )
+        const body = new Uint8Array(await download().arrayBuffer())
+        expect(body).toEqual(exported<Uint8Array>('usage/engine.tsx', 'pdf'))
     })
 
     test('React route handler returns a PDF response', async () => {

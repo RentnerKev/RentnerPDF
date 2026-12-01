@@ -3,6 +3,14 @@ import type { ThemeInput } from '../../theme/Types/theme.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import type { WasmModuleSource } from '../../wasm/loader.ts'
 import type { BackendChoice, BackendName } from './backend.ts'
+import type { LimitsInput } from './limits.ts'
+import type {
+    BatchOptions,
+    BatchRendered,
+    BatchResult,
+    EngineStats,
+    RenderOptions,
+} from './render-options.ts'
 import type { PdfBytes, RenderResult, RenderWarning } from './render-result.ts'
 
 /**
@@ -50,6 +58,21 @@ export interface EngineOptions {
     /** Sizes of the engine's caches, which repeated renders share. */
     cache?: CacheOptions
     /**
+     * Native backend: the engine's threads. At most this many documents
+     * render at the same time, whatever the number of `render()` calls or
+     * batches, and each render shapes its paragraphs on a pool of this
+     * size. `'auto'` (the default) takes one per core. The output is the
+     * same for every thread count. The WebAssembly backend renders on the
+     * calling thread and ignores it.
+     */
+    threads?: number | 'auto'
+    /**
+     * Resource limits for untrusted documents, checked for each document
+     * on its own: overrides of the defaults, or `'unlimited'` for trusted
+     * batch jobs.
+     */
+    limits?: LimitsInput
+    /**
      * The engine implementation. `auto` (the default) uses the native addon
      * when it loads for this platform and falls back to the WebAssembly
      * engine from `@rentnerkev/pdf-wasm`; `native` and `wasm` use only that
@@ -73,6 +96,14 @@ export interface CacheOptions {
      * cache. An integer up to 4 GiB; defaults to 64 MiB.
      */
     imageBytesMax?: number
+    /**
+     * Shaped runs of text (up to 256 bytes each: labels, table cells,
+     * short lines), found by font, script, language and text, so a text
+     * that repeats within a document or across renders is shaped once.
+     * Runs not used for a while go first; `0` disables the cache. Defaults
+     * to 16,384 runs (about 4 MiB). The cache never changes the output.
+     */
+    shapedRunsMax?: number
 }
 
 export interface Engine {
@@ -84,17 +115,55 @@ export interface Engine {
      * invalid token values, undefined variables. Empty for a sound theme.
      */
     readonly themeWarnings: readonly RenderWarning[]
+    /** The engine's thread count; always 1 on WebAssembly. */
+    readonly threads: number
     /**
      * Evaluates the components, then renders: off the event loop on the
-     * native backend (libuv thread pool); on the calling thread on the
+     * native backend (the engine's threads); on the calling thread on the
      * WebAssembly backend. Components may be `async`.
      */
-    render(input: RenderInput): Promise<PdfBytes>
+    render(input: RenderInput, options?: RenderOptions): Promise<PdfBytes>
     /** Renders like `render` and also returns the page count and warnings. */
-    renderDetailed(input: RenderInput): Promise<RenderResult>
+    renderDetailed(
+        input: RenderInput,
+        options?: RenderOptions,
+    ): Promise<RenderResult>
     /**
      * Renders on the calling thread; for scripts and CLIs. Components must be
-     * synchronous: an `async` component fails with `INVALID_DOCUMENT`.
+     * synchronous: an `async` component fails with `INVALID_DOCUMENT`. An
+     * aborted `signal` stops it only before it starts.
      */
-    renderSync(input: RenderInput): PdfBytes
+    renderSync(input: RenderInput, options?: RenderOptions): PdfBytes
+    /**
+     * Renders many documents, each like `renderDetailed`, and yields their
+     * results in input order as they are ready. Documents come from an
+     * array, a generator or an async iterable (a database cursor, a
+     * stream) and are read only when a slot is free (`concurrency`), so
+     * memory stays bounded; limits apply to each document on its own. A
+     * document that fails yields `{ ok: false, error }` unless
+     * `stopOnError` is set. Breaking out of the loop cancels the documents
+     * in progress. On WebAssembly documents render one after another.
+     */
+    renderMany(
+        documents: Iterable<RenderInput> | AsyncIterable<RenderInput>,
+        options: BatchOptions & { readonly stopOnError: true },
+    ): AsyncIterable<BatchRendered>
+    renderMany(
+        documents: Iterable<RenderInput> | AsyncIterable<RenderInput>,
+        options?: BatchOptions,
+    ): AsyncIterable<BatchResult>
+    /**
+     * Renders like `render` and returns the PDF as a stream of chunks, for
+     * example for `new Response(stream)`. The render starts at once; the
+     * stream errors with the render's error, and cancelling it cancels the
+     * render. The engine writes the whole document before the first chunk
+     * (krilla buffers it); streaming pages while they are written is
+     * planned after 1.0.
+     */
+    renderToStream(
+        input: RenderInput,
+        options?: RenderOptions,
+    ): ReadableStream<Uint8Array<ArrayBuffer>>
+    /** Cache sizes and hit counts, and the renders in progress. */
+    stats(): EngineStats
 }

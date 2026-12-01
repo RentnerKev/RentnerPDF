@@ -30,12 +30,15 @@ import { createEngine } from '@rentnerkev/pdf'
 
 const engine = await createEngine() // once per process, not per request
 
-// Native renders run on the libuv thread pool; render in parallel batches.
-const pdfs = await Promise.all(
-    customers.map((customer) =>
-        engine.render(<Statement customer={customer} />),
-    ),
-)
+// renderMany keeps the engine's threads busy and memory bounded; with
+// stopOnError the first failure ends the batch, so every result rendered.
+const pdfs: Uint8Array[] = []
+for await (const { pdf } of engine.renderMany(
+    customers.map((customer) => <Statement customer={customer} />),
+    { stopOnError: true },
+)) {
+    pdfs.push(pdf)
+}
 // #endregion batch
 
 export { pdfs }

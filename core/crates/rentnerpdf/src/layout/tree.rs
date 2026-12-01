@@ -22,11 +22,12 @@ use crate::ir::{
     TextPart, VariantKind,
 };
 use crate::navigation::{self, Navigation};
+use crate::parallel::Parallel;
 use crate::style::{
     BreakBetween, BreakInside, DocumentStyles, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition,
     PageStyle, Position,
 };
-use crate::text::{FontRegistry, Typesetter};
+use crate::text::{FontRegistry, TextContext, Typesetter};
 
 /// Index of a node in the [`BoxTree`] arena.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -222,11 +223,15 @@ pub(super) struct BoxTree {
 
 impl BoxTree {
     /// Builds the tree for `document`, shapes every text node and sizes
-    /// image nodes from their headers in `images`.
+    /// image nodes from their headers in `images`. The texts are shaped
+    /// after the tree is built, in parallel on `parallel`, and set in
+    /// document order, so the first error in document order is reported
+    /// whatever the thread count.
     pub(super) fn build(
         document: &Document,
         styles: &DocumentStyles,
-        fonts: &FontRegistry,
+        text: TextContext<'_>,
+        parallel: Parallel<'_>,
         assets: &Assets,
     ) -> Result<Self, Error> {
         let mut builder = Builder {
@@ -241,9 +246,11 @@ impl BoxTree {
                 body_fields: Vec::new(),
                 has_dynamic_content: false,
             },
-            typesetter: Typesetter::new(fonts),
-            fonts,
+            typesetter: Typesetter::new(text),
+            text,
+            fonts: text.fonts,
             assets,
+            pending: Vec::new(),
             names: HashMap::new(),
             template: 0,
             region: None,
@@ -252,6 +259,7 @@ impl BoxTree {
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
         }
+        builder.shape_pending(parallel)?;
         builder.estimate_fields()?;
         Ok(builder.tree)
     }
@@ -317,8 +325,11 @@ mod table;
 struct Builder<'a> {
     tree: BoxTree,
     typesetter: Typesetter<'a>,
+    text: TextContext<'a>,
     fonts: &'a FontRegistry,
     assets: &'a Assets,
+    /// Text leaves to shape once the tree is built, in document order.
+    pending: Vec<PendingText>,
     /// Marker names to their index.
     names: HashMap<String, usize>,
     /// The template being built.
@@ -327,6 +338,22 @@ struct Builder<'a> {
     region: Option<usize>,
     /// Every text with placeholders, shaped with estimates after the build.
     fields: Vec<BoxId>,
+}
+
+/// A text leaf waiting for its text to be shaped.
+struct PendingText {
+    id: BoxId,
+    text: String,
+    /// Where an error of the text points.
+    at: PendingPath,
+}
+
+#[derive(Clone, Copy)]
+enum PendingPath {
+    /// Child `index` of `parent`: a text node.
+    Child { parent: BoxId, index: usize },
+    /// The parent's path: a generated text such as a table cell's value.
+    Parent(BoxId),
 }
 
 impl Builder<'_> {
@@ -558,6 +585,42 @@ impl Builder<'_> {
         Some(segments.into_boxed_slice())
     }
 
+    /// Shapes the text of every pending leaf, in parallel, and sets the
+    /// results in document order.
+    fn shape_pending(&mut self, parallel: Parallel<'_>) -> Result<(), Error> {
+        let pending = std::mem::take(&mut self.pending);
+        let text = self.text;
+        // The leaves, not the tree: Taffy's styles cannot be shared
+        // between threads.
+        let jobs: Vec<(Option<&TextLeaf>, &str)> = pending
+            .iter()
+            .map(|job| (self.tree.node(job.id).text(), job.text.as_str()))
+            .collect();
+        let results = parallel.map(
+            &jobs,
+            || Typesetter::new(text),
+            |typesetter, (leaf, text)| match leaf {
+                Some(leaf) => leaf.shape(typesetter, text),
+                None => Err(Error::new(
+                    ErrorCode::Internal,
+                    "a pending text is not a text box",
+                )),
+            },
+        );
+        for (job, result) in pending.iter().zip(results) {
+            let shaped = result.map_err(|error| {
+                error.at(match job.at {
+                    PendingPath::Child { parent, index } => self.tree.child_path(parent, index),
+                    PendingPath::Parent(parent) => self.tree.path(parent),
+                })
+            })?;
+            if let BoxKind::Text(leaf) = &mut self.tree.node_mut(job.id).kind {
+                leaf.apply(shaped);
+            }
+        }
+        Ok(())
+    }
+
     /// Shapes every text with placeholders with its estimated values.
     fn estimate_fields(&mut self) -> Result<(), Error> {
         for id in std::mem::take(&mut self.fields) {
@@ -612,26 +675,15 @@ impl Builder<'_> {
                         (None, TextContent::Plain(plain)) => plain.clone(),
                         (None, content) => content.literal(),
                     };
-                    let leaf = match &style.text {
-                        Some(text_style) => TextLeaf::new(
-                            &mut self.typesetter,
-                            self.fonts,
-                            &initial,
-                            text_style,
-                            text.lang.as_deref().or(lang),
-                        ),
-                        None => Err(Error::new(
+                    let Some(text_style) = &style.text else {
+                        return Err(Error::new(
                             ErrorCode::Internal,
                             "text node without text style",
-                        )),
+                        )
+                        .at(self.tree.child_path(parent, index)));
                     };
-                    let mut leaf = match leaf {
-                        Ok(leaf) => leaf,
-                        Err(error) => {
-                            // The path needs the node's place in the tree.
-                            return Err(error.at(self.tree.child_path(parent, index)));
-                        }
-                    };
+                    let mut leaf =
+                        TextLeaf::unshaped(self.fonts, text_style, text.lang.as_deref().or(lang));
                     let has_fields = segments.is_some();
                     leaf.fields = segments.map(|segments| {
                         Box::new(FieldText {
@@ -647,6 +699,12 @@ impl Builder<'_> {
                         index,
                         BoxKind::Text(Box::new(leaf)),
                     )?;
+                    // The path of an error needs the node's place in the tree.
+                    self.pending.push(PendingText {
+                        id,
+                        text: initial,
+                        at: PendingPath::Child { parent, index },
+                    });
                     if has_fields {
                         self.fields.push(id);
                         match self.region {

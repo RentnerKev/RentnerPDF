@@ -25,6 +25,7 @@ use krilla::{Document as PdfDocument, SerializeSettings};
 use krilla_svg::{SurfaceExt, SvgSettings};
 
 use crate::assets::Assets;
+use crate::cancel::CancelToken;
 use crate::display::{
     DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
     PageLabel, PdfPageItem, Position,
@@ -59,11 +60,15 @@ impl krilla::text::Glyph for PdfGlyph<'_> {
     }
 }
 
+/// Writes the PDF; `cancel` is checked for every page. krilla serializes
+/// the whole document in its final step (fonts, images, page streams),
+/// which cannot be interrupted.
 pub(crate) fn write(
     list: &DisplayList,
     fonts: &FontRegistry,
     assets: &Assets,
     meta: &Meta,
+    cancel: &CancelToken,
 ) -> Result<Vec<u8>, Error> {
     let mut document = PdfDocument::new_with(SerializeSettings::default());
     document.set_metadata(crate::metadata::metadata(meta));
@@ -84,6 +89,7 @@ pub(crate) fn write(
     // with a location, which is the index into this list plus one.
     let mut asset_paths: Vec<&str> = Vec::new();
     for page in &list.pages {
+        cancel.check()?;
         let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
                 ErrorCode::Internal,

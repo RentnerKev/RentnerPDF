@@ -1,5 +1,7 @@
 import type { DataChannel } from '../../ir/ir.generated.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
+import type { Limits } from './limits.ts'
+import type { EngineStats } from './render-options.ts'
 
 /** The engine implementations: the Node-API addon or the WebAssembly build. */
 export type BackendName = 'native' | 'wasm'
@@ -61,18 +63,34 @@ export interface BackendRenderResult {
     readonly diagnostics: readonly BackendWrapDiagnostic[]
 }
 
-/** An engine of one backend with its fonts registered. */
+/**
+ * An engine of one backend with its fonts registered. A `signal` cancels a
+ * native render while it runs; the WebAssembly backend renders
+ * synchronously and leaves signals to the caller.
+ */
 export interface Backend {
     readonly name: BackendName
     /** `INVALID_THEME` warnings for the parts of the theme the engine could not read. */
     readonly themeWarnings: readonly BackendWarning[]
-    render(document: EncodedDocument): Promise<Uint8Array>
-    renderDetailed(document: EncodedDocument): Promise<BackendRenderResult>
+    /** The engine's thread count; 1 on WebAssembly. */
+    readonly threads: number
+    render(document: EncodedDocument, signal?: AbortSignal): Promise<Uint8Array>
+    renderDetailed(
+        document: EncodedDocument,
+        signal?: AbortSignal,
+    ): Promise<BackendRenderResult>
     renderSync(document: EncodedDocument): Uint8Array
-    renderMarkup(document: EncodedMarkup): Promise<Uint8Array>
-    renderMarkupDetailed(document: EncodedMarkup): Promise<BackendRenderResult>
+    renderMarkup(
+        document: EncodedMarkup,
+        signal?: AbortSignal,
+    ): Promise<Uint8Array>
+    renderMarkupDetailed(
+        document: EncodedMarkup,
+        signal?: AbortSignal,
+    ): Promise<BackendRenderResult>
     /** The IR paths of the markup's elements that carry a `debug` id. */
     markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
+    stats(): EngineStats
 }
 
 /** What every backend needs to create its engine. */
@@ -82,6 +100,12 @@ export interface BackendOptions {
     readonly strict: boolean
     /** `EngineOptions.cache.imageBytesMax`; `undefined` keeps the default. */
     readonly imageCacheBytes: number | undefined
+    /** `EngineOptions.cache.shapedRunsMax`; `undefined` keeps the default. */
+    readonly shapedRunsMax?: number | undefined
+    /** `EngineOptions.threads`; `undefined` takes one per core. */
+    readonly threads?: number | undefined
+    /** `EngineOptions.limits`, validated; `Infinity` lifts a limit. */
+    readonly limits?: Limits | undefined
     /** `EngineOptions.theme` and `rootFontSize`; `undefined` keeps the built-in theme. */
     readonly theme?: BackendTheme | undefined
 }

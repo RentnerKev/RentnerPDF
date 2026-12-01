@@ -348,7 +348,12 @@ fn value_cells_and_running_totals_show_formatted_numbers() {
     );
     assert_eq!(text_of(&laid, text), "1,00 €");
 
-    let texts = shape_totals(&laid.tree, &mut laid.pagination, &super::FONTS).expect("shaped");
+    let texts = shape_totals(
+        &laid.tree,
+        &mut laid.pagination,
+        super::text_context(&super::FONTS, &crate::limits::Limits::default()),
+    )
+    .expect("shaped");
     let fragments: Vec<(BoxId, Vec<i128>, std::ops::Range<usize>)> = laid
         .pagination
         .pages

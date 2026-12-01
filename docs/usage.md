@@ -201,7 +201,7 @@ export async function invoiceResponse(id: string): Promise<Response> {
 ```
 
 - Keep the project's JSX setup; `react` and `react-dom` 19 are optional peer dependencies.
-- Load data with `use()` (inside or outside `<Suspense>`), not with `async` components. Every error React reports fails the render, also inside `<Suspense>`, with React's `componentStack`. `timeoutMs` and `signal` abort a render that waits too long (`ABORTED`).
+- Load data with `use()` (inside or outside `<Suspense>`), not with `async` components. Every error React reports fails the render, also inside `<Suspense>`, with React's `componentStack`. `timeoutMs` and `signal` abort a render that takes too long (`ABORTED`), React and the engine alike.
 - `renderToPdfDetailed()` returns page count, warnings and wrap diagnostics like `engine.renderDetailed()`. Without `engine`, the default engine of `render()` is used.
 - Run servers with `NODE_ENV=production`: React's development build is about five times slower on element-heavy documents.
 - Effects never run and state keeps its initial value: a document is rendered once.
@@ -304,8 +304,28 @@ export const engine = await createEngine({
 | `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                       |
 | `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                          |
 | `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                              |
+| `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                              |
+| `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one           |
+| `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                   |
 | `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                    |
 | `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers     |
+
+Caches and threads never change the output: every thread count and cache state renders the same bytes.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#options -->
+
+```tsx
+// A service that renders documents from untrusted input: four threads,
+// tighter limits and a larger cache of shaped text.
+export const service = await createEngine({
+    threads: 4,
+    cache: { shapedRunsMax: 50_000 },
+    limits: { maxPages: 500, maxImagePixels: 25_000_000 },
+})
+
+// Trusted batch jobs can lift every limit.
+export const batchJobs = await createEngine({ limits: 'unlimited' })
+```
 
 Render methods take a JSX element or a factory document:
 
@@ -334,13 +354,82 @@ const sameBytes: Uint8Array = engine.renderSync(letter)
 
 `render(element)` from the main package creates a default engine (bundled fonts, default options) on first use and reuses it; use your own engine for fonts, themes or `strict`.
 
-**Backends.** Both render the same input to the same bytes. The native engine renders on the libuv thread pool, off the event loop. The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works.
+**Backends.** Both render the same input to the same bytes. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#backend -->
 
 ```tsx
 const wasm = await createEngine({ backend: 'wasm' })
 const backend = wasm.backend // 'wasm'; 'auto' gives 'native' where the addon loads
+```
+
+### Cancellation
+
+Every render takes a `signal`. An aborted signal rejects the render with `ABORTED` (the signal's reason as `cause`) at once; the native engine stops working on the document at its next page or paragraph, and a render still waiting for a thread never starts. A WebAssembly render blocks its thread, so only a signal that aborted before it started stops it.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#cancel -->
+
+```tsx
+import { RentnerPdfError } from '@rentnerkev/pdf'
+
+// The client went away: the render rejects with ABORTED at once, and the
+// native engine stops at its next page or paragraph.
+const controller = new AbortController()
+const rendering = engine.render(letter, { signal: controller.signal })
+controller.abort()
+let cancelled = ''
+try {
+    await rendering
+} catch (error) {
+    if (error instanceof RentnerPdfError) cancelled = error.code // 'ABORTED'
+}
+
+// A time limit for one render.
+const inTime = await engine.render(letter, {
+    signal: AbortSignal.timeout(10_000),
+})
+```
+
+### Many documents
+
+`renderMany()` takes an array, a generator or an async iterable (a database cursor) of documents and yields each document's result in input order: `{ ok: true, index, pdf, pageCount, warnings, diagnostics }` or `{ ok: false, index, error }`. It reads the next document only when one of `concurrency` slots is free (default: twice the engine's threads; one on WebAssembly), so neither the input nor the results pile up, and limits apply to each document on its own. `stopOnError: true` ends the batch at the first failure instead; `signal` and breaking out of the loop cancel the documents in progress.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#many -->
+
+```tsx
+const names = ['Ms Musterfrau', 'Mr Mustermann', 'Dr Beispiel']
+
+// Results arrive in input order as they are ready. The next document is
+// read only when a slot is free, so a generator of 100,000 letters needs
+// the memory of a few; a failed document does not end the batch.
+let batchPages = 0
+for await (const result of engine.renderMany(
+    names.map((name) => (
+        <Document title="Letter">
+            <Page size="A4" className="p-page">
+                <Text>Dear {name},</Text>
+            </Page>
+        </Document>
+    )),
+)) {
+    if (result.ok)
+        batchPages += result.pageCount // and store result.pdf
+    else console.error(`letter ${result.index} failed`, result.error)
+}
+```
+
+### Streams
+
+`renderToStream()` returns the PDF as a `ReadableStream` of 64 KiB chunks; cancelling the stream cancels the render. The engine writes the whole document before the first chunk, because the PDF writer (krilla) keeps the document until it is finished; writing pages into the stream while they are rendered is planned after 1.0.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#stream -->
+
+```tsx
+// The PDF as a stream of chunks, for example as a response body.
+export const download = (): Response =>
+    new Response(engine.renderToStream(letter), {
+        headers: { 'content-type': 'application/pdf' },
+    })
 ```
 
 ## Components
@@ -863,7 +952,7 @@ try {
 | `UNSUPPORTED_CLASS` | A class or value problem in `strict` mode                                                    |
 | `LIMIT_EXCEEDED`    | A [limit](#limits) was hit                                                                   |
 | `INCOMPLETE_RENDER` | The React render did not complete (an error or pending `<Suspense>` boundary)                |
-| `ABORTED`           | `signal` or `timeoutMs` of `renderToPdf` stopped the render                                  |
+| `ABORTED`           | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render                              |
 | `INTERNAL`          | A bug in RentnerPDF; please report it                                                        |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack.
@@ -937,24 +1026,29 @@ Reasons: `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL` (split anyw
 
 ## Limits
 
-The engine refuses inputs beyond these limits with `LIMIT_EXCEEDED` (or a warning for themes). They are fixed for now; configurable limits are planned.
+The engine refuses documents beyond these limits with `LIMIT_EXCEEDED` and the path of the node (themes get warnings instead). Every document is checked on its own, also in `renderMany()`. Override single limits with `createEngine({ limits: { maxPages: 500 } })`; `Infinity` lifts one, `limits: 'unlimited'` lifts all of them for trusted batch jobs. The parsers keep fixed bounds even then (JSON nests at most 128 values, React markup 256 elements, SVGs 1,000,000 elements), so no input exhausts the stack.
 
-| Limit                                   | Value                                                                                     |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Input (JSON or React markup)            | 256 MiB                                                                                   |
-| Pages                                   | 100,000                                                                                   |
-| Nodes (incl. table rows/cells)          | 10,000,000                                                                                |
-| Nesting depth                           | 60                                                                                        |
-| `className` per node                    | 16 KiB, 512 classes                                                                       |
-| Assets (images, SVGs, PDFs, table data) | 256 MiB                                                                                   |
-| Image pixels                            | 100,000,000                                                                               |
-| SVG elements (after `<use>`)            | 200,000                                                                                   |
-| Theme CSS                               | 4 MiB and 50,000 custom properties per stylesheet; `themeFromCssFile()`: 64 files, 16 MiB |
+| Limit                                   | Option              | Default                                                                                   |
+| --------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| Input (JSON or React markup)            | `maxInputBytes`     | 256 MiB                                                                                   |
+| Pages                                   | `maxPages`          | 100,000                                                                                   |
+| Nodes (incl. table rows/cells)          | `maxNodes`          | 10,000,000                                                                                |
+| Nesting depth                           | `maxDepth`          | 60                                                                                        |
+| `className` per node                    | `maxClassNameBytes` | 16 KiB                                                                                    |
+| Classes per `className`                 | `maxClasses`        | 512                                                                                       |
+| Assets (images, SVGs, PDFs, table data) | `maxAssetBytes`     | 256 MiB                                                                                   |
+| Image pixels                            | `maxImagePixels`    | 100,000,000                                                                               |
+| SVG elements (after `<use>`)            | `maxSvgElements`    | 200,000                                                                                   |
+| Text per paragraph (or table cell)      | `maxTextBytes`      | 4 MiB                                                                                     |
+| Font file (checked by `createEngine`)   | `maxFontBytes`      | 64 MiB                                                                                    |
+| Theme CSS                               | –                   | 4 MiB and 50,000 custom properties per stylesheet; `themeFromCssFile()`: 64 files, 16 MiB |
+
+Time limits are signals: `engine.render(document, { signal: AbortSignal.timeout(10_000) })` ([cancellation](#cancellation)).
 
 ## Performance
 
-- **Reuse one engine** per process. It keeps fonts, parsed class strings (up to 8,192 distinct strings) and decoded images between renders. Creating an engine per request repeats that work.
-- **Render in parallel** on the native backend; renders run on the libuv thread pool (`UV_THREADPOOL_SIZE`, default 4):
+- **Reuse one engine** per process. It keeps fonts, parsed class strings (up to 8,192 distinct strings), shaped text runs and decoded images between renders, and owns the threads. Creating an engine per request repeats that work.
+- **Render many documents with `renderMany()`** on the native backend. The engine renders `threads` documents at once (one per core by default) and shapes the paragraphs of a large document in parallel; parallel `render()` calls share the same threads, so a busy server never oversubscribes its cores. `engine.stats()` shows the renders in progress and waiting, and the cache hits:
 
 <!-- snippet: web/src/tests/docs/usage/performance.tsx#batch -->
 
@@ -963,17 +1057,21 @@ import { createEngine } from '@rentnerkev/pdf'
 
 const engine = await createEngine() // once per process, not per request
 
-// Native renders run on the libuv thread pool; render in parallel batches.
-const pdfs = await Promise.all(
-    customers.map((customer) =>
-        engine.render(<Statement customer={customer} />),
-    ),
-)
+// renderMany keeps the engine's threads busy and memory bounded; with
+// stopOnError the first failure ends the batch, so every result rendered.
+const pdfs: Uint8Array[] = []
+for await (const { pdf } of engine.renderMany(
+    customers.map((customer) => <Statement customer={customer} />),
+    { stopOnError: true },
+)) {
+    pdfs.push(pdf)
+}
 ```
 
 - **Large tables:** use `<Table data columns>` instead of thousands of `Row`/`Cell` elements, on both JSX paths.
 - **Images:** pass the same buffer for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
 - **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds about 0.03 ms to an invoice, React about 0.4 ms (S14 in [benchmarks](../benchmarks/README.md); indicative numbers in the [roadmap](planning/10-roadmap.md#phase-3--030-react-and-tailwind-developer-experience)).
+- **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is a few percent, as shaping is a small part of a render.
 - **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker for large documents.
 
 ## Playground

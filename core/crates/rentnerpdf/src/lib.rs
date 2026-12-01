@@ -11,6 +11,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod assets;
+mod cancel;
 mod channel;
 mod decode;
 mod diagnostic;
@@ -23,14 +24,21 @@ mod limits;
 pub mod markup;
 mod metadata;
 mod navigation;
+mod parallel;
 mod pdf;
 mod style;
 mod table;
 pub mod text;
 mod warning;
+#[cfg(not(target_arch = "wasm32"))]
+mod workers;
 
+pub use cancel::CancelToken;
 pub use diagnostic::{WrapDiagnostic, WrapReason};
-pub use engine::{CacheOptions, Engine, EngineOptions, InputFormat, RenderInput, RenderOutput};
+pub use engine::{
+    CacheOptions, Engine, EngineOptions, EngineStats, InputFormat, RenderInput, RenderOutput,
+    Threads,
+};
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
 pub use style::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};

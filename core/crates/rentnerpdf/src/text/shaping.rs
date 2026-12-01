@@ -15,6 +15,7 @@ use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, Sh
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fonts::{Face, FontId, FontRegistry};
 use super::model::{Cluster, Glyph, Run, ShapedParagraph};
+use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::ParagraphStyle;
 use crate::error::{Error, ErrorCode};
 
@@ -42,16 +43,18 @@ pub(crate) struct Shaper {
     analysis: Analysis,
 }
 
-/// The shape plan cache and harfrust's buffer.
+/// The shape plan cache, harfrust's buffer and the glyphs of the last run.
 #[derive(Default)]
 struct Scratch {
     plans: HashMap<PlanKey, ShapePlan>,
     buffer: Buffer,
+    glyphs: Vec<RawGlyph>,
 }
 
 /// What every run of one paragraph shares.
 struct RunContext<'a> {
     fonts: &'a FontRegistry,
+    runs: &'a RunCache,
     analysis: &'a Analysis,
     text: &'a str,
     size: f32,
@@ -65,6 +68,7 @@ impl Shaper {
     pub(crate) fn shape(
         &mut self,
         fonts: &FontRegistry,
+        runs: &RunCache,
         text: String,
         chain: &[FontId],
         style: &ParagraphStyle,
@@ -76,6 +80,7 @@ impl Shaper {
             .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
         let context = RunContext {
             fonts,
+            runs,
             analysis,
             text: &text,
             size: style.font_size,
@@ -238,93 +243,53 @@ fn shape_run(
     chars: Range<usize>,
     segment: &Segment,
 ) -> Result<(), Error> {
-    let Scratch { plans, buffer } = scratch;
     let (analysis, text) = (context.analysis, context.text);
     let face = face(context.fonts, font)?;
     let bytes = analysis.offsets[chars.start]..analysis.offsets[chars.end];
     let rtl = segment.level % 2 == 1;
-    let direction = if rtl {
-        Direction::RightToLeft
-    } else {
-        Direction::LeftToRight
-    };
-    let script = harfrust::Script::from_iso15924_tag(Tag::new(&segment.script));
-    let key = PlanKey {
+    // harfrust keeps five characters of context on each side; the key holds
+    // the same, so a cached run is exactly what shaping would return.
+    let key = RunKey {
         font,
         rtl,
         script: segment.script,
-        language: context.language.clone(),
+        language: context.language.as_ref(),
         ligatures: context.letter_spacing == 0.0,
+        text: &text[bytes.clone()],
+        pre: context_before(&text[segment.input_line.start..bytes.start]),
+        post: context_after(&text[bytes.end..segment.input_line.end]),
     };
-    let features: Vec<Feature> = if key.ligatures {
-        Vec::new()
-    } else {
-        OPTIONAL_LIGATURES
-            .iter()
-            .map(|tag| Feature::new(Tag::new(tag), 0, ..))
-            .collect()
-    };
-    if !plans.contains_key(&key) && plans.len() < MAX_PLANS {
-        let plan = ShapePlan::new(
-            &face.shaper,
-            direction,
-            script,
-            context.language.as_ref(),
-            &features,
-        );
-        plans.insert(key.clone(), plan);
-    }
-    let uncached;
-    let plan = match plans.get(&key) {
-        Some(plan) => plan,
-        None => {
-            uncached = ShapePlan::new(
-                &face.shaper,
-                direction,
-                script,
-                context.language.as_ref(),
-                &features,
-            );
-            &uncached
+    let lookup = context.runs.lookup(&key);
+    let glyphs: &[RawGlyph] = match &lookup {
+        Lookup::Hit(glyphs) => glyphs,
+        Lookup::Miss(hash) => {
+            shape_with_harfrust(context, scratch, face, &key)?;
+            if let Some(hash) = *hash {
+                context.runs.insert(hash, &key, &scratch.glyphs);
+            }
+            &scratch.glyphs
         }
     };
 
-    buffer.clear();
-    buffer.push_str(&text[bytes.clone()]);
-    buffer.set_pre_context(&text[segment.input_line.start..bytes.start]);
-    buffer.set_post_context(&text[bytes.end..segment.input_line.end]);
-    buffer.set_direction(direction);
-    buffer.set_script(script);
-    buffer.set_language(context.language.clone());
-    harfrust::shape(
-        &ShaperFont::new(&face.shaper),
-        buffer,
-        ShapeOptions::new().plan(Some(plan)),
-    )
-    .map_err(|error| Error::new(ErrorCode::Internal, format!("shaping failed: {error:?}")))?;
-
     // harfrust returns right-to-left glyphs in visual order; walk them in
     // logical order and group them by cluster (a byte offset in the run).
-    let infos = buffer.glyph_infos();
-    let positions = buffer.glyph_positions();
-    let count = infos.len();
+    let count = glyphs.len();
     let logical = |index: usize| if rtl { count - 1 - index } else { index };
     let per_em = 1.0 / face.units_per_em;
     let run = paragraph.runs.len();
     let first_cluster = paragraph.clusters.len();
     let mut index = 0;
     while index < count {
-        let cluster_start = infos[logical(index)].cluster;
+        let cluster_start = glyphs[logical(index)].cluster;
         let glyph_start = paragraph.glyphs.len();
         let mut advance = 0.0;
-        while index < count && infos[logical(index)].cluster == cluster_start {
-            let glyph = logical(index);
-            let position = &positions[glyph];
+        while index < count && glyphs[logical(index)].cluster == cluster_start {
+            let raw = glyphs[logical(index)];
             let glyph = Glyph {
-                id: infos[glyph].glyph_id,
-                advance: position.x_advance as f32 * per_em,
-                x_offset: position.x_offset as f32 * per_em,
-                y_offset: position.y_offset as f32 * per_em,
+                id: raw.id,
+                advance: raw.x_advance as f32 * per_em,
+                x_offset: raw.x_offset as f32 * per_em,
+                y_offset: raw.y_offset as f32 * per_em,
             };
             advance += glyph.advance;
             paragraph.glyphs.push(glyph);
@@ -344,7 +309,7 @@ fn shape_run(
         }
         let start = bytes.start + cluster_start as usize;
         let end = if index < count {
-            bytes.start + infos[logical(index)].cluster as usize
+            bytes.start + glyphs[logical(index)].cluster as usize
         } else {
             bytes.end
         };
@@ -376,6 +341,95 @@ fn shape_run(
         ascent: face.ascent * context.size,
         descent: face.descent * context.size,
     });
+    Ok(())
+}
+
+/// Shapes the run of `key` with harfrust into `scratch.glyphs`, in
+/// harfrust's buffer order.
+fn shape_with_harfrust(
+    context: &RunContext<'_>,
+    scratch: &mut Scratch,
+    face: &Face,
+    key: &RunKey<'_>,
+) -> Result<(), Error> {
+    let Scratch {
+        plans,
+        buffer,
+        glyphs,
+    } = scratch;
+    let direction = if key.rtl {
+        Direction::RightToLeft
+    } else {
+        Direction::LeftToRight
+    };
+    let script = harfrust::Script::from_iso15924_tag(Tag::new(&key.script));
+    let plan_key = PlanKey {
+        font: key.font,
+        rtl: key.rtl,
+        script: key.script,
+        language: context.language.clone(),
+        ligatures: key.ligatures,
+    };
+    let features: Vec<Feature> = if key.ligatures {
+        Vec::new()
+    } else {
+        OPTIONAL_LIGATURES
+            .iter()
+            .map(|tag| Feature::new(Tag::new(tag), 0, ..))
+            .collect()
+    };
+    if !plans.contains_key(&plan_key) && plans.len() < MAX_PLANS {
+        let plan = ShapePlan::new(
+            &face.shaper,
+            direction,
+            script,
+            context.language.as_ref(),
+            &features,
+        );
+        plans.insert(plan_key.clone(), plan);
+    }
+    let uncached;
+    let plan = match plans.get(&plan_key) {
+        Some(plan) => plan,
+        None => {
+            uncached = ShapePlan::new(
+                &face.shaper,
+                direction,
+                script,
+                context.language.as_ref(),
+                &features,
+            );
+            &uncached
+        }
+    };
+
+    buffer.clear();
+    buffer.push_str(key.text);
+    buffer.set_pre_context(key.pre);
+    buffer.set_post_context(key.post);
+    buffer.set_direction(direction);
+    buffer.set_script(script);
+    buffer.set_language(context.language.clone());
+    harfrust::shape(
+        &ShaperFont::new(&face.shaper),
+        buffer,
+        ShapeOptions::new().plan(Some(plan)),
+    )
+    .map_err(|error| Error::new(ErrorCode::Internal, format!("shaping failed: {error:?}")))?;
+    glyphs.clear();
+    glyphs.extend(
+        buffer
+            .glyph_infos()
+            .iter()
+            .zip(buffer.glyph_positions())
+            .map(|(info, position)| RawGlyph {
+                id: info.glyph_id,
+                cluster: info.cluster,
+                x_advance: position.x_advance,
+                x_offset: position.x_offset,
+                y_offset: position.y_offset,
+            }),
+    );
     Ok(())
 }
 

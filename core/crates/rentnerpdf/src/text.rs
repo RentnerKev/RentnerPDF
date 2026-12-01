@@ -23,6 +23,7 @@ mod fonts;
 mod lines;
 mod model;
 mod paint;
+mod run_cache;
 mod shaping;
 mod style;
 mod white_space;
@@ -34,24 +35,43 @@ pub use style::{FontStyle, LineHeight, ParagraphStyle, TextAlign, TextDirection}
 pub(crate) use fonts::{FontOrigin, FontRegistry};
 pub(crate) use model::{LineLayout, ShapedText};
 pub(crate) use paint::ShapedGlyph;
+pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
 
+use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
+use crate::limits::Limits;
 use shaping::Shaper;
 
-/// Lays out paragraphs with the registered fonts. One typesetter serves one
-/// render, so its shape plans and scratch buffers are reused across all text
-/// nodes of a document.
+/// What every paragraph of a render shares: the engine's fonts and shaped
+/// runs, the render's limits and its cancellation token.
+#[derive(Clone, Copy)]
+pub(crate) struct TextContext<'a> {
+    pub(crate) fonts: &'a FontRegistry,
+    pub(crate) runs: &'a RunCache,
+    pub(crate) limits: &'a Limits,
+    pub(crate) cancel: &'a CancelToken,
+}
+
+/// Lays out paragraphs with the registered fonts. A typesetter serves one
+/// render (or one thread of a render's parallel shaping), so its shape plans
+/// and scratch buffers are reused across many text nodes.
 pub(crate) struct Typesetter<'a> {
-    fonts: &'a FontRegistry,
+    context: TextContext<'a>,
     shaper: Shaper,
 }
 
 impl<'a> Typesetter<'a> {
-    pub(crate) fn new(fonts: &'a FontRegistry) -> Self {
+    pub(crate) fn new(context: TextContext<'a>) -> Self {
         Self {
-            fonts,
+            context,
             shaper: Shaper::default(),
         }
+    }
+
+    /// `Err(ABORTED)` once the render is cancelled; for loops that do not
+    /// shape on every step, such as one per page.
+    pub(crate) fn check_cancel(&self) -> Result<(), Error> {
+        self.context.cancel.check()
     }
 
     /// Shapes `text` and breaks it into lines of at most `style.max_width`.
@@ -72,9 +92,22 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<ShapedText, Error> {
+        // Paragraph granularity of cancellation (concurrency model).
+        self.context.cancel.check()?;
+        if text.len() > self.context.limits.max_text_bytes {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "the text has {} bytes, the limit is {}",
+                    text.len(),
+                    self.context.limits.max_text_bytes
+                ),
+            ));
+        }
         style.validate()?;
         let text = white_space::collapse(text);
-        let chain = self.fonts.font_chain(style);
+        let fonts = self.context.fonts;
+        let chain = fonts.font_chain(style);
         let Some(&primary) = chain.first() else {
             if text.is_empty() {
                 return Ok(ShapedText::default());
@@ -84,9 +117,10 @@ impl<'a> Typesetter<'a> {
                 "no font is registered; pass font files to the engine",
             ));
         };
-        let paragraph = self.shaper.shape(self.fonts, text, &chain, style)?;
-        let face = self
-            .fonts
+        let paragraph = self
+            .shaper
+            .shape(fonts, self.context.runs, text, &chain, style)?;
+        let face = fonts
             .face(primary)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;
         Ok(ShapedText {
