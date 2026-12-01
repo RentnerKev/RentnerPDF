@@ -30,7 +30,7 @@ Optimizing blindly is pointless. A typical high-level render spends time in thes
 2. **Engine-scoped caches.** Fonts, shaped runs, images and styles live in a long-lived `Engine`. Documentation states plainly: create one engine per process, not one per request.
 3. **Parallelism where it is real.** Intra-document: parallel shaping, font subsetting, image processing and stream compression. Inter-document: `renderMany()` schedules documents on an engine-owned thread pool. Pagination itself stays sequential (inherently ordered) but cheap.
 4. **No event-loop blocking.** Native renders run off the main thread; the engine-owned pool prevents oversubscription between the libuv threadpool and the Rust pool.
-5. **Lean binaries.** LTO, `codegen-units = 1`, stripped symbols, measured allocator choice (system vs mimalloc) per platform. For WASM: size-optimized build, `wasm-opt`, and a binary-size budget tracked in CI.
+5. **Lean binaries.** LTO, `codegen-units = 1`, stripped symbols, measured allocator choice (system vs mimalloc) per platform. For WASM: the same LTO build without the name section (`opt-level = "s"`/`"z"` cost too much render speed, `wasm-opt` did not shrink the compressed module; [measurements](04-architecture.md#d-06--bindings-and-boundary-transfer)), and a binary-size budget tracked in CI.
 6. **Cold start matters.** No global initialization, lazy font parsing, no large data tables loaded eagerly. Cold start (process start → first PDF) is a first-class benchmark metric because serverless users pay it on every cold invocation.
 
 ## Benchmark system
