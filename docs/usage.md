@@ -619,6 +619,36 @@ const box = (
 )
 ```
 
+### Line breaking
+
+Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
+
+- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). Patterns are embedded for German, English, Spanish, French and Italian; `en-GB` uses the English (US) patterns. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `\u00AD` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen.
+- `text-justify` stretches the spaces of every line but the last; letters are never spaced apart.
+- `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
+
+Typed `style` has `hyphens`, `textAlign: 'justify'` and `textWrapStyle: 'pretty' | 'balance'`.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#line-breaking -->
+
+```tsx
+const terms = (
+    <View lang="de-DE" className="flex flex-col gap-2 text-sm">
+        <Text className="hyphens-auto text-justify">
+            Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen
+            und Leistungen des Abrechnungszeitraums.
+        </Text>
+        <Text lang="en-GB" className="hyphens-auto text-pretty">
+            English text in the same document uses the English patterns.
+        </Text>
+        <Text className="text-xl font-bold text-balance">
+            Bericht über die Prüfung des Jahresabschlusses
+        </Text>
+        <Text>{'Soft hyphens break here: Liefer\u00ADbedingungen'}</Text>
+    </View>
+)
+```
+
 ### Themes
 
 The engine starts from Tailwind's default theme plus RentnerPDF's paper tokens (`bg-paper`, `text-ink`, `p-page`). Add the app's tokens from CSS, JS overrides, or both:

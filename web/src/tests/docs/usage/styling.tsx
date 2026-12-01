@@ -1,4 +1,4 @@
-// Snippets of docs/usage.md: className, style and themes.
+// Snippets of docs/usage.md: className, style, line breaking and themes.
 // #region classname
 import { clsx } from 'clsx'
 import { Document, Page, Text, View } from '@rentnerkev/pdf'
@@ -44,6 +44,24 @@ const rows = ['Consulting', 'Travel', 'Hosting'].map((name) => (
 ))
 // #endregion variants
 
+// #region line-breaking
+const terms = (
+    <View lang="de-DE" className="flex flex-col gap-2 text-sm">
+        <Text className="hyphens-auto text-justify">
+            Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen
+            und Leistungen des Abrechnungszeitraums.
+        </Text>
+        <Text lang="en-GB" className="hyphens-auto text-pretty">
+            English text in the same document uses the English patterns.
+        </Text>
+        <Text className="text-xl font-bold text-balance">
+            Bericht über die Prüfung des Jahresabschlusses
+        </Text>
+        <Text>{'Soft hyphens break here: Liefer\u00ADbedingungen'}</Text>
+    </View>
+)
+// #endregion line-breaking
+
 // #region theme
 import { createEngine, themeFromCss } from '@rentnerkev/pdf'
 
@@ -76,6 +94,7 @@ const result = await engine.renderDetailed(
             <Badge overdue />
             {box}
             {rows}
+            {terms}
         </Page>
     </Document>,
 )

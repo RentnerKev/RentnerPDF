@@ -29,7 +29,9 @@ const MIN_SIDE: usize = 2;
 const HYPHENS: [char; 2] = ['\u{2010}', '-'];
 
 /// The languages with embedded patterns, for messages.
-#[cfg(not(feature = "hyphenation-full"))]
+#[cfg(not(any(feature = "hyphenation-dutch", feature = "hyphenation-full")))]
+pub(crate) const LANGUAGES: &str = "de, en, es, fr, it";
+#[cfg(all(feature = "hyphenation-dutch", not(feature = "hyphenation-full")))]
 pub(crate) const LANGUAGES: &str = "de, en, es, fr, it, nl";
 #[cfg(feature = "hyphenation-full")]
 pub(crate) const LANGUAGES: &str = "the 48 languages of hypher";
@@ -166,10 +168,11 @@ fn hyphenate(
     let (left, right) = lang.bounds();
     let mut added = false;
     let mut split = range.start;
-    let mut syllables = hypher::hyphenate_bounded(letters, lang, left.max(MIN_SIDE), right.max(MIN_SIDE));
+    let syllables =
+        hypher::hyphenate_bounded(letters, lang, left.max(MIN_SIDE), right.max(MIN_SIDE));
     // The last syllable ends the word, not at a point.
     let count = syllables.len();
-    for syllable in syllables.by_ref().take(count.saturating_sub(1)) {
+    for syllable in syllables.take(count.saturating_sub(1)) {
         split += syllable.len();
         let Ok(index) = clusters.binary_search_by_key(&split, |cluster| cluster.text.start) else {
             // Inside a ligature or another multi-character cluster.

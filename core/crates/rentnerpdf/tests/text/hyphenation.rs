@@ -38,11 +38,22 @@ fn every_default_language_has_patterns() {
         ("fr", "constitution", "consti-tu-tion"),
         ("es", "computadora", "compu-tado-ra"),
         ("it", "programmazione", "pro-gram-ma-zio-ne"),
-        ("nl", "ziekenhuis", "zie-ken-huis"),
     ] {
         let paragraph = layout(word, &auto(language, f32::INFINITY));
         assert_eq!(points(&paragraph), expected, "{language}");
     }
+}
+
+/// Dutch patterns are under LPPL; the `hyphenation-dutch` feature embeds them.
+#[test]
+fn dutch_patterns_come_with_their_feature() {
+    let paragraph = layout("ziekenhuis", &auto("nl-NL", f32::INFINITY));
+    let expected = if cfg!(feature = "hyphenation-dutch") {
+        "zie-ken-huis"
+    } else {
+        "ziekenhuis"
+    };
+    assert_eq!(points(&paragraph), expected);
 }
 
 #[test]
