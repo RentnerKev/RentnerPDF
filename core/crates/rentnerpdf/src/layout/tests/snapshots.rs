@@ -16,12 +16,11 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use super::STYLES;
 use crate::assets::{self, AssetCache};
 use crate::display::{DisplayItem, DisplayList, Fill, LinkTarget};
 use crate::layout::layout;
 use crate::limits::Limits;
-use crate::style::style_document;
+use crate::style::{StyleSystem, ThemeOptions, ThemeStylesheet, style_document};
 use crate::text::{FontOrigin, FontRegistry};
 
 const UPDATE_VARIABLE: &str = "RENTNERPDF_UPDATE_SNAPSHOTS";
@@ -47,6 +46,33 @@ static FAMILY: LazyLock<FontRegistry> = LazyLock::new(|| {
             .expect("valid font");
     }
     fonts
+});
+
+/// The corpus theme (`fixtures/themes/corpus.json`), as every corpus engine
+/// reads it; it only adds tokens.
+static STYLES: LazyLock<StyleSystem> = LazyLock::new(|| {
+    let fixtures = manifest().join("../../../fixtures");
+    let file: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(fixtures.join("themes/corpus.json")).expect("corpus theme"),
+    )
+    .expect("corpus theme JSON");
+    let mut theme = ThemeOptions::default();
+    for stylesheet in file["stylesheets"].as_array().into_iter().flatten() {
+        let path = stylesheet["path"].as_str().expect("stylesheet path");
+        let css = std::fs::read_to_string(fixtures.join(path)).expect("stylesheet");
+        let mut themed = ThemeStylesheet::new(css).with_source(path);
+        if let Some(scopes) = stylesheet["scopes"].as_array() {
+            themed = themed.with_scopes(scopes.iter().filter_map(|scope| scope.as_str()));
+        }
+        theme.stylesheets.push(themed);
+    }
+    for (name, value) in file["variables"].as_object().into_iter().flatten() {
+        let value = value.as_str().expect("string value").to_owned();
+        theme.variables.push((name.clone(), value));
+    }
+    let (styles, warnings) = StyleSystem::from_options(&theme);
+    assert!(warnings.is_empty(), "corpus theme: {warnings:?}");
+    styles
 });
 
 fn manifest() -> PathBuf {

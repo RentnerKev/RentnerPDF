@@ -33,6 +33,7 @@ pub use diagnostic::{WrapDiagnostic, WrapReason};
 pub use engine::{CacheOptions, Engine, EngineOptions, InputFormat, RenderInput, RenderOutput};
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
+pub use style::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub use warning::{Warning, WarningCode};
 
 /// Returns the version of the engine crate.

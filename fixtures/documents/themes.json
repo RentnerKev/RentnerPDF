@@ -1,0 +1,133 @@
+{
+    "v": 0,
+    "meta": {
+        "title": "Themes",
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "bg-(--rentner-surface) p-page text-sm text-rentner-foreground",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "bg-brand px-gutter py-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Angebot",
+                            "className": "text-title text-paper",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Design-Tokens aus der App",
+                            "className": "text-xs text-brand-muted"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-gutter rounded-card border border-rentner-border bg-rentner-surface p-gutter",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Projekt Musterkunde",
+                            "className": "font-semibold text-rentner-accent"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Die Farben folgen dem Papier-Scope statt der dunklen Web-Oberfläche.",
+                            "className": "mt-1 text-rentner-muted"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-gutter flex flex-col",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-gutter border-b border-rentner-border px-2 py-1 odd:bg-brand-muted",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Konzeption",
+                                    "className": "grow"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1",
+                                    "className": "w-8 text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1.200,00 €",
+                                    "className": "w-24 text-right"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-gutter border-b border-rentner-border px-2 py-1 odd:bg-brand-muted",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Umsetzung",
+                                    "className": "grow"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "w-8 text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3.600,00 €",
+                                    "className": "w-24 text-right"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-gutter border-b border-rentner-border px-2 py-1 odd:bg-brand-muted",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Abnahme und Übergabe",
+                                    "className": "grow"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1",
+                                    "className": "w-8 text-right"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "450,00 €",
+                                    "className": "w-24 text-right"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-gutter bg-highlight/10 px-gutter py-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Gültig bis 31.12.2026",
+                            "className": "font-bold text-highlight"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Seitenrand p-page (20mm), Abstände gutter (5mm aus der JS-Überschreibung).",
+                    "className": "mt-4 text-xs text-ink"
+                }
+            ]
+        }
+    ]
+}

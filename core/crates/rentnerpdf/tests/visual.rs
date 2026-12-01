@@ -24,7 +24,7 @@ mod common;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-use common::{CorpusDocument, corpus_documents, default_engine};
+use common::{CorpusDocument, corpus_documents, documents_engine};
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::util::TransformExt;
 use hayro::hayro_syntax::Pdf;
@@ -313,7 +313,7 @@ fn check_document(engine: &Engine, document: &CorpusDocument, update: bool) -> V
 fn corpus_pages_match_the_baselines() {
     let update = std::env::var_os(UPDATE_VARIABLE).is_some_and(|value| value == "1");
     let documents = corpus_documents();
-    let engine = default_engine();
+    let engine = documents_engine();
     let mut failures: Vec<String> = std::thread::scope(|scope| {
         let handles: Vec<_> = documents
             .iter()
@@ -368,6 +368,8 @@ fn rasterizing_is_repeatable() {
         .iter()
         .find(|document| document.name == "din5008-letter")
         .expect("the letter is part of the corpus");
-    let pdf = default_engine().render(document.input()).expect("renders");
+    let pdf = documents_engine()
+        .render(document.input())
+        .expect("renders");
     assert_eq!(rasterize(pdf.clone()), rasterize(pdf));
 }

@@ -4,7 +4,8 @@ import type { SourceLocation } from '../../jsx/Types/element.ts'
  * Stable warning codes shared with the Rust engine (`rentnerpdf::WarningCode`).
  * With `strict: true`, `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS`
  * become `UNSUPPORTED_CLASS` errors; `IGNORED_VARIANT` and `NO_EFFECT` stay
- * warnings.
+ * warnings. `INVALID_THEME` (`Engine.themeWarnings`) marks a part of the app
+ * theme the engine could not read; it never becomes an error.
  */
 export type RentnerPdfWarningCode =
     | 'UNKNOWN_CLASS'
@@ -12,6 +13,7 @@ export type RentnerPdfWarningCode =
     | 'UNSUPPORTED_CLASS'
     | 'IGNORED_VARIANT'
     | 'NO_EFFECT'
+    | 'INVALID_THEME'
 
 /** A problem the engine worked around, for example an unknown class. */
 export interface RenderWarning {
@@ -19,7 +21,9 @@ export interface RenderWarning {
     readonly message: string
     /**
      * IR path of the node, for example `pages[0].children[2]`, or
-     * `pages[0].style.paddingTop` for a typed style property.
+     * `pages[0].style.paddingTop` for a typed style property. Theme
+     * warnings name the stylesheet's source (or `theme.stylesheets[<index>]`),
+     * `theme.variables` or `rootFontSize`.
      */
     readonly path?: string
     /** The class the warning is about, for example `pading-4`. */

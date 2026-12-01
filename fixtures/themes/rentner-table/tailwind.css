@@ -1,0 +1,4 @@
+/* Excerpt of @rentnerkev/table 1.4.2 tailwind.css (MIT): the theme import only. */
+@import './theme.css';
+
+@source './dist/**/*.js';

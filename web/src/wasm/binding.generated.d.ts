@@ -38,7 +38,7 @@ export interface DebugPath {
     debug: string;
 }
 
-/** A warning from `renderDetailed`. */
+/** A warning from `renderDetailed` or `themeWarnings`. */
 export interface RenderWarning {
     /** Stable code such as `UNKNOWN_CLASS`. */
     code: string;
@@ -93,6 +93,11 @@ export class Engine {
      * nodes reference by index.
      */
     render(input: Uint8Array | number[], assets?: Uint8Array[] | null): Uint8Array;
+    /**
+     * `INVALID_THEME` warnings for the parts of the theme the engine could
+     * not read, as plain objects.
+     */
+    themeWarnings(): RenderWarning[];
 }
 
 /**
@@ -101,6 +106,16 @@ export class Engine {
 export class EngineOptions {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Appends an app stylesheet with its scope selectors; `source` names
+     * it in warnings.
+     */
+    addThemeStylesheet(css: string, scopes: string[], source?: string | null): void;
+    /**
+     * Appends a JS override such as `--color-brand: #0f766e`; overrides
+     * apply after every stylesheet.
+     */
+    addThemeVariable(name: string, value: string): void;
     constructor();
     /**
      * Approximate memory for decoded images kept between renders; `0`
@@ -108,6 +123,11 @@ export class EngineOptions {
      */
     get imageCacheBytes(): number | undefined;
     set imageCacheBytes(value: number | null | undefined);
+    /**
+     * Root font size of the theme in CSS pixels; 16 when unset.
+     */
+    get rootFontSize(): number | undefined;
+    set rootFontSize(value: number | null | undefined);
     /**
      * Unknown classes, invalid values and unsupported utilities become
      * `UNSUPPORTED_CLASS` errors.
@@ -142,18 +162,24 @@ export interface InitOutput {
     readonly engine_renderDetailed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly engine_renderMarkup: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number, number];
     readonly engine_renderMarkupDetailed: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
+    readonly engine_themeWarnings: (a: number) => [number, number, number];
+    readonly engineoptions_addThemeStylesheet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+    readonly engineoptions_addThemeVariable: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engineoptions_imageCacheBytes: (a: number) => number;
     readonly engineoptions_new: () => number;
+    readonly engineoptions_rootFontSize: (a: number) => [number, number];
     readonly engineoptions_set_imageCacheBytes: (a: number, b: number) => void;
+    readonly engineoptions_set_rootFontSize: (a: number, b: number, c: number) => void;
     readonly engineoptions_set_strict: (a: number, b: number) => void;
     readonly engineoptions_strict: (a: number) => number;
     readonly markupDebugPaths: (a: number, b: number) => [number, number, number];
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
-    readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __externref_drop_slice: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
 }

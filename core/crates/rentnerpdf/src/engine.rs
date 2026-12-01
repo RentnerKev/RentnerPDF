@@ -9,7 +9,7 @@ use crate::ir::DataChannel;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::pdf::write;
-use crate::style::{StyleSystem, style_document};
+use crate::style::{StyleSystem, ThemeOptions, style_document};
 use crate::text::{FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, Typesetter};
 use crate::warning::Warning;
 
@@ -29,6 +29,9 @@ pub struct EngineOptions {
     /// errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings.
     pub strict: bool,
     pub cache: CacheOptions,
+    /// The app theme on top of the built-in Tailwind theme (D-22). Problems
+    /// in it never fail [`Engine::new`]; they are [`Engine::theme_warnings`].
+    pub theme: ThemeOptions,
 }
 
 /// Sizes of the engine-scoped caches.
@@ -173,6 +176,7 @@ pub struct Engine {
     limits: Limits,
     strict: bool,
     styles: StyleSystem,
+    theme_warnings: Vec<Warning>,
     assets: AssetCache,
 }
 
@@ -183,11 +187,13 @@ impl Engine {
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if a font cannot be parsed.
     pub fn new(options: EngineOptions) -> Result<Self, Error> {
+        let (styles, theme_warnings) = StyleSystem::from_options(&options.theme);
         let mut engine = Self {
             fonts: FontRegistry::default(),
             limits: options.limits,
             strict: options.strict,
-            styles: StyleSystem::new(),
+            styles,
+            theme_warnings,
             assets: AssetCache::new(options.cache.max_image_bytes),
         };
         for font in options.fonts {
@@ -220,6 +226,15 @@ impl Engine {
         self.fonts.register(data, FontOrigin::Default)?;
         self.assets.fonts_changed();
         Ok(())
+    }
+
+    /// The `INVALID_THEME` warnings for the parts of
+    /// [`EngineOptions::theme`] the engine could not read, such as malformed
+    /// CSS, invalid token values or undefined variables. `strict` does not
+    /// turn them into errors.
+    #[must_use]
+    pub fn theme_warnings(&self) -> &[Warning] {
+        &self.theme_warnings
     }
 
     /// What the engine read from every registered font, in registration order

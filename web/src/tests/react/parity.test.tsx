@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
 // Scenario parity (D-09): the same document through the own JSX runtime and
 // through React gives byte-identical PDFs, for a scenario written once for
-// both paths and for every corpus document. The WebAssembly parity test
+// both paths and for every corpus document, with the corpus theme (app
+// tokens) like every corpus engine. The WebAssembly parity test
 // (web/src/tests/wasm/parity.test.tsx) renders the React path on both backends.
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -10,6 +11,7 @@ import { createEngine, type Engine } from '../../index.ts'
 import { jsx } from '../../jsx-runtime.ts'
 import { renderToPdf } from '../../react.ts'
 import { corpusDocuments } from '../corpus/documents.tsx'
+import { corpusTheme } from '../corpus/theme.ts'
 import { fixture } from '../fixtures.ts'
 import { toReact } from './own-to-react.ts'
 import { Invoice as OwnInvoice } from './scenarios/invoice.own.tsx'
@@ -18,7 +20,7 @@ import { Invoice as ReactInvoice } from './scenarios/invoice.react.tsx'
 let native: Engine
 
 beforeAll(async () => {
-    native = await createEngine({ backend: 'native' })
+    native = await createEngine({ backend: 'native', theme: corpusTheme })
 })
 
 const same = (a: Uint8Array, b: Uint8Array): boolean =>
@@ -51,6 +53,19 @@ describe('scenario parity', () => {
             { engine: native },
         )
         expect(same(viaReact, own)).toBe(true)
+    })
+
+    test("React renders honour the engine's theme", async () => {
+        const themes = corpusDocuments.find(({ name }) => name === 'themes')
+        if (themes === undefined) throw new Error('no themes corpus document')
+        const plain = await createEngine({ backend: 'native' })
+        const element = toReact(themes.element)
+        const themed = await renderToPdf(element, { engine: native })
+        const unthemed = await renderToPdf(element, { engine: plain })
+        // The app tokens change the output, the same way in both paths.
+        expect(same(themed, unthemed)).toBe(false)
+        expect(same(themed, await native.render(themes.element))).toBe(true)
+        expect(same(unthemed, await plain.render(themes.element))).toBe(true)
     })
 
     describe.each(corpusDocuments)('corpus document $name', ({ element }) => {

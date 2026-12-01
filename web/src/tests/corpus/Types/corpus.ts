@@ -36,3 +36,13 @@ export interface CorpusDocument {
     readonly covers: string
     readonly element: PdfElement
 }
+
+/** `fixtures/themes/corpus.json`: the theme every corpus engine reads. */
+export interface CorpusThemeFile {
+    /** Stylesheets below `fixtures/`, with their scope selectors. */
+    readonly stylesheets: readonly {
+        readonly path: string
+        readonly scopes?: readonly string[]
+    }[]
+    readonly variables: Readonly<Record<`--${string}`, string>>
+}

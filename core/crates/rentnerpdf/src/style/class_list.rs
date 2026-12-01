@@ -290,6 +290,15 @@ impl ClassList {
         &self.issues
     }
 
+    /// Every declaration of the classes without problems.
+    #[cfg(test)]
+    pub(crate) fn decls(&self) -> impl Iterator<Item = &Decl> {
+        self.normal
+            .iter()
+            .chain(&self.important)
+            .flat_map(|rule| &rule.decls)
+    }
+
     /// `true` when the result depends on sibling position or direction.
     #[cfg(test)]
     pub(crate) fn is_contextual(&self) -> bool {

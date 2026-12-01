@@ -1,4 +1,5 @@
 import type { DataChannel } from '../../ir/ir.generated.ts'
+import type { BackendTheme } from '../../theme/Types/theme.ts'
 
 /** The engine implementations: the Node-API addon or the WebAssembly build. */
 export type BackendName = 'native' | 'wasm'
@@ -63,6 +64,8 @@ export interface BackendRenderResult {
 /** An engine of one backend with its fonts registered. */
 export interface Backend {
     readonly name: BackendName
+    /** `INVALID_THEME` warnings for the parts of the theme the engine could not read. */
+    readonly themeWarnings: readonly BackendWarning[]
     render(document: EncodedDocument): Promise<Uint8Array>
     renderDetailed(document: EncodedDocument): Promise<BackendRenderResult>
     renderSync(document: EncodedDocument): Uint8Array
@@ -79,4 +82,6 @@ export interface BackendOptions {
     readonly strict: boolean
     /** `EngineOptions.cache.imageBytesMax`; `undefined` keeps the default. */
     readonly imageCacheBytes: number | undefined
+    /** `EngineOptions.theme` and `rootFontSize`; `undefined` keeps the built-in theme. */
+    readonly theme?: BackendTheme | undefined
 }

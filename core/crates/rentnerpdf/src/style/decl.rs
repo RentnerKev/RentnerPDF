@@ -232,7 +232,8 @@ pub(crate) enum Hyphens {
     Auto,
 }
 
-/// Simplified `font-variant-numeric` (one value, last wins).
+/// Simplified `font-variant-numeric` (one value, last wins); it is parsed
+/// but not rendered yet, so the simplification is not visible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NumericVariant {
     Normal,
@@ -240,6 +241,10 @@ pub(crate) enum NumericVariant {
     ProportionalNums,
     LiningNums,
     OldstyleNums,
+    Ordinal,
+    SlashedZero,
+    DiagonalFractions,
+    StackedFractions,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -410,6 +415,32 @@ pub(crate) enum Decl {
     ObjectFit(ObjectFit),
     ObjectPosition(ObjectPosition),
     VerticalAlign(VerticalAlign),
+}
+
+impl Decl {
+    /// Whether layout and paint apply this declaration today. The others
+    /// are parsed and cascaded without a warning while their rendering is
+    /// pending; the support matrix (`docs/tailwind-support.md`) lists them.
+    /// Update this list together with the renderer.
+    #[cfg(test)]
+    pub(crate) fn is_rendered(&self) -> bool {
+        !matches!(
+            self,
+            Self::Radius(..)
+                | Self::Opacity(_)
+                | Self::BorderStyle(
+                    BorderStyle::Dashed | BorderStyle::Dotted | BorderStyle::Double
+                )
+                | Self::TextDecorationLine(_)
+                | Self::TextDecorationColor(_)
+                | Self::WhiteSpace(_)
+                | Self::OverflowWrap(_)
+                | Self::WordBreak(_)
+                | Self::Hyphens(_)
+                | Self::NumericVariant(_)
+                | Self::TextOverflow(_)
+        )
+    }
 }
 
 /// Line height, letter spacing and weight that come with a font-size utility.
