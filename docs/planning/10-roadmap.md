@@ -157,7 +157,7 @@ Moved on from round 1: krilla's `rayon` feature (parallel page-stream compressio
 
 Status (01.12.2026), round 2 – binary size ([measurements](04-architecture.md#d-06--bindings-and-boundary-transfer), "Size, Phase 4"):
 
-- **Release profile:** fat LTO and one codegen unit for every release build, symbols stripped from the native addons, `panic = "unwind"` kept (Node-API and the render threads catch panics). The Windows x64 addon shrinks from 11,666,432 to 10,295,808 bytes (gzip 4,560,216 → 4,251,286) and renders about 5 % faster.
+- **Release profile:** fat LTO and one codegen unit for every release build, symbols stripped from the native addons, `panic = "unwind"` kept (Node-API and the render threads catch panics). The Windows x64 addon shrinks from 11,666,432 to 10,295,808 bytes (gzip 4,560,216 → 4,251,286), the Linux x64 glibc addon from 14,282,040 to 9,343,256 (gzip 5,393,908 → 4,231,502); renders are about 5 % faster.
 - **WebAssembly:** LTO now reaches the module (`rentnerpdf-wasm` is a `cdylib` only), and release builds drop the name and producers sections; the release packaging builds it with `bun run build:wasm`. 10,299,557 → 7,816,084 bytes (gzip 2,944,895 → 2,612,938, brotli 1,944,786 → 1,813,857), also about 5 % faster. `opt-level = "s"`/`"z"` and binaryen's `wasm-opt` were measured and not adopted (slower on V8 or JavaScriptCore; `wasm-opt` grows the compressed module).
 
 Moved on from round 2: krilla-svg without krilla's `simple-text` and usvg's system-font features, one read-fonts/skrifa version across krilla, subsetter and harfrust (upstream), the allocator choice (profiling pass), and tighter size budgets from these numbers (performance budgets branch).
