@@ -37,10 +37,10 @@ test('finds platform packages in hoisted node_modules layouts', () => {
 test('finds platform packages in the pnpm store layout', () => {
     const root = project(
         'node_modules/.pnpm/@rentnerkev+pdf@1.2.3',
-        'node_modules/.pnpm/@rentnerkev+pdf-darwin-arm64@1.2.3',
+        'node_modules/.pnpm/@rentnerkev+pdf-linux-arm64-gnu@1.2.3',
     )
     expect(installedPlatformPackages(root)).toEqual([
-        '@rentnerkev/pdf-darwin-arm64',
+        '@rentnerkev/pdf-linux-arm64-gnu',
     ])
 })
 

@@ -12,11 +12,10 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
+// macOS has no native package (no Apple CI); it uses the WebAssembly backend.
 const supportedTargets = new Set([
     'win32-x64-msvc',
     'win32-arm64-msvc',
-    'darwin-x64',
-    'darwin-arm64',
     'linux-x64-gnu',
     'linux-x64-musl',
     'linux-arm64-gnu',
@@ -83,7 +82,7 @@ export function loadNativeBinding(
     const platform = `${process.platform}-${process.arch}`
     const message = target
         ? `Cannot load the RentnerPDF native binding for ${target}. Reinstall dependencies so that the optional package @rentnerkev/pdf-${target} is installed (lockfiles created on another OS can omit it).`
-        : `RentnerPDF has no native binding for ${platform}.`
+        : `RentnerPDF has no native binding for ${platform}. Use the WebAssembly backend (\`backend: 'auto'\` or \`'wasm'\`) with @rentnerkev/pdf-wasm.`
     throw new Error(message, { cause: failures })
 }
 

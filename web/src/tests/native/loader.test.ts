@@ -9,8 +9,6 @@ describe('nativeTargetName', () => {
         expect(nativeTargetName('win32', 'arm64', false)).toBe(
             'win32-arm64-msvc',
         )
-        expect(nativeTargetName('darwin', 'x64', false)).toBe('darwin-x64')
-        expect(nativeTargetName('darwin', 'arm64', false)).toBe('darwin-arm64')
         expect(nativeTargetName('linux', 'x64', false)).toBe('linux-x64-gnu')
         expect(nativeTargetName('linux', 'x64', true)).toBe('linux-x64-musl')
         expect(nativeTargetName('linux', 'arm64', false)).toBe(
