@@ -1,8 +1,9 @@
 //! Hand-written pagination scenarios. Text is 12 pt with Tailwind's line
 //! height 1.5, so every line is 18 pt and a page 90 pt tall holds 5 lines.
 
+use super::super::flow::Mode;
 use super::super::paginate::{FragmentKind, WrapReason};
-use super::{Laid, assert_close, lay_out, try_lay_out};
+use super::{Laid, assert_close, invariants, lay_out, try_lay_out};
 use crate::error::ErrorCode;
 use crate::limits::Limits;
 
@@ -20,6 +21,27 @@ fn view(class: &str, children: &[String]) -> String {
         r#"{{"t":"view","className":"{class}","children":[{}]}}"#,
         children.join(",")
     )
+}
+
+/// A text node without text: no lines and no height of its own.
+fn empty() -> String {
+    r#"{"t":"text","text":""}"#.to_owned()
+}
+
+/// The bands of the flex row or grid at `path`, as child indices.
+fn band_items(laid: &Laid, path: &str) -> Vec<Vec<u32>> {
+    match &laid.tree.node(laid.node(path)).flow.mode {
+        Mode::Bands(bands) => bands
+            .iter()
+            .map(|band| {
+                band.items
+                    .iter()
+                    .map(|item| laid.tree.node(*item).child_index)
+                    .collect()
+            })
+            .collect(),
+        mode => panic!("{path} is not placed in bands: {mode:?}"),
+    }
 }
 
 /// One page template 200 pt wide and `height` tall, without padding.
@@ -345,6 +367,75 @@ fn flex_lines_and_grid_rows_are_atomic_bands() {
     assert_eq!(units.len(), 2);
     assert_close(units[0].fragment.y, units[1].fragment.y);
     assert_close(units[1].fragment.x - units[0].fragment.x, 60.0);
+}
+
+#[test]
+fn bands_keep_document_order_when_margins_or_empty_items_offset_them() {
+    // One flex line: the first item's margin puts its empty box at the
+    // bottom of the line, where the stretched second item ends.
+    let row = document(
+        90.0,
+        "",
+        &[view("flex", &[view("mt-[8pt]", &[empty()]), empty()])],
+    );
+    assert_eq!(band_items(&row, "pages[0].children[0]"), [vec![0, 1]]);
+    // Flex-wrap lines are Taffy's lines, whatever the offsets in them.
+    let wrap = document(
+        90.0,
+        "",
+        &[view(
+            "flex flex-wrap items-start",
+            &[
+                text(1, "mt-[20pt] w-[60pt]"),
+                text(1, "w-[60pt]"),
+                text(1, "w-[150pt]"),
+            ],
+        )],
+    );
+    assert_eq!(
+        band_items(&wrap, "pages[0].children[0]"),
+        [vec![0, 1], vec![2]]
+    );
+    // A grid row keeps an empty item that sits on its bottom edge.
+    let grid = document(
+        90.0,
+        "",
+        &[view(
+            "grid grid-cols-2",
+            &[
+                view("h-[0pt] mt-[18pt]", &[empty()]),
+                text(1, ""),
+                text(1, ""),
+                text(1, ""),
+            ],
+        )],
+    );
+    assert_eq!(
+        band_items(&grid, "pages[0].children[0]"),
+        [vec![0, 1], vec![2, 3]]
+    );
+    // An item spanning two rows joins them.
+    let spanning = document(
+        90.0,
+        "",
+        &[view(
+            "grid grid-cols-2",
+            &[
+                text(3, "row-span-2"),
+                text(1, ""),
+                text(1, ""),
+                text(1, ""),
+                text(1, ""),
+            ],
+        )],
+    );
+    assert_eq!(
+        band_items(&spanning, "pages[0].children[0]"),
+        [vec![0, 1, 2], vec![3, 4]]
+    );
+    for laid in [&row, &wrap, &grid, &spanning] {
+        invariants::check(laid).unwrap();
+    }
 }
 
 #[test]
