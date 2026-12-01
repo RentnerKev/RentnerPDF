@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm packages also contain the following third-party material under its own license: the main package `@rentnerkev/pdf` ships the Noto Sans files, and the engine in the native and WebAssembly packages compiles in Tailwind's default theme, tiny-skia and the sRGB ICC profiles of PDF/A output intents. Every package ships this file.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm packages also contain the following third-party material under its own license: the main package `@rentnerkev/pdf` ships the Noto Sans files, and the engine in the native and WebAssembly packages compiles in Tailwind's default theme, hyphenation patterns, tiny-skia and the sRGB ICC profiles of PDF/A output intents. Every package ships this file.
 
 ## Noto Sans
 
@@ -45,6 +45,50 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Hyphenation patterns
+
+The engine compiles in the hyphenation patterns of [hypher](https://github.com/typst/hypher) 0.1.8 (code: MIT OR Apache-2.0), which converts the [hyph-utf8](https://www.hyphenation.org/tex) pattern files into tries at build time. The default build embeds five languages, each under a permissive license:
+
+| Language                   | Pattern file       | Copyright                                                                    | License                               |
+| -------------------------- | ------------------ | ---------------------------------------------------------------------------- | ------------------------------------- |
+| German (reformed spelling) | `hyph-de-1996.tex` | Copyright (c) 2013-2024 Deutschsprachige Trennmustermannschaft               | MIT                                   |
+| English (American)         | `hyph-en-us.tex`   | Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken                            | Notice below                          |
+| Spanish                    | `hyph-es.tex`      | Copyright (C) 1993, 1997 Javier Bezos, 2001-2019 Javier Bezos, CervanTeX     | MIT                                   |
+| French                     | `hyph-fr.tex`      | Copyright (C) 1994-2002 Daniel Flipo, Bernard Gaulle, 2016 Arthur Reutenauer | MIT                                   |
+| Italian                    | `hyph-it.tex`      | Copyright (C) 2008-2011 Claudio Beccari                                      | MIT (the file offers LPPL 1.3 or MIT) |
+
+The English patterns carry this notice:
+
+```text
+Copying and distribution of this file, with or without modification,
+are permitted in any medium without royalty provided the copyright
+notice and this notice are preserved.
+```
+
+The MIT license of the other patterns:
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+The Rust features `hyphenation-dutch` and `hyphenation-full` embed further patterns, some under the LaTeX Project Public License (Dutch: LPPL 1, Copyright (C) 1996 Piet Tutelaers). The npm packages are built without them.
 
 ## sRGB ICC profiles
 

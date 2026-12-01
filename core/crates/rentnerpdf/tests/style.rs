@@ -413,6 +413,91 @@ fn alignment_and_line_width_follow_the_content_box() {
 }
 
 #[test]
+fn line_breaking_classes_and_typed_style_reach_the_text_pipeline() {
+    let words = "Zahlungserinnerung Rechnungsbetrag Lieferbedingungen ".repeat(8);
+    let pdf = |text: &str| {
+        let input = format!(
+            r#"{{"v":0,"meta":{{"lang":"de"}},"pages":[{{"className":"px-[220pt]","children":[{{"t":"text","text":"{words}"{text}}}]}}]}}"#
+        );
+        render(&input)
+    };
+    let plain = pdf("");
+    for (classes, style) in [
+        (
+            "hyphens-auto text-justify text-pretty",
+            r#"{"hyphens":"auto","textAlign":"justify","textWrapStyle":"pretty"}"#,
+        ),
+        ("text-balance", r#"{"textWrapStyle":"balance"}"#),
+        ("hyphens-none", r#"{"hyphens":"none"}"#),
+    ] {
+        let from_classes = pdf(&format!(r#","className":"{classes}""#));
+        let from_style = pdf(&format!(r#","style":{style}"#));
+        assert!(
+            from_classes.warnings.is_empty(),
+            "{:?}",
+            from_classes.warnings
+        );
+        assert!(from_classes.pdf == from_style.pdf, "{classes}");
+        if classes.starts_with("hyphens-auto") {
+            assert!(from_classes.pdf != plain.pdf, "{classes}");
+        }
+    }
+    // Hyphenation makes lines; justified lines start at the content box.
+    let hyphenated = pdf(r#","className":"hyphens-auto text-justify""#);
+    assert!(lines(&hyphenated).len() <= lines(&plain).len());
+    assert!(
+        lines(&hyphenated)
+            .iter()
+            .all(|&(x, _)| (x - 220.0).abs() < 0.01)
+    );
+}
+
+#[test]
+fn hyphens_auto_without_patterns_has_no_effect_and_warns() {
+    let document = |lang: &str, view_lang: &str| {
+        format!(
+            r#"{{"v":0{lang},"pages":[{{"children":[{{"t":"view"{view_lang},"className":"hyphens-auto","children":[{{"t":"text","text":"Silbentrennung"}}]}}]}}]}}"#
+        )
+    };
+    let warnings = |input: &str| {
+        let output = strict_engine()
+            .render_detailed(input.as_bytes())
+            .expect("NO_EFFECT is no strict error");
+        output
+            .warnings
+            .iter()
+            .map(|warning| {
+                (
+                    warning.code(),
+                    warning.path().map(str::to_owned),
+                    warning.message().to_owned(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let without = warnings(&document("", ""));
+    assert_eq!(without.len(), 1);
+    assert_eq!(without[0].0, WarningCode::NoEffect);
+    assert_eq!(
+        without[0].1.as_deref(),
+        Some("pages[0].children[0].children[0]")
+    );
+    assert!(
+        without[0].2.contains("needs a language"),
+        "{}",
+        without[0].2
+    );
+
+    let unsupported = warnings(&document(r#","meta":{"lang":"ja"}"#, ""));
+    assert_eq!(unsupported.len(), 1);
+    assert!(unsupported[0].2.contains("`ja`"), "{}", unsupported[0].2);
+
+    // The document's, a view's or the text's own language counts.
+    assert!(warnings(&document(r#","meta":{"lang":"de-DE"}"#, "")).is_empty());
+    assert!(warnings(&document(r#","meta":{"lang":"ja"}"#, r#","lang":"en""#)).is_empty());
+}
+
+#[test]
 fn table_cells_take_vertical_align_utilities_and_column_widths_warn() {
     let input = r#"{"v":0,"pages":[{"children":[{"t":"table",
         "columns":[{"width":"abc"},{"width":"1fr"}],

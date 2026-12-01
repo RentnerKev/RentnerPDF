@@ -13,9 +13,16 @@ publish = false
 [features]
 # Derives the TypeScript IR declarations; used by examples/generate-ir-types.rs.
 typescript = ["dep:ts-rs"]
+# Dutch hyphenation (63 KiB of tries). Off by default: the patterns are
+# under LPPL 1, outside the permissive license policy until reviewed.
+hyphenation-dutch = ["hypher/dutch"]
+# Every hyphenation language hypher ships (48) instead of the default set
+# (de, en, es, fr, it); about 0.9 MiB more tries, some patterns under LPPL.
+hyphenation-full = ["hyphenation-dutch", "hypher/full"]
 
 [dependencies]
 harfrust.workspace = true
+hypher.workspace = true
 icu_properties.workspace = true
 icu_segmenter.workspace = true
 imagesize.workspace = true

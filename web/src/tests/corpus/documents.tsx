@@ -9,6 +9,7 @@ import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { Graphics } from './documents/graphics.tsx'
+import { LineBreaking } from './documents/line-breaking.tsx'
 import { Navigation } from './documents/navigation.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
 import { PageTemplates } from './documents/page-templates.tsx'
@@ -28,6 +29,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'typography',
         covers: 'type scale, weights, italics, colors, letter spacing, case, alignment, line heights',
         element: <Typography />,
+    },
+    {
+        name: 'line-breaking',
+        covers: 'hyphenation in de, en-US, en-GB, fr, es and it, soft hyphens with hyphens-manual/none, justification (with hyphens, in a link and a table cell), greedy, text-pretty and text-balance breaks',
+        element: <LineBreaking />,
     },
     {
         name: 'flex-grid',

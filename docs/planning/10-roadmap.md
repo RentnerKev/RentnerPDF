@@ -220,6 +220,15 @@ Status (01.12.2026): **complete.** The exit criteria pass in the `Standards` wor
 
 Exit: typography corpus (S6) passes text round trip and visual checks.
 
+Status (01.12.2026) – Phase 6b line breaking; API in [05 – API](05-api.md#d-08--styling-classname-with-tailwind-semantics) ("Settled in Phase 6b"):
+
+- **Hyphenation:** `hyphens-none`/`-manual`/`-auto` and typed `hyphens`; soft hyphens break with a hyphen unless `hyphens-none`. `hyphens-auto` uses hypher 0.1.8 (Knuth–Liang tries, no dependencies, no `unsafe`; chosen over `hyphenation` 0.8.4, which embeds all languages or US English only and pulls in build-time dictionaries) for the node's `lang`: `de`, `en` (also `en-GB`, with the American patterns), `es`, `fr`, `it`, 249 KiB of tries (German alone 201 KiB). The shipped WebAssembly module grows from 7,868,226 to 8,164,222 bytes (+3.8 %; gzip 2,628,160 → 2,829,782, +7.7 %, as the tries compress poorly). Dutch patterns are LPPL-only and sit behind the `hyphenation-dutch` feature until the pattern license review; `hyphenation-full` embeds all 48 languages. The hyphen is the font's U+2010/`-` glyph and extracts as U+00AD (verified by a text round trip through hayro); `hyphens-auto` without patterns warns `NO_EFFECT`.
+- **Justification:** `text-justify` stretches word separators equally (last line and lines before `\n` start-aligned, no letter spacing), also with hyphenation, mixed fonts, right-to-left lines, links and table cells. The `typography` and `pagination` corpus documents already used `text-justify`, so their snapshots and baselines changed; every other document renders byte-identically.
+- **Wrap styles:** `text-pretty` selects a Knuth–Plass total-fit breaker (badness from adjustment ratios, fitness classes, hyphen and consecutive-hyphen demerits, a short-last-line cost; checked against brute force), `text-balance` the narrowest width with the greedy line count; greedy stays the default. A sanity check, not a benchmark: an 1,800-word justified, hyphenated paragraph shapes and breaks in well under a second in a debug build.
+- **Tests:** Rust behaviour tests per language, for soft hyphens, justification and both breakers, property tests for every breaker and pagination with the new classes, the `line-breaking` corpus document (snapshot, visual baseline, determinism, WebAssembly parity) and TypeScript API tests.
+
+Moved on from Phase 6b: reshaping line-end fragments, so hyphenation points inside ligatures (`of|fice`) and in cursive or Indic scripts can be used; hyphenation in right-to-left runs; inter-character justification for CJK and Thai; `hyphenate-limit-chars`-style options and per-document exception words; folding the `line-breaking` document into the S6 corpus once it lands.
+
 ## Phase 7 – `0.9.x` "Release candidate"
 
 - API review and freeze; IR schema v1 with forward-compatibility rules.

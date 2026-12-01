@@ -232,6 +232,15 @@ pub(crate) enum Hyphens {
     Auto,
 }
 
+/// `text-wrap-style`: Tailwind's `text-balance` and `text-pretty`; the
+/// `text-wrap` shorthand (`text-wrap`, `text-nowrap`) resets it to `auto`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextWrapStyle {
+    Auto,
+    Balance,
+    Pretty,
+}
+
 /// Simplified `font-variant-numeric` (one value, last wins); it is parsed
 /// but not rendered yet, so the simplification is not visible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -403,6 +412,7 @@ pub(crate) enum Decl {
     OverflowWrap(OverflowWrap),
     WordBreak(WordBreak),
     Hyphens(Hyphens),
+    TextWrapStyle(TextWrapStyle),
     NumericVariant(NumericVariant),
     Overflow(Overflow),
     TextOverflow(TextOverflow),
@@ -436,7 +446,6 @@ impl Decl {
                 | Self::WhiteSpace(_)
                 | Self::OverflowWrap(_)
                 | Self::WordBreak(_)
-                | Self::Hyphens(_)
                 | Self::NumericVariant(_)
                 | Self::TextOverflow(_)
         )

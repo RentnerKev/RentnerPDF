@@ -220,6 +220,7 @@ fn push_hard_break(
         break_before: analysis.break_before[index],
         hard_break: true,
         hanging: true,
+        hyphen: false,
     });
     paragraph.runs.push(Run {
         font,
@@ -330,6 +331,7 @@ fn shape_run(
             break_before: analysis.break_before[first_char],
             hard_break: false,
             hanging: text[start..end].chars().all(is_hanging_space),
+            hyphen: false,
         });
     }
     paragraph.runs.push(Run {

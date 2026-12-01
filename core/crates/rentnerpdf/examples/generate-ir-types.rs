@@ -8,13 +8,13 @@ use std::path::Path;
 use rentnerpdf::ir::{
     AlignItems, AlignSelf, Attachment, Bookmark, BorderStyle, BreakBetween, BreakInside, CellNode,
     ChannelRange, CustomPageSize, DataChannel, Display, Document, FacturX, FacturXLevel,
-    FlexDirection, FlexWrap, FontStyle, HeaderScope, ImageNode, JustifyContent, Letterhead,
-    LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta, NamedPageSize, Node, NumberFormat,
-    ObjectFit, ObjectPosition, Orientation, Page, PageNumberField, PageNumberStyle, PageNumbering,
-    PageScope, PageSize, PageVariant, Placeholder, Relationship, RowChild, RowNode, RunningTotals,
-    Standard, Style, StyleLength, SvgNode, TableChild, TableColumn, TableFooter, TableNode,
-    TextAlign, TextContent, TextDecoration, TextNode, TextPart, TextTransform, TotalPagesField,
-    VerticalAlign, ViewNode,
+    FlexDirection, FlexWrap, FontStyle, HeaderScope, Hyphens, ImageNode, JustifyContent,
+    Letterhead, LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta, NamedPageSize, Node,
+    NumberFormat, ObjectFit, ObjectPosition, Orientation, Page, PageNumberField, PageNumberStyle,
+    PageNumbering, PageScope, PageSize, PageVariant, Placeholder, Relationship, RowChild, RowNode,
+    RunningTotals, Standard, Style, StyleLength, SvgNode, TableChild, TableColumn, TableFooter,
+    TableNode, TextAlign, TextContent, TextDecoration, TextNode, TextPart, TextTransform,
+    TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -78,6 +78,8 @@ fn main() -> std::io::Result<()> {
         TextAlign::decl(&config),
         TextDecoration::decl(&config),
         TextTransform::decl(&config),
+        Hyphens::decl(&config),
+        TextWrapStyle::decl(&config),
         BreakBetween::decl(&config),
         BreakInside::decl(&config),
         ObjectFit::decl(&config),
