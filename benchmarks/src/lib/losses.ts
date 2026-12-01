@@ -17,6 +17,10 @@ interface Comparison {
     readonly values: (record: RunRecord) => ReadonlyMap<string, number>
 }
 
+/** An S8 batch: `4 workers × 10,000`. */
+const batch = (workers: number, documents: number): string =>
+    `${workers} ${workers === 1 ? 'worker' : 'workers'} × ${documents.toLocaleString('en-US')}`
+
 const single = (
     value: number | null | undefined,
 ): ReadonlyMap<string, number> =>
@@ -54,7 +58,7 @@ const comparisons: readonly Comparison[] = [
         values: (record) =>
             new Map(
                 (record.mass ?? []).map((point) => [
-                    `${point.workers} workers × ${point.documents}`,
+                    batch(point.workers, point.documents),
                     point.docsPerSecond,
                 ]),
             ),
@@ -66,7 +70,7 @@ const comparisons: readonly Comparison[] = [
         values: (record) =>
             new Map(
                 (record.mass ?? []).map((point) => [
-                    `${point.workers} workers × ${point.documents}`,
+                    batch(point.workers, point.documents),
                     point.maxRssBytes,
                 ]),
             ),

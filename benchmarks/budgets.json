@@ -47,7 +47,7 @@
                 "linux": { "baseline": 165140000, "tolerance": 0.05 },
                 "windows": { "baseline": 130200000, "tolerance": 0.05 }
             },
-            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 164.5–165.3 MB (0.5 % spread, single values 163.2–165.9 MB), Windows 130.2–130.4 MB (0.2 %). Tolerance 5 % = 10 times the spread."
+            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 156.9–157.7 MiB (0.5 % spread, single values 155.6–158.2 MiB), Windows 124.2–124.4 MiB (0.2 %). Tolerance 5 % = 10 times the spread."
         },
         {
             "id": "s12-peak-rss",
@@ -64,7 +64,7 @@
                 "linux": { "baseline": 1637700000, "tolerance": 0.08 },
                 "windows": { "baseline": 1082300000, "tolerance": 0.05 }
             },
-            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 1,620–1,669 MB (3.0 % spread, single values 1,608–1,671 MB), Windows 1,082.0–1,082.9 MB (0.1 %). Tolerances 8 % and 5 %, at least 2.5 times the spread."
+            "variance": "Run medians (5 Linux, 3 Windows runs × 3 repeats, 01.12.2026): Linux 1,545–1,592 MiB (3.0 % spread, single values 1,534–1,594 MiB), Windows 1,031.9–1,032.7 MiB (0.1 %). Tolerances 8 % and 5 %, at least 2.5 times the spread."
         },
         {
             "id": "s2-render-heap",
@@ -82,7 +82,7 @@
                 "linux": { "baseline": 473330, "tolerance": 0.05 },
                 "windows": { "baseline": 471570, "tolerance": 0.05 }
             },
-            "variance": "Minimum of the repeats (5 Linux, 3 Windows runs × 3, 01.12.2026): Linux 473.3–473.9 kB, Windows 471.6–472.8 kB, single values within 0.6 %. Tolerance 5 %."
+            "variance": "Minimum of the repeats (5 Linux, 3 Windows runs × 3, 01.12.2026): Linux 462.2–462.8 KiB, Windows 460.5–461.7 KiB, single values within 0.6 %. Tolerance 5 %."
         },
         {
             "id": "s12-render-heap",
@@ -100,7 +100,7 @@
                 "linux": { "baseline": 7865500, "tolerance": 0.6 },
                 "windows": { "baseline": 7897400, "tolerance": 0.6 }
             },
-            "variance": "Bimodal, depending on when V8 collects during the render: 7.87–7.90 MB or 10.5–11.3 MB (5 Linux, 3 Windows runs × 3, 01.12.2026); one Linux runner stayed in the high mode for all repeats. The minimum of the repeats with 60 % tolerance (limit 12.6 MB) passes both modes and still catches structural regressions, such as table rows materialized as JS objects instead of the columnar channel."
+            "variance": "Bimodal, depending on when V8 collects during the render: 7.50–7.53 MiB or 10.0–10.8 MiB (5 Linux, 3 Windows runs × 3, 01.12.2026); one Linux runner stayed in the high mode for all repeats. The minimum of the repeats with 60 % tolerance (limit 12.0 MiB) passes both modes and still catches structural regressions, such as table rows materialized as JS objects instead of the columnar channel."
         },
         {
             "id": "s13-drift-p99",

@@ -119,21 +119,21 @@ After Phase 0 establishes baselines, CI enforces budgets for selected metrics (f
 - **Platforms:** Linux and Windows each check the budgets whose variance there allows it (table below). The WebAssembly module is the same on every platform, so its sizes are checked on Linux.
 - **Loosening is a regression too.** A raised baseline, tolerance or `max`, or a removed budget, compared with `budgets.json` on the base branch, needs the same acceptance as a failing budget.
 
-**Budgets and the variance behind them** (01.12.2026: 5 runs on GitHub-hosted Linux runners and 3 on Windows runners, each with 3 repeats; the exact numbers are in `budgets.json`):
+**Budgets and the variance behind them** (01.12.2026: 5 runs on GitHub-hosted Linux runners and 3 on Windows runners, each with 3 repeats, set the limits; a further run per platform with the final limits passed every budget; the exact numbers are in `budgets.json`):
 
-| Budget                                   | Linux limit     | Windows limit   | Measured spread                                                |
-| ---------------------------------------- | --------------- | --------------- | -------------------------------------------------------------- |
-| Native binary size                       | baseline + 2 %  | baseline + 2 %  | none: identical per commit                                     |
-| WebAssembly module, raw and gzip         | baseline + 2 %  | – (same module) | none                                                           |
-| S2 peak RSS (Node.js)                    | baseline + 5 %  | baseline + 5 %  | run medians 0.5 % / 0.2 %                                      |
-| S12 peak RSS (Node.js)                   | baseline + 8 %  | baseline + 5 %  | 3.0 % / 0.1 %                                                  |
-| S2 render heap (minimum of the repeats)  | baseline + 5 %  | baseline + 5 %  | 0.1 % / 0.3 %                                                  |
-| S12 render heap (minimum of the repeats) | baseline + 60 % | baseline + 60 % | bimodal: 7.9 or 11.2 MB depending on garbage collection timing |
-| S13 timer drift p99, RentnerPDF          | max 6 ms        | max 8 ms        | single values 2.1–2.7 ms / 3.5–3.8 ms                          |
-| S13 `monitorEventLoopDelay` p99          | max 7 ms        | max 9 ms        | 3.1–3.7 ms / 4.5–4.8 ms                                        |
-| S14 React over factories (S2)            | baseline + 15 % | –               | 4.3 % / 10 % with single values up to 1.31×                    |
-| S2 time over pdfmake's                   | baseline + 35 % | baseline + 25 % | 12.2 % / 3.3 %                                                 |
-| S4 time over pdfmake's                   | –               | baseline + 25 % | 24 % / 3.2 %                                                   |
+| Budget                                   | Linux limit     | Windows limit   | Measured spread                                                       |
+| ---------------------------------------- | --------------- | --------------- | --------------------------------------------------------------------- |
+| Native binary size                       | baseline + 2 %  | baseline + 2 %  | none: identical per commit                                            |
+| WebAssembly module, raw and gzip         | baseline + 2 %  | – (same module) | none                                                                  |
+| S2 peak RSS (Node.js)                    | baseline + 5 %  | baseline + 5 %  | run medians 0.5 % / 0.2 %                                             |
+| S12 peak RSS (Node.js)                   | baseline + 8 %  | baseline + 5 %  | 3.0 % / 0.1 %                                                         |
+| S2 render heap (minimum of the repeats)  | baseline + 5 %  | baseline + 5 %  | 0.1 % / 0.3 %                                                         |
+| S12 render heap (minimum of the repeats) | baseline + 60 % | baseline + 60 % | bimodal: 7.5 or 10.0–10.8 MiB, depending on garbage-collection timing |
+| S13 timer drift p99, RentnerPDF          | max 6 ms        | max 8 ms        | single values 2.1–2.7 ms / 3.5–3.8 ms                                 |
+| S13 `monitorEventLoopDelay` p99          | max 7 ms        | max 9 ms        | 3.1–3.7 ms / 4.5–4.8 ms                                               |
+| S14 React over factories (S2)            | baseline + 15 % | –               | 4.3 % / 10 % with single values up to 1.31×                           |
+| S2 time over pdfmake's                   | baseline + 35 % | baseline + 25 % | 12.2 % / 3.3 %                                                        |
+| S4 time over pdfmake's                   | –               | baseline + 25 % | 24 % / 3.2 %                                                          |
 
 Absolute times are not budgeted: RentnerPDF's S2 median moved between 2.1 and 3.4 ms across Linux runners, and even RentnerPDF's own S12/S2 ratio moved by 33 %. Linux runners differ more than Windows runners in these runs, so the S4 ratio is checked on Windows only and the S14 ratio on Linux only. Fine-grained time regressions (a few percent) need the instruction counts or the dedicated machine of D-12.
 
