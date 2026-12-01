@@ -4,16 +4,38 @@
 //! (`INVALID_DOCUMENT: …`); the TypeScript layer turns it into
 //! `RentnerPdfError.code`. Assets (image bytes) travel as separate buffers
 //! next to the IR JSON (D-06), or next to the markup of the React path
-//! (`renderMarkup`, D-09).
+//! (`renderMarkup`, D-09). Asynchronous renders run on the engine's own
+//! render threads (concurrency model), not on the libuv pool; a
+//! `NativeCancelToken` cancels them. Panics become `INTERNAL` errors.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
-use napi::bindgen_prelude::{AsyncTask, Buffer, Uint8Array};
-use napi::{Env, Error, Result, Status, Task};
+use napi::bindgen_prelude::{Buffer, ClassInstance, Object, Uint8Array};
+use napi::{Env, Error, Result, Status};
 use napi_derive::napi;
 
 fn to_napi(error: &rentnerpdf::Error) -> Error {
     Error::new(Status::GenericFailure, error.to_string())
+}
+
+/// Runs `render` and turns a panic into an `INTERNAL` error, so a bug in
+/// the engine never takes the host process down.
+fn guarded<T>(render: impl FnOnce() -> std::result::Result<T, rentnerpdf::Error>) -> Result<T> {
+    match catch_unwind(AssertUnwindSafe(render)) {
+        Ok(result) => result.map_err(|error| to_napi(&error)),
+        Err(payload) => {
+            let message = payload
+                .downcast_ref::<&str>()
+                .map(|message| (*message).to_owned())
+                .or_else(|| payload.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown panic".to_owned());
+            Err(Error::new(
+                Status::GenericFailure,
+                format!("INTERNAL: the engine panicked: {message}"),
+            ))
+        }
+    }
 }
 
 /// Copies the asset buffers: the engine owns them while it writes the PDF,
@@ -74,7 +96,7 @@ pub fn markup_debug_paths(markup: Uint8Array) -> Vec<NativeDebugPath> {
         .collect()
 }
 
-/// What a render task renders: IR JSON, or markup with its channel.
+/// What a render renders: IR JSON, or markup with its channel.
 #[derive(Clone, Copy)]
 enum Format {
     Json,
@@ -86,8 +108,13 @@ impl Format {
         Self::Markup(channel.map(Into::into))
     }
 
-    fn input(self, bytes: &[u8], assets: Vec<Vec<u8>>) -> rentnerpdf::RenderInput<'_> {
-        match self {
+    fn input<'a>(
+        self,
+        bytes: &'a [u8],
+        assets: Vec<Vec<u8>>,
+        cancel: Option<rentnerpdf::CancelToken>,
+    ) -> rentnerpdf::RenderInput<'a> {
+        let input = match self {
             Self::Json => rentnerpdf::RenderInput::new(bytes).with_assets(assets),
             Self::Markup(channel) => {
                 let input = rentnerpdf::RenderInput::markup(bytes).with_assets(assets);
@@ -96,6 +123,10 @@ impl Format {
                     None => input,
                 }
             }
+        };
+        match cancel {
+            Some(cancel) => input.with_cancel(cancel),
+            None => input,
         }
     }
 }
@@ -107,6 +138,95 @@ pub fn engine_version() -> String {
     rentnerpdf::engine_version().to_owned()
 }
 
+/// Cancels the renders it is passed to: they stop at their next page or
+/// paragraph and reject with `ABORTED`; renders still waiting for a render
+/// thread stop at once.
+#[napi]
+#[derive(Default)]
+pub struct NativeCancelToken {
+    token: rentnerpdf::CancelToken,
+}
+
+#[napi]
+impl NativeCancelToken {
+    #[napi(constructor)]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[napi]
+    pub fn cancel(&self) {
+        self.token.cancel();
+    }
+
+    #[napi(getter)]
+    #[must_use]
+    pub fn cancelled(&self) -> bool {
+        self.token.is_cancelled()
+    }
+}
+
+/// Resource limits (D-14); absent fields keep their defaults, `Infinity`
+/// lifts one.
+#[napi(object)]
+pub struct NativeLimits {
+    pub max_input_bytes: Option<f64>,
+    pub max_pages: Option<f64>,
+    pub max_nodes: Option<f64>,
+    pub max_depth: Option<f64>,
+    pub max_class_name_bytes: Option<f64>,
+    pub max_classes: Option<f64>,
+    pub max_asset_bytes: Option<f64>,
+    pub max_image_pixels: Option<f64>,
+    pub max_svg_elements: Option<f64>,
+    pub max_text_bytes: Option<f64>,
+    pub max_font_bytes: Option<f64>,
+}
+
+/// A limit from JavaScript: a non-negative integer, or `Infinity` (the
+/// TypeScript layer validates it).
+fn limit_usize(value: Option<f64>, default: usize) -> usize {
+    match value {
+        Some(value) if value.is_finite() && value >= 0.0 && value < usize::MAX as f64 => {
+            value as usize
+        }
+        Some(_) => usize::MAX,
+        None => default,
+    }
+}
+
+fn limit_u64(value: Option<f64>, default: u64) -> u64 {
+    match value {
+        Some(value) if value.is_finite() && value >= 0.0 && value < u64::MAX as f64 => value as u64,
+        Some(_) => u64::MAX,
+        None => default,
+    }
+}
+
+fn limits(limits: Option<NativeLimits>) -> rentnerpdf::Limits {
+    let defaults = rentnerpdf::Limits::default();
+    let Some(limits) = limits else {
+        return defaults;
+    };
+    rentnerpdf::Limits {
+        max_input_bytes: limit_usize(limits.max_input_bytes, defaults.max_input_bytes),
+        max_pages: limit_usize(limits.max_pages, defaults.max_pages),
+        max_nodes: limit_usize(limits.max_nodes, defaults.max_nodes),
+        max_depth: limit_usize(limits.max_depth, defaults.max_depth),
+        max_class_name_bytes: limit_usize(
+            limits.max_class_name_bytes,
+            defaults.max_class_name_bytes,
+        ),
+        max_classes: limit_usize(limits.max_classes, defaults.max_classes),
+        max_asset_bytes: limit_usize(limits.max_asset_bytes, defaults.max_asset_bytes),
+        max_image_pixels: limit_u64(limits.max_image_pixels, defaults.max_image_pixels),
+        max_svg_elements: limit_usize(limits.max_svg_elements, defaults.max_svg_elements),
+        max_text_bytes: limit_usize(limits.max_text_bytes, defaults.max_text_bytes),
+        max_font_bytes: limit_usize(limits.max_font_bytes, defaults.max_font_bytes),
+    }
+}
+
 /// Options for a native engine besides its fonts.
 #[napi(object)]
 pub struct NativeEngineOptions {
@@ -115,6 +235,13 @@ pub struct NativeEngineOptions {
     /// Approximate memory for decoded images kept between renders; `0`
     /// disables the cache. Default: 64 MiB.
     pub image_cache_bytes: Option<u32>,
+    /// Shaped runs of text kept between renders; `0` disables the cache.
+    /// Default: 16,384.
+    pub shaped_runs_max: Option<u32>,
+    /// Render threads and the pool size for a render's work units;
+    /// absent or `0`: one per core.
+    pub threads: Option<u32>,
+    pub limits: Option<NativeLimits>,
     /// The app theme on top of the built-in Tailwind theme.
     pub theme: Option<NativeTheme>,
 }
@@ -214,17 +341,84 @@ pub struct NativeRenderResult {
     pub diagnostics: Vec<NativeWrapDiagnostic>,
 }
 
-/// A native engine with its registered fonts; safe to share between renders.
+fn render_result(output: rentnerpdf::RenderOutput) -> NativeRenderResult {
+    let warnings = output.warnings.iter().map(native_warning).collect();
+    let diagnostics = output
+        .diagnostics
+        .iter()
+        .map(|diagnostic| NativeWrapDiagnostic {
+            page: u32::try_from(diagnostic.page()).unwrap_or(u32::MAX),
+            path: diagnostic.path().to_owned(),
+            reason: diagnostic.reason().as_str().to_owned(),
+            message: diagnostic.message().to_owned(),
+        })
+        .collect();
+    NativeRenderResult {
+        page_count: u32::try_from(output.page_count).unwrap_or(u32::MAX),
+        pdf: output.pdf.into(),
+        warnings,
+        diagnostics,
+    }
+}
+
+/// Cache numbers and the renders in progress, from `stats()`.
+#[napi(object)]
+pub struct NativeEngineStats {
+    pub shaped_runs: f64,
+    pub shaped_run_hits: f64,
+    pub shaped_run_misses: f64,
+    pub image_cache_bytes: f64,
+    pub renders_active: f64,
+    pub renders_queued: f64,
+}
+
+/// A native engine with its registered fonts and its threads; safe to
+/// share between renders.
 #[napi]
 pub struct NativeEngine {
     inner: Arc<rentnerpdf::Engine>,
+}
+
+/// What a render job takes to its render thread: owned copies of the
+/// JavaScript buffers.
+struct Job {
+    input: Vec<u8>,
+    assets: Vec<Vec<u8>>,
+    format: Format,
+    cancel: Option<rentnerpdf::CancelToken>,
+}
+
+impl Job {
+    fn new(
+        input: &Uint8Array,
+        assets: Option<&[Uint8Array]>,
+        format: Format,
+        cancel: Option<&ClassInstance<'_, NativeCancelToken>>,
+    ) -> Self {
+        Self {
+            input: input.to_vec(),
+            assets: copy_assets(assets),
+            format,
+            cancel: cancel.map(|cancel| cancel.token.clone()),
+        }
+    }
+
+    fn render(self, engine: &rentnerpdf::Engine) -> Result<rentnerpdf::RenderOutput> {
+        let Self {
+            input,
+            assets,
+            format,
+            cancel,
+        } = self;
+        guarded(|| engine.render_detailed(format.input(&input, assets, cancel)))
+    }
 }
 
 #[napi]
 impl NativeEngine {
     /// Creates an engine. The first font's family is the default family;
     /// `defaultFonts` (the bundled Noto Sans family) serve the families
-    /// `fonts` does not define.
+    /// `fonts` does not define. Threads start with the first render.
     #[napi(constructor)]
     pub fn new(
         fonts: Vec<Uint8Array>,
@@ -233,22 +427,36 @@ impl NativeEngine {
     ) -> Result<Self> {
         let copy = |fonts: &[Uint8Array]| fonts.iter().map(|font| font.to_vec()).collect();
         let mut cache = rentnerpdf::CacheOptions::default();
-        if let Some(bytes) = options
-            .as_ref()
-            .and_then(|options| options.image_cache_bytes)
-        {
-            cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
+        let mut threads = rentnerpdf::Threads::Auto;
+        let mut strict = false;
+        let mut theme = None;
+        let mut engine_limits = rentnerpdf::Limits::default();
+        if let Some(options) = options {
+            if let Some(bytes) = options.image_cache_bytes {
+                cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
+            }
+            if let Some(runs) = options.shaped_runs_max {
+                cache.max_shaped_runs = usize::try_from(runs).unwrap_or(usize::MAX);
+            }
+            if let Some(count) = options
+                .threads
+                .and_then(|count| usize::try_from(count).ok())
+                .and_then(std::num::NonZeroUsize::new)
+            {
+                threads = rentnerpdf::Threads::Count(count);
+            }
+            strict = options.strict.unwrap_or(false);
+            theme = options.theme;
+            engine_limits = limits(options.limits);
         }
-        let (strict, theme) = options.map_or((false, None), |options| {
-            (options.strict.unwrap_or(false), options.theme)
-        });
         let options = rentnerpdf::EngineOptions {
             fonts: copy(&fonts),
             default_fonts: default_fonts.as_deref().map(copy).unwrap_or_default(),
             strict,
             cache,
             theme: theme_options(theme),
-            ..rentnerpdf::EngineOptions::default()
+            threads,
+            limits: engine_limits,
         };
         rentnerpdf::Engine::new(options)
             .map(|engine| Self {
@@ -268,6 +476,26 @@ impl NativeEngine {
             .collect()
     }
 
+    /// The engine's thread count.
+    #[napi(getter)]
+    pub fn threads(&self) -> u32 {
+        u32::try_from(self.inner.threads()).unwrap_or(u32::MAX)
+    }
+
+    /// Cache sizes and hit counts, and the renders in progress.
+    #[napi]
+    pub fn stats(&self) -> NativeEngineStats {
+        let stats = self.inner.stats();
+        NativeEngineStats {
+            shaped_runs: stats.shaped_runs as f64,
+            shaped_run_hits: stats.shaped_run_hits as f64,
+            shaped_run_misses: stats.shaped_run_misses as f64,
+            image_cache_bytes: stats.image_cache_bytes as f64,
+            renders_active: stats.renders_active as f64,
+            renders_queued: stats.renders_queued as f64,
+        }
+    }
+
     /// Renders UTF-8 IR JSON on the calling thread; `assets` are the
     /// buffers image nodes reference by index.
     #[napi]
@@ -276,11 +504,8 @@ impl NativeEngine {
         input: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
     ) -> Result<Buffer> {
-        let input = Format::Json.input(&input, copy_assets(assets.as_deref()));
-        self.inner
-            .render(input)
-            .map(Buffer::from)
-            .map_err(|error| to_napi(&error))
+        let input = Format::Json.input(&input, copy_assets(assets.as_deref()), None);
+        guarded(|| self.inner.render(input)).map(Buffer::from)
     }
 
     /// Renders React markup (`@rentnerkev/pdf/react`) on the calling
@@ -292,137 +517,89 @@ impl NativeEngine {
         assets: Option<Vec<Uint8Array>>,
         channel: Option<NativeDataChannel>,
     ) -> Result<Buffer> {
-        let input = Format::markup(channel).input(&markup, copy_assets(assets.as_deref()));
-        self.inner
-            .render(input)
-            .map(Buffer::from)
-            .map_err(|error| to_napi(&error))
+        let input = Format::markup(channel).input(&markup, copy_assets(assets.as_deref()), None);
+        guarded(|| self.inner.render(input)).map(Buffer::from)
     }
 
-    /// Renders React markup on the libuv thread pool, like `render`.
+    /// Renders UTF-8 IR JSON on the engine's render threads. The input
+    /// and the assets are copied, because borrowed JavaScript memory is
+    /// only valid during the call.
     #[napi(ts_return_type = "Promise<Buffer>")]
-    pub fn render_markup(
+    pub fn render<'env>(
         &self,
+        env: &'env Env,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let job = Job::new(&input, assets.as_deref(), Format::Json, cancel.as_ref());
+        self.spawn_pdf(env, job)
+    }
+
+    /// Renders like `render` and also returns the page count, the
+    /// warnings and the wrap diagnostics.
+    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
+    pub fn render_detailed<'env>(
+        &self,
+        env: &'env Env,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let job = Job::new(&input, assets.as_deref(), Format::Json, cancel.as_ref());
+        self.spawn_detailed(env, job)
+    }
+
+    /// Renders React markup on the engine's render threads, like `render`.
+    #[napi(ts_return_type = "Promise<Buffer>")]
+    pub fn render_markup<'env>(
+        &self,
+        env: &'env Env,
         markup: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
         channel: Option<NativeDataChannel>,
-    ) -> AsyncTask<RenderTask> {
-        AsyncTask::new(RenderTask {
-            engine: Arc::clone(&self.inner),
-            input: markup.to_vec(),
-            assets: copy_assets(assets.as_deref()),
-            format: Format::markup(channel),
-        })
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let format = Format::markup(channel);
+        let job = Job::new(&markup, assets.as_deref(), format, cancel.as_ref());
+        self.spawn_pdf(env, job)
     }
 
     /// Renders React markup like `renderDetailed`.
     #[napi(ts_return_type = "Promise<NativeRenderResult>")]
-    pub fn render_markup_detailed(
+    pub fn render_markup_detailed<'env>(
         &self,
+        env: &'env Env,
         markup: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
         channel: Option<NativeDataChannel>,
-    ) -> AsyncTask<RenderDetailedTask> {
-        AsyncTask::new(RenderDetailedTask {
-            engine: Arc::clone(&self.inner),
-            input: markup.to_vec(),
-            assets: copy_assets(assets.as_deref()),
-            format: Format::markup(channel),
-        })
-    }
-
-    /// Renders UTF-8 IR JSON on the libuv thread pool. The input and the
-    /// assets are copied, because borrowed JavaScript memory is only valid
-    /// during the call.
-    #[napi(ts_return_type = "Promise<Buffer>")]
-    pub fn render(
-        &self,
-        input: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-    ) -> AsyncTask<RenderTask> {
-        AsyncTask::new(RenderTask {
-            engine: Arc::clone(&self.inner),
-            input: input.to_vec(),
-            assets: copy_assets(assets.as_deref()),
-            format: Format::Json,
-        })
-    }
-
-    /// Renders like `render` on the libuv thread pool and also returns the
-    /// page count and the warnings.
-    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
-    pub fn render_detailed(
-        &self,
-        input: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-    ) -> AsyncTask<RenderDetailedTask> {
-        AsyncTask::new(RenderDetailedTask {
-            engine: Arc::clone(&self.inner),
-            input: input.to_vec(),
-            assets: copy_assets(assets.as_deref()),
-            format: Format::Json,
-        })
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let format = Format::markup(channel);
+        let job = Job::new(&markup, assets.as_deref(), format, cancel.as_ref());
+        self.spawn_detailed(env, job)
     }
 }
 
-pub struct RenderTask {
-    engine: Arc<rentnerpdf::Engine>,
-    input: Vec<u8>,
-    assets: Vec<Vec<u8>>,
-    format: Format,
-}
-
-impl Task for RenderTask {
-    type Output = Vec<u8>;
-    type JsValue = Buffer;
-
-    fn compute(&mut self) -> Result<Self::Output> {
-        let assets = std::mem::take(&mut self.assets);
-        self.engine
-            .render(self.format.input(&self.input, assets))
-            .map_err(|error| to_napi(&error))
+impl NativeEngine {
+    /// Renders `job` on a render thread; the promise resolves with the PDF.
+    fn spawn_pdf<'env>(&self, env: &'env Env, job: Job) -> Result<Object<'env>> {
+        let (deferred, promise) = env.create_deferred()?;
+        self.inner.spawn(move |engine| match job.render(engine) {
+            Ok(output) => deferred.resolve(move |_| Ok(Buffer::from(output.pdf))),
+            Err(error) => deferred.reject(error),
+        });
+        Ok(promise)
     }
 
-    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
-        Ok(output.into())
-    }
-}
-
-pub struct RenderDetailedTask {
-    engine: Arc<rentnerpdf::Engine>,
-    input: Vec<u8>,
-    assets: Vec<Vec<u8>>,
-    format: Format,
-}
-
-impl Task for RenderDetailedTask {
-    type Output = rentnerpdf::RenderOutput;
-    type JsValue = NativeRenderResult;
-
-    fn compute(&mut self) -> Result<Self::Output> {
-        let assets = std::mem::take(&mut self.assets);
-        self.engine
-            .render_detailed(self.format.input(&self.input, assets))
-            .map_err(|error| to_napi(&error))
-    }
-
-    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
-        let warnings = output.warnings.iter().map(native_warning).collect();
-        let diagnostics = output
-            .diagnostics
-            .iter()
-            .map(|diagnostic| NativeWrapDiagnostic {
-                page: u32::try_from(diagnostic.page()).unwrap_or(u32::MAX),
-                path: diagnostic.path().to_owned(),
-                reason: diagnostic.reason().as_str().to_owned(),
-                message: diagnostic.message().to_owned(),
-            })
-            .collect();
-        Ok(NativeRenderResult {
-            page_count: u32::try_from(output.page_count).unwrap_or(u32::MAX),
-            pdf: output.pdf.into(),
-            warnings,
-            diagnostics,
-        })
+    /// Renders `job` on a render thread; the promise resolves with the
+    /// detailed result.
+    fn spawn_detailed<'env>(&self, env: &'env Env, job: Job) -> Result<Object<'env>> {
+        let (deferred, promise) = env.create_deferred()?;
+        self.inner.spawn(move |engine| match job.render(engine) {
+            Ok(output) => deferred.resolve(move |_| Ok(render_result(output))),
+            Err(error) => deferred.reject(error),
+        });
+        Ok(promise)
     }
 }

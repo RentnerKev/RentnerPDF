@@ -18,6 +18,7 @@ pub(crate) use pdf::PdfAsset;
 pub(crate) use raster::RasterImage;
 pub(crate) use svg::{SvgFonts, SvgImage};
 
+use crate::cancel::CancelToken;
 use crate::channel::Channel;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, Letterhead, Node};
@@ -125,6 +126,7 @@ pub(crate) fn load(
     cache: &AssetCache,
     fonts: &FontRegistry,
     limits: &Limits,
+    cancel: &CancelToken,
 ) -> Result<Assets, Error> {
     let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
     let mut loader = Loader {
@@ -136,6 +138,7 @@ pub(crate) fn load(
         cache,
         fonts,
         limits,
+        cancel,
         prefix: String::new(),
         path: Vec::new(),
     };
@@ -160,6 +163,7 @@ struct Loader<'a> {
     cache: &'a AssetCache,
     fonts: &'a FontRegistry,
     limits: &'a Limits,
+    cancel: &'a CancelToken,
     /// IR path of the page or header or footer being read, for example
     /// `pages[0]` or `pages[0].footer`.
     prefix: String,
@@ -249,6 +253,7 @@ impl Loader<'_> {
                 _ => Ok(()),
             };
         };
+        self.cancel.check()?;
         let (cache, fonts, limits) = (self.cache, self.fonts, self.limits);
         let read = |source: Arc<Vec<u8>>| match kind {
             Kind::Raster => {

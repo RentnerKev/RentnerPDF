@@ -101,7 +101,6 @@ impl AssetCache {
     }
 
     /// The cached bytes of all entries, approximately.
-    #[cfg(test)]
     pub(crate) fn bytes(&self) -> usize {
         self.state().bytes
     }

@@ -31,34 +31,68 @@ pub(crate) struct TextLeaf {
     pub(super) fields: Option<Box<FieldText>>,
 }
 
+/// A text shaped with a leaf's style and the sizes measured from it; it
+/// becomes the leaf's text with [`TextLeaf::apply`].
+pub(super) struct Shaped {
+    shaped: ShapedText,
+    min_content: f32,
+    max_content: f32,
+    max_content_height: f32,
+}
+
 impl TextLeaf {
-    pub(super) fn new(
-        typesetter: &mut Typesetter<'_>,
+    /// A leaf with the style of a text node and no text yet: the tree
+    /// builder shapes all texts afterwards, in parallel
+    /// ([`TextLeaf::shape`], [`TextLeaf::apply`]).
+    pub(super) fn unshaped(
         fonts: &FontRegistry,
-        text: &str,
         text_style: &TextStyle,
         language: Option<&str>,
-    ) -> Result<Self, Error> {
-        let style = paragraph_style(text_style, language, fonts);
-        let transformed = transform(text, text_style.text_transform);
+    ) -> Self {
+        Self {
+            shaped: ShapedText::default(),
+            style: paragraph_style(text_style, language, fonts),
+            transform: text_style.text_transform,
+            fill: fill(text_style.color),
+            min_content: 0.0,
+            max_content: 0.0,
+            max_content_height: 0.0,
+            lines: LineLayout::default(),
+            fields: None,
+        }
+    }
+
+    /// Shapes `text` with this leaf's style; the leaf stays unchanged, so
+    /// many leaves can be shaped at the same time.
+    pub(super) fn shape(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        text: &str,
+    ) -> Result<Shaped, Error> {
+        let transformed = transform(text, self.transform);
         // A zero font size draws nothing, as in CSS.
-        let shaped = if style.font_size > 0.0 {
-            typesetter.shape(transformed.as_deref().unwrap_or(text), &style)?
+        let shaped = if self.style.font_size > 0.0 {
+            typesetter.shape(transformed.as_deref().unwrap_or(text), &self.style)?
         } else {
             ShapedText::default()
         };
-        let max_content_layout = shaped.lines_at(&style, f32::INFINITY);
-        Ok(Self {
+        let max_content_layout = shaped.lines_at(&self.style, f32::INFINITY);
+        Ok(Shaped {
             min_content: shaped.min_content_width(),
             max_content: max_content_layout.width,
             max_content_height: max_content_layout.height,
-            fill: fill(text_style.color),
-            lines: LineLayout::default(),
             shaped,
-            style,
-            transform: text_style.text_transform,
-            fields: None,
         })
+    }
+
+    /// Makes a shaped text the leaf's text; lines are broken again by the
+    /// next sizing.
+    pub(super) fn apply(&mut self, shaped: Shaped) {
+        self.shaped = shaped.shaped;
+        self.min_content = shaped.min_content;
+        self.max_content = shaped.max_content;
+        self.max_content_height = shaped.max_content_height;
+        self.lines = LineLayout::default();
     }
 
     /// Shapes `text` in place of the current text, with the same style;
@@ -68,17 +102,8 @@ impl TextLeaf {
         typesetter: &mut Typesetter<'_>,
         text: &str,
     ) -> Result<(), Error> {
-        let transformed = transform(text, self.transform);
-        self.shaped = if self.style.font_size > 0.0 {
-            typesetter.shape(transformed.as_deref().unwrap_or(text), &self.style)?
-        } else {
-            ShapedText::default()
-        };
-        let max_content_layout = self.shaped.lines_at(&self.style, f32::INFINITY);
-        self.min_content = self.shaped.min_content_width();
-        self.max_content = max_content_layout.width;
-        self.max_content_height = max_content_layout.height;
-        self.lines = LineLayout::default();
+        let shaped = self.shape(typesetter, text)?;
+        self.apply(shaped);
         if let Some(fields) = &mut self.fields {
             text.clone_into(&mut fields.current);
         }
@@ -93,24 +118,19 @@ impl TextLeaf {
         text: &str,
         width: f32,
     ) -> Result<Self, Error> {
-        let transformed = transform(text, self.transform);
-        let shaped = if self.style.font_size > 0.0 {
-            typesetter.shape(transformed.as_deref().unwrap_or(text), &self.style)?
-        } else {
-            ShapedText::default()
-        };
-        let max_content_layout = shaped.lines_at(&self.style, f32::INFINITY);
+        let shaped = self.shape(typesetter, text)?;
         let mut leaf = Self {
-            min_content: shaped.min_content_width(),
-            max_content: max_content_layout.width,
-            max_content_height: max_content_layout.height,
-            fill: self.fill,
-            lines: LineLayout::default(),
-            shaped,
+            shaped: ShapedText::default(),
             style: self.style.clone(),
             transform: self.transform,
+            fill: self.fill,
+            min_content: 0.0,
+            max_content: 0.0,
+            max_content_height: 0.0,
+            lines: LineLayout::default(),
             fields: None,
         };
+        leaf.apply(shaped);
         leaf.set_width(width);
         Ok(leaf)
     }

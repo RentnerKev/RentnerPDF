@@ -77,7 +77,10 @@ fn equal_svgs_render_the_same_bytes_with_and_without_the_cache() {
     let input = || RenderInput::new(json.as_bytes()).with_assets(vec![chart(), chart()]);
     let uncached = Engine::new(EngineOptions {
         fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
-        cache: rentnerpdf::CacheOptions { max_image_bytes: 0 },
+        cache: rentnerpdf::CacheOptions {
+            max_image_bytes: 0,
+            ..rentnerpdf::CacheOptions::default()
+        },
         ..EngineOptions::default()
     })
     .expect("engine")

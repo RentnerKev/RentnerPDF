@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use rentnerpdf::{Engine, EngineOptions, ThemeOptions, ThemeStylesheet};
+use rentnerpdf::{CacheOptions, Engine, EngineOptions, ThemeOptions, ThemeStylesheet, Threads};
 
 fn read(path: PathBuf) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
@@ -103,9 +103,16 @@ pub fn corpus_theme() -> ThemeOptions {
 /// The engine of the output corpus suites: [`default_engine`] with the
 /// corpus theme.
 pub fn documents_engine() -> Engine {
+    documents_engine_with(Threads::default(), CacheOptions::default())
+}
+
+/// [`documents_engine`] with other threads and caches.
+pub fn documents_engine_with(threads: Threads, cache: CacheOptions) -> Engine {
     let engine = Engine::new(EngineOptions {
         default_fonts: noto_sans_family(),
         theme: corpus_theme(),
+        threads,
+        cache,
         ..EngineOptions::default()
     })
     .expect("valid fonts");
@@ -298,4 +305,36 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())
         .position(|window| window == needle)
+}
+
+/// IR JSON of a long document: `paragraphs` paragraphs on as many A4 pages
+/// as they need, as in a statement or report: positions, a repeated label
+/// (so shaped runs repeat within the document) and every tenth paragraph a
+/// longer text.
+pub fn long_document(paragraphs: usize) -> String {
+    let children: Vec<String> = (0..paragraphs)
+        .map(|index| {
+            let text = if index % 10 == 4 {
+                "Subtotal carried forward".to_owned()
+            } else if index % 10 == 9 {
+                format!(
+                    "Note {index}: the delivery was checked on arrival; the goods were complete and undamaged, the invoice follows separately."
+                )
+            } else {
+                format!(
+                    "Position {}: {} × article {} à {},{:02} €",
+                    index % 40,
+                    index % 7 + 1,
+                    index % 13,
+                    index % 90 + 10,
+                    index % 100
+                )
+            };
+            format!(r#"{{"t":"text","className":"text-sm","text":"{text}"}}"#)
+        })
+        .collect();
+    format!(
+        r#"{{"v":0,"pages":[{{"size":"A4","className":"p-12","children":[{}]}}]}}"#,
+        children.join(",")
+    )
 }

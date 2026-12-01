@@ -23,6 +23,8 @@ pub enum ErrorCode {
     /// React markup from a render that did not complete: a Suspense
     /// boundary failed or was still pending (see [`crate::markup`]).
     IncompleteRender,
+    /// The render was cancelled through its [`CancelToken`](crate::CancelToken).
+    Aborted,
     /// A bug in the engine or one of its dependencies.
     Internal,
 }
@@ -39,6 +41,7 @@ impl ErrorCode {
             Self::UnsupportedClass => "UNSUPPORTED_CLASS",
             Self::LimitExceeded => "LIMIT_EXCEEDED",
             Self::IncompleteRender => "INCOMPLETE_RENDER",
+            Self::Aborted => "ABORTED",
             Self::Internal => "INTERNAL",
         }
     }

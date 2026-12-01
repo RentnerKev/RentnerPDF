@@ -1,17 +1,30 @@
-//! The engine: registered fonts, limits, the style cache and the asset
-//! cache, shared by every render.
+//! The engine: registered fonts, limits, the engine-scoped caches (parsed
+//! class strings, shaped runs, decoded images) and, natively, its threads,
+//! shared by every render.
+
+use std::num::NonZeroUsize;
+use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::{Arc, OnceLock};
 
 use crate::assets::{self, AssetCache};
+use crate::cancel::CancelToken;
 use crate::decode::{decode, decode_markup};
 use crate::diagnostic::WrapDiagnostic;
 use crate::error::{Error, ErrorCode};
 use crate::ir::DataChannel;
 use crate::layout::layout;
 use crate::limits::Limits;
+use crate::parallel::Parallel;
 use crate::pdf::write;
 use crate::style::{StyleSystem, ThemeOptions, style_document};
-use crate::text::{FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, Typesetter};
+use crate::text::{
+    DEFAULT_MAX_RUNS, FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, RunCache,
+    TextContext, Typesetter,
+};
 use crate::warning::Warning;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::workers::Workers;
 
 /// Options for [`Engine::new`].
 #[derive(Debug, Clone, Default)]
@@ -32,23 +45,78 @@ pub struct EngineOptions {
     /// The app theme on top of the built-in Tailwind theme (D-22). Problems
     /// in it never fail [`Engine::new`]; they are [`Engine::theme_warnings`].
     pub theme: ThemeOptions,
+    /// Threads of a native engine; WebAssembly renders on the calling
+    /// thread.
+    pub threads: Threads,
 }
 
-/// Sizes of the engine-scoped caches.
+/// How many threads a native engine uses: at most this many renders run at
+/// the same time on [`Engine::spawn`], and each render hands independent
+/// work (shaping the paragraphs of a document) to a pool of this size. The
+/// output is the same for every thread count.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Threads {
+    /// One per available core ([`std::thread::available_parallelism`]).
+    #[default]
+    Auto,
+    Count(NonZeroUsize),
+}
+
+impl Threads {
+    /// The thread count; always 1 on WebAssembly.
+    #[must_use]
+    pub fn resolve(self) -> usize {
+        if cfg!(target_arch = "wasm32") {
+            return 1;
+        }
+        match self {
+            Self::Auto => std::thread::available_parallelism().map_or(1, NonZeroUsize::get),
+            Self::Count(count) => count.get(),
+        }
+    }
+}
+
+/// Sizes of the engine-scoped caches. They never change the output: a
+/// render with a cold, a warm or a disabled cache produces the same bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CacheOptions {
     /// Approximate memory for decoded images by content (D-11), so repeated
     /// renders and repeated assets reuse them; least recently used images
     /// go first. `0` disables the cache. Default: 64 MiB.
     pub max_image_bytes: usize,
+    /// Shaped runs of text (up to 256 bytes each: labels, table cells,
+    /// short lines), found by font, script, language, features and text, so
+    /// a repeated text is shaped once per engine; runs not used for a while
+    /// go first. `0` disables the cache. Default: 16,384 runs (about 4 MiB
+    /// for runs of 20 characters).
+    pub max_shaped_runs: usize,
 }
 
 impl Default for CacheOptions {
     fn default() -> Self {
         Self {
             max_image_bytes: assets::DEFAULT_MAX_BYTES,
+            max_shaped_runs: DEFAULT_MAX_RUNS,
         }
     }
+}
+
+/// What [`Engine::stats`] reports.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct EngineStats {
+    /// Runs in the shaped-run cache.
+    pub shaped_runs: usize,
+    /// Runs found in the cache since the engine was created.
+    pub shaped_run_hits: u64,
+    /// Cacheable runs that had to be shaped.
+    pub shaped_run_misses: u64,
+    /// Approximate memory of the cached images, SVGs and letterhead PDFs.
+    pub image_cache_bytes: usize,
+    /// Renders running right now, on any thread.
+    pub renders_active: usize,
+    /// Jobs of [`Engine::spawn`] waiting for a render thread.
+    pub renders_queued: usize,
 }
 
 /// What [`Engine::render`] renders: UTF-8 IR JSON or the React path's
@@ -73,6 +141,7 @@ pub struct RenderInput<'a> {
     assets: Vec<Vec<u8>>,
     format: InputFormat,
     channel: Option<DataChannel>,
+    cancel: Option<CancelToken>,
 }
 
 /// How the document of a [`RenderInput`] is written.
@@ -95,6 +164,7 @@ impl<'a> RenderInput<'a> {
             assets: Vec::new(),
             format: InputFormat::Json,
             channel: None,
+            cancel: None,
         }
     }
 
@@ -124,6 +194,14 @@ impl<'a> RenderInput<'a> {
         self
     }
 
+    /// Cancels the render when `token` is cancelled: it stops at its next
+    /// page or paragraph with [`ErrorCode::Aborted`].
+    #[must_use]
+    pub fn with_cancel(mut self, token: CancelToken) -> Self {
+        self.cancel = Some(token);
+        self
+    }
+
     /// The document bytes: IR JSON or markup, see [`RenderInput::format`].
     #[must_use]
     pub fn ir(&self) -> &[u8] {
@@ -143,6 +221,11 @@ impl<'a> RenderInput<'a> {
     #[must_use]
     pub fn channel(&self) -> Option<DataChannel> {
         self.channel
+    }
+
+    #[must_use]
+    pub fn cancel_token(&self) -> Option<&CancelToken> {
+        self.cancel.as_ref()
     }
 }
 
@@ -170,7 +253,8 @@ pub struct RenderOutput {
 /// Renders IR documents to PDF bytes.
 ///
 /// An engine is immutable while rendering, so one instance can serve
-/// concurrent renders from several threads.
+/// concurrent renders from several threads; natively it also owns threads
+/// for them ([`Engine::spawn`]).
 pub struct Engine {
     fonts: FontRegistry,
     limits: Limits,
@@ -178,16 +262,44 @@ pub struct Engine {
     styles: StyleSystem,
     theme_warnings: Vec<Warning>,
     assets: AssetCache,
+    runs: RunCache,
+    threads: usize,
+    /// The pool for the work units of renders, created on first use;
+    /// `None` with one thread or when no thread could be started.
+    #[cfg(not(target_arch = "wasm32"))]
+    pool: OnceLock<Option<rayon::ThreadPool>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    workers: Workers,
+    active: AtomicUsize,
+}
+
+/// Counts a render as active while it lives.
+struct Active<'a>(&'a AtomicUsize);
+
+impl<'a> Active<'a> {
+    fn new(counter: &'a AtomicUsize) -> Self {
+        counter.fetch_add(1, Ordering::Relaxed);
+        Self(counter)
+    }
+}
+
+impl Drop for Active<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl Engine {
-    /// Creates an engine and registers the given fonts.
+    /// Creates an engine and registers the given fonts. Threads start when
+    /// the first render needs them.
     ///
     /// # Errors
     ///
-    /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if a font cannot be parsed.
+    /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if a font cannot be parsed,
+    /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`].
     pub fn new(options: EngineOptions) -> Result<Self, Error> {
         let (styles, theme_warnings) = StyleSystem::from_options(&options.theme);
+        let threads = options.threads.resolve();
         let mut engine = Self {
             fonts: FontRegistry::default(),
             limits: options.limits,
@@ -195,6 +307,13 @@ impl Engine {
             styles,
             theme_warnings,
             assets: AssetCache::new(options.cache.max_image_bytes),
+            runs: RunCache::new(options.cache.max_shaped_runs),
+            threads,
+            #[cfg(not(target_arch = "wasm32"))]
+            pool: OnceLock::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            workers: Workers::new(threads),
+            active: AtomicUsize::new(0),
         };
         for font in options.fonts {
             engine.register_font(font)?;
@@ -209,8 +328,10 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
+    /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed,
+    /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`].
     pub fn register_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
+        self.check_font_size(&data)?;
         self.fonts.register(data, FontOrigin::User)?;
         self.assets.fonts_changed();
         Ok(())
@@ -221,10 +342,27 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed.
+    /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if the font cannot be parsed,
+    /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`].
     pub fn register_default_font(&mut self, data: Vec<u8>) -> Result<(), Error> {
+        self.check_font_size(&data)?;
         self.fonts.register(data, FontOrigin::Default)?;
         self.assets.fonts_changed();
+        Ok(())
+    }
+
+    fn check_font_size(&self, data: &[u8]) -> Result<(), Error> {
+        if data.len() > self.limits.max_font_bytes {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "font {} has {} bytes, the limit is {}",
+                    self.fonts.infos().len(),
+                    data.len(),
+                    self.limits.max_font_bytes
+                ),
+            ));
+        }
         Ok(())
     }
 
@@ -243,6 +381,71 @@ impl Engine {
         self.fonts.infos()
     }
 
+    /// The thread count of [`EngineOptions::threads`]; always 1 on
+    /// WebAssembly.
+    #[must_use]
+    pub fn threads(&self) -> usize {
+        self.threads
+    }
+
+    /// Sizes and hit counts of the caches, and the renders in progress.
+    #[must_use]
+    pub fn stats(&self) -> EngineStats {
+        let runs = self.runs.stats();
+        EngineStats {
+            shaped_runs: runs.entries,
+            shaped_run_hits: runs.hits,
+            shaped_run_misses: runs.misses,
+            image_cache_bytes: self.assets.bytes(),
+            renders_active: self.active.load(Ordering::Relaxed),
+            #[cfg(not(target_arch = "wasm32"))]
+            renders_queued: self.workers.queued(),
+            #[cfg(target_arch = "wasm32")]
+            renders_queued: 0,
+        }
+    }
+
+    /// Runs `job` on one of the engine's render threads and returns at
+    /// once. At most [`Engine::threads`] jobs run at the same time; the
+    /// others wait in arrival order. The Node-API binding renders on these
+    /// threads, so renders never block the caller and never oversubscribe
+    /// the cores. A job should catch its own panics; a panicking job does
+    /// not take its thread down.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn spawn(self: &Arc<Self>, job: impl FnOnce(&Self) + Send + 'static) {
+        let engine = Arc::clone(self);
+        self.workers.spawn(Box::new(move || job(&engine)));
+    }
+
+    /// The pool for a render's work units, created on first use.
+    fn parallel(&self) -> Parallel<'_> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let pool = self.pool.get_or_init(|| {
+                if self.threads < 2 {
+                    return None;
+                }
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(self.threads)
+                    .thread_name(|index| format!("rentnerpdf-work-{index}"))
+                    .build()
+                    .ok()
+            });
+            Parallel::new(pool.as_ref())
+        }
+        #[cfg(target_arch = "wasm32")]
+        Parallel::default()
+    }
+
+    fn text_context<'a>(&'a self, cancel: &'a CancelToken) -> TextContext<'a> {
+        TextContext {
+            fonts: &self.fonts,
+            runs: &self.runs,
+            limits: &self.limits,
+            cancel,
+        }
+    }
+
     /// Shapes `text` and breaks it into lines, as a text node with `style`.
     ///
     /// # Errors
@@ -251,20 +454,25 @@ impl Engine {
     /// is registered, [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument)
     /// for an invalid style.
     pub fn layout_paragraph(&self, text: &str, style: &ParagraphStyle) -> Result<Paragraph, Error> {
-        Typesetter::new(&self.fonts).paragraph(text, style)
+        let cancel = CancelToken::new();
+        Typesetter::new(self.text_context(&cancel)).paragraph(text, style)
     }
 
     /// Renders an IR document given as UTF-8 JSON (or React markup, see
     /// [`RenderInput::markup`]), with the asset buffers its image nodes
     /// reference, to PDF bytes.
     ///
-    /// The same input, assets and fonts always produce the same bytes.
+    /// The same input, assets and fonts always produce the same bytes,
+    /// whatever the thread count and the state of the caches. The render
+    /// runs on the calling thread and hands independent work to the
+    /// engine's pool.
     ///
     /// # Errors
     ///
     /// Returns an [`Error`] with a stable [`ErrorCode`](crate::ErrorCode) for invalid
     /// input, missing or unsupported fonts, unsupported images, exceeded
-    /// limits and, in `strict` mode, class and style problems.
+    /// limits, a cancelled [`CancelToken`] and, in `strict` mode, class and
+    /// style problems.
     pub fn render<'a>(&self, input: impl Into<RenderInput<'a>>) -> Result<Vec<u8>, Error> {
         self.render_detailed(input).map(|output| output.pdf)
     }
@@ -285,7 +493,11 @@ impl Engine {
             assets,
             format,
             channel,
+            cancel,
         } = input.into();
+        let _active = Active::new(&self.active);
+        let cancel = cancel.unwrap_or_default();
+        cancel.check()?;
         let document = match format {
             InputFormat::Json if channel.is_some() => {
                 return Err(Error::new(
@@ -296,11 +508,27 @@ impl Engine {
             InputFormat::Json => decode(ir, &assets, &self.limits)?,
             InputFormat::Markup => decode_markup(ir, channel, &assets, &self.limits)?,
         };
-        let assets = assets::load(&document, assets, &self.assets, &self.fonts, &self.limits)?;
+        cancel.check()?;
+        let assets = assets::load(
+            &document,
+            assets,
+            &self.assets,
+            &self.fonts,
+            &self.limits,
+            &cancel,
+        )?;
         let (styles, warnings) = style_document(&document, &self.styles, self.strict)?;
-        let output = layout(&document, &styles, &self.fonts, &assets, &self.limits)?;
+        cancel.check()?;
+        let text = self.text_context(&cancel);
+        let output = layout(&document, &styles, text, self.parallel(), &assets)?;
         let page_count = output.display.pages.len();
-        let pdf = write(&output.display, &self.fonts, &assets, &document.meta)?;
+        let pdf = write(
+            &output.display,
+            &self.fonts,
+            &assets,
+            &document.meta,
+            &cancel,
+        )?;
         Ok(RenderOutput {
             pdf,
             page_count,

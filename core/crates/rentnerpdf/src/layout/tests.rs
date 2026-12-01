@@ -25,10 +25,12 @@ use super::flow::EPSILON;
 use super::paginate::{Fragment, FragmentKind, Pagination, WrapReason};
 use super::tree::{BoxId, BoxTree};
 use crate::assets::{self, AssetCache, Assets};
+use crate::cancel::CancelToken;
 use crate::decode::decode;
 use crate::limits::Limits;
+use crate::parallel::Parallel;
 use crate::style::{StyleSystem, style_document};
-use crate::text::{FontOrigin, FontRegistry};
+use crate::text::{DEFAULT_MAX_RUNS, FontOrigin, FontRegistry, RunCache, TextContext};
 
 /// Noto Sans regular and bold from the npm package's bundled fonts.
 static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
@@ -42,6 +44,21 @@ static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
 });
 
 static STYLES: LazyLock<StyleSystem> = LazyLock::new(StyleSystem::new);
+
+/// One shaped-run cache for all tests, which run on many threads.
+static RUNS: LazyLock<RunCache> = LazyLock::new(|| RunCache::new(DEFAULT_MAX_RUNS));
+
+static NOT_CANCELLED: LazyLock<CancelToken> = LazyLock::new(CancelToken::new);
+
+/// The text context of a test render with `fonts`.
+fn text_context<'a>(fonts: &'a FontRegistry, limits: &'a Limits) -> TextContext<'a> {
+    TextContext {
+        fonts,
+        runs: &RUNS,
+        limits,
+        cancel: &NOT_CANCELLED,
+    }
+}
 
 /// A laid-out and paginated document.
 struct Laid {
@@ -76,9 +93,17 @@ fn try_lay_out_with_assets(
     limits: &Limits,
 ) -> Result<Laid, crate::Error> {
     let document = decode(json.as_bytes(), &assets, limits)?;
-    let assets: Assets = assets::load(&document, assets, &AssetCache::new(0), &FONTS, limits)?;
+    let assets: Assets = assets::load(
+        &document,
+        assets,
+        &AssetCache::new(0),
+        &FONTS,
+        limits,
+        &NOT_CANCELLED,
+    )?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
-    let run = super::run(&document, &styles, &FONTS, &assets, limits)?;
+    let text = text_context(&FONTS, limits);
+    let run = super::run(&document, &styles, text, Parallel::default(), &assets)?;
     Ok(Laid {
         tree: run.tree,
         pagination: run.pagination,
@@ -97,7 +122,7 @@ impl Laid {
             &[],
             regions,
             &self.facts,
-            &FONTS,
+            text_context(&FONTS, &Limits::default()),
         )
         .expect("paint")
     }
