@@ -7,7 +7,7 @@ use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::color::{Color, Rgba, parse_color};
 use crate::style::decl::{
     Corner, Decl, FontSizePairs, GridLine, GridTemplate, LengthOrAuto, LineHeight, Side, Size,
-    Track, TrackBreadth,
+    Track, TrackBreadth, parse_font_stretch,
 };
 use crate::style::theme::{Theme, parse_font_family, parse_font_weight, parse_line_height};
 use crate::style::units::{Length, PT_PER_PX, Unit, UnitContext, parse_dimension};
@@ -157,6 +157,7 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::Text => text(request),
         Emit::Border(sides) => border(request, sides),
         Emit::Font => font(request),
+        Emit::FontStretch => Ok(vec![Decl::FontStretch(font_stretch(request)?)]),
         Emit::Leading => Ok(vec![Decl::LineHeight(leading(request)?)]),
         Emit::Tracking => {
             let length = tracking(request)?;
@@ -555,6 +556,23 @@ fn leading(request: &Request<'_, '_>) -> Result<LineHeight, UtilityError> {
                 .map_or_else(|| invalid(format!("`{raw}` is not a line height")), Ok)
         }
     }
+}
+
+/// `font-stretch-condensed`, `font-stretch-75%`, `font-stretch-[66.6%]`.
+fn font_stretch(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
+    let raw = match request.value {
+        ValueSpec::None => return invalid("a value is required"),
+        ValueSpec::Named(key) => (*key).to_owned(),
+        _ => request.raw()?.unwrap_or_default(),
+    };
+    parse_font_stretch(&raw).map_or_else(
+        || {
+            invalid(format!(
+                "`{raw}` is not a font-stretch keyword or a percentage from 50% to 200%"
+            ))
+        },
+        Ok,
+    )
 }
 
 fn tracking(request: &Request<'_, '_>) -> Result<Length, UtilityError> {

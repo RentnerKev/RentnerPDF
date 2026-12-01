@@ -1,9 +1,12 @@
 //! Per-character text analysis: bidi levels (UAX #9), scripts (UAX #24),
 //! grapheme clusters (UAX #29) and line break opportunities (UAX #14).
 //!
-//! Line breaking uses ICU4X's rule-based segmenter without dictionaries, so
-//! Thai, Lao, Khmer and Myanmar only break at spaces for now (D-04: the
-//! dictionaries are ~1.8 MB of WASM and become an optional data package).
+//! Line breaking uses ICU4X's rule-based segmenter. With the
+//! `line-break-dictionaries` feature (on by default, so native and
+//! WebAssembly builds break alike) Thai, Lao, Khmer and Myanmar text, which
+//! has no spaces between words, breaks between words found in ICU's
+//! dictionaries; without it, those scripts break at spaces only (D-04: the
+//! dictionaries add about 1.8 MB to a build).
 
 use std::ops::Range;
 
@@ -129,6 +132,9 @@ impl Analysis {
         self.break_before.resize(count, false);
         // Only soft wrap opportunities: the boundary after a forced break is
         // mandatory and handled by the forced break itself.
+        #[cfg(feature = "line-break-dictionaries")]
+        let segmenter = LineSegmenter::new_dictionary(LineBreakOptions::default());
+        #[cfg(not(feature = "line-break-dictionaries"))]
         let segmenter = LineSegmenter::new_for_non_complex_scripts(LineBreakOptions::default());
         for boundary in segmenter.segment_str(text) {
             if let Some(index) = self.char_at(boundary)

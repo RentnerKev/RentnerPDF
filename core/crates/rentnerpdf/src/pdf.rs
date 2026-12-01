@@ -32,7 +32,7 @@ use crate::display::{
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Meta, PageNumberStyle};
-use crate::text::{FontRegistry, ShapedGlyph};
+use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 
 struct PdfGlyph<'a>(&'a ShapedGlyph);
 
@@ -88,6 +88,8 @@ pub(crate) fn write(
     // IR paths of drawn images and letterheads; krilla reports their errors
     // with a location, which is the index into this list plus one.
     let mut asset_paths: Vec<&str> = Vec::new();
+    // krilla fonts of variable font instances, made once per render.
+    let mut instances: HashMap<&FontInstance, krilla::text::Font> = HashMap::new();
     for page in &list.pages {
         cancel.check()?;
         let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
@@ -105,15 +107,30 @@ pub(crate) fn write(
             match item {
                 DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
                 DisplayItem::Glyphs(run) => {
-                    let face = fonts.face(run.font).ok_or_else(|| {
-                        Error::new(ErrorCode::Internal, "font missing at write time")
-                    })?;
+                    let missing = || Error::new(ErrorCode::Internal, "font missing at write time");
+                    let font = if run.font.variation.is_default() {
+                        fonts.face(run.font.id).ok_or_else(missing)?.pdf.clone()
+                    } else if let Some(font) = instances.get(&run.font) {
+                        font.clone()
+                    } else {
+                        let font = fonts.pdf_font(&run.font).ok_or_else(|| {
+                            Error::new(
+                                ErrorCode::UnsupportedFont,
+                                format!(
+                                    "font {} has no instance at the requested axis positions",
+                                    run.font.id.index()
+                                ),
+                            )
+                        })?;
+                        instances.insert(&run.font, font.clone());
+                        font
+                    };
                     let glyphs: Vec<PdfGlyph<'_>> = run.glyphs.iter().map(PdfGlyph).collect();
                     surface.set_fill(Some(pdf_fill(run.fill)));
                     surface.draw_glyphs(
                         Point::from_xy(run.x, run.baseline),
                         &glyphs,
-                        face.pdf.clone(),
+                        font,
                         &run.text,
                         run.size,
                         false,

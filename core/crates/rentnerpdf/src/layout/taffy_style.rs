@@ -17,8 +17,9 @@ use taffy::{
 };
 
 use crate::style::{
-    Align, BorderStyle, ComputedStyle, Display, Distribute, Edges, FlexDirection, FlexWrap,
-    GridLine, GridTemplate, Length, LengthOrAuto, Overflow, Position, Size, Track, TrackBreadth,
+    Align, BorderStyle, ComputedStyle, Direction, Display, Distribute, Edges, FlexDirection,
+    FlexWrap, GridLine, GridTemplate, Length, LengthOrAuto, Overflow, Position, Size, Track,
+    TrackBreadth,
 };
 
 /// What a box is in the tree; roots and text leaves get fixed properties.
@@ -48,6 +49,9 @@ pub(super) struct StyleInput<'a> {
     pub(super) style: &'a ComputedStyle,
     pub(super) font_size: f32,
     pub(super) role: NodeRole,
+    /// The node's `dir`: right to left reverses flex rows and grid columns
+    /// and aligns blocks to the right.
+    pub(super) direction: Direction,
 }
 
 /// Lengths mixing points and percentages, resolved by Taffy through
@@ -285,6 +289,10 @@ pub(super) fn convert(input: &StyleInput<'_>, calc: &mut CalcTable) -> taffy::St
     };
     let mut out = taffy::Style {
         display: display(style, input.role),
+        direction: match input.direction {
+            Direction::Ltr => taffy::Direction::Ltr,
+            Direction::Rtl => taffy::Direction::Rtl,
+        },
         ..taffy::Style::DEFAULT
     };
 

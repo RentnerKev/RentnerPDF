@@ -6,6 +6,7 @@ use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridTemplate, LengthOrAuto, LineHeight, ObjectFit,
     ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform, VerticalAlign,
+    parse_font_stretch, parse_font_variation_settings,
 };
 use super::theme::{Theme, parse_font_family, parse_line_height};
 use super::units::Length;
@@ -367,6 +368,32 @@ impl Builder<'_> {
                 ir::FontStyle::Italic => FontStyle::Italic,
             })])
         });
+        self.property(
+            "fontStretch",
+            style.font_stretch.as_ref(),
+            |builder, stretch| {
+                let percent = match stretch {
+                    ir::FontStretch::Percent(percent) => {
+                        Some(*percent).filter(|percent| (50.0..=200.0).contains(percent))
+                    }
+                    ir::FontStretch::Css(text) => parse_font_stretch(&builder.css(text)?),
+                };
+                percent
+                    .map(|percent| vec![Decl::FontStretch(percent)])
+                    .ok_or_else(|| {
+                        "not a font-stretch keyword or a percentage from 50 to 200".into()
+                    })
+            },
+        );
+        self.property(
+            "fontVariationSettings",
+            style.font_variation_settings.as_deref(),
+            |builder, text| {
+                parse_font_variation_settings(&builder.css(text)?)
+                    .map(|settings| vec![Decl::FontVariationSettings(settings)])
+                    .ok_or_else(|| format!("`{text}` is not a font-variation-settings value"))
+            },
+        );
         self.property(
             "lineHeight",
             style.line_height.as_ref(),

@@ -65,6 +65,8 @@ pub struct TableNode {
     pub role: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
     pub lang: Option<String>,
+    /// Base direction: `rtl` places the first column at the right.
+    pub dir: Option<super::Dir>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
     pub id: Option<String>,
@@ -217,4 +219,6 @@ pub struct CellNode {
     pub role: Option<String>,
     /// Language of this cell as a BCP 47 tag.
     pub lang: Option<String>,
+    /// Base direction of this cell's content.
+    pub dir: Option<super::Dir>,
 }

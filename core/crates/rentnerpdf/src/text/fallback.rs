@@ -1,0 +1,138 @@
+//! Font fallback per grapheme cluster: which font of a paragraph's fallback
+//! chain ([`FontRegistry::font_chain`]) draws each grapheme.
+//!
+//! - The first font in the chain that covers the whole grapheme wins, so
+//!   the result never depends on the text around it (deterministic).
+//! - Emoji presentation (UTS #51): a grapheme that is an emoji by default
+//!   (`Emoji_Presentation`), or made one by U+FE0F, a keycap (U+20E3), a
+//!   skin tone modifier, a tag sequence or a zero width joiner sequence,
+//!   prefers color fonts (`COLR`, `CBDT`, `sbix`, `SVG `); every other
+//!   grapheme, including one with U+FE0E, prefers fonts without color
+//!   glyphs. Either falls back to the other kind before giving up.
+//! - A grapheme of only default-ignorable characters (joiners, variation
+//!   selectors) stays in the current run.
+//! - A grapheme no font covers takes the font that covers its base
+//!   character, else the primary font, and draws `.notdef` for what is
+//!   missing; those characters are reported (`MISSING_GLYPH`).
+
+use icu_properties::CodePointSetData;
+use icu_properties::props::{EmojiModifier, EmojiPresentation, RegionalIndicator};
+
+use super::analysis::is_default_ignorable;
+use super::fonts::{FontInstance, FontRegistry};
+
+const ZERO_WIDTH_JOINER: char = '\u{200D}';
+const TEXT_PRESENTATION: char = '\u{FE0E}';
+const EMOJI_PRESENTATION: char = '\u{FE0F}';
+const COMBINING_KEYCAP: char = '\u{20E3}';
+const TAGS: std::ops::RangeInclusive<char> = '\u{E0020}'..='\u{E007F}';
+
+/// Selects fonts from one paragraph's fallback chain.
+pub(super) struct Fallback<'a> {
+    fonts: &'a FontRegistry,
+    chain: &'a [FontInstance],
+}
+
+impl<'a> Fallback<'a> {
+    /// `chain` must not be empty; its first font is the primary font.
+    pub(super) fn new(fonts: &'a FontRegistry, chain: &'a [FontInstance]) -> Self {
+        Self { fonts, chain }
+    }
+
+    /// The index in the chain of the font that draws `grapheme`; `current`
+    /// is the font of the run the grapheme would continue. Characters no
+    /// font of the chain covers are appended to `missing`.
+    pub(super) fn select(
+        &self,
+        grapheme: &[char],
+        current: Option<usize>,
+        missing: &mut Vec<char>,
+    ) -> usize {
+        if grapheme.iter().all(|&c| is_default_ignorable(c)) {
+            return current.unwrap_or(0);
+        }
+        let emoji = is_emoji_presentation(grapheme);
+        let covering = |color: Option<bool>| {
+            self.chain.iter().position(|instance| {
+                self.fonts.face(instance.id).is_some_and(|face| {
+                    color.is_none_or(|color| face.is_color() == color) && face.covers(grapheme)
+                })
+            })
+        };
+        if let Some(index) = covering(Some(emoji)).or_else(|| covering(None)) {
+            return index;
+        }
+        // No font covers the whole grapheme: the base character decides.
+        let base = grapheme.iter().copied().find(|&c| !is_default_ignorable(c));
+        let index = base
+            .and_then(|base| {
+                self.chain.iter().position(|instance| {
+                    self.fonts
+                        .face(instance.id)
+                        .is_some_and(|face| face.covers_char(base))
+                })
+            })
+            .unwrap_or(0);
+        if let Some(face) = self
+            .chain
+            .get(index)
+            .and_then(|instance| self.fonts.face(instance.id))
+        {
+            missing.extend(
+                grapheme
+                    .iter()
+                    .copied()
+                    .filter(|&c| !is_default_ignorable(c) && !face.covers_char(c)),
+            );
+        }
+        index
+    }
+}
+
+/// Whether a grapheme is displayed as an emoji (UTS #51, simplified to
+/// what decides the font): U+FE0E forces text, U+FE0F, a keycap, a skin tone
+/// modifier, tags and joined emoji force emoji, otherwise the first
+/// character's `Emoji_Presentation` property decides.
+fn is_emoji_presentation(grapheme: &[char]) -> bool {
+    if grapheme.contains(&TEXT_PRESENTATION) {
+        return false;
+    }
+    let modifiers = CodePointSetData::new::<EmojiModifier>();
+    if grapheme.iter().enumerate().any(|(index, &c)| {
+        c == EMOJI_PRESENTATION
+            || c == COMBINING_KEYCAP
+            || TAGS.contains(&c)
+            || (index > 0 && (c == ZERO_WIDTH_JOINER || modifiers.contains(c)))
+    }) {
+        return true;
+    }
+    grapheme.first().is_some_and(|&c| {
+        CodePointSetData::new::<EmojiPresentation>().contains(c)
+            || CodePointSetData::new::<RegionalIndicator>().contains(c)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_emoji_presentation;
+
+    fn emoji(text: &str) -> bool {
+        is_emoji_presentation(&text.chars().collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn emoji_presentation_follows_uts_51() {
+        assert!(emoji("😀"));
+        assert!(emoji("🇩🇪"));
+        assert!(emoji("👍🏽"));
+        assert!(emoji("👩‍💻"));
+        assert!(emoji("1\u{FE0F}\u{20E3}"));
+        assert!(emoji("❤\u{FE0F}"));
+        // Text presentation by default or by U+FE0E.
+        assert!(!emoji("❤"));
+        assert!(!emoji("😀\u{FE0E}"));
+        assert!(!emoji("1"));
+        assert!(!emoji("A"));
+        assert!(!emoji("©"));
+    }
+}

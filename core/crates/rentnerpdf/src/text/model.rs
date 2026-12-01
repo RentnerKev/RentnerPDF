@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use super::analysis::{BidiParagraph, ScriptTag};
-use super::fonts::FontId;
+use super::fonts::{FontId, FontInstance, Variation};
 
 /// A positioned glyph. Lengths are per em, so they scale with the run's size.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,6 +46,8 @@ impl Glyph {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {
     pub(crate) font: FontId,
+    /// The variable font instance; empty for a static font.
+    pub(crate) variation: Variation,
     pub(crate) size: f32,
     pub(crate) level: u8,
     pub(crate) script: ScriptTag,
@@ -60,6 +62,25 @@ impl Run {
     #[must_use]
     pub fn font(&self) -> FontId {
         self.font
+    }
+
+    /// The axis positions of a variable font's instance, for example
+    /// `("wght", 650.0)`, sorted by tag; axes at their default value and
+    /// static fonts have none.
+    pub fn variations(&self) -> impl Iterator<Item = (&str, f32)> {
+        self.variation.values().iter().map(|value| {
+            (
+                std::str::from_utf8(&value.tag).unwrap_or("????"),
+                value.value,
+            )
+        })
+    }
+
+    pub(crate) fn instance(&self) -> FontInstance {
+        FontInstance {
+            id: self.font,
+            variation: self.variation.clone(),
+        }
     }
 
     /// Font size in points.
@@ -165,6 +186,9 @@ pub(crate) struct ShapedParagraph {
     pub(crate) clusters: Vec<Cluster>,
     pub(crate) glyphs: Vec<Glyph>,
     pub(crate) paragraphs: Vec<BidiParagraph>,
+    /// Characters no font of the fallback chain covers, sorted and without
+    /// duplicates; they draw as `.notdef`.
+    pub(crate) missing: Vec<char>,
 }
 
 impl ShapedParagraph {
@@ -249,6 +273,13 @@ pub struct Line {
     pub(crate) rtl: bool,
     /// Visible content in visual (left-to-right) order.
     pub(crate) fragments: Vec<LineFragment>,
+}
+
+impl ShapedText {
+    /// Characters no font of the fallback chain covers.
+    pub(crate) fn missing(&self) -> &[char] {
+        &self.paragraph.missing
+    }
 }
 
 impl Line {
@@ -360,6 +391,13 @@ impl Paragraph {
     #[must_use]
     pub fn lines(&self) -> &[Line] {
         &self.lines
+    }
+
+    /// Characters no registered font covers, sorted and without duplicates;
+    /// they draw as `.notdef` and a render reports them as `MISSING_GLYPH`.
+    #[must_use]
+    pub fn missing_characters(&self) -> &[char] {
+        &self.shaped.missing
     }
 
     /// Width of the widest line without hanging white space, in points.

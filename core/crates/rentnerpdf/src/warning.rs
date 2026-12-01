@@ -24,6 +24,11 @@ pub enum WarningCode {
     /// invalid token value, an undefined `var()`); the rest of the theme
     /// applies. Reported by [`Engine::theme_warnings`](crate::Engine::theme_warnings).
     InvalidTheme,
+    /// Characters of a text node that no registered font covers; they
+    /// draw as the font's `.notdef` glyph (usually an empty box). `strict`
+    /// turns it into a [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound)
+    /// error.
+    MissingGlyph,
 }
 
 impl WarningCode {
@@ -37,18 +42,20 @@ impl WarningCode {
             Self::IgnoredVariant => "IGNORED_VARIANT",
             Self::NoEffect => "NO_EFFECT",
             Self::InvalidTheme => "INVALID_THEME",
+            Self::MissingGlyph => "MISSING_GLYPH",
         }
     }
 
-    /// Whether `strict` mode turns this warning into an
-    /// [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass) error.
-    /// `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared
-    /// with a web UI also render in strict mode.
+    /// Whether `strict` mode turns this warning into an error:
+    /// [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass) for
+    /// class and style problems, [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound)
+    /// for `MISSING_GLYPH`. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings,
+    /// so components shared with a web UI also render in strict mode.
     #[must_use]
     pub fn is_strict_error(self) -> bool {
         matches!(
             self,
-            Self::UnknownClass | Self::InvalidValue | Self::UnsupportedClass
+            Self::UnknownClass | Self::InvalidValue | Self::UnsupportedClass | Self::MissingGlyph
         )
     }
 }

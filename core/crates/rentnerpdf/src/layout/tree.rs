@@ -795,6 +795,7 @@ impl Builder<'_> {
                 style: &style.computed,
                 font_size: style.font_size,
                 role,
+                direction: style.direction,
             },
             &mut self.tree.calc,
         );

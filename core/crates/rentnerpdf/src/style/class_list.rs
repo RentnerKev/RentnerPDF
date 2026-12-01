@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 
 use super::candidate::{Base, CandidateError, parse_candidate};
 use super::computed::{Cascade, ComputedStyle, Origin};
-use super::decl::{Corner, Decl, Side};
+use super::decl::{Corner, Decl, Side, parse_font_variation_settings};
 use super::suggest::suggest;
 use super::theme::Theme;
 use super::utilities::{Registry, UtilityError, unsupported};
@@ -25,6 +25,7 @@ const MAX_VARIANTS: usize = 8;
 
 /// Arbitrary properties allowed in `[property:value]` form; each maps to the
 /// equivalent utility, so the same tables validate the value.
+/// `font-variation-settings`, which has no utility, is parsed on its own.
 const SAFE_ARBITRARY_PROPERTIES: &[&str] = &[
     "orphans",
     "widows",
@@ -32,6 +33,7 @@ const SAFE_ARBITRARY_PROPERTIES: &[&str] = &[
     "break-after",
     "break-inside",
     "hyphens",
+    "font-stretch",
 ];
 
 /// A problem with one class token; the class is ignored.
@@ -137,6 +139,20 @@ fn parse_class(token: &str, registry: &Registry, theme: &Theme) -> ParsedClass {
         Base::Utility(name) => registry
             .resolve(name, candidate.negative, theme)
             .map_err(|error| failure(token, name, error, registry, theme)),
+        Base::ArbitraryProperty { property, value } if *property == "font-variation-settings" => {
+            parse_font_variation_settings(value)
+                .map(|settings| vec![Decl::FontVariationSettings(settings)])
+                .ok_or_else(|| {
+                    ParsedClass::dropped(
+                        token,
+                        WarningCode::InvalidValue,
+                        format!(
+                            "`{value}` is not a font-variation-settings value such as `'wght' 650`"
+                        ),
+                        None,
+                    )
+                })
+        }
         Base::ArbitraryProperty { property, value } => {
             if SAFE_ARBITRARY_PROPERTIES.contains(property) {
                 let utility = format!("{property}-{}", value.trim());

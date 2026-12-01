@@ -77,6 +77,8 @@ struct Layout {
     column_gap: f32,
     row_gap: f32,
     font_size: f32,
+    /// `dir="rtl"`: the first column is the rightmost.
+    rtl: bool,
 }
 
 impl Layout {
@@ -96,6 +98,7 @@ impl Layout {
             column_gap: style.gap.width.resolve_or_zero(parent_width, calc),
             row_gap: style.gap.height.resolve_or_zero(parent_width, calc),
             font_size: node.font_size,
+            rtl: style.direction.is_rtl(),
         }
     }
 
@@ -194,6 +197,16 @@ impl Layout {
                 .get(col..col + span)
                 .map_or(0.0, |spanned| spanned.iter().sum())
                 + gaps(span)
+        };
+        // A cell's left edge relative to its row's content box; right to
+        // left, columns run from the right edge.
+        let cell_x = |col: usize, span: usize| -> f32 {
+            let x = offsets.get(col).copied().unwrap_or(insets.left) - insets.left;
+            if self.rtl {
+                content_width - x - span_width(col, span)
+            } else {
+                x
+            }
         };
         let parent_size = Size {
             width: Some(content_width),
@@ -295,7 +308,7 @@ impl Layout {
                 width: span_width(place.col, place.col_span),
                 height: (bottom - top).max(natural[index]),
             };
-            let x = offsets.get(place.col).copied().unwrap_or(insets.left) - insets.left;
+            let x = cell_x(place.col, place.col_span);
             place_cell(
                 tree,
                 cell.id,
@@ -334,7 +347,7 @@ impl Layout {
                     content_width,
                 );
                 for (cell, &(width, natural)) in row.cells.iter().zip(&sizes) {
-                    let x = offsets.get(cell.col).copied().unwrap_or(insets.left) - insets.left;
+                    let x = cell_x(cell.col, cell.col_span);
                     let cell_size = Size {
                         width,
                         height: inner,

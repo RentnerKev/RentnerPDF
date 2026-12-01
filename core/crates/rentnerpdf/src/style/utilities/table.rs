@@ -32,6 +32,8 @@ pub(crate) enum Emit {
     DecorationColor,
     /// Font weight or family.
     Font,
+    /// `font-stretch` keyword or percentage.
+    FontStretch,
     Leading,
     Tracking,
     Rounded(&'static [Corner]),
@@ -154,6 +156,7 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("border-be", Emit::Border(BOTTOM)),
     functional("decoration", Emit::DecorationColor),
     functional("font", Emit::Font),
+    functional("font-stretch", Emit::FontStretch),
     functional("leading", Emit::Leading),
     signed("tracking", Emit::Tracking),
     functional("rounded", Emit::Rounded(Corner::ALL)),
@@ -798,10 +801,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported(
         "text-pretty",
         "balanced line breaking is planned with the text engine",
-    ),
-    unsupported(
-        "font-stretch-",
-        "register a condensed or expanded font instead",
     ),
     unsupported("underline-offset-", "underline offset is not supported yet"),
     unsupported(

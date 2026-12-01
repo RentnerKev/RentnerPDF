@@ -132,13 +132,18 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                     );
                 }
                 DisplayItem::Glyphs(run) => {
-                    let face = faces.get(run.font.index()).map_or_else(
-                        || format!("font {}", run.font.index()),
+                    let mut face = faces.get(run.font.id.index()).map_or_else(
+                        || format!("font {}", run.font.id.index()),
                         |face| {
                             format!("{} {} {:?}", face.family(), face.weight(), face.style())
                                 .to_lowercase()
                         },
                     );
+                    // A variable font instance: its axis positions.
+                    for value in run.font.variation.values() {
+                        let tag = String::from_utf8_lossy(&value.tag);
+                        let _ = write!(face, " {tag}={}", value.value);
+                    }
                     let width: f32 = run.glyphs.iter().map(|glyph| glyph.advance).sum();
                     let _ = writeln!(
                         out,

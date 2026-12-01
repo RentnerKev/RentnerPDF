@@ -78,6 +78,14 @@ pub struct ParagraphStyle {
     /// CSS weight from 1 to 1000; 400 is normal, 700 bold.
     pub font_weight: u16,
     pub font_style: FontStyle,
+    /// Width as a CSS `font-stretch` percentage from 50 to 200; 100 is
+    /// normal. Selects condensed or expanded faces and sets the `wdth`
+    /// axis of variable fonts.
+    pub font_stretch: f32,
+    /// Explicit axis positions of variable fonts, as CSS
+    /// `font-variation-settings`; they override the axes that weight,
+    /// stretch, slant and size set. Axes a font lacks are ignored.
+    pub font_variations: Vec<FontVariation>,
     /// Font size in points.
     pub font_size: f32,
     pub line_height: LineHeight,
@@ -100,6 +108,8 @@ impl Default for ParagraphStyle {
             font_family: Vec::new(),
             font_weight: 400,
             font_style: FontStyle::Normal,
+            font_stretch: 100.0,
+            font_variations: Vec::new(),
             // 16 px, the browser default font size.
             font_size: 12.0,
             line_height: LineHeight::default(),
@@ -115,6 +125,37 @@ impl Default for ParagraphStyle {
 /// Font sizes above this are rejected; PDF pages end at 14,400 pt.
 const MAX_FONT_SIZE: f32 = 14_400.0;
 
+/// The `font-stretch` range of CSS Fonts 4 (`ultra-condensed` to
+/// `ultra-expanded`).
+const MIN_FONT_STRETCH: f32 = 50.0;
+const MAX_FONT_STRETCH: f32 = 200.0;
+
+/// One axis position of CSS `font-variation-settings`, for example
+/// `"wght" 650`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FontVariation {
+    pub(crate) tag: [u8; 4],
+    pub value: f32,
+}
+
+impl FontVariation {
+    /// An axis position; `None` unless `tag` is four printable ASCII
+    /// characters (an OpenType tag such as `wght` or `GRAD`).
+    #[must_use]
+    pub fn new(tag: &str, value: f32) -> Option<Self> {
+        let tag: [u8; 4] = tag.as_bytes().try_into().ok()?;
+        tag.iter()
+            .all(|byte| (0x20..=0x7E).contains(byte))
+            .then_some(Self { tag, value })
+    }
+
+    /// The axis tag, for example `wght`.
+    #[must_use]
+    pub fn tag(&self) -> &str {
+        std::str::from_utf8(&self.tag).unwrap_or("????")
+    }
+}
+
 impl ParagraphStyle {
     pub(crate) fn validate(&self) -> Result<(), Error> {
         let invalid = |message: String| Err(Error::new(ErrorCode::InvalidDocument, message));
@@ -128,6 +169,23 @@ impl ParagraphStyle {
             return invalid(format!(
                 "font weight {} is outside 1–1000",
                 self.font_weight
+            ));
+        }
+        if !(MIN_FONT_STRETCH..=MAX_FONT_STRETCH).contains(&self.font_stretch) {
+            return invalid(format!(
+                "font stretch {} % is outside {MIN_FONT_STRETCH}–{MAX_FONT_STRETCH} %",
+                self.font_stretch
+            ));
+        }
+        if let Some(variation) = self
+            .font_variations
+            .iter()
+            .find(|variation| !variation.value.is_finite())
+        {
+            return invalid(format!(
+                "font variation {} has the invalid value {}",
+                variation.tag(),
+                variation.value
             ));
         }
         let line_height = self.line_height.resolve(self.font_size);

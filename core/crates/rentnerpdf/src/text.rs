@@ -9,16 +9,23 @@
 //!    (`icu_segmenter`), scripts (`icu_properties`) and bidi levels
 //!    (`unicode-bidi`).
 //! 3. `shaping`: itemization into runs of one bidi level, script and font,
-//!    font fallback per grapheme and shaping with harfrust.
-//! 4. `breaking` and `lines`: greedy line breaking, visual reordering per
-//!    line (UAX #9 L2), alignment and CSS line boxes with half-leading.
+//!    with the font of every grapheme from `fallback` (the paragraph's
+//!    fallback chain, emoji presentation, missing characters), shaped with
+//!    harfrust at the variable font instance `fonts` matched.
+//! 4. `breaking` and `lines`: line breaking in logical order, then visual
+//!    reordering per line (`bidi`, UAX #9 L2), alignment and CSS line boxes
+//!    with half-leading.
+//! 5. `paint`: glyph runs for the PDF writer, in logical order, so text
+//!    extraction yields logical text for right-to-left lines too.
 //!
 //! The public items describe a laid-out [`Paragraph`]; they let callers
 //! measure text and inspect line breaks. Like the IR they may change before
 //! 1.0.
 
 mod analysis;
+mod bidi;
 mod breaking;
+mod fallback;
 mod fonts;
 mod lines;
 mod model;
@@ -30,9 +37,10 @@ mod white_space;
 
 pub use fonts::{FaceInfo, FontId};
 pub use model::{Cluster, Glyph, Line, LineFragment, Paragraph, Run};
-pub use style::{FontStyle, LineHeight, ParagraphStyle, TextAlign, TextDirection};
+pub use style::{FontStyle, FontVariation, LineHeight, ParagraphStyle, TextAlign, TextDirection};
 
-pub(crate) use fonts::{FontOrigin, FontRegistry};
+pub(crate) use bidi::first_strong_direction;
+pub(crate) use fonts::{FontInstance, FontOrigin, FontRegistry};
 pub(crate) use model::{LineLayout, ShapedText};
 pub(crate) use paint::ShapedGlyph;
 pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
@@ -108,7 +116,7 @@ impl<'a> Typesetter<'a> {
         let text = white_space::collapse(text);
         let fonts = self.context.fonts;
         let chain = fonts.font_chain(style);
-        let Some(&primary) = chain.first() else {
+        let Some(primary) = chain.first().map(|instance| instance.id) else {
             if text.is_empty() {
                 return Ok(ShapedText::default());
             }

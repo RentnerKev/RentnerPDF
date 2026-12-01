@@ -2,7 +2,7 @@
 //! layout and the PDF writer (D-20). Coordinates are points, origin top left.
 
 use crate::ir::PageNumberStyle;
-use crate::text::{FontId, ShapedGlyph};
+use crate::text::{FontInstance, ShapedGlyph};
 
 /// A fill color: gamma-encoded sRGB channels and opacity, each `0.0..=1.0`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -133,7 +133,8 @@ pub(crate) struct FilledRect {
 
 /// Shaped glyphs drawn from `(x, baseline)`; `text` maps them back to Unicode.
 pub(crate) struct GlyphRun {
-    pub(crate) font: FontId,
+    /// The face, at its variable font instance.
+    pub(crate) font: FontInstance,
     pub(crate) size: f32,
     pub(crate) x: f32,
     pub(crate) baseline: f32,
