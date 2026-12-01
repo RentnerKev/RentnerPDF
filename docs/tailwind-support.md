@@ -17,9 +17,9 @@ Every class Tailwind CSS IntelliSense suggests for Tailwind CSS 4.3.5 with `@ren
 
 | Status                    | Classes |
 | ------------------------- | ------- |
-| Rendered                  | 8018    |
-| Parsed, rendering planned | 499     |
-| Unsupported, with advice  | 12194   |
+| Rendered                  | 8023    |
+| Parsed, rendering planned | 496     |
+| Unsupported, with advice  | 12192   |
 | No effect on paper        | 2810    |
 
 ### By family
@@ -85,7 +85,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `h`            | 67       |        | 8           |           |
 | `hidden`       | 1        |        |             |           |
 | `hue`          |          |        | 6           |           |
-| `hyphens`      |          | 3      |             |           |
+| `hyphens`      | 3        |        |             |           |
 | `indent`       |          |        | 72          |           |
 | `inline`       | 84       |        | 5           |           |
 | `inset`        | 889      |        | 597         |           |
@@ -181,7 +181,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `tab`          |          |        | 3           |           |
 | `table`        |          |        | 11          |           |
 | `tabular`      |          | 1      |             |           |
-| `text`         | 311      | 4      | 303         |           |
+| `text`         | 313      | 4      | 301         |           |
 | `to`           |          |        | 314         |           |
 | `top`          | 127      |        |             |           |
 | `touch`        |          |        |             | 10        |
@@ -318,9 +318,9 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 
 ## Static utilities
 
-Rendered (115): `block`, `inline`, `inline-block`, `flex`, `inline-flex`, `grid`, `inline-grid`, `hidden`, `static`, `relative`, `absolute`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-hidden`, `border-none`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-before-left`, `break-before-right`, `break-before-column`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-after-left`, `break-after-right`, `break-after-column`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `break-inside-avoid-column`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `align-baseline`, `align-top`, `align-middle`, `align-bottom`, `align-text-top`, `align-text-bottom`, `align-sub`, `align-super`, `keep-with-next`, `repeat-header`
+Rendered (120): `block`, `inline`, `inline-block`, `flex`, `inline-flex`, `grid`, `inline-grid`, `hidden`, `static`, `relative`, `absolute`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `text-balance`, `text-pretty`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-hidden`, `border-none`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-before-left`, `break-before-right`, `break-before-column`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-after-left`, `break-after-right`, `break-after-column`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `break-inside-avoid-column`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `align-baseline`, `align-top`, `align-middle`, `align-bottom`, `align-text-top`, `align-text-bottom`, `align-sub`, `align-super`, `keep-with-next`, `repeat-header`
 
-Parsed, rendering planned (37): `underline`, `overline`, `line-through`, `no-underline`, `text-wrap`, `text-nowrap`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `whitespace-break-spaces`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `truncate`, `text-ellipsis`, `text-clip`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `border-dashed`, `border-dotted`, `border-double`
+Parsed, rendering planned (34): `underline`, `overline`, `line-through`, `no-underline`, `text-wrap`, `text-nowrap`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `whitespace-break-spaces`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `truncate`, `text-ellipsis`, `text-clip`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `border-dashed`, `border-dotted`, `border-double`
 
 ## Recognized, not rendered
 
@@ -413,8 +413,6 @@ These Tailwind utilities produce a warning with the advice below and are ignored
 | `box-`                 | `UNSUPPORTED_CLASS` | boxes always use border-box sizing, as with Tailwind's preflight                                                            |
 | `tab-`                 | `UNSUPPORTED_CLASS` | tab size is not supported yet                                                                                               |
 | `caption-`             | `UNSUPPORTED_CLASS` | use the Table component                                                                                                     |
-| `text-balance`         | `UNSUPPORTED_CLASS` | balanced line breaking is planned with the text engine                                                                      |
-| `text-pretty`          | `UNSUPPORTED_CLASS` | balanced line breaking is planned with the text engine                                                                      |
 | `font-stretch-`        | `UNSUPPORTED_CLASS` | register a condensed or expanded font instead                                                                               |
 | `underline-offset-`    | `UNSUPPORTED_CLASS` | underline offset is not supported yet                                                                                       |
 | `decoration-solid`     | `UNSUPPORTED_CLASS` | decoration styles are not supported yet                                                                                     |

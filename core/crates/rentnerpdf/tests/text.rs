@@ -8,6 +8,8 @@ mod bidi;
 mod breaking;
 #[path = "text/corpus.rs"]
 mod corpus;
+#[path = "text/extraction.rs"]
+mod extraction;
 #[path = "text/fonts.rs"]
 mod fonts;
 #[path = "text/hyphenation.rs"]
@@ -16,5 +18,7 @@ mod hyphenation;
 mod justification;
 #[path = "text/optimal.rs"]
 mod optimal;
+#[path = "text/properties.rs"]
+mod properties;
 #[path = "text/white_space.rs"]
 mod white_space;

@@ -17,8 +17,8 @@ pub use fields::{
 };
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
-    FlexWrap, FontStyle, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style, StyleLength,
-    TextAlign, TextDecoration, TextTransform, VerticalAlign,
+    FlexWrap, FontStyle, Hyphens, JustifyContent, LineHeight, ObjectFit, ObjectPosition, Style,
+    StyleLength, TextAlign, TextDecoration, TextTransform, TextWrapStyle, VerticalAlign,
 };
 pub use table::{
     CellNode, ChannelRange, NumberFormat, RowChild, RowNode, RunningTotals, TableChild,

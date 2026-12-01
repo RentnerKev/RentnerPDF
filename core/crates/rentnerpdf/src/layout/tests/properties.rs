@@ -1,5 +1,6 @@
 //! Property tests: random documents (nested views, flex rows and columns,
-//! grids, fixed-height boxes, paragraphs of 0–60 words, keep and break
+//! grids, fixed-height boxes, paragraphs of 0–60 words (also justified,
+//! hyphenated, pretty and balanced), keep and break
 //! classes, tables with header and footer rows, row spans, row break
 //! classes and running totals, small pages, headers and footers with page
 //! numbers and running markers, first and last page variants, restarted
@@ -41,6 +42,10 @@ const TEXT_CLASSES: &[&str] = &[
     "mt-[6pt] mb-[4pt]",
     "bg-[#eee] px-[4pt]",
     "font-bold",
+    "text-justify hyphens-auto",
+    "text-pretty text-justify hyphens-auto",
+    "text-pretty",
+    "text-balance text-center",
 ];
 
 const VIEW_CLASSES: &[&str] = &[
@@ -446,7 +451,8 @@ fn regions_json(template: &Template) -> String {
 }
 
 fn document_json(templates: &[Template]) -> String {
-    let mut out = String::from(r#"{"v":0,"pages":["#);
+    // German, so `hyphens-auto` hyphenates the words.
+    let mut out = String::from(r#"{"v":0,"meta":{"lang":"de"},"pages":["#);
     for (index, template) in templates.iter().enumerate() {
         if index > 0 {
             out.push(',');

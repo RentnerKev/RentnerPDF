@@ -314,3 +314,6 @@ impl Segment<'_> {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;
