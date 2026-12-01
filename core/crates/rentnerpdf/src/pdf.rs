@@ -94,7 +94,10 @@ pub(crate) fn write(
     // IR paths of attachments, drawn images and letterheads; krilla reports
     // their errors with a location, which is the index into this list plus
     // one.
-    let mut asset_paths: Vec<String> = Vec::new();
+    let attachment_paths: Vec<String> = (0..source.attachments.len())
+        .map(|index| format!("attachments[{index}]"))
+        .collect();
+    let mut asset_paths: Vec<&str> = Vec::new();
     // PDF/A-3 requires a modification date of every attachment.
     let file_date = source
         .standards
@@ -102,11 +105,11 @@ pub(crate) fn write(
         .any(|standard| standard.pdfa_part() == Some(3))
         .then_some(source.meta.creation_date.as_deref())
         .flatten();
-    for (index, attachment) in source.attachments.iter().enumerate() {
+    for (attachment, path) in source.attachments.iter().zip(&attachment_paths) {
         let data = assets
             .file(attachment.asset)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "attachment missing at write time"))?;
-        asset_paths.push(format!("attachments[{index}]"));
+        asset_paths.push(path);
         let location = u64::try_from(asset_paths.len())
             .ok()
             .and_then(NonZeroU64::new);
@@ -148,14 +151,14 @@ pub(crate) fn write(
                     );
                 }
                 DisplayItem::Image(image) => {
-                    asset_paths.push(image.path.clone());
+                    asset_paths.push(&image.path);
                     let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
                     draw_image(&mut surface, image, assets, location)?;
                 }
                 DisplayItem::PdfPage(embedded) => {
-                    asset_paths.push(embedded.path.clone());
+                    asset_paths.push(&embedded.path);
                     let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
@@ -176,7 +179,7 @@ pub(crate) fn write(
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
                 .and_then(|index| asset_paths.get(index.wrapping_sub(1)))
-                .map(String::as_str)
+                .copied()
         };
         if let KrillaError::Validation(report) = &error {
             let errors: Vec<_> = report.iter().map(|(error, _)| error.clone()).collect();
