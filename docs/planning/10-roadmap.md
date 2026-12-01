@@ -56,7 +56,7 @@ Status (01.12.2026): **complete.** The exit criteria pass on `main` at `d586e56`
 
 Exit: invoice, report and 10k-row table corpus pass; S4/S5 benchmarks run against all competitors.
 
-Status (01.12.2026): **complete.** The exit criteria pass on `main` at `64cb5a6`: CI, `Rendering` (Linux and Windows) and `Platforms` are green; the corpus covers the DIN 5008 invoice letter, the account statement with running totals, the report with page templates and the 10,000-row data table; S4 and S5 run against React-PDF and pdfmake (S12 only RentnerPDF supports). Follow-ups: S2 can now include "Page x of y" in all libraries, and the corpus invoice could use a real `Table` for its items.
+Status (01.12.2026): **complete.** The exit criteria pass on `main` at `64cb5a6`: CI, `Rendering` (Linux and Windows) and `Platforms` are green; the corpus covers the DIN 5008 invoice letter, the account statement with running totals, the report with page templates and the 10,000-row data table; S4 and S5 run against React-PDF and pdfmake (S12 only RentnerPDF supports). Follow-ups: S2 can now include "Page x of y" in all libraries, and the corpus invoice could use a real `Table` for its items (both done in Phase 3 round 2).
 
 Phase 2 runs in two rounds: round 1 is graphics and navigation plus tables (two parallel branches), round 2 page templates, placeholders, wrap diagnostics and data-driven tables (two parallel branches).
 
@@ -112,6 +112,16 @@ Status (01.12.2026), round 1, React integration (D-09); details in [05 – API](
 - **S14** in [`benchmarks/`](../../benchmarks/README.md): S2, S4 and S12 through the factories, the own JSX runtime and React, with byte-identical output. On the development laptop (indicative, paired runs on the performance cores), a complete S2 invoice PDF takes 3.2 ms from factories on Node.js (2.9 ms on Bun); the own JSX runtime adds 0.03 ms (0.11 ms) and React 0.40 ms (0.38 ms), about 12 %. React's first render in a fresh process takes 13–20 ms, and one S2 render needs about 0.7 MiB of V8 heap against 0.25 MiB from factories. For the data tables of S4 and S12 the path is lost in the engine's 0.6–2 s: paired runs show no systematic difference, and separate-process medians vary by up to 40 % on this machine.
 
 Moved to round 2: framework recipes (Node, Bun, TanStack Start, Next.js) and the decision on the Vite plugin (D-23), consumer tests in a copy of TanStack Dummy (Node, Bun, Cloudflare presets), `docs/usage.md` and migration notes from React-PDF, the WASM playground, and the S13 event-loop measurement for React renders.
+
+Status (01.12.2026), round 2, framework integration (D-23); decision and evidence in [05 – API](05-api.md#d-23--integration-into-existing-projects):
+
+- **Recipes** in [`docs/recipes`](../recipes/README.md): Node.js (`node:http`, Express, Fastify, Hono) and `Bun.serve` with the own JSX runtime, TanStack Start (server route, server function, React components, shared `cn()`, app tokens via `themeFromCssFile()` or a build-time `?raw` import, IntelliSense), Next.js (`serverExternalPackages`, own JSX runtime in App Router route handlers, React with hooks in Pages Router API routes), and the current status of Cloudflare Workers.
+- **`@rentnerkev/pdf/vite` (option B):** Nitro inlines the engine by default and the built server cannot read its fonts; `rentnerPdf()` keeps `@rentnerkev/pdf`, `react` and `react-dom` external through Nitro's `traceDeps` (React too, or hooks fail on two React copies) and fails client builds that import the engine.
+- **Package fixes found by the consumer checks:** literal font URLs and platform `require`s, so Next.js output tracing and Nitro copy fonts and binaries; `PdfBytes` (`Uint8Array<ArrayBuffer>`) as the render result type, so `new Response(pdf)` type-checks with TypeScript 7.
+- **Consumer checks:** a TanStack Start fixture of our own (`.github/fixtures/tanstack-start`) in the `Platforms` workflow on Linux and Windows: the packed tarballs from the local registry, type check, Nitro `node-server` and `bun` presets with each output run away from the project, the client bundle free of engine code, and `vite dev` (`bun run pack:framework` locally). Locally only: a TanstackDummy copy (`bun` preset and `vite dev`; its server imports Bun-only modules, so the Node.js preset does not apply), Next.js 16.4.6 (`next dev`, standalone output), and the Node.js and Bun recipes.
+- **Phase 2 follow-ups:** the corpus invoice lists its items in a `Table` with amounts in minor units (snapshot and visual baseline refreshed), and S2 prints "Page x of y" in all three libraries.
+
+Moved on from the framework round: the `workerd` entry for Cloudflare Workers and edge presets (WASM glue imported statically, fonts and module from Worker imports, a Miniflare check), a Next.js fixture in CI, reading the app theme at build time through the Vite plugin, and proposing `@rentnerkev/pdf` for Nitro's and Next.js' built-in lists of external packages once it is on npm.
 
 ## Phase 4 – `0.4.0` "Performance"
 

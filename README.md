@@ -173,6 +173,10 @@ return new Response(pdf, { headers: { 'content-type': 'application/pdf' } })
 - **Data:** load it with `use()`, not with `async` components. Every error React reports fails the render (also inside `<Suspense>`, so no PDF with a fallback ships), with React's `componentStack`; `timeoutMs` and `signal` abort a render that waits too long (`ABORTED`).
 - **Production:** run servers with `NODE_ENV=production`. React's development build is about five times slower on element-heavy documents; large tables belong in `<Table data columns>` either way.
 
+### In an existing project
+
+[Recipes](docs/recipes/README.md) for Node.js (`node:http`, Express, Fastify, Hono), `Bun.serve`, TanStack Start (with the `rentnerPdf()` Vite plugin from `@rentnerkev/pdf/vite`) and Next.js (`serverExternalPackages`), each with its install, configuration and pitfall.
+
 ## Tailwind setup (pre-release)
 
 `className` follows Tailwind CSS v4: units like the browser, print units everywhere (`w-[42mm]`), arbitrary values, variants with a meaning on paper (`odd:`, `last:`, `print:`) and "last class wins" like `tailwind-merge`. The [support matrix](docs/tailwind-support.md) lists every utility and what it does on paper; it is generated from the engine's tables.
