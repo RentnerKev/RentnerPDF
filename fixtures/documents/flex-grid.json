@@ -796,6 +796,110 @@
                             ]
                         }
                     ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Images",
+                            "className": "text-xs font-bold tracking-wide text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-end gap-4",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-[18mm] w-[32mm] object-cover",
+                                            "asset": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "JPEG object-cover",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "h-[18mm] w-[32mm] bg-gray-200 object-contain",
+                                            "asset": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "JPEG object-contain",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-rose-300 p-1",
+                                            "children": [
+                                                {
+                                                    "t": "image",
+                                                    "className": "size-[16mm]",
+                                                    "asset": 1
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PNG alpha on rose",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "asset": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "GIF, natural size",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-center gap-1",
+                                    "children": [
+                                        {
+                                            "t": "image",
+                                            "className": "w-[20mm]",
+                                            "asset": 3
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "WebP w-[20mm]",
+                                            "className": "text-xs text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
                 }
             ]
         }

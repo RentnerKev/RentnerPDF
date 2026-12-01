@@ -1,8 +1,10 @@
 // Box layout from `className`: spacing, sizing, backgrounds and borders,
-// flex rows and columns with justify/align/wrap/grow, and grids with fixed,
-// fractional and auto tracks, spans and gaps.
-import { Document, Page, Text, View } from '../../../index.ts'
+// flex rows and columns with justify/align/wrap/grow, grids with fixed,
+// fractional and auto tracks, spans and gaps, and images (JPEG, PNG with
+// alpha, GIF, WebP) with object-fit.
+import { Document, Image, Page, Text, View } from '../../../index.ts'
 import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import { corpusImage } from '../images.ts'
 
 const justify = [
     'justify-start',
@@ -36,6 +38,21 @@ function Section({
                 {title}
             </Text>
             {children}
+        </View>
+    )
+}
+
+function Figure({
+    caption,
+    children,
+}: {
+    caption: string
+    children?: PdfNode
+}): PdfElement {
+    return (
+        <View className="flex flex-col items-center gap-1">
+            {children}
+            <Text className="text-xs text-gray-600">{caption}</Text>
         </View>
     )
 }
@@ -179,6 +196,40 @@ export function FlexGrid(): PdfElement {
                             </Text>
                         </View>
                         <View className="ml-auto size-[12mm] bg-lime-500" />
+                    </View>
+                </Section>
+
+                <Section title="Images">
+                    <View className="flex flex-row items-end gap-4">
+                        <Figure caption="JPEG object-cover">
+                            <Image
+                                src={corpusImage('images/photo.jpg')}
+                                className="h-[18mm] w-[32mm] object-cover"
+                            />
+                        </Figure>
+                        <Figure caption="JPEG object-contain">
+                            <Image
+                                src={corpusImage('images/photo.jpg')}
+                                className="h-[18mm] w-[32mm] bg-gray-200 object-contain"
+                            />
+                        </Figure>
+                        <Figure caption="PNG alpha on rose">
+                            <View className="bg-rose-300 p-1">
+                                <Image
+                                    src={corpusImage('images/rgba.png')}
+                                    className="size-[16mm]"
+                                />
+                            </View>
+                        </Figure>
+                        <Figure caption="GIF, natural size">
+                            <Image src={corpusImage('images/frames.gif')} />
+                        </Figure>
+                        <Figure caption="WebP w-[20mm]">
+                            <Image
+                                src={corpusImage('images/lossless.webp')}
+                                className="w-[20mm]"
+                            />
+                        </Figure>
                     </View>
                 </Section>
             </Page>

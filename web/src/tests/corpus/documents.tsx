@@ -1,6 +1,7 @@
 // The Phase 1 exit corpus: documents written with the public JSX API. Their
-// IR is committed as `fixtures/documents/<name>.json` (`bun run
-// fixtures:generate`) for the Rust snapshot, visual and determinism suites.
+// IR is committed as `fixtures/documents/<name>.json`, with the image files
+// of a document listed in `<name>.assets.json` (`bun run fixtures:generate`),
+// for the Rust snapshot, visual and determinism suites.
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
@@ -11,7 +12,7 @@ import type { CorpusDocument } from './Types/corpus.ts'
 export const corpusDocuments: readonly CorpusDocument[] = [
     {
         name: 'din5008-letter',
-        covers: 'invoice-like DIN 5008 letter: address field, info block, items and totals as flex rows, footer',
+        covers: 'invoice-like DIN 5008 letter: logo, address field, info block, items and totals as flex rows, footer',
         element: <Din5008Letter />,
     },
     {
@@ -21,7 +22,7 @@ export const corpusDocuments: readonly CorpusDocument[] = [
     },
     {
         name: 'flex-grid',
-        covers: 'spacing, sizing, borders, flex justify/align/wrap/grow and grid tracks and spans',
+        covers: 'spacing, sizing, borders, flex justify/align/wrap/grow, grid tracks and spans, images',
         element: <FlexGrid />,
     },
     {

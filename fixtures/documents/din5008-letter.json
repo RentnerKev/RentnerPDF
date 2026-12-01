@@ -29,10 +29,22 @@
                     "className": "absolute top-[15mm] left-[25mm] right-[20mm] flex flex-row items-end justify-between border-b-2 border-blue-800 pb-2",
                     "children": [
                         {
-                            "t": "text",
-                            "text": "Beispiel GmbH",
-                            "className": "text-2xl font-bold tracking-wide text-blue-800 uppercase",
-                            "role": "h1"
+                            "t": "view",
+                            "className": "flex flex-row items-center gap-3",
+                            "children": [
+                                {
+                                    "t": "image",
+                                    "alt": "Logo der Beispiel GmbH",
+                                    "className": "h-[10mm]",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Beispiel GmbH",
+                                    "className": "text-2xl font-bold tracking-wide text-blue-800 uppercase",
+                                    "role": "h1"
+                                }
+                            ]
                         },
                         {
                             "t": "text",

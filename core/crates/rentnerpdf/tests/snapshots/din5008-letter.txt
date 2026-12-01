@@ -65,10 +65,11 @@ page 1: 595.28 x 841.89
   rect 14.17 297.64 14.17x0.50 #99a1af
   rect 14.17 420.94 22.68x0.50 #99a1af
   rect 14.17 595.28 14.17x0.50 #99a1af
-  rect 70.87 72.52 467.72x1.50 #193cb8
-  text 70.87 61.50 w=143.57 noto sans 700 normal 18.00pt #193cb8 "BEISPIEL GMBH"
-  text 418.05 53.12 w=120.54 noto sans 400 normal 8.00pt #4a5565 "IT-Systeme · Netzwerke · Service"
-  text 404.27 64.12 w=134.32 noto sans 400 normal 8.00pt #4a5565 "Musterstraße 1 · 12345 Musterstadt"
+  rect 70.87 76.87 467.72x1.50 #193cb8
+  image 70.87 42.52 56.69x28.35 asset=0
+  text 136.56 63.68 w=143.57 noto sans 700 normal 18.00pt #193cb8 "BEISPIEL GMBH"
+  text 418.05 57.47 w=120.54 noto sans 400 normal 8.00pt #4a5565 "IT-Systeme · Netzwerke · Service"
+  text 404.27 68.47 w=134.32 noto sans 400 normal 8.00pt #4a5565 "Musterstraße 1 · 12345 Musterstadt"
   rect 70.87 778.17 467.72x0.50 #99a1af
   text 70.87 792.20 w=48.48 noto sans 400 normal 7.00pt #4a5565 "Beispiel GmbH"
   text 70.87 801.82 w=50.14 noto sans 400 normal 7.00pt #4a5565 "Musterstraße 1"

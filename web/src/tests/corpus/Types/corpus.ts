@@ -1,5 +1,21 @@
 import type { PdfElement } from '../../../jsx/Types/element.ts'
 
+/** The fixture images the corpus documents use, as paths below `fixtures/`. */
+export type CorpusImagePath =
+    | 'images/rgb.png'
+    | 'images/rgba.png'
+    | 'images/photo.jpg'
+    | 'images/frames.gif'
+    | 'images/lossless.webp'
+
+/** A corpus document as committed in `fixtures/documents`. */
+export interface CorpusWire {
+    /** The parsed IR JSON, image nodes referencing `assets` by index. */
+    readonly ir: unknown
+    /** The image files below `fixtures/`, in asset index order. */
+    readonly assets: readonly CorpusImagePath[]
+}
+
 /** A document of the Phase 1 exit corpus (`fixtures/documents/<name>.json`). */
 export interface CorpusDocument {
     /** File name without extension, in kebab case. */

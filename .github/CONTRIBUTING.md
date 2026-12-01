@@ -41,7 +41,7 @@ bun run test:automation
 
 ### Rendering output: corpus, snapshots, visual and determinism suites
 
-The documents in `web/src/tests/corpus` (written with the public JSX API, placeholder data only) are the output corpus. `bun run fixtures:generate` writes their IR to `fixtures/documents/*.json`, which the Rust suites read; `bun run test` fails when the committed files drift from the JSX. `bun run rust:test` runs all three suites; to run or update one:
+The documents in `web/src/tests/corpus` (written with the public JSX API, placeholder data only) are the output corpus. `bun run fixtures:generate` writes their IR to `fixtures/documents/<name>.json` and the image files a document uses to `<name>.assets.json` (images come from `fixtures/images` through `corpusImage()`), which the Rust suites read; `bun run test` fails when the committed files drift from the JSX. `bun run rust:test` runs all three suites; to run or update one:
 
 | Suite                                                                 | Run                        | Update after an intended change |
 | --------------------------------------------------------------------- | -------------------------- | ------------------------------- |

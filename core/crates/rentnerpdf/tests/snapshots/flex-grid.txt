@@ -272,3 +272,16 @@ page 1: 595.28 x 841.89
   rect 255.68 626.54 62.49x34.02 #101828
   text 267.68 645.03 w=38.49 noto sans 400 normal 9.00pt #ffffff "px-4 py-3"
   rect 527.25 626.54 34.02x34.02 #7ccf00
+  text 34.02 679.05 w=35.90 noto sans 700 normal 9.00pt #6a7282 "IMAGES"
+  image 34.02 677.88 90.71x68.03 asset=0 clip 34.02 686.39 90.71x51.02
+  text 42.57 749.90 w=73.59 noto sans 400 normal 9.00pt #4a5565 "JPEG object-cover"
+  rect 136.72 686.39 90.71x51.02 #e5e7eb
+  image 148.06 686.39 68.03x51.02 asset=0
+  text 141.00 749.90 w=82.15 noto sans 400 normal 9.00pt #4a5565 "JPEG object-contain"
+  rect 253.13 686.06 51.35x51.35 #ffa1ad
+  image 256.13 689.06 45.35x45.35 asset=1
+  text 239.43 749.90 w=78.75 noto sans 400 normal 9.00pt #4a5565 "PNG alpha on rose"
+  image 357.73 725.41 12.00x12.00 asset=2
+  text 330.18 749.90 w=67.10 noto sans 400 normal 9.00pt #4a5565 "GIF, natural size"
+  image 415.73 709.06 56.69x28.35 asset=3
+  text 409.28 749.90 w=69.61 noto sans 400 normal 9.00pt #4a5565 "WebP w-[20mm]"

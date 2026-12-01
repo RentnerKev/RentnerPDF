@@ -1,12 +1,14 @@
 // An invoice-like business letter after DIN 5008 form B, without tables:
-// letterhead, fold and hole marks, address field with return address line,
-// info block, subject, body text, items and totals as flex rows, closing and
-// a footer. All names, addresses and numbers are placeholders.
+// letterhead with a logo (PNG), fold and hole marks, address field with
+// return address line, info block, subject, body text, items and totals as
+// flex rows, closing and a footer. All names, addresses and numbers are
+// placeholders.
 //
 // The page padding holds the margins; the absolutely positioned letterhead,
 // marks and footer are measured from the paper edges.
-import { Document, Page, Text, View } from '../../../index.ts'
+import { Document, Image, Page, Text, View } from '../../../index.ts'
 import type { PdfElement } from '../../../jsx/Types/element.ts'
+import { corpusImage } from '../images.ts'
 
 const sender = 'Beispiel GmbH · Musterstraße 1 · 12345 Musterstadt'
 
@@ -129,12 +131,19 @@ export function Din5008Letter(): PdfElement {
                 <Mark className="top-[210mm] w-[5mm]" />
 
                 <View className="absolute top-[15mm] left-[25mm] right-[20mm] flex flex-row items-end justify-between border-b-2 border-blue-800 pb-2">
-                    <Text
-                        role="h1"
-                        className="text-2xl font-bold tracking-wide text-blue-800 uppercase"
-                    >
-                        Beispiel GmbH
-                    </Text>
+                    <View className="flex flex-row items-center gap-3">
+                        <Image
+                            src={corpusImage('images/rgb.png')}
+                            alt="Logo der Beispiel GmbH"
+                            className="h-[10mm]"
+                        />
+                        <Text
+                            role="h1"
+                            className="text-2xl font-bold tracking-wide text-blue-800 uppercase"
+                        >
+                            Beispiel GmbH
+                        </Text>
+                    </View>
                     <Text className="text-right text-[8pt] leading-snug text-gray-600">
                         {
                             'IT-Systeme · Netzwerke · Service\nMusterstraße 1 · 12345 Musterstadt'
