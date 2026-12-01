@@ -10,6 +10,7 @@ export type RentnerPdfErrorCode =
     | 'LIMIT_EXCEEDED'
     | 'INCOMPLETE_RENDER'
     | 'ABORTED'
+    | 'STANDARD_VIOLATION'
     | 'INTERNAL'
 
 export interface RentnerPdfErrorOptions extends ErrorOptions {

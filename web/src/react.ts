@@ -23,6 +23,7 @@ export { renderToPdf, renderToPdfDetailed } from './react/render.ts'
 export type { RenderToPdfOptions } from './react/Types/render.ts'
 export type {
     AnchorProps,
+    AttachmentAttributes,
     BookmarkInput,
     CellProps,
     DataTableProps,
@@ -48,3 +49,9 @@ export type {
     TotalPagesProps,
     ViewProps,
 } from './components/Types/props.ts'
+export type {
+    FacturX,
+    FacturXLevel,
+    Relationship,
+    Standard,
+} from './ir/ir.generated.ts'

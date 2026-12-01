@@ -1,17 +1,63 @@
 //! Document metadata for the info dictionary and XMP (D-20): title, author,
 //! subject, keywords, language, creator, the producer and the optional
-//! creation date.
+//! creation date, and the Factur-X / ZUGFeRD descriptor with its PDF/A
+//! extension schema.
 //!
 //! The engine never reads the clock: without `creationDate` the PDF has no
 //! date, so the same input always gives the same bytes.
 
+use krilla::metadata::xmp::{Namespace, PropertyDescription, Schema, SimpleType};
 use krilla::metadata::{DateTime, Metadata};
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::Meta;
+use crate::ir::{FacturX, Meta};
 
-/// The krilla metadata of a document whose `meta` was validated.
-pub(crate) fn metadata(meta: &Meta) -> Metadata {
+/// The Factur-X XMP namespace, which ZUGFeRD uses since version 2.1.
+const FACTUR_X_URI: &str = "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#";
+
+/// The krilla metadata of a validated document: `meta` and, for an
+/// electronic invoice, its Factur-X descriptor.
+pub(crate) fn metadata(meta: &Meta, factur_x: Option<&FacturX>) -> Metadata {
+    let mut metadata = info(meta);
+    if let Some(factur_x) = factur_x {
+        let namespace = Namespace::new("fx", FACTUR_X_URI);
+        // The property descriptions of the Factur-X specification (1.0,
+        // annex A); PDF/A-3 needs every custom property described.
+        let property = |name: &str, description: &str| {
+            PropertyDescription::new(name, SimpleType::Text, description)
+        };
+        let schema = Schema::new(namespace.clone())
+            .name("Factur-X PDFA Extension Schema")
+            .property(property(
+                "DocumentFileName",
+                "The name of the embedded XML document",
+            ))
+            .property(property(
+                "DocumentType",
+                "The type of the hybrid document in capital letters, e.g. INVOICE or ORDER",
+            ))
+            .property(property(
+                "Version",
+                "The actual version of the standard applying to the embedded XML document",
+            ))
+            .property(property(
+                "ConformanceLevel",
+                "The conformance level of the embedded XML document",
+            ));
+        metadata = metadata
+            .custom_xmp_schema(schema)
+            .custom_xmp_property(namespace.property("DocumentType", "INVOICE"))
+            .custom_xmp_property(namespace.property("DocumentFileName", factur_x.file_name()))
+            .custom_xmp_property(namespace.property("Version", "1.0"))
+            .custom_xmp_property(
+                namespace.property("ConformanceLevel", factur_x.conformance_level.as_str()),
+            );
+    }
+    metadata
+}
+
+/// Title, author and the other fields of `meta`.
+fn info(meta: &Meta) -> Metadata {
     let mut metadata = Metadata::new().producer(format!("RentnerPDF {}", crate::engine_version()));
     if let Some(title) = &meta.title {
         metadata = metadata.title(title.clone());
@@ -45,15 +91,31 @@ pub(crate) fn metadata(meta: &Meta) -> Metadata {
 /// not `YYYY-MM-DD` with an optional time and offset.
 pub(crate) fn validate(meta: &Meta) -> Result<(), Error> {
     match meta.creation_date.as_deref() {
-        Some(date) if parse_date(date).is_none() => Err(Error::new(
-            ErrorCode::InvalidDocument,
-            format!(
-                "creationDate \"{date}\" is not a date like 2026-12-01 or 2026-12-01T09:30:00Z"
-            ),
-        )
-        .at("meta.creationDate")),
-        _ => Ok(()),
+        Some(date) => check_date(date, "creationDate", "meta.creationDate"),
+        None => Ok(()),
     }
+}
+
+/// Checks a date field such as `creationDate`; `path` is its IR path.
+///
+/// # Errors
+///
+/// [`ErrorCode::InvalidDocument`] at `path` for a date that is not
+/// `YYYY-MM-DD` with an optional time and offset.
+pub(crate) fn check_date(date: &str, field: &str, path: &str) -> Result<(), Error> {
+    if parse_date(date).is_some() {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::InvalidDocument,
+        format!("{field} \"{date}\" is not a date like 2026-12-01 or 2026-12-01T09:30:00Z"),
+    )
+    .at(path))
+}
+
+/// A validated date field as krilla's date.
+pub(crate) fn date(text: &str) -> Option<DateTime> {
+    parse_date(text).map(Date::to_krilla)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
