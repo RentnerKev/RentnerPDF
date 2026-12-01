@@ -15,7 +15,11 @@ import type {
     DataChannel,
     TableColumn,
 } from '../ir/ir.generated.ts'
-import type { SvgSource, TableColumnInput } from '../ir/Types/input.ts'
+import type {
+    AttachmentSource,
+    SvgSource,
+    TableColumnInput,
+} from '../ir/Types/input.ts'
 
 /** What crosses into the engine next to the markup. */
 export interface RegisteredAssets {
@@ -33,6 +37,8 @@ export class RenderRegistry {
     readonly #channel = new ColumnarChannel()
     /** Cell ranges by rows array, then by column kind and key. */
     readonly #ranges = new WeakMap<object, Map<string, ChannelRange>>()
+    /** Attachment buffers by content, one per occurrence in the document. */
+    readonly #attachments = new Map<AttachmentSource, number[]>()
     /** Owner stacks of elements by their `debug` id (development builds). */
     readonly #stacks: string[] = []
     #finished = false
@@ -52,6 +58,27 @@ export class RenderRegistry {
     asset(source: SvgSource): number {
         this.#open()
         return this.#assets.index(source)
+    }
+
+    /**
+     * The asset index of an attachment's content: a buffer of its own, also
+     * when a node shows the same bytes. `occurrence` counts the document's
+     * earlier attachments with the same content, so a document that React
+     * renders again reuses its buffers.
+     */
+    attachment(source: AttachmentSource, occurrence: number): number {
+        this.#open()
+        let indices = this.#attachments.get(source)
+        if (indices === undefined) {
+            indices = []
+            this.#attachments.set(source, indices)
+        }
+        let index = indices[occurrence]
+        if (index === undefined) {
+            index = this.#assets.attachment(source)
+            indices[occurrence] = index
+        }
+        return index
     }
 
     /**

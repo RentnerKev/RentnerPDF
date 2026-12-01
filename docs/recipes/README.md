@@ -12,6 +12,7 @@ Short, runnable setups for the common server stacks (decision D-23 in [05 – AP
 | TanStack Start (Vite + Nitro)                | [TanStack Start](tanstack-start.md)         | `rentnerPdf()` in `vite.config.ts`            | CI (Linux, Windows) and a TanstackDummy copy |
 | Next.js                                      | [Next.js](nextjs.md)                        | `serverExternalPackages: ['@rentnerkev/pdf']` | locally                                      |
 | Cloudflare Workers                           | [Cloudflare Workers](cloudflare-workers.md) | not supported yet                             | –                                            |
+| E-invoices: ZUGFeRD 2.1+ and Factur-X        | [ZUGFeRD and Factur-X](zugferd.md)          | `standard`, `attachments`, `facturX`          | CI (veraPDF and Mustang)                     |
 
 ## What every recipe shares
 
