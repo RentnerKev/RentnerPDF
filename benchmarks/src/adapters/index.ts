@@ -51,8 +51,8 @@ export const libraries: Record<LibraryId, Library> = {
         unavailable: () => (localBuild() ? undefined : missingBuildMessage),
         installSize: async () => localInstallSize('native'),
         heapProbe: true,
-        // Concurrent render() calls today; `renderMany()` replaces them once
-        // the engine thread pool lands (Phase 4).
+        // Concurrent render() calls on the engine's render threads; moving
+        // S8 to `renderMany()` is a follow-up (Phase 4).
         parallelism: 'async',
     },
     'rentnerpdf-wasm': {
