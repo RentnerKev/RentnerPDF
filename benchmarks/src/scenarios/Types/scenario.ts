@@ -1,6 +1,7 @@
 import type { InvoiceView } from './invoice-view.ts'
+import type { ReportData } from './report.ts'
 
-export type ScenarioId = 's1' | 's2'
+export type ScenarioId = 's1' | 's2' | 's3'
 
 export interface Party {
     readonly name: string
@@ -34,6 +35,8 @@ interface ScenarioBase {
     readonly expectedText: readonly string[]
     /** Every printed string; missing ones are reported, not failed (text fidelity). */
     readonly allText: readonly string[]
+    /** How the scenario differs from its definition in 06 – Performance, for the report. */
+    readonly note?: string
 }
 
 export interface HelloScenario extends ScenarioBase {
@@ -48,4 +51,9 @@ export interface InvoiceScenario extends ScenarioBase {
     readonly view: InvoiceView
 }
 
-export type Scenario = HelloScenario | InvoiceScenario
+export interface ReportScenario extends ScenarioBase {
+    readonly kind: 'report'
+    readonly report: ReportData
+}
+
+export type Scenario = HelloScenario | InvoiceScenario | ReportScenario

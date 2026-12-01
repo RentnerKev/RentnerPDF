@@ -22,7 +22,7 @@ export const libraries: Record<LibraryId, Library> = {
         packageName: '@rentnerkev/pdf',
         load: async () => (await import('./rentnerpdf.ts')).rentnerPdfAdapter,
         unsupported: {
-            s2: 'needs images, flex layout and tables from Phase 1 step 4 and Phase 2',
+            s2: 'needs images and tables (Phase 2)',
         },
         unavailable: () => (localBuild() ? undefined : missingBuildMessage),
         installSize: localInstallSize,

@@ -39,3 +39,31 @@ describe('unsupported scenarios', () => {
         expect(report).toContain('All checks passed.')
     })
 })
+
+describe('scenario notes', () => {
+    test('follow the scenario table', () => {
+        const record: RunRecord = {
+            library: 'pdfmake',
+            scenario: 's3',
+            runtime: 'bun',
+            unsupported: 'test',
+        }
+        const report = markdownReport({
+            environment: {
+                date: '2026-12-01T00:00:00.000Z',
+                commit: null,
+                os: 'test',
+                arch: 'x64',
+                cpu: 'test',
+                cores: 1,
+                memoryBytes: 1024,
+                runtimes: { bun: '1.4.5' },
+                quick: true,
+            },
+            libraries: [],
+            records: [record],
+        })
+        expect(report).toContain('## S3 – 100-page text report')
+        expect(report).toContain('> Defined without page numbers')
+    })
+})

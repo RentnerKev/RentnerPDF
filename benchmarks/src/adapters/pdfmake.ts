@@ -6,6 +6,8 @@ import type {
 } from 'pdfmake/interfaces'
 import { pageLabel } from '../lib/invoice.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
+import type { ReportData } from '../scenarios/Types/report.ts'
+import type { Scenario } from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 // pdfmake's server build is CommonJS and exports an instance, so it is loaded
@@ -139,6 +141,52 @@ const invoiceDocument = (
     }
 }
 
+// pdfmake's lineHeight scales the font's own line height (11.72 pt for
+// Roboto at 10 pt), so 1.2 gives the 14 pt lines of the other adapters.
+// Chapters start on new pages. S3 has no keep-with-next: pdfmake's only way
+// to keep a heading with the next block, the `pageBreakBefore` hook, re-runs
+// the layout and would make S3 about six times slower.
+const reportDocument = (report: ReportData): TDocumentDefinitions => ({
+    info: { title: report.title },
+    pageSize: 'A4',
+    pageMargins: [57, 42, 57, 64],
+    defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.2 },
+    styles: {
+        chapter: { fontSize: 18, bold: true, margin: [0, 0, 0, 12] },
+        section: { fontSize: 12, bold: true, margin: [0, 10, 0, 4] },
+        paragraph: { margin: [0, 0, 0, 6] },
+    },
+    content: report.chapters.flatMap((chapter, index): Content[] => [
+        {
+            text: chapter.title,
+            style: 'chapter',
+            ...(index > 0 ? { pageBreak: 'before' as const } : {}),
+        },
+        { text: chapter.intro, style: 'paragraph' },
+        ...chapter.sections.flatMap((section): Content[] => [
+            { text: section.heading, style: 'section' },
+            ...section.paragraphs.map((paragraph): Content => ({
+                text: paragraph,
+                style: 'paragraph',
+            })),
+        ]),
+    ]),
+})
+
+const document = (
+    scenario: Scenario,
+    logoDataUrl: string,
+): TDocumentDefinitions => {
+    switch (scenario.kind) {
+        case 'hello':
+            return helloDocument(scenario.text)
+        case 'invoice':
+            return invoiceDocument(scenario.view, logoDataUrl)
+        case 'report':
+            return reportDocument(scenario.report)
+    }
+}
+
 const helloDocument = (text: string): TDocumentDefinitions => ({
     info: { title: 'Hello world' },
     pageSize: 'A4',
@@ -165,13 +213,7 @@ export const pdfmakeAdapter: Adapter = {
         const logoDataUrl = `data:image/png;base64,${Buffer.from(assets.logo.png).toString('base64')}`
         return {
             render: async (scenario) =>
-                pdfmake
-                    .createPdf(
-                        scenario.kind === 'hello'
-                            ? helloDocument(scenario.text)
-                            : invoiceDocument(scenario.view, logoDataUrl),
-                    )
-                    .getBuffer(),
+                pdfmake.createPdf(document(scenario, logoDataUrl)).getBuffer(),
         }
     },
 }

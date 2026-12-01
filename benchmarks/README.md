@@ -6,8 +6,11 @@ Benchmark harness from [06 – Performance](../docs/planning/06-performance.md).
 | -------- | ----------------------------------------------------------- |
 | S1       | Hello world, one page                                       |
 | S2       | One-page invoice: logo, address block, 20-row table, footer |
+| S3       | 100-page text report: 25 chapters with headed sections      |
 
-Libraries: React-PDF and pdfmake (versions pinned in `package.json`) and RentnerPDF itself. RentnerPDF is not published yet, so its adapter loads the package built in this repository (`dist/` and the native binary from `bun run build`); its install size is that build. Like the React-PDF adapter with `createElement`, it uses the documented component API through `jsx()` from `@rentnerkev/pdf/jsx-runtime`, because the harness runs `.ts` files without a JSX transform. Scenarios it cannot render yet are reported as "not supported" instead of failing: S2 needs images, flex layout and tables (Phase 1 step 4 and Phase 2).
+Libraries: React-PDF and pdfmake (versions pinned in `package.json`) and RentnerPDF itself. RentnerPDF is not published yet, so its adapter loads the package built in this repository (`dist/` and the native binary from `bun run build`); its install size is that build. Like the React-PDF adapter with `createElement`, it uses the documented component API through `jsx()` from `@rentnerkev/pdf/jsx-runtime`, because the harness runs `.ts` files without a JSX transform. Scenarios it cannot render yet are reported as "not supported" instead of failing: S2 needs images and tables (Phase 2).
+
+S3 is generated placeholder text (`src/lib/text-report.ts`, fixed seed) in Roboto 10 pt on 14 pt lines. Each chapter starts on a new page and fills about three and a half pages, so every library ends at exactly 100 pages even where its line breaks differ slightly. Two parts of the planned scenario are left out for all libraries: page numbers, until RentnerPDF has page-number placeholders (D-10, Phase 2), and keep-with-next for headings, because pdfmake's only mechanism for it (the `pageBreakBefore` hook) re-runs the layout and made S3 about six times slower on the development machine. React-PDF's default English hyphenation is turned off (`Font.registerHyphenationCallback`), since the other libraries do not hyphenate.
 
 ## Run
 
