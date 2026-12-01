@@ -128,6 +128,24 @@ fn break_inside_avoid_keeps_a_box_on_one_page() {
 }
 
 #[test]
+fn text_boxes_are_as_tall_as_their_lines_when_a_word_overflows_them() {
+    // "Kundennummer" at 14 pt is wider than the 94 pt content box. Measured
+    // at its min-content width instead, the box was one line shorter than
+    // its lines, and the kept-together text spanned two pages.
+    let laid = lay_out(
+        r#"{"v":0,"pages":[{"size":{"width":150,"height":461},"className":"p-[24pt] text-[10pt]","children":[
+            {"t":"view","className":"p-[4pt]","children":[
+                {"t":"text","text":"Rechnung invoice Betrag Kundennummer a total Lieferung Position of net tax Übertrag","className":"text-[14pt] break-inside-avoid"}]}]}]}"#,
+    );
+    let node = laid.node("pages[0].children[0].children[0]");
+    let text = laid.tree.node(node);
+    let lines = text.text().map(|leaf| leaf.lines.height).unwrap();
+    assert_close(text.layout.size.height, lines);
+    assert_eq!(laid.pages_of(node), [0]);
+    assert!(!laid.has_diagnostic(node, WrapReason::KeepTogetherTooTall));
+}
+
+#[test]
 fn forced_page_breaks_start_new_pages() {
     let laid = document(
         90.0,
@@ -188,6 +206,38 @@ fn margins_at_an_unforced_break_are_truncated_and_kept_after_a_forced_one() {
     // The first page keeps its first margin.
     let first = document(90.0, "", &[text(1, "mt-[20pt]")]);
     assert_close(first.units()[0].fragment.y, 20.0);
+}
+
+#[test]
+fn space_after_the_last_content_of_a_page_needs_no_room() {
+    // Five lines fill the page; the last one's bottom margin is truncated at
+    // the end of the flow instead of moving the line to another page.
+    for class in ["", "flex flex-col"] {
+        let laid = document(90.0, class, &[text(4, ""), text(1, "mb-[5pt]")]);
+        assert_eq!(laid.page_count(), 1, "{class}");
+    }
+    // Bottom padding belongs to a box's last fragment and still needs room.
+    let padded = document(90.0, "", &[text(4, ""), view("pb-[5pt]", &[text(1, "")])]);
+    assert_eq!(padded.pages_of(padded.node("pages[0].children[1]")), [1]);
+}
+
+#[test]
+fn a_kept_together_box_stays_whether_or_not_content_follows_it() {
+    // The box holds a forced break and spans two pages anyway. Its bottom
+    // margin at the end of the flow must not move it to the next page, or
+    // appending content after it would reduce the page count.
+    let kept = view(
+        "break-inside-avoid mb-[5pt]",
+        &[text(1, ""), text(1, "break-before-page")],
+    );
+    let last = document(90.0, "", &[text(3, ""), kept.clone()]);
+    let followed = document(90.0, "", &[text(3, ""), kept, text(1, "")]);
+    for laid in [&last, &followed] {
+        let node = laid.node("pages[0].children[1]");
+        assert_eq!(laid.pages_of(node), [0, 1]);
+        assert!(!laid.has_diagnostic(node, WrapReason::KeepTogether));
+        assert_eq!(laid.page_count(), 2);
+    }
 }
 
 #[test]

@@ -50,7 +50,11 @@ pub(crate) struct Flow {
     /// Top border and padding: part of the first fragment only.
     pub(super) head: f32,
     /// Space after the content (bottom padding and border, and any height
-    /// beyond the content): part of the last fragment only.
+    /// beyond the content): part of the last fragment only. Zero for a page
+    /// root, which has no bottom edge: the space after its content (the last
+    /// child's bottom margin, the rest of the page's minimum height) adjoins
+    /// the end of the flow and is truncated like spacing at a break (CSS
+    /// Fragmentation 3, §5.2), so it never needs room on a page.
     pub(super) tail: f32,
     pub(super) height: f32,
     /// Break rules at the box's edges, including those its first and last
@@ -163,7 +167,9 @@ impl BoxTree {
                 }
             }
         };
-        flow.tail = (height - content_end).max(0.0);
+        if !is_root {
+            flow.tail = (height - content_end).max(0.0);
+        }
         flow
     }
 
