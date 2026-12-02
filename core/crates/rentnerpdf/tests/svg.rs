@@ -95,12 +95,13 @@ fn equal_svgs_render_the_same_bytes_with_and_without_the_cache() {
 fn registering_a_font_updates_svg_text() {
     let json = document(r#"{"t":"svg","asset":0}"#);
     let input = || RenderInput::new(json.as_bytes()).with_assets(vec![chart()]);
-    let mut engine = Engine::new(EngineOptions {
+    let engine = Engine::new(EngineOptions {
         fonts: vec![common::noto_sans("NotoSans-Bold.ttf")],
         ..EngineOptions::default()
     })
     .expect("engine");
     let bold = engine.render(input()).expect("bold");
+    let old_fonts = engine.fonts();
     engine
         .register_font(common::noto_sans("NotoSans-Regular.ttf"))
         .expect("font");
@@ -109,6 +110,13 @@ fn registering_a_font_updates_svg_text() {
     let both = engine.render(input()).expect("both");
     assert!(contains(&bold, "NotoSans-Bold") && !contains(&bold, "NotoSans-Regular"));
     assert!(contains(&both, "NotoSans-Regular") && !contains(&both, "NotoSans-Bold"));
+    // A render pinned to the old set never gets the SVG cached for the new
+    // one, and does not replace it either.
+    let pinned = engine
+        .render(input().with_fonts(old_fonts))
+        .expect("pinned");
+    assert!(pinned == bold);
+    assert!(engine.render(input()).expect("again") == both);
 }
 
 #[test]

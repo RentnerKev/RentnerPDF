@@ -27,7 +27,7 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Descr
 - **Tables:** element tables and data tables for 10,000+ rows with repeated headers, sums, running totals and number formats for amounts in cents.
 - **Typography and languages:** bundled Noto Sans, font fallback, color emoji, variable fonts, right-to-left and complex scripts, hyphenation, justification and optimal line breaking.
 - **Standards:** PDF/A-2 and PDF/A-3, tagged PDF/UA-1 and ZUGFeRD/Factur-X attachments, validated with veraPDF and Mustang in CI.
-- **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation and resource limits for untrusted input; a WebAssembly engine with the same output and a Web Worker preview for browsers.
+- **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output and a Web Worker preview for browsers.
 - **Supply chain:** zero runtime dependencies, no install scripts.
 
 ## Requirements

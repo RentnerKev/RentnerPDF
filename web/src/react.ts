@@ -67,9 +67,24 @@ export type {
     ViewProps,
     ViewRole,
 } from './components/Types/props.ts'
+// The IR types the props use, as in the main entry.
 export type {
+    Dir,
     FacturX,
     FacturXLevel,
+    HeaderScope,
+    MarkerSelect,
+    NumberFormat,
+    Orientation,
+    PageNumberStyle,
+    PageNumbering,
+    PageScope,
+    PageSize,
     Relationship,
+    RunningTotals,
     Standard,
+    Style,
+    StyleLength,
+    TableFooter,
+    TextAlign,
 } from './ir/ir.generated.ts'

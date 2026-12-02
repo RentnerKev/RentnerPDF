@@ -22,6 +22,8 @@ export interface BackendLog {
     readonly documents: EncodedDocument[]
     /** The PDFs it returned, to check that they were transferred. */
     readonly returned: Uint8Array[]
+    /** Fonts registered after the engine was created. */
+    readonly fonts: Uint8Array[]
 }
 
 export interface FakeBackendOptions {
@@ -68,6 +70,15 @@ export function fakeBackend(
         renderMarkupDetailed: unused,
         markupDebugPaths: unused,
         stats: unused,
+        registerFont: (font) => {
+            if (new TextDecoder().decode(font) === 'not a font') {
+                throw new Error(
+                    'UNSUPPORTED_FONT: font 0 is not a valid TrueType or OpenType font',
+                )
+            }
+            log.fonts.push(font)
+        },
+        close: unused,
     }
 }
 
@@ -75,6 +86,7 @@ export const emptyLog = (): BackendLog => ({
     inits: [],
     documents: [],
     returned: [],
+    fonts: [],
 })
 
 /** A worker served in this thread: `port` is the page's end. */

@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 
 use crate::assets::{self, AssetCache};
 use crate::display::{DisplayItem, DisplayList, GlyphRun};
+use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
@@ -13,7 +14,7 @@ use crate::style::style_document;
 use crate::text::{FontOrigin, FontRegistry};
 
 /// Noto Sans and Noto Sans Hebrew.
-static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
+static FONTS: LazyLock<FontSet> = LazyLock::new(|| {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut fonts = FontRegistry::default();
     for path in [
@@ -23,7 +24,7 @@ static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
         let data = std::fs::read(root.join(path)).expect("font");
         fonts.register(data, FontOrigin::User).expect("valid font");
     }
-    fonts
+    FontSet::new(0, 0, fonts)
 });
 
 /// The display list of a one-page A4 document with `children` (IR JSON)
@@ -45,7 +46,7 @@ fn display(meta: &str, children: &str) -> DisplayList {
     .expect("assets");
     let (styles, warnings) = style_document(&ir, &super::STYLES, false).expect("styles");
     assert!(warnings.is_empty(), "{warnings:?}");
-    let text = super::text_context(&FONTS, &limits);
+    let text = super::text_context(FONTS.registry(), &limits);
     layout(&ir, &styles, text, Parallel::new(None), &assets)
         .expect("layout")
         .display

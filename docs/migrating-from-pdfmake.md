@@ -344,7 +344,7 @@ const engine = await createEngine({
 })
 ```
 
-- Fonts belong to an engine, not to the process: register them once in `createEngine({ fonts })` and reuse the engine. A family's faces are separate files; `font-bold` and `italic` pick them (CSS font matching, no synthetic bold or italic). One variable font file serves every weight.
+- Fonts belong to an engine, not to the process: register them once in `createEngine({ fonts })` and reuse the engine; `engine.registerFont(bytes)` adds one later, for example a tenant's upload. A family's faces are separate files; `font-bold` and `italic` pick them (CSS font matching, no synthetic bold or italic). One variable font file serves every weight.
 - Other families: `font-['Brand_Serif']` or a theme token (`--font-display: 'Brand Serif'` → `font-display`).
 - Characters a font lacks fall back per character through every registered font and the bundled Noto Sans ([languages and typography](usage.md#languages-scripts-and-typography)).
 

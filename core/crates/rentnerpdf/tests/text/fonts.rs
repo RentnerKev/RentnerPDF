@@ -31,8 +31,9 @@ fn styled(family: &[&str], weight: u16, font_style: FontStyle) -> ParagraphStyle
 #[test]
 fn faces_report_family_weight_and_style_from_the_font() {
     let engine = engine_with(noto_sans_family(), Vec::new());
-    let faces: Vec<(&str, u16, FontStyle)> = engine
-        .faces()
+    let faces = engine.faces();
+    let faces: Vec<(&str, u16, FontStyle)> = faces
+        .iter()
         .map(|face| (face.family(), face.weight(), face.style()))
         .collect();
     assert_eq!(

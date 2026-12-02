@@ -13,7 +13,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Compatibility](#compatibility): runtimes, platforms, frameworks and what CI checks
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
-- [Engine](#engine): options, backends, cancellation, batches, streams
+- [Engine](#engine): options, backends, cancellation, batches, streams, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow
 - [Styling](#styling): `className`, `style`, themes, editor support
 - [Tables](#tables): element tables and data tables
@@ -348,19 +348,19 @@ export const engine = await createEngine({
 })
 ```
 
-| Option                | Default  | Meaning                                                                                                                           |
-| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `[]`     | TrueType/OpenType files as bytes. The first font's family is the default; every font is a fallback for missing characters         |
-| `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                      |
-| `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes)) |
-| `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                       |
-| `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                          |
-| `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                              |
-| `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                              |
-| `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one           |
-| `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                   |
-| `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                    |
-| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers     |
+| Option                | Default  | Meaning                                                                                                                                                                                                           |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts`               | `[]`     | TrueType/OpenType files as bytes (`Uint8Array` or `ArrayBuffer`). The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
+| `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                      |
+| `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                 |
+| `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
+| `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                                                                                                          |
+| `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                                                                                                              |
+| `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                                                                                                              |
+| `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one                                                                                           |
+| `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                                                                                                   |
+| `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                                                                                                    |
+| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers                                                                                     |
 
 Caches and threads never change the output: every thread count and cache state renders the same bytes.
 
@@ -482,6 +482,43 @@ export const download = (): Response =>
     new Response(engine.renderToStream(letter), {
         headers: { 'content-type': 'application/pdf' },
     })
+```
+
+### Fonts later, and closing
+
+`engine.registerFont(bytes)` adds a font while the engine runs. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
+
+`engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `@rentnerkev/pdf/worker` has the same `registerFont()` and `close()`.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#lifecycle -->
+
+```tsx
+// Fonts can come later, for example a font uploaded by a tenant: renders
+// that reach the engine afterwards use it, renders already running keep
+// their fonts, and documents that do not use it keep their bytes.
+await engine.registerFont(await readFile('fonts/NotoSansHebrew-Regular.ttf'))
+const greeting = await engine.renderDetailed(
+    <Document title="Greeting" lang="he">
+        <Page size="A4" className="p-page">
+            <Text>שלום</Text>
+        </Page>
+    </Document>,
+)
+
+// close() releases the engine (memory, caches, threads, the WebAssembly
+// instance): renders still running reject with ABORTED, later calls with
+// ENGINE_CLOSED. `await using` closes it at the end of the scope.
+let closedCode = ''
+{
+    await using scoped = await createEngine()
+    await scoped.render(letter)
+    await scoped.close()
+    try {
+        await scoped.render(letter)
+    } catch (error) {
+        if (error instanceof RentnerPdfError) closedCode = error.code // 'ENGINE_CLOSED'
+    }
+}
 ```
 
 ## Components
@@ -1287,7 +1324,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 ```
 
 - `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
-- Components are evaluated on the page; the worker receives the encoded document and transfers the PDF back. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `terminate()` stops the worker.
+- Components are evaluated on the page; the worker receives the encoded document and transfers the PDF back. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
 - `usePdf(document, { engine, debounceMs })` renders when the document changes in content (not in identity), once it has stayed unchanged for `debounceMs` (200 by default); a newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url` (revoked when replaced and on unmount), `pageCount`, `warnings`, `diagnostics` and `error`; the previous PDF stays while a newer one renders or fails. `engine` may be any object with `renderDetailed()` (a `createEngine()` engine too), a promise of one, or a function called when a render starts; keep its identity.
 - `<PdfPreview>` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
 
@@ -1344,7 +1381,8 @@ try {
 | `UNSUPPORTED_CLASS`  | A class or value problem in `strict` mode                                                    |
 | `LIMIT_EXCEEDED`     | A [limit](#limits) was hit                                                                   |
 | `INCOMPLETE_RENDER`  | The React render did not complete (an error or pending `<Suspense>` boundary)                |
-| `ABORTED`            | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render                              |
+| `ABORTED`            | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it   |
+| `ENGINE_CLOSED`      | A method of an engine that [`close()`](#fonts-later-and-closing) released                    |
 | `STANDARD_VIOLATION` | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
 | `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
 
@@ -1423,19 +1461,19 @@ Reasons: `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL` (split anyw
 
 Document content, images, fonts and SVGs may come from untrusted users; the engine configuration comes from you. Every render checks its own document against these limits, also in `renderMany()` (a batch has no total), and refuses it with `LIMIT_EXCEEDED` and the path of the node:
 
-| Limit                                                                   | Option              | Default     | Guards against                                     |
-| ----------------------------------------------------------------------- | ------------------- | ----------- | -------------------------------------------------- |
-| Encoded document (IR JSON or React markup)                              | `maxInputBytes`     | 256 MiB     | Oversized requests                                 |
-| Pages, including pages created by overflow                              | `maxPages`          | 100,000     | Runaway pagination                                 |
-| Content nodes (table rows and cells count)                              | `maxNodes`          | 10,000,000  | Huge trees                                         |
-| Nesting depth below a page                                              | `maxDepth`          | 60          | Deep recursion                                     |
-| Bytes of one `className`                                                | `maxClassNameBytes` | 16 KiB      | Expensive class parsing                            |
-| Classes in one `className`                                              | `maxClasses`        | 512         | Expensive class parsing                            |
-| Asset bytes of one render (images, SVGs, PDFs, attachments, table data) | `maxAssetBytes`     | 256 MiB     | Memory                                             |
-| Pixels of one image, read from its header before decoding               | `maxImagePixels`    | 100,000,000 | Decompression bombs                                |
-| Elements of one SVG after `<use>` references are expanded               | `maxSvgElements`    | 200,000     | Reference bombs                                    |
-| UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`      | 4 MiB       | Shaping memory (about 20 bytes per byte of text)   |
-| Bytes of one font file, checked when the engine registers it            | `maxFontBytes`      | 64 MiB      | Font memory; `createEngine()` fails with the error |
+| Limit                                                                   | Option              | Default     | Guards against                                          |
+| ----------------------------------------------------------------------- | ------------------- | ----------- | ------------------------------------------------------- |
+| Encoded document (IR JSON or React markup)                              | `maxInputBytes`     | 256 MiB     | Oversized requests                                      |
+| Pages, including pages created by overflow                              | `maxPages`          | 100,000     | Runaway pagination                                      |
+| Content nodes (table rows and cells count)                              | `maxNodes`          | 10,000,000  | Huge trees                                              |
+| Nesting depth below a page                                              | `maxDepth`          | 60          | Deep recursion                                          |
+| Bytes of one `className`                                                | `maxClassNameBytes` | 16 KiB      | Expensive class parsing                                 |
+| Classes in one `className`                                              | `maxClasses`        | 512         | Expensive class parsing                                 |
+| Asset bytes of one render (images, SVGs, PDFs, attachments, table data) | `maxAssetBytes`     | 256 MiB     | Memory                                                  |
+| Pixels of one image, read from its header before decoding               | `maxImagePixels`    | 100,000,000 | Decompression bombs                                     |
+| Elements of one SVG after `<use>` references are expanded               | `maxSvgElements`    | 200,000     | Reference bombs                                         |
+| UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`      | 4 MiB       | Shaping memory (about 20 bytes per byte of text)        |
+| Bytes of one font file, checked when the engine registers it            | `maxFontBytes`      | 64 MiB      | Font memory; `createEngine()` or `registerFont()` fails |
 
 - `createEngine({ limits: { maxPages: 500 } })` overrides single limits; absent ones keep their defaults, `Infinity` lifts one. Unknown names throw a `TypeError` and invalid values a `RangeError` before an engine exists.
 - `limits: 'unlimited'` lifts every limit above, for trusted batch jobs only.

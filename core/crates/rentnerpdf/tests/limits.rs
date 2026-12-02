@@ -76,7 +76,7 @@ fn a_font_beyond_max_font_bytes_is_refused() {
     assert_eq!(error.code(), ErrorCode::LimitExceeded);
     assert!(error.message().starts_with("font 0 has"), "{error}");
 
-    let mut engine = Engine::new(EngineOptions {
+    let engine = Engine::new(EngineOptions {
         limits,
         ..EngineOptions::default()
     })
@@ -87,7 +87,7 @@ fn a_font_beyond_max_font_bytes_is_refused() {
     assert_eq!(error.code(), ErrorCode::LimitExceeded);
     assert_eq!(engine.faces().len(), 0);
 
-    let mut exact = Engine::new(EngineOptions {
+    let exact = Engine::new(EngineOptions {
         limits: Limits {
             max_font_bytes: font.len(),
             ..Limits::default()

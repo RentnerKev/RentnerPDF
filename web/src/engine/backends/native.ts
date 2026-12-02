@@ -2,6 +2,7 @@ import type {
     NativeCancelToken,
     NativeTheme,
 } from '../../native/binding.generated.js'
+import { assertIrVersion } from '../../ir/version.ts'
 import type { NativeBinding } from '../../native/loader.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
 import type { Backend, BackendOptions } from '../Types/backend.ts'
@@ -40,6 +41,7 @@ export function createNativeBackend(
         theme,
     }: BackendOptions,
 ): Backend {
+    assertIrVersion('native', binding.irVersion())
     const native = new binding.NativeEngine([...fonts], [...defaultFonts], {
         strict,
         imageCacheBytes,
@@ -84,5 +86,9 @@ export function createNativeBackend(
             ),
         markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
         stats: () => native.stats(),
+        registerFont: (font) => native.registerFont(font),
+        // Renders still on the render threads keep the engine alive until
+        // they finish; the lifecycle calls this once they have settled.
+        close: () => native.close(),
     }
 }

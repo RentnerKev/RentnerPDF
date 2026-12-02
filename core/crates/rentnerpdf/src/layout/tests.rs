@@ -28,20 +28,21 @@ use super::tree::{BoxId, BoxTree};
 use crate::assets::{self, AssetCache, Assets};
 use crate::cancel::CancelToken;
 use crate::decode::decode;
+use crate::engine::FontSet;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
 use crate::style::{StyleSystem, style_document};
 use crate::text::{DEFAULT_MAX_RUNS, FontOrigin, FontRegistry, RunCache, TextContext};
 
 /// Noto Sans regular and bold from the npm package's bundled fonts.
-static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
+static FONTS: LazyLock<FontSet> = LazyLock::new(|| {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/fonts");
     let mut fonts = FontRegistry::default();
     for file in ["NotoSans-Regular.ttf", "NotoSans-Bold.ttf"] {
         let data = std::fs::read(directory.join(file)).expect("bundled font");
         fonts.register(data, FontOrigin::User).expect("valid font");
     }
-    fonts
+    FontSet::new(0, 0, fonts)
 });
 
 static STYLES: LazyLock<StyleSystem> = LazyLock::new(StyleSystem::new);
@@ -103,7 +104,7 @@ fn try_lay_out_with_assets(
         &NOT_CANCELLED,
     )?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
-    let text = text_context(&FONTS, limits);
+    let text = text_context(FONTS.registry(), limits);
     let run = super::run(&document, &styles, text, Parallel::default(), &assets)?;
     Ok(Laid {
         tree: run.tree,
@@ -123,7 +124,7 @@ impl Laid {
             &[],
             regions,
             &self.facts,
-            text_context(&FONTS, &Limits::default()),
+            text_context(FONTS.registry(), &Limits::default()),
             None,
         )
         .expect("paint")

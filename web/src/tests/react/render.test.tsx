@@ -372,9 +372,9 @@ describe('failures', () => {
         const markup = new TextEncoder().encode(
             '<rpdf-document><rpdf-page><!--$?--><template id="B:0"></template><rpdf-text>Loading…</rpdf-text><!--/$--></rpdf-page></rpdf-document><script>$RC("B:0")</script>',
         )
-        const { backendOf } = await import('../../engine/markup.ts')
+        const { internalsOf } = await import('../../engine/markup.ts')
         const error = await caught(
-            backendOf(engine).renderMarkup({ markup, assets: [] }),
+            internalsOf(engine).backend.renderMarkup({ markup, assets: [] }),
         )
         expect((error as Error).message).toStartWith('INCOMPLETE_RENDER:')
     })

@@ -21,10 +21,10 @@ pub(crate) use svg::{SvgFonts, SvgImage};
 
 use crate::cancel::CancelToken;
 use crate::channel::Channel;
+use crate::engine::FontSet;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, Letterhead, Node};
 use crate::limits::Limits;
-use crate::text::FontRegistry;
 
 /// What a buffer is read as; the cache keeps the kinds apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -36,6 +36,12 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    /// Whether reading it depends on the engine's fonts: SVG text is laid
+    /// out while the SVG is parsed.
+    pub(crate) fn uses_fonts(self) -> bool {
+        self == Self::Svg
+    }
+
     fn noun(self) -> &'static str {
         match self {
             Self::Raster => "an image",
@@ -138,7 +144,7 @@ pub(crate) fn load(
     document: &Document,
     mut buffers: Vec<Vec<u8>>,
     cache: &AssetCache,
-    fonts: &FontRegistry,
+    fonts: &FontSet,
     limits: &Limits,
     cancel: &CancelToken,
 ) -> Result<Assets, Error> {
@@ -178,7 +184,8 @@ struct Loader<'a> {
     /// Buffers not read yet.
     pending: Vec<Option<Vec<u8>>>,
     cache: &'a AssetCache,
-    fonts: &'a FontRegistry,
+    /// The render's fonts, for SVG text.
+    fonts: &'a FontSet,
     limits: &'a Limits,
     cancel: &'a CancelToken,
     /// IR path of the page or header or footer being read, for example
@@ -305,12 +312,13 @@ impl Loader<'_> {
             Kind::Raster => {
                 raster::read(source, limits).map(|image| Asset::Raster(Arc::new(image)))
             }
-            Kind::Svg => svg::read(&source, cache.svg_fonts(fonts), limits)
-                .map(|svg| Asset::Svg(Arc::new(svg))),
+            Kind::Svg => {
+                svg::read(&source, fonts.svg(), limits).map(|svg| Asset::Svg(Arc::new(svg)))
+            }
             Kind::Pdf => pdf::read(source).map(|pdf| Asset::Pdf(Arc::new(pdf))),
             Kind::File => Ok(Asset::File(source)),
         };
-        match self.cache.load(kind, bytes, read) {
+        match cache.load(kind, fonts.generation(), bytes, read) {
             Ok(asset) => {
                 *target = Some(asset);
                 Ok(())

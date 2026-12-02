@@ -71,19 +71,19 @@ const letter = (
 
 The fonts come from the engine: `createEngine({ fonts })` registers them once per process (see the [statement](#side-by-side-a-multi-page-statement) below), and `font-bold` picks the bold file of the family.
 
-| PDFKit                                                                       | RentnerPDF                                                                                                                   |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `new PDFDocument({ size, layout, margins })`                                 | `<Page size="A4" orientation="landscape" className="p-[57pt]">`; another `<Page>` element for another size or orientation    |
-| `info` (`Title`, `Author`, `Subject`, `Keywords`, `Creator`), `lang`         | `Document` props `title`, `author`, `subject`, `keywords` (`string[]`), `creator`, `lang`; the producer is always RentnerPDF |
-| `doc.addPage()`                                                              | Not needed: content flows onto new pages; `<PageBreak />` or `break-before-page` forces a break                              |
-| `doc.x`, `doc.y`, `moveDown()`, `text(s, x, y)`                              | Margins, padding and gaps (`mt-[8pt]`, `gap-4`); `absolute` with `top-*`/`left-*` where a box needs a fixed position         |
-| `heightOfString()`, `widthOfString()`, page-break checks                     | Not needed: the engine measures and paginates; `renderDetailed()` explains every break it made                               |
-| `registerFont(name, file)`, `font(name)`                                     | `createEngine({ fonts: [bytes, …] })` once; `font-bold`, `italic`, `font-['Brand_Serif']` pick a face                        |
-| `fontSize()`, `fillColor()`                                                  | `text-[10pt]`, `text-gray-700`                                                                                               |
-| `text(s, { align, lineGap, paragraphGap, characterSpacing })`                | `text-right`, `text-justify`, `leading-*`, `mb-*`, `tracking-*`; `hyphens-auto` hyphenates with the text's `lang`            |
-| `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Not supported yet: one style per `Text`; split into several `Text`s in a `flex` row                                          |
-| `text(s, { columns, columnGap })`                                            | No equivalent (multi-column text flow is not supported yet); `grid grid-cols-2 gap-4` places boxes side by side              |
-| `text(s, { height, ellipsis })`                                              | No equivalent yet: `truncate` is parsed, rendering is planned                                                                |
+| PDFKit                                                                       | RentnerPDF                                                                                                                                |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `new PDFDocument({ size, layout, margins })`                                 | `<Page size="A4" orientation="landscape" className="p-[57pt]">`; another `<Page>` element for another size or orientation                 |
+| `info` (`Title`, `Author`, `Subject`, `Keywords`, `Creator`), `lang`         | `Document` props `title`, `author`, `subject`, `keywords` (`string[]`), `creator`, `lang`; the producer is always RentnerPDF              |
+| `doc.addPage()`                                                              | Not needed: content flows onto new pages; `<PageBreak />` or `break-before-page` forces a break                                           |
+| `doc.x`, `doc.y`, `moveDown()`, `text(s, x, y)`                              | Margins, padding and gaps (`mt-[8pt]`, `gap-4`); `absolute` with `top-*`/`left-*` where a box needs a fixed position                      |
+| `heightOfString()`, `widthOfString()`, page-break checks                     | Not needed: the engine measures and paginates; `renderDetailed()` explains every break it made                                            |
+| `registerFont(name, file)`, `font(name)`                                     | `createEngine({ fonts: [bytes, …] })` once, `engine.registerFont(bytes)` later; `font-bold`, `italic`, `font-['Brand_Serif']` pick a face |
+| `fontSize()`, `fillColor()`                                                  | `text-[10pt]`, `text-gray-700`                                                                                                            |
+| `text(s, { align, lineGap, paragraphGap, characterSpacing })`                | `text-right`, `text-justify`, `leading-*`, `mb-*`, `tracking-*`; `hyphens-auto` hyphenates with the text's `lang`                         |
+| `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Not supported yet: one style per `Text`; split into several `Text`s in a `flex` row                                                       |
+| `text(s, { columns, columnGap })`                                            | No equivalent (multi-column text flow is not supported yet); `grid grid-cols-2 gap-4` places boxes side by side                           |
+| `text(s, { height, ellipsis })`                                              | No equivalent yet: `truncate` is parsed, rendering is planned                                                                             |
 
 ## Graphics
 

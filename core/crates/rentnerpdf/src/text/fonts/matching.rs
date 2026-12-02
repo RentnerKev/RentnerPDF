@@ -93,12 +93,12 @@ impl FontRegistry {
         (faces, default)
     }
 
-    /// The first user font's family, else the first default font's family.
+    /// The family of the first registered font, by name: a user family of
+    /// that name replaces a default one. Engines register user fonts before
+    /// the bundled defaults, so this is the first user font's family, else
+    /// the bundled family; fonts registered later never change it.
     fn default_family(&self) -> Option<&Family> {
-        self.families
-            .iter()
-            .find(|family| family.origin == FontOrigin::User)
-            .or_else(|| self.families.first())
+        self.family(&self.families.first()?.key)
     }
 
     /// Families in registration order, without default families that a user
