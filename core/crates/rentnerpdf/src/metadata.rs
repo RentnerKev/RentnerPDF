@@ -83,17 +83,72 @@ fn info(meta: &Meta) -> Metadata {
     metadata
 }
 
-/// Checks the metadata while decoding.
+/// Checks the metadata while decoding. The fields end up in the XMP packet
+/// as XML text, where control characters are not allowed; krilla writes
+/// the language without escaping, so it must be a well-formed tag.
 ///
 /// # Errors
 ///
 /// [`ErrorCode::InvalidDocument`] at `meta.creationDate` for a date that is
-/// not `YYYY-MM-DD` with an optional time and offset.
+/// not `YYYY-MM-DD` with an optional time and offset, at `meta.lang` for a
+/// value that is not a BCP 47 language tag, and at a text field with a
+/// control character other than tab, line feed and carriage return.
 pub(crate) fn validate(meta: &Meta) -> Result<(), Error> {
+    if let Some(lang) = meta.lang.as_deref()
+        && !is_language_tag(lang)
+    {
+        return Err(Error::new(
+            ErrorCode::InvalidDocument,
+            format!(
+                "lang \"{}\" is not a language tag like de-DE or en",
+                lang.escape_debug()
+            ),
+        )
+        .at("meta.lang"));
+    }
+    let fields = [
+        ("title", meta.title.as_deref()),
+        ("author", meta.author.as_deref()),
+        ("subject", meta.subject.as_deref()),
+        ("creator", meta.creator.as_deref()),
+    ];
+    let keywords = meta
+        .keywords
+        .iter()
+        .map(|keyword| ("keywords", Some(keyword.as_str())));
+    for (field, text) in fields.into_iter().chain(keywords) {
+        if text.is_some_and(|text| text.chars().any(is_forbidden_in_xml)) {
+            return Err(Error::new(
+                ErrorCode::InvalidDocument,
+                format!("meta.{field} contains a control character, which metadata cannot hold"),
+            )
+            .at(format!("meta.{field}")));
+        }
+    }
     match meta.creation_date.as_deref() {
         Some(date) => check_date(date, "creationDate", "meta.creationDate"),
         None => Ok(()),
     }
+}
+
+/// A well-formed BCP 47 tag as far as its syntax goes: subtags of 1 to 8
+/// ASCII letters and digits joined by hyphens, starting with letters
+/// (`de`, `de-DE`, `zh-Hant-TW`, `x-private`).
+pub(crate) fn is_language_tag(tag: &str) -> bool {
+    let mut subtags = tag.split('-');
+    let primary = subtags.next().unwrap_or_default();
+    (1..=8).contains(&primary.len())
+        && primary.bytes().all(|byte| byte.is_ascii_alphabetic())
+        && subtags.all(|subtag| {
+            (1..=8).contains(&subtag.len())
+                && subtag.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
+}
+
+/// Characters XML 1.0 does not allow in text: C0 controls other than tab,
+/// line feed and carriage return, and the noncharacters U+FFFE and U+FFFF.
+pub(crate) fn is_forbidden_in_xml(character: char) -> bool {
+    matches!(character, '\u{0}'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}')
 }
 
 /// Checks a date field such as `creationDate`; `path` is its IR path.
