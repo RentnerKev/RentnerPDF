@@ -852,9 +852,12 @@ dependencies = [
  "imagesize",
  "krilla",
  "krilla-svg",
+ "kurbo",
  "rayon",
  "serde",
  "serde_json",
+ "simplecss",
+ "svgtypes",
  "taffy",
  "unicode-bidi",
 ]
