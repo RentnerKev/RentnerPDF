@@ -604,7 +604,7 @@ impl Engine {
         warnings.extend(tagging_warnings);
         cancel.check()?;
         let text = self.text_context(fonts.registry(), &cancel);
-        let output = layout(&document, &styles, text, self.parallel(), &assets)?;
+        let output = layout(&document, styles, text, self.parallel(), &assets)?;
         if self.strict
             && let Some(missing) = output.warnings.first()
         {

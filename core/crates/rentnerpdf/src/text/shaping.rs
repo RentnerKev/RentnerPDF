@@ -278,6 +278,14 @@ fn shape_run(
     // harfrust returns right-to-left glyphs in visual order; walk them in
     // logical order and group them by cluster (a byte offset in the run).
     let count = glyphs.len();
+    // Most paragraphs are a single run (table cells, labels): reserving
+    // what this run adds keeps their vectors at their final size instead of
+    // growing them by doubling. A run has at most one cluster per glyph.
+    paragraph.glyphs.reserve(count);
+    paragraph.clusters.reserve(count);
+    if paragraph.runs.capacity() == 0 {
+        paragraph.runs.reserve_exact(1);
+    }
     let logical = |index: usize| if rtl { count - 1 - index } else { index };
     let per_em = 1.0 / face.units_per_em;
     let run = paragraph.runs.len();

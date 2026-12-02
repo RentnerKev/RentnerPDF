@@ -5,6 +5,14 @@ import type { ScenarioId } from '../../scenarios/Types/scenario.ts'
 /** Platforms with their own baselines; CI checks Linux and Windows. */
 export type BudgetPlatform = 'linux' | 'windows'
 
+/**
+ * Where a budget is checked: `pull-request` budgets on every pull request
+ * and main push (they take seconds and hold on shared runners), and every
+ * budget in the full run (weekly and on demand), which also measures the
+ * scenarios that take minutes or need a competitor library.
+ */
+export type BudgetTier = 'pull-request' | 'full'
+
 /** A size of the local build: native binary, WASM module, gzipped module. */
 export interface BinaryMetric {
     readonly kind: 'binary-size'
@@ -58,6 +66,8 @@ export interface Budget {
      * raises a heap peak, never lowers it).
      */
     readonly aggregate?: 'median' | 'min'
+    /** Where the budget is checked; `full` (the full run only) by default. */
+    readonly tier?: BudgetTier
     /** The variance measurements that justify the tolerance. */
     readonly variance: string
 }

@@ -49,4 +49,10 @@ export const largeReportScenario: ReportScenario = {
     // One warm sample: a 5,000-page render takes minutes in the slowest
     // library and engine; the first render is measured too.
     sampling: { minSamples: 1, batch: 0, coldRuns: 0 },
+    // 30 minutes per library and runtime, so the weekly report ends: on a
+    // hosted runner React-PDF did not finish one render in 120 minutes
+    // (02.12.2026), while the slowest engine that finishes, the
+    // WebAssembly engine on Node.js, took about 9 minutes per render on
+    // the development laptop.
+    timeLimitMs: 30 * 60_000,
 }

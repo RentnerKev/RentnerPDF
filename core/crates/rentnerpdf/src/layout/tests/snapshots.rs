@@ -262,7 +262,7 @@ fn snapshot(document: &Document) -> String {
     // parallel shaping.
     let parallel = Parallel::new(Some(&POOL));
     let text = super::text_context(FAMILY.registry(), &limits);
-    let output = layout(&ir, &styles, text, parallel, &assets).expect("layout");
+    let output = layout(&ir, styles, text, parallel, &assets).expect("layout");
     abridge(dump(&document.name, &output.display, FAMILY.registry()))
 }
 

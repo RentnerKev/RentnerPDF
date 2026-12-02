@@ -47,7 +47,7 @@ fn display(meta: &str, children: &str) -> DisplayList {
     let (styles, warnings) = style_document(&ir, &super::STYLES, false).expect("styles");
     assert!(warnings.is_empty(), "{warnings:?}");
     let text = super::text_context(FONTS.registry(), &limits);
-    layout(&ir, &styles, text, Parallel::new(None), &assets)
+    layout(&ir, styles, text, Parallel::new(None), &assets)
         .expect("layout")
         .display
 }

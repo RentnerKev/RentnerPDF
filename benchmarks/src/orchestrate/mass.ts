@@ -78,7 +78,7 @@ export const measureMass = async (
             return {
                 ...base,
                 mass: points,
-                error: `${label}: ${failure(outcome)}`,
+                error: `${label}: ${failure(outcome, childTimeoutMs(false))}`,
             }
         }
         const point = resultLine(outcome.stdout)

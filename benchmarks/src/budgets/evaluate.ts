@@ -6,8 +6,30 @@ import type {
     BudgetFile,
     BudgetOutcome,
     BudgetPlatform,
+    BudgetTier,
     PlatformLimit,
 } from './Types/budget.ts'
+
+/** A budget's tier; budgets without one run in the full run only. */
+export const tierOf = (budget: Pick<Budget, 'tier'>): BudgetTier =>
+    budget.tier ?? 'full'
+
+/** Whether a run of `tier` checks `budget`: the full run checks all. */
+export const inTier = (budget: Pick<Budget, 'tier'>, tier: BudgetTier) =>
+    tier === 'full' || tierOf(budget) === 'pull-request'
+
+/**
+ * Whether a budget left the pull-request checks: checked on every pull
+ * request on the base branch, in the full run only now. That loosens it
+ * like a higher limit does.
+ */
+export const isDemoted = (
+    budget: Pick<Budget, 'tier'>,
+    before: Pick<Budget, 'tier'> | undefined,
+): boolean =>
+    before !== undefined &&
+    tierOf(before) === 'pull-request' &&
+    tierOf(budget) === 'full'
 
 export const median = (values: readonly number[]): number =>
     percentile(
@@ -77,6 +99,8 @@ export interface Evaluation {
     /** Budget id to the value of each repeat. */
     readonly samples: Readonly<Record<string, readonly number[]>>
     readonly acceptance: Acceptance
+    /** The budgets this run checks; `full` (all) by default. */
+    readonly tier?: BudgetTier
 }
 
 const accepted = (acceptance: Acceptance, id: string): string | undefined =>
@@ -88,7 +112,10 @@ const evaluateOne = (
 ): BudgetOutcome => {
     const limit = budget.platforms[platform]
     const before = base?.budgets.find((entry) => entry.id === budget.id)
-    const loosened = isLoosened(limit, before?.platforms[platform])
+    const loosened =
+        isLoosened(limit, before?.platforms[platform]) ||
+        (isDemoted(budget, before) &&
+            limitOf(before?.platforms[platform]) !== undefined)
     const values = samples[budget.id] ?? []
     const justification = accepted(acceptance, budget.id)
     const common = {
@@ -142,31 +169,54 @@ const evaluateOne = (
     }
 }
 
-/** Every budget of the file, plus budgets that the file removed. */
+/**
+ * Every budget of the file that the run's tier checks, plus budgets that
+ * the file removed or (in a pull-request run) moved to the full run.
+ */
 export const evaluateBudgets = (evaluation: Evaluation): BudgetOutcome[] => {
     const { file, base, platform, acceptance } = evaluation
+    const tier = evaluation.tier ?? 'full'
     const current = new Set(file.budgets.map((budget) => budget.id))
+    const unchecked = (budget: Budget, detail: string): BudgetOutcome => {
+        const justification = accepted(acceptance, budget.id)
+        return {
+            id: budget.id,
+            description: budget.description,
+            unit: budget.unit,
+            samples: [],
+            loosened: true,
+            status: justification === undefined ? 'fail' : 'accepted',
+            justification,
+            detail,
+        }
+    }
     const removed = (base?.budgets ?? [])
         .filter(
             (budget) =>
                 !current.has(budget.id) &&
                 limitOf(budget.platforms[platform]) !== undefined,
         )
-        .map((budget): BudgetOutcome => {
-            const justification = accepted(acceptance, budget.id)
-            return {
-                id: budget.id,
-                description: budget.description,
-                unit: budget.unit,
-                samples: [],
-                loosened: true,
-                status: justification === undefined ? 'fail' : 'accepted',
-                justification,
-                detail: 'the budget was removed',
-            }
+        .map((budget) => unchecked(budget, 'the budget was removed'))
+    const demoted = file.budgets
+        .filter((budget) => {
+            const before = base?.budgets.find((entry) => entry.id === budget.id)
+            return (
+                !inTier(budget, tier) &&
+                isDemoted(budget, before) &&
+                limitOf(before?.platforms[platform]) !== undefined
+            )
         })
+        .map((budget) =>
+            unchecked(
+                budget,
+                'moved from the pull-request checks to the full run',
+            ),
+        )
     return [
-        ...file.budgets.map((budget) => evaluateOne(budget, evaluation)),
+        ...file.budgets
+            .filter((budget) => inTier(budget, tier))
+            .map((budget) => evaluateOne(budget, evaluation)),
+        ...demoted,
         ...removed,
     ]
 }

@@ -88,7 +88,7 @@ pub(crate) struct LayoutOutput {
 /// cancelled (checked for every paragraph and page).
 pub(crate) fn layout(
     document: &Document,
-    styles: &DocumentStyles,
+    styles: DocumentStyles,
     text: TextContext<'_>,
     parallel: Parallel<'_>,
     assets: &Assets,
@@ -181,15 +181,19 @@ struct Run {
 }
 
 /// Builds, sizes and paginates `document`, again while headers, footers or
-/// placeholders in the content change (bounded by [`MAX_PASSES`]).
+/// placeholders in the content change (bounded by [`MAX_PASSES`]). The
+/// computed styles are dropped once the box tree holds what layout needs:
+/// a large data table has a style per cell.
 fn run(
     document: &Document,
-    styles: &DocumentStyles,
+    styles: DocumentStyles,
     text: TextContext<'_>,
     parallel: Parallel<'_>,
     assets: &Assets,
 ) -> Result<Run, Error> {
-    let mut tree = BoxTree::build(document, styles, text, parallel, assets)?;
+    let mut tree = BoxTree::build(document, &styles, text, parallel, assets)?;
+    drop(styles);
+    tree.create_caches();
     let tagging = document
         .is_tagged()
         .then(|| structure::build(&tree, document.meta.lang.as_deref()));
@@ -244,6 +248,7 @@ fn run(
             }
         }
         if !again || pass >= MAX_PASSES {
+            tree.drop_caches();
             return Ok(Run {
                 tree,
                 pagination,

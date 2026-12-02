@@ -30,6 +30,19 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Descr
 - **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output and a Web Worker preview for browsers.
 - **Supply chain:** zero runtime dependencies, no install scripts.
 
+## Performance
+
+From the [benchmark report](docs/benchmarks.md): GitHub-hosted Linux runners with 4 vCPUs, Node.js 24, 02.12.2026, against React-PDF 4.9.2 and pdfmake 0.3.15; every output passes the same correctness gate.
+
+| Focus area                                          | RentnerPDF           | pdfmake             | React-PDF           |
+| --------------------------------------------------- | -------------------- | ------------------- | ------------------- |
+| Mass generation: 10,000 invoices on 4 workers       | 697 docs/s, 199 MiB  | 54 docs/s, 1.25 GiB | 43 docs/s, 7.99 GiB |
+| Event loop while serving invoices: timer drift p99  | 3.2 ms at 961 PDFs/s | 224 ms at 37 PDFs/s | 306 ms at 29 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 1.38 s, 579 MiB      | not supported       | not supported       |
+| 100-page text report                                | 143 ms, 210 MiB      | 869 ms, 594 MiB     | 3.80 s, 1.37 GiB    |
+
+The report also covers the WebAssembly engine, every case where another library wins, a local run on Windows and how to reproduce each number.
+
 ## Requirements
 
 - Node.js 22.14+ or Bun 1.4+; React 19 only for `@rentnerkev/pdf/react`.
@@ -74,16 +87,16 @@ await writeFile('invoice.pdf', pdf)
 
 ## Documentation
 
-| Guide                                                                                                                                            | Content                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| [Usage guide](docs/usage.md)                                                                                                                     | Install, engine, components, styling, tables, templates, typography, standards, accessibility, browser preview  |
-| [Compatibility](docs/usage.md#compatibility)                                                                                                     | Runtimes, platforms, frameworks and what CI verifies for each                                                   |
-| [Limits](docs/usage.md#limits)                                                                                                                   | Resource limits for untrusted input and what is not supported yet                                               |
-| Migrating from [React-PDF](docs/migrating-from-react-pdf.md), [pdfmake](docs/migrating-from-pdfmake.md), [PDFKit](docs/migrating-from-pdfkit.md) | Concept mappings, side-by-side examples, what has no equivalent                                                 |
-| [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                                |
-| [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                         |
-| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Preliminary numbers against React-PDF and pdfmake; the final report follows at the end of the release candidate |
-| [Planning](docs/planning/README.md)                                                                                                              | Architecture, decisions and roadmap                                                                             |
+| Guide                                                                                                                                            | Content                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| [Usage guide](docs/usage.md)                                                                                                                     | Install, engine, components, styling, tables, templates, typography, standards, accessibility, browser preview |
+| [Compatibility](docs/usage.md#compatibility)                                                                                                     | Runtimes, platforms, frameworks and what CI verifies for each                                                  |
+| [Limits](docs/usage.md#limits)                                                                                                                   | Resource limits for untrusted input and what is not supported yet                                              |
+| Migrating from [React-PDF](docs/migrating-from-react-pdf.md), [pdfmake](docs/migrating-from-pdfmake.md), [PDFKit](docs/migrating-from-pdfkit.md) | Concept mappings, side-by-side examples, what has no equivalent                                                |
+| [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                               |
+| [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
+| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Every scenario against React-PDF and pdfmake, how to reproduce it; re-measured weekly                          |
+| [Planning](docs/planning/README.md)                                                                                                              | Architecture, decisions and roadmap                                                                            |
 
 The [playground](docs/usage.md#playground) is a local JSX editor with a live PDF preview: `bun run build:wasm`, then `bun run playground:dev`.
 

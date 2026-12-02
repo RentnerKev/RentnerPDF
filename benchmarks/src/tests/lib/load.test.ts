@@ -223,6 +223,18 @@ describe('child failures', () => {
         )
     })
 
+    test('report a child stopped at its time limit as not finished', () => {
+        expect(failure({ ...outcome, signal: 'SIGTERM' }, 7_200_000)).toBe(
+            'did not finish within 120 min (the time limit per library and runtime)',
+        )
+        expect(
+            failure(
+                { ...outcome, signal: 'SIGKILL', wallMs: 60_000 },
+                7_200_000,
+            ),
+        ).toBe('killed by SIGKILL after 1 min (timeout or out of memory)')
+    })
+
     test('read resident memory from /proc where it exists', () => {
         const rss = residentBytes(process.pid)
         if (process.platform === 'linux') expect(rss).toBeGreaterThan(0)
@@ -296,6 +308,50 @@ describe('published report', () => {
         expect(report).toContain('Not measured in this run: S1, S2')
         expect(report).toContain(
             'https://example.com/repo/commit/abcdef0123456789',
+        )
+    })
+
+    test('says how to reproduce it and what the numbers do not say', () => {
+        const report = publishedReport([results], {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+        })
+        expect(report).toContain('## How to reproduce')
+        expect(report).toContain('bun run bench:publish <results.json>...')
+        expect(report).toContain('## Caveats')
+        expect(report).not.toContain('## Local run')
+    })
+
+    test('shows notes about the run below the missing scenarios', () => {
+        const report = publishedReport([results], {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+            notes: ['S11 was cancelled after 4 h.'],
+        })
+        expect(report.indexOf('S11 was cancelled after 4 h.')).toBeGreaterThan(
+            report.indexOf('Not measured in this run'),
+        )
+    })
+
+    test('shows a local run in a section of its own', () => {
+        const local = {
+            ...results,
+            environment: {
+                ...results.environment,
+                os: 'win32',
+                cpu: 'laptop',
+            },
+        } satisfies BenchmarkResults
+        const report = publishedReport([results], {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+            local: [local],
+        })
+        const section = report.slice(report.indexOf('## Local run'))
+        expect(section).toContain('win32 (x64), laptop')
+        expect(section).toContain('| pdfmake | node | pass | 110.0 ms |')
+        expect(report.indexOf('## Local run')).toBeLessThan(
+            report.indexOf('## Caveats'),
         )
     })
 })

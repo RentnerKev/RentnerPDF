@@ -34,6 +34,91 @@ export interface PublishOptions {
      * the release candidate (maintainer decision, 01.12.2026).
      */
     readonly preliminary?: boolean
+    /**
+     * Results of local runs on a developer machine (for example the native
+     * engine on Windows, which the hosted report does not cover), shown in
+     * a section of their own and never mixed into the hosted tables.
+     */
+    readonly local?: readonly BenchmarkResults[]
+    /**
+     * Notes about this run that the results cannot carry, such as a job
+     * that was cancelled; shown below the list of missing scenarios.
+     */
+    readonly notes?: readonly string[]
+}
+
+/** How to reproduce the numbers; the commands are the documented ones. */
+export const reproduction = [
+    '## How to reproduce',
+    '',
+    'Locally, from the repository root (results land in `benchmarks/results/`, the report in `benchmarks/results/report.md`):',
+    '',
+    '```sh',
+    'bun install --frozen-lockfile && bun run bench:install',
+    'bun run build          # release build of the native engine and the package',
+    'bun run build:wasm     # the WebAssembly engine (rentnerpdf-wasm, S10)',
+    'bun run bench          # every scenario, library and runtime on the PATH',
+    'bun run bench --scenario s12 --library rentnerpdf --runtime node',
+    'bun run bench --scenario s8,s9,s13 --library pdfmake,react-pdf,rentnerpdf',
+    'bun run bench:publish <results.json>...   # this page from result files',
+    '```',
+    '',
+    'The hosted numbers come from the `Benchmark report` workflow (weekly, on demand with `gh workflow run benchmark-report.yml --ref <branch>`, or with the `benchmark-report` label on a pull request); its `benchmark-report` artifact holds this page and its raw data. Pin local runs to fast cores and compare variants back to back: on a hybrid laptop CPU, separate runs of the same build differ by up to a third.',
+].join('\n')
+
+/** What the numbers do not say. */
+export const caveats = [
+    '## Caveats',
+    '',
+    '- **Shared machines.** GitHub-hosted runners are virtual machines with neighbours, and their CPU model changes between jobs (see the environment table). Compare libraries within one table; absolute times move by tens of percent between runs. Sizes, peak RSS and heap peaks are stable to a few percent.',
+    '- **Equivalent output, not identical output.** Every library renders the same content and passes the same correctness gate, but line breaks, metrics and compression differ slightly; file sizes reflect that.',
+    "- **Bun's memory numbers** come from the same `process.resourceUsage().maxRSS` call, whose equivalence with Node.js is not verified; the event-loop delay on Bun uses the timer-drift probe only.",
+    '- **Not every library can do every scenario.** React-PDF and pdfmake have no running totals (S12, "not supported"); a scenario a library fails or cannot finish in the time limit is reported as an error, not dropped.',
+    '- **One run per scenario.** Each table is one run with warm-up and many samples, not a series of runs; small differences (a few percent) are within the noise.',
+].join('\n')
+
+const localSection = (results: readonly BenchmarkResults[]): string[] => {
+    const first = results[0]
+    if (first === undefined) return []
+    const records = results.flatMap((result) => result.records)
+    const env = first.environment
+    const commits = [
+        ...new Set(
+            results.map(
+                (result) =>
+                    `\`${result.environment.commit?.slice(0, 7) ?? 'unknown'}\``,
+            ),
+        ),
+    ].join(', ')
+    const runtimes = Object.entries(env.runtimes)
+        .map(([name, version]) => `${name} ${version}`)
+        .join(', ')
+    return [
+        '## Local run (developer laptop)',
+        '',
+        `The native engine on Windows, which the hosted report does not cover: ${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit ${commits}, ${env.date.slice(0, 10)}. Every process was pinned to the two performance cores (four logical CPUs) of a hybrid laptop CPU, so S8 batches with more than four workers oversubscribe them; Node.js only. A dash marks a scenario the local run left out, such as those that take a competitor minutes per render; the hosted tables have every scenario. A laptop's power management makes these numbers indicative; compare within a table.`,
+        '',
+        '### Large business documents',
+        '',
+        largeDocuments(records),
+        '',
+        '### Parallel mass generation (S8, longest batch)',
+        '',
+        massGeneration(records),
+        '',
+        '### Event-loop blocking (S13)',
+        '',
+        eventLoop(records),
+        '',
+        '### Peak RSS per scenario',
+        '',
+        perScenario(records),
+        '',
+        '### Warm median per scenario',
+        '',
+        perScenario(records, (record) => formatMs(record.warm?.warm.medianMs)),
+        '',
+    ]
 }
 
 /** Scenarios of the report without a single record in `records`. */
@@ -143,7 +228,12 @@ const eventLoop = (records: readonly RunRecord[]): string =>
         ]),
     )
 
-const peakMemory = (records: readonly RunRecord[]): string => {
+/** One value per scenario, runtime and library: peak RSS by default. */
+const perScenario = (
+    records: readonly RunRecord[],
+    value: (record: RunRecord) => string = (record) =>
+        formatBytes(record.warm?.memory.maxRssBytes),
+): string => {
     const scenarios = ['s1', 's2', 's3', 's4', 's5', 's11', 's12']
     const libraries = [...competitors]
     const runtimes = [...new Set(records.map((record) => record.runtime))]
@@ -168,7 +258,7 @@ const peakMemory = (records: readonly RunRecord[]): string => {
                         if (record === undefined) return '–'
                         if (record.unsupported) return 'not supported'
                         if (record.error) return 'error'
-                        return formatBytes(record.warm?.memory.maxRssBytes)
+                        return value(record)
                     }),
                 ),
             ),
@@ -242,9 +332,10 @@ export const publishedReport = (
         ...(missing.length === 0
             ? []
             : [
-                  `Not measured in this run: ${missing.join(', ')}. Their sections are missing below.`,
+                  `Not measured in this run: ${missing.join(', ')}. ${missing.length === 1 ? 'Its section is' : 'Their sections are'} missing below.`,
                   '',
               ]),
+        ...(options.notes ?? []).flatMap((note) => [note, '']),
         `Generated on ${date} from commit [\`${commit?.slice(0, 7) ?? 'unknown'}\`](${options.repository}/commit/${commit ?? ''})${runUrl === undefined ? '' : ` by [this workflow run](${runUrl})`}. Raw data: [${options.rawData}](${options.rawData}). Method, fairness rules and metrics: [06 – Performance](planning/06-performance.md) and the [harness README](../benchmarks/README.md). This file is generated by \`bun run bench:publish\`; do not edit it by hand.`,
         '',
         '## Focus areas',
@@ -263,7 +354,7 @@ export const publishedReport = (
         '',
         '### Peak RSS per scenario',
         '',
-        peakMemory(records),
+        perScenario(records),
         '',
         '## Where RentnerPDF loses',
         '',
@@ -274,6 +365,9 @@ export const publishedReport = (
                   '',
                   ...lost,
               ].join('\n'),
+        '',
+        ...localSection(options.local ?? []),
+        caveats,
         '',
         '## Environment',
         '',
@@ -300,6 +394,8 @@ export const publishedReport = (
         '## Gate findings',
         '',
         gateFindings(records),
+        '',
+        reproduction,
         '',
         methodLine,
         '',

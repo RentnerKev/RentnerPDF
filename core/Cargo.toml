@@ -106,6 +106,14 @@ lto = "fat"
 codegen-units = 1
 strip = "symbols"
 
+# Profiling (06 – Performance, "Profiling pass"): the release build with
+# symbols and line tables, so samply, ETW, `perf` or a heap profiler can
+# name functions and lines. Never shipped.
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+strip = "none"
+
 # The WebAssembly module (scripts/build-wasm.ts). Only debug info is
 # stripped: without the target_features section that `strip = "symbols"`
 # removes, wasm-bindgen returns values through the stack and changes the

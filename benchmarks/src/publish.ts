@@ -16,6 +16,10 @@ const usage = `Usage: bun run bench:publish <results.json>... [options]
   --raw <file>    the merged raw data (default: docs/benchmark-results.json)
   --preliminary   mark every number as preliminary (measured before the
                   measuring phase that precedes the release candidate)
+  --local <file>  results of a local run, shown in a section of their own
+                  (repeatable)
+  --note <text>   a note about the run, below the missing scenarios
+                  (repeatable Markdown)
 `
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url))
@@ -45,6 +49,22 @@ const rank = (result: BenchmarkResults): number =>
 const ordered = (results: BenchmarkResults[]): BenchmarkResults[] =>
     results.toSorted((a, b) => rank(a) - rank(b))
 
+/** Result files, in the report's scenario order. */
+const readResults = async (
+    paths: readonly string[],
+): Promise<BenchmarkResults[]> =>
+    ordered(
+        await Promise.all(
+            paths.map(async (file) => {
+                const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
+                if (!isBenchmarkResults(parsed)) {
+                    throw new Error(`not a results file: ${file}`)
+                }
+                return parsed
+            }),
+        ),
+    )
+
 const main = async (): Promise<void> => {
     const args = process.argv.slice(2)
     if (args.includes('--help') || args.length === 0) {
@@ -61,27 +81,24 @@ const main = async (): Promise<void> => {
     const files = args.filter(
         (arg, index) =>
             !arg.startsWith('--') &&
-            args[index - 1] !== '--out' &&
-            args[index - 1] !== '--raw',
+            !['--out', '--raw', '--local', '--note'].includes(
+                args[index - 1] ?? '',
+            ),
     )
-    const results = ordered(
-        await Promise.all(
-            files.map(async (file) => {
-                const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
-                if (!isBenchmarkResults(parsed)) {
-                    throw new Error(`not a results file: ${file}`)
-                }
-                return parsed
-            }),
-        ),
-    )
+    const locals = args.filter((_, index) => args[index - 1] === '--local')
+    const notes = args.filter((_, index) => args[index - 1] === '--note')
+    const results = await readResults(files)
+    const local = await readResults(locals)
     const report = publishedReport(results, {
         rawData: relative(join(out, '..'), raw).replaceAll('\\', '/'),
         repository: await repositoryUrl(),
         preliminary: args.includes('--preliminary'),
+        local,
+        notes,
     })
     await writeFile(out, report)
-    await writeFile(raw, `${JSON.stringify(results, null, 4)}\n`)
+    // Local results follow the hosted ones; their environment has no `ci`.
+    await writeFile(raw, `${JSON.stringify([...results, ...local], null, 4)}\n`)
     // The repository's formatter (format:check covers docs/).
     const formatted = spawnSync('bun', ['fmt', out, raw], { stdio: 'inherit' })
     if (formatted.status !== 0) throw new Error('bun fmt failed')

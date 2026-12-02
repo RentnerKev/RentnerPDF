@@ -6,6 +6,8 @@
 //! and footers are laid out on their own, again for every page when their
 //! texts have placeholders.
 
+use std::rc::Rc;
+
 use taffy::{
     AvailableSpace, BlockContext, CacheTree, LayoutBlockContainer, LayoutContainingBlock,
     LayoutFlexboxContainer, LayoutGridContainer, LayoutInput, LayoutOutput, LayoutPartialTree,
@@ -56,8 +58,8 @@ impl BoxTree {
             .and_then(|template| self.templates.get(template))
             .map_or(0.0, |template| template.width);
         let range = root.index()..end;
-        for node in self.nodes.get_mut(range.clone()).unwrap_or(&mut []) {
-            node.cache.clear();
+        for cache in self.caches.get_mut(range.clone()).unwrap_or(&mut []) {
+            cache.clear();
         }
         compute_root_layout(
             self,
@@ -78,7 +80,8 @@ impl BoxTree {
             let template = &self.templates[index];
             let (root, width) = (template.root, template.width);
             if let Some(&height) = min_heights.get(index) {
-                self.node_mut(root).style.min_size.height =
+                // Page roots never share their style.
+                Rc::make_mut(&mut self.node_mut(root).style).min_size.height =
                     taffy::LengthPercentageAuto::length(height.max(0.0));
             }
             compute_root_layout(
@@ -95,9 +98,23 @@ impl BoxTree {
 
     /// Forgets every cached measurement, for another layout pass.
     pub(super) fn clear_caches(&mut self) {
-        for node in &mut self.nodes {
-            node.cache.clear();
+        for cache in &mut self.caches {
+            cache.clear();
         }
+    }
+
+    /// Creates an empty measurement cache for every box.
+    pub(super) fn create_caches(&mut self) {
+        self.caches = std::iter::repeat_with(taffy::Cache::new)
+            .take(self.nodes.len())
+            .collect();
+    }
+
+    /// Frees the measurement caches once layout is done: a cache is larger
+    /// than the rest of its box, and painting a large document needs the
+    /// memory for its display list.
+    pub(super) fn drop_caches(&mut self) {
+        self.caches = Vec::new();
     }
 
     /// Breaks the text leaves of `range` into lines at their final content
@@ -153,7 +170,7 @@ impl BoxTree {
                         // it), so the height must be measured at that width too.
                         BoxKind::Text(leaf) => compute_leaf_layout(
                             inputs,
-                            &entry.style,
+                            &*entry.style,
                             resolve,
                             |known, available| {
                                 leaf.measure(known.or(inputs.known_dimensions), available)
@@ -166,13 +183,13 @@ impl BoxTree {
                                 known_dimensions: size.map(Some),
                                 ..inputs
                             };
-                            compute_leaf_layout(inputs, &entry.style, resolve, |_, _| {
+                            compute_leaf_layout(inputs, &*entry.style, resolve, |_, _| {
                                 taffy::Size::ZERO
                             })
                         }
                         // An empty box is as large as its padding, borders and sizes.
                         BoxKind::Container | BoxKind::Table(_) => {
-                            compute_leaf_layout(inputs, &entry.style, resolve, |_, _| {
+                            compute_leaf_layout(inputs, &*entry.style, resolve, |_, _| {
                                 taffy::Size::ZERO
                             })
                         }
@@ -229,15 +246,19 @@ impl LayoutPartialTree for BoxTree {
 
 impl CacheTree for BoxTree {
     fn cache_get(&self, node: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
-        self.by_node(node).cache.get(inputs)
+        self.caches.get(usize::from(node))?.get(inputs)
     }
 
     fn cache_store(&mut self, node: NodeId, inputs: &LayoutInput, output: LayoutOutput) {
-        self.by_node_mut(node).cache.store(inputs, output);
+        if let Some(cache) = self.caches.get_mut(usize::from(node)) {
+            cache.store(inputs, output);
+        }
     }
 
     fn cache_clear(&mut self, node: NodeId) {
-        self.by_node_mut(node).cache.clear();
+        if let Some(cache) = self.caches.get_mut(usize::from(node)) {
+            cache.clear();
+        }
     }
 }
 

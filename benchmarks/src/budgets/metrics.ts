@@ -79,6 +79,9 @@ const isBudget = (value: unknown): value is Budget =>
     (value.aggregate === undefined ||
         value.aggregate === 'median' ||
         value.aggregate === 'min') &&
+    (value.tier === undefined ||
+        value.tier === 'pull-request' ||
+        value.tier === 'full') &&
     isRecord(value.platforms) &&
     Object.entries(value.platforms).every(
         ([platform, limit]) =>

@@ -8,21 +8,42 @@ name: Performance
 # label plus one `Performance-Regression-Accepted: <budget>: <why>` line per
 # budget in the PR body. Label and body changes re-run the check.
 #
-# Maintainer decision (01.12.2026): no measuring while features are still
-# being built. Until the measuring phase after Phase 6 the check runs on
-# demand only; then these triggers come back:
-#
-#     pull_request:
-#         branches: [main]
-#         types: [opened, synchronize, reopened, labeled, unlabeled, edited]
-#     push:
-#         branches: [main]
+# Two tiers (`tier` in budgets.json): pull requests and main pushes check
+# the `pull-request` budgets on Linux (binary sizes and the S2 invoice's
+# memory, a few minutes after the build, so PR wall time stays that of CI);
+# the weekly run and manual runs check every budget on Linux and Windows,
+# including S12, S13, S14 and the time ratios against pdfmake.
 
 on:
+    pull_request:
+        branches: [main]
+        types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+        paths:
+            - core/**
+            - web/src/**
+            - scripts/**
+            - benchmarks/**
+            - package.json
+            - bun.lock
+            - .github/workflows/performance.yml
+            - .github/scripts/ci/performance-acceptance.ts
+    push:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/**
+            - scripts/**
+            - benchmarks/**
+            - package.json
+            - bun.lock
+            - .github/workflows/performance.yml
+    schedule:
+        - cron: '41 3 * * 1'
     workflow_dispatch:
 
 concurrency:
-    group: performance-${{ github.event.pull_request.number || github.ref }}
+    # Per event, so a main push never cancels the weekly full run.
+    group: performance-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: true
 
 permissions:
@@ -44,7 +65,9 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                os: [ubuntu-latest, windows-latest]
+                # Pull requests and main pushes: Linux only; the full run
+                # adds Windows.
+                os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push') && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         defaults:
             run:
                 shell: bash
@@ -109,8 +132,14 @@ jobs:
                     || echo '{}' > "$RUNNER_TEMP/base-budgets.json"
 
             - name: Check budgets
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
               run: |
-                  args=(--summary "$GITHUB_STEP_SUMMARY")
+                  tier=full
+                  if [ "$EVENT_NAME" = pull_request ] || [ "$EVENT_NAME" = push ]; then
+                    tier=pull-request
+                  fi
+                  args=(--tier "$tier" --summary "$GITHUB_STEP_SUMMARY")
                   if [ -f "$RUNNER_TEMP/acceptance.json" ]; then
                     args+=(--acceptance "$RUNNER_TEMP/acceptance.json" --base "$RUNNER_TEMP/base-budgets.json")
                   fi

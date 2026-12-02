@@ -223,7 +223,9 @@ impl Styler<'_> {
             nodes.extend(header);
         }
         let rows = usize::try_from(rows).unwrap_or(usize::MAX);
-        nodes.reserve(rows.saturating_mul(2 * count + 1));
+        // The body rows, then at most a footer and two running-total rows:
+        // a push past the reservation would double a large table's styles.
+        nodes.reserve(rows.saturating_add(3).saturating_mul(2 * count + 1));
         let row_path = format!("{path}.rowClassName");
         let mut shared: Vec<(Conditions, Vec<NodeStyle>)> = Vec::new();
         for row in 0..rows {

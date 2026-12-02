@@ -67,6 +67,12 @@ interface ScenarioBase {
         readonly batch: number
         readonly coldRuns: number
     }
+    /**
+     * How long one library's process may run (default: two hours for
+     * scenarios with `sampling`, one hour otherwise); a library that runs
+     * longer is stopped and reported as "did not finish".
+     */
+    readonly timeLimitMs?: number
 }
 
 export interface HelloScenario extends ScenarioBase {

@@ -39,7 +39,7 @@ const coldStart = async (
             harnessRoot,
             timeoutMs,
         )
-        if (outcome.code !== 0) throw new Error(failure(outcome))
+        if (outcome.code !== 0) throw new Error(failure(outcome, timeoutMs))
         if (index > 0) durations.push(outcome.wallMs)
     }
     return summarize(durations)
@@ -57,8 +57,8 @@ export const measureDocument = async (
 ): Promise<RunRecord> => {
     const base = { library, scenario, runtime }
     const out = join(outDir, `${library}-${scenario}-${runtime}.pdf`)
-    const { sampling } = scenarios[scenario]
-    const timeoutMs = childTimeoutMs(sampling !== undefined)
+    const { sampling, timeLimitMs } = scenarios[scenario]
+    const timeoutMs = timeLimitMs ?? childTimeoutMs(sampling !== undefined)
     const warmOutcome = await runChild(
         runtime,
         childScripts.document,
@@ -67,7 +67,7 @@ export const measureDocument = async (
         timeoutMs,
     )
     if (warmOutcome.code !== 0) {
-        return { ...base, error: failure(warmOutcome) }
+        return { ...base, error: failure(warmOutcome, timeoutMs) }
     }
     const warm = resultLine(warmOutcome.stdout)
     if (!isWarmResult(warm)) return { ...base, error: 'malformed child result' }

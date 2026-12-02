@@ -663,4 +663,4 @@ What changed:
 - The footer is `Page footer` with `PageNumber`/`TotalPages` instead of an absolutely positioned `fixed` view with a `render` function.
 - Fonts and the logo are bytes, read once; the engine is created once and reused.
 
-S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths (the React path adds the cost of React's server rendering to the engine's); S1–S5 compare RentnerPDF with React-PDF and pdfmake. The [benchmark report](benchmarks.md) is preliminary until the release candidate's measurements.
+S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths (the React path adds the cost of React's server rendering to the engine's); S1–S5 compare RentnerPDF with React-PDF and pdfmake. The [benchmark report](benchmarks.md) has the numbers.

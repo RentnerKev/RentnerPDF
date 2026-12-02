@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import {
     budgetsPassed,
     evaluateBudgets,
+    inTier,
     updateBaselines,
 } from './budgets/evaluate.ts'
 import { budgetResultsDir, measureBudgets } from './budgets/measure.ts'
@@ -20,12 +21,15 @@ import type {
     Acceptance,
     BudgetFile,
     BudgetPlatform,
+    BudgetTier,
     Measurements,
 } from './budgets/Types/budget.ts'
 import { environment, runtimeVersions } from './lib/environment.ts'
 
 const usage = `Usage: bun run bench:budgets [options]
 
+  --tier <tier>        pull-request: the budgets checked on every pull
+                       request; full (default): every budget
   --repeats <n>        harness repeats per budget (default: budgets.json)
   --budgets <file>     budget file (default: benchmarks/budgets.json)
   --base <file>        the base branch's budget file; looser budgets need
@@ -44,13 +48,19 @@ const defaultBudgets = fileURLToPath(
     new URL('../budgets.json', import.meta.url),
 )
 
+const isTier = (value: string): value is BudgetTier =>
+    value === 'pull-request' || value === 'full'
+
 const options = (args: readonly string[]) => {
     const value = (name: string): string | undefined => {
         const index = args.indexOf(`--${name}`)
         return index < 0 ? undefined : args[index + 1]
     }
     const repeats = value('repeats')
+    const tier = value('tier') ?? 'full'
+    if (!isTier(tier)) throw new Error('--tier must be pull-request or full')
     return {
+        tier,
         repeats: repeats === undefined ? undefined : Number(repeats),
         budgets: value('budgets') ?? defaultBudgets,
         base: value('base'),
@@ -128,7 +138,11 @@ const main = async (): Promise<void> => {
             platform,
             date: env.date,
             commit: env.commit,
-            samples: await measureBudgets(file.budgets, platform, repeats),
+            samples: await measureBudgets(
+                file.budgets.filter((budget) => inTier(budget, opts.tier)),
+                platform,
+                repeats,
+            ),
         }
         await mkdir(dirname(opts.out), { recursive: true })
         await writeFile(opts.out, `${JSON.stringify(measurements, null, 2)}\n`)
@@ -148,8 +162,13 @@ const main = async (): Promise<void> => {
         platform,
         samples: measurements.samples,
         acceptance: await readAcceptance(opts.acceptance),
+        tier: opts.tier,
     })
-    const summary = budgetSummary(outcomes, { platform, repeats })
+    const summary = budgetSummary(outcomes, {
+        platform,
+        repeats,
+        tier: opts.tier,
+    })
     process.stdout.write(`\n${summary}`)
     if (opts.summary !== undefined) await appendFile(opts.summary, summary)
     if (opts.update) {
