@@ -17,8 +17,8 @@ use serde::de::{MapAccess, Unexpected, Visitor};
 use serde::{Deserialize, Deserializer};
 
 pub use fields::{
-    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat, PageScope, Placeholder,
-    TextContent, TextPart, TotalPagesField,
+    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat, PageScope,
+    Placeholder, TextContent, TextPart, TotalPagesField,
 };
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
@@ -29,7 +29,7 @@ pub use style::{
 };
 pub use table::{
     CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,
-    TableChild, TableColumn, TableTotals, TableNode,
+    TableChild, TableColumn, TableNode, TableTotals,
 };
 pub(crate) use template::{MAX_NUMBERING_START, RegionKind, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};

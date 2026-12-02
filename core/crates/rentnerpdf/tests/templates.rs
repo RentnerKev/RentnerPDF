@@ -65,7 +65,13 @@ fn render_detailed_reports_wrap_diagnostics() {
     let found: Vec<(usize, &str, WrapReason)> = output
         .diagnostics
         .iter()
-        .map(|diagnostic| (diagnostic.page_index(), diagnostic.path(), diagnostic.reason()))
+        .map(|diagnostic| {
+            (
+                diagnostic.page_index(),
+                diagnostic.path(),
+                diagnostic.reason(),
+            )
+        })
         .collect();
     assert_eq!(
         found,

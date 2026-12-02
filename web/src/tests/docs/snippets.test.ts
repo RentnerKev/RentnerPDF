@@ -233,7 +233,11 @@ describe('usage snippets', () => {
         expect(exported<string>(module, 'strictCode')).toBe('UNSUPPORTED_CLASS')
         expect(exported<string>(module, 'strictWarning')).toBe('UNKNOWN_CLASS')
         expect(exported<unknown[]>(module, 'diagnostics')).toMatchObject([
-            { pageIndex: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]' },
+            {
+                pageIndex: 0,
+                reason: 'KEEP_TOGETHER',
+                path: 'pages[0].children[1]',
+            },
         ])
     })
 

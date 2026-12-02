@@ -12,10 +12,11 @@ use rentnerpdf::ir::{
     FlexDirection, FlexWrap, FontStretch, FontStyle, HeaderScope, Hyphens, ImageNode,
     JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta,
     NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
-    PageNumberField, PageNumberFormat, PageNumbering, PageScope, PageSize, PageVariant, Placeholder,
-    Relationship, RowChild, RowNode, RunningTotals, Standard, Style, StyleLength, SvgNode,
-    TableChild, TableColumn, TableTotals, TableNode, TextAlign, TextContent, TextDecoration,
-    TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode,
+    PageNumberField, PageNumberFormat, PageNumbering, PageScope, PageSize, PageVariant,
+    Placeholder, Relationship, RowChild, RowNode, RunningTotals, Standard, Style, StyleLength,
+    SvgNode, TableChild, TableColumn, TableNode, TableTotals, TextAlign, TextContent,
+    TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField,
+    VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 

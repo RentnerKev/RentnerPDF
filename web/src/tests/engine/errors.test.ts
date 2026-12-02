@@ -47,7 +47,10 @@ describe('toRentnerPdfError', () => {
         const unknown = toRentnerPdfError(
             new Error('INVALID_DOCUMENT[NEW_WARNING]: x'),
         )
-        expect(unknown).toMatchObject({ code: 'INVALID_DOCUMENT', message: 'x' })
+        expect(unknown).toMatchObject({
+            code: 'INVALID_DOCUMENT',
+            message: 'x',
+        })
         expect(Object.keys(unknown as object)).not.toContain('warning')
     })
 
