@@ -4,6 +4,8 @@ import {
     aggregateOf,
     budgetsPassed,
     evaluateBudgets,
+    inTier,
+    isDemoted,
     isLoosened,
     limitOf,
     median,
@@ -160,6 +162,75 @@ describe('evaluateBudgets', () => {
             ],
         )
         expect(outcomes[0]?.loosened).toBe(true)
+    })
+
+    test('checks only pull-request budgets in a pull-request run', () => {
+        const tiered: BudgetFile = {
+            repeats: 3,
+            budgets: [{ ...rss, tier: 'pull-request' }, drift],
+        }
+        const outcomes = evaluateBudgets({
+            file: tiered,
+            platform: 'linux',
+            samples: { 's2-peak-rss': [100] },
+            acceptance: noAcceptance,
+            tier: 'pull-request',
+        })
+        expect(outcomes.map((outcome) => [outcome.id, outcome.status])).toEqual(
+            [['s2-peak-rss', 'pass']],
+        )
+        expect(inTier(drift, 'pull-request')).toBe(false)
+        expect(inTier(drift, 'full')).toBe(true)
+        expect(
+            evaluateBudgets({
+                file: tiered,
+                platform: 'linux',
+                samples: { 's2-peak-rss': [100], 's13-drift-p99': [5] },
+                acceptance: noAcceptance,
+            }).map((outcome) => outcome.status),
+        ).toEqual(['pass', 'pass'])
+    })
+
+    test('needs acceptance for a budget moved out of the pull-request checks', () => {
+        const base: BudgetFile = {
+            repeats: 3,
+            budgets: [{ ...rss, tier: 'pull-request' }, drift],
+        }
+        const pullRequest = evaluateBudgets({
+            file,
+            base,
+            platform: 'linux',
+            samples: {},
+            acceptance: noAcceptance,
+            tier: 'pull-request',
+        })
+        expect(
+            pullRequest.map((outcome) => [
+                outcome.id,
+                outcome.status,
+                outcome.detail,
+            ]),
+        ).toEqual([
+            [
+                's2-peak-rss',
+                'fail',
+                'moved from the pull-request checks to the full run',
+            ],
+        ])
+        expect(isDemoted(rss, { ...rss, tier: 'pull-request' })).toBe(true)
+        expect(isDemoted({ ...rss, tier: 'pull-request' }, rss)).toBe(false)
+        const full = evaluateBudgets({
+            file,
+            base,
+            platform: 'linux',
+            samples: { 's2-peak-rss': [100], 's13-drift-p99': [5] },
+            acceptance: {
+                label: true,
+                justifications: { 's2-peak-rss': 'too noisy for every PR' },
+            },
+        })
+        expect(full[0]?.loosened).toBe(true)
+        expect(full[0]?.status).toBe('accepted')
     })
 
     test('skips budgets without a limit on the platform', () => {

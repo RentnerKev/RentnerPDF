@@ -1,6 +1,6 @@
 import { table } from '../lib/format.ts'
 import { budgetsPassed, formatValue } from './evaluate.ts'
-import type { BudgetOutcome, BudgetStatus } from './Types/budget.ts'
+import type { BudgetOutcome, BudgetStatus, BudgetTier } from './Types/budget.ts'
 
 /** The label and PR body line of the acceptance path (06 – Performance, D-13). */
 export const acceptanceLabel = 'performance-regression-accepted'
@@ -21,15 +21,24 @@ const spread = (outcome: BudgetOutcome): string => {
     return `${formatValue(outcome.unit, low)} – ${formatValue(outcome.unit, high)}`
 }
 
+const tierTitle: Record<BudgetTier, string> = {
+    'pull-request': 'pull-request budgets',
+    full: 'all budgets',
+}
+
 export const budgetSummary = (
     outcomes: readonly BudgetOutcome[],
-    context: { readonly platform: string; readonly repeats: number },
+    context: {
+        readonly platform: string
+        readonly repeats: number
+        readonly tier?: BudgetTier
+    },
 ): string => {
     const passed = budgetsPassed(outcomes)
     const failing = outcomes.filter((outcome) => outcome.status === 'fail')
     const accepted = outcomes.filter((outcome) => outcome.status === 'accepted')
     return [
-        `## Performance budgets (${context.platform})`,
+        `## Performance budgets (${context.platform}, ${tierTitle[context.tier ?? 'full']})`,
         '',
         passed
             ? 'All budgets hold.'
