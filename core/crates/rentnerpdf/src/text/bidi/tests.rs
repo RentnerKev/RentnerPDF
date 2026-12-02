@@ -109,6 +109,10 @@ fn adversarial_texts_resolve_in_linear_time() {
     for chars in texts {
         let start = Instant::now();
         check(&chars, TextDirection::Auto);
-        assert!(start.elapsed() < Duration::from_secs(20), "{} characters", chars.len());
+        assert!(
+            start.elapsed() < Duration::from_secs(20),
+            "{} characters",
+            chars.len()
+        );
     }
 }

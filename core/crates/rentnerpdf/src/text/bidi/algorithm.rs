@@ -16,7 +16,10 @@
 
 use std::ops::Range;
 
-use Class::{AL, AN, B, BN, CS, EN, ES, ET, FSI, L, LRE, LRI, LRO, NSM, ON, PDF, PDI, R, RLE, RLI, RLO, S, WS};
+use Class::{
+    AL, AN, B, BN, CS, EN, ES, ET, FSI, L, LRE, LRI, LRO, NSM, ON, PDF, PDI, R, RLE, RLI, RLO, S,
+    WS,
+};
 
 /// The `Bidi_Class` values (UAX #9, table 4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,7 +130,11 @@ fn paragraph(
             chars: sequence.chars,
             sos: sequence.sos,
             eos: sequence.eos,
-            embedding: if levels[sequence.first].is_multiple_of(2) { L } else { R },
+            embedding: if levels[sequence.first].is_multiple_of(2) {
+                L
+            } else {
+                R
+            },
             types: &mut types,
         };
         run.weak();
@@ -283,7 +290,11 @@ fn explicit(classes: &[Class], level: u8, types: &mut [Class], levels: &mut [u8]
 
 /// The least odd (right-to-left) or even level above `level`.
 fn next_level(level: u8, rtl: bool) -> u8 {
-    if rtl { (level + 1) | 1 } else { (level + 2) & !1 }
+    if rtl {
+        (level + 1) | 1
+    } else {
+        (level + 2) & !1
+    }
 }
 
 /// X9: classes the rules after X9 ignore.
@@ -400,7 +411,11 @@ impl Sequence<'_> {
         let mut before = self.sos;
         for position in 0..count {
             if self.ty(position) == NSM {
-                let class = if matches!(before, LRI | RLI | FSI | PDI) { ON } else { before };
+                let class = if matches!(before, LRI | RLI | FSI | PDI) {
+                    ON
+                } else {
+                    before
+                };
                 self.set(position, class);
             }
             before = self.ty(position);
@@ -421,7 +436,11 @@ impl Sequence<'_> {
         }
         // W4: one separator between two numbers of the same kind.
         for position in 1..count.saturating_sub(1) {
-            let class = match (self.ty(position - 1), self.ty(position), self.ty(position + 1)) {
+            let class = match (
+                self.ty(position - 1),
+                self.ty(position),
+                self.ty(position + 1),
+            ) {
                 (EN, ES | CS, EN) => EN,
                 (AN, CS, AN) => AN,
                 _ => continue,
@@ -542,9 +561,19 @@ impl Sequence<'_> {
             {
                 position += 1;
             }
-            let before = start.checked_sub(1).map_or(self.sos, |p| direction(self.ty(p)));
-            let after = if position < count { direction(self.ty(position)) } else { self.eos };
-            let class = if before == after { before } else { self.embedding };
+            let before = start
+                .checked_sub(1)
+                .map_or(self.sos, |p| direction(self.ty(p)));
+            let after = if position < count {
+                direction(self.ty(position))
+            } else {
+                self.eos
+            };
+            let class = if before == after {
+                before
+            } else {
+                self.embedding
+            };
             for neutral in start..position {
                 self.set(neutral, class);
             }

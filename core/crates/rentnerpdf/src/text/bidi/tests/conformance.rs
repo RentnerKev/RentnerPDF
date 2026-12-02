@@ -23,7 +23,10 @@ fn read(file: &str) -> String {
         .expect("RENTNERPDF_UCD_DIR names the directory with the conformance files");
     let text = std::fs::read_to_string(PathBuf::from(dir).join(file)).expect("conformance file");
     let version = format!("# {}-18.0.0.txt", file.trim_end_matches(".txt"));
-    assert!(text.starts_with(&version), "{file} is not the Unicode 18.0.0 version");
+    assert!(
+        text.starts_with(&version),
+        "{file} is not the Unicode 18.0.0 version"
+    );
     text
 }
 
@@ -79,15 +82,24 @@ fn run(
         let range = paragraph.chars.clone();
         line_levels(&classes[range.clone()], &mut levels[range], paragraph.level);
     }
-    let shown: Vec<usize> = (0..classes.len()).filter(|&i| !removed(classes[i])).collect();
+    let shown: Vec<usize> = (0..classes.len())
+        .filter(|&i| !removed(classes[i]))
+        .collect();
     let shown_levels: Vec<u8> = shown.iter().map(|&i| levels[i]).collect();
-    let order = visual_order(&shown_levels).into_iter().map(|i| shown[i]).collect();
+    let order = visual_order(&shown_levels)
+        .into_iter()
+        .map(|i| shown[i])
+        .collect();
     let levels = classes
         .iter()
         .zip(&levels)
         .map(|(&class, &level)| (!removed(class)).then_some(level))
         .collect();
-    (levels, order, paragraphs.first().map_or(0, |paragraph| paragraph.level))
+    (
+        levels,
+        order,
+        paragraphs.first().map_or(0, |paragraph| paragraph.level),
+    )
 }
 
 fn parse_levels(field: &str) -> Vec<Option<u8>> {
@@ -157,12 +169,19 @@ fn bidi_test() {
                 if levels == expected_levels && order == expected_order {
                     passed += 1;
                 } else if failed.len() < 20 {
-                    failed.push(format!("line {}: {line} ({default:?}): {levels:?} {order:?}", number + 1));
+                    failed.push(format!(
+                        "line {}: {line} ({default:?}): {levels:?} {order:?}",
+                        number + 1
+                    ));
                 }
             }
         }
     }
-    assert!(failed.is_empty(), "{passed} passed, failures:\n{}", failed.join("\n"));
+    assert!(
+        failed.is_empty(),
+        "{passed} passed, failures:\n{}",
+        failed.join("\n")
+    );
     assert!(passed > 700_000, "{passed} cases");
 }
 
@@ -201,6 +220,10 @@ fn bidi_character_test() {
             failed.push(format!("line {}: {line}: {actual:?}", number + 1));
         }
     }
-    assert!(failed.is_empty(), "{passed} passed, failures:\n{}", failed.join("\n"));
+    assert!(
+        failed.is_empty(),
+        "{passed} passed, failures:\n{}",
+        failed.join("\n")
+    );
     assert!(passed > 90_000, "{passed} cases");
 }

@@ -10,12 +10,12 @@
 
 use std::ops::Range;
 
+use super::bidi::resolve_levels;
+use super::style::TextDirection;
 use icu_properties::props::{DefaultIgnorableCodePoint, Script};
 use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesShortBorrowed};
 use icu_segmenter::options::LineBreakOptions;
 use icu_segmenter::{GraphemeClusterSegmenter, LineSegmenter};
-use super::bidi::resolve_levels;
-use super::style::TextDirection;
 
 /// ISO 15924 tag of a script, for example `Latn`.
 pub(crate) type ScriptTag = [u8; 4];

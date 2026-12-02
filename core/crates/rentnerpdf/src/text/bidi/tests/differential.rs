@@ -98,43 +98,31 @@ fn reference(text: &str, direction: TextDirection) -> Resolved {
 /// Characters of every bidi class, several of them multi-byte.
 const POOL: &[char] = &[
     // L
-    'a', 'Z', 'ß', '中', '𝐀',
-    // R
-    'א', 'ש', '𐤀',
-    // AL
-    'ب', 'ۀ',
-    // EN (Extended Arabic-Indic digits are EN)
-    '1', '9', '²', '۴',
-    // ES
-    '+', '-',
-    // ET
-    '#', '$', '%', '°', '€',
-    // AN
-    '٣', '\u{600}',
-    // CS
-    ',', '.', ':', '/', '\u{A0}',
-    // NSM
-    '\u{300}', '\u{591}', '\u{64B}',
-    // BN
-    '\u{200D}', '\u{AD}', '\u{FEFF}', '\u{0}',
-    // B
-    '\n', '\r', '\u{2029}', '\u{1C}', '\u{85}',
-    // S
-    '\t', '\u{1F}',
-    // WS
+    'a', 'Z', 'ß', '中', '𝐀', // R
+    'א', 'ש', '𐤀', // AL
+    'ب', 'ۀ', // EN (Extended Arabic-Indic digits are EN)
+    '1', '9', '²', '۴', // ES
+    '+', '-', // ET
+    '#', '$', '%', '°', '€', // AN
+    '٣', '\u{600}', // CS
+    ',', '.', ':', '/', '\u{A0}', // NSM
+    '\u{300}', '\u{591}', '\u{64B}', // BN
+    '\u{200D}', '\u{AD}', '\u{FEFF}', '\u{0}', // B
+    '\n', '\r', '\u{2029}', '\u{1C}', '\u{85}', // S
+    '\t', '\u{1F}', // WS
     ' ', '\u{2003}', '\u{C}',
     // ON and paired brackets, with the canonically equivalent pair
     '!', '"', '&', '*', '@', '(', ')', '[', ']', '{', '}', '\u{2329}', '\u{232A}', '\u{3008}',
     '\u{3009}', '\u{FF08}', '\u{FF09}',
     // LRE, RLE, PDF, LRO, RLO, LRI, RLI, FSI, PDI
-    '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}',
-    '\u{2068}', '\u{2069}',
+    '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}',
+    '\u{2069}',
 ];
 
 /// Explicit controls only, for deep nesting.
 const CONTROLS: &[char] = &[
-    '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}',
-    '\u{2068}', '\u{2069}', 'a', 'א', '1', '(', ')',
+    '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}',
+    '\u{2069}', 'a', 'א', '1', '(', ')',
 ];
 
 /// Texts unicode-bidi resolves by UAX #9: brackets become `!` (also ON)
@@ -143,7 +131,13 @@ fn comparable(text: impl IntoIterator<Item = char>) -> String {
     let text: Vec<char> = text.into_iter().collect();
     let isolates = text.iter().any(|c| ('\u{2066}'..='\u{2069}').contains(c));
     text.into_iter()
-        .map(|c| if isolates && data::bracket(c).is_some() { '!' } else { c })
+        .map(|c| {
+            if isolates && data::bracket(c).is_some() {
+                '!'
+            } else {
+                c
+            }
+        })
         .collect()
 }
 
@@ -226,7 +220,10 @@ fn unicode_bidi_departs_from_uax9() {
     // sequence, and gives the pair L (level 2).
     let text = "a\u{5D0}\u{2066}a\u{2069}{a}";
     assert_eq!(ours(text, TextDirection::Rtl).0, [2, 1, 1, 2, 1, 1, 2, 1]);
-    assert_eq!(reference(text, TextDirection::Rtl).0, [2, 1, 1, 2, 1, 2, 2, 2]);
+    assert_eq!(
+        reference(text, TextDirection::Rtl).0,
+        [2, 1, 1, 2, 1, 2, 2, 2]
+    );
 
     // BD16: the 64th opening bracket stops pairing for the whole sequence,
     // so the closing bracket is a plain neutral between two R (level 1);
