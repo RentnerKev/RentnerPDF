@@ -11,16 +11,16 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 11068840,
+                    "baseline": 9026448,
                     "tolerance": 0.02
                 },
                 "windows": {
-                    "baseline": 12126208,
+                    "baseline": 9992704,
                     "tolerance": 0.02
                 }
             },
             "tier": "pull-request",
-            "variance": "Deterministic per commit: identical in every run (5 Linux and 2 Windows runs on 02.12.2026, 8 and 7 on 01.12.2026). Re-baselined on the finished engine (02.12.2026): Linux 11,068,840 bytes (the stripped release profile of Phase 4 round 2 shrank it from 14.6 MB), Windows 12,126,208 bytes (4.0 % over the old baseline after Phases 5–7, accepted explicitly). The tolerance is the growth a change may add without acceptance, not noise."
+            "variance": "The release size is deterministic per commit and platform. The baselines use the measured sizes after replacing the SVG renderer. The 2% tolerance allows incremental growth."
         },
         {
             "id": "wasm-binary-size",
@@ -32,12 +32,12 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 9494821,
+                    "baseline": 7632607,
                     "tolerance": 0.02
                 }
             },
             "tier": "pull-request",
-            "variance": "Deterministic per commit: identical in 5 Linux runs (02.12.2026) and 8 (01.12.2026); the module is the same on every platform, so Linux checks it. Re-baselined on the finished engine: 9,494,821 bytes."
+            "variance": "The baseline uses the Linux CI release module after replacing the SVG renderer."
         },
         {
             "id": "wasm-gzip-size",
@@ -49,12 +49,12 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 3561551,
+                    "baseline": 2915882,
                     "tolerance": 0.02
                 }
             },
             "tier": "pull-request",
-            "variance": "Deterministic per commit: identical in 5 Linux runs (02.12.2026). Re-baselined on the finished engine: 3,561,551 bytes, 21 % over the old baseline after Phases 5–7 (accepted explicitly)."
+            "variance": "The baseline uses gzip level 9 on the Linux CI release module after replacing the SVG renderer."
         },
         {
             "id": "s2-peak-rss",
