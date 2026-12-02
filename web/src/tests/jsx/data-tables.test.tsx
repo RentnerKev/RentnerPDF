@@ -57,7 +57,7 @@ function Ledger({ rows }: { rows: readonly Booking[] }) {
                     cellClassName="px-1"
                     rowClassName="odd:bg-gray-50"
                     headerClassName="font-bold border-b"
-                    footer={{ label: 'Summe', className: 'border-t' }}
+                    totals={{ label: 'Summe', className: 'border-t' }}
                     runningTotals={totals}
                 />
             </Page>
@@ -120,7 +120,7 @@ describe('Table with data and columns', () => {
                         cellClassName: 'px-1',
                         rowClassName: 'odd:bg-gray-50',
                         headerClassName: 'font-bold border-b',
-                        footer: { label: 'Summe', className: 'border-t' },
+                        totals: { label: 'Summe', className: 'border-t' },
                         runningTotals: totals,
                     }),
                 ]),

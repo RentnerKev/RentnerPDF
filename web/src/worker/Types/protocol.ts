@@ -51,6 +51,8 @@ export interface WorkerError {
 export type WorkerReply =
     | {
           readonly type: 'ready'
+          /** The worker engine's version (`Engine.version`). */
+          readonly version: string
           readonly themeWarnings: readonly BackendWarning[]
       }
     | { readonly type: 'rendered'; readonly pdf: Uint8Array }

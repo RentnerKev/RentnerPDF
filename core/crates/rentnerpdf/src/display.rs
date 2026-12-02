@@ -1,7 +1,7 @@
 //! Display list: positioned drawing operations per page, the boundary between
 //! layout and the PDF writer (D-20). Coordinates are points, origin top left.
 
-use crate::ir::{HeaderScope, PageNumberStyle};
+use crate::ir::{HeaderScope, PageNumberFormat};
 use crate::text::{FontInstance, ShapedGlyph};
 
 /// A fill color: gamma-encoded sRGB channels and opacity, each `0.0..=1.0`.
@@ -147,7 +147,7 @@ pub(crate) enum ElementKind {
 /// The number a PDF viewer shows for a page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PageLabel {
-    pub(crate) style: PageNumberStyle,
+    pub(crate) style: PageNumberFormat,
     pub(crate) number: u64,
 }
 

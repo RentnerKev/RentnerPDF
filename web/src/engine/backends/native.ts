@@ -67,6 +67,7 @@ export function createNativeBackend(
     }
     return {
         name: 'native',
+        version: binding.engineVersion(),
         themeWarnings: native.themeWarnings(),
         threads: native.threads,
         render: ({ ir, assets }, signal) =>

@@ -21,6 +21,7 @@ import {
 } from '../../../../scripts/docs/snippets.ts'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
+import packageJson from '../../../../package.json' with { type: 'json' }
 import type { DocumentInput, Engine, RenderResult } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import type { WorkerEngine } from '../../worker.ts'
@@ -151,6 +152,7 @@ describe('usage snippets', () => {
         expect(exported<unknown[]>(module, 'warnings')).toEqual([])
         expect(exported<unknown[]>(module, 'diagnostics')).toEqual([])
         expect(exported<string>(module, 'backend')).toBe('wasm')
+        expect(exported<string>(module, 'version')).toBe(packageJson.version)
         expect(exported<Engine>(module, 'service').threads).toBe(4)
         expect(exported<string>(module, 'cancelled')).toBe('ABORTED')
         expect(exported<Uint8Array>(module, 'inTime')).toEqual(pdf)
@@ -225,12 +227,13 @@ describe('usage snippets', () => {
             'INVALID_DOCUMENT: ',
         )
         expect(exported<unknown[]>(module, 'warnings')).toMatchObject([
-            { code: 'UNKNOWN_CLASS', class: 'pading-4', suggestion: 'p-4' },
-            { code: 'IGNORED_VARIANT', class: 'hover:underline' },
+            { code: 'UNKNOWN_CLASS', className: 'pading-4', suggestion: 'p-4' },
+            { code: 'IGNORED_VARIANT', className: 'hover:underline' },
         ])
         expect(exported<string>(module, 'strictCode')).toBe('UNSUPPORTED_CLASS')
+        expect(exported<string>(module, 'strictWarning')).toBe('UNKNOWN_CLASS')
         expect(exported<unknown[]>(module, 'diagnostics')).toMatchObject([
-            { page: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]' },
+            { pageIndex: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]' },
         ])
     })
 

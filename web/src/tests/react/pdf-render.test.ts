@@ -24,7 +24,7 @@ const result = (label: string): RenderResult => ({
     pdf: new TextEncoder().encode(`%PDF-${label}`),
     pageCount: 1,
     warnings: [
-        { code: 'UNKNOWN_CLASS', message: `warning of ${label}`, class: 'x' },
+        { code: 'UNKNOWN_CLASS', message: `warning of ${label}`, className: 'x' },
     ],
     diagnostics: [],
 })

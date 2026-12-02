@@ -1,10 +1,12 @@
 import { formatSource } from '../jsx/source.ts'
 import type { SourceLocation } from '../jsx/Types/element.ts'
+import { isWarningCode } from './render-result.ts'
 import type {
     RentnerPdfErrorCode,
     RentnerPdfErrorOptions,
     SourceLocator,
 } from './Types/errors.ts'
+import type { RentnerPdfWarningCode } from './Types/render-result.ts'
 
 const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'INVALID_DOCUMENT',
@@ -39,6 +41,13 @@ export class RentnerPdfError extends Error {
      */
     declare readonly source?: SourceLocation
     /**
+     * With `strict: true`, the code of the warning the error was made from:
+     * `UNKNOWN_CLASS`, `INVALID_VALUE` or `UNSUPPORTED_CLASS` for an
+     * `UNSUPPORTED_CLASS` error, `UNKNOWN_ROLE` or `MISSING_ALT_TEXT` for an
+     * `INVALID_DOCUMENT` error, `MISSING_GLYPH` for a `FONT_NOT_FOUND` error.
+     */
+    declare readonly warning?: RentnerPdfWarningCode
+    /**
      * Components that were rendering when the error occurred, innermost
      * first, like React's component stack. Errors thrown by your components
      * get the same property.
@@ -60,12 +69,20 @@ export class RentnerPdfError extends Error {
                 enumerable: true,
             })
         }
+        if (options?.warning !== undefined) {
+            Object.defineProperty(this, 'warning', {
+                value: options.warning,
+                enumerable: true,
+            })
+        }
     }
 }
 
 // The bindings (and the document encoder) format errors as `CODE: message`
-// with an optional ` (at path)`.
-const enginePattern = /^([A-Z_]+): ([\s\S]*?)(?: \(at ([^()]+)\))?$/
+// with an optional ` (at path)`; a strict mode error made from a warning
+// starts with `CODE[WARNING]`.
+const enginePattern =
+    /^([A-Z_]+)(?:\[([A-Z_]+)\])?: ([\s\S]*?)(?: \(at ([^()]+)\))?$/
 
 /**
  * Turns an error thrown by a binding into a {@link RentnerPdfError}; other
@@ -78,13 +95,12 @@ export function toRentnerPdfError(
 ): unknown {
     if (!(error instanceof Error)) return error
     const match = enginePattern.exec(error.message)
-    const [, code = '', message = '', path] = match ?? []
+    const [, code = '', warning, message = '', path] = match ?? []
     if (!isCode(code)) return error
     const source = path === undefined ? undefined : locate?.(path)
-    return new RentnerPdfError(
-        code,
-        message,
-        path,
-        source === undefined ? { cause: error } : { cause: error, source },
-    )
+    return new RentnerPdfError(code, message, path, {
+        cause: error,
+        ...(source === undefined ? {} : { source }),
+        ...(warning !== undefined && isWarningCode(warning) ? { warning } : {}),
+    })
 }

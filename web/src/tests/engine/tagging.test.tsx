@@ -157,6 +157,7 @@ describe('tagged PDF', () => {
         expect(strictError).toBeInstanceOf(RentnerPdfError)
         expect(strictError).toMatchObject({
             code: 'INVALID_DOCUMENT',
+            warning: 'MISSING_ALT_TEXT',
             path: 'pages[0].children[0]',
         })
 

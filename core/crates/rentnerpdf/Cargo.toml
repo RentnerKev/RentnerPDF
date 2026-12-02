@@ -18,11 +18,14 @@ typescript = ["dep:ts-rs"]
 # (about 1.8 MB); without them these scripts break at spaces only. Both
 # bindings keep the default, so native and WebAssembly output stay equal.
 line-break-dictionaries = []
-# Dutch hyphenation (63 KiB of tries). Off by default: the patterns are
-# under LPPL 1, outside the permissive license policy until reviewed.
+# Dutch hyphenation (63 KiB of tries). Off by default and staying optional
+# (maintainer decision of 02.12.2026): the patterns are under LPPL 1,
+# outside the permissive license policy. Experimental: exempt from SemVer
+# in 1.x until promoted.
 hyphenation-dutch = ["hypher/dutch"]
 # Every hyphenation language hypher ships (48) instead of the default set
 # (de, en, es, fr, it); about 0.9 MiB more tries, some patterns under LPPL.
+# Experimental: exempt from SemVer in 1.x until promoted.
 hyphenation-full = ["hyphenation-dutch", "hypher/full"]
 
 [dependencies]

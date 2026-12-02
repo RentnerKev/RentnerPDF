@@ -46,14 +46,14 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let json = format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":300,"height":200}},"children":[{{"t":"table","rows":{rows},"footer":{{"label":"Summe"}},"runningTotals":{{"carryForwardLabel":"Übertrag"}},"columns":[{{"header":"Text","text":{{"at":0,"len":{rows}}}}},{{"header":"Betrag","sum":true,"format":{{"minorUnits":2}},"values":{{"at":0,"len":{rows}}}}}]}}]}}],"channel":{{"text":0,"ends":1,"values":2}}}}"#
+        r#"{{"v":0,"pages":[{{"size":{{"width":300,"height":200}},"children":[{{"t":"table","rows":{rows},"totals":{{"label":"Summe"}},"runningTotals":{{"carryForwardLabel":"Übertrag"}},"columns":[{{"header":"Text","text":{{"at":0,"len":{rows}}}}},{{"header":"Betrag","sum":true,"format":{{"minorUnits":2}},"values":{{"at":0,"len":{rows}}}}}]}}]}}],"channel":{{"text":0,"ends":1,"values":2}}}}"#
     );
     engine::render(
         engine::engine(),
         RenderInput::new(json.as_bytes()).with_assets(buffers.clone()),
     );
     let markup = format!(
-        r#"<rpdf-document><rpdf-page><rpdf-table rows="{rows}" footer="{{&quot;label&quot;:&quot;Total&quot;}}" columns="[{{&quot;header&quot;:&quot;Item&quot;,&quot;text&quot;:{{&quot;at&quot;:0,&quot;len&quot;:{rows}}}}},{{&quot;sum&quot;:true,&quot;values&quot;:{{&quot;at&quot;:0,&quot;len&quot;:{rows}}}}}]"></rpdf-table></rpdf-page></rpdf-document>"#
+        r#"<rpdf-document><rpdf-page><rpdf-table rows="{rows}" totals="{{&quot;label&quot;:&quot;Total&quot;}}" columns="[{{&quot;header&quot;:&quot;Item&quot;,&quot;text&quot;:{{&quot;at&quot;:0,&quot;len&quot;:{rows}}}}},{{&quot;sum&quot;:true,&quot;values&quot;:{{&quot;at&quot;:0,&quot;len&quot;:{rows}}}}}]"></rpdf-table></rpdf-page></rpdf-document>"#
     );
     let channel = DataChannel {
         text: Some(0),

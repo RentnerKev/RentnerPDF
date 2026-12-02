@@ -12,7 +12,7 @@ export interface RenderResult {
 /** Why content moved to another page or was forced onto one. */
 export interface WrapDiagnostic {
     /** Index of the output page, from 0. */
-    page: number;
+    pageIndex: number;
     /** IR path of the node, for example `pages[0].children[2]`. */
     path: string;
     /** Stable reason such as `KEEP_WITH_NEXT`. */
@@ -56,7 +56,7 @@ export interface RenderWarning {
     /** IR path of the node, for example `pages[0].children[2]`. */
     path?: string;
     /** The class the warning is about. */
-    class?: string;
+    className?: string;
     /** A replacement class ("did you mean"). */
     suggestion?: string;
 }
@@ -175,7 +175,7 @@ export class EngineOptions {
 export function __wbg_reset_state(): void;
 
 /**
- * Returns the version of the RentnerPDF engine.
+ * The version of the RentnerPDF engine, read into `Engine.version`.
  */
 export function engineVersion(): string;
 

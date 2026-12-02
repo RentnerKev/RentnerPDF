@@ -146,7 +146,7 @@ pub(super) fn integer<T: FromStr>(raw: &str, negative: bool) -> Result<T, ValueE
         .map_err(|_| format!("{} is out of range", quote(raw)))
 }
 
-/// A keyword such as `landscape` or `lowerRoman`, read like the JSON IR's
+/// A keyword such as `landscape` or `lower-roman`, read like the JSON IR's
 /// string of the same field.
 pub(super) fn keyword<T: DeserializeOwned>(raw: &str) -> Result<T, ValueError> {
     let value = decode(raw)?;

@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use super::paginate::{FragmentKind, Pagination};
 use super::tree::{BoxId, BoxKind, BoxTree};
-use crate::ir::{MarkerSelect, PageNumberStyle, PageScope};
+use crate::ir::{MarkerSelect, PageNumberFormat, PageScope};
 
 /// A piece of text with placeholders, with marker names as indices into
 /// [`BoxTree::marker_names`].
@@ -21,8 +21,8 @@ use crate::ir::{MarkerSelect, PageNumberStyle, PageScope};
 pub(super) enum Segment {
     Text(String),
     /// The page's number; `None` takes its template's numbering format.
-    PageNumber(Option<PageNumberStyle>),
-    TotalPages(PageScope, PageNumberStyle),
+    PageNumber(Option<PageNumberFormat>),
+    TotalPages(PageScope, PageNumberFormat),
     Marker(usize, MarkerSelect),
 }
 
@@ -39,7 +39,7 @@ pub(super) struct FieldText {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct PageFacts {
     pub(super) number: u64,
-    pub(super) format: PageNumberStyle,
+    pub(super) format: PageNumberFormat,
     pub(super) template: usize,
     /// Pages of the page's template.
     pub(super) section_pages: usize,
@@ -125,7 +125,7 @@ pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> String {
         .get(field.template)
         .map(|template| template.numbering);
     let number = numbering.and_then(|numbering| numbering.start).unwrap_or(1);
-    let format = numbering.map_or(PageNumberStyle::Decimal, |numbering| numbering.format);
+    let format = numbering.map_or(PageNumberFormat::Decimal, |numbering| numbering.format);
     let mut text = String::new();
     for segment in &field.segments {
         match segment {
@@ -149,15 +149,15 @@ pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> String {
 /// A page number in `style`. Roman numerals cover 1–3,999 and fall back
 /// to decimal beyond, like CSS counters; letters repeat (`aa`, `bb`) as in
 /// PDF page labels.
-pub(super) fn format_number(value: u64, style: PageNumberStyle) -> String {
+pub(super) fn format_number(value: u64, style: PageNumberFormat) -> String {
     match style {
-        PageNumberStyle::Decimal => value.to_string(),
-        PageNumberStyle::LowerRoman => {
+        PageNumberFormat::Decimal => value.to_string(),
+        PageNumberFormat::LowerRoman => {
             roman(value).map_or_else(|| value.to_string(), |roman| roman.to_lowercase())
         }
-        PageNumberStyle::UpperRoman => roman(value).unwrap_or_else(|| value.to_string()),
-        PageNumberStyle::LowerAlpha => alpha(value, b'a'),
-        PageNumberStyle::UpperAlpha => alpha(value, b'A'),
+        PageNumberFormat::UpperRoman => roman(value).unwrap_or_else(|| value.to_string()),
+        PageNumberFormat::LowerAlpha => alpha(value, b'a'),
+        PageNumberFormat::UpperAlpha => alpha(value, b'A'),
     }
 }
 
@@ -267,7 +267,7 @@ pub(super) fn collect(tree: &BoxTree, pagination: &Pagination) -> Facts {
         }
         pages.push(PageFacts {
             number,
-            format: numbering.map_or(PageNumberStyle::Decimal, |numbering| numbering.format),
+            format: numbering.map_or(PageNumberFormat::Decimal, |numbering| numbering.format),
             template: page.template,
             section_pages: 0,
             markers,

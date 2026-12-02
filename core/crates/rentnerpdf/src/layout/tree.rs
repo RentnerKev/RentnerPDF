@@ -21,7 +21,7 @@ use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    Document, Letterhead, MarkerSet, Node, PageNumberStyle, Placeholder, RegionKind, TextContent,
+    Document, Letterhead, MarkerSet, Node, PageNumberFormat, Placeholder, RegionKind, TextContent,
     TextPart, VariantKind,
 };
 use crate::navigation::{self, Navigation};
@@ -519,7 +519,7 @@ impl Builder<'_> {
                 start: numbering.and_then(|numbering| numbering.start),
                 format: numbering
                     .and_then(|numbering| numbering.format)
-                    .unwrap_or(PageNumberStyle::Decimal),
+                    .unwrap_or(PageNumberFormat::Decimal),
                 labeled: numbering.is_some(),
             },
         });

@@ -22,7 +22,7 @@ use super::decl::{
 use super::inline;
 use super::units::Length;
 use super::variant::NodeContext;
-use crate::error::{Error, ErrorCode};
+use crate::error::Error;
 use crate::ir::{Dir, Document, Node, RowChild, Style, TableChild};
 use crate::text::{
     FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, ParagraphStyle, TextAlign,
@@ -672,7 +672,7 @@ impl Styler<'_> {
 
     fn report(&mut self, warning: Warning, source: &str) -> Result<(), Error> {
         if self.strict && warning.code().is_strict_error() {
-            let mut error = Error::new(ErrorCode::UnsupportedClass, warning.detail());
+            let mut error = Error::strict(warning.code(), warning.detail());
             if let Some(path) = warning.path() {
                 error = error.at(path);
             }

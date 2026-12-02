@@ -13,7 +13,7 @@
 use super::flow::EPSILON;
 use super::tree::{BoxId, BoxTree, PageTemplate};
 use crate::error::{Error, ErrorCode};
-use crate::ir::{PageNumberStyle, RegionKind};
+use crate::ir::{PageNumberFormat, RegionKind};
 
 /// A header or footer subtree.
 pub(super) struct Region {
@@ -94,7 +94,7 @@ impl Area {
 pub(super) struct Numbering {
     /// The number of the first page; `None` continues the count.
     pub(super) start: Option<u32>,
-    pub(super) format: PageNumberStyle,
+    pub(super) format: PageNumberFormat,
     /// Whether the template sets `numbering`, so the PDF gets page labels.
     pub(super) labeled: bool,
 }

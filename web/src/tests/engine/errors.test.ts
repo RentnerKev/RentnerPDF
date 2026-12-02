@@ -28,6 +28,29 @@ describe('toRentnerPdfError', () => {
         })
     })
 
+    test('reads the warning code of strict mode errors', () => {
+        const error = toRentnerPdfError(
+            new Error(
+                'UNSUPPORTED_CLASS[UNKNOWN_CLASS]: `pading-4` is not a class (at pages[0].children[0])',
+            ),
+        )
+        expect(error).toMatchObject({
+            code: 'UNSUPPORTED_CLASS',
+            warning: 'UNKNOWN_CLASS',
+            path: 'pages[0].children[0]',
+            message: '`pading-4` is not a class (at pages[0].children[0])',
+        })
+        // Errors not made from a warning have none.
+        const plain = toRentnerPdfError(new Error('INTERNAL: boom'))
+        expect(Object.keys(plain as object)).not.toContain('warning')
+        // A warning code the package does not know is left out.
+        const unknown = toRentnerPdfError(
+            new Error('INVALID_DOCUMENT[NEW_WARNING]: x'),
+        )
+        expect(unknown).toMatchObject({ code: 'INVALID_DOCUMENT', message: 'x' })
+        expect(Object.keys(unknown as object)).not.toContain('warning')
+    })
+
     test('returns unrelated errors unchanged', () => {
         const unrelated = new Error('NOT_OURS: something else')
         expect(toRentnerPdfError(unrelated)).toBe(unrelated)

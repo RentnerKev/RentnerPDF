@@ -107,6 +107,7 @@ describe('missing glyphs', () => {
         expect(error).toBeInstanceOf(RentnerPdfError)
         expect(error).toMatchObject({
             code: 'FONT_NOT_FOUND',
+            warning: 'MISSING_GLYPH',
             path: 'pages[0].children[0]',
         })
     })

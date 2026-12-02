@@ -10,10 +10,14 @@ mod style;
 mod table;
 mod template;
 
-use serde::Deserialize;
+use std::fmt;
+
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{MapAccess, Unexpected, Visitor};
+use serde::{Deserialize, Deserializer};
 
 pub use fields::{
-    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberStyle, PageScope, Placeholder,
+    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat, PageScope, Placeholder,
     TextContent, TextPart, TotalPagesField,
 };
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
@@ -25,7 +29,7 @@ pub use style::{
 };
 pub use table::{
     CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,
-    TableChild, TableColumn, TableFooter, TableNode,
+    TableChild, TableColumn, TableTotals, TableNode,
 };
 pub(crate) use template::{MAX_NUMBERING_START, RegionKind, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};
@@ -142,9 +146,46 @@ pub struct Bookmark {
     /// need one.
     pub title: Option<String>,
     /// Nesting level from 1; defaults to the heading level of a heading,
-    /// else 1. `0` removes the node from the outline, for example a heading
-    /// that should not get an automatic entry.
+    /// else 1.
     pub level: Option<u8>,
+}
+
+/// A node's `bookmark` field: an outline entry, or `false` for none, for
+/// example for a heading that should not get its automatic entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BookmarkSetting {
+    /// `false`: no outline entry, not even a heading's automatic one.
+    Off,
+    /// An entry, or changes to a heading's automatic one.
+    Entry(Bookmark),
+}
+
+impl<'de> Deserialize<'de> for BookmarkSetting {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct SettingVisitor;
+
+        impl<'de> Visitor<'de> for SettingVisitor {
+            type Value = BookmarkSetting;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("`false` or a bookmark `{ title, level }`")
+            }
+
+            fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<Self::Value, E> {
+                if value {
+                    Err(E::invalid_value(Unexpected::Bool(true), &self))
+                } else {
+                    Ok(BookmarkSetting::Off)
+                }
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                Bookmark::deserialize(MapAccessDeserializer::new(map)).map(BookmarkSetting::Entry)
+            }
+        }
+
+        deserializer.deserialize_any(SettingVisitor)
+    }
 }
 
 /// A page template (a section); content that does not fit continues on
@@ -355,7 +396,8 @@ pub struct ViewNode {
     /// `http`, `https`, `mailto` or `tel` URI opens in the viewer's
     /// application. Each page fragment of the box is clickable.
     pub href: Option<String>,
-    pub bookmark: Option<Bookmark>,
+    #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
+    pub bookmark: Option<BookmarkSetting>,
     /// Running markers set where the box starts (`{ name, value }`), shown
     /// by `marker` placeholders in headers and footers.
     #[serde(default)]
@@ -390,7 +432,8 @@ pub struct TextNode {
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
     pub id: Option<String>,
-    pub bookmark: Option<Bookmark>,
+    #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
+    pub bookmark: Option<BookmarkSetting>,
     /// Running markers set where the text starts; a marker without a value
     /// takes the text.
     #[serde(default)]
@@ -421,7 +464,8 @@ pub struct ImageNode {
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
     pub id: Option<String>,
-    pub bookmark: Option<Bookmark>,
+    #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
+    pub bookmark: Option<BookmarkSetting>,
 }
 
 /// An SVG drawn as vectors, laid out like an image: an atomic replaced box
@@ -448,5 +492,6 @@ pub struct SvgNode {
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
     pub id: Option<String>,
-    pub bookmark: Option<Bookmark>,
+    #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
+    pub bookmark: Option<BookmarkSetting>,
 }

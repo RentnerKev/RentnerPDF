@@ -2,6 +2,7 @@
 //!
 //! Run from the repository root with `bun run ir:generate`. The order is
 //! fixed, so the output is deterministic and CI can check it for drift.
+//! Lists are written as `ReadonlyArray`s.
 
 use std::path::Path;
 
@@ -11,9 +12,9 @@ use rentnerpdf::ir::{
     FlexDirection, FlexWrap, FontStretch, FontStyle, HeaderScope, Hyphens, ImageNode,
     JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta,
     NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
-    PageNumberField, PageNumberStyle, PageNumbering, PageScope, PageSize, PageVariant, Placeholder,
+    PageNumberField, PageNumberFormat, PageNumbering, PageScope, PageSize, PageVariant, Placeholder,
     Relationship, RowChild, RowNode, RunningTotals, Standard, Style, StyleLength, SvgNode,
-    TableChild, TableColumn, TableFooter, TableNode, TextAlign, TextContent, TextDecoration,
+    TableChild, TableColumn, TableTotals, TableNode, TextAlign, TextContent, TextDecoration,
     TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
@@ -31,7 +32,7 @@ fn main() -> std::io::Result<()> {
         Page::decl(&config),
         PageVariant::decl(&config),
         PageNumbering::decl(&config),
-        PageNumberStyle::decl(&config),
+        PageNumberFormat::decl(&config),
         Letterhead::decl(&config),
         PageSize::decl(&config),
         NamedPageSize::decl(&config),
@@ -63,7 +64,7 @@ fn main() -> std::io::Result<()> {
         CellNode::decl(&config),
         HeaderScope::decl(&config),
         ChannelRange::decl(&config),
-        TableFooter::decl(&config),
+        TableTotals::decl(&config),
         DataChannel::decl(&config),
         Style::decl(&config),
         StyleLength::decl(&config),
@@ -93,7 +94,9 @@ fn main() -> std::io::Result<()> {
     );
     for declaration in declarations {
         output.push_str("\nexport ");
-        output.push_str(&declaration);
+        // The engine only reads documents: lists are readonly, so a
+        // `readonly` list built elsewhere type-checks as one.
+        output.push_str(&declaration.replace("Array<", "ReadonlyArray<"));
         output.push('\n');
     }
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/ir/ir.generated.ts");

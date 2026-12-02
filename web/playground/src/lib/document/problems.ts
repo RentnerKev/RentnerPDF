@@ -40,7 +40,9 @@ const warningProblem = (warning: RenderWarning): Problem => ({
     code: warning.code,
     message: warning.message,
     ...(warning.path === undefined ? {} : { path: warning.path }),
-    ...(warning.class === undefined ? {} : { className: warning.class }),
+    ...(warning.className === undefined
+        ? {}
+        : { className: warning.className }),
     ...(warning.suggestion === undefined
         ? {}
         : { suggestion: warning.suggestion }),
@@ -56,6 +58,6 @@ export const resultProblems = (
         reason: diagnostic.reason,
         message: diagnostic.message,
         path: diagnostic.path,
-        page: diagnostic.page,
+        pageIndex: diagnostic.pageIndex,
     })),
 ]

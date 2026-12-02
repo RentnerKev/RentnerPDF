@@ -89,6 +89,8 @@ describe('createWorkerEngine', () => {
         })
         const engine = await createWorkerEngine({ worker: worker.port })
         expect(engine.backend).toBe('wasm')
+        // The version the worker's engine reported in `ready`.
+        expect(engine.version).toBe('9.8.7-fake')
         expect(engine.themeWarnings).toEqual([
             {
                 code: 'INVALID_THEME',
@@ -150,13 +152,13 @@ describe('createWorkerEngine', () => {
                         code: 'UNKNOWN_CLASS',
                         message: 'unknown class pading-4',
                         path: 'pages[0].children[0]',
-                        class: 'pading-4',
+                        className: 'pading-4',
                         suggestion: 'p-4',
                     },
                 ],
                 diagnostics: [
                     {
-                        page: 0,
+                        pageIndex: 0,
                         path: 'pages[0].children[0]',
                         reason: 'DOES_NOT_FIT',
                         message: 'moved to the next page',
@@ -175,7 +177,7 @@ describe('createWorkerEngine', () => {
         expect(result.pageCount).toBe(2)
         expect(result.warnings[0]).toMatchObject({
             code: 'UNKNOWN_CLASS',
-            class: 'pading-4',
+            className: 'pading-4',
             suggestion: 'p-4',
         })
         expect(result.warnings[0]?.source?.fileName).toContain(

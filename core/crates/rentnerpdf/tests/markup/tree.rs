@@ -150,8 +150,8 @@ fn elements_must_be_where_the_components_allow_them() {
 #[test]
 fn text_runs_and_placeholders_build_paragraphs() {
     let document = decode(&page(concat!(
-        r#"<rpdf-text>Page <!-- --><rpdf-page-number></rpdf-page-number> of <rpdf-total-pages scope="section" format="upperRoman"></rpdf-total-pages></rpdf-text>"#,
-        r#"<rpdf-text><rpdf-marker name="chapter" select="firstExcept"></rpdf-marker><rpdf-page-number></rpdf-page-number></rpdf-text>"#,
+        r#"<rpdf-text>Page <!-- --><rpdf-page-number></rpdf-page-number> of <rpdf-total-pages scope="section" format="upper-roman"></rpdf-total-pages></rpdf-text>"#,
+        r#"<rpdf-text><rpdf-marker name="chapter" select="first-except"></rpdf-marker><rpdf-page-number></rpdf-page-number></rpdf-text>"#,
         "<rpdf-text></rpdf-text>",
         "<rpdf-text>  </rpdf-text>",
     )))
@@ -160,8 +160,8 @@ fn text_runs_and_placeholders_build_paragraphs() {
         document,
         json(concat!(
             r#"{"v":0,"pages":[{"children":["#,
-            r#"{"t":"text","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages","scope":"section","format":"upperRoman"}]},"#,
-            r#"{"t":"text","text":[{"t":"marker","name":"chapter","select":"firstExcept"},{"t":"pageNumber"}]},"#,
+            r#"{"t":"text","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages","scope":"section","format":"upper-roman"}]},"#,
+            r#"{"t":"text","text":[{"t":"marker","name":"chapter","select":"first-except"},{"t":"pageNumber"}]},"#,
             r#"{"t":"text","text":""},"#,
             r#"{"t":"text","text":"  "}"#,
             "]}]}",

@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::warning::WarningCode;
+
 /// Stable error category; bindings expose it as the error `code`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -63,12 +65,14 @@ impl fmt::Display for ErrorCode {
 }
 
 /// An engine error: a stable code, a message and, where known, the IR path of
-/// the offending node such as `pages[0].children[2]`.
+/// the offending node such as `pages[0].children[2]`. In `strict` mode an
+/// error made from a warning also names that warning's code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     code: ErrorCode,
     message: String,
     path: Option<String>,
+    warning: Option<WarningCode>,
 }
 
 impl Error {
@@ -77,6 +81,26 @@ impl Error {
             code,
             message: message.into(),
             path: None,
+            warning: None,
+        }
+    }
+
+    /// The `strict` mode error for a warning of `warning`'s code (see
+    /// [`WarningCode::is_strict_error`]).
+    pub(crate) fn strict(warning: WarningCode, message: impl Into<String>) -> Self {
+        debug_assert!(
+            warning.is_strict_error(),
+            "{warning} stays a warning in strict mode"
+        );
+        let code = match warning {
+            WarningCode::UnknownRole | WarningCode::MissingAltText => ErrorCode::InvalidDocument,
+            WarningCode::MissingGlyph => ErrorCode::FontNotFound,
+            // The class warnings: `UNKNOWN_CLASS`, `INVALID_VALUE`, `UNSUPPORTED_CLASS`.
+            _ => ErrorCode::UnsupportedClass,
+        };
+        Self {
+            warning: Some(warning),
+            ..Self::new(code, message)
         }
     }
 
@@ -99,12 +123,25 @@ impl Error {
     pub fn path(&self) -> Option<&str> {
         self.path.as_deref()
     }
+
+    /// In `strict` mode, the code of the warning this error was made from,
+    /// for example [`WarningCode::UnknownClass`] for an
+    /// [`ErrorCode::UnsupportedClass`] error.
+    #[must_use]
+    pub fn warning(&self) -> Option<WarningCode> {
+        self.warning
+    }
 }
 
-/// `CODE: message (at path)`; bindings parse the leading code.
+/// `CODE: message (at path)`, or `CODE[WARNING]: message (at path)` for a
+/// `strict` mode error made from a warning; bindings parse the leading codes.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.code, self.message)?;
+        write!(f, "{}", self.code)?;
+        if let Some(warning) = self.warning {
+            write!(f, "[{warning}]")?;
+        }
+        write!(f, ": {}", self.message)?;
         if let Some(path) = &self.path {
             write!(f, " (at {path})")?;
         }

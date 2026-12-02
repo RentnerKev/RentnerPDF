@@ -304,7 +304,7 @@ export const warning = {
     code: 'UNKNOWN_CLASS',
     message: 'unknown class',
     path: 'pages[0]',
-    class: 'pading-4',
+    className: 'pading-4',
     suggestion: 'p-4',
 } satisfies RenderWarning
 
@@ -315,14 +315,14 @@ export const unknownWarningCode = {
 } satisfies RenderWarning
 
 export const diagnostic = {
-    page: 0,
+    pageIndex: 0,
     path: 'pages[0].children[1]',
     reason: 'KEEP_WITH_NEXT',
     message: 'moved to the next page to stay with the content after it',
 } satisfies WrapDiagnostic
 
 export const unknownWrapReason = {
-    page: 0,
+    pageIndex: 0,
     path: 'pages[0]',
     // @ts-expect-error -- wrap reasons are a closed set.
     reason: 'MOVED',
@@ -335,3 +335,61 @@ export const result = {
     warnings: [warning],
     diagnostics: [diagnostic],
 } satisfies RenderResult
+
+// Phase 7 names: `className` and `pageIndex` replace `class` and `page`.
+export const oldWarningField = {
+    code: 'UNKNOWN_CLASS',
+    message: 'unknown class',
+    // @ts-expect-error -- renamed to `className`.
+    class: 'pading-4',
+} satisfies RenderWarning
+
+// Lists in the input types are readonly, so lists built elsewhere pass.
+const sharedChildren: readonly NodeInput[] = [{ t: 'text', text: 'Shared' }]
+const sharedPages: readonly DocumentInput['pages'][number][] = [
+    { children: sharedChildren },
+]
+export const readonlyLists = {
+    pages: sharedPages,
+    meta: { keywords: ['a', 'b'] as const },
+} satisfies DocumentInput
+export const readonlyNode = {
+    t: 'view',
+    children: sharedChildren,
+} satisfies ViewNodeInput & { t: 'view' }
+
+// `bookmark: false` keeps a node out of the outline; there is no `true`.
+export const bookmarkOff = {
+    text: 'Draft',
+    role: 'h2',
+    bookmark: false,
+} satisfies ir.TextNode
+export const bookmarkTrue = {
+    text: 'Draft',
+    // @ts-expect-error -- only `false` or a bookmark.
+    bookmark: true,
+} satisfies ir.TextNode
+
+// Keywords are spelled like CSS; data tables have `totals`, not `footer`.
+export const cssKeywords = [
+    { t: 'pageNumber', format: 'lower-roman' },
+    { t: 'totalPages', format: 'upper-alpha' },
+    { t: 'marker', name: 'chapter', select: 'first-except' },
+] satisfies ir.Placeholder[]
+export const camelCaseKeyword = {
+    t: 'pageNumber',
+    // @ts-expect-error -- `lower-roman`, like CSS.
+    format: 'lowerRoman',
+} satisfies ir.Placeholder
+export const dataTableTotals = {
+    t: 'table',
+    data: [],
+    columns: [{ key: 'cents', sum: true }],
+    totals: { label: 'Total', className: 'font-bold' },
+} satisfies TableNodeInput & { t: 'table' }
+export const dataTableFooter = {
+    t: 'table',
+    data: [],
+    // @ts-expect-error -- renamed to `totals`.
+    footer: { label: 'Total' },
+} satisfies TableNodeInput & { t: 'table' }
