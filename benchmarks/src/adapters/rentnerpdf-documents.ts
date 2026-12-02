@@ -2,7 +2,7 @@
 // once against `h(component, props)`: what JSX compiles to with the
 // automatic runtime (`jsx(Text, { className, children })`). The own JSX
 // runtime, React and the factories each provide `h`, so S14 compares the
-// three authoring paths on the same trees (docs/planning/06-performance.md).
+// three authoring paths on the same trees (see the benchmark method in benchmarks/README.md).
 import { ledgerLayout } from '../lib/ledger.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { TableScenario } from '../scenarios/Types/scenario.ts'

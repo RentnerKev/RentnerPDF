@@ -1,6 +1,5 @@
-// Benchmark orchestrator: one fresh process per library, scenario and runtime
-// (fairness rule 5 in docs/planning/06-performance.md); the load scenarios
-// start one process per batch, level or server.
+// The benchmark orchestrator starts one fresh process per library, scenario
+// and runtime. Load scenarios start one process per batch, level or server.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { libraries } from './adapters/index.ts'

@@ -1,6 +1,6 @@
 # Recipes: RentnerPDF in existing projects
 
-Short, runnable setups for the common server stacks (decision D-23 in [05 – API](../planning/05-api.md#d-23--integration-into-existing-projects)). Each recipe lists the install, the configuration and the one pitfall that matters there. What CI checks for each runtime and framework is in the [compatibility matrix](../usage.md#compatibility).
+Each recipe covers installation, configuration and common pitfalls for a supported or experimental server setup. The [compatibility matrix](../usage.md#compatibility) lists the runtimes and frameworks checked in CI.
 
 > [!NOTE]
 > RentnerPDF is pre-release and not on npm yet. The commands show the published setup; until then, build the packages from source and install the packed tarballs in place of `@rentnerkev/pdf` (see [Install](../usage.md#install) in the usage guide).

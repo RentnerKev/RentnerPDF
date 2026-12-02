@@ -1,7 +1,7 @@
 name: Performance
 
-# Performance budgets (D-13 in docs/planning/06-performance.md): binary
-# sizes, peak RSS and JS heap of S2/S12, the S13 event-loop bound and time
+# The budgets cover binary sizes, S2/S12 peak RSS and JS heap, the S13
+# event-loop bound and time
 # ratios that cancel machine speed, measured with the benchmark harness and
 # compared with benchmarks/budgets.json. A failing budget fails the job
 # unless a maintainer accepts it: the `performance-regression-accepted`
