@@ -3,10 +3,8 @@
 /// Upper bounds checked while decoding and laying out a document.
 ///
 /// Every render checks its own document against them, so a batch of
-/// renders never adds up its documents. [`Limits::unlimited`] lifts all of
-/// them for trusted input; the parsers' fixed bounds stay (JSON nests at
-/// most 128 values, React markup at most 256 elements, usvg reads at most
-/// 1,000,000 SVG elements), so no input can exhaust the stack.
+/// renders never adds up its documents. [`Limits::unlimited`] lifts the
+/// configurable limits for trusted input. Fixed parser bounds still apply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// Size of the encoded IR input in bytes.
@@ -27,16 +25,13 @@ pub struct Limits {
     /// anything is decoded, so decompression bombs fail early. Raster
     /// images inside an SVG count too.
     pub max_image_pixels: u64,
-    /// Pixels of all images of one render together: every image buffer
-    /// once (however many nodes use it, and whether or not the engine's
-    /// image cache already holds it decoded) and the raster images inside
-    /// SVGs. Counted from the headers before an image is decoded.
+    /// Combined raster pixels of one render, checked from the headers before
+    /// decoding. Each referenced buffer counts once, including rasters within
+    /// SVGs and assets already in the engine's cache.
     pub max_total_image_pixels: u64,
-    /// Parsing work for the letterhead PDFs of one render, in bytes read,
-    /// decoded or allocated: what reading each file can cost (re-reading a
-    /// damaged file, looking objects up again, decoding cross-reference and
-    /// object streams) and the decoded content of every page it embeds.
-    /// Measured before the PDF parser runs.
+    /// Estimated parsing work for the letterhead PDFs of one render, in bytes.
+    /// Counts object and page tree traversal, stream expansion and embedding
+    /// selected pages, including work saved by the cache.
     pub max_letterhead_parse_bytes: u64,
     /// Elements of one SVG as usvg will build them, counted before the SVG
     /// is converted, so SVG bombs fail early: `<use>` copies, referenced
@@ -98,8 +93,7 @@ impl Default for Limits {
             // 300 dpi. JPEGs and opaque PNGs are embedded without decoding;
             // decoded images take 4 bytes per pixel (8 for 16-bit PNGs).
             max_total_image_pixels: 1_000_000_000,
-            // Valid letterheads cost a few times their size: this covers
-            // files of about 25 MB and more (compressed images are cheap).
+            // Parsing work includes repeated reads and stream expansion.
             max_letterhead_parse_bytes: 256 * 1024 * 1024,
             // A detailed chart has a few thousand elements; usvg's own hard
             // limit is 1,000,000.

@@ -200,6 +200,8 @@ pub struct NativeLimits {
     pub max_classes: Option<f64>,
     pub max_asset_bytes: Option<f64>,
     pub max_image_pixels: Option<f64>,
+    pub max_total_image_pixels: Option<f64>,
+    pub max_letterhead_parse_bytes: Option<f64>,
     pub max_svg_elements: Option<f64>,
     pub max_text_bytes: Option<f64>,
     pub max_font_bytes: Option<f64>,
@@ -242,6 +244,14 @@ fn limits(limits: Option<NativeLimits>) -> rentnerpdf::Limits {
         max_classes: limit_usize(limits.max_classes, defaults.max_classes),
         max_asset_bytes: limit_usize(limits.max_asset_bytes, defaults.max_asset_bytes),
         max_image_pixels: limit_u64(limits.max_image_pixels, defaults.max_image_pixels),
+        max_total_image_pixels: limit_u64(
+            limits.max_total_image_pixels,
+            defaults.max_total_image_pixels,
+        ),
+        max_letterhead_parse_bytes: limit_u64(
+            limits.max_letterhead_parse_bytes,
+            defaults.max_letterhead_parse_bytes,
+        ),
         max_svg_elements: limit_usize(limits.max_svg_elements, defaults.max_svg_elements),
         max_text_bytes: limit_usize(limits.max_text_bytes, defaults.max_text_bytes),
         max_font_bytes: limit_usize(limits.max_font_bytes, defaults.max_font_bytes),

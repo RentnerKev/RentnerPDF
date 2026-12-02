@@ -1324,12 +1324,14 @@ name = "rentnerpdf"
 version = "0.0.0"
 dependencies = [
  "fearless_simd 0.7.0",
+ "gif",
  "harfrust 0.16.2",
  "hayro",
  "hayro-syntax",
  "hypher",
  "icu_properties",
  "icu_segmenter",
+ "image-webp",
  "imagesize 0.15.0",
  "krilla",
  "krilla-svg",

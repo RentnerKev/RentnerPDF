@@ -162,6 +162,8 @@ export interface NativeLimits {
   maxClasses?: number
   maxAssetBytes?: number
   maxImagePixels?: number
+  maxTotalImagePixels?: number
+  maxLetterheadParseBytes?: number
   maxSvgElements?: number
   maxTextBytes?: number
   maxFontBytes?: number

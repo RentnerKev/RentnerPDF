@@ -26,11 +26,13 @@ hyphenation-dutch = ["hypher/dutch"]
 hyphenation-full = ["hyphenation-dutch", "hypher/full"]
 
 [dependencies]
+gif.workspace = true
 harfrust.workspace = true
+hayro-syntax.workspace = true
 hypher.workspace = true
 icu_properties.workspace = true
 icu_segmenter.workspace = true
-hayro-syntax.workspace = true
+image-webp.workspace = true
 imagesize.workspace = true
 krilla.workspace = true
 krilla-svg.workspace = true

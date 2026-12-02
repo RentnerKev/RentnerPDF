@@ -163,9 +163,8 @@ pub(crate) fn load(
         cancel,
         prefix: String::new(),
         path: Vec::new(),
-        pixels: 0,
-        letterhead_work: 0,
-        letterhead_assets: HashSet::new(),
+        remaining_pixels: limits.max_total_image_pixels,
+        remaining_letterhead_work: limits.max_letterhead_parse_bytes,
         letterhead_pages: HashSet::new(),
     };
     for (index, page) in document.pages.iter().enumerate() {
@@ -199,13 +198,8 @@ struct Loader<'a> {
     prefix: String,
     /// Child indices of the current node below `prefix`.
     path: Vec<usize>,
-    /// Pixels of the render's images so far (`max_total_image_pixels`).
-    pixels: u64,
-    /// Parsing work of the render's letterheads so far
-    /// (`max_letterhead_parse_bytes`): each file once, each page it embeds
-    /// once.
-    letterhead_work: u64,
-    letterhead_assets: HashSet<u32>,
+    remaining_pixels: u64,
+    remaining_letterhead_work: u64,
     letterhead_pages: HashSet<(u32, usize)>,
 }
 
@@ -256,7 +250,19 @@ impl Loader<'_> {
         if let Ok(page) = usize::try_from(requested)
             && page < count
         {
-            return self.letterhead_work(&path, letterhead.asset, page);
+            if self.letterhead_pages.insert((letterhead.asset, page))
+                && let Some(pdf) = self.assets.pdf(letterhead.asset)
+            {
+                let work = pdf
+                    .content_work(
+                        page,
+                        self.remaining_letterhead_work,
+                        self.limits.max_letterhead_parse_bytes,
+                    )
+                    .map_err(|error| error.at(&path))?;
+                self.remaining_letterhead_work -= work;
+            }
+            return Ok(());
         }
         Err(Error::new(
             ErrorCode::InvalidDocument,
@@ -268,53 +274,15 @@ impl Loader<'_> {
         .at(format!("{path}.page")))
     }
 
-    /// Counts a letterhead's parsing work against the render's budget: the
-    /// file's once, the embedded page's once.
-    fn letterhead_work(&mut self, path: &str, asset: u32, page: usize) -> Result<(), Error> {
-        let Some(pdf) = self.assets.pdf(asset) else {
-            return Ok(());
-        };
-        let mut work = 0_u64;
-        if !self.letterhead_assets.contains(&asset) {
-            work = work.saturating_add(pdf.parse_work);
-        }
-        if !self.letterhead_pages.contains(&(asset, page)) {
-            let content = pdf
-                .content_work(page, self.limits)
-                .map_err(|error| error.at(path))?;
-            work = work.saturating_add(content);
-        }
-        self.letterhead_assets.insert(asset);
-        self.letterhead_pages.insert((asset, page));
-        self.letterhead_work = self.letterhead_work.saturating_add(work);
-        let limit = self.limits.max_letterhead_parse_bytes;
-        if self.letterhead_work > limit {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                format!(
-                    "the letterhead PDFs of the document need {} bytes of parsing work, the limit is {limit}",
-                    self.letterhead_work
-                ),
-            )
-            .at(path));
-        }
-        Ok(())
-    }
-
     /// Counts `pixels` against the render's image pixel budget.
     fn count_pixels(&mut self, pixels: u64) -> Result<(), Error> {
-        self.pixels = self.pixels.saturating_add(pixels);
-        let limit = self.limits.max_total_image_pixels;
-        if self.pixels > limit {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                format!(
-                    "the images of the document have {} pixels together, the limit is {limit}",
-                    self.pixels
-                ),
-            )
-            .at(self.ir_path()));
-        }
+        raster::check_total_pixels(
+            pixels,
+            self.remaining_pixels,
+            self.limits.max_total_image_pixels,
+        )
+        .map_err(|error| error.at(self.ir_path()))?;
+        self.remaining_pixels -= pixels;
         Ok(())
     }
 
@@ -375,42 +343,47 @@ impl Loader<'_> {
         self.cancel.check()?;
         // The pixel budget counts the header before anything is decoded,
         // also when the cache holds the image already.
-        let mut declared = 0;
-        if kind == Kind::Raster
-            && let Some((width, height)) = raster::header_size(&bytes)
-        {
-            raster::check_pixels(width, height, self.limits)
-                .map_err(|error| error.at(self.ir_path()))?;
-            declared = width.saturating_mul(height);
-            self.count_pixels(declared)?;
+        let header = (kind == Kind::Raster)
+            .then(|| raster::header(&bytes, self.limits.max_image_pixels))
+            .transpose()
+            .map_err(|error| error.at(self.ir_path()))?;
+        if let Some(header) = &header {
+            self.count_pixels(header.pixels)?;
         }
         let (cache, fonts, limits) = (self.cache, self.fonts, self.limits);
-        let read = |source: Arc<Vec<u8>>| match kind {
-            Kind::Raster => {
-                raster::read(source, limits).map(|image| Asset::Raster(Arc::new(image)))
+        let read = |source: Arc<Vec<u8>>| match (kind, &header) {
+            (Kind::Raster, Some(header)) => {
+                raster::read(source, header, limits).map(|image| Asset::Raster(Arc::new(image)))
             }
-            Kind::Svg => {
-                svg::read(&source, fonts.svg(), limits).map(|svg| Asset::Svg(Arc::new(svg)))
-            }
-            Kind::Pdf => pdf::read(source, limits).map(|pdf| Asset::Pdf(Arc::new(pdf))),
-            Kind::File => Ok(Asset::File(source)),
+            (Kind::Raster, None) => Err(Error::new(ErrorCode::Internal, "missing raster header")),
+            (Kind::Svg, _) => svg::read(&source, fonts.svg(), limits, self.remaining_pixels)
+                .map(|svg| Asset::Svg(Arc::new(svg))),
+            (Kind::Pdf, _) => pdf::read(
+                source,
+                self.remaining_letterhead_work,
+                limits.max_letterhead_parse_bytes,
+            )
+            .map(|pdf| Asset::Pdf(Arc::new(pdf))),
+            (Kind::File, _) => Ok(Asset::File(source)),
         };
         let asset = cache
             .load(kind, fonts.generation(), bytes, read)
             .map_err(|error| error.at(self.ir_path()))?;
-        // GIF frames can be larger than the header says; SVGs count the
-        // images inside.
-        let extra = match &asset {
-            Asset::Raster(image) => (u64::from(image.width) * u64::from(image.height))
-                .saturating_sub(declared),
-            Asset::Svg(svg) => svg.pixels,
-            Asset::Pdf(_) | Asset::File(_) => 0,
-        };
+        match &asset {
+            Asset::Svg(svg) => self.count_pixels(svg.pixels)?,
+            Asset::Pdf(pdf) => {
+                pdf::check_work(
+                    pdf.parse_work(),
+                    self.remaining_letterhead_work,
+                    limits.max_letterhead_parse_bytes,
+                )
+                .map_err(|error| error.at(self.ir_path()))?;
+                self.remaining_letterhead_work -= pdf.parse_work();
+            }
+            Asset::Raster(_) | Asset::File(_) => {}
+        }
         if let Some(target) = self.assets.slots.get_mut(slot) {
             *target = Some(asset);
-        }
-        if extra > 0 {
-            self.count_pixels(extra)?;
         }
         Ok(())
     }

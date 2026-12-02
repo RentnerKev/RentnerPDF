@@ -1,21 +1,20 @@
-//! Stream filters as hayro-syntax 0.9 applies them, measured without
-//! keeping their output.
+//! Bounded checks of the filters hayro-syntax 0.9 applies to PDF streams.
 //!
 //! hayro-syntax decodes a stream completely and without a size limit, one
 //! filter after another, so a few kilobytes of nested `FlateDecode` can
-//! expand to gigabytes. [`measure`] runs the same filters as a pipeline of
-//! small buffers and counts what every stage produces, stopping when the
-//! budget is used up. The decoders follow hayro-syntax's rules; where they
-//! stop on malformed data, hayro-syntax fails and discards the stream, so
-//! the count is never too small. Only hayro-syntax's Flate decoder goes on
-//! where a strict one stops (its fallback port of pdf.js), so malformed
-//! Flate data is counted at the most any decoder can produce from it.
+//! expand far beyond the encoded size. [`measure`] checks each stage's
+//! expansion in small buffers before asking hayro-syntax for the exact
+//! intermediate bytes. Predictors affect those bytes and must be applied
+//! before reading cross-references, object offsets or the next filter.
 //!
 //! Predictors (`/DecodeParms`) allocate a row of `Columns × Colors ×
 //! BitsPerComponent / 8` bytes before they look at the data, with
 //! arithmetic that overflows: such parameters abort the process. They are
 //! refused beyond [`MAX_PREDICTOR_ROW`], with any limits.
 
+use std::borrow::Cow;
+
+use hayro_syntax::object::{FromBytes, Stream};
 use miniz_oxide::inflate::stream::{InflateState, inflate};
 use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 
@@ -27,8 +26,7 @@ pub(crate) const MAX_PREDICTOR_ROW: usize = 64 * 1024 * 1024;
 /// Pieces a stage hands to the next one.
 const CHUNK: usize = 32 * 1024;
 
-/// Filters in a chain that are measured stage by stage; longer chains are
-/// counted at their bound.
+/// Hard limit on the number of filters applied to a decoded stream.
 const MAX_STAGES: usize = 32;
 
 /// A stream filter hayro-syntax knows.
@@ -73,6 +71,18 @@ impl Filter {
             Self::Lzw => 4096,
         }
     }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::AsciiHex => "ASCIIHexDecode",
+            Self::Ascii85 => "ASCII85Decode",
+            Self::Lzw => "LZWDecode",
+            Self::Flate => "FlateDecode",
+            Self::RunLength => "RunLengthDecode",
+            Self::Crypt => "Crypt",
+            Self::Image => "DCTDecode",
+        }
+    }
 }
 
 /// `/DecodeParms` of a Flate or LZW filter, typed like hayro-syntax reads
@@ -110,7 +120,7 @@ impl Params {
             .columns
             .checked_mul(usize::from(bits_per_pixel))?
             .div_ceil(8);
-        (row <= MAX_PREDICTOR_ROW).then_some(row)
+        ((1..=MAX_PREDICTOR_ROW).contains(&row)).then_some(row)
     }
 }
 
@@ -121,6 +131,10 @@ pub(crate) enum Refusal {
     Budget,
     /// Predictor parameters beyond [`MAX_PREDICTOR_ROW`] (a fixed bound).
     Predictor,
+    /// Input the budget cannot safely bound or beyond a fixed structural guard.
+    Structure(&'static str),
+    /// Encrypted letterheads are unsupported.
+    Encrypted,
 }
 
 impl From<Exceeded> for Refusal {
@@ -139,10 +153,7 @@ pub(super) fn is_copy(chain: &[(Filter, Params)]) -> bool {
     }
 }
 
-/// Decodes `raw` through `chain` (in order) and counts the bytes every
-/// stage produces against `meter`; returns the decoded length. A chain with
-/// an image filter is not decoded (hayro-syntax refuses it), and a `Crypt`
-/// filter first is decryption, which keeps the length.
+/// Measures each filter's work and optionally retains the exact decoded data.
 ///
 /// # Errors
 ///
@@ -153,66 +164,82 @@ pub(super) fn measure(
     chain: &[(Filter, Params)],
     meter: &mut Meter,
     collect: Option<&mut Vec<u8>>,
-) -> Result<u64, Refusal> {
+) -> Result<(), Refusal> {
+    if chain.len() > MAX_STAGES {
+        return Err(Refusal::Structure("more than 32 filters on a stream"));
+    }
     if chain.iter().any(|(filter, _)| *filter == Filter::Image) {
-        return Ok(0);
+        return Ok(());
     }
     let chain = match chain.split_first() {
         Some(((Filter::Crypt, _), rest)) => rest,
         _ => chain,
     };
-    // hayro-syntax cannot apply a later `Crypt`; it stops there.
-    let chain = chain
-        .iter()
-        .position(|(filter, _)| *filter == Filter::Crypt)
-        .map_or(chain, |crypt| chain.get(..crypt).unwrap_or_default());
-    for (filter, params) in chain {
-        if matches!(filter, Filter::Flate | Filter::Lzw) {
+    let mut input = Cow::Borrowed(raw);
+    for (index, &(filter, params)) in chain.iter().enumerate() {
+        if filter == Filter::Crypt {
+            return Ok(());
+        }
+        let predictor = matches!(filter, Filter::Flate | Filter::Lzw);
+        if predictor {
             let row = params.predictor_row().ok_or(Refusal::Predictor)?;
             meter.charge_bytes(row, 1)?;
         }
-    }
-    if chain.is_empty() {
-        return Ok(0);
-    }
-    if chain.len() > MAX_STAGES {
-        meter.charge(bound(raw.len(), chain))?;
-        return Ok(0);
-    }
-    let mut stages: Vec<Box<dyn Stage>> = chain
-        .iter()
-        .map(|(filter, params)| stage(*filter, *params))
-        .collect();
-    let mut sink = Sink {
-        meter,
-        decoded: 0,
-        collect,
-    };
-    let result = raw
-        .chunks(CHUNK)
-        .try_for_each(|piece| feed(&mut stages, piece, &mut sink))
-        .and_then(|()| finish(&mut stages, &mut sink));
-    let decoded = sink.decoded;
-    match result {
-        Ok(()) => Ok(decoded),
-        Err(Stop::Exceeded) => Err(Refusal::Budget),
-        Err(Stop::Irregular) => {
-            meter.charge(bound(raw.len(), chain))?;
-            Ok(decoded)
+        meter.charge_bytes(input.len(), 1)?;
+        let before = meter.used();
+        let mut stage = stage(filter, params);
+        let mut emit = |output: &[u8]| Ok(meter.charge_bytes(output.len(), 1)?);
+        let measured = input
+            .chunks(CHUNK)
+            .try_for_each(|piece| stage.push(piece, &mut emit))
+            .and_then(|()| stage.finish(&mut emit));
+        match measured {
+            Ok(()) => {}
+            Err(Stop::Exceeded) => return Err(Refusal::Budget),
+            // The lenient Flate fallback can continue where miniz stopped.
+            Err(Stop::Irregular) => meter.charge_bytes(input.len(), filter.ratio())?,
+        }
+        let expanded = meter.used() - before;
+        if predictor && params.predictor != 1 {
+            meter.charge(expanded)?;
+        }
+        if collect.is_some() || index + 1 < chain.len() {
+            // Use the same filter implementation as the parser on an isolated
+            // stream, after checking input, output and predictor allocations.
+            meter.charge_bytes(input.len(), 1)?;
+            let Some(output) = replay(&input, filter, params) else {
+                return Ok(());
+            };
+            if u64::try_from(output.len()).unwrap_or(u64::MAX) > expanded {
+                return Err(Refusal::Structure("unexpected stream expansion"));
+            }
+            input = Cow::Owned(output);
         }
     }
+    if let Some(output) = collect {
+        *output = input.into_owned();
+    }
+    Ok(())
 }
 
-/// The most all stages of `chain` can produce from `raw` bytes.
-fn bound(raw: usize, chain: &[(Filter, Params)]) -> u64 {
-    let raw = u64::try_from(raw).unwrap_or(u64::MAX).saturating_add(1);
-    let mut total = 0_u64;
-    let mut stage = raw;
-    for (filter, _) in chain {
-        stage = stage.saturating_mul(filter.ratio()).saturating_add(64);
-        total = total.saturating_add(stage);
-    }
-    total
+fn replay(raw: &[u8], filter: Filter, params: Params) -> Option<Vec<u8>> {
+    let mut data = format!(
+        "<< /Length {} /Filter /{} /DecodeParms << /Predictor {} /Colors {} /BitsPerComponent {} /Columns {} /EarlyChange {} >> >>\nstream\n",
+        raw.len(),
+        filter.name(),
+        params.predictor,
+        params.colors,
+        params.bits,
+        params.columns,
+        u8::from(params.early_change),
+    )
+    .into_bytes();
+    data.extend_from_slice(raw);
+    data.extend_from_slice(b"\nendstream");
+    Stream::from_bytes(&data)?
+        .decoded_data()
+        .ok()
+        .map(Cow::into_owned)
 }
 
 fn stage(filter: Filter, params: Params) -> Box<dyn Stage> {
@@ -250,42 +277,6 @@ trait Stage {
     fn push(&mut self, input: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop>;
     /// The input has ended.
     fn finish(&mut self, emit: &mut Emit<'_>) -> Result<(), Stop>;
-}
-
-/// Where the stages' output goes.
-struct Sink<'m, 'c> {
-    meter: &'m mut Meter,
-    /// Bytes the last stage produced.
-    decoded: u64,
-    /// The last stage's output, where the caller reads it.
-    collect: Option<&'c mut Vec<u8>>,
-}
-
-fn feed(stages: &mut [Box<dyn Stage>], input: &[u8], sink: &mut Sink<'_, '_>) -> Result<(), Stop> {
-    let Some((first, rest)) = stages.split_first_mut() else {
-        sink.decoded = sink
-            .decoded
-            .saturating_add(u64::try_from(input.len()).unwrap_or(u64::MAX));
-        if let Some(collect) = sink.collect.as_mut() {
-            collect.extend_from_slice(input);
-        }
-        return Ok(());
-    };
-    first.push(input, &mut |output| {
-        sink.meter.charge_bytes(output.len(), 1)?;
-        feed(rest, output, sink)
-    })
-}
-
-fn finish(stages: &mut [Box<dyn Stage>], sink: &mut Sink<'_, '_>) -> Result<(), Stop> {
-    let Some((first, rest)) = stages.split_first_mut() else {
-        return Ok(());
-    };
-    first.finish(&mut |output| {
-        sink.meter.charge_bytes(output.len(), 1)?;
-        feed(rest, output, sink)
-    })?;
-    finish(rest, sink)
 }
 
 /// Collects output and hands it on in [`CHUNK`]s.
@@ -410,7 +401,10 @@ impl Ascii85 {
         let Ok(value) = u32::try_from(value) else {
             return Ok(false);
         };
-        out.extend(value.to_be_bytes().get(..length - 1).unwrap_or_default(), emit)?;
+        out.extend(
+            value.to_be_bytes().get(..length - 1).unwrap_or_default(),
+            emit,
+        )?;
         Ok(true)
     }
 }
@@ -657,8 +651,8 @@ impl Stage for Lzw {
                     break;
                 }
                 let shift = self.bit_count - length;
-                let code = u16::try_from((self.bits >> shift) & ((1 << length) - 1))
-                    .unwrap_or(LZW_END);
+                let code =
+                    u16::try_from((self.bits >> shift) & ((1 << length) - 1)).unwrap_or(LZW_END);
                 self.bit_count = shift;
                 self.bits &= (1 << shift) - 1;
                 if !self.code(code, &mut out, emit)? {
@@ -704,10 +698,8 @@ impl Flate {
                     return Ok(());
                 }
                 Ok(MZStatus::Ok) if result.bytes_consumed > 0 || result.bytes_written > 0 => {}
-                // More input is needed (or there is none: a truncated stream
-                // ends with what it decoded, as in hayro-syntax).
-                Ok(_) | Err(MZError::Buf) => return Ok(()),
-                Err(_) => return Err(Stop::Irregular),
+                Ok(_) | Err(MZError::Buf) if !last => return Ok(()),
+                Ok(_) | Err(_) => return Err(Stop::Irregular),
             }
         }
     }
@@ -725,10 +717,14 @@ impl Stage for Flate {
         if self.head.len() < 2 {
             return Ok(());
         }
-        self.start();
         let head = std::mem::take(&mut self.head);
-        let skip = if is_zlib_header(&head) { 2 } else { 0 };
-        self.inflate(head.get(skip..).unwrap_or_default(), emit, false)
+        let format = if is_zlib_header(&head) {
+            DataFormat::Zlib
+        } else {
+            DataFormat::Raw
+        };
+        self.state = Some(InflateState::new_boxed(format));
+        self.inflate(&head, emit, false)
     }
 
     fn finish(&mut self, emit: &mut Emit<'_>) -> Result<(), Stop> {
@@ -737,17 +733,11 @@ impl Stage for Flate {
         }
         if self.state.is_none() {
             // Fewer than two bytes: raw deflate data.
-            self.start();
+            self.state = Some(InflateState::new_boxed(DataFormat::Raw));
             let head = std::mem::take(&mut self.head);
             return self.inflate(&head, emit, true);
         }
         self.inflate(&[], emit, true)
-    }
-}
-
-impl Flate {
-    fn start(&mut self) {
-        self.state = Some(InflateState::new_boxed(DataFormat::Raw));
     }
 }
 

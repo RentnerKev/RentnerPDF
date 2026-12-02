@@ -16,19 +16,21 @@
 //! - **Streams:** cross-reference and object streams are decoded completely
 //!   (see [`super::decode`]).
 //!
-//! The model counts each as bytes read, decoded or allocated, always as at
-//! least what hayro-syntax spends: it charges every position where the
+//! The model estimates bytes read, decoded or allocated. It charges every position where the
 //! repair scan *could* start reading (every `<<`, every object header),
 //! takes every object definition, cross-reference entry and object-stream
 //! member the file contains as a candidate for a lookup (the largest object
 //! a number can resolve to counts), and treats every page-tree node as
-//! looked up, with the largest inherited resources. Valid files cost a few
-//! times their size; files built to make hayro-syntax spin exceed the budget
-//! here, after work bounded by the budget itself.
+//! looked up, with the largest inherited resources. The preflight uses the
+//! same budget as the parser work it estimates.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use super::decode::{self, Filter, Params, Refusal};
+use hayro_syntax::object::{Array, Dict, FromBytes, MaybeRef, Object};
+
+use super::content;
+use super::decode::{self, Refusal};
 use super::lexer::{Entry, Item, Outcome, Span, Value};
 use super::meter::{Exceeded, Meter};
 
@@ -48,6 +50,8 @@ const MAX_ITEMS: usize = 1 << 20;
 /// Keys the model reads from dictionaries.
 const KEYS: &[&[u8]] = &[
     b"Type",
+    b"Root",
+    b"Encrypt",
     b"Kids",
     b"Pages",
     b"Resources",
@@ -63,6 +67,8 @@ const KEYS: &[&[u8]] = &[
     b"W",
     b"Size",
     b"Index",
+    b"Prev",
+    b"XRefStm",
     b"N",
     b"First",
 ];
@@ -89,12 +95,10 @@ fn keep(key: &[u8]) -> bool {
 ///
 /// [`Refusal::Budget`] beyond `cap`, [`Refusal::Predictor`] for stream
 /// parameters that abort hayro-syntax.
-pub(super) fn parse_work(data: &[u8], cap: u64) -> Result<u64, Refusal> {
-    let passes = if find(data, 0, b"Encrypt").is_some() { 2 } else { 1 };
+pub(super) fn parse_work(data: &[u8], cap: u64) -> Result<ParseWork, Refusal> {
     let mut model = Model {
         meter: Meter::new(cap),
-        passes,
-        buffers: vec![data.to_vec()],
+        buffers: vec![Cow::Borrowed(data)],
         dicts: HashMap::new(),
         defs: HashMap::new(),
         headers: HashMap::new(),
@@ -102,8 +106,22 @@ pub(super) fn parse_work(data: &[u8], cap: u64) -> Result<u64, Refusal> {
         members: Vec::new(),
         containers: HashSet::new(),
     };
-    model.run()?;
-    Ok(model.meter.used())
+    let lookups = model.run()?;
+    Ok(ParseWork {
+        bytes: model.meter.used(),
+        lookups,
+    })
+}
+
+pub(super) struct ParseWork {
+    pub(super) bytes: u64,
+    lookups: HashMap<u32, u64>,
+}
+
+impl ParseWork {
+    pub(super) fn lookup(&self, number: u32) -> u64 {
+        self.lookups.get(&number).copied().unwrap_or(LOOKUP_BYTES)
+    }
 }
 
 /// A position in the file (buffer 0) or a decoded object stream.
@@ -126,16 +144,17 @@ struct Def {
 #[derive(Debug, Clone, Copy)]
 struct StreamData {
     start: usize,
-    /// The end of the longest data hayro-syntax can take.
+    /// End when the length is known during cross-reference loading or repair.
     end: usize,
+    /// End when a length reference resolves in a populated cross-reference.
+    resolved_end: Option<usize>,
+    ambiguous_length: bool,
 }
 
-struct Model {
+struct Model<'a> {
     meter: Meter,
-    /// How often the repair scan runs: twice for files with `/Encrypt`.
-    passes: u64,
     /// The file, then the decoded object streams.
-    buffers: Vec<Vec<u8>>,
+    buffers: Vec<Cow<'a, [u8]>>,
     /// Dictionaries read so far: their entries with [`KEYS`] and where
     /// reading them ended.
     dicts: HashMap<At, (Vec<Entry>, Outcome)>,
@@ -151,31 +170,45 @@ struct Model {
     containers: HashSet<u32>,
 }
 
-impl Model {
-    fn run(&mut self) -> Result<(), Refusal> {
-        let length = self.buffers.first().map_or(0, Vec::len);
+impl Model<'_> {
+    fn run(&mut self) -> Result<HashMap<u32, u64>, Refusal> {
+        let length = self.data(0).len();
         // Hashing, the version, the cross-reference data.
         self.meter.charge_bytes(length, 2)?;
         self.scan()?;
         self.xref_tables()?;
+        self.xref_headers()?;
         self.streams()?;
-        let offsets = self.offsets()?;
-        self.lookups(&offsets)?;
-        self.page_tree(&offsets)?;
-        Ok(())
+        let lookups = self.lookup_costs()?;
+        self.lookups(&lookups)?;
+        self.page_tree(&lookups)?;
+        Ok(lookups)
     }
 
     fn data(&self, buffer: usize) -> &[u8] {
-        self.buffers.get(buffer).map_or(&[], Vec::as_slice)
+        self.buffers.get(buffer).map_or(&[], Cow::as_ref)
     }
 
     fn span(&self, at: At) -> Span<'_> {
         Span::new(self.data(at.buffer), at.position, self.meter.left())
     }
 
+    fn value(&mut self, at: At, end: usize) -> Result<Value, Refusal> {
+        let length = end.saturating_sub(at.position);
+        self.meter.charge_bytes(length, 1)?;
+        let data = self.data(at.buffer).get(..end).ok_or(Refusal::Budget)?;
+        let span = Span::new(data, at.position, u64::MAX);
+        let max_items = usize::try_from(self.meter.left() / RECORD_BYTES)
+            .unwrap_or(usize::MAX)
+            .min(MAX_ITEMS);
+        let mut items = max_items;
+        let value = span.read_value(at.position, &mut items)?;
+        self.meter.charge_bytes(max_items - items, RECORD_BYTES)?;
+        Ok(value)
+    }
+
     /// The repair scan as an upper bound, and the object definitions.
     fn scan(&mut self) -> Result<(), Refusal> {
-        let passes = self.passes;
         let length = self.data(0).len();
         let mut position = 0;
         while position < length {
@@ -187,8 +220,15 @@ impl Model {
                     buffer: 0,
                     position,
                 };
-                let end = self.dict(at)?.1.position();
-                self.meter.charge_bytes(end - position, 2 * passes)?;
+                let (entries, outcome) = self.dict(at)?;
+                if matches!(outcome, Outcome::Done(_))
+                    && entries.iter().any(|entry| entry.key == b"Root")
+                    && entries.iter().any(|entry| entry.key == b"Encrypt")
+                {
+                    return Err(Refusal::Encrypted);
+                }
+                let read = outcome.position() - position;
+                self.meter.charge_bytes(read, 2)?;
             } else if byte.is_ascii_digit()
                 && (position == 0
                     || !self
@@ -196,7 +236,7 @@ impl Model {
                         .get(position - 1)
                         .is_some_and(u8::is_ascii_digit))
             {
-                self.header(position, passes)?;
+                self.header(position)?;
             }
             position += 1;
         }
@@ -205,35 +245,36 @@ impl Model {
 
     /// A possible object header at `position`: the attempt and, when it
     /// is one, the object after it.
-    fn header(&mut self, position: usize, passes: u64) -> Result<(), Refusal> {
+    fn header(&mut self, position: usize) -> Result<(), Refusal> {
+        if self.headers.contains_key(&position) {
+            return Ok(());
+        }
         let at = At {
             buffer: 0,
             position,
         };
         let (found, reached) = self.span(at).header(position)?;
-        self.meter.charge_bytes(reached - position, passes)?;
+        self.meter.charge_bytes(reached - position, 1)?;
         let Some((number, after)) = found else {
             return Ok(());
         };
         let span = self.span(at);
         let body = span.trivia(after)?;
-        let end = span.object(body)?.position();
+        let (outcome, depth) = span.object_work(body)?;
+        let end = outcome.position();
         let mut stream = None;
         if span.starts_with(body, b"<<") {
             let after_dict = span.trivia(end)?;
-            if span.starts_with(after_dict, b"stream") {
-                let start = after_dict + 6;
-                let start = if span.starts_with(start, b"\r\n") {
-                    start + 2
-                } else if span.starts_with(start, b"\n") || span.starts_with(start, b"\r") {
-                    start + 1
-                } else {
-                    start
-                };
-                stream = Some(StreamData { start, end: start });
+            if let Some(start) = stream_start(span, after_dict) {
+                stream = Some(StreamData {
+                    start,
+                    end: start,
+                    resolved_end: None,
+                    ambiguous_length: false,
+                });
             }
         }
-        self.meter.charge_bytes(end - position, passes)?;
+        self.meter.charge_bytes(end - position, depth)?;
         self.meter.charge(RECORD_BYTES)?;
         let body = At {
             buffer: 0,
@@ -241,12 +282,59 @@ impl Model {
         };
         let mut cost = u64::try_from(end - position)
             .unwrap_or(u64::MAX)
+            .saturating_mul(depth)
             .saturating_add(LOOKUP_BYTES);
         if stream.is_none() {
             cost = cost.saturating_add(8);
         }
-        self.defs.entry(number).or_default().push(Def { body, cost, stream });
+        self.defs
+            .entry(number)
+            .or_default()
+            .push(Def { body, cost, stream });
         self.headers.insert(position, (number, cost));
+        Ok(())
+    }
+
+    /// Also consider the exact offsets used to open cross-reference streams.
+    fn xref_headers(&mut self) -> Result<(), Refusal> {
+        let keyword = b"startxref";
+        if let Some(position) = self
+            .data(0)
+            .windows(keyword.len())
+            .rposition(|w| w == keyword)
+        {
+            let span = Span::new(self.data(0), position, self.meter.left());
+            let start = span.trivia(position + keyword.len())?;
+            if let Some((offset, end)) = span.unsigned(start)? {
+                self.meter.charge_bytes(end - position, 1)?;
+                self.header_at_offset(offset)?;
+            }
+        }
+        let dicts: Vec<At> = self.dicts.keys().copied().collect();
+        for at in dicts {
+            for key in [&b"Prev"[..], b"XRefStm"] {
+                if let Some(offset) = self
+                    .entry(at, key)?
+                    .and_then(|value| value.integer())
+                    .and_then(|offset| u64::try_from(offset).ok())
+                {
+                    self.header_at_offset(offset)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn header_at_offset(&mut self, offset: u64) -> Result<(), Refusal> {
+        let data = self.data(0);
+        if let Ok(offset) = usize::try_from(offset)
+            && offset < data.len()
+        {
+            let span = Span::new(data, offset, self.meter.left());
+            let start = span.trivia(offset)?;
+            self.meter.charge_bytes(start - offset, 1)?;
+            self.header(start)?;
+        }
         Ok(())
     }
 
@@ -254,7 +342,9 @@ impl Model {
     fn dict(&mut self, at: At) -> Result<&(Vec<Entry>, Outcome), Refusal> {
         if !self.dicts.contains_key(&at) {
             let read = self.span(at).dict(at.position, keep)?;
-            self.meter.charge(RECORD_BYTES)?;
+            self.meter
+                .charge_bytes(read.1.position() - at.position, 1)?;
+            self.meter.charge_bytes(1 + read.0.len(), RECORD_BYTES)?;
             self.dicts.insert(at, read);
         }
         self.dicts.get(&at).ok_or(Refusal::Budget)
@@ -268,13 +358,17 @@ impl Model {
             .iter()
             .find(|entry| entry.key == key)
             .map(|entry| (entry.start, entry.end));
-        let Some((start, _)) = span else {
+        let Some((start, end)) = span else {
             return Ok(None);
         };
-        let mut items = MAX_ITEMS;
-        let value = self.span(at).read_value(start, &mut items)?;
-        self.meter.charge_bytes(MAX_ITEMS - items, RECORD_BYTES)?;
-        Ok(Some(value))
+        self.value(
+            At {
+                position: start,
+                ..at
+            },
+            end,
+        )
+        .map(Some)
     }
 
     /// The span length of the value of `key` in the dictionary at `at`.
@@ -295,17 +389,16 @@ impl Model {
         let Value::Reference(number) = value else {
             return Ok(Vec::new());
         };
-        let bodies: Vec<At> = self
-            .defs
-            .get(&number)
-            .map(|defs| defs.iter().map(|def| def.body).collect())
-            .unwrap_or_default();
-        let mut values = Vec::with_capacity(bodies.len());
-        for body in bodies {
-            let mut items = MAX_ITEMS;
-            let value = self.span(body).read_value(body.position, &mut items)?;
-            self.meter.charge_bytes(MAX_ITEMS - items, RECORD_BYTES)?;
-            values.push((value, body));
+        let count = self.defs.get(&number).map_or(0, Vec::len);
+        self.meter.charge_bytes(count, RECORD_BYTES)?;
+        let mut values = Vec::with_capacity(count);
+        for index in 0..count {
+            let Some(def) = self.def(number, index) else {
+                continue;
+            };
+            let end = self.span(def.body).value(def.body.position)?.position();
+            let value = self.value(def.body, end)?;
+            values.push((value, def.body));
         }
         Ok(values)
     }
@@ -330,39 +423,38 @@ impl Model {
         let mut from = 0;
         while let Some(keyword) = find(self.data(0), from, b"xref") {
             from = keyword + 4;
-            let (entries, read) = self.xref_table(from)?;
-            self.meter
-                .charge_bytes(read, 20 + XREF_ENTRY_BYTES)?;
+            let (entries, work) = self.xref_table(from)?;
+            self.meter.charge(work)?;
             self.xref.extend(entries);
         }
         Ok(())
     }
 
     /// The entries of the table after an `xref` keyword ending at `from`,
-    /// and how many entries were read.
-    fn xref_table(&self, from: usize) -> Result<(Vec<(u32, usize)>, usize), Refusal> {
+    /// and the work spent reading them.
+    fn xref_table(&self, from: usize) -> Result<(Vec<(u32, usize)>, u64), Refusal> {
         let span = self.span(At {
             buffer: 0,
             position: from,
         });
         let mut entries = Vec::new();
-        let mut read = 0_usize;
+        let mut meter = Meter::new(self.meter.left());
         let mut position = from;
         loop {
-            position = skip_white(span.data, position);
+            position = span.whitespace(position)?;
             let Some((start, after)) = span.unsigned(position)? else {
                 break;
             };
-            let after = skip_white(span.data, after);
+            let after = span.whitespace(after)?;
             let Some((count, after)) = span.unsigned(after)? else {
                 break;
             };
-            position = skip_white(span.data, after);
+            position = span.whitespace(after)?;
             for index in 0..count {
-                let Some(entry) = span.data.get(position..position + 20) else {
+                let Some(entry) = span.data.get(position..position.saturating_add(20)) else {
                     break;
                 };
-                read += 1;
+                meter.charge(20 + XREF_ENTRY_BYTES)?;
                 position += 20;
                 let offset = entry
                     .get(..10)
@@ -379,22 +471,14 @@ impl Model {
                 break;
             }
         }
-        Ok((entries, read))
+        meter.charge_bytes(position - from, 1)?;
+        Ok((entries, meter.used()))
     }
 
     /// Stream data, then the cross-reference and object streams hayro-syntax
     /// decodes while it parses.
     fn streams(&mut self) -> Result<(), Refusal> {
-        let streams: Vec<(u32, usize)> = self
-            .defs
-            .iter()
-            .flat_map(|(number, defs)| {
-                defs.iter()
-                    .enumerate()
-                    .filter(|(_, def)| def.stream.is_some())
-                    .map(|(index, _)| (*number, index))
-            })
-            .collect();
+        let streams = self.stream_definitions();
         for &(number, index) in &streams {
             self.stream_extent(number, index)?;
         }
@@ -402,8 +486,66 @@ impl Model {
         for &(number, index) in &streams {
             self.xref_stream(number, index)?;
         }
-        for &(number, index) in &streams {
+        let mut index = 0;
+        while let Some(&(_, offset)) = self.xref.get(index) {
+            index += 1;
+            self.header_at_offset(offset as u64)?;
+        }
+        self.check_repair_streams()?;
+        for (number, index) in self.stream_definitions() {
+            let Some(stream) = self.def(number, index).and_then(|def| def.stream) else {
+                continue;
+            };
+            if stream.end == stream.start {
+                self.stream_extent(number, index)?;
+            }
             self.object_stream(number, index)?;
+        }
+        Ok(())
+    }
+
+    fn stream_definitions(&self) -> Vec<(u32, usize)> {
+        self.defs
+            .iter()
+            .flat_map(|(number, defs)| {
+                defs.iter()
+                    .enumerate()
+                    .filter(|(_, def)| def.stream.is_some())
+                    .map(|(index, _)| (*number, index))
+            })
+            .collect()
+    }
+
+    fn check_repair_streams(&mut self) -> Result<(), Refusal> {
+        let known: HashSet<At> = self
+            .defs
+            .values()
+            .flatten()
+            .filter(|def| def.stream.is_some())
+            .map(|def| def.body)
+            .collect();
+        let unchecked: Vec<(At, usize)> = self
+            .dicts
+            .iter()
+            .filter_map(|(&at, (entries, end))| {
+                (matches!(end, Outcome::Done(_))
+                    && entries.iter().any(|entry| entry.key == b"Type")
+                    && !known.contains(&at))
+                .then_some((at, end.position()))
+            })
+            .collect();
+        for (at, dict_end) in unchecked {
+            if self.entry(at, b"Type")? != Some(Value::Name(b"ObjStm".to_vec())) {
+                continue;
+            }
+            let span = Span::new(self.data(0), dict_end, self.meter.left());
+            let end = span.trivia(dict_end)?;
+            if stream_start(span, end).is_some() {
+                return Err(Refusal::Structure(
+                    "object stream outside an indirect object",
+                ));
+            }
+            self.meter.charge_bytes(end - dict_end, 1)?;
         }
         Ok(())
     }
@@ -422,199 +564,106 @@ impl Model {
             return Ok(());
         };
         let length = self.entry(def.body, b"Length")?;
+        let indirect = matches!(length, Some(Value::Reference(_)));
         let lengths = self.integers(length)?;
-        let left = self.meter.left();
-        let data = self.data(0);
-        let fallback = find_within(data, stream.start, b"endstream", left)?;
-        let mut end = fallback;
-        let mut verified = false;
+        let mut resolved_end = None;
+        let mut ambiguous_length = indirect && lengths.is_empty();
         for length in lengths {
-            let Some(candidate) = usize::try_from(length)
+            let Some(candidate) = u32::try_from(length)
                 .ok()
-                .and_then(|length| stream.start.checked_add(length))
+                .and_then(|length| stream.start.checked_add(length as usize))
             else {
                 continue;
             };
-            if candidate <= data.len()
-                && data
-                    .get(skip_white(data, candidate)..)
-                    .is_some_and(|rest| rest.starts_with(b"endstream"))
-            {
-                verified = true;
-                end = end.max(candidate);
+            let data = self.data(0);
+            if candidate > data.len() {
+                continue;
+            }
+            let span = Span::new(data, candidate, self.meter.left());
+            let after = span.whitespace(candidate)?;
+            let valid = span.starts_with(after, b"endstream");
+            self.meter.charge_bytes(after - candidate, 1)?;
+            if valid {
+                ambiguous_length |= resolved_end.is_some_and(|end| end != candidate);
+                resolved_end = Some(candidate);
             }
         }
-        // The fallback searches for `endstream` on every read.
-        let search = if verified {
-            0
+        let (end, search) = if let Some(end) = resolved_end.filter(|_| !indirect) {
+            (end, 0)
         } else {
-            u64::try_from(fallback - stream.start).unwrap_or(u64::MAX)
+            let data = self.data(0);
+            let fallback = find_within(data, stream.start, b"endstream", self.meter.left())?;
+            let end = data
+                .get(stream.start..fallback)
+                .map_or(stream.start, |raw| {
+                    stream.start
+                        + raw
+                            .iter()
+                            .rposition(|byte| !super::lexer::is_white(*byte))
+                            .map_or(0, |index| index + 1)
+                });
+            (
+                end,
+                u64::try_from(fallback - stream.start).unwrap_or(u64::MAX),
+            )
         };
         self.meter.charge(search)?;
-        if let Some(def) = self.defs.get_mut(&number).and_then(|defs| defs.get_mut(index)) {
+        if let Some(def) = self
+            .defs
+            .get_mut(&number)
+            .and_then(|defs| defs.get_mut(index))
+        {
             def.stream = Some(StreamData {
                 start: stream.start,
                 end,
+                resolved_end: resolved_end.filter(|candidate| *candidate != end),
+                ambiguous_length,
             });
             def.cost = def.cost.saturating_add(search);
         }
         Ok(())
     }
 
-    /// The filters of the stream whose dictionary is at `dict`, as every
-    /// candidate list hayro-syntax can read (references can resolve to
-    /// several definitions).
-    fn filters(&mut self, dict: At) -> Result<Vec<Vec<(Filter, Params)>>, Refusal> {
-        // hayro-syntax tries `/F` and `/Filter`, a name before an array, and
-        // `/DP` before `/DecodeParms`: every value counts as a candidate.
-        let mut filters = Vec::new();
-        for key in [&b"F"[..], b"Filter"] {
-            filters.extend(self.candidates(dict, key)?);
-        }
-        filters.retain(|value| matches!(value, Value::Name(_) | Value::Array(_)));
-        let mut params = Vec::new();
-        for key in [&b"DP"[..], b"DecodeParms"] {
-            params.extend(self.candidates(dict, key)?);
-        }
-        params.retain(|value| matches!(value, Value::Dict(_) | Value::Array(_)));
-        if params.is_empty() {
-            params.push(Value::Other);
-        }
-        let mut chains = Vec::new();
-        for filter in &filters {
-            for params in &params {
-                chains.push(self.chain(filter, params, dict.buffer)?);
-            }
-        }
-        if chains.is_empty() {
-            chains.push(Vec::new());
-        }
-        Ok(chains)
-    }
-
-    /// The value of `key` in the dictionary at `at`, or the values the
-    /// definitions it refers to hold.
-    fn candidates(&mut self, at: At, key: &[u8]) -> Result<Vec<Value>, Refusal> {
-        Ok(match self.entry(at, key)? {
-            None => Vec::new(),
-            Some(value @ Value::Reference(_)) => self
-                .resolve(value)?
-                .into_iter()
-                .map(|(value, _)| value)
-                .collect(),
-            Some(value) => vec![value],
-        })
-    }
-
-    fn chain(
-        &mut self,
-        filter: &Value,
-        params: &Value,
-        buffer: usize,
-    ) -> Result<Vec<(Filter, Params)>, Refusal> {
-        let names: Vec<&[u8]> = match filter {
-            Value::Name(name) => vec![name.as_slice()],
-            Value::Array(items) => items
-                .iter()
-                .filter_map(|item| match item {
-                    Value::Name(name) => Some(name.as_slice()),
-                    _ => None,
-                })
-                .collect(),
-            _ => Vec::new(),
-        };
-        let single = matches!(filter, Value::Name(_));
-        let mut chain = Vec::new();
-        for (index, name) in names.into_iter().enumerate() {
-            let params_value = match (single, params) {
-                (true, Value::Dict(at)) => Some(*at),
-                (false, Value::Array(items)) => match items.get(index) {
-                    Some(Value::Dict(at)) => Some(*at),
-                    _ => None,
-                },
-                _ => None,
-            };
-            let params = match params_value {
-                Some(position) => self.params(At { buffer, position })?,
-                None => Params::default(),
-            };
-            if let Some(filter) = Filter::from_name(name) {
-                chain.push((filter, params));
-            }
-        }
-        Ok(chain)
-    }
-
-    /// Predictor parameters, read like hayro-syntax's typed lookups: values
-    /// that do not fit the type fall back to the default.
-    fn params(&mut self, at: At) -> Result<Params, Refusal> {
-        let span = self.span(at);
-        let (entries, _) = span.dict(at.position, |key| {
-            matches!(
-                key,
-                b"Predictor" | b"Colors" | b"BitsPerComponent" | b"Columns" | b"EarlyChange"
-            )
-        })?;
-        let mut values = Vec::with_capacity(entries.len());
-        for entry in entries {
-            let mut items = 0;
-            values.push((entry.key, span.read_value(entry.start, &mut items)?));
-        }
-        let mut params = Params::default();
-        for (key, value) in values {
-            let integers = self.integers(Some(value))?;
-            // Several candidates: the one that makes the row longest.
-            let small = integers
-                .iter()
-                .filter_map(|value| u8::try_from(*value).ok())
-                .max();
-            match key.as_slice() {
-                b"Predictor" => params.predictor = small.unwrap_or(1),
-                b"Colors" => params.colors = small.unwrap_or(1),
-                b"BitsPerComponent" => params.bits = small.unwrap_or(8),
-                b"EarlyChange" => params.early_change = small.is_none_or(|value| value != 0),
-                b"Columns" => {
-                    params.columns = integers
-                        .iter()
-                        .filter_map(|value| usize::try_from(*value).ok())
-                        .max()
-                        .unwrap_or(1);
-                }
-                _ => {}
-            }
-        }
-        Ok(params)
-    }
-
-    /// Decodes the data of a stream definition through every candidate
-    /// filter list and keeps the longest output, counting all of it.
-    fn decode(&mut self, def: Def, collect: bool) -> Result<Vec<u8>, Refusal> {
+    /// Decodes cross-reference and object streams before hayro can load them.
+    /// The dummy context in a cross-reference stream sees only direct values.
+    /// An object stream can also be loaded once its length reference resolves.
+    fn decode(&mut self, def: Def, object_stream: bool) -> Result<Vec<Vec<u8>>, Refusal> {
         let Some(stream) = def.stream else {
             return Ok(Vec::new());
         };
-        let chains = self.filters(def.body)?;
+        if object_stream && stream.ambiguous_length {
+            return Err(Refusal::Structure(
+                "unresolved or ambiguous object stream length",
+            ));
+        }
+        let dict_end = self.dict(def.body)?.1.position();
+        self.meter.charge_bytes(dict_end - def.body.position, 4)?;
         let Self { meter, buffers, .. } = self;
-        let raw = buffers
-            .first()
-            .and_then(|data| data.get(stream.start..stream.end))
-            .unwrap_or_default();
-        let mut longest = Vec::new();
-        for chain in chains {
+        let data = buffers.first().ok_or(Refusal::Budget)?;
+        let Some(dict) = data
+            .get(def.body.position..dict_end)
+            .and_then(Dict::from_bytes)
+        else {
+            return Ok(Vec::new());
+        };
+        if object_stream {
+            check_object_stream_fields(&dict, meter)?;
+        }
+        let chain = content::chain(&dict, meter)?;
+        let mut variants = Vec::new();
+        let other_end = stream.resolved_end.filter(|_| object_stream);
+        for end in [Some(stream.end), other_end].into_iter().flatten() {
+            let raw = data.get(stream.start..end).unwrap_or_default();
             let mut output = Vec::new();
             if decode::is_copy(&chain) {
-                // Unfiltered (or only decrypted) data is copied.
                 meter.charge_bytes(raw.len(), 1)?;
-                if collect {
-                    output = raw.to_vec();
-                }
+                output = raw.to_vec();
             } else {
-                decode::measure(raw, &chain, meter, collect.then_some(&mut output))?;
+                decode::measure(raw, &chain, meter, Some(&mut output))?;
             }
-            if output.len() >= longest.len() {
-                longest = output;
-            }
+            variants.push(output);
         }
-        Ok(longest)
+        Ok(variants)
     }
 
     /// A cross-reference stream: decoded when `/W` and `/Size` are direct
@@ -624,8 +673,9 @@ impl Model {
             return Ok(());
         };
         let widths = match self.entry(def.body, b"W")? {
-            Some(Value::Array(items)) if items.len() == 3 => items
+            Some(Value::Array(items)) if items.len() >= 3 => items
                 .iter()
+                .take(3)
                 .map(|item| item.integer().and_then(|value| u8::try_from(value).ok()))
                 .collect::<Option<Vec<u8>>>(),
             _ => None,
@@ -656,7 +706,9 @@ impl Model {
                 .collect(),
             _ => vec![(0, size)],
         };
-        let decoded = self.decode(def, true)?;
+        let Some(decoded) = self.decode(def, false)?.pop() else {
+            return Ok(());
+        };
         let mut reader = decoded.as_slice();
         let mut take = |width: u8| -> Option<u64> {
             let (bytes, rest) = reader.split_at_checked(usize::from(width))?;
@@ -713,26 +765,32 @@ impl Model {
             return Ok(());
         }
         let before = self.meter.used();
-        let decoded = self.decode(def, true)?;
+        let variants = self.decode(def, true)?;
         if typed {
             // The repair scan reads the stream with its fallback search and
             // decodes it again.
-            let work = self.meter.used().saturating_sub(before).saturating_add(def.cost);
-            self.meter.charge(work.saturating_mul(self.passes))?;
+            let work = self
+                .meter
+                .used()
+                .saturating_sub(before)
+                .saturating_add(def.cost);
+            self.meter.charge(work)?;
         }
-        let counts = self.entry(def.body, b"N")?;
-        let counts = self.integers(counts)?;
-        let firsts = self.entry(def.body, b"First")?;
-        let firsts = self.integers(firsts)?;
-        let buffer = self.buffers.len();
-        self.buffers.push(decoded);
-        for &count in &counts {
-            for &first in &firsts {
-                let (Ok(count), Ok(first)) = (u64::try_from(count), usize::try_from(first)) else {
-                    continue;
-                };
-                self.members_of(buffer, count, first)?;
-            }
+        let count = self
+            .entry(def.body, b"N")?
+            .and_then(|value| value.integer())
+            .and_then(|value| u64::try_from(value).ok());
+        let first = self
+            .entry(def.body, b"First")?
+            .and_then(|value| value.integer())
+            .and_then(|value| usize::try_from(value).ok());
+        let (Some(count), Some(first)) = (count, first) else {
+            return Ok(());
+        };
+        for decoded in variants {
+            let buffer = self.buffers.len();
+            self.buffers.push(Cow::Owned(decoded));
+            self.members_of(buffer, count, first)?;
         }
         Ok(())
     }
@@ -758,26 +816,28 @@ impl Model {
             let Ok(number) = u32::try_from(number) else {
                 break;
             };
-            let member = match usize::try_from(relative)
-                .ok()
-                .and_then(|relative| first.checked_add(relative))
-            {
-                Some(offset)
-                    if offset < span.data.len() && last.is_none_or(|last| offset > last) =>
-                {
-                    let start = span.trivia(offset)?;
-                    Some((start, span.object(start)?.position()))
-                }
-                _ => None,
+            let relative = usize::try_from(relative)
+                .map_err(|_| Refusal::Structure("object stream member offset out of range"))?;
+            let offset = first.checked_add(relative).ok_or(Refusal::Structure(
+                "object stream member offset out of range",
+            ))?;
+            let member = if offset < span.data.len() && last.is_none_or(|last| offset > last) {
+                let start = span.trivia(offset)?;
+                let (outcome, depth) = span.object_work(start)?;
+                Some((start, outcome.position(), depth))
+            } else {
+                None
             };
             self.meter.charge(MEMBER_BYTES)?;
-            let Some((start, end)) = member else {
+            let Some((start, end, depth)) = member else {
                 continue;
             };
             last = Some(start);
             self.meter.charge(RECORD_BYTES)?;
+            self.meter.charge_bytes(end - start, depth)?;
             let cost = u64::try_from(end - start)
                 .unwrap_or(u64::MAX)
+                .saturating_mul(depth)
                 .saturating_add(LOOKUP_BYTES);
             self.defs.entry(number).or_default().push(Def {
                 body: At {
@@ -793,33 +853,40 @@ impl Model {
 
     /// The most a lookup of `number` reads: any definition with that
     /// number, and whatever its cross-reference offsets point at.
-    fn lookup_cost(&self, number: u32, offsets: &HashMap<u32, Vec<usize>>) -> u64 {
-        let defined = self
-            .defs
-            .get(&number)
-            .map_or(0, |defs| defs.iter().map(|def| def.cost).max().unwrap_or(0));
-        let pointed = offsets.get(&number).map_or(0, |offsets| {
-            offsets
-                .iter()
-                .filter_map(|offset| self.headers.get(offset).map(|(_, cost)| *cost))
-                .max()
-                .unwrap_or(0)
-        });
-        defined.max(pointed).saturating_add(LOOKUP_BYTES)
+    fn lookup_costs(&mut self) -> Result<HashMap<u32, u64>, Refusal> {
+        self.meter.charge_bytes(
+            self.defs.len().saturating_add(self.xref.len()),
+            XREF_ENTRY_BYTES,
+        )?;
+        let mut costs = HashMap::new();
+        for (&number, definitions) in &self.defs {
+            let cost = definitions.iter().map(|def| def.cost).max().unwrap_or(0);
+            costs.insert(number, cost.saturating_add(LOOKUP_BYTES));
+        }
+        for &(number, offset) in &self.xref {
+            if let Some((_, cost)) = self.headers.get(&offset) {
+                let entry = costs.entry(number).or_insert(LOOKUP_BYTES);
+                *entry = (*entry).max(cost.saturating_add(LOOKUP_BYTES));
+            }
+        }
+        Ok(costs)
     }
 
     /// Lookups of every entry and definition: hayro-syntax reads each one
     /// when the page tree cannot be read (`new_brute_force`) and while it
     /// copies the letterhead page's objects.
-    fn lookups(&mut self, offsets: &HashMap<u32, Vec<usize>>) -> Result<(), Refusal> {
+    fn lookups(&mut self, costs: &HashMap<u32, u64>) -> Result<(), Refusal> {
         let mut total = 0_u64;
         for &(_, offset) in &self.xref {
-            let cost = self.headers.get(&offset).map_or(LOOKUP_BYTES, |(_, cost)| *cost);
+            let cost = self
+                .headers
+                .get(&offset)
+                .map_or(LOOKUP_BYTES, |(_, cost)| *cost);
             total = total.saturating_add(cost.saturating_mul(2));
         }
         // Object streams are decoded once; their members are parsed anew.
         for &(number, _, _) in &self.members {
-            let cost = self.lookup_cost(number, offsets);
+            let cost = costs.get(&number).copied().unwrap_or(LOOKUP_BYTES);
             total = total.saturating_add(cost.saturating_mul(2));
         }
         for defs in self.defs.values() {
@@ -831,38 +898,16 @@ impl Model {
         Ok(())
     }
 
-    /// Cross-reference offsets by object number.
-    fn offsets(&mut self) -> Result<HashMap<u32, Vec<usize>>, Refusal> {
-        let mut offsets: HashMap<u32, Vec<usize>> = HashMap::new();
-        for &(number, offset) in &self.xref {
-            offsets.entry(number).or_default().push(offset);
-        }
-        self.meter
-            .charge_bytes(self.xref.len(), XREF_ENTRY_BYTES)?;
-        Ok(offsets)
-    }
-
-    /// Dictionaries a number can resolve to: definitions with that number
-    /// and whatever its cross-reference offsets point at.
-    fn dict_bodies(&self, number: u32, offsets: &HashMap<u32, Vec<usize>>) -> Vec<At> {
+    /// Dictionaries a number can resolve to. The parser verifies the ID
+    /// when it follows a cross-reference pointer.
+    fn dict_bodies(&mut self, number: u32) -> Result<Vec<At>, Refusal> {
+        let count = self.defs.get(&number).map_or(0, Vec::len);
+        self.meter.charge_bytes(count, LOOKUP_BYTES)?;
         let mut bodies: Vec<At> = self
             .defs
             .get(&number)
             .map(|defs| defs.iter().map(|def| def.body).collect())
             .unwrap_or_default();
-        if let Some(offsets) = offsets.get(&number) {
-            for offset in offsets {
-                if let Some((other, _)) = self.headers.get(offset)
-                    && let Some(defs) = self.defs.get(other)
-                {
-                    bodies.extend(
-                        defs.iter()
-                            .filter(|def| def.body.buffer == 0)
-                            .map(|def| def.body),
-                    );
-                }
-            }
-        }
         bodies.retain(|body| {
             self.data(body.buffer)
                 .get(body.position..)
@@ -870,13 +915,13 @@ impl Model {
         });
         bodies.sort_by_key(|body| (body.buffer, body.position));
         bodies.dedup();
-        bodies
+        Ok(bodies)
     }
 
     /// The page tree: every node and page hayro-syntax can visit, each with
     /// its lookups, attributes and resources. Pages without resources of
     /// their own count with the largest resources any page-tree node has.
-    fn page_tree(&mut self, offsets: &HashMap<u32, Vec<usize>>) -> Result<(), Refusal> {
+    fn page_tree(&mut self, costs: &HashMap<u32, u64>) -> Result<(), Refusal> {
         // Nodes reached by number: page-tree roots and kids.
         let mut numbers: HashSet<u32> = HashSet::new();
         // Nodes given as direct dictionaries in `/Kids`.
@@ -906,17 +951,13 @@ impl Model {
         let mut next = 0;
         while let Some(&node) = kids_lists.get(next) {
             next += 1;
-            for item in self.kids(node)? {
-                self.meter.charge(RECORD_BYTES)?;
+            for (item, buffer) in self.kids(node)? {
                 match item {
                     Item::Reference(number) => {
                         numbers.insert(number);
                     }
                     Item::Dict(position) => {
-                        let at = At {
-                            buffer: node.buffer,
-                            position,
-                        };
+                        let at = At { buffer, position };
                         direct.push(at);
                         if self.entry(at, b"Kids")?.is_some() {
                             kids_lists.push(at);
@@ -928,18 +969,22 @@ impl Model {
         // The resources a page without its own can inherit.
         let mut inherited = 0_u64;
         for node in kids_lists.clone() {
-            inherited = inherited.max(self.resources(node, offsets)?);
+            inherited = inherited.max(self.resources(node, costs)?);
         }
         for number in numbers {
-            let mut node = 0_u64;
-            for body in self.dict_bodies(number, offsets) {
-                node = node.max(self.node(body, offsets, inherited)?);
+            let lookup = costs
+                .get(&number)
+                .copied()
+                .unwrap_or(LOOKUP_BYTES)
+                .saturating_mul(2);
+            self.meter.charge(lookup)?;
+            for body in self.dict_bodies(number)? {
+                let node = self.node(body, costs, inherited)?;
+                self.meter.charge(node)?;
             }
-            let lookup = self.lookup_cost(number, offsets).saturating_mul(2);
-            self.meter.charge(node.saturating_add(lookup))?;
         }
         for at in direct {
-            let node = self.node(at, offsets, inherited)?;
+            let node = self.node(at, costs, inherited)?;
             self.meter.charge(node)?;
         }
         // `new_brute_force`: every definition with `/Contents` is a page.
@@ -950,7 +995,7 @@ impl Model {
                 .is_some_and(|rest| rest.starts_with(b"<<"))
                 && self.entry(body, b"Contents")?.is_some()
             {
-                let node = self.node(body, offsets, 0)?;
+                let node = self.node(body, costs, 0)?;
                 self.meter.charge(node)?;
             }
         }
@@ -958,7 +1003,7 @@ impl Model {
     }
 
     /// The items of a node's `/Kids`, direct or by reference.
-    fn kids(&mut self, node: At) -> Result<Vec<Item>, Refusal> {
+    fn kids(&mut self, node: At) -> Result<Vec<(Item, usize)>, Refusal> {
         let Some(start) = self
             .dict(node)?
             .0
@@ -984,20 +1029,21 @@ impl Model {
         }
         let mut items = Vec::new();
         for array in arrays {
-            let (found, _) = self.span(array).array_items(array.position)?;
-            items.extend(found);
+            // A shared indirect /Kids array is read again for each parent.
+            let span = self.span(array);
+            let end = span.object(array.position)?.position();
+            self.meter.charge_bytes(end - array.position, 1)?;
+            let data = self.buffers.get(array.buffer).ok_or(Refusal::Budget)?;
+            let span = Span::new(data, array.position, self.meter.left());
+            let found = span.array_items(array.position, &mut self.meter, RECORD_BYTES)?;
+            items.extend(found.into_iter().map(|item| (item, array.buffer)));
         }
         Ok(items)
     }
 
     /// One visit of a page-tree node: reading it, its attributes, and for a
     /// page its resources (or the inherited ones) and its list entry.
-    fn node(
-        &mut self,
-        at: At,
-        offsets: &HashMap<u32, Vec<usize>>,
-        inherited: u64,
-    ) -> Result<u64, Refusal> {
+    fn node(&mut self, at: At, costs: &HashMap<u32, u64>, inherited: u64) -> Result<u64, Refusal> {
         let end = self.dict(at)?.1.position();
         let mut cost = u64::try_from(end - at.position)
             .unwrap_or(u64::MAX)
@@ -1012,11 +1058,11 @@ impl Model {
             b"Type",
         ] {
             if let Some(Value::Reference(number)) = self.entry(at, key)? {
-                cost = cost.saturating_add(self.lookup_cost(number, offsets));
+                cost = cost.saturating_add(costs.get(&number).copied().unwrap_or(LOOKUP_BYTES));
             }
         }
         let pages = self.entry(at, b"Kids")?.is_some();
-        let own = self.resources(at, offsets)?;
+        let own = self.resources(at, costs)?;
         let has_own = self.entry(at, b"Resources")?.is_some();
         cost = cost.saturating_add(if has_own || pages { own } else { inherited });
         Ok(cost)
@@ -1024,7 +1070,7 @@ impl Model {
 
     /// What `Resources::new` reads for a page with the resources of the
     /// node at `at`: each of the seven categories, looked up anew.
-    fn resources(&mut self, at: At, offsets: &HashMap<u32, Vec<usize>>) -> Result<u64, Refusal> {
+    fn resources(&mut self, at: At, costs: &HashMap<u32, u64>) -> Result<u64, Refusal> {
         let Some(value) = self.entry(at, b"Resources")? else {
             return Ok(0);
         };
@@ -1039,8 +1085,8 @@ impl Model {
                 });
             }
             Value::Reference(number) => {
-                cost = self.lookup_cost(number, offsets);
-                dicts = self.dict_bodies(number, offsets);
+                cost = costs.get(&number).copied().unwrap_or(LOOKUP_BYTES);
+                dicts = self.dict_bodies(number)?;
             }
             _ => {}
         }
@@ -1049,7 +1095,9 @@ impl Model {
             let mut sum = 0_u64;
             for key in RESOURCE_KEYS {
                 sum = sum.saturating_add(match self.entry(dict, key)? {
-                    Some(Value::Reference(number)) => self.lookup_cost(number, offsets),
+                    Some(Value::Reference(number)) => {
+                        costs.get(&number).copied().unwrap_or(LOOKUP_BYTES)
+                    }
                     Some(_) => self.entry_length(dict, key)?,
                     None => 0,
                 });
@@ -1080,12 +1128,60 @@ fn find(data: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
         .map(|position| from + position)
 }
 
-fn skip_white(data: &[u8], mut position: usize) -> usize {
-    while data
-        .get(position)
-        .is_some_and(|byte| super::lexer::is_white(*byte))
-    {
-        position += 1;
+fn stream_start(span: Span<'_>, position: usize) -> Option<usize> {
+    if !span.starts_with(position, b"stream") {
+        return None;
     }
-    position
+    let position = position + b"stream".len();
+    if span.starts_with(position, b"\r\n") {
+        Some(position + 2)
+    } else if span.starts_with(position, b"\n") || span.starts_with(position, b"\r") {
+        Some(position + 1)
+    } else {
+        None
+    }
+}
+
+/// A compressed object cannot supply the instructions for decoding its own
+/// stream. Require direct filter and predictor data so the preflight context
+/// and the populated parser context agree.
+fn check_object_stream_fields(dict: &Dict<'_>, meter: &mut Meter) -> Result<(), Refusal> {
+    const INDIRECT: Refusal = Refusal::Structure("indirect object stream filter or parameters");
+
+    for key in [&b"N"[..], b"First", b"F", b"Filter", b"DP", b"DecodeParms"] {
+        if dict.get_ref(key).is_some() {
+            return Err(INDIRECT);
+        }
+        if let Some(params) = dict.get::<Dict<'_>>(key) {
+            check_predictor_fields(&params, INDIRECT)?;
+        }
+        if let Some(array) = dict.get::<Array<'_>>(key) {
+            for item in array.raw_iter() {
+                meter.charge(RECORD_BYTES)?;
+                match item {
+                    MaybeRef::Ref(_) => return Err(INDIRECT),
+                    MaybeRef::NotRef(Object::Dict(params)) => {
+                        check_predictor_fields(&params, INDIRECT)?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_predictor_fields(dict: &Dict<'_>, refusal: Refusal) -> Result<(), Refusal> {
+    for key in [
+        &b"Predictor"[..],
+        b"Colors",
+        b"BitsPerComponent",
+        b"Columns",
+        b"EarlyChange",
+    ] {
+        if dict.get_ref(key).is_some() {
+            return Err(refusal);
+        }
+    }
+    Ok(())
 }

@@ -191,6 +191,14 @@ impl EngineOptions {
                 limits.max_image_pixels = limit_u64(value);
                 return Ok(());
             }
+            "maxTotalImagePixels" => {
+                limits.max_total_image_pixels = limit_u64(value);
+                return Ok(());
+            }
+            "maxLetterheadParseBytes" => {
+                limits.max_letterhead_parse_bytes = limit_u64(value);
+                return Ok(());
+            }
             _ => {
                 return Err(JsError::new(&format!(
                     "INVALID_DOCUMENT: unknown limit {name}"

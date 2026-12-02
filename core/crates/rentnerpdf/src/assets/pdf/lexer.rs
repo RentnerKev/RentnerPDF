@@ -6,8 +6,7 @@
 //! strings, names), and a scan stops only where hayro-syntax must have
 //! stopped too: at the end of the object, at the end of the data, at
 //! delimiters no object can start with (`)`, `{`, `}`, a lone `>`, a
-//! closing bracket of the wrong kind) and beyond 513 levels of nesting
-//! (hayro-syntax stops at 512). Where hayro-syntax is stricter (keys that
+//! closing bracket of the wrong kind). Where hayro-syntax is stricter (keys that
 //! are not names, malformed numbers or keywords), it fails earlier, so the
 //! extent is never too small.
 //!
@@ -15,10 +14,11 @@
 //! scan that would read beyond it fails with [`Exceeded`], so no input makes
 //! the scans themselves expensive. All loops are iterative.
 
-use super::meter::Exceeded;
+use super::decode::Refusal;
+use super::meter::{Exceeded, Meter};
 
-/// Nesting levels after which hayro-syntax has certainly stopped.
-const MAX_NESTING: usize = 513;
+/// Bound the stack required when nested values are copied into the output PDF.
+const MAX_NESTING: usize = 128;
 
 pub(super) fn is_white(byte: u8) -> bool {
     matches!(byte, 0x00 | 0x09 | 0x0A | 0x0C | 0x0D | 0x20)
@@ -106,6 +106,13 @@ impl<'a> Span<'a> {
         Ok(position)
     }
 
+    pub(super) fn whitespace(self, mut position: usize) -> Result<usize, Exceeded> {
+        while self.byte(position)?.is_some_and(is_white) {
+            position += 1;
+        }
+        Ok(position)
+    }
+
     /// The position after a run of regular characters.
     fn regular(self, mut position: usize) -> Result<usize, Exceeded> {
         while let Some(byte) = self.byte(position)? {
@@ -119,28 +126,36 @@ impl<'a> Span<'a> {
 
     /// How far hayro-syntax reads the object at `start` (no trivia before
     /// it): the end of a complete object or where reading fails.
-    pub(super) fn object(self, start: usize) -> Result<Outcome, Exceeded> {
+    pub(super) fn object(self, start: usize) -> Result<Outcome, Refusal> {
+        self.object_work(start).map(|(outcome, _)| outcome)
+    }
+
+    /// Also records the highest nesting level for subsequent reparsing by
+    /// hayro-write, which reads each nested container again as it copies it.
+    pub(super) fn object_work(self, start: usize) -> Result<(Outcome, u64), Refusal> {
         #[derive(Clone, Copy, PartialEq, Eq)]
         enum Open {
             Dict,
             Array,
         }
         let mut open: Vec<Open> = Vec::new();
+        let mut depth = 1_u64;
         let mut position = start;
         loop {
             if !open.is_empty() {
                 position = self.trivia(position)?;
             }
             let Some(byte) = self.byte(position)? else {
-                return Ok(Outcome::Failed(position));
+                return Ok((Outcome::Failed(position), depth));
             };
-            let next = self.byte(position + 1).unwrap_or(None);
+            let next = self.byte(position + 1)?;
             match byte {
                 b'<' if next == Some(b'<') => {
                     if open.len() >= MAX_NESTING {
-                        return Ok(Outcome::Failed(position));
+                        return Err(Refusal::Structure("more than 128 levels of object nesting"));
                     }
                     open.push(Open::Dict);
+                    depth = depth.max(open.len() as u64);
                     position += 2;
                     continue;
                 }
@@ -150,9 +165,10 @@ impl<'a> Span<'a> {
                 }
                 b'[' => {
                     if open.len() >= MAX_NESTING {
-                        return Ok(Outcome::Failed(position));
+                        return Err(Refusal::Structure("more than 128 levels of object nesting"));
                     }
                     open.push(Open::Array);
+                    depth = depth.max(open.len() as u64);
                     position += 1;
                     continue;
                 }
@@ -162,22 +178,24 @@ impl<'a> Span<'a> {
                 }
                 b'<' => match self.hex_string(position)? {
                     Outcome::Done(after) => position = after,
-                    failed @ Outcome::Failed(_) => return Ok(failed),
+                    failed @ Outcome::Failed(_) => return Ok((failed, depth)),
                 },
                 b'(' => match self.literal_string(position)? {
                     Outcome::Done(after) => position = after,
-                    failed @ Outcome::Failed(_) => return Ok(failed),
+                    failed @ Outcome::Failed(_) => return Ok((failed, depth)),
                 },
                 b'/' => position = self.regular(position + 1)?,
                 // No object starts with these; hayro-syntax's name-like
                 // fallback needs at least one regular character.
-                b')' | b'{' | b'}' | b'>' | b']' | b'%' => return Ok(Outcome::Failed(position)),
-                _ if is_white(byte) => return Ok(Outcome::Failed(position)),
+                b')' | b'{' | b'}' | b'>' | b']' | b'%' => {
+                    return Ok((Outcome::Failed(position), depth));
+                }
+                _ if is_white(byte) => return Ok((Outcome::Failed(position), depth)),
                 // Numbers, `true`, `false`, `null`, `R` and operators.
                 _ => position = self.regular(position)?,
             }
             if open.is_empty() {
-                return Ok(Outcome::Done(position));
+                return Ok((Outcome::Done(position), depth));
             }
         }
     }
@@ -224,11 +242,11 @@ impl<'a> Span<'a> {
     /// A reference `num gen R` at `start`: the object number and the
     /// position after it.
     pub(super) fn reference(self, start: usize) -> Result<Option<(u32, usize)>, Exceeded> {
-        let Some((number, after)) = self.unsigned(start)? else {
+        let Some((number, after)) = self.signed(start)? else {
             return Ok(None);
         };
         let position = self.trivia(after)?;
-        let Some((_, after)) = self.unsigned(position)? else {
+        let Some((_, after)) = self.signed(position)? else {
             return Ok(None);
         };
         let position = self.trivia(after)?;
@@ -236,16 +254,13 @@ impl<'a> Span<'a> {
             return Ok(None);
         }
         let after = position + 1;
-        if self.byte(after)?.is_some_and(is_regular) {
-            return Ok(None);
-        }
         Ok(u32::try_from(number).ok().map(|number| (number, after)))
     }
 
     /// An object header `num gen obj` at `start`: the object number and the
     /// position after `obj` if there is one, and how far reading got.
     pub(super) fn header(self, start: usize) -> Result<(Option<(u32, usize)>, usize), Exceeded> {
-        let Some((number, after)) = self.unsigned(start)? else {
+        let Some((number, after)) = self.signed(start)? else {
             return Ok((None, start));
         };
         let position = self.trivia(after)?;
@@ -313,7 +328,7 @@ impl<'a> Span<'a> {
     }
 
     /// A value at `start`: a reference as one value, else one object.
-    pub(super) fn value(self, start: usize) -> Result<Outcome, Exceeded> {
+    pub(super) fn value(self, start: usize) -> Result<Outcome, Refusal> {
         if let Some((_, after)) = self.reference(start)? {
             return Ok(Outcome::Done(after));
         }
@@ -328,7 +343,7 @@ impl<'a> Span<'a> {
         self,
         start: usize,
         keep: impl Fn(&[u8]) -> bool,
-    ) -> Result<(Vec<Entry>, Outcome), Exceeded> {
+    ) -> Result<(Vec<Entry>, Outcome), Refusal> {
         let mut entries: Vec<Entry> = Vec::new();
         let mut position = start + 2;
         loop {
@@ -369,17 +384,23 @@ impl<'a> Span<'a> {
 
     /// The items of the array at `start` (at its `[`): references and
     /// dictionaries, the kinds of a page tree's `/Kids`.
-    pub(super) fn array_items(self, start: usize) -> Result<(Vec<Item>, Outcome), Exceeded> {
+    pub(super) fn array_items(
+        self,
+        start: usize,
+        meter: &mut Meter,
+        item_cost: u64,
+    ) -> Result<Vec<Item>, Refusal> {
         let mut items = Vec::new();
         let mut position = start + 1;
         loop {
             position = self.trivia(position)?;
             let Some(byte) = self.byte(position)? else {
-                return Ok((items, Outcome::Failed(position)));
+                return Ok(items);
             };
             if byte == b']' {
-                return Ok((items, Outcome::Done(position + 1)));
+                return Ok(items);
             }
+            meter.charge(item_cost)?;
             if let Some((number, after)) = self.reference(position)? {
                 items.push(Item::Reference(number));
                 position = after;
@@ -390,7 +411,7 @@ impl<'a> Span<'a> {
             }
             match self.object(position)? {
                 Outcome::Done(after) => position = after,
-                failed @ Outcome::Failed(_) => return Ok((items, failed)),
+                Outcome::Failed(_) => return Ok(items),
             }
         }
     }
@@ -442,8 +463,8 @@ impl Value {
 impl Span<'_> {
     /// The value at `start` as far as the model needs it: references,
     /// numbers, names, dictionaries (by position) and arrays of these, at
-    /// most `items` array items deep in total.
-    pub(super) fn read_value(self, start: usize, items: &mut usize) -> Result<Value, Exceeded> {
+    /// most `items` array items in total.
+    pub(super) fn read_value(self, start: usize, items: &mut usize) -> Result<Value, Refusal> {
         if let Some((number, _)) = self.reference(start)? {
             return Ok(Value::Reference(number));
         }
@@ -458,10 +479,10 @@ impl Span<'_> {
                 let mut position = start + 1;
                 loop {
                     position = self.trivia(position)?;
-                    if *items == 0 || self.byte(position)?.is_none_or(|byte| byte == b']') {
+                    if self.byte(position)?.is_none_or(|byte| byte == b']') {
                         break;
                     }
-                    *items -= 1;
+                    *items = items.checked_sub(1).ok_or(Refusal::Budget)?;
                     let end = match self.value(position)? {
                         Outcome::Done(end) => end,
                         Outcome::Failed(_) => break,

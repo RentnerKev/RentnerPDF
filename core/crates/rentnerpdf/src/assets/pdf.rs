@@ -21,7 +21,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use krilla::pdf::{Pdf, PdfDocument};
 
 use crate::error::{Error, ErrorCode};
-use crate::limits::Limits;
 
 /// A parsed PDF whose pages can be drawn.
 pub(crate) struct PdfAsset {
@@ -33,28 +32,49 @@ pub(crate) struct PdfAsset {
     pub(crate) cost: usize,
     /// The work parsing the file can cost (D-14), counted for every render
     /// that uses it, cached or not.
-    pub(crate) parse_work: u64,
+    parse_work: model::ParseWork,
     pdf: Arc<Pdf>,
     /// The work of embedding a page, by page index, measured on first use
     /// against the engine's budget.
-    content: Mutex<HashMap<usize, Result<u64, decode::Refusal>>>,
+    content: Mutex<HashMap<usize, u64>>,
 }
 
 impl PdfAsset {
+    pub(crate) fn parse_work(&self) -> u64 {
+        self.parse_work.bytes
+    }
+
     /// The work of embedding page `index`: decoding its content and
     /// compressing it again.
     ///
     /// # Errors
     ///
-    /// [`ErrorCode::LimitExceeded`] beyond `limits.max_letterhead_parse_bytes`
+    /// [`ErrorCode::LimitExceeded`] beyond the remaining parse budget
     /// or for stream parameters that would abort the parser.
-    pub(crate) fn content_work(&self, index: usize, limits: &Limits) -> Result<u64, Error> {
-        let budget = limits.max_letterhead_parse_bytes;
-        let mut measured = self.content.lock().unwrap_or_else(PoisonError::into_inner);
-        let work = *measured
-            .entry(index)
-            .or_insert_with(|| content::content_work(&self.pdf, index, budget));
-        work.map_err(|refusal| refused(refusal, budget))
+    pub(crate) fn content_work(
+        &self,
+        index: usize,
+        remaining: u64,
+        limit: u64,
+    ) -> Result<u64, Error> {
+        let cached = self
+            .content
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&index)
+            .copied();
+        if let Some(work) = cached {
+            check_work(work, remaining, limit)?;
+            return Ok(work);
+        }
+        let work = content::content_work(&self.pdf, index, remaining, &self.parse_work)
+            .map_err(|refusal| refused(refusal, limit))?;
+        // A refusal under the current render's remaining budget is not cacheable.
+        self.content
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(index, work);
+        Ok(work)
     }
 }
 
@@ -64,22 +84,19 @@ impl PdfAsset {
 ///
 /// [`ErrorCode::UnsupportedImage`] for files that are not PDFs, cannot be
 /// parsed, are encrypted or have no pages; [`ErrorCode::LimitExceeded`]
-/// beyond `limits.max_letterhead_parse_bytes` or for stream parameters that
+/// beyond the remaining parse budget or for stream parameters that
 /// would abort the parser.
-pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<PdfAsset, Error> {
+pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<PdfAsset, Error> {
     let unsupported = |message: String| Error::new(ErrorCode::UnsupportedImage, message);
     if !source.starts_with(b"%PDF-") {
         return Err(unsupported(
             "the letterhead asset is not a PDF file".to_owned(),
         ));
     }
-    let budget = limits.max_letterhead_parse_bytes;
     let parse_work =
-        model::parse_work(&source, budget).map_err(|refusal| refused(refusal, budget))?;
-    if std::env::var_os("ZZ_WORK").is_some() {
-        eprintln!("ZZWORK size={} work={}", source.len(), parse_work);
-    }
-    let cost = source.len();
+        model::parse_work(&source, remaining).map_err(|refusal| refused(refusal, limit))?;
+    // Include a conservative estimate for retained decoded streams and page data.
+    let cost = usize::try_from(parse_work.bytes).unwrap_or(usize::MAX);
     let pdf = Pdf::new(source)
         .map_err(|error| unsupported(format!("the letterhead PDF cannot be read: {error:?}")))?;
     let pages: Vec<(f32, f32)> = pdf
@@ -101,17 +118,34 @@ pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<PdfAsset, Er
     })
 }
 
-fn refused(refusal: decode::Refusal, budget: u64) -> Error {
+pub(super) fn check_work(work: u64, remaining: u64, limit: u64) -> Result<(), Error> {
+    if work > remaining {
+        return Err(refused(decode::Refusal::Budget, limit));
+    }
+    Ok(())
+}
+
+fn refused(refusal: decode::Refusal, limit: u64) -> Error {
+    if refusal == decode::Refusal::Encrypted {
+        return Error::new(
+            ErrorCode::UnsupportedImage,
+            "the letterhead PDF is encrypted",
+        );
+    }
     Error::new(
         ErrorCode::LimitExceeded,
         match refusal {
             decode::Refusal::Budget => format!(
-                "reading the letterhead PDF takes more than {budget} bytes of parsing work, the limit (maxLetterheadParseBytes)"
+                "the letterhead PDFs exceed the render's limit of {limit} bytes of parsing work (maxLetterheadParseBytes)"
             ),
             decode::Refusal::Predictor => format!(
-                "a stream of the letterhead PDF has predictor parameters with rows beyond {} bytes",
+                "a stream of the letterhead PDF has invalid predictor dimensions or rows beyond {} bytes",
                 decode::MAX_PREDICTOR_ROW
             ),
+            decode::Refusal::Structure(reason) => {
+                format!("the letterhead PDF exceeds a structural limit: {reason}")
+            }
+            decode::Refusal::Encrypted => String::from("the letterhead PDF is encrypted"),
         },
     )
 }

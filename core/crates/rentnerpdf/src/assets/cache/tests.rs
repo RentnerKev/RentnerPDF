@@ -29,7 +29,9 @@ fn fixture(path: &str) -> Vec<u8> {
 fn load(cache: &AssetCache, bytes: Vec<u8>, reads: &Cell<usize>) -> Result<Asset, Error> {
     cache.load(Kind::Raster, 0, bytes, |source| {
         reads.set(reads.get() + 1);
-        raster::read(source, &Limits::default()).map(|image| Asset::Raster(Arc::new(image)))
+        let limits = Limits::default();
+        let header = raster::header(&source, limits.max_image_pixels)?;
+        raster::read(source, &header, &limits).map(|image| Asset::Raster(Arc::new(image)))
     })
 }
 
@@ -124,7 +126,9 @@ fn svgs_are_kept_per_font_generation() {
         cache
             .load(Kind::Svg, generation, fixture("chart.svg"), |source| {
                 reads.set(reads.get() + 1);
-                svg::read(&source, &fonts, &Limits::default()).map(|svg| Asset::Svg(Arc::new(svg)))
+                let limits = Limits::default();
+                svg::read(&source, &fonts, &limits, limits.max_total_image_pixels)
+                    .map(|svg| Asset::Svg(Arc::new(svg)))
             })
             .expect("svg")
     };

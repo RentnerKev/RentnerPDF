@@ -18,6 +18,8 @@ const LIMIT_NAMES = [
     'maxClasses',
     'maxAssetBytes',
     'maxImagePixels',
+    'maxTotalImagePixels',
+    'maxLetterheadParseBytes',
     'maxSvgElements',
     'maxTextBytes',
     'maxFontBytes',

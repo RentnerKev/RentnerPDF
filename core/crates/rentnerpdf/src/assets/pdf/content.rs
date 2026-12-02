@@ -8,6 +8,7 @@ use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Object, Stream};
 
 use super::decode::{self, Filter, Params, Refusal};
 use super::meter::Meter;
+use super::model::ParseWork;
 
 /// Decoded bytes of the content of page `index` (counted twice: decoding
 /// and compressing again), at most `cap`.
@@ -16,38 +17,55 @@ use super::meter::Meter;
 ///
 /// [`Refusal::Budget`] beyond `cap`, [`Refusal::Predictor`] for stream
 /// parameters that abort hayro-syntax.
-pub(super) fn content_work(pdf: &Pdf, index: usize, cap: u64) -> Result<u64, Refusal> {
+pub(super) fn content_work(
+    pdf: &Pdf,
+    index: usize,
+    cap: u64,
+    parse: &ParseWork,
+) -> Result<u64, Refusal> {
     let mut meter = Meter::new(cap);
     let Some(page) = pdf.pages().get(index) else {
         return Ok(0);
     };
-    let contents = page.raw();
-    let mut streams = Vec::new();
-    if let Some(stream) = contents.get::<Stream<'_>>(b"Contents") {
-        streams.push(stream);
-    } else if let Some(array) = contents.get::<Array<'_>>(b"Contents") {
-        for item in array.raw_iter() {
-            let object = match item {
-                MaybeRef::Ref(reference) => pdf.xref().get::<Object<'_>>(reference.into()),
-                MaybeRef::NotRef(object) => Some(object),
-            };
-            if let Some(stream) = object.and_then(Object::into_stream) {
-                streams.push(stream);
+    let page = page.raw();
+    meter.charge_bytes(page.data().len(), 1)?;
+    let Some(contents) = page.get_raw::<Object<'_>>(b"Contents") else {
+        return Ok(meter.used());
+    };
+    match resolve(pdf, contents, &mut meter, parse)? {
+        Some(Object::Stream(stream)) => measure(&stream, &mut meter)?,
+        Some(Object::Array(array)) => {
+            meter.charge_bytes(array.data().len(), 1)?;
+            for item in array.raw_iter() {
+                if let Some(Object::Stream(stream)) = resolve(pdf, item, &mut meter, parse)? {
+                    measure(&stream, &mut meter)?;
+                }
             }
         }
-    }
-    for stream in &streams {
-        let before = meter.used();
-        measure(stream, &mut meter)?;
-        // Compressing again costs about as much as decoding.
-        meter.charge(meter.used().saturating_sub(before))?;
+        _ => {}
     }
     Ok(meter.used())
+}
+
+fn resolve<'a>(
+    pdf: &'a Pdf,
+    object: MaybeRef<Object<'a>>,
+    meter: &mut Meter,
+    parse: &ParseWork,
+) -> Result<Option<Object<'a>>, Refusal> {
+    match object {
+        MaybeRef::Ref(reference) => {
+            meter.charge(parse.lookup(reference.obj_number))?;
+            Ok(pdf.xref().get::<Object<'_>>(reference.into()))
+        }
+        MaybeRef::NotRef(object) => Ok(Some(object)),
+    }
 }
 
 /// Decodes one stream like `Stream::decoded_data`.
 fn measure(stream: &Stream<'_>, meter: &mut Meter) -> Result<(), Refusal> {
     let dict = stream.dict();
+    meter.charge_bytes(dict.data().len(), 1)?;
     // A stream with an external file is not decoded.
     if matches!(
         dict.get::<Object<'_>>(b"F"),
@@ -55,18 +73,21 @@ fn measure(stream: &Stream<'_>, meter: &mut Meter) -> Result<(), Refusal> {
     ) {
         return Ok(());
     }
-    let chain = chain(dict);
+    let chain = chain(dict, meter)?;
     let raw = stream.raw_data();
     if decode::is_copy(&chain) {
-        meter.charge_bytes(raw.len(), 1)?;
+        meter.charge_bytes(raw.len(), 2)?;
         return Ok(());
     }
+    let before = meter.used();
     decode::measure(&raw, &chain, meter, None)?;
+    // Include a second charge for concatenating and recompressing the content.
+    meter.charge(meter.used() - before)?;
     Ok(())
 }
 
 /// The filters and parameters hayro-syntax reads from a stream dictionary.
-fn chain(dict: &Dict<'_>) -> Vec<(Filter, Params)> {
+pub(super) fn chain(dict: &Dict<'_>, meter: &mut Meter) -> Result<Vec<(Filter, Params)>, Refusal> {
     let name = dict
         .get::<Name<'_>>(b"F")
         .or_else(|| dict.get::<Name<'_>>(b"Filter"));
@@ -74,13 +95,16 @@ fn chain(dict: &Dict<'_>) -> Vec<(Filter, Params)> {
         let params = dict
             .get::<Dict<'_>>(b"DP")
             .or_else(|| dict.get::<Dict<'_>>(b"DecodeParms"));
-        return vec![(filter, params.as_ref().map(read_params).unwrap_or_default())];
+        return Ok(vec![(
+            filter,
+            params.as_ref().map(read_params).unwrap_or_default(),
+        )]);
     }
     let Some(filters) = dict
         .get::<Array<'_>>(b"F")
         .or_else(|| dict.get::<Array<'_>>(b"Filter"))
     else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let mut params = dict
         .get::<Array<'_>>(b"DP")
@@ -88,6 +112,7 @@ fn chain(dict: &Dict<'_>) -> Vec<(Filter, Params)> {
         .map(|array| array.iter::<Object<'_>>());
     let mut chain = Vec::new();
     for filter in filters.iter::<Name<'_>>() {
+        meter.charge(32)?;
         let params = params
             .as_mut()
             .and_then(Iterator::next)
@@ -99,7 +124,7 @@ fn chain(dict: &Dict<'_>) -> Vec<(Filter, Params)> {
             chain.push((filter, params));
         }
     }
-    chain
+    Ok(chain)
 }
 
 fn read_params(dict: &Dict<'_>) -> Params {
@@ -107,9 +132,7 @@ fn read_params(dict: &Dict<'_>) -> Params {
     Params {
         predictor: dict.get::<u8>(b"Predictor").unwrap_or(defaults.predictor),
         colors: dict.get::<u8>(b"Colors").unwrap_or(defaults.colors),
-        bits: dict
-            .get::<u8>(b"BitsPerComponent")
-            .unwrap_or(defaults.bits),
+        bits: dict.get::<u8>(b"BitsPerComponent").unwrap_or(defaults.bits),
         columns: dict.get::<usize>(b"Columns").unwrap_or(defaults.columns),
         early_change: dict
             .get::<u8>(b"EarlyChange")

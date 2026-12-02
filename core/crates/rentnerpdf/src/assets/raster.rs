@@ -7,6 +7,7 @@
 //! keeps JPEGs and opaque, non-interlaced PNGs as they are and embeds them
 //! without re-encoding. The engine's asset cache keeps the result.
 
+use std::io::Cursor;
 use std::sync::Arc;
 
 use krilla::Data;
@@ -60,62 +61,151 @@ pub(crate) struct RasterImage {
     pub(crate) cost: usize,
 }
 
-/// Whether an image of `width` × `height` pixels stays within the limit.
-///
-/// # Errors
-///
-/// [`ErrorCode::LimitExceeded`] beyond `limits.max_image_pixels`.
-pub(crate) fn check_pixels(width: u64, height: u64, limits: &Limits) -> Result<(), Error> {
-    let pixels = width.saturating_mul(height);
-    if pixels > limits.max_image_pixels {
+fn check_pixels(width: u64, height: u64, limit: u64) -> Result<u64, Error> {
+    let pixels = width * height;
+    if pixels > limit {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("the image has {width} × {height} = {pixels} pixels, the limit is {limit}"),
+        ));
+    }
+    Ok(pixels)
+}
+
+pub(super) fn check_total_pixels(pixels: u64, remaining: u64, limit: u64) -> Result<(), Error> {
+    if pixels > remaining {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
             format!(
-                "the image has {width} × {height} = {pixels} pixels, the limit is {}",
-                limits.max_image_pixels
+                "the images of the document exceed the limit of {limit} pixels (maxTotalImagePixels)"
             ),
         ));
     }
     Ok(())
 }
 
-/// Width and height from the header of a PNG, JPEG, GIF or WebP file,
-/// without decoding anything; `None` for other or unreadable files (reading
-/// them reports why).
-pub(crate) fn header_size(source: &[u8]) -> Option<(u64, u64)> {
-    Format::sniff(source)?;
-    let header = imagesize::blob_size(source).ok()?;
-    Some((
-        u64::try_from(header.width).unwrap_or(u64::MAX),
-        u64::try_from(header.height).unwrap_or(u64::MAX),
-    ))
+pub(super) struct Header {
+    format: Format,
+    pub(super) pixels: u64,
 }
 
-/// Reads a raster image: header and pixel limit first, then krilla.
-///
-/// # Errors
-///
-/// [`ErrorCode::UnsupportedImage`] for unknown formats and unreadable
-/// files, [`ErrorCode::LimitExceeded`] beyond `limits.max_image_pixels`.
-pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<RasterImage, Error> {
-    let format = Format::sniff(&source).ok_or_else(|| {
+impl Header {
+    pub(super) fn mime(&self) -> &'static str {
+        match self.format {
+            Format::Png => "image/png",
+            Format::Jpeg => "image/jpeg",
+            Format::Gif => "image/gif",
+            Format::Webp => "image/webp",
+        }
+    }
+}
+
+/// Checks the declared dimensions without decoding any pixel data.
+pub(super) fn header(source: &[u8], limit: u64) -> Result<Header, Error> {
+    let format = Format::sniff(source).ok_or_else(|| {
         Error::new(
             ErrorCode::UnsupportedImage,
             "the asset is not a PNG, JPEG, GIF or WebP image",
         )
     })?;
-    let unreadable = |message: &dyn std::fmt::Display| {
-        Error::new(
-            ErrorCode::UnsupportedImage,
-            format!("the {} image cannot be read: {message}", format.name()),
-        )
+    if format == Format::Png && source.get(8..16) != Some(b"\0\0\0\x0dIHDR") {
+        return Err(unreadable(format, "missing IHDR chunk"));
+    }
+    let size = imagesize::blob_size(source).map_err(|error| unreadable(format, error))?;
+    let width = u32::try_from(size.width).map_err(|error| unreadable(format, error))?;
+    let height = u32::try_from(size.height).map_err(|error| unreadable(format, error))?;
+    let mut pixels = check_pixels(u64::from(width), u64::from(height), limit)?;
+    match format {
+        Format::Gif => {
+            // krilla decodes the first frame, which can differ from the GIF canvas.
+            let mut options = gif::DecodeOptions::new();
+            options.set_color_output(gif::ColorOutput::RGBA);
+            options.skip_frame_decoding(true);
+            let mut reader = options
+                .read_info(source)
+                .map_err(|error| unreadable(format, error))?;
+            let frame = reader
+                .next_frame_info()
+                .map_err(|error| unreadable(format, error))?
+                .ok_or_else(|| unreadable(format, "no image frame"))?;
+            pixels = pixels.max(check_pixels(
+                u64::from(frame.width),
+                u64::from(frame.height),
+                limit,
+            )?);
+        }
+        Format::Webp => {
+            let decoder = image_webp::WebPDecoder::new(Cursor::new(source))
+                .map_err(|error| unreadable(format, error))?;
+            let (width, height) = decoder.dimensions();
+            pixels = pixels.max(check_pixels(u64::from(width), u64::from(height), limit)?);
+            // An extended WebP declares a canvas separately from its payload.
+            // The lossy decoder can read the encoded frame before comparing
+            // dimensions, so inspect its header as well.
+            if source.get(12..16) == Some(b"VP8X")
+                && let Some(chunks) = source.get(12..)
+            {
+                pixels = pixels.max(webp_frame_pixels(chunks, limit)?);
+            }
+        }
+        Format::Png | Format::Jpeg => {}
+    }
+    Ok(Header { format, pixels })
+}
+
+fn webp_frame_pixels(chunks: &[u8], limit: u64) -> Result<u64, Error> {
+    let mut pixels = 0;
+    let mut first_frame = true;
+    for (tag, data) in webp_chunks(chunks) {
+        if tag == *b"VP8 " {
+            pixels = pixels.max(vp8_pixels(data, limit)?);
+        } else if tag == *b"ANMF" && first_frame {
+            first_frame = false;
+            if let Some(frame) = data.get(16..) {
+                for (_, data) in webp_chunks(frame).filter(|(tag, _)| tag == b"VP8 ") {
+                    pixels = pixels.max(vp8_pixels(data, limit)?);
+                }
+            }
+        }
+    }
+    Ok(pixels)
+}
+
+fn webp_chunks(mut remaining: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
+    std::iter::from_fn(move || {
+        let (header, tail) = remaining.split_first_chunk::<8>()?;
+        let (tag, length) = header.split_first_chunk::<4>()?;
+        let length = usize::try_from(u32::from_le_bytes(length.try_into().ok()?)).ok()?;
+        let (data, tail) = tail.split_at_checked(length)?;
+        remaining = tail.get((length % 2)..).unwrap_or_default();
+        Some((*tag, data))
+    })
+}
+
+fn vp8_pixels(data: &[u8], limit: u64) -> Result<u64, Error> {
+    let Some([w0, w1, h0, h1]) = data.get(6..10) else {
+        // The decoder reports a truncated bitstream if it reaches this chunk.
+        return Ok(0);
     };
-    let header = imagesize::blob_size(&source).map_err(|error| unreadable(&error))?;
-    check_pixels(
-        u64::try_from(header.width).unwrap_or(u64::MAX),
-        u64::try_from(header.height).unwrap_or(u64::MAX),
-        limits,
-    )?;
+    let width = u16::from_le_bytes([*w0, *w1]) & 0x3fff;
+    let height = u16::from_le_bytes([*h0, *h1]) & 0x3fff;
+    check_pixels(u64::from(width), u64::from(height), limit)
+}
+
+fn unreadable(format: Format, message: impl std::fmt::Display) -> Error {
+    Error::new(
+        ErrorCode::UnsupportedImage,
+        format!("the {} image cannot be read: {message}", format.name()),
+    )
+}
+
+/// Reads a raster image whose header has already passed the pixel limits.
+pub(super) fn read(
+    source: Arc<Vec<u8>>,
+    header: &Header,
+    limits: &Limits,
+) -> Result<RasterImage, Error> {
+    let format = header.format;
     let encoded = source.len();
     let data = Data::from(source);
     // No `/Interpolate`: PDF/A forbids it, and viewers smooth images anyway.
@@ -125,7 +215,7 @@ pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<RasterImage,
         Format::Gif => PdfImage::from_gif(data, false),
         Format::Webp => PdfImage::from_webp(data, false),
     }
-    .map_err(|message| unreadable(&message))?;
+    .map_err(|message| unreadable(format, message))?;
     let (width, height) = pdf.size();
     if width == 0 || height == 0 {
         return Err(Error::new(
@@ -133,13 +223,12 @@ pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<RasterImage,
             format!("the {} image has no pixels", format.name()),
         ));
     }
-    // GIF frames can differ from the logical screen size in the header.
-    check_pixels(u64::from(width), u64::from(height), limits)?;
+    check_pixels(u64::from(width), u64::from(height), limits.max_image_pixels)?;
     let decoded = match format {
         Format::Jpeg => 0,
         // Up to four 8-bit channels; opaque PNGs often pass through instead.
         Format::Png | Format::Gif | Format::Webp => {
-            usize::try_from(u64::from(width) * u64::from(height) * 4).unwrap_or(usize::MAX)
+            usize::try_from(header.pixels.saturating_mul(4)).unwrap_or(usize::MAX)
         }
     };
     Ok(RasterImage {

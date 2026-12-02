@@ -64,6 +64,9 @@ krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f
 # Image dimensions from the file header, checked against the pixel limit
 # before krilla decodes anything; the version krilla uses.
 imagesize = "0.15.0"
+# Read GIF frame and WebP canvas dimensions with the same decoders as krilla.
+gif = "0.14.2"
+image-webp = "0.2.4"
 # The letterhead budget (07 - Security, D-14): hayro-syntax's page and stream
 # API to measure what embedding a letterhead page decodes (the version
 # hayro-write 0.9 uses through the [patch] below; keep them equal), and

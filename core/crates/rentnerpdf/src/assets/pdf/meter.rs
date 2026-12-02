@@ -22,17 +22,18 @@ impl Meter {
     ///
     /// [`Exceeded`] once the total is beyond the cap.
     pub(super) fn charge(&mut self, amount: u64) -> Result<(), Exceeded> {
-        self.used = self.used.saturating_add(amount);
-        if self.used > self.cap {
-            Err(Exceeded)
-        } else {
-            Ok(())
-        }
+        self.used = self
+            .used
+            .checked_add(amount)
+            .filter(|used| *used <= self.cap)
+            .ok_or(Exceeded)?;
+        Ok(())
     }
 
     /// [`Meter::charge`] for a count of bytes times a weight.
     pub(super) fn charge_bytes(&mut self, bytes: usize, weight: u64) -> Result<(), Exceeded> {
-        self.charge(u64::try_from(bytes).unwrap_or(u64::MAX).saturating_mul(weight))
+        let bytes = u64::try_from(bytes).map_err(|_| Exceeded)?;
+        self.charge(bytes.checked_mul(weight).ok_or(Exceeded)?)
     }
 
     /// What may still be charged.
