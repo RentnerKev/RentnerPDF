@@ -3,9 +3,11 @@
 // render must leave this thread's event loop free.
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createEngine, RentnerPdfError } from '../../index.ts'
+import type { LimitsInput } from '../../index.ts'
 import { Document, Page, Text } from '../../components/components.ts'
 import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
 import type { WorkerEngine } from '../../worker.ts'
+import { assetBudgetCases } from '../engine/asset-budgets.ts'
 import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
 import { notoSans } from '../fixtures.ts'
 
@@ -15,12 +17,13 @@ afterAll(() => {
     for (const engine of engines) void engine.close()
 })
 
-const inChannel = async (): Promise<WorkerEngine> => {
+const inChannel = async (limits?: LimitsInput): Promise<WorkerEngine> => {
     const channel = new MessageChannel()
     serveRenderWorker(channel.port2)
     const engine = await createWorkerEngine({
         worker: channel.port1,
         fonts: [notoSans],
+        ...(limits === undefined ? {} : { limits }),
     })
     engines.push(engine)
     return engine
@@ -36,6 +39,22 @@ const invoice = (
 )
 
 describe('worker engine on WebAssembly', () => {
+    for (const { name, input, limits, path } of assetBudgetCases) {
+        test(`${name} limits reach the worker engine`, async () => {
+            const limited = await inChannel(limits)
+            const error = await limited
+                .render(input)
+                .catch((reason: unknown) => reason)
+            expect(error).toBeInstanceOf(RentnerPdfError)
+            expect(error).toMatchObject({ code: 'LIMIT_EXCEEDED', path })
+
+            const unlimited = await inChannel('unlimited')
+            expect((await unlimited.render(input)).byteLength).toBeGreaterThan(
+                0,
+            )
+        })
+    }
+
     test('renders the same bytes as the WebAssembly engine on the page', async () => {
         const worker = await inChannel()
         const page = await createEngine({ backend: 'wasm', fonts: [notoSans] })

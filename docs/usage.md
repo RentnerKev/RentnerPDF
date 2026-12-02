@@ -1475,29 +1475,33 @@ Reasons: `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL` (split anyw
 
 ### Resource limits
 
-Document content, images, fonts and SVGs may come from untrusted users; the engine configuration comes from you. Every render checks its own document against these limits, also in `renderMany()` (a batch has no total), and refuses it with `LIMIT_EXCEEDED` and the path of the node:
+Document content, images, fonts, SVGs and letterheads may come from untrusted users. The engine configuration comes from you. Each render in `renderMany()` receives its own budget. A document that exceeds a budget fails with `LIMIT_EXCEEDED` and the path in the document.
 
-| Limit                                                                   | Option              | Default     | Guards against                                          |
-| ----------------------------------------------------------------------- | ------------------- | ----------- | ------------------------------------------------------- |
-| Encoded document (IR JSON or React markup)                              | `maxInputBytes`     | 256 MiB     | Oversized requests                                      |
-| Pages, including pages created by overflow                              | `maxPages`          | 100,000     | Runaway pagination                                      |
-| Content nodes (table rows and cells count)                              | `maxNodes`          | 10,000,000  | Huge trees                                              |
-| Nesting depth below a page                                              | `maxDepth`          | 60          | Deep recursion                                          |
-| Bytes of one `className`                                                | `maxClassNameBytes` | 16 KiB      | Expensive class parsing                                 |
-| Classes in one `className`                                              | `maxClasses`        | 512         | Expensive class parsing                                 |
-| Asset bytes of one render (images, SVGs, PDFs, attachments, table data) | `maxAssetBytes`     | 256 MiB     | Memory                                                  |
-| Pixels of one image, read from its header before decoding               | `maxImagePixels`    | 100,000,000 | Decompression bombs                                     |
-| Elements of one SVG as it will be drawn¹                                | `maxSvgElements`    | 200,000     | SVG bombs                                               |
-| UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`      | 4 MiB       | Shaping memory (about 20 bytes per byte of text)        |
-| Bytes of one font file, checked when the engine registers it            | `maxFontBytes`      | 64 MiB      | Font memory; `createEngine()` or `registerFont()` fails |
+| Limit                                                                   | Option                    | Default       | Guards against                                          |
+| ----------------------------------------------------------------------- | ------------------------- | ------------- | ------------------------------------------------------- |
+| Encoded document (IR JSON or React markup)                              | `maxInputBytes`           | 256 MiB       | Oversized requests                                      |
+| Pages, including pages created by overflow                              | `maxPages`                | 100,000       | Runaway pagination                                      |
+| Content nodes (table rows and cells count)                              | `maxNodes`                | 10,000,000    | Huge trees                                              |
+| Nesting depth below a page                                              | `maxDepth`                | 60            | Deep recursion                                          |
+| Bytes of one `className`                                                | `maxClassNameBytes`       | 16 KiB        | Expensive class parsing                                 |
+| Classes in one `className`                                              | `maxClasses`              | 512           | Expensive class parsing                                 |
+| Asset bytes of one render (images, SVGs, PDFs, attachments, table data) | `maxAssetBytes`           | 256 MiB       | Memory                                                  |
+| Pixels of one image, read from its header before decoding               | `maxImagePixels`          | 100,000,000   | Decompression bombs                                     |
+| Combined raster pixels of one render                                    | `maxTotalImagePixels`     | 1,000,000,000 | Cumulative image decoding and memory                    |
+| Estimated work of parsing and embedding letterheads                     | `maxLetterheadParseBytes` | 256 MiB       | Expensive object traversal and stream expansion         |
+| Elements of one SVG as it will be drawn¹                                | `maxSvgElements`          | 200,000       | SVG bombs                                               |
+| UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`            | 4 MiB         | Shaping memory (about 20 bytes per byte of text)        |
+| Bytes of one font file, checked when the engine registers it            | `maxFontBytes`            | 64 MiB        | Font memory; `createEngine()` or `registerFont()` fails |
 
 ¹ `<use>` copies, referenced content (patterns, gradients, masks, filters) once per element that uses it, marker content once per vertex, one per 32 curve segments and 256 per filtered element, counted before the SVG is converted.
+
+The total pixel budget counts each referenced asset buffer once, including raster images within SVGs. For GIFs and extended WebP images, the engine counts the largest pixel area it reads from the canvas and frame headers. The letterhead budget counts each referenced PDF buffer and the work of embedding each selected page. Cached assets use the same budgets as newly loaded assets. These options work in the native, WebAssembly and worker engines.
 
 - `createEngine({ limits: { maxPages: 500 } })` overrides single limits; absent ones keep their defaults, `Infinity` lifts one. Unknown names throw a `TypeError` and invalid values a `RangeError` before an engine exists.
 - `limits: 'unlimited'` lifts every limit above, for trusted batch jobs only.
 - Time is not a limit: pass a `signal` (`AbortSignal.timeout(10_000)`), which stops the render at its next page or paragraph with `ABORTED` ([cancellation](#cancellation)). The engine's `threads` bound the CPU a burst of requests can take.
 
-These bounds are fixed and stay with `'unlimited'`, so no input can exhaust the stack:
+These fixed bounds also apply with `limits: 'unlimited'`.
 
 | Bound                                        | Value                                                                                                                                                           | Result                                                |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -1506,12 +1510,13 @@ These bounds are fixed and stay with `'unlimited'`, so no input can exhaust the 
 | Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                                                                                  | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`            |
 | SVG structure                                | No reference cycles; 256 levels of elements, `<use>` copies, references and markers; 65,536 curve segments per arc; 64 path commands in a row that draw nothing | Cycles `UNSUPPORTED_IMAGE`, the rest `LIMIT_EXCEEDED` |
 | SVG backstop (usvg)                          | 1,000,000 elements                                                                                                                                              | `UNSUPPORTED_IMAGE`                                   |
+| Letterhead PDF structure                     | 128 object levels, 32 filters per decoded stream and 64 MiB per predictor row                                                                                   | `LIMIT_EXCEEDED`                                      |
 | Attachment names                             | 255 bytes; no `/`, `\`, `:`, control or bidirectional control characters; not `.` or `..`                                                                       | `INVALID_DOCUMENT`                                    |
 | Metadata                                     | `meta.lang` a BCP 47 tag; no control characters in text fields                                                                                                  | `INVALID_DOCUMENT`                                    |
 | Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides                                                      | `INVALID_THEME` warnings; the rest is ignored         |
 | Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                                                                   | `INVALID_THEME` warnings; a missing entry file throws |
 
-A malformed letterhead PDF is drawn as far as it can be read, or fails with `UNSUPPORTED_IMAGE`. A deliberately malformed PDF can take much longer to parse than its size suggests; `maxAssetBytes` bounds it, so lower it where letterheads come from untrusted users.
+The letterhead preflight checks object nesting, cross-reference data, stream expansion and page tree work before opening the PDF. The engine checks each selected page's content before embedding it. It rejects encrypted and unreadable PDFs with `UNSUPPORTED_IMAGE`. Structural limits also apply when the preflight cannot bound an ambiguous object stream, such as a filter defined through an indirect reference.
 
 The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
 

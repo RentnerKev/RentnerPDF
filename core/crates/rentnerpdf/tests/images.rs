@@ -434,6 +434,85 @@ fn the_pixel_limit_applies_before_anything_is_decoded() {
 }
 
 #[test]
+fn total_pixels_count_each_buffer_once_per_render_with_or_without_the_cache() {
+    let one = document(
+        200,
+        200,
+        r#"{"t":"image","asset":0},{"t":"image","asset":0}"#,
+    );
+    let two = document(
+        200,
+        200,
+        r#"{"t":"image","asset":0},{"t":"image","asset":1}"#,
+    );
+    let limited = |cache_bytes| {
+        Engine::new(EngineOptions {
+            limits: Limits {
+                max_total_image_pixels: 800,
+                ..Limits::default()
+            },
+            cache: rentnerpdf::CacheOptions {
+                max_image_bytes: cache_bytes,
+                ..rentnerpdf::CacheOptions::default()
+            },
+            ..EngineOptions::default()
+        })
+        .expect("engine")
+    };
+    for engine in [limited(0), limited(1 << 20)] {
+        let render_one =
+            || engine.render(RenderInput::new(one.as_bytes()).with_assets(vec![rgb()]));
+        render_one().expect("two references to an 800-pixel buffer");
+        let error = engine
+            .render(RenderInput::new(two.as_bytes()).with_assets(vec![rgb(), rgb()]))
+            .expect_err("two distinct buffer slots exceed the budget");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+        assert_eq!(error.path(), Some("pages[0].children[1]"));
+        assert!(error.message().contains("maxTotalImagePixels"), "{error}");
+        render_one().expect("a new render starts with the full budget");
+    }
+}
+
+#[test]
+fn the_total_pixel_limit_checks_headers_and_frame_dimensions_before_decoding() {
+    let engine = Engine::new(EngineOptions {
+        limits: Limits {
+            max_total_image_pixels: 8,
+            ..Limits::default()
+        },
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    let json = document(200, 200, r#"{"t":"image","asset":0}"#);
+    let mut gif = Vec::new();
+    {
+        let mut writer =
+            gif::Encoder::new(&mut gif, 1, 1, &[0, 0, 0, 255, 255, 255]).expect("GIF canvas");
+        writer
+            .write_frame(&gif::Frame {
+                width: 4,
+                height: 4,
+                buffer: std::borrow::Cow::Borrowed(&[0; 16]),
+                ..gif::Frame::default()
+            })
+            .expect("GIF frame");
+    }
+    // An extended WebP declares a 1 × 1 canvas and a 4 × 4 lossy payload.
+    // The size is available without the rest of the encoded frame.
+    let mut webp = b"RIFF\x28\0\0\0WEBPVP8X\x0a\0\0\0".to_vec();
+    webp.extend_from_slice(&[0; 10]);
+    webp.extend_from_slice(b"VP8 \x0a\0\0\0\x50\x02\0\x9d\x01\x2a\x04\0\x04\0");
+    for image in [png_header(4, 4), gif, webp] {
+        let error = engine
+            .render(RenderInput::new(json.as_bytes()).with_assets(vec![image]))
+            .expect_err("16 pixels");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+        assert_eq!(error.path(), Some("pages[0].children[0]"));
+        assert!(error.message().contains("maxTotalImagePixels"), "{error}");
+    }
+}
+
+#[test]
 fn jpegs_are_embedded_without_re_encoding() {
     let jpeg = fixture("images/photo.jpg");
     let pdf = render(

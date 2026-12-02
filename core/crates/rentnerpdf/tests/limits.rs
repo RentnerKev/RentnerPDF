@@ -116,6 +116,8 @@ fn unlimited_lifts_every_configurable_limit() {
         assert_eq!(value, usize::MAX, "{name}");
     }
     assert_eq!(unlimited.max_image_pixels, u64::MAX);
+    assert_eq!(unlimited.max_total_image_pixels, u64::MAX);
+    assert_eq!(unlimited.max_letterhead_parse_bytes, u64::MAX);
 
     // 600 classes break the default limit of 512 per `className`.
     let classes = vec!["p-1"; 600].join(" ");

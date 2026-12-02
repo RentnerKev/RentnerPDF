@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use super::{Format, HeaderError, ImageSize};
+use super::{Format, HeaderError, ImageSize, webp_frame_size};
 
 fn size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
     Format::sniff(bytes)
@@ -153,6 +153,35 @@ fn vp8x(width: u32, height: u32) -> Vec<u8> {
     payload.extend(&(width - 1).to_le_bytes()[..3]);
     payload.extend(&(height - 1).to_le_bytes()[..3]);
     webp(b"VP8X", &payload)
+}
+
+#[test]
+fn extended_webp_checks_the_first_animation_frame_header_and_payload() {
+    let mut extended = vp8x(1, 1);
+    let mut frame = vec![0; 16];
+    frame[6] = 1; // The frame declares 2 × 1 pixels.
+    extended.extend_from_slice(&webp(b"ANMF", &frame)[12..]);
+    assert_eq!(
+        webp_frame_size(&extended),
+        Some(ImageSize {
+            width: 2,
+            height: 1
+        }),
+    );
+
+    extended.truncate(30);
+    frame.extend_from_slice(&vp8(4, 3)[12..]);
+    extended.extend_from_slice(&webp(b"ANMF", &frame)[12..]);
+    let mut later_frame = vec![0; 16];
+    later_frame.extend_from_slice(&vp8(8, 8)[12..]);
+    extended.extend_from_slice(&webp(b"ANMF", &later_frame)[12..]);
+    assert_eq!(
+        webp_frame_size(&extended),
+        Some(ImageSize {
+            width: 4,
+            height: 3
+        }),
+    );
 }
 
 /// A JPEG with `segments` (marker, payload) before a frame header of type

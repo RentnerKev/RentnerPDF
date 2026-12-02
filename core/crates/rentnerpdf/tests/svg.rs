@@ -240,6 +240,43 @@ fn raster_images_inside_svgs_count_against_the_pixel_limit() {
 }
 
 #[test]
+fn a_cached_svg_uses_the_same_render_budget_as_a_cold_svg() {
+    let png = fixture("images/rgb.png");
+    let base64 = base64_encode(&png);
+    let markup = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><image href="data:image/png;base64,{base64}" width="40" height="20"/></svg>"#
+    );
+    let svg = markup.into_bytes();
+    let repeated_svg = document(r#"{"t":"svg","asset":0},{"t":"svg","asset":0}"#);
+    let combined = document(r#"{"t":"image","asset":0},{"t":"svg","asset":1}"#);
+    for warm_cache in [false, true] {
+        let engine = Engine::new(EngineOptions {
+            limits: Limits {
+                max_total_image_pixels: 40 * 20,
+                ..Limits::default()
+            },
+            ..EngineOptions::default()
+        })
+        .expect("engine");
+        let draw_svg = || {
+            engine.render(RenderInput::new(repeated_svg.as_bytes()).with_assets(vec![svg.clone()]))
+        };
+        if warm_cache {
+            draw_svg().expect("one SVG buffer fits the budget");
+            assert!(engine.stats().image_cache_bytes > 0);
+        }
+        let error = engine
+            .render(
+                RenderInput::new(combined.as_bytes()).with_assets(vec![png.clone(), svg.clone()]),
+            )
+            .expect_err("the PNG and the image inside the SVG share the budget");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+        assert_eq!(error.path(), Some("pages[0].children[1]"));
+        draw_svg().expect("a new render starts with the full pixel budget");
+    }
+}
+
+#[test]
 fn a_buffer_is_either_an_image_or_an_svg() {
     let error = render(
         &document(r#"{"t":"svg","asset":0},{"t":"image","asset":0}"#),

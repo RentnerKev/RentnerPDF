@@ -25,6 +25,18 @@ export interface Limits {
     /** Pixels (width × height) of one image, read before decoding. Default 100,000,000. */
     readonly maxImagePixels?: number
     /**
+     * Combined raster pixels per render. Each referenced asset buffer counts
+     * once, including rasters within SVGs and assets already in the cache.
+     * Default 1,000,000,000.
+     */
+    readonly maxTotalImagePixels?: number
+    /**
+     * Letterhead PDF parsing work per render, measured in bytes. Counts each
+     * referenced PDF buffer and the work of embedding each selected page,
+     * including cached assets. Default 256 MiB.
+     */
+    readonly maxLetterheadParseBytes?: number
+    /**
      * Elements of one SVG as the engine will build them: `<use>` copies,
      * referenced content per reference, marker content per vertex, one per
      * 32 curve segments and 256 per filtered element. Default 200,000.

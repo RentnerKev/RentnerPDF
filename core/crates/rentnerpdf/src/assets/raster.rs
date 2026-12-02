@@ -14,7 +14,7 @@ use std::sync::Arc;
 use krilla::Data;
 use krilla::image::Image as PdfImage;
 
-pub(super) use header::Format;
+use header::{Format, ImageSize};
 
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
@@ -30,46 +30,99 @@ pub(crate) struct RasterImage {
     pub(crate) cost: usize,
 }
 
-/// Whether an image of `width` × `height` pixels stays within the limit.
-///
-/// # Errors
-///
-/// [`ErrorCode::LimitExceeded`] beyond `limits.max_image_pixels`.
-pub(crate) fn check_pixels(width: u64, height: u64, limits: &Limits) -> Result<(), Error> {
-    let pixels = width.saturating_mul(height);
-    if pixels > limits.max_image_pixels {
+fn check_pixels(size: ImageSize, limit: u64) -> Result<u64, Error> {
+    let pixels = size.pixels();
+    if pixels > limit {
+        let ImageSize { width, height } = size;
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("the image has {width} × {height} = {pixels} pixels, the limit is {limit}"),
+        ));
+    }
+    Ok(pixels)
+}
+
+pub(super) fn check_total_pixels(pixels: u64, remaining: u64, limit: u64) -> Result<(), Error> {
+    if pixels > remaining {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
             format!(
-                "the image has {width} × {height} = {pixels} pixels, the limit is {}",
-                limits.max_image_pixels
+                "the images of the document exceed the limit of {limit} pixels (maxTotalImagePixels)"
             ),
         ));
     }
     Ok(())
 }
 
-/// Reads a raster image: header and pixel limit first, then krilla.
-///
-/// # Errors
-///
-/// [`ErrorCode::UnsupportedImage`] for unknown formats and unreadable
-/// files, [`ErrorCode::LimitExceeded`] beyond `limits.max_image_pixels`.
-pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<RasterImage, Error> {
-    let format = Format::sniff(&source).ok_or_else(|| {
+pub(super) struct Header {
+    format: Format,
+    pub(super) pixels: u64,
+}
+
+impl Header {
+    pub(super) fn mime(&self) -> &'static str {
+        match self.format {
+            Format::Png => "image/png",
+            Format::Jpeg => "image/jpeg",
+            Format::Gif => "image/gif",
+            Format::Webp => "image/webp",
+        }
+    }
+}
+
+/// Checks the declared dimensions without decoding any pixel data.
+pub(super) fn header(source: &[u8], limit: u64) -> Result<Header, Error> {
+    let format = Format::sniff(source).ok_or_else(|| {
         Error::new(
             ErrorCode::UnsupportedImage,
             "the asset is not a PNG, JPEG, GIF or WebP image",
         )
     })?;
-    let unreadable = |message: &dyn std::fmt::Display| {
-        Error::new(
-            ErrorCode::UnsupportedImage,
-            format!("the {} image cannot be read: {message}", format.name()),
-        )
+    let canvas = format
+        .size(source)
+        .map_err(|error| unreadable(format, error))?;
+    let mut pixels = check_pixels(canvas, limit)?;
+    let frame = match format {
+        Format::Gif => {
+            // krilla decodes the first frame, which can differ from the GIF canvas.
+            let mut options = gif::DecodeOptions::new();
+            options.set_color_output(gif::ColorOutput::RGBA);
+            options.skip_frame_decoding(true);
+            let mut reader = options
+                .read_info(source)
+                .map_err(|error| unreadable(format, error))?;
+            let frame = reader
+                .next_frame_info()
+                .map_err(|error| unreadable(format, error))?
+                .ok_or_else(|| unreadable(format, "no image frame"))?;
+            Some(ImageSize {
+                width: u32::from(frame.width),
+                height: u32::from(frame.height),
+            })
+        }
+        Format::Webp => header::webp_frame_size(source),
+        Format::Png | Format::Jpeg => None,
     };
-    let header = format.size(&source).map_err(|error| unreadable(&error))?;
-    check_pixels(u64::from(header.width), u64::from(header.height), limits)?;
+    if let Some(frame) = frame {
+        pixels = pixels.max(check_pixels(frame, limit)?);
+    }
+    Ok(Header { format, pixels })
+}
+
+fn unreadable(format: Format, message: impl std::fmt::Display) -> Error {
+    Error::new(
+        ErrorCode::UnsupportedImage,
+        format!("the {} image cannot be read: {message}", format.name()),
+    )
+}
+
+/// Reads a raster image whose header has already passed the pixel limits.
+pub(super) fn read(
+    source: Arc<Vec<u8>>,
+    header: &Header,
+    limits: &Limits,
+) -> Result<RasterImage, Error> {
+    let format = header.format;
     let encoded = source.len();
     let data = Data::from(source);
     // No `/Interpolate`: PDF/A forbids it, and viewers smooth images anyway.
@@ -79,7 +132,7 @@ pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<RasterImage,
         Format::Gif => PdfImage::from_gif(data, false),
         Format::Webp => PdfImage::from_webp(data, false),
     }
-    .map_err(|message| unreadable(&message))?;
+    .map_err(|message| unreadable(format, message))?;
     let (width, height) = pdf.size();
     if width == 0 || height == 0 {
         return Err(Error::new(
@@ -87,13 +140,12 @@ pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<RasterImage,
             format!("the {} image has no pixels", format.name()),
         ));
     }
-    // GIF frames can differ from the logical screen size in the header.
-    check_pixels(u64::from(width), u64::from(height), limits)?;
+    check_pixels(ImageSize { width, height }, limits.max_image_pixels)?;
     let decoded = match format {
         Format::Jpeg => 0,
         // Up to four 8-bit channels; opaque PNGs often pass through instead.
         Format::Png | Format::Gif | Format::Webp => {
-            usize::try_from(u64::from(width) * u64::from(height) * 4).unwrap_or(usize::MAX)
+            usize::try_from(header.pixels.saturating_mul(4)).unwrap_or(usize::MAX)
         }
     };
     Ok(RasterImage {

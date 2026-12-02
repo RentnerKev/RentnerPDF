@@ -17,12 +17,11 @@ mod complexity;
 mod geometry;
 mod properties;
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use krilla_svg::usvg::{self, fontdb, roxmltree};
 
-use super::raster::Format;
+use super::raster;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 use crate::style::{ObjectFit, ObjectPosition};
@@ -41,6 +40,9 @@ pub(crate) struct SvgImage {
     pub(crate) position: ObjectPosition,
     /// Approximate memory the parsed SVG holds, for the cache budget.
     pub(crate) cost: usize,
+    /// Pixels of the raster images inside, from their headers, for the
+    /// render's pixel budget.
+    pub(crate) pixels: u64,
 }
 
 /// The engine's fonts as usvg sees them.
@@ -89,8 +91,13 @@ fn too_complex(limits: &Limits) -> Error {
 ///
 /// [`ErrorCode::UnsupportedImage`] for markup usvg cannot read,
 /// [`ErrorCode::LimitExceeded`] beyond `max_svg_elements` or, for raster
-/// images inside the SVG, `max_image_pixels`.
-pub(crate) fn read(source: &[u8], fonts: &SvgFonts, limits: &Limits) -> Result<SvgImage, Error> {
+/// images inside the SVG, `max_image_pixels` or the remaining pixel budget.
+pub(crate) fn read(
+    source: &[u8],
+    fonts: &SvgFonts,
+    limits: &Limits,
+    remaining_pixels: u64,
+) -> Result<SvgImage, Error> {
     if source.starts_with(&[0x1F, 0x8B]) {
         return Err(unsupported(
             "the SVG is gzip-compressed (SVGZ); pass the uncompressed markup",
@@ -122,24 +129,22 @@ pub(crate) fn read(source: &[u8], fonts: &SvgFonts, limits: &Limits) -> Result<S
     }
     complexity::check(&document, limits)?;
 
-    let oversized = Arc::new(AtomicBool::new(false));
-    let options = options(fonts, limits, Arc::clone(&oversized));
-    let tree = usvg::Tree::from_xmltree(&document, &options).map_err(|error| match error {
+    let budget = Mutex::new(RasterBudget {
+        remaining: remaining_pixels,
+        error: None,
+    });
+    let tree = usvg::Tree::from_xmltree(&document, &options(fonts, limits, &budget));
+    let budget = budget.into_inner().unwrap_or_else(PoisonError::into_inner);
+    if let Some(error) = budget.error {
+        return Err(error);
+    }
+    let tree = tree.map_err(|error| match error {
         usvg::Error::ElementsLimitReached => too_complex(limits),
         usvg::Error::InvalidSize => unsupported(
             "the SVG has no valid size: it needs a positive width and height or a viewBox",
         ),
         error => unsupported(format!("the SVG cannot be read: {error}")),
     })?;
-    if oversized.load(Ordering::Relaxed) {
-        return Err(Error::new(
-            ErrorCode::LimitExceeded,
-            format!(
-                "an image inside the SVG has more than {} pixels",
-                limits.max_image_pixels
-            ),
-        ));
-    }
     let size = tree.size();
     let (fit, position) = aspect_ratio(root.attribute("preserveAspectRatio"));
     Ok(SvgImage {
@@ -149,25 +154,55 @@ pub(crate) fn read(source: &[u8], fonts: &SvgFonts, limits: &Limits) -> Result<S
         position,
         // The parsed tree is a few times larger than its markup.
         cost: source.len().saturating_mul(4),
+        pixels: remaining_pixels - budget.remaining,
         tree,
     })
 }
 
-fn options<'a>(fonts: &SvgFonts, limits: &Limits, oversized: Arc<AtomicBool>) -> usvg::Options<'a> {
+struct RasterBudget {
+    remaining: u64,
+    error: Option<Error>,
+}
+
+fn options<'a>(
+    fonts: &SvgFonts,
+    limits: &Limits,
+    budget: &'a Mutex<RasterBudget>,
+) -> usvg::Options<'a> {
     let default_data = usvg::ImageHrefResolver::default_data_resolver();
     let max_pixels = limits.max_image_pixels;
+    let total_pixels = limits.max_total_image_pixels;
     let resolve_data = move |mime: &str, data: Arc<Vec<u8>>, options: &usvg::Options<'_>| {
-        // Nested SVG documents would need their own limits; they are skipped,
-        // and so is everything that is not a raster image.
         if mime == "image/svg+xml" {
             return None;
         }
-        let size = Format::sniff(&data)?.size(&data).ok()?;
-        if u64::from(size.width) * u64::from(size.height) > max_pixels {
-            oversized.store(true, Ordering::Relaxed);
+        let mut budget = budget.lock().unwrap_or_else(PoisonError::into_inner);
+        if budget.error.is_some() {
             return None;
         }
-        default_data(mime, data, options)
+        // Check the bytes before the resolver can treat a data URL as a nested SVG.
+        let header = match raster::header(&data, max_pixels) {
+            Ok(header) => header,
+            Err(error) => {
+                if error.code() == ErrorCode::LimitExceeded {
+                    budget.error = Some(error);
+                }
+                return None;
+            }
+        };
+        let mime = if mime == "text/plain" {
+            header.mime()
+        } else {
+            mime
+        };
+        let image = default_data(mime, data, options)?;
+        let pixels = header.pixels;
+        if let Err(error) = raster::check_total_pixels(pixels, budget.remaining, total_pixels) {
+            budget.error = Some(error);
+            return None;
+        }
+        budget.remaining -= pixels;
+        Some(image)
     };
     usvg::Options {
         resources_dir: None,

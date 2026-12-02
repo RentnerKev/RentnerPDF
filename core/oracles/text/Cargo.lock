@@ -843,12 +843,15 @@ dependencies = [
 name = "rentnerpdf"
 version = "0.0.0"
 dependencies = [
+ "gif",
  "harfrust 0.16.2",
+ "hayro-syntax",
  "icu_properties",
  "icu_segmenter",
  "krilla",
  "krilla-svg",
  "kurbo",
+ "miniz_oxide 0.9.1",
  "rayon",
  "serde",
  "serde_json",

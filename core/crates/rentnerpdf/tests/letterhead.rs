@@ -1,8 +1,9 @@
 //! Letterheads: a page of an existing PDF drawn behind page content.
 mod common;
 
-use common::{engine, fixture, page_contents, page_count};
-use rentnerpdf::{ErrorCode, RenderInput};
+use common::{engine, fixture, noto_sans, page_contents, page_count};
+use miniz_oxide::deflate::compress_to_vec_zlib;
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput};
 
 fn letterhead() -> Vec<u8> {
     fixture("pdf/letterhead.pdf")
@@ -94,11 +95,15 @@ fn hand_built_pdf(resources: &str, kids: &str) -> Vec<u8> {
             content.len()
         ),
     ];
+    write_pdf_objects(&objects)
+}
+
+fn write_pdf_objects(objects: &[impl AsRef<[u8]>]) -> Vec<u8> {
     let mut pdf = b"%PDF-1.7\n".to_vec();
     let mut offsets = Vec::new();
     for (index, object) in objects.iter().enumerate() {
         offsets.push(pdf.len());
-        pdf.extend_from_slice(format!("{} 0 obj\n{object}\nendobj\n", index + 1).as_bytes());
+        write_object(&mut pdf, index + 1, object.as_ref());
     }
     let xref = pdf.len();
     pdf.extend_from_slice(
@@ -115,6 +120,161 @@ fn hand_built_pdf(resources: &str, kids: &str) -> Vec<u8> {
         .as_bytes(),
     );
     pdf
+}
+
+fn write_object(pdf: &mut Vec<u8>, number: usize, object: &[u8]) -> usize {
+    let offset = pdf.len();
+    pdf.extend_from_slice(format!("{number} 0 obj\n").as_bytes());
+    pdf.extend_from_slice(object);
+    pdf.extend_from_slice(b"\nendobj\n");
+    offset
+}
+
+fn flate_stream(dictionary: &str, data: &[u8]) -> Vec<u8> {
+    let data = compress_to_vec_zlib(data, 3);
+    let mut stream = format!(
+        "<< {dictionary} /Filter /FlateDecode /Length {} >>\nstream\n",
+        data.len()
+    )
+    .into_bytes();
+    stream.extend_from_slice(&data);
+    stream.extend_from_slice(b"\nendstream");
+    stream
+}
+
+fn budget_engine(limits: Limits) -> Engine {
+    Engine::new(EngineOptions {
+        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
+        limits,
+        ..EngineOptions::default()
+    })
+    .expect("engine")
+}
+
+fn with_parse_budget(bytes: u64) -> Engine {
+    budget_engine(Limits {
+        max_letterhead_parse_bytes: bytes,
+        ..Limits::default()
+    })
+}
+
+#[test]
+fn letterhead_work_is_per_render_and_cache_hits_use_the_same_budget() {
+    let engine = with_parse_budget(13_000);
+    let pdf = hand_built_pdf("<<>>", "[3 0 R]");
+    let reused = r#"{"v":0,"pages":[{"letterhead":{"asset":0}},{"letterhead":{"asset":0}}]}"#;
+    let two = r#"{"v":0,"pages":[{"letterhead":{"asset":0}},{"letterhead":{"asset":1}}]}"#;
+    let render_one =
+        || engine.render(RenderInput::new(reused.as_bytes()).with_assets(vec![pdf.clone()]));
+    render_one().expect("the same embedded page is counted once");
+    assert!(engine.stats().image_cache_bytes > 0);
+    let error = engine
+        .render(RenderInput::new(two.as_bytes()).with_assets(vec![pdf.clone(), pdf.clone()]))
+        .expect_err("the cached PDF still counts in each referenced buffer");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[1].letterhead"));
+    render_one().expect("the budget starts over on the next render");
+}
+
+#[test]
+fn decoded_page_content_uses_the_render_budget() {
+    let bytes = write_pdf_objects(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>".to_vec(),
+        flate_stream("", &vec![b' '; 24_000]),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>".to_vec(),
+    ]);
+    let single = document(r#"{"asset":0}"#, 1);
+    let blank = document(r#"{"asset":0,"page":1}"#, 1);
+    let draw = |engine: &Engine, doc: &str| {
+        engine.render(RenderInput::new(doc.as_bytes()).with_assets(vec![bytes.clone()]))
+    };
+    let limited = with_parse_budget(20_000);
+    draw(&limited, &blank).expect("the selected blank page fits");
+    let error = draw(&limited, &single).expect_err("decoded page exceeds the budget");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].letterhead"));
+    draw(&budget_engine(Limits::unlimited()), &single).expect("trusted input");
+}
+
+/// One page stored in a compressed object stream, indexed by a compressed
+/// cross-reference stream using a PNG predictor on seven-byte rows.
+fn compressed_letterhead() -> Vec<u8> {
+    let mut pdf = b"%PDF-1.7\n".to_vec();
+    let catalog = write_object(&mut pdf, 1, b"<< /Type /Catalog /Pages 2 0 R >>");
+    let pages = write_object(&mut pdf, 2, b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    let mut member = b"3 0 << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Note (".to_vec();
+    member.extend(std::iter::repeat_n(b'a', 24_000));
+    member.extend_from_slice(b") >>");
+    let objects = write_object(
+        &mut pdf,
+        4,
+        &flate_stream("/Type /ObjStm /N 1 /First 4", &member),
+    );
+    let xref = pdf.len();
+    let rows = [
+        (0, 0, 65535_u16),
+        (1, catalog, 0),
+        (1, pages, 0),
+        (2, 4, 0),
+        (1, objects, 0),
+        (1, xref, 0),
+    ];
+    let mut xref_data = Vec::new();
+    for (kind, offset, generation) in rows {
+        xref_data.extend_from_slice(&[0, kind]);
+        xref_data.extend_from_slice(&u32::try_from(offset).expect("small PDF").to_be_bytes());
+        xref_data.extend_from_slice(&generation.to_be_bytes());
+    }
+    let stream = flate_stream(
+        "/Type /XRef /Size 6 /Root 1 0 R /W [1 4 2] /DecodeParms << /Predictor 12 /Columns 7 >>",
+        &xref_data,
+    );
+    write_object(&mut pdf, 5, &stream);
+    pdf.extend_from_slice(format!("startxref\n{xref}\n%%EOF\n").as_bytes());
+    pdf
+}
+
+#[test]
+fn compressed_cross_references_and_object_streams_are_checked_before_loading() {
+    let json = document(r#"{"asset":0}"#, 1);
+    let input = || RenderInput::new(json.as_bytes()).with_assets(vec![compressed_letterhead()]);
+    let error = with_parse_budget(20_000)
+        .render(input())
+        .expect_err("decoded object stream");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].letterhead"));
+    let pdf = with_parse_budget(1 << 20)
+        .render(input())
+        .expect("compressed letterhead");
+    assert_eq!(forms(&pdf), 1);
+}
+
+#[test]
+fn page_tree_work_and_fixed_object_depth_are_checked() {
+    let root = "<< /Type /Catalog /Pages 2 0 R >>".to_owned();
+    let kids = "<< /Type /Page /MediaBox [0 0 200 200] >> ".repeat(48);
+    let many = write_pdf_objects(&[root, format!("<< /Type /Pages /Kids [{kids}] /Count 48 >>")]);
+    let json = document(r#"{"asset":0,"page":47}"#, 1);
+    let input = || RenderInput::new(json.as_bytes()).with_assets(vec![many.clone()]);
+    let error = with_parse_budget(30_000)
+        .render(input())
+        .expect_err("page tree work");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].letterhead"));
+    with_parse_budget(1 << 20)
+        .render(input())
+        .expect("last page");
+
+    let json = document(r#"{"asset":0}"#, 1);
+    let nested = format!("{}0{}", "[".repeat(130), "]".repeat(130));
+    let pdf = hand_built_pdf(&format!("<< /Properties << /P0 {nested} >> >>"), "[3 0 R]");
+    let error = budget_engine(Limits::unlimited())
+        .render(RenderInput::new(json.as_bytes()).with_assets(vec![pdf]))
+        .expect_err("the fixed recursion cap remains");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].letterhead"));
 }
 
 /// Malformed letterheads render, or fail with a stable error code; never

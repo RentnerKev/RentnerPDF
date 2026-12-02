@@ -7,6 +7,8 @@ import {
     type EngineOptions,
     RentnerPdfError,
 } from '../../index.ts'
+import { engineNumbers } from '../../engine/options.ts'
+import { assetBudgetCases } from './asset-budgets.ts'
 import { labelDocument, longDocument } from './batch-documents.ts'
 
 const settle = async (promise: Promise<unknown>): Promise<unknown> =>
@@ -133,6 +135,27 @@ describe('shaped-run cache', () => {
 
 describe('limits', () => {
     for (const backend of ['native', 'wasm'] as const) {
+        for (const { name, input, limits, path } of assetBudgetCases) {
+            test(`${name} limits reach the ${backend} engine`, async () => {
+                const limited = await createEngine({ backend, limits })
+                const unlimited = await createEngine({
+                    backend,
+                    limits: 'unlimited',
+                })
+                try {
+                    expect(await settle(limited.render(input))).toMatchObject({
+                        code: 'LIMIT_EXCEEDED',
+                        path,
+                    })
+                    expect(
+                        (await unlimited.render(input)).byteLength,
+                    ).toBeGreaterThan(0)
+                } finally {
+                    await Promise.all([limited.close(), unlimited.close()])
+                }
+            })
+        }
+
         test(`limits apply to every document (${backend})`, async () => {
             const engine = await createEngine({
                 backend,
@@ -171,6 +194,13 @@ describe('limits', () => {
             expect((await lifted.render(manyClasses)).length).toBeGreaterThan(0)
         })
     }
+
+    test('unlimited also lifts the asset budgets sent to the bindings', () => {
+        expect(engineNumbers({ limits: 'unlimited' }).limits).toMatchObject({
+            maxTotalImagePixels: Number.POSITIVE_INFINITY,
+            maxLetterheadParseBytes: Number.POSITIVE_INFINITY,
+        })
+    })
 
     test('a font beyond maxFontBytes fails the engine', async () => {
         const error = await settle(

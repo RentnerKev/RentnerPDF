@@ -6,10 +6,11 @@
 //! - PNG: the `IHDR` chunk, which must come first.
 //! - JPEG: the first frame header (any SOF marker), after the segments
 //!   before it, skipping fill bytes (`FF FF …`) between markers.
-//! - GIF: the logical screen descriptor (frames can be larger; the decoded
-//!   size is checked again after decoding).
+//! - GIF: the logical screen descriptor. The caller also checks the first
+//!   frame's metadata before decoding.
 //! - WebP: the first chunk, `VP8 ` (lossy, the 14-bit size without the
-//!   scale bits), `VP8L` (lossless) or `VP8X` (extended, the canvas).
+//!   scale bits), `VP8L` (lossless) or `VP8X` (extended, the canvas). An
+//!   extended WebP also has frame and payload headers checked separately.
 //!
 //! Every read is bounds-checked and nothing is allocated. The JPEG walk
 //! only moves forward and stops at the first frame header, so its work is
@@ -37,6 +38,12 @@ pub(crate) enum Format {
 pub(crate) struct ImageSize {
     pub(crate) width: u32,
     pub(crate) height: u32,
+}
+
+impl ImageSize {
+    pub(super) fn pixels(self) -> u64 {
+        u64::from(self.width) * u64::from(self.height)
+    }
 }
 
 /// Why a header cannot be read.
@@ -180,29 +187,8 @@ fn gif_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
 fn webp_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
     let chunk = bytes.get(12..16).ok_or(HeaderError::Truncated)?;
     match chunk {
-        // Lossy (RFC 6386, 9.1): a key frame's 3-byte tag, the start code
-        // and the 14-bit width and height, each with two scale bits above.
-        b"VP8 " => {
-            if bytes.get(23..26).ok_or(HeaderError::Truncated)? != [0x9D, 0x01, 0x2A] {
-                return Err(HeaderError::Corrupt("the VP8 frame has no start code"));
-            }
-            Ok(ImageSize {
-                width: u32::from(le_u16(bytes, 26)? & 0x3FFF),
-                height: u32::from(le_u16(bytes, 28)? & 0x3FFF),
-            })
-        }
-        // Lossless: the signature byte, then width − 1 and height − 1 in
-        // 14 bits each.
-        b"VP8L" => {
-            if *bytes.get(20).ok_or(HeaderError::Truncated)? != 0x2F {
-                return Err(HeaderError::Corrupt("the VP8L chunk has no signature"));
-            }
-            let bits = le_u32(bytes, 21)?;
-            Ok(ImageSize {
-                width: (bits & 0x3FFF) + 1,
-                height: ((bits >> 14) & 0x3FFF) + 1,
-            })
-        }
+        b"VP8 " => vp8_size(bytes.get(20..).ok_or(HeaderError::Truncated)?),
+        b"VP8L" => vp8l_size(bytes.get(20..).ok_or(HeaderError::Truncated)?),
         // Extended: 4 bytes of flags, then the canvas width − 1 and
         // height − 1 in 24 bits each.
         b"VP8X" => Ok(ImageSize {
@@ -213,6 +199,80 @@ fn webp_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
             "the first chunk is not VP8, VP8L or VP8X",
         )),
     }
+}
+
+/// The largest image area stated by the payload or first animation frame
+/// of an extended WebP. The decoder may read a frame before comparing
+/// its dimensions with the ones declared by the container.
+pub(super) fn webp_frame_size(bytes: &[u8]) -> Option<ImageSize> {
+    if bytes.get(12..16)? != b"VP8X" {
+        return None;
+    }
+    let mut first_frame = true;
+    webp_chunks(bytes.get(12..)?)
+        .filter_map(|(tag, payload)| match tag {
+            b"ANMF" if first_frame => {
+                first_frame = false;
+                webp_animation_frame_size(payload)
+            }
+            _ => webp_payload_size(tag, payload),
+        })
+        .max_by_key(|size| size.pixels())
+}
+
+fn webp_animation_frame_size(payload: &[u8]) -> Option<ImageSize> {
+    let chunks = payload.get(16..)?;
+    let declared = ImageSize {
+        width: le_u24(payload, 6).ok()? + 1,
+        height: le_u24(payload, 9).ok()? + 1,
+    };
+    std::iter::once(declared)
+        .chain(webp_chunks(chunks).filter_map(|(tag, data)| webp_payload_size(tag, data)))
+        .max_by_key(|size| size.pixels())
+}
+
+fn webp_payload_size(tag: &[u8; 4], bytes: &[u8]) -> Option<ImageSize> {
+    match tag {
+        b"VP8 " => vp8_size(bytes).ok(),
+        b"VP8L" => vp8l_size(bytes).ok(),
+        _ => None,
+    }
+}
+
+fn webp_chunks(mut remaining: &[u8]) -> impl Iterator<Item = (&[u8; 4], &[u8])> {
+    std::iter::from_fn(move || {
+        let (header, tail) = remaining.split_first_chunk::<8>()?;
+        let (tag, _) = header.split_first_chunk::<4>()?;
+        let length = usize::try_from(le_u32(header, 4).ok()?).ok()?;
+        // The size fields may still be present when the chunk ends early.
+        let (payload, tail) = tail.split_at_checked(length.min(tail.len()))?;
+        remaining = tail.get((length % 2)..).unwrap_or_default();
+        Some((tag, payload))
+    })
+}
+
+/// Lossy (RFC 6386, 9.1): a key frame's tag, start code and 14-bit size,
+/// with two scale bits above each dimension.
+fn vp8_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+    if bytes.get(3..6).ok_or(HeaderError::Truncated)? != [0x9D, 0x01, 0x2A] {
+        return Err(HeaderError::Corrupt("the VP8 frame has no start code"));
+    }
+    Ok(ImageSize {
+        width: u32::from(le_u16(bytes, 6)? & 0x3FFF),
+        height: u32::from(le_u16(bytes, 8)? & 0x3FFF),
+    })
+}
+
+/// Lossless: the signature byte, then width − 1 and height − 1 in 14 bits each.
+fn vp8l_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+    if *bytes.first().ok_or(HeaderError::Truncated)? != 0x2F {
+        return Err(HeaderError::Corrupt("the VP8L chunk has no signature"));
+    }
+    let bits = le_u32(bytes, 1)?;
+    Ok(ImageSize {
+        width: (bits & 0x3FFF) + 1,
+        height: ((bits >> 14) & 0x3FFF) + 1,
+    })
 }
 
 fn array<const N: usize>(bytes: &[u8], offset: usize) -> Result<[u8; N], HeaderError> {
