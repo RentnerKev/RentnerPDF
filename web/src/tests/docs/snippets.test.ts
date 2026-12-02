@@ -20,8 +20,10 @@ import {
     syncSnippets,
 } from '../../../../scripts/docs/snippets.ts'
 import { createElement } from 'react'
-import type { Engine, RenderResult } from '../../index.ts'
+import { renderToString } from 'react-dom/server'
+import type { DocumentInput, Engine, RenderResult } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
+import type { WorkerEngine } from '../../worker.ts'
 import { pageCount } from '../fixtures.ts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -46,8 +48,11 @@ const modules = [
     'usage/i18n.tsx',
     'usage/performance.tsx',
     'usage/standards.tsx',
+    'usage/preview/preview.tsx',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
+    'migration/pdfmake.ts',
+    'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
 ] as const
 
@@ -150,6 +155,8 @@ describe('usage snippets', () => {
         expect(exported<string>(module, 'cancelled')).toBe('ABORTED')
         expect(exported<Uint8Array>(module, 'inTime')).toEqual(pdf)
         expect(exported<number>(module, 'batchPages')).toBe(3)
+        cleanResult(module, 'greeting')
+        expect(exported<string>(module, 'closedCode')).toBe('ENGINE_CLOSED')
     })
 
     test('a streamed response carries the PDF', async () => {
@@ -191,6 +198,11 @@ describe('usage snippets', () => {
         expect(
             exported<unknown[]>('usage/styling.tsx', 'themeWarnings'),
         ).toEqual([])
+        const twMerge = exported<(classes: string) => string>(
+            'usage/styling.tsx',
+            'twMerge',
+        )
+        expect(twMerge('widows-2 widows-3')).toBe('widows-3')
     })
 
     test('tables, templates and assets render without warnings', () => {
@@ -243,6 +255,36 @@ describe('usage snippets', () => {
     })
 })
 
+describe('browser preview snippets', () => {
+    const draft = { number: '2026-001', customer: 'Beispiel AG' }
+
+    test('server rendering shows the fallback', () => {
+        const module = 'usage/preview/preview.tsx'
+        for (const name of ['InvoicePreview', 'InvoiceDownload']) {
+            const component = exported<(props: { draft: unknown }) => null>(
+                module,
+                name,
+            )
+            expect(
+                renderToString(createElement(component, { draft })),
+            ).toContain('Rendering …')
+        }
+    })
+
+    test('the worker engine renders the document in a Worker', async () => {
+        const engine = await exported<() => Promise<WorkerEngine>>(
+            'usage/preview/preview.tsx',
+            'pdfEngine',
+        )()
+        const { invoiceDocument } =
+            await import('./usage/preview/invoice-document.tsx')
+        const result = await engine.renderDetailed(invoiceDocument(draft))
+        expect(isPdf(result.pdf)).toBe(true)
+        expect(result.warnings).toEqual([])
+        await engine.close()
+    })
+})
+
 describe('migration snippets', () => {
     test('the mapping examples render, write and wrap the PDF', async () => {
         const module = 'migration/mapping.tsx'
@@ -269,6 +311,65 @@ describe('migration snippets', () => {
         )
         expect(result.warnings).toEqual([])
         expect(result.pageCount).toBe(1)
+    })
+})
+
+describe('pdfmake migration snippets', () => {
+    test('definition, content and table examples render', async () => {
+        const module = 'migration/pdfmake.ts'
+        const engine = exported<Engine>(module, 'engine')
+        const results = await Promise.all(
+            ['confirmation', 'brochure', 'order'].map((name) =>
+                engine.renderDetailed(exported<DocumentInput>(module, name)),
+            ),
+        )
+        for (const result of results) {
+            expect(isPdf(result.pdf)).toBe(true)
+            expect(result.warnings).toEqual([])
+        }
+        expect(exported<number>(module, 'pages')).toBe(3)
+        const pdf = exported<Uint8Array>(module, 'pdf')
+        expect(readFileSync(join(workspace, 'order-confirmation.pdf'))).toEqual(
+            Buffer.from(pdf),
+        )
+        const response = exported<Response>(module, 'response')
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(pdf)
+    })
+
+    test('the factory invoice renders on one page without warnings', async () => {
+        const module = 'migration/pdfmake.ts'
+        const invoiceDocument = exported<(invoice: unknown) => DocumentInput>(
+            module,
+            'invoiceDocument',
+        )
+        const result = await exported<Engine>(module, 'engine').renderDetailed(
+            invoiceDocument(exported('migration/invoice.tsx', 'sampleInvoice')),
+        )
+        expect(result.warnings).toEqual([])
+        expect(result.pageCount).toBe(1)
+        expect(exported<Uint8Array>(module, 'invoicePdf')).toEqual(result.pdf)
+    })
+})
+
+describe('PDFKit migration snippets', () => {
+    test('the letter and the graphics render without warnings', () => {
+        expect(cleanResult('migration/pdfkit.tsx').pageCount).toBe(1)
+        expect(
+            cleanResult('migration/pdfkit.tsx', 'graphicsResult').pageCount,
+        ).toBe(1)
+    })
+
+    test('the statement repeats its table over three pages', async () => {
+        const module = 'migration/pdfkit.tsx'
+        const result = await exported<Engine>(module, 'engine').renderDetailed(
+            exported(module, 'statement'),
+        )
+        expect(result.warnings).toEqual([])
+        expect(result.pageCount).toBe(3)
+        expect(exported<Uint8Array>(module, 'pdf')).toEqual(result.pdf)
+        expect(readFileSync(join(workspace, 'statement.pdf'))).toEqual(
+            Buffer.from(result.pdf),
+        )
     })
 })
 

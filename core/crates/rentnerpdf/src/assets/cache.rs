@@ -6,14 +6,19 @@
 //! the bytes, so a hash collision can never return another asset. The cache
 //! is bounded by an approximate memory budget and evicts the least recently
 //! used entries first. Failed reads are not cached.
+//!
+//! Parsed SVGs depend on the engine's fonts (usvg lays out their text while
+//! parsing), so they are also keyed by the generation of the font set they
+//! were parsed with. Registering a font starts a new generation: older SVGs
+//! are dropped, and a render that still runs with the old fonts never
+//! stores its SVGs for later renders.
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use super::{Asset, Kind, SvgFonts};
+use super::{Asset, Kind};
 use crate::error::Error;
-use crate::text::FontRegistry;
 
 /// Default budget: decoded images of about 64 MiB.
 pub(crate) const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -21,18 +26,38 @@ pub(crate) const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
 pub(crate) struct AssetCache {
     max_bytes: usize,
     state: Mutex<State>,
-    /// The engine's fonts for SVG text, built for the first SVG.
-    svg_fonts: OnceLock<SvgFonts>,
 }
 
 #[derive(Default)]
 struct State {
-    /// Entries by kind and content hash; a bucket holds hash collisions.
-    entries: HashMap<(Kind, u64), Vec<Entry>>,
+    /// Entries by key; a bucket holds hash collisions.
+    entries: HashMap<Key, Vec<Entry>>,
     /// Sum of the entries' costs.
     bytes: usize,
     /// Increases with every use, for least-recently-used eviction.
     clock: u64,
+    /// The newest font generation; SVGs of older ones are not stored.
+    fonts: u64,
+}
+
+/// What an entry is found by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Key {
+    kind: Kind,
+    /// The font generation for kinds that depend on fonts, else 0.
+    fonts: u64,
+    /// Hash of the source bytes.
+    hash: u64,
+}
+
+impl Key {
+    fn new(kind: Kind, fonts: u64, bytes: &[u8]) -> Self {
+        Self {
+            kind,
+            fonts: if kind.uses_fonts() { fonts } else { 0 },
+            hash: content_hash(bytes),
+        }
+    }
 }
 
 struct Entry {
@@ -49,23 +74,19 @@ impl AssetCache {
         Self {
             max_bytes,
             state: Mutex::new(State::default()),
-            svg_fonts: OnceLock::new(),
         }
     }
 
-    /// The engine's fonts as SVG text sees them.
-    pub(crate) fn svg_fonts(&self, fonts: &FontRegistry) -> &SvgFonts {
-        self.svg_fonts.get_or_init(|| SvgFonts::new(fonts))
-    }
-
-    /// Forgets everything that depends on the registered fonts: the SVG
-    /// font database and parsed SVGs, whose text was laid out with it.
-    pub(crate) fn fonts_changed(&mut self) {
-        self.svg_fonts = OnceLock::new();
-        let state = self.state.get_mut().unwrap_or_else(PoisonError::into_inner);
+    /// Starts font generation `generation`: forgets the parsed SVGs of
+    /// older generations, whose text was laid out with other fonts, and
+    /// refuses to store them from now on.
+    pub(crate) fn fonts_changed(&self, generation: u64) {
+        let mut state = self.state();
+        state.fonts = state.fonts.max(generation);
+        let current = state.fonts;
         let mut freed = 0;
-        state.entries.retain(|(kind, _), bucket| {
-            if *kind == Kind::Svg {
+        state.entries.retain(|key, bucket| {
+            if key.kind.uses_fonts() && key.fonts < current {
                 freed += bucket.iter().map(|entry| entry.cost).sum::<usize>();
                 false
             } else {
@@ -75,8 +96,9 @@ impl AssetCache {
         state.bytes = state.bytes.saturating_sub(freed);
     }
 
-    /// The cached asset with the same kind and bytes, or the result of
-    /// `read`, which is then cached.
+    /// The cached asset with the same kind and bytes (and, for kinds that
+    /// depend on fonts, font generation `fonts`), or the result of `read`,
+    /// which is then cached.
     ///
     /// # Errors
     ///
@@ -84,20 +106,21 @@ impl AssetCache {
     pub(crate) fn load(
         &self,
         kind: Kind,
+        fonts: u64,
         bytes: Vec<u8>,
         read: impl FnOnce(Arc<Vec<u8>>) -> Result<Asset, Error>,
     ) -> Result<Asset, Error> {
         if self.max_bytes == 0 {
             return read(Arc::new(bytes));
         }
-        let hash = content_hash(&bytes);
-        if let Some(asset) = self.state().find(kind, hash, &bytes) {
+        let key = Key::new(kind, fonts, &bytes);
+        if let Some(asset) = self.state().find(key, &bytes) {
             return Ok(asset);
         }
         // Read without the lock, so other renders are not blocked.
         let source = Arc::new(bytes);
         let asset = read(Arc::clone(&source))?;
-        Ok(self.insert(kind, hash, source, asset))
+        Ok(self.insert(key, source, asset))
     }
 
     /// The cached bytes of all entries, approximately.
@@ -111,20 +134,22 @@ impl AssetCache {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn insert(&self, kind: Kind, hash: u64, source: Arc<Vec<u8>>, asset: Asset) -> Asset {
+    fn insert(&self, key: Key, source: Arc<Vec<u8>>, asset: Asset) -> Asset {
         let cost = asset.cost();
         let mut state = self.state();
         // Another render may have read the same bytes meanwhile.
-        if let Some(existing) = state.find(kind, hash, &source) {
+        if let Some(existing) = state.find(key, &source) {
             return existing;
         }
-        if cost > self.max_bytes {
+        // Parsed with fonts that a registration has replaced since.
+        let stale = key.kind.uses_fonts() && key.fonts < state.fonts;
+        if cost > self.max_bytes || stale {
             return asset;
         }
         state.clock += 1;
         let used = state.clock;
         state.bytes = state.bytes.saturating_add(cost);
-        state.entries.entry((kind, hash)).or_default().push(Entry {
+        state.entries.entry(key).or_default().push(Entry {
             source,
             asset: asset.clone(),
             cost,
@@ -136,12 +161,12 @@ impl AssetCache {
 }
 
 impl State {
-    fn find(&mut self, kind: Kind, hash: u64, bytes: &[u8]) -> Option<Asset> {
+    fn find(&mut self, key: Key, bytes: &[u8]) -> Option<Asset> {
         self.clock += 1;
         let clock = self.clock;
         let entry = self
             .entries
-            .get_mut(&(kind, hash))?
+            .get_mut(&key)?
             .iter_mut()
             .find(|entry| entry.source.as_slice() == bytes)?;
         entry.used = clock;

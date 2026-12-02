@@ -98,6 +98,15 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                     'the render worker has no engine; create one with createWorkerEngine()',
                 )
             }
+            if (request.type === 'registerFont') {
+                const engine = await backend
+                engine.registerFont(request.font)
+                send(
+                    { type: 'fontRegistered', protocol: WORKER_PROTOCOL, id },
+                    [],
+                )
+                return
+            }
             const { reply, transfer } = await render(await backend, request)
             send({ ...reply, protocol: WORKER_PROTOCOL, id }, transfer)
         } catch (error) {

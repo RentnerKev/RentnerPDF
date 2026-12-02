@@ -238,6 +238,8 @@ Status (01.12.2026) – Phase 6a scripts and fonts ([API](05-api.md#scripts-dire
 
 Moved on from 6a: language-specific CJK font selection and per-script fallback lists, synthetic bold/italic, vertical text, sbix/SVG emoji tests (no OFL test font), a second, independent extractor (pdf.js) for the round trip, viewer spot checks of right-to-left copy and paste (release checklist), and hyphenation in right-to-left runs (Phase 6b leaves right-to-left runs without hyphens; the painter would place a hyphen at the left end of the last word).
 
+Status (01.12.2026): **complete.** The exit criterion passes on `main` (PRs #44 and #45): every `s6-*` document of the typography corpus (bidi, complex scripts, fonts, line breaking) round-trips its text through hayro in `tests/typography.rs` and matches its visual baseline, display-list snapshot, determinism and native-vs-WebAssembly parity checks. Maintainer decision (02.12.2026): the Thai/Lao/Khmer/Myanmar line-break dictionaries stay on by default despite their build size (WebAssembly gzip +26 %); ICU's smaller LSTM models are not used. Still open for the maintainer: the LPPL-only Dutch hyphenation patterns (behind `hyphenation-dutch`).
+
 ## Phase 7 – `0.9.x` "Release candidate"
 
 - API review and freeze; IR schema v1 with forward-compatibility rules.
@@ -247,13 +249,21 @@ Moved on from 6a: language-specific CJK font selection and per-script fallback l
 
 Exit: no open P0/P1 issues; all platforms and runtimes green; benchmark report current.
 
+Status (01.12.2026) – Phase 7a, API review, engine lifecycle and the IR v1 proposal; details in [05 – API](05-api.md#engine-lifecycle-phase-7a) and [04 – Architecture](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a-proposal):
+
+- **Engine lifecycle** for `createEngine()` on both backends and for the worker engine: `registerFont()` (copy-on-write font sets in Rust, so renders keep the fonts they started with and output stays deterministic; the default family never changes; parsed SVGs cached per font generation), `close()` with the new error code `ENGINE_CLOSED` (renders in progress are cancelled with `ABORTED`, the native handle, the WebAssembly instance or the worker is released), `using`/`await using`. `WorkerEngine.terminate()` is renamed `close()`. Rust behaviour tests (concurrent renders while registering, pinned font sets, unchanged bytes) and TypeScript tests on both backends, the worker protocol and the typed API.
+- **API review** of every export and IR field in 05 – API: non-breaking fixes (`FontSource` with `ArrayBuffer`, the props' IR types exported by name, planning drift), inconsistencies, eight proposed breaking changes, internal exports and `@experimental` candidates, and a decision checklist for the maintainer.
+- **IR v1 proposal:** forward-compatibility rules (version first, must-understand within a version, additive minor releases, deprecation, `null`); the decoder reports a foreign version before unknown fields, and `createEngine` refuses a binding that reads another IR version. `IR_VERSION` stays 0; the freeze and IR v1 wait for the maintainer.
+
+Moved on from Phase 7a: the proposed breaking changes and the freeze (maintainer decisions), IR paths in serde's unknown-field errors (needs a path-tracking deserializer), `Engine.version`, and the security review and fuzzing campaign of the parallel Phase 7c branch.
+
 Status (01.12.2026) – Phase 7c security review and extended fuzzing ([07 – Security](07-security.md#security-review-phase-7), [08 – Testing](08-testing.md#fuzzing-phase-7c)):
 
 - **Review:** every entry point against the threat model. Fixed with regression tests: SVGs that crashed the process (reference cycles usvg misses, runs of empty path commands, arcs split into endless segments) or exhausted memory and CPU (markers inside markers, content converted per reference, huge radii, backtracking `<style>` selectors, deep nesting), now measured before usvg converts them; XMP injection through `meta.lang`; a `text-balance` loop on very wide lines and unbounded `text-pretty` work; attachment names; package imports that escaped `themeFromCssFile()` confinement, its import and warning limits; a worker answer that stalled the queue.
 - **Fuzzing:** seven new targets (`svg`, `image`, `letterhead`, `font`, `theme`, `channel`, `fields`) next to `markup` and `ir_json`, seeded from `fixtures/` with dictionaries; every target runs 60 seconds per pull request, and a manual extended campaign (`workflow_dispatch`, minutes per target) uploads corpora and crashes.
 - **Supply chain:** `bun audit` and cargo-deny clean; two informational "unmaintained" advisories (rustybuzz, ttf-parser) through usvg; licenses of the Phase 4–6 additions checked.
 
-Open maintainer decisions: the LPPL-only Dutch hyphenation patterns (non-default feature), a per-render pixel budget for raster images, reporting the usvg/svgtypes/kurbo defects upstream, and whether cargo-deny fails on unmaintained transitive crates. Moved on: size checks before copying into WebAssembly memory and the module's crash handling (engine lifecycle, Phase 7a). Soak tests stay with release preparation.
+Open maintainer decisions: the LPPL-only Dutch hyphenation patterns (non-default feature), a per-render pixel budget for raster images, reporting the usvg/svgtypes/kurbo defects upstream, and whether cargo-deny fails on unmaintained transitive crates. Moved on: size checks before copying into WebAssembly memory and the module's crash handling (a follow-up to the Phase 7a engine lifecycle). Soak tests stay with release preparation.
 
 ## `1.0.0`
 

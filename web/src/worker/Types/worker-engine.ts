@@ -1,4 +1,9 @@
-import type { EngineOptions, RenderInput } from '../../engine/Types/engine.ts'
+/// <reference lib="esnext.disposable" preserve="true" />
+import type {
+    EngineOptions,
+    FontSource,
+    RenderInput,
+} from '../../engine/Types/engine.ts'
 import type { RenderOptions } from '../../engine/Types/render-options.ts'
 import type {
     PdfBytes,
@@ -33,9 +38,9 @@ export interface RenderWorkerPort {
     ): void
     /** `MessagePort`: starts delivering messages. */
     start?(): void
-    /** `Worker`: stops the worker (`WorkerEngine.terminate`). */
+    /** `Worker`: stops the worker (`WorkerEngine.close`). */
     terminate?(): void
-    /** `MessagePort`: closes the port (`WorkerEngine.terminate`). */
+    /** `MessagePort`: closes the port (`WorkerEngine.close`). */
     close?(): void
 }
 
@@ -53,7 +58,7 @@ export interface WorkerEngineOptions extends Omit<
      * The worker that runs `serveRenderWorker()`, for example
      * `new Worker(new URL('./pdf.worker.ts', import.meta.url), { type: 'module' })`,
      * or a `MessagePort` whose other end is served. The engine owns it:
-     * `terminate()` stops it, and so does a failed `createWorkerEngine`.
+     * `close()` stops it, and so does a failed `createWorkerEngine`.
      */
     readonly worker: RenderWorkerPort
 }
@@ -83,8 +88,22 @@ export interface WorkerEngine {
         options?: RenderOptions,
     ): Promise<RenderResult>
     /**
-     * Stops the worker. Renders in progress or waiting reject with
-     * `ABORTED`, and so does every later render.
+     * Registers another font file in the worker, like
+     * `Engine.registerFont`. It takes its turn with the renders: renders
+     * that reach the worker after the call use it, earlier ones do not.
+     * The caller's bytes are copied.
      */
-    terminate(): void
+    registerFont(font: FontSource): Promise<void>
+    /**
+     * Closes the engine and stops the worker at once, like `Engine.close`:
+     * later calls fail with `ENGINE_CLOSED`, renders in progress or
+     * waiting reject with `ABORTED` (a render inside the worker stops with
+     * the worker; over a `MessagePort` it finishes there and its result is
+     * dropped).
+     */
+    close(): Promise<void>
+    /** For `using engine = …`: `close()`. */
+    [Symbol.dispose](): void
+    /** For `await using engine = …`: `close()`. */
+    [Symbol.asyncDispose](): Promise<void>
 }

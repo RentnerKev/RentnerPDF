@@ -43,7 +43,7 @@ fn faces_report_color_and_variation_tables() {
         ],
         Vec::new(),
     );
-    let faces: Vec<_> = engine.faces().collect();
+    let faces = engine.faces();
     let color: Vec<bool> = faces.iter().map(|face| face.is_color()).collect();
     let variable: Vec<bool> = faces.iter().map(|face| face.is_variable()).collect();
     assert_eq!(color, [false, true, true, false]);

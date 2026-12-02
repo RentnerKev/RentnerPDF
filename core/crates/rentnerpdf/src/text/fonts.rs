@@ -3,8 +3,12 @@
 //!
 //! The registry knows two origins. Fonts the caller passes are user fonts;
 //! RentnerPDF's bundled default fonts (D-21) are registered as default fonts
-//! and only serve families no user font defines. Matching faces to a style
-//! lives in [`matching`], variable font instances in [`variation`].
+//! and only serve families no user font defines. Registration only appends,
+//! so a [`FontId`] names the same face for the registry's whole life and a
+//! clone (which shares the parsed faces) can grow without touching the
+//! original: the engine swaps in a grown clone when a font is registered
+//! after creation. Matching faces to a style lives in [`matching`], variable
+//! font instances in [`variation`].
 
 mod matching;
 mod variation;
@@ -126,6 +130,7 @@ pub(crate) struct Face {
 }
 
 /// The faces of one family from one origin.
+#[derive(Clone)]
 struct Family {
     /// ASCII-lowercased family name.
     key: String,
@@ -133,9 +138,10 @@ struct Family {
     faces: Vec<FontId>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct FontRegistry {
-    faces: Vec<Face>,
+    /// Shared with clones of the registry; never removed or reordered.
+    faces: Vec<Arc<Face>>,
     /// In registration order of each family's first face.
     families: Vec<Family>,
 }
@@ -171,12 +177,12 @@ impl FontRegistry {
                 faces: vec![id],
             }),
         }
-        self.faces.push(face);
+        self.faces.push(Arc::new(face));
         Ok(id)
     }
 
     pub(crate) fn face(&self, id: FontId) -> Option<&Face> {
-        self.faces.get(id.0)
+        self.faces.get(id.0).map(|face| &**face)
     }
 
     pub(crate) fn infos(&self) -> impl ExactSizeIterator<Item = &FaceInfo> {

@@ -1,6 +1,9 @@
 import type { SourceLocation } from '../../jsx/Types/element.ts'
 
-/** Stable error codes shared with the Rust engine (`rentnerpdf::ErrorCode`). */
+/**
+ * Stable error codes shared with the Rust engine (`rentnerpdf::ErrorCode`).
+ * `ENGINE_CLOSED` is a call to an engine after its `close()`.
+ */
 export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'
     | 'FONT_NOT_FOUND'
@@ -12,6 +15,7 @@ export type RentnerPdfErrorCode =
     | 'ABORTED'
     | 'STANDARD_VIOLATION'
     | 'INTERNAL'
+    | 'ENGINE_CLOSED'
 
 export interface RentnerPdfErrorOptions extends ErrorOptions {
     /** JSX source of the element the error is about (development runtime). */

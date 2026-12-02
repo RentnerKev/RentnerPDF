@@ -351,7 +351,7 @@ fn value_cells_and_running_totals_show_formatted_numbers() {
     let texts = shape_totals(
         &laid.tree,
         &mut laid.pagination,
-        super::text_context(&super::FONTS, &crate::limits::Limits::default()),
+        super::text_context(super::FONTS.registry(), &crate::limits::Limits::default()),
     )
     .expect("shaped");
     let fragments: Vec<(BoxId, Vec<i128>, std::ops::Range<usize>)> = laid

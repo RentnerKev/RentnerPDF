@@ -710,7 +710,10 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
         "object-",
         "use object-contain, object-cover, object-fill, object-none, object-scale-down or a keyword position such as object-top-left",
     ),
-    unsupported("list-", "use the List component"),
+    unsupported(
+        "list-",
+        "list markers are not drawn; write the marker as a Text with role=\"label\" in a View with role=\"listitem\"",
+    ),
     unsupported("indent-", "text indent is not supported yet"),
     unsupported(
         "align-",

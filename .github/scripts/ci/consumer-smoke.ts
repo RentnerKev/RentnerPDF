@@ -158,9 +158,12 @@ export function smokeSource(wasm: boolean): string {
         'serveRenderWorker(channel.port2)',
         'const worker = await createWorkerEngine({ worker: channel.port1 })',
         "const fromWorker = await worker.render({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
-        'worker.terminate()',
+        'await worker.close()',
         'channel.port2.close()',
         "if (Buffer.compare(fromWorker, pdf) !== 0) throw new Error('the worker engine rendered different bytes')",
+        '// A closed engine refuses further renders.',
+        'await engine.close()',
+        "try { engine.renderSync({ pages: [] }); throw new Error('the closed engine rendered') } catch (error) { if (error.code !== 'ENGINE_CLOSED') throw error }",
         'console.log(`wasm engineVersion ${actual}, ${pdf.length} PDF bytes, worker engine identical`)',
         '',
     ].join('\n')

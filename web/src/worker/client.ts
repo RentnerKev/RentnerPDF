@@ -7,6 +7,8 @@
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { throwIfAborted } from '../engine/abort.ts'
 import { encodeDocument } from '../engine/encode.ts'
+import { fontBytes } from '../engine/fonts.ts'
+import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
 import { pdfBytes } from '../engine/pdf-bytes.ts'
 import {
     engineThemeWarnings,
@@ -128,32 +130,47 @@ export async function createWorkerEngine({
         throw toRentnerPdfError(error)
     }
 
-    const terminate = (): void => {
-        connection.close(
-            new RentnerPdfError('ABORTED', 'the worker engine was terminated'),
-        )
-        stop(worker)
-    }
+    // Requests are not tracked: closing cancels them (their signals) and
+    // stops the worker at once instead of waiting for its answer.
+    const lifecycle = new EngineLifecycle()
+    const close = (): Promise<void> =>
+        lifecycle.close(() => {
+            connection.close(
+                new RentnerPdfError('ENGINE_CLOSED', 'the engine was closed'),
+            )
+            stop(worker)
+        })
 
     return {
         backend: 'wasm',
         themeWarnings,
         render: (input, renderOptions) =>
-            renderInWorker(
-                connection,
-                input,
-                renderOptions?.signal,
-                false,
-                readPdf,
+            lifecycle.run(renderOptions?.signal, (signal) =>
+                renderInWorker(connection, input, signal, false, readPdf),
             ),
         renderDetailed: (input, renderOptions) =>
-            renderInWorker(
-                connection,
-                input,
-                renderOptions?.signal,
-                true,
-                readResult,
+            lifecycle.run(renderOptions?.signal, (signal) =>
+                renderInWorker(connection, input, signal, true, readResult),
             ),
-        terminate,
+        // Queued before it returns, so it takes its turn before every
+        // render called after it.
+        registerFont: (font) =>
+            lifecycle.run(undefined, async (signal) => {
+                try {
+                    const reply = await connection.request(
+                        { type: 'registerFont', font: fontBytes(font, 'font') },
+                        [],
+                        signal,
+                    )
+                    if (reply.type !== 'fontRegistered') throw unexpected(reply)
+                } catch (error) {
+                    throw toRentnerPdfError(error)
+                }
+            }),
+        close,
+        [DISPOSE]: () => {
+            void close()
+        },
+        [ASYNC_DISPOSE]: close,
     }
 }

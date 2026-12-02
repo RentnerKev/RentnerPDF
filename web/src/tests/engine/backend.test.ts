@@ -77,6 +77,23 @@ describe('backend selection', () => {
         expect((error as AggregateError).errors).toHaveLength(2)
     })
 
+    test('an engine that reads another IR version is refused', async () => {
+        const { nativeBinding } = await import('../../native/loader.ts')
+        const wasm = await loadWasmBinding()
+        const loaders = {
+            native: () => ({ ...nativeBinding(), irVersion: () => 7 }),
+            wasm: async () => ({ ...wasm, irVersion: () => 7 }),
+        }
+        for (const backend of ['native', 'wasm'] as const) {
+            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            await expect(
+                createBackend(backend, options, undefined, loaders),
+            ).rejects.toThrow(
+                'reads IR version 7, but this package writes version 0',
+            )
+        }
+    })
+
     test('engine errors are reported, not a reason to fall back', async () => {
         const error = await createEngine({
             fonts: [new TextEncoder().encode('not a font')],

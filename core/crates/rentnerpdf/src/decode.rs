@@ -1,6 +1,12 @@
 //! Decodes IR JSON bytes, or the React path's markup, and validates the
 //! document against the limits and the asset buffers that travel next to
 //! it. Both formats share the validation.
+//!
+//! Forward compatibility (04 – Architecture, "IR versioning"): the IR
+//! version `v` is negotiated first, so a document of another version fails
+//! with its version rather than with the first field this engine does not
+//! know; within a version, unknown fields and node kinds are errors, never
+//! silently dropped.
 
 use crate::channel::{END_BYTES, VALUE_BYTES};
 use crate::error::{Error, ErrorCode};
@@ -20,10 +26,35 @@ const PAGE_EDGE: std::ops::RangeInclusive<f32> = 3.0..=14_400.0;
 /// Decodes IR JSON and validates it.
 pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<Document, Error> {
     check_sizes(input, assets, limits)?;
-    let document: Document = serde_json::from_slice(input)
-        .map_err(|error| Error::new(ErrorCode::InvalidDocument, error.to_string()))?;
+    let document: Document = serde_json::from_slice(input).map_err(|error| {
+        other_version(input)
+            .unwrap_or_else(|| Error::new(ErrorCode::InvalidDocument, error.to_string()))
+    })?;
     check(&document, assets, limits)?;
     Ok(document)
+}
+
+/// Just the version of an IR document; every other field is skipped.
+#[derive(serde::Deserialize)]
+struct VersionOnly {
+    v: Option<u64>,
+}
+
+/// The version error for a document that failed to decode because it is
+/// written in another IR version, whose fields this engine need not know.
+/// Read only after a failure, so valid documents are parsed once.
+fn other_version(input: &[u8]) -> Option<Error> {
+    let VersionOnly { v } = serde_json::from_slice(input).ok()?;
+    v.filter(|&v| v != u64::from(IR_VERSION))
+        .map(unsupported_version)
+}
+
+fn unsupported_version(v: impl std::fmt::Display) -> Error {
+    Error::new(
+        ErrorCode::InvalidDocument,
+        format!("IR version {v} is not supported, this engine reads version {IR_VERSION}"),
+    )
+    .at("v")
 }
 
 /// Decodes the React path's markup and validates it like JSON input; the
@@ -99,14 +130,7 @@ struct ChannelSizes {
 
 fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
     if document.v != IR_VERSION {
-        return Err(Error::new(
-            ErrorCode::InvalidDocument,
-            format!(
-                "IR version {} is not supported, this engine reads version {IR_VERSION}",
-                document.v
-            ),
-        )
-        .at("v"));
+        return Err(unsupported_version(document.v));
     }
     if document.pages.len() > limits.max_pages {
         return Err(Error::new(

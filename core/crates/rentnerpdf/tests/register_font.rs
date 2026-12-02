@@ -1,0 +1,153 @@
+//! Registering fonts after the engine was created (Phase 7a lifecycle):
+//! later renders see the font, renders that started keep their font set,
+//! the default family stays, and concurrent renders stay deterministic.
+mod common;
+
+use common::{contains, default_engine, fixture, noto_sans};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, RenderInput, WarningCode};
+
+/// Hebrew text, which the bundled Noto Sans does not cover, next to Latin.
+const MIXED: &str =
+    r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Rechnung"},{"t":"text","text":"שלום"}]}]}"#;
+
+/// Latin text only.
+const LATIN: &str = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Rechnung"}]}]}"#;
+
+fn hebrew() -> Vec<u8> {
+    fixture("fonts/NotoSansHebrew-Regular.ttf")
+}
+
+fn missing_glyphs(engine: &Engine, json: &str) -> usize {
+    engine
+        .render_detailed(json.as_bytes())
+        .expect("render")
+        .warnings
+        .iter()
+        .filter(|warning| warning.code() == WarningCode::MissingGlyph)
+        .count()
+}
+
+#[test]
+fn a_registered_font_reaches_later_renders() {
+    let engine = default_engine();
+    assert_eq!(missing_glyphs(&engine, MIXED), 1);
+    engine.register_font(hebrew()).expect("valid font");
+    assert_eq!(missing_glyphs(&engine, MIXED), 0);
+    let pdf = engine.render(MIXED.as_bytes()).expect("render");
+    assert!(contains(&pdf, "NotoSansHebrew"));
+    assert_eq!(engine.faces().len(), 5);
+    assert_eq!(engine.faces()[4].family(), "Noto Sans Hebrew");
+}
+
+#[test]
+fn a_font_the_document_does_not_use_changes_no_byte() {
+    let engine = default_engine();
+    let before = engine.render(LATIN.as_bytes()).expect("before");
+    engine.register_font(hebrew()).expect("valid font");
+    assert!(engine.render(LATIN.as_bytes()).expect("after") == before);
+}
+
+#[test]
+fn a_render_pinned_to_an_earlier_font_set_keeps_it() {
+    let engine = default_engine();
+    let before = engine.render(MIXED.as_bytes()).expect("before");
+    let fonts = engine.fonts();
+    engine.register_font(hebrew()).expect("valid font");
+    assert_ne!(engine.fonts(), fonts);
+    let pinned = engine
+        .render(RenderInput::new(MIXED.as_bytes()).with_fonts(fonts.clone()))
+        .expect("pinned");
+    assert!(pinned == before, "the pinned render ignores the new font");
+    assert_eq!(fonts.faces().len(), 4);
+    let current = engine.render(MIXED.as_bytes()).expect("current");
+    assert!(current != before);
+}
+
+#[test]
+fn font_sets_of_another_engine_are_refused() {
+    let engine = default_engine();
+    let other = default_engine();
+    let error = engine
+        .render(RenderInput::new(LATIN.as_bytes()).with_fonts(other.fonts()))
+        .expect_err("foreign font set");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert!(error.message().contains("another engine"), "{error}");
+}
+
+#[test]
+fn later_fonts_never_change_the_default_family() {
+    // Open Sans covers this text; text without a family stays in the
+    // bundled default family all the same.
+    let open_sans = || fixture("fonts/OpenSans-Variable-Subset.ttf");
+    let regular = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Regular"}]}]}"#;
+    let engine = default_engine();
+    let before = engine.render(regular.as_bytes()).expect("before");
+    engine.register_font(open_sans()).expect("valid font");
+    let after = engine.render(regular.as_bytes()).expect("after");
+    assert!(after == before);
+    assert!(contains(&after, "NotoSans-Regular") && !contains(&after, "OpenSans"));
+
+    // An engine created without any font takes its first registered font.
+    let empty = Engine::new(EngineOptions::default()).expect("engine");
+    empty.register_font(open_sans()).expect("valid font");
+    empty
+        .register_font(noto_sans("NotoSans-Regular.ttf"))
+        .expect("valid font");
+    let pdf = empty.render(regular.as_bytes()).expect("render");
+    assert!(contains(&pdf, "OpenSans") && !contains(&pdf, "NotoSans-Regular"));
+}
+
+#[test]
+fn a_later_user_family_replaces_the_bundled_one_of_the_same_name() {
+    let engine = default_engine();
+    let regular = engine.render(LATIN.as_bytes()).expect("bundled");
+    assert!(contains(&regular, "NotoSans-Regular"));
+    // A user "Noto Sans" family with only the bold face hides the bundled
+    // family, so normal-weight text now gets the bold face.
+    engine
+        .register_font(noto_sans("NotoSans-Bold.ttf"))
+        .expect("valid font");
+    let replaced = engine.render(LATIN.as_bytes()).expect("replaced");
+    assert!(contains(&replaced, "NotoSans-Bold") && !contains(&replaced, "NotoSans-Regular"));
+}
+
+#[test]
+fn a_failed_registration_leaves_the_fonts_unchanged() {
+    let engine = default_engine();
+    let fonts = engine.fonts();
+    let error = engine
+        .register_font(b"not a font".to_vec())
+        .expect_err("invalid font");
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont);
+    assert_eq!(engine.fonts(), fonts);
+}
+
+#[test]
+fn renders_while_fonts_are_registered_see_one_font_set_or_the_other() {
+    let reference = default_engine();
+    let without = reference.render(MIXED.as_bytes()).expect("without");
+    reference.register_font(hebrew()).expect("valid font");
+    let with = reference.render(MIXED.as_bytes()).expect("with");
+    assert!(with != without);
+
+    for _ in 0..4 {
+        let engine = default_engine();
+        let outputs = std::thread::scope(|scope| {
+            let renders: Vec<_> = (0..6)
+                .map(|_| scope.spawn(|| engine.render(MIXED.as_bytes()).expect("render")))
+                .collect();
+            scope.spawn(|| engine.register_font(hebrew()).expect("valid font"));
+            renders
+                .into_iter()
+                .map(|render| render.join().expect("render thread"))
+                .collect::<Vec<_>>()
+        });
+        for pdf in outputs {
+            assert!(
+                pdf == without || pdf == with,
+                "a render saw a partial font set"
+            );
+        }
+        assert!(engine.render(MIXED.as_bytes()).expect("after") == with);
+    }
+}
