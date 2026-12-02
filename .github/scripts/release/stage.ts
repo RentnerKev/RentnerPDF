@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { setTimeout as pause } from 'node:timers/promises'
 import { command, isRecord, parseJson, requiredEnv } from '../lib/runtime.ts'
 import type { ExpectedArtifact } from './Types/registry.types.ts'
 
@@ -48,20 +49,24 @@ export function publishedStageId(
     return result.stageId
 }
 
-async function verifyStage(id: string, integrity: string): Promise<void> {
-    // The same tarball endpoint used by npm stage download, with no files on disk.
-    const response = await fetch(
-        `https://registry.npmjs.org/-/stage/${id}/tarball`,
-        {
-            headers: {
-                Authorization: `Bearer ${requiredEnv('NODE_AUTH_TOKEN')}`,
-            },
-            redirect: 'error',
-            signal: AbortSignal.timeout(30_000),
-        },
-    )
-    if (!response.ok || !response.body)
-        throw new Error('Cannot read staged npm tarball')
+export async function verifyStagedTarball(
+    integrity: string,
+    read: () => Promise<Response>,
+    wait: (milliseconds: number) => Promise<void> = pause,
+): Promise<void> {
+    // npm may accept a stage before its tarball endpoint can serve the bytes.
+    let response = await read()
+    /* eslint-disable no-await-in-loop -- Retry only the read of the same staged tarball. */
+    for (let retries = 36; !response.ok || !response.body; retries--) {
+        await response.body?.cancel()
+        if (retries === 0)
+            throw new Error(
+                `Cannot read staged npm tarball (HTTP ${response.status})`,
+            )
+        await wait(5_000)
+        response = await read()
+    }
+    /* eslint-enable no-await-in-loop */
     const digest = createHash('sha512')
     const stream = response.body.getReader()
     let bytes = 0
@@ -117,7 +122,17 @@ export async function stagePackage(
         )
         id = publishedStageId(response, artifact)
     }
-    await verifyStage(id, artifact.integrity)
+    console.log(`Checking tarball for stage ${id} of ${artifact.name}`)
+    // The same tarball endpoint used by npm stage download, with no files on disk.
+    await verifyStagedTarball(artifact.integrity, () =>
+        fetch(`https://registry.npmjs.org/-/stage/${id}/tarball`, {
+            headers: {
+                Authorization: `Bearer ${requiredEnv('NODE_AUTH_TOKEN')}`,
+            },
+            redirect: 'error',
+            signal: AbortSignal.timeout(30_000),
+        }),
+    )
     console.log(
         `Verified stage ${id} for ${artifact.name}@${artifact.version} (${artifact.integrity})`,
     )
