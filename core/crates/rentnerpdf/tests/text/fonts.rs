@@ -202,3 +202,66 @@ fn text_needs_a_font_and_a_valid_style() {
         assert_eq!(error.code(), ErrorCode::InvalidDocument, "{style:?}");
     }
 }
+
+/// Noto Sans Regular with its cmap replaced by one format 12 subtable that
+/// maps `A` to `Z` to glyph 70,000, beyond OpenType's 16-bit glyph ids.
+fn font_with_wide_glyph_ids() -> Vec<u8> {
+    let font = noto_sans("NotoSans-Regular.ttf");
+    let read_u32 = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().expect("4 bytes"));
+    let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let mut cmap = Vec::new();
+    for value in [0_u16, 1, 3, 10] {
+        cmap.extend(value.to_be_bytes());
+    }
+    cmap.extend(12_u32.to_be_bytes());
+    cmap.extend(12_u16.to_be_bytes());
+    cmap.extend(0_u16.to_be_bytes());
+    for value in [28_u32, 0, 1, 0x41, 0x5A, 70_000] {
+        cmap.extend(value.to_be_bytes());
+    }
+    let tables: Vec<([u8; 4], Vec<u8>)> = (0..count)
+        .map(|index| {
+            let record = 12 + index * 16;
+            let tag: [u8; 4] = font[record..record + 4].try_into().expect("tag");
+            let offset = read_u32(record + 8) as usize;
+            let length = read_u32(record + 12) as usize;
+            let data = if &tag == b"cmap" {
+                cmap.clone()
+            } else {
+                font[offset..offset + length].to_vec()
+            };
+            (tag, data)
+        })
+        .collect();
+    let header = 12 + tables.len() * 16;
+    let mut directory = font[..12].to_vec();
+    let mut body = Vec::new();
+    for (tag, data) in &tables {
+        let offset = u32::try_from(header + body.len()).expect("offset");
+        let length = u32::try_from(data.len()).expect("length");
+        directory.extend(tag);
+        directory.extend(0_u32.to_be_bytes());
+        directory.extend(offset.to_be_bytes());
+        directory.extend(length.to_be_bytes());
+        body.extend(data);
+        body.resize(body.len().next_multiple_of(4), 0);
+    }
+    directory.extend(body);
+    directory
+}
+
+#[test]
+fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
+    // Found by the `font` fuzz target (Phase 7c): krilla unwrapped the
+    // conversion of the glyph id to 16 bits while writing the font.
+    let engine = Engine::new(EngineOptions {
+        fonts: vec![font_with_wide_glyph_ids()],
+        ..EngineOptions::default()
+    })
+    .expect("the font registers");
+    let json = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"ABC abc"}]}]}"#;
+    match engine.render(json.as_bytes()) {
+        Ok(pdf) => assert!(pdf.starts_with(b"%PDF-")),
+        Err(error) => assert_ne!(error.code(), ErrorCode::Internal, "{error}"),
+    }
+}

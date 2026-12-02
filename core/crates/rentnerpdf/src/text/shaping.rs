@@ -446,7 +446,14 @@ fn shape_with_harfrust(
             .iter()
             .zip(buffer.glyph_positions())
             .map(|(info, position)| RawGlyph {
-                id: info.glyph_id,
+                // OpenType glyph ids are 16-bit, but a malformed cmap
+                // (format 12 or 13) can map to larger ones, which krilla
+                // panics on: they draw the .notdef glyph instead.
+                id: if info.glyph_id > u32::from(u16::MAX) {
+                    0
+                } else {
+                    info.glyph_id
+                },
                 cluster: info.cluster,
                 x_advance: position.x_advance,
                 x_offset: position.x_offset,
