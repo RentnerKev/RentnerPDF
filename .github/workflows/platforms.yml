@@ -251,10 +251,19 @@ jobs:
 
             - name: Dry-run npm publication
               shell: bash
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
               run: |
                   tarballs=(packages/tarballs/*.tgz)
                   test "${#tarballs[@]}" = 1
-                  npm publish --dry-run --ignore-scripts "${tarballs[0]}"
+                  registry_checks=()
+                  # Between releases, main keeps the version that is already on
+                  # npm, so npm's registry checks (unpublished version, latest
+                  # tag) can only pass for a release. Other runs skip just those
+                  # checks; the release keeps them, and publish.ts guards the
+                  # real publication.
+                  if [ "$EVENT_NAME" != release ]; then registry_checks=(--force); fi
+                  npm publish --dry-run --ignore-scripts "${registry_checks[@]}" "${tarballs[0]}"
 
             - name: Upload packages
               id: upload
