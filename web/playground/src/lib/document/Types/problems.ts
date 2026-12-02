@@ -34,7 +34,7 @@ export interface DiagnosticProblem {
     readonly message: string
     readonly path: string
     /** Page index from 0. */
-    readonly page: number
+    readonly pageIndex: number
 }
 
 export type Problem =

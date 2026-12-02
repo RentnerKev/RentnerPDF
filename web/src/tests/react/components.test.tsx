@@ -109,13 +109,13 @@ describe('React components', () => {
         expect(
             await pageMarkup(
                 <Text role="h1" marker="chapter" bookmark={false}>
-                    No. {42} {'a & <b> "c"'} <PageNumber format="lowerRoman" />{' '}
+                    No. {42} {'a & <b> "c"'} <PageNumber format="lower-roman" />{' '}
                     <TotalPages scope="section" />
                     <Marker name="chapter" select="last" />
                 </Text>,
             ),
         ).toBe(
-            '<rpdf-text role="h1" bookmark="{&quot;level&quot;:0}" markers="[{&quot;name&quot;:&quot;chapter&quot;}]">No. <!-- -->42<!-- --> <!-- -->a &amp; &lt;b&gt; &quot;c&quot;<!-- --> <rpdf-page-number format="lowerRoman"></rpdf-page-number> <rpdf-total-pages scope="section"></rpdf-total-pages><rpdf-marker name="chapter" select="last"></rpdf-marker></rpdf-text>',
+            '<rpdf-text role="h1" bookmark="false" markers="[{&quot;name&quot;:&quot;chapter&quot;}]">No. <!-- -->42<!-- --> <!-- -->a &amp; &lt;b&gt; &quot;c&quot;<!-- --> <rpdf-page-number format="lower-roman"></rpdf-page-number> <rpdf-total-pages scope="section"></rpdf-total-pages><rpdf-marker name="chapter" select="last"></rpdf-marker></rpdf-text>',
         )
     })
 
@@ -174,7 +174,7 @@ describe('React components', () => {
                 <Page
                     size={{ width: 300, height: 400 }}
                     orientation="landscape"
-                    numbering={{ start: 3, format: 'lowerRoman' }}
+                    numbering={{ start: 3, format: 'lower-roman' }}
                     header={<Text>Report</Text>}
                     footer={
                         <>
@@ -192,7 +192,7 @@ describe('React components', () => {
         )
         expect(markup).toBe(
             [
-                '<rpdf-document><rpdf-page size="{&quot;width&quot;:300,&quot;height&quot;:400}" orientation="landscape" numbering="{&quot;start&quot;:3,&quot;format&quot;:&quot;lowerRoman&quot;}" first="{&quot;letterhead&quot;:{&quot;asset&quot;:0}}" odd="{}" last="{&quot;letterhead&quot;:null}">',
+                '<rpdf-document><rpdf-page size="{&quot;width&quot;:300,&quot;height&quot;:400}" orientation="landscape" numbering="{&quot;start&quot;:3,&quot;format&quot;:&quot;lower-roman&quot;}" first="{&quot;letterhead&quot;:{&quot;asset&quot;:0}}" odd="{}" last="{&quot;letterhead&quot;:null}">',
                 '<rpdf-slot name="header"><rpdf-text>Report</rpdf-text></rpdf-slot>',
                 '<rpdf-slot name="footer"><rpdf-text>a</rpdf-text><rpdf-text>b</rpdf-text></rpdf-slot>',
                 '<rpdf-slot name="first.header"></rpdf-slot>',
@@ -253,7 +253,7 @@ describe('React components', () => {
                         data={items}
                         columns={columns}
                         rowClassName="odd:bg-gray-50"
-                        footer={{ label: 'Total' }}
+                        totals={{ label: 'Total' }}
                     />
                     <Table data={items} columns={columns} />
                 </Page>
@@ -265,7 +265,7 @@ describe('React components', () => {
         const columnsJson =
             '[{&quot;key&quot;:&quot;name&quot;,&quot;header&quot;:&quot;Item&quot;,&quot;width&quot;:&quot;1fr&quot;,&quot;text&quot;:{&quot;at&quot;:0,&quot;len&quot;:1000}},{&quot;key&quot;:&quot;cents&quot;,&quot;header&quot;:&quot;Amount&quot;,&quot;align&quot;:&quot;right&quot;,&quot;sum&quot;:true,&quot;format&quot;:{&quot;minorUnits&quot;:2,&quot;decimal&quot;:&quot;,&quot;,&quot;suffix&quot;:&quot; €&quot;},&quot;values&quot;:{&quot;at&quot;:0,&quot;len&quot;:1000}}]'
         expect(markup).toBe(
-            `<rpdf-document><rpdf-page><rpdf-table row-class-name="odd:bg-gray-50" footer="{&quot;label&quot;:&quot;Total&quot;}" rows="1000" columns="${columnsJson}"></rpdf-table><rpdf-table rows="1000" columns="${columnsJson}"></rpdf-table></rpdf-page></rpdf-document>`,
+            `<rpdf-document><rpdf-page><rpdf-table row-class-name="odd:bg-gray-50" totals="{&quot;label&quot;:&quot;Total&quot;}" rows="1000" columns="${columnsJson}"></rpdf-table><rpdf-table rows="1000" columns="${columnsJson}"></rpdf-table></rpdf-page></rpdf-document>`,
         )
         // The same rows array and columns are written to the channel once.
         expect(rendered.channel).toEqual({ text: 0, ends: 1, values: 2 })

@@ -94,7 +94,7 @@ const invoice = (
             <Table
                 data={items}
                 columns={columns}
-                footer={{ label: 'Summe netto' }}
+                totals={{ label: 'Summe netto' }}
             />
             <View className="mt-2 ml-auto w-[80mm]">
                 <View className="flex justify-between">

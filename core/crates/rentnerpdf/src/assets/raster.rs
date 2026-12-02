@@ -1,53 +1,23 @@
 //! Raster images (PNG, JPEG, GIF, WebP): format sniffing, the natural size
 //! and the pixel limit (D-14), checked on the file header before anything
-//! is decoded.
+//! is decoded ([`header`]).
 //!
 //! krilla (without its `rayon` feature) decodes an image when it is created:
 //! PNGs with alpha, GIFs (first frame) and WebPs into pixel data, while it
 //! keeps JPEGs and opaque, non-interlaced PNGs as they are and embeds them
 //! without re-encoding. The engine's asset cache keeps the result.
 
+mod header;
+
 use std::sync::Arc;
 
 use krilla::Data;
 use krilla::image::Image as PdfImage;
 
+pub(super) use header::Format;
+
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
-
-/// Raster formats the engine reads, recognized by their signature.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Format {
-    Png,
-    Jpeg,
-    Gif,
-    Webp,
-}
-
-impl Format {
-    fn sniff(bytes: &[u8]) -> Option<Self> {
-        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-            Some(Self::Png)
-        } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-            Some(Self::Jpeg)
-        } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-            Some(Self::Gif)
-        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP".as_slice()) {
-            Some(Self::Webp)
-        } else {
-            None
-        }
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Png => "PNG",
-            Self::Jpeg => "JPEG",
-            Self::Gif => "GIF",
-            Self::Webp => "WebP",
-        }
-    }
-}
 
 /// A raster image that layout sizes and the PDF writer draws.
 pub(crate) struct RasterImage {
@@ -98,12 +68,8 @@ pub(crate) fn read(source: Arc<Vec<u8>>, limits: &Limits) -> Result<RasterImage,
             format!("the {} image cannot be read: {message}", format.name()),
         )
     };
-    let header = imagesize::blob_size(&source).map_err(|error| unreadable(&error))?;
-    check_pixels(
-        u64::try_from(header.width).unwrap_or(u64::MAX),
-        u64::try_from(header.height).unwrap_or(u64::MAX),
-        limits,
-    )?;
+    let header = format.size(&source).map_err(|error| unreadable(&error))?;
+    check_pixels(u64::from(header.width), u64::from(header.height), limits)?;
     let encoded = source.len();
     let data = Data::from(source);
     // No `/Interpolate`: PDF/A forbids it, and viewers smooth images anyway.

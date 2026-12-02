@@ -68,10 +68,15 @@ export interface WorkerEngineOptions extends Omit<
  * stays responsive. Components are evaluated on the calling thread (they
  * are functions); the IR crosses to the worker and the PDF comes back
  * transferred, without a copy.
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
+ * `@rentnerkev/pdf/worker`.
  */
 export interface WorkerEngine {
     /** The backend the worker renders with. */
     readonly backend: 'wasm'
+    /** The version of the worker's WebAssembly engine, like `Engine.version`. */
+    readonly version: string
     /** Like `Engine.themeWarnings`. */
     readonly themeWarnings: readonly RenderWarning[]
     /**

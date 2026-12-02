@@ -4,9 +4,9 @@
 //!
 //! Data-driven tables build the same table box from their columns: the
 //! header row from the `header`s, one row per body row with the cells read
-//! from the columnar channel, and the footer row with the grand totals.
+//! from the columnar channel, and the totals row with the grand totals.
 //! IR paths address body rows like element rows (`children[row]`), the
-//! header row as `.columns` and the footer row as `.footer`.
+//! header row as `.columns` and the totals row as `.totals`.
 
 use super::{BoxId, BoxKind, Builder, NodeRole, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
@@ -322,11 +322,11 @@ impl Builder<'_> {
             }
         }
         let sums = data_sums(table, channel);
-        if let Some(footer) = &table.footer {
-            self.data_footer(
+        if let Some(totals) = &table.totals {
+            self.data_totals(
                 id,
                 table,
-                footer.label.as_deref(),
+                totals.label.as_deref(),
                 &sums.totals,
                 &mut built,
                 styles,
@@ -351,7 +351,7 @@ impl Builder<'_> {
             rows: built.rows.into_boxed_slice(),
             cells: built.cells.into_boxed_slice(),
             repeat_header: table.repeat_header != Some(false),
-            // The footer holds the grand totals: once, unless asked.
+            // The totals row holds the grand totals: once, unless asked.
             repeat_footer: table.repeat_footer == Some(true),
             totals,
             row_gap: 0.0,
@@ -429,10 +429,11 @@ impl Builder<'_> {
         Ok(row_id)
     }
 
-    /// The footer row: the label over the columns before the first `sum`
-    /// column, then the grand total of each `sum` column.
-    #[allow(clippy::too_many_arguments, reason = "the footer's parts")]
-    fn data_footer<'s>(
+    /// The totals row, in the footer section: the label over the columns
+    /// before the first `sum` column, then the grand total of each `sum`
+    /// column.
+    #[allow(clippy::too_many_arguments, reason = "the totals row's parts")]
+    fn data_totals<'s>(
         &mut self,
         table_id: BoxId,
         table: &TableNode,
@@ -451,7 +452,7 @@ impl Builder<'_> {
             0,
             BoxKind::Container,
         )?;
-        self.tree.node_mut(row_id).generated = Some(".footer");
+        self.tree.node_mut(row_id).generated = Some(".totals");
         let visual = built.rows.len();
         let start = built.cells.len();
         for (index, cell) in plan.iter().enumerate() {

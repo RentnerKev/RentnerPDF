@@ -9,7 +9,7 @@
             "size": "A5",
             "className": "px-[15mm] py-[12mm] text-[9pt] leading-[13pt] text-gray-900",
             "numbering": {
-                "format": "lowerRoman"
+                "format": "lower-roman"
             },
             "footer": {
                 "t": "text",

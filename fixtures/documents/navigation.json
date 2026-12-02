@@ -24,9 +24,7 @@
                     "className": "mt-3 font-bold",
                     "role": "h2",
                     "id": "top-of-contents",
-                    "bookmark": {
-                        "level": 0
-                    }
+                    "bookmark": false
                 },
                 {
                     "t": "view",

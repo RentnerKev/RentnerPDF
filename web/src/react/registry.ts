@@ -7,14 +7,12 @@ import { createContext } from 'react'
 import { Assets } from '../engine/assets.ts'
 import {
     type ChannelCells,
+    type ChannelRange,
     ColumnarChannel,
+    type DataChannel,
     encodeDataTable,
 } from '../engine/channel.ts'
-import type {
-    ChannelRange,
-    DataChannel,
-    TableColumn,
-} from '../ir/ir.generated.ts'
+import type { TableColumn } from '../ir/ir.generated.ts'
 import type {
     AttachmentSource,
     SvgSource,

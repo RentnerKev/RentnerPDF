@@ -2,6 +2,7 @@
 //!
 //! Run from the repository root with `bun run ir:generate`. The order is
 //! fixed, so the output is deterministic and CI can check it for drift.
+//! Lists are written as `ReadonlyArray`s.
 
 use std::path::Path;
 
@@ -11,10 +12,11 @@ use rentnerpdf::ir::{
     FlexDirection, FlexWrap, FontStretch, FontStyle, HeaderScope, Hyphens, ImageNode,
     JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta,
     NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
-    PageNumberField, PageNumberStyle, PageNumbering, PageScope, PageSize, PageVariant, Placeholder,
-    Relationship, RowChild, RowNode, RunningTotals, Standard, Style, StyleLength, SvgNode,
-    TableChild, TableColumn, TableFooter, TableNode, TextAlign, TextContent, TextDecoration,
-    TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode,
+    PageNumberField, PageNumberFormat, PageNumbering, PageScope, PageSize, PageVariant,
+    Placeholder, Relationship, RowChild, RowNode, RunningTotals, Standard, Style, StyleLength,
+    SvgNode, TableChild, TableColumn, TableNode, TableTotals, TextAlign, TextContent,
+    TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField,
+    VerticalAlign, ViewNode,
 };
 use ts_rs::{Config, TS};
 
@@ -31,7 +33,7 @@ fn main() -> std::io::Result<()> {
         Page::decl(&config),
         PageVariant::decl(&config),
         PageNumbering::decl(&config),
-        PageNumberStyle::decl(&config),
+        PageNumberFormat::decl(&config),
         Letterhead::decl(&config),
         PageSize::decl(&config),
         NamedPageSize::decl(&config),
@@ -62,9 +64,7 @@ fn main() -> std::io::Result<()> {
         RowChild::decl(&config),
         CellNode::decl(&config),
         HeaderScope::decl(&config),
-        ChannelRange::decl(&config),
-        TableFooter::decl(&config),
-        DataChannel::decl(&config),
+        TableTotals::decl(&config),
         Style::decl(&config),
         StyleLength::decl(&config),
         LineHeight::decl(&config),
@@ -96,6 +96,15 @@ fn main() -> std::io::Result<()> {
         output.push_str(&declaration);
         output.push('\n');
     }
+    // The IR references these wire types without exporting their names.
+    for declaration in [ChannelRange::decl(&config), DataChannel::decl(&config)] {
+        output.push('\n');
+        for line in declaration.lines() {
+            output.push_str(line.trim_end());
+            output.push('\n');
+        }
+    }
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/ir/ir.generated.ts");
-    std::fs::write(path, output)
+    // The engine only reads documents, so callers can reuse readonly lists.
+    std::fs::write(path, output.replace("Array<", "ReadonlyArray<"))
 }

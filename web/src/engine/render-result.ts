@@ -25,12 +25,12 @@ const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
     'MISSING_GLYPH',
 ])
 
-const isWarningCode = (value: string): value is RentnerPdfWarningCode =>
+export const isWarningCode = (value: string): value is RentnerPdfWarningCode =>
     warningCodes.has(value)
 
 /** Converts a binding's warning; `locate` adds the JSX source of its node. */
 export const toWarning = (
-    { code, message, path, class: className, suggestion }: BackendWarning,
+    { code, message, path, className, suggestion }: BackendWarning,
     locate: SourceLocator | undefined,
 ): RenderWarning => {
     if (!isWarningCode(code)) {
@@ -41,7 +41,7 @@ export const toWarning = (
         code,
         message,
         ...(path === undefined ? {} : { path }),
-        ...(className === undefined ? {} : { class: className }),
+        ...(className === undefined ? {} : { className }),
         ...(suggestion === undefined ? {} : { suggestion }),
         ...(source === undefined ? {} : { source }),
     }
@@ -60,7 +60,7 @@ const isWrapReason = (value: string): value is WrapReason =>
     wrapReasons.has(value)
 
 const toDiagnostic = (
-    { page, path, reason, message }: BackendWrapDiagnostic,
+    { pageIndex, path, reason, message }: BackendWrapDiagnostic,
     locate: SourceLocator | undefined,
 ): WrapDiagnostic => {
     if (!isWrapReason(reason)) {
@@ -68,7 +68,7 @@ const toDiagnostic = (
     }
     const source = locate?.(path)
     return {
-        page,
+        pageIndex,
         path,
         reason,
         message,

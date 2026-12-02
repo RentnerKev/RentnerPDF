@@ -76,7 +76,7 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                 const opening = open(request.init)
                 backend = opening
                 // A failed engine can be created again with a new `init`.
-                const { themeWarnings } = await opening.catch(
+                const { version, themeWarnings } = await opening.catch(
                     (error: unknown) => {
                         backend = undefined
                         throw error
@@ -85,6 +85,7 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                 send(
                     {
                         type: 'ready',
+                        version,
                         themeWarnings,
                         protocol: WORKER_PROTOCOL,
                         id,
@@ -146,6 +147,9 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
  *
  * serveRenderWorker()
  * ```
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
+ * `@rentnerkev/pdf/worker` and its protocol.
  */
 export function serveRenderWorker(port?: RenderWorkerPort): void {
     const scope: unknown = port ?? globalThis

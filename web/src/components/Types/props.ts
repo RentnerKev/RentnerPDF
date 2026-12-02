@@ -11,7 +11,7 @@ import type {
     MarkerSelect,
     NumberFormat,
     Orientation,
-    PageNumberStyle,
+    PageNumberFormat,
     PageNumbering,
     PageScope,
     PageSize,
@@ -20,7 +20,7 @@ import type {
     Standard,
     Style,
     StyleLength,
-    TableFooter,
+    TableTotals,
     TextAlign,
 } from '../../ir/ir.generated.ts'
 import type {
@@ -212,7 +212,7 @@ export interface PageAttributes extends BoxAttributes {
     readonly letterhead?: LetterheadInput
     /**
      * Restarts the page numbers at `start` from this template on, or writes
-     * them in another `format` (`'lowerRoman'` for a preface). The PDF's
+     * them in another `format` (`'lower-roman'` for a preface). The PDF's
      * page labels show the same numbers.
      */
     readonly numbering?: PageNumbering
@@ -322,12 +322,12 @@ export interface TextAttributes extends BoxAttributes, NavigationAttributes {
 }
 
 /** Content of a `text()` node; numbers are converted with `String()`. */
-export type TextContent = string | number | bigint
+export type TextValue = string | number | bigint
 
 /** The current page's number. */
 export interface PageNumberProps {
     /** How the number is written; default the template's `numbering.format`, else decimal. */
-    readonly format?: PageNumberStyle
+    readonly format?: PageNumberFormat
 }
 
 /** The number of pages of the document, or of the page template (`'section'`). */
@@ -335,14 +335,14 @@ export interface TotalPagesProps {
     /** Default `'document'`. */
     readonly scope?: PageScope
     /** How the count is written; default decimal. */
-    readonly format?: PageNumberStyle
+    readonly format?: PageNumberFormat
 }
 
 /**
  * A running marker's value on the current page, like CSS `string()`:
  * `first` (default) and `last` take the first or last value set on the
  * page, else the value in effect where the page starts; `start` the value
- * in effect at the top of the page; `firstExcept` is empty on pages that
+ * in effect at the top of the page; `first-except` is empty on pages that
  * set the marker.
  */
 export interface MarkerProps {
@@ -411,7 +411,8 @@ export interface TableBaseAttributes extends Omit<
     readonly repeatHeader?: boolean
     /**
      * Repeat the footer rows on every page the table spans (default `true`;
-     * data tables: `false`, their footer shows the grand totals).
+     * data tables: the `totals` row, default `false`, as it shows the
+     * grand totals).
      */
     readonly repeatFooter?: boolean
     /**
@@ -466,12 +467,12 @@ export interface TextTableColumn<
 
 /**
  * A number column of integers in minor units (cents): written with
- * `format`, added up with `sum` in running totals and the footer.
+ * `format`, added up with `sum` in running totals and the totals row.
  */
 export interface NumberTableColumn<
     Key extends string,
 > extends TableColumnBase<Key> {
-    /** Add the column's values in the running totals and the footer. */
+    /** Add the column's values in the running totals and the totals row. */
     readonly sum?: boolean
     /** How the values and sums are written, for example `1.234,56 €`. */
     readonly format?: NumberFormat
@@ -500,7 +501,7 @@ export type TableColumn<Row extends object = Record<string, TableCellValue>> = {
  * A data-driven table (D-09): one row per item of `data`, one cell per
  * column. The rows travel to the engine as columns of compact data and are
  * laid out like `Row`/`Cell` tables, with repeated header rows, zebra rows
- * (`rowClassName="odd:bg-gray-50"`), running totals and a totals footer.
+ * (`rowClassName="odd:bg-gray-50"`), running totals and a totals row.
  */
 export interface DataTableAttributes<
     Row extends object,
@@ -514,10 +515,10 @@ export interface DataTableAttributes<
     /** Classes of the header row built from the columns' `header`s. */
     readonly headerClassName?: string
     /**
-     * A footer row: `label` over the columns before the first `sum` column,
-     * then the total of every `sum` column.
+     * A totals row after the body rows: `label` over the columns before the
+     * first `sum` column, then the total of every `sum` column.
      */
-    readonly footer?: TableFooter
+    readonly totals?: TableTotals
 }
 
 export interface RowAttributes extends BoxAttributes {

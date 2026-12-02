@@ -37,7 +37,10 @@ struct DataSpec {
     row_class: Option<&'static str>,
     header_class: Option<&'static str>,
     cell_class: Option<&'static str>,
-    footer: Option<&'static str>,
+    /// The label of a data table's `totals` row (an element table's
+    /// footer row); `None` leaves it out.
+    totals_row: Option<&'static str>,
+    /// Running totals.
     totals: bool,
     repeat_header: bool,
     repeat_footer: Option<bool>,
@@ -133,8 +136,8 @@ impl DataSpec {
         if let Some(class) = self.header_class {
             table["headerClassName"] = json!(class);
         }
-        if let Some(label) = self.footer {
-            table["footer"] = json!({ "label": label, "className": "border-t" });
+        if let Some(label) = self.totals_row {
+            table["totals"] = json!({ "label": label, "className": "border-t" });
         }
         self.common(&mut table);
         (table, vec![text.into_bytes(), ends, values])
@@ -183,7 +186,7 @@ impl DataSpec {
                 .collect();
             children.push(row);
         }
-        if let Some(label) = self.footer {
+        if let Some(label) = self.totals_row {
             let first_sum = self
                 .columns
                 .iter()
@@ -225,7 +228,7 @@ impl DataSpec {
             "children": children,
         });
         self.common(&mut table);
-        // Data tables write their footer once unless asked otherwise.
+        // Data tables write their totals row once unless asked otherwise.
         if self.repeat_footer.is_none() {
             table["repeatFooter"] = json!(false);
         }
@@ -398,7 +401,7 @@ fn ledger(rows: usize) -> DataSpec {
         row_class: Some("odd:bg-[#eee] border-b"),
         header_class: Some("font-bold border-b"),
         cell_class: Some("px-[2pt] py-[1pt]"),
-        footer: Some("Summe"),
+        totals_row: Some("Summe"),
         totals: true,
         repeat_header: true,
         repeat_footer: None,
@@ -443,9 +446,9 @@ fn rows_have_the_documented_paths() {
     let first = data.node(&format!("{table}.children[0]"));
     let last = data.node(&format!("{table}.children[29]"));
     assert!(first < last);
-    let footer = data.node(&format!("{table}.footer"));
-    // The footer is placed once, on the last page.
-    let pages = data.pages_with(footer);
+    let totals = data.node(&format!("{table}.totals"));
+    // The totals row is placed once, on the last page.
+    let pages = data.pages_with(totals);
     assert_eq!(pages, vec![data.page_count() - 1]);
     let cell = data.node(&format!("{table}.children[3].children[1]"));
     assert_eq!(
@@ -455,14 +458,14 @@ fn rows_have_the_documented_paths() {
 }
 
 #[test]
-fn a_repeated_footer_shows_the_grand_total_on_every_page() {
+fn a_repeated_totals_row_shows_the_grand_total_on_every_page() {
     let mut spec = ledger(40);
     spec.repeat_footer = Some(true);
     let (data, element) = both(&spec, 260, 0);
     same_layout(&data, &element).unwrap();
-    let footer = data.node("pages[0].children[0].footer");
+    let totals = data.node("pages[0].children[0].totals");
     assert_eq!(
-        data.pages_with(footer),
+        data.pages_with(totals),
         (0..data.page_count()).collect::<Vec<_>>()
     );
 }
@@ -470,7 +473,7 @@ fn a_repeated_footer_shows_the_grand_total_on_every_page() {
 #[test]
 fn empty_and_unicode_cells_match_element_cells() {
     let mut spec = ledger(0);
-    spec.footer = None;
+    spec.totals_row = None;
     spec.totals = false;
     spec.columns[2].sum = false;
     spec.rows = vec![
@@ -555,7 +558,7 @@ fn spec() -> impl Strategy<Value = DataSpec> {
             )
         })
         .prop_map(
-            |(columns, rows, row_class, footer, totals, repeat_header, repeat_footer)| {
+            |(columns, rows, row_class, totals_row, totals, repeat_header, repeat_footer)| {
                 let summed = columns.iter().any(|column| column.sum);
                 DataSpec {
                     columns,
@@ -563,7 +566,7 @@ fn spec() -> impl Strategy<Value = DataSpec> {
                     row_class,
                     header_class: Some("font-bold"),
                     cell_class: Some("px-[2pt]"),
-                    footer: (footer && summed).then_some("Summe"),
+                    totals_row: (totals_row && summed).then_some("Summe"),
                     totals: totals && summed,
                     repeat_header,
                     repeat_footer,

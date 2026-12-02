@@ -50,7 +50,7 @@ export function describeProblem(problem: Problem): ProblemView {
                 label: problem.reason,
                 tone: 'info',
                 message: problem.message,
-                details: [`page ${problem.page + 1}, at ${problem.path}`],
+                details: [`page ${problem.pageIndex + 1}, at ${problem.path}`],
             }
     }
 }

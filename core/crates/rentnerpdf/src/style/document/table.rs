@@ -251,14 +251,14 @@ impl Styler<'_> {
                 nodes.extend(styles.iter().cloned());
             }
         }
-        if let Some(footer) = &table.footer {
+        if let Some(totals) = &table.totals {
             self.generated_row(
                 table,
                 count,
-                footer.class_name.as_deref(),
+                totals.class_name.as_deref(),
                 // The only row of the footer section, like an element row.
                 &NodeContext::new(0, 1, inherited.layout_direction()),
-                &format!("{path}.footer"),
+                &format!("{path}.totals"),
                 &format!("{path}.cellClassName"),
                 inherited,
                 nodes,

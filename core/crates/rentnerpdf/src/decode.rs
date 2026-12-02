@@ -496,13 +496,13 @@ fn check_table(
             ));
         }
     }
-    if let Some(footer) = &table.footer {
-        let footer_path = format!("{path}.footer");
-        check_class_name(footer.class_name.as_deref(), &footer_path, limits)?;
+    if let Some(totals) = &table.totals {
+        let totals_path = format!("{path}.totals");
+        check_class_name(totals.class_name.as_deref(), &totals_path, limits)?;
         if !has_sum {
             return Err(invalid(
-                "a footer needs a column with `sum: true`",
-                footer_path,
+                "a totals row needs a column with `sum: true`",
+                totals_path,
             ));
         }
     }
@@ -643,11 +643,11 @@ fn check_data_fields(
             }
         }
     }
-    // The header row, the body rows and the footer row with their cells
+    // The header row, the body rows and the totals row with their cells
     // count like element rows, before anything is allocated for them.
     let cells_per_row = table.columns.len().saturating_add(1);
     let generated = usize::from(table.columns.iter().any(|column| column.header.is_some()))
-        + usize::from(table.footer.is_some());
+        + usize::from(table.totals.is_some());
     let added = rows_count
         .saturating_add(generated)
         .saturating_mul(cells_per_row);
@@ -688,7 +688,7 @@ fn check_element_fields(table: &TableNode, path: &str) -> Result<(), Error> {
     let field = [
         ("rowClassName", table.row_class_name.is_some()),
         ("headerClassName", table.header_class_name.is_some()),
-        ("footer", table.footer.is_some()),
+        ("totals", table.totals.is_some()),
     ]
     .into_iter()
     .find_map(|(field, set)| set.then_some(field));

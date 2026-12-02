@@ -259,11 +259,27 @@ fn warnings_carry_code_path_class_and_suggestion() {
 
 #[test]
 fn strict_mode_turns_class_and_value_problems_into_errors() {
-    for (class_name, path) in [
-        (r#""className":"pading-4""#, "pages[0]"),
-        (r#""className":"w-[42xx]""#, "pages[0]"),
-        (r#""className":"shadow-md""#, "pages[0]"),
-        (r#""style":{"color":"nope"}"#, "pages[0].style.color"),
+    for (class_name, path, warning) in [
+        (
+            r#""className":"pading-4""#,
+            "pages[0]",
+            WarningCode::UnknownClass,
+        ),
+        (
+            r#""className":"w-[42xx]""#,
+            "pages[0]",
+            WarningCode::InvalidValue,
+        ),
+        (
+            r#""className":"shadow-md""#,
+            "pages[0]",
+            WarningCode::UnsupportedClass,
+        ),
+        (
+            r#""style":{"color":"nope"}"#,
+            "pages[0].style.color",
+            WarningCode::InvalidValue,
+        ),
     ] {
         let input = format!(r#"{{"v":0,"pages":[{{{class_name}}}]}}"#);
         let error = strict_engine()
@@ -271,13 +287,15 @@ fn strict_mode_turns_class_and_value_problems_into_errors() {
             .expect_err("strict error");
         assert_eq!(error.code(), ErrorCode::UnsupportedClass, "{error}");
         assert_eq!(error.path(), Some(path), "{error}");
+        assert_eq!(error.warning(), Some(warning), "{error}");
     }
     let error = strict_engine()
         .render(br#"{"v":0,"pages":[{"className":"pading-4"}]}"#)
         .expect_err("strict error");
+    // The bindings read the code and the warning's code from the front.
     assert_eq!(
         error.to_string(),
-        "UNSUPPORTED_CLASS: `pading-4`: unknown class; did you mean `p-4`? (at pages[0])"
+        "UNSUPPORTED_CLASS[UNKNOWN_CLASS]: `pading-4`: unknown class; did you mean `p-4`? (at pages[0])"
     );
     // Screen variants and classes without paper meaning stay warnings, so
     // components shared with a web UI also render in strict mode.

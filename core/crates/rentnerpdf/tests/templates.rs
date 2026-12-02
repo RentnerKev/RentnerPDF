@@ -40,8 +40,8 @@ fn headers_and_footers_with_placeholders_render_on_every_page() {
 #[test]
 fn numbering_writes_page_labels() {
     let json = r#"{"v":0,"pages":[
-        {"numbering":{"format":"upperRoman"},"children":[{"t":"text","text":"Preface"}]},
-        {"numbering":{"start":5,"format":"lowerAlpha"},"children":[{"t":"text","text":"Annex"}]}
+        {"numbering":{"format":"upper-roman"},"children":[{"t":"text","text":"Preface"}]},
+        {"numbering":{"start":5,"format":"lower-alpha"},"children":[{"t":"text","text":"Annex"}]}
     ]}"#;
     let pdf = default_engine().render(json.as_bytes()).expect("renders");
     assert!(contains(&pdf, "/PageLabels"));
@@ -65,7 +65,13 @@ fn render_detailed_reports_wrap_diagnostics() {
     let found: Vec<(usize, &str, WrapReason)> = output
         .diagnostics
         .iter()
-        .map(|diagnostic| (diagnostic.page(), diagnostic.path(), diagnostic.reason()))
+        .map(|diagnostic| {
+            (
+                diagnostic.page_index(),
+                diagnostic.path(),
+                diagnostic.reason(),
+            )
+        })
         .collect();
     assert_eq!(
         found,

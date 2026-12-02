@@ -77,7 +77,7 @@ export default (
                 cellClassName="px-1 py-[1pt]"
                 rowClassName="odd:bg-gray-100"
                 headerClassName="border-b border-gray-400 font-bold"
-                footer={{ label: 'Total', className: 'border-t font-bold' }}
+                totals={{ label: 'Total', className: 'border-t font-bold' }}
                 runningTotals={{
                     carryForwardLabel: 'Carried forward',
                     broughtForwardLabel: 'Brought forward',

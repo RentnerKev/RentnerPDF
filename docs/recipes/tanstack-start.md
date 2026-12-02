@@ -12,7 +12,7 @@ Before the first npm release, add the packed tarballs instead of `@rentnerkev/pd
 
 ## Configuration
 
-Add the plugin to `vite.config.ts`, before the framework plugins:
+Add the plugin to `vite.config.ts`, before the framework plugins. It is **experimental**: it follows Nitro's module API, which still changes quickly, so it is exempt from SemVer in 1.x until promoted.
 
 ```ts
 import { rentnerPdf } from '@rentnerkev/pdf/vite'
@@ -67,7 +67,7 @@ export const cn = (...inputs: ClassValue[]): string => twMerge(clsx(inputs))
 }
 ```
 
-For completions in `cn()` and the table props, add to `.vscode/settings.json`: `"tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"]` and `"tailwindCSS.classAttributes": ["class", "className", "rowClassName", "headerClassName", "cellClassName"]`. The `className` keys inside objects (data-table `columns`, `footer`, `runningTotals`) need `"tailwindCSS.experimental.classRegex": ["[cC]lassName:\\s*['\"]([^'\"]*)"]` as well.
+For completions in `cn()` and the table props, add to `.vscode/settings.json`: `"tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"]` and `"tailwindCSS.classAttributes": ["class", "className", "rowClassName", "headerClassName", "cellClassName"]`. The `className` keys inside objects (data-table `columns`, `totals`, `runningTotals`) need `"tailwindCSS.experimental.classRegex": ["[cC]lassName:\\s*['\"]([^'\"]*)"]` as well.
 
 ## The engine
 
@@ -172,7 +172,7 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
                         carryForwardLabel: 'Übertrag',
                         broughtForwardLabel: 'Übertrag',
                     }}
-                    footer={{ label: 'Nettobetrag' }}
+                    totals={{ label: 'Nettobetrag' }}
                 />
             </Page>
         </Document>

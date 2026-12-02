@@ -51,7 +51,7 @@ const preface = (
     <Page
         size="A4"
         className="p-page"
-        numbering={{ start: 1, format: 'lowerRoman' }}
+        numbering={{ start: 1, format: 'lower-roman' }}
         footer={
             <Text className="text-center text-xs">
                 <PageNumber />

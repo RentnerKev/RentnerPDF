@@ -176,7 +176,7 @@ fn a_single_page_takes_the_first_and_the_last_variant() {
 fn numbering_restarts_and_changes_format_per_template() {
     let json = format!(
         r#"{{"v":0,"pages":[
-            {{"size":{{"width":200,"height":120}},"numbering":{{"format":"lowerRoman"}},"footer":{},"children":[{}]}},
+            {{"size":{{"width":200,"height":120}},"numbering":{{"format":"lower-roman"}},"footer":{},"children":[{}]}},
             {{"size":{{"width":200,"height":120}},"numbering":{{"start":1}},"footer":{},"children":[{}]}}
         ]}}"#,
         field(
@@ -184,7 +184,7 @@ fn numbering_restarts_and_changes_format_per_template() {
         ),
         lines(8),
         field(
-            r#"{"t":"pageNumber"},"/",{"t":"totalPages","scope":"section"},"/",{"t":"totalPages","format":"upperRoman"}"#
+            r#"{"t":"pageNumber"},"/",{"t":"totalPages","scope":"section"},"/",{"t":"totalPages","format":"upper-roman"}"#
         ),
         lines(8)
     );
@@ -199,8 +199,8 @@ fn numbering_restarts_and_changes_format_per_template() {
     assert_eq!(
         display,
         [
-            (1, "lowerRoman"),
-            (2, "lowerRoman"),
+            (1, "lower-roman"),
+            (2, "lower-roman"),
             (1, "decimal"),
             (2, "decimal")
         ]
@@ -216,11 +216,11 @@ fn laid_display_labels(json: &str) -> Vec<(u64, &'static str)> {
         .map(|page| {
             let label = page.label.expect("labeled pages");
             let style = match label.style {
-                crate::ir::PageNumberStyle::Decimal => "decimal",
-                crate::ir::PageNumberStyle::LowerRoman => "lowerRoman",
-                crate::ir::PageNumberStyle::UpperRoman => "upperRoman",
-                crate::ir::PageNumberStyle::LowerAlpha => "lowerAlpha",
-                crate::ir::PageNumberStyle::UpperAlpha => "upperAlpha",
+                crate::ir::PageNumberFormat::Decimal => "decimal",
+                crate::ir::PageNumberFormat::LowerRoman => "lower-roman",
+                crate::ir::PageNumberFormat::UpperRoman => "upper-roman",
+                crate::ir::PageNumberFormat::LowerAlpha => "lower-alpha",
+                crate::ir::PageNumberFormat::UpperAlpha => "upper-alpha",
             };
             (label.number, style)
         })
@@ -236,17 +236,17 @@ fn documents_without_numbering_have_no_page_labels() {
 #[test]
 fn page_number_formats() {
     use super::super::fields::format_number;
-    use crate::ir::PageNumberStyle;
+    use crate::ir::PageNumberFormat;
     let cases = [
-        (4, PageNumberStyle::LowerRoman, "iv"),
-        (1994, PageNumberStyle::UpperRoman, "MCMXCIV"),
-        (4000, PageNumberStyle::UpperRoman, "4000"),
-        (1, PageNumberStyle::LowerAlpha, "a"),
-        (26, PageNumberStyle::UpperAlpha, "Z"),
-        (27, PageNumberStyle::LowerAlpha, "aa"),
-        (28, PageNumberStyle::UpperAlpha, "BB"),
-        (54, PageNumberStyle::UpperAlpha, "BBB"),
-        (12, PageNumberStyle::Decimal, "12"),
+        (4, PageNumberFormat::LowerRoman, "iv"),
+        (1994, PageNumberFormat::UpperRoman, "MCMXCIV"),
+        (4000, PageNumberFormat::UpperRoman, "4000"),
+        (1, PageNumberFormat::LowerAlpha, "a"),
+        (26, PageNumberFormat::UpperAlpha, "Z"),
+        (27, PageNumberFormat::LowerAlpha, "aa"),
+        (28, PageNumberFormat::UpperAlpha, "BB"),
+        (54, PageNumberFormat::UpperAlpha, "BBB"),
+        (12, PageNumberFormat::Decimal, "12"),
     ];
     for (value, style, expected) in cases {
         assert_eq!(format_number(value, style), expected, "{value} {style:?}");
@@ -318,7 +318,7 @@ fn headers_show_running_markers() {
         &format!(
             r#","header":{}"#,
             field(
-                r#"{"t":"marker","name":"chapter"},"/",{"t":"marker","name":"chapter","select":"last"},"/",{"t":"marker","name":"chapter","select":"firstExcept"}"#
+                r#"{"t":"marker","name":"chapter"},"/",{"t":"marker","name":"chapter","select":"last"},"/",{"t":"marker","name":"chapter","select":"first-except"}"#
             )
         ),
         &[

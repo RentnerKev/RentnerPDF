@@ -4,7 +4,7 @@ export type Document = {
 /**
  * IR version; must equal [`IR_VERSION`].
  */
-v: number, meta?: Meta, pages: Array<Page>, 
+v: number, meta?: Meta, pages: ReadonlyArray<Page>, 
 /**
  * The columnar channel with the cells of data-driven tables.
  */
@@ -13,11 +13,11 @@ channel?: DataChannel,
  * Standards the PDF conforms to, at most one of each family, for
  * example `["pdf-a-3b"]`.
  */
-standards?: Array<Standard>, 
+standards?: ReadonlyArray<Standard>, 
 /**
  * Files embedded in the PDF, in the order viewers list them.
  */
-attachments?: Array<Attachment>, 
+attachments?: ReadonlyArray<Attachment>, 
 /**
  * The Factur-X / ZUGFeRD descriptor in the XMP metadata.
  */
@@ -31,7 +31,7 @@ facturX?: FacturX,
  */
 tagged?: boolean, };
 
-export type Meta = { title?: string, author?: string, subject?: string, keywords?: Array<string>, 
+export type Meta = { title?: string, author?: string, subject?: string, keywords?: ReadonlyArray<string>, 
 /**
  * Natural language of the document as a BCP 47 tag, for example `de-DE`.
  */
@@ -149,7 +149,7 @@ last?: PageVariant,
 /**
  * Restarts or restyles the page numbers from this template on.
  */
-numbering?: PageNumbering, children?: Array<Node>, };
+numbering?: PageNumbering, children?: ReadonlyArray<Node>, };
 
 export type PageVariant = { 
 /**
@@ -175,9 +175,9 @@ start?: number,
  * How `pageNumber` placeholders and the PDF page labels write the
  * numbers; default decimal.
  */
-format?: PageNumberStyle, };
+format?: PageNumberFormat, };
 
-export type PageNumberStyle = "decimal" | "lowerRoman" | "upperRoman" | "lowerAlpha" | "upperAlpha";
+export type PageNumberFormat = "decimal" | "lower-roman" | "upper-roman" | "lower-alpha" | "upper-alpha";
 
 export type Letterhead = { 
 /**
@@ -202,7 +202,7 @@ export type Dir = "ltr" | "rtl" | "auto";
 
 export type Node = { "t": "view" } & ViewNode | { "t": "text" } & TextNode | { "t": "image" } & ImageNode | { "t": "svg" } & SvgNode | { "t": "table" } & TableNode;
 
-export type ViewNode = { children?: Array<Node>, 
+export type ViewNode = { children?: ReadonlyArray<Node>, 
 /**
  * Tailwind CSS v4 utility classes, for example `flex gap-4`.
  */
@@ -241,12 +241,12 @@ id?: string,
  * `http`, `https`, `mailto` or `tel` URI opens in the viewer's
  * application. Each page fragment of the box is clickable.
  */
-href?: string, bookmark?: Bookmark, 
+href?: string, bookmark?: false | Bookmark, 
 /**
  * Running markers set where the box starts (`{ name, value }`), shown
  * by `marker` placeholders in headers and footers.
  */
-markers?: Array<MarkerSet>, };
+markers?: ReadonlyArray<MarkerSet>, };
 
 export type TextNode = { 
 /**
@@ -285,14 +285,14 @@ alt?: string,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: Bookmark, 
+id?: string, bookmark?: false | Bookmark, 
 /**
  * Running markers set where the text starts; a marker without a value
  * takes the text.
  */
-markers?: Array<MarkerSet>, };
+markers?: ReadonlyArray<MarkerSet>, };
 
-export type TextContent = string | Array<TextPart>;
+export type TextContent = string | ReadonlyArray<TextPart>;
 
 export type TextPart = string | Placeholder;
 
@@ -303,7 +303,7 @@ export type PageNumberField = {
  * How the number is written; default the page template's
  * `numbering.format`, else decimal.
  */
-format?: PageNumberStyle, };
+format?: PageNumberFormat, };
 
 export type TotalPagesField = { 
 /**
@@ -313,7 +313,7 @@ scope?: PageScope,
 /**
  * How the count is written; default decimal.
  */
-format?: PageNumberStyle, };
+format?: PageNumberFormat, };
 
 export type PageScope = "document" | "section";
 
@@ -327,7 +327,7 @@ name: string,
  */
 select?: MarkerSelect, };
 
-export type MarkerSelect = "first" | "last" | "start" | "firstExcept";
+export type MarkerSelect = "first" | "last" | "start" | "first-except";
 
 export type MarkerSet = { name: string, 
 /**
@@ -363,7 +363,7 @@ role?: string,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: Bookmark, };
+id?: string, bookmark?: false | Bookmark, };
 
 export type SvgNode = { 
 /**
@@ -392,7 +392,7 @@ role?: string,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: Bookmark, };
+id?: string, bookmark?: false | Bookmark, };
 
 export type Bookmark = { 
 /**
@@ -402,18 +402,17 @@ export type Bookmark = {
 title?: string, 
 /**
  * Nesting level from 1; defaults to the heading level of a heading,
- * else 1. `0` removes the node from the outline, for example a heading
- * that should not get an automatic entry.
+ * else 1.
  */
 level?: number, };
 
-export type TableNode = { children?: Array<TableChild>, 
+export type TableNode = { children?: ReadonlyArray<TableChild>, 
 /**
  * Column descriptions in order. Columns without one (or tables
  * without `columns`) are `auto`; the column count is the larger of
  * this list and the widest row.
  */
-columns?: Array<TableColumn>, 
+columns?: ReadonlyArray<TableColumn>, 
 /**
  * Classes every cell gets before its own `className`, including the
  * cells of generated running-total rows, for example `px-2 py-1`.
@@ -426,8 +425,9 @@ cellClassName?: string,
 repeatHeader?: boolean, 
 /**
  * Repeat the footer rows at the bottom of every page the table spans.
- * Default `true` (data tables: `false`, their footer holds the grand
- * totals); with `false` they appear once, after the last body row.
+ * Default `true`; with `false` they appear once, after the last body
+ * row. Data tables: repeats the `totals` row, default `false` (it
+ * holds the grand totals).
  */
 repeatFooter?: boolean, 
 /**
@@ -452,9 +452,10 @@ rowClassName?: string,
  */
 headerClassName?: string, 
 /**
- * Data tables: a footer row with the totals of the `sum` columns.
+ * Data tables: a row after the body rows with the totals of the
+ * `sum` columns.
  */
-footer?: TableFooter, 
+totals?: TableTotals, 
 /**
  * Tailwind CSS v4 utility classes of the table box, for example `text-sm`.
  */
@@ -481,7 +482,7 @@ dir?: Dir,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: Bookmark, };
+id?: string, bookmark?: false | Bookmark, };
 
 export type TableChild = { "t": "row" } & RowNode;
 
@@ -565,7 +566,7 @@ broughtForwardLabel: string,
  */
 className?: string, };
 
-export type RowNode = { children?: Array<RowChild>, 
+export type RowNode = { children?: ReadonlyArray<RowChild>, 
 /**
  * A header row: placed before the body rows and repeated on every page.
  */
@@ -586,7 +587,7 @@ style?: Style, };
 
 export type RowChild = { "t": "cell" } & CellNode;
 
-export type CellNode = { children?: Array<Node>, 
+export type CellNode = { children?: ReadonlyArray<Node>, 
 /**
  * Columns the cell spans, 1 to 1,000. Default 1.
  */
@@ -630,34 +631,15 @@ dir?: Dir, };
 
 export type HeaderScope = "col" | "row" | "both";
 
-export type ChannelRange = { at: number, len: number, };
-
-export type TableFooter = { 
+export type TableTotals = { 
 /**
  * For example `Total`.
  */
 label?: string, 
 /**
- * Classes of the footer row, for example `font-bold border-t`.
+ * Classes of the totals row, for example `font-bold border-t`.
  */
 className?: string, };
-
-export type DataChannel = { 
-/**
- * Asset index of the text cells, concatenated as one UTF-8 buffer.
- */
-text?: number, 
-/**
- * Asset index of one `u32` per text cell: where it ends in `text`,
- * in UTF-16 code units (JavaScript string lengths) from the start.
- * A cell starts where the previous one ends.
- */
-ends?: number, 
-/**
- * Asset index of one `f64` per number cell: an integer in minor units
- * within ±(2^53 − 1), or NaN for an empty cell.
- */
-values?: number, };
 
 export type Style = { display?: Display, width?: StyleLength, height?: StyleLength, minWidth?: StyleLength, minHeight?: StyleLength, maxWidth?: StyleLength, maxHeight?: StyleLength, padding?: StyleLength, paddingTop?: StyleLength, paddingRight?: StyleLength, paddingBottom?: StyleLength, paddingLeft?: StyleLength, margin?: StyleLength, marginTop?: StyleLength, marginRight?: StyleLength, marginBottom?: StyleLength, marginLeft?: StyleLength, flexDirection?: FlexDirection, flexWrap?: FlexWrap, flexGrow?: number, flexShrink?: number, flexBasis?: StyleLength, alignItems?: AlignItems, alignSelf?: AlignSelf, justifyContent?: JustifyContent, gap?: StyleLength, rowGap?: StyleLength, columnGap?: StyleLength, 
 /**
@@ -756,3 +738,22 @@ export type ObjectFit = "fill" | "contain" | "cover" | "none" | "scale-down";
 export type ObjectPosition = "center" | "top" | "bottom" | "left" | "right" | "top left" | "top right" | "bottom left" | "bottom right";
 
 export type VerticalAlign = "baseline" | "top" | "middle" | "bottom" | "text-top" | "text-bottom" | "sub" | "super";
+
+type ChannelRange = { at: number, len: number, };
+
+type DataChannel = {
+/**
+ * Asset index of the text cells, concatenated as one UTF-8 buffer.
+ */
+text?: number,
+/**
+ * Asset index of one `u32` per text cell: where it ends in `text`,
+ * in UTF-16 code units (JavaScript string lengths) from the start.
+ * A cell starts where the previous one ends.
+ */
+ends?: number,
+/**
+ * Asset index of one `f64` per number cell: an integer in minor units
+ * within ±(2^53 − 1), or NaN for an empty cell.
+ */
+values?: number, };
