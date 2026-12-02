@@ -24,6 +24,7 @@
         "jsxImportSource": "@rentnerkev/pdf",
         "paths": {
             "@rentnerkev/pdf": ["./web/src/index.ts"],
+            "@rentnerkev/pdf/ai": ["./web/src/ai.ts"],
             "@rentnerkev/pdf/jsx-runtime": ["./web/src/jsx-runtime.ts"],
             "@rentnerkev/pdf/jsx-dev-runtime": ["./web/src/jsx-dev-runtime.ts"],
             "@rentnerkev/pdf/node": ["./web/src/node.ts"],

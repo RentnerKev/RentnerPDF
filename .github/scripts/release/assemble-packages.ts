@@ -8,12 +8,13 @@ import {
     rmSync,
     writeFileSync,
 } from 'node:fs'
-import { basename, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import {
     binaryFileName,
     checkedPackedArtifact,
+    documentationFiles,
     legalFiles,
     nativeTarget,
     releasePackageManifest,
@@ -153,8 +154,10 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
     mkdirSync(tarballs, { recursive: true })
     const directory = join(options.outDirectory, 'stage', 'pdf')
     mkdirSync(directory, { recursive: true })
-    for (const file of ['README.md', ...legalFiles])
+    for (const file of [...documentationFiles, ...legalFiles]) {
+        mkdirSync(dirname(join(directory, file)), { recursive: true })
         copyFileSync(join(root, file), join(directory, file))
+    }
     cpSync(dist, join(directory, 'dist'), {
         recursive: true,
         // Engines come exclusively from the inputs selected for this tarball.

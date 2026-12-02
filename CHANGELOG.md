@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.1
+
+`@rentnerkev/pdf/ai` gives local Node.js and Bun tools and AI agents read-only access to the installed package: its README, the usage guide, selected manifest fields and the public TypeScript declarations, as in the other Rentner packages. The npm package now ships `docs/usage.md` for this entry. The README links the read-only MCP server of the RentnerPackages website.
+
+[v1.0.0...v1.0.1](https://github.com/RentnerKev/RentnerPDF/compare/v1.0.0...v1.0.1)
+
+### 🌟 Features
+
+- add the read-only /ai documentation entry ([c3154ce](https://github.com/RentnerKev/RentnerPDF/commit/c3154ce8f3297c0c29f686f69cb83e6ff8cdd9df))
+
 ## v1.0.0
 
 This release stabilizes the documented TypeScript API and IR v1 under SemVer. The npm package bundles all six native engines and WebAssembly. The worker engine, React preview, Vite plugin, and `renderToStream()` are experimental. The npm release uses Trusted Publishing with provenance.

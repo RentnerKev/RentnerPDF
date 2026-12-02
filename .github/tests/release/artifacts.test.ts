@@ -34,6 +34,7 @@ test('requires every bundled engine in the single tarball and rejects changes af
         const wasm = 'package/dist/wasm/pkg/rentnerpdf_wasm_bg.wasm'
         const files = [
             'README.md',
+            'docs/usage.md',
             'LICENSE',
             'THIRD_PARTY_NOTICES.md',
             'dist/index.js',

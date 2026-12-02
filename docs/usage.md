@@ -31,6 +31,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Limits](#limits): resource limits and what is not supported yet
 - [Performance](#performance)
 - [Playground](#playground)
+- [Local documentation for tools](#local-documentation-for-tools): `@rentnerkev/pdf/ai` for AI agents and scripts
 
 ## Install
 
@@ -50,8 +51,8 @@ bun run pack:packages    # TypeScript build and one tarball with the built engin
 Install the tarball from `packages/tarballs/` in your project.
 
 ```sh
-bun add <clone>/packages/tarballs/rentnerkev-pdf-1.0.0.tgz
-npm install <clone>/packages/tarballs/rentnerkev-pdf-1.0.0.tgz
+bun add <clone>/packages/tarballs/rentnerkev-pdf-1.0.1.tgz
+npm install <clone>/packages/tarballs/rentnerkev-pdf-1.0.1.tgz
 ```
 
 The release matrix supplies all six native builds and WebAssembly. A local tarball only includes the engines built from that checkout. `createEngine()` checks that the selected engine can read the IR version the TypeScript API writes.
@@ -1573,3 +1574,31 @@ The [benchmark report](benchmarks.md) records the inputs, runners and results fo
 `bun run playground:dev` builds a local web app, serves it on `http://127.0.0.1:4173` and rebuilds it on changes; `bun run playground:build` writes a static build to `web/playground/dist`. It is a JSX editor with examples (invoice, report, data table, factories), a live PDF preview rendered by the WebAssembly engine in a Web Worker (`usePdf` with `createWorkerEngine`), and the render's warnings and wrap diagnostics. It needs `bun run build:wasm` first. It runs locally only.
 
 The editor holds one module that imports from `@rentnerkev/pdf` (own JSX runtime and factories; not `@rentnerkev/pdf/react` or other packages) and has a default export: a `Document` element, a factory document or a component without props. The local server only transpiles the TSX; the module is evaluated on the page and rendered in the worker, so the editor stays responsive during large renders.
+
+## Local documentation for tools
+
+`@rentnerkev/pdf/ai` gives local Node.js and Bun scripts, editors and AI agents read-only access to the installed version: this guide, the README, selected manifest fields and the public TypeScript declarations. It uses `node:fs`, never loads an engine, React or another entry, makes no network requests and needs no MCP runtime. Keep it in tooling code, outside browser bundles.
+
+<!-- snippet: web/src/tests/docs/usage/ai.ts#ai -->
+
+```ts
+import {
+    getPackageApi,
+    getPackageDocumentation,
+    getPackageExamples,
+    getPackageInfo,
+    searchPackageDocumentation,
+} from '@rentnerkev/pdf/ai'
+
+console.log(getPackageInfo().version)
+console.log(getPackageDocumentation('usage').content)
+console.log(getPackageDocumentation('readme').path)
+console.log(getPackageApi({ subpath: './react', symbol: 'renderToPdf' }))
+console.log(searchPackageDocumentation('createEngine'))
+console.log(getPackageExamples())
+```
+
+- `getPackageDocumentation()` defaults to `usage`; only `usage` and `readme` are accepted.
+- `getPackageApi()` reads the declarations of every public typed entry (`.`, `./react`, `./worker` and the others) and their local dependencies, excluding `/ai`. Optional `subpath` and `symbol` validate a public export; they do not trim the declarations to one symbol. Callers cannot pass file paths.
+- `searchPackageDocumentation()` is literal and case-insensitive and returns paths, one-based line numbers and the matching lines. `getPackageExamples()` returns the fenced code blocks of this guide as language/code pairs.
+- Results describe the installed version. The [RentnerPackages website](https://packages.rentner.dev/docs/pdf) serves its documentation snapshot through a read-only MCP server (`https://packages.rentner.dev/mcp`) and [llms.txt](https://packages.rentner.dev/llms.txt); compare its version with yours before you use its examples.

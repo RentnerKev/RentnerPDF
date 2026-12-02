@@ -66,6 +66,12 @@ export const npmPackageName = '@rentnerkev/pdf'
  */
 export const legalFiles = ['LICENSE', 'THIRD_PARTY_NOTICES.md'] as const
 
+/**
+ * Guides every package ships; the `/ai` entry reads exactly these files from
+ * the installed package.
+ */
+export const documentationFiles = ['README.md', 'docs/usage.md'] as const
+
 /** Bundled files produced by `wasm-bindgen --target web`. */
 export function wasmBindingFiles(): readonly string[] {
     return wasmFiles
