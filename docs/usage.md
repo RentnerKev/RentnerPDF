@@ -406,7 +406,7 @@ const sameBytes: Uint8Array = engine.renderSync(letter)
 
 `render(element)` from the main package creates a default engine (bundled fonts, default options) on first use and reuses it; use your own engine for fonts, themes or `strict`.
 
-**Backends.** Both render the same input to the same bytes. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works.
+**Backends.** Both render the same input to the same bytes. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works. If its module crashes, the call rejects with `INTERNAL` (a bug in RentnerPDF) and the engine starts the module again for the next call; it registers the same font buffers again, so leave them unchanged.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#backend -->
 
@@ -1497,7 +1497,7 @@ These bounds are fixed and stay with `'unlimited'`, so no input can exhaust the 
 | Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides                                                      | `INVALID_THEME` warnings; the rest is ignored         |
 | Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                                                                   | `INVALID_THEME` warnings; a missing entry file throws |
 
-Pass letterhead PDFs from trusted sources only for now: the PDF parser can fail on some malformed files with `INTERNAL` (on WebAssembly the engine has to be created again); a parser update will lift this.
+A malformed letterhead PDF is drawn as far as it can be read, or fails with `UNSUPPORTED_IMAGE`. A deliberately malformed PDF can take much longer to parse than its size suggests; `maxAssetBytes` bounds it, so lower it where letterheads come from untrusted users.
 
 The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
 

@@ -265,6 +265,8 @@ Status (01.12.2026) – Phase 7c security review and extended fuzzing ([07 – S
 
 Open maintainer decisions: the LPPL-only Dutch hyphenation patterns (non-default feature), a per-render pixel budget for raster images, reporting the usvg/svgtypes/kurbo defects upstream, and whether cargo-deny fails on unmaintained transitive crates. Moved on: size checks before copying into WebAssembly memory and the module's crash handling (a follow-up to the Phase 7a engine lifecycle). Soak tests stay with release preparation.
 
+Follow-ups (02.12.2026): hayro-write and hayro-syntax 0.9 through `[patch]` (krilla `main` is still the pinned revision) fix the letterhead panics and a stack overflow on nested objects, with output unchanged; `letterhead` is back in the fuzz smoke run and letterheads no longer need to be trusted (a parsing budget for hostile PDFs is a maintainer decision). The WASM backend checks the byte limits before copying and instantiates its module again after a trap.
+
 ## `1.0.0`
 
 - Stable TypeScript API and IR v1 under SemVer.

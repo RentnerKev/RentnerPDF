@@ -87,6 +87,8 @@ krilla in detail (source-verified):
 
 **Decision (30.11.2026):** Accepted. [Spike D](spikes/d-krilla.md) produced PDF/A-3b with a Factur-X attachment, PDF/UA-1 and PDF/A-2a output that pass veraPDF, built krilla for `wasm32-unknown-unknown` without code changes and selected the pinned revision `e750d27`. Glyphs come from our own text stack (D-04) through `draw_glyphs`, not krilla's `simple-text`. Upstream topics: configurable compression level, `io::Write` output, aligned font crate versions.
 
+**Follow-up (02.12.2026):** krilla's revision pins hayro-write to a hayro revision whose parser panics and overflows the stack on malformed letterheads ([07 – Security](07-security.md#security-review-phase-7)). Until krilla's own pin reaches hayro-write 0.9, a `[patch]` in each workspace takes the released hayro-write 0.9.0 (same API, same output for the corpus) and points crates.io's pdf-writer at krilla's pdf-writer revision; the krilla revision itself stays `e750d27`, which is still krilla `main`. Remove the patches with the krilla update.
+
 ## D-04 – Text layout stack
 
 The PDF backend needs positioned glyphs; everything before that (itemization, bidi, font fallback, shaping, line breaking, hyphenation, justification) is ours to provide.
