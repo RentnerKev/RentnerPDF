@@ -87,6 +87,19 @@ const appEngine = await createEngine({
 })
 // #endregion theme-file
 
+// #region tailwind-merge
+import { extendTailwindMerge } from 'tailwind-merge'
+import {
+    rentnerPdfMergeConfig,
+    type RentnerPdfClassGroupId,
+} from '@rentnerkev/pdf/tailwind-merge'
+
+// twMerge that also knows the print utilities: 'widows-2 widows-3' → 'widows-3'
+export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
+    rentnerPdfMergeConfig,
+)
+// #endregion tailwind-merge
+
 const result = await engine.renderDetailed(
     <Document>
         <Page className="p-page">

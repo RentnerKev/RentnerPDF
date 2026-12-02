@@ -181,4 +181,4 @@ const pdf = await renderToPdf(<InvoiceDocument invoice={sampleInvoice} />, {
 })
 // #endregion invoice
 
-export { engine, InvoiceDocument, pdf, sampleInvoice }
+export { engine, InvoiceDocument, pdf, sampleInvoice, type Invoice, type Item }

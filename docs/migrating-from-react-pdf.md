@@ -12,7 +12,7 @@ React projects keep React: import the components from `@rentnerkev/pdf/react` an
 | Numbers in styles | Points                                        | Points in typed `style`; Tailwind classes use CSS units: `px` = 0.75 pt, `p-4` = 1 rem = 12 pt; `p-[12pt]` for exact points                   |
 | Line height       | The font's own line height                    | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                                                    |
 | Default font      | Helvetica (standard font, not embedded)       | Noto Sans, embedded and subset                                                                                                                |
-| Hyphenation       | English hyphenation by default                | None yet (planned)                                                                                                                            |
+| Hyphenation       | English hyphenation by default                | Off unless `hyphens-auto` is set; it uses the patterns of the text's `lang` (German, English, Spanish, French, Italian)                       |
 | Assets            | `src` paths and URLs, fetched while rendering | Bytes only: read or fetch files before rendering                                                                                              |
 | Money             | Formatted strings                             | Formatted strings work; tables can also take integer cents and a `format`                                                                     |
 
@@ -74,7 +74,7 @@ const header = (
 
 ## Fonts
 
-`Font.register` is global; RentnerPDF registers fonts per engine, as bytes. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
+`Font.register` is global; RentnerPDF registers fonts per engine, as bytes: in `createEngine({ fonts })`, or later with `engine.registerFont(bytes)`. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
 
 <!-- not-checked: React-PDF 4.9.2 -->
 
@@ -104,7 +104,9 @@ const engine = await createEngine({
 ```
 
 - Other families: a theme token (`--font-display: 'Brand Serif'` → `font-display`) or `font-['Brand_Serif']`.
-- `Font.registerHyphenationCallback` and `Font.registerEmojiSource` have no equivalent yet.
+- `Font.registerHyphenationCallback` → `hyphens-auto` with `lang` on the document or the node; soft hyphens (`­`) always work. A callback of your own has no equivalent ([hyphenation](usage.md#hyphenation-and-justification)).
+- `Font.registerEmojiSource` (emoji images from a CDN) → an emoji font (COLR or CBDT) in `fonts`; emoji fall back to it per character and stay vector glyphs ([fonts and fallback](usage.md#fonts-and-fallback)).
+- Characters a font lacks fall back per character through every registered font; scripts such as Arabic, Hebrew, Devanagari and Thai are shaped with their script and `lang`.
 
 ## Headers, footers and page numbers
 
@@ -231,22 +233,45 @@ const blob = new Blob([pdf], { type: 'application/pdf' })
 
 - Without React, `render()` or `engine.render()` from `@rentnerkev/pdf` return the same bytes.
 - `engine.renderToStream()` (own JSX runtime and factories) returns a `ReadableStream`; on the React path, wrap the bytes as above. Both write the whole PDF before the first chunk; writing pages into the stream while they are rendered is planned after 1.0.
-- In the browser, the WebAssembly engine renders to bytes that `new Blob()` and `URL.createObjectURL()` show in an `<iframe>` (see the [playground](usage.md#playground)). `PDFViewer`, `PDFDownloadLink`, `BlobProvider` and `usePDF` have no equivalent yet.
+- In the browser, see [Browser preview](#browser-preview) below.
+
+## Browser preview
+
+React-PDF renders in the page. RentnerPDF renders in the browser with the WebAssembly engine in a Web Worker, so typing in a form never blocks the page ([browser preview](usage.md#browser-preview)):
+
+| React-PDF                         | RentnerPDF                                                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `PDFViewer`                       | `<PdfPreview document={…} engine={…} />` from `@rentnerkev/pdf/react`: the browser's viewer in an `<iframe>`                 |
+| `usePDF`, `BlobProvider`          | `usePdf(document, { engine })`: `state.status`, `state.pdf`, `state.url`, `state.pageCount`, `state.warnings`, `state.error` |
+| `PDFDownloadLink`                 | `<a href={state.url} download="invoice.pdf">` with the URL from `usePdf()`                                                   |
+| `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine({ worker })` from `@rentnerkev/pdf/worker`, then `new Blob([await engine.render(doc)])`                  |
+
+- The engine renders after the document stayed unchanged for `debounceMs` (200) and keeps the previous PDF while a newer one renders.
+- Previews take documents written with the own JSX runtime or the factories; components from `@rentnerkev/pdf/react` render on the server only in this release. The bundler does not copy the WebAssembly engine and the fonts yet: serve them next to the worker as the [playground](usage.md#playground) does.
+
+## Standards, accessibility and languages
+
+| Need                          | RentnerPDF                                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `language`                    | `lang` on `Document`, and on any node for text in another language                                                                                            |
+| `pdfVersion`, PDF/A           | `standard="pdf-a-3b"` (also `2b`, `2u`, `3u`) with `creationDate`; checked while writing ([PDF/A](usage.md#pdfa-and-attachments))                             |
+| Embedded files, e-invoices    | `attachments` on `Document`; `facturX` for ZUGFeRD/Factur-X ([recipe](recipes/zugferd.md))                                                                    |
+| Tagged PDF, screen readers    | `tagged` or `standard="pdf-ua-1"`; roles (`h1`–`h6`, `list`, `figure`, …) and `alt` build the structure ([accessibility](usage.md#accessibility))             |
+| Right-to-left text            | `dir="rtl"` on `Document`, `View`, `Text`, `Table` or `Cell`; `text-start`, `ps-*` and the `rtl:` variant follow it ([right-to-left](usage.md#right-to-left)) |
+| Justified text without rivers | `text-justify` with `hyphens-auto`; `text-pretty` breaks whole paragraphs, `text-balance` balances headings                                                   |
 
 ## No equivalent yet
 
-| React-PDF                                                           | Status                                                               |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Nested `Text` (inline runs), links inside a paragraph               | Planned (`Span`)                                                     |
-| `Canvas` (`paint` callback)                                         | Planned (`canvas` node with recorded drawing commands)               |
-| Form fields (`TextInput`, `Checkbox`, `Select`, `List`, `FieldSet`) | After 1.0 (AcroForm)                                                 |
-| `Note` annotations                                                  | Not on the roadmap                                                   |
-| `ImageBackground`                                                   | Not supported; `Page letterhead` draws a PDF page behind whole pages |
-| `conformance` (PDF/A), `pdfVersion`                                 | PDF/A-2/3 and PDF/UA-1 in Phase 5                                    |
-| `ownerPassword`, `userPassword`, `permissions`                      | Not on the roadmap                                                   |
-| `pageMode`, `pageLayout`, `modificationDate`                        | Not supported                                                        |
-| `hyphenationCallback`, `Font.registerEmojiSource`                   | Hyphenation and emoji fonts in Phase 6                               |
-| `PDFViewer`, `PDFDownloadLink`, `BlobProvider`, `usePDF`            | A preview hook on the WebAssembly engine is a candidate for Phase 4  |
+| React-PDF                                                           | Status                                                                  |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Nested `Text` (inline runs), links inside a paragraph               | Planned (`Span`)                                                        |
+| `Canvas` (`paint` callback)                                         | Planned (`canvas` node with recorded drawing commands); `Svg` meanwhile |
+| Form fields (`TextInput`, `Checkbox`, `Select`, `List`, `FieldSet`) | After 1.0 (AcroForm)                                                    |
+| `Note` annotations                                                  | Not on the roadmap                                                      |
+| `ImageBackground`                                                   | Not supported; `Page letterhead` draws a PDF page behind whole pages    |
+| `ownerPassword`, `userPassword`, `permissions`                      | Not on the roadmap                                                      |
+| `pageMode`, `pageLayout`, `modificationDate`                        | Not supported                                                           |
+| A custom `hyphenationCallback`                                      | No equivalent: `hyphens-auto` uses embedded patterns per language       |
 
 ## Side by side: the S2 invoice
 
@@ -638,4 +663,4 @@ What changed:
 - The footer is `Page footer` with `PageNumber`/`TotalPages` instead of an absolutely positioned `fixed` view with a `render` function.
 - Fonts and the logo are bytes, read once; the engine is created once and reused.
 
-S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths (React adds about 0.4 ms, about 12 %, to a 3.2 ms render; [indicative numbers](planning/10-roadmap.md#phase-3--030-react-and-tailwind-developer-experience)); S1–S5 compare RentnerPDF with React-PDF and pdfmake.
+S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths (the React path adds the cost of React's server rendering to the engine's); S1–S5 compare RentnerPDF with React-PDF and pdfmake. The [benchmark report](benchmarks.md) is preliminary until the release candidate's measurements.
