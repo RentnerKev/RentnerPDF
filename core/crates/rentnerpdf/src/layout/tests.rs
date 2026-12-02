@@ -105,7 +105,7 @@ fn try_lay_out_with_assets(
     )?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
     let text = text_context(FONTS.registry(), limits);
-    let run = super::run(&document, &styles, text, Parallel::default(), &assets)?;
+    let run = super::run(&document, styles, text, Parallel::default(), &assets)?;
     Ok(Laid {
         tree: run.tree,
         pagination: run.pagination,

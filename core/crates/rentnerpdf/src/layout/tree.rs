@@ -238,9 +238,19 @@ impl BoxTree {
         parallel: Parallel<'_>,
         assets: &Assets,
     ) -> Result<Self, Error> {
+        // One box per style: reserving them all keeps a large document's
+        // arena from doubling (and copying) as it grows.
+        let boxes = styles
+            .pages
+            .iter()
+            .map(|page| {
+                let regions: usize = page.regions.iter().map(|region| 1 + region.nodes.len()).sum();
+                1 + page.nodes.len() + regions
+            })
+            .sum();
         let mut builder = Builder {
             tree: Self {
-                nodes: Vec::new(),
+                nodes: Vec::with_capacity(boxes),
                 templates: Vec::with_capacity(document.pages.len()),
                 regions: Vec::new(),
                 letterheads: Vec::new(),
