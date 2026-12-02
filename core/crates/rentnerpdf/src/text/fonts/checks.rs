@@ -1,9 +1,25 @@
-//! A check of the `glyf` table for what krilla's older font parser cannot
-//! read (Phase 7 review, found by the `font` fuzz target): read-fonts 0.41,
-//! which krilla uses through skrifa 0.44, indexes past an empty buffer when
-//! a simple glyph has no contours but point data follows its instructions.
-//! Fonts with such a glyph are refused at registration instead of making
-//! krilla panic while it writes the PDF.
+//! Checks for what krilla's older font stack cannot handle (Phase 7 review,
+//! found by the `font` fuzz target), so such fonts are refused at
+//! registration instead of making krilla panic while it writes the PDF:
+//!
+//! - read-fonts 0.41, which krilla uses through skrifa 0.44, indexes past
+//!   an empty buffer when a simple glyph has no contours but point data
+//!   follows its instructions;
+//! - krilla divides by the units per em for the font descriptor and
+//!   unwraps the result, so a value of 0 panics. OpenType allows 16 to
+//!   16,384.
+
+/// The units per em OpenType allows.
+pub(super) const UNITS_PER_EM: std::ops::RangeInclusive<usize> = 16..=16_384;
+
+/// The `unitsPerEm` of the first face's `head` table; `None` if the font
+/// has no readable `head` table (other parsers report that).
+pub(super) fn units_per_em(data: &[u8]) -> Option<usize> {
+    let tables = tables(data)?;
+    let (_, offset, length) = tables.iter().find(|(tag, ..)| tag == b"head")?;
+    let head = data.get(*offset..offset.checked_add(*length)?)?;
+    read_u16(head, 18)
+}
 
 /// The first face's table directory: `(tag, offset, length)` per table.
 fn tables(data: &[u8]) -> Option<Vec<([u8; 4], usize, usize)>> {

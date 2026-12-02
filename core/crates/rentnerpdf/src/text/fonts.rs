@@ -10,7 +10,7 @@
 //! after creation. Matching faces to a style lives in [`matching`], variable
 //! font instances in [`variation`].
 
-mod glyf;
+mod checks;
 mod matching;
 mod variation;
 
@@ -159,7 +159,18 @@ impl FontRegistry {
                 format!("font {} is not a valid TrueType or OpenType font", id.0),
             )
         };
-        if let Some(glyph) = glyf::contourless_glyph_with_points(&data) {
+        if let Some(units) = checks::units_per_em(&data)
+            && !checks::UNITS_PER_EM.contains(&units)
+        {
+            return Err(Error::new(
+                ErrorCode::UnsupportedFont,
+                format!(
+                    "font {}: {units} units per em are outside OpenType's 16 to 16384",
+                    id.0
+                ),
+            ));
+        }
+        if let Some(glyph) = checks::contourless_glyph_with_points(&data) {
             return Err(Error::new(
                 ErrorCode::UnsupportedFont,
                 format!(

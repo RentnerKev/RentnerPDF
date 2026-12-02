@@ -309,6 +309,30 @@ fn fonts_with_contourless_glyphs_that_carry_points_are_refused() {
 }
 
 #[test]
+fn fonts_without_units_per_em_are_refused() {
+    // Found by the `font` fuzz target (Phase 7c): krilla divided by the
+    // units per em for the font descriptor and unwrapped the result.
+    let mut font = noto_sans("NotoSans-Regular.ttf");
+    let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let head = (0..count)
+        .map(|index| 12 + index * 16)
+        .find(|&record| &font[record..record + 4] == b"head")
+        .map(|record| {
+            u32::from_be_bytes(font[record + 8..record + 12].try_into().expect("offset")) as usize
+        })
+        .expect("head");
+    font[head + 18..head + 20].copy_from_slice(&0_u16.to_be_bytes());
+    let error = Engine::new(EngineOptions {
+        fonts: vec![font],
+        ..EngineOptions::default()
+    })
+    .err()
+    .expect("the font is refused");
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont, "{error}");
+    assert!(error.message().contains("units per em"), "{error}");
+}
+
+#[test]
 fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
     // Found by the `font` fuzz target (Phase 7c): krilla unwrapped the
     // conversion of the glyph id to 16 bits while writing the font.
