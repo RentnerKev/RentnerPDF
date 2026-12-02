@@ -110,9 +110,9 @@ impl BoxTree {
             .collect();
     }
 
-    /// Frees the measurement caches once layout is done: they are as large
-    /// as the rest of a box, and painting a large document needs the memory
-    /// for its display list.
+    /// Frees the measurement caches once layout is done: a cache is larger
+    /// than the rest of its box, and painting a large document needs the
+    /// memory for its display list.
     pub(super) fn drop_caches(&mut self) {
         self.caches = Vec::new();
     }

@@ -713,7 +713,7 @@ What changed:
 
 ## Performance notes
 
-No numbers here: the [benchmark report](benchmarks.md) compares RentnerPDF with pdfmake (S1–S5) and is preliminary until the release candidate's measurements. Qualitatively:
+No numbers here: the [benchmark report](benchmarks.md) compares RentnerPDF with pdfmake in every scenario pdfmake can render. Qualitatively:
 
 - pdfmake lays out on the calling thread; RentnerPDF's native engine renders off the event loop on its own threads, so a server keeps answering while it renders, and `renderMany()` uses every core.
 - Long tables: pass rows as data (`table({ data, columns })`) instead of thousands of cell objects; they cross into the engine as compact columns.
