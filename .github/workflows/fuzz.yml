@@ -68,7 +68,7 @@ jobs:
                       dict: svg
                     - target: image
                       seeds: fixtures/images
-                      dict: ''
+                      dict: image
                     - target: letterhead
                       seeds: fixtures/pdf
                       dict: ''

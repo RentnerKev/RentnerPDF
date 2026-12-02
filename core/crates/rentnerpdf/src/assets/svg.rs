@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use krilla_svg::usvg::{self, fontdb, roxmltree};
 
+use super::raster::Format;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 use crate::style::{ObjectFit, ObjectPosition};
@@ -161,10 +162,8 @@ fn options<'a>(fonts: &SvgFonts, limits: &Limits, oversized: Arc<AtomicBool>) ->
         if mime == "image/svg+xml" {
             return None;
         }
-        let size = imagesize::blob_size(&data).ok()?;
-        let width = u64::try_from(size.width).unwrap_or(u64::MAX);
-        let height = u64::try_from(size.height).unwrap_or(u64::MAX);
-        if width.saturating_mul(height) > max_pixels {
+        let size = Format::sniff(&data)?.size(&data).ok()?;
+        if u64::from(size.width) * u64::from(size.height) > max_pixels {
             oversized.store(true, Ordering::Relaxed);
             return None;
         }

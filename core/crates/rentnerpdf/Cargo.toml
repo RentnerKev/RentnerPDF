@@ -30,7 +30,6 @@ harfrust.workspace = true
 hypher.workspace = true
 icu_properties.workspace = true
 icu_segmenter.workspace = true
-imagesize.workspace = true
 krilla.workspace = true
 krilla-svg.workspace = true
 kurbo.workspace = true
@@ -48,6 +47,9 @@ unicode-bidi.workspace = true
 rayon.workspace = true
 
 [dev-dependencies]
+# The image header readers are compared with imagesize, which the engine
+# used before its own readers (src/assets/raster/header/tests.rs).
+imagesize = "0.15.0"
 # The scalar SIMD level for vello_cpu, hayro's rasterizer (tests/visual.rs), so
 # pages rasterize identically on x86-64 and ARM64; the version vello_cpu uses.
 fearless_simd = { version = "0.7.0", features = ["force_support_fallback"] }
