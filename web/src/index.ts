@@ -1,5 +1,3 @@
-import { nativeBinding } from './native/loader.ts'
-
 export {
     Anchor,
     Cell,
@@ -64,10 +62,10 @@ export type {
     TableRole,
     TextAttributes,
     TextTableColumn,
-    TextContent,
     TextMarkerAssignment,
     TextProps,
     TextRole,
+    TextValue,
     TotalPagesProps,
     ViewAttributes,
     ViewProps,
@@ -136,7 +134,7 @@ export type {
     MarkerSelect,
     NumberFormat,
     Orientation,
-    PageNumberStyle,
+    PageNumberFormat,
     PageNumbering,
     PageScope,
     PageSize,
@@ -145,7 +143,7 @@ export type {
     Standard,
     Style,
     StyleLength,
-    TableFooter,
+    TableTotals,
     TextAlign,
 } from './ir/ir.generated.ts'
 export type {
@@ -188,8 +186,3 @@ export type {
     SourceLocation,
 } from './jsx/Types/element.ts'
 export type { WasmModuleSource } from './wasm/loader.ts'
-
-/** Returns the version of the native RentnerPDF engine. */
-export function engineVersion(): string {
-    return nativeBinding().engineVersion()
-}

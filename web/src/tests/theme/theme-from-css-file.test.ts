@@ -3,13 +3,13 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { themeFromCssFile } from '../../node.ts'
 import {
     MAX_IMPORT_DEPTH,
     MAX_IMPORTS_PER_FILE,
     MAX_THEME_BYTES,
     MAX_THEME_FILE_BYTES,
-    themeFromCssFile,
-} from '../../node.ts'
+} from '../../theme/theme-from-css-file.ts'
 import { MAX_THEME_WARNINGS } from '../../theme/warnings.ts'
 
 // A throwaway project: an app entry that imports Tailwind, the RentnerPDF

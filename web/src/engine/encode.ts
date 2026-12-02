@@ -130,7 +130,7 @@ class DocumentEncoder {
         }
     }
 
-    #nodes(nodes: NodeInput[] | undefined): Node[] | undefined {
+    #nodes(nodes: readonly NodeInput[] | undefined): Node[] | undefined {
         return nodes === undefined
             ? undefined
             : this.#list(nodes, (node) => this.#node(node))

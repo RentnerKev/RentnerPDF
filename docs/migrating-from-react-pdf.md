@@ -237,7 +237,7 @@ const blob = new Blob([pdf], { type: 'application/pdf' })
 
 ## Browser preview
 
-React-PDF renders in the page. RentnerPDF renders in the browser with the WebAssembly engine in a Web Worker, so typing in a form never blocks the page ([browser preview](usage.md#browser-preview)):
+React-PDF renders in the page. RentnerPDF renders in the browser with the WebAssembly engine in a Web Worker, so typing in a form never blocks the page ([browser preview](usage.md#browser-preview)). These helpers are experimental: exempt from SemVer in 1.x until promoted.
 
 | React-PDF                         | RentnerPDF                                                                                                                   |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |

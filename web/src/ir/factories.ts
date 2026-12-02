@@ -21,8 +21,8 @@ import type {
     RowAttributes,
     TableAttributes,
     TextAttributes,
-    TextContent,
     TextMarkerAssignment,
+    TextValue,
     TotalPagesProps,
     ViewAttributes,
 } from '../components/Types/props.ts'
@@ -81,8 +81,8 @@ const meta = ({
     return Object.keys(result).length === 0 ? undefined : result
 }
 
-const bookmarkOf = (input: BookmarkInput): Bookmark => {
-    if (input === false) return { level: 0 }
+const bookmarkOf = (input: BookmarkInput): false | Bookmark => {
+    if (input === false) return false
     if (typeof input === 'string') return { title: input }
     const result: Bookmark = {}
     if (input.title !== undefined) result.title = input.title
@@ -92,7 +92,7 @@ const bookmarkOf = (input: BookmarkInput): Bookmark => {
 
 /** Copies `id` and `bookmark` onto an IR node. */
 const navigation = (
-    target: { id?: string; bookmark?: Bookmark },
+    target: { id?: string; bookmark?: false | Bookmark },
     { id, bookmark }: NavigationAttributes,
 ): void => {
     if (id !== undefined) target.id = id
@@ -123,7 +123,7 @@ const markersOf = (
 
 /** A text's content: one string, or strings and placeholders. */
 export type TextInput =
-    TextContent | Placeholder | readonly (TextContent | Placeholder)[]
+    TextValue | Placeholder | readonly (TextValue | Placeholder)[]
 
 const placeholderKinds: ReadonlySet<unknown> = new Set([
     'pageNumber',
@@ -151,9 +151,9 @@ const isTextInput = (
 /** Joins adjacent strings; plain text stays a string. */
 const textContent = (input: TextInput): string | TextPart[] => {
     const parts: TextPart[] = []
-    const list: readonly (TextContent | Placeholder)[] = Array.isArray(input)
+    const list: readonly (TextValue | Placeholder)[] = Array.isArray(input)
         ? input
-        : [input as TextContent | Placeholder]
+        : [input as TextValue | Placeholder]
     for (const part of list) {
         if (isPlaceholder(part)) {
             parts.push({ ...part })
@@ -452,7 +452,7 @@ export function table(
         if (data.headerClassName !== undefined) {
             result.headerClassName = data.headerClassName
         }
-        if (data.footer !== undefined) result.footer = { ...data.footer }
+        if (data.totals !== undefined) result.totals = { ...data.totals }
     }
     if (attributes.cellClassName !== undefined) {
         result.cellClassName = attributes.cellClassName

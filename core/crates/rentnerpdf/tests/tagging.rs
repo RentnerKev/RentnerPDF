@@ -408,6 +408,7 @@ fn missing_alt_text_warns_and_strict_mode_rejects_it() {
     );
     let error = strict_engine().render(input()).expect_err("strict");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.warning(), Some(WarningCode::MissingAltText));
     assert_eq!(error.path(), Some("pages[0].children[0]"));
 
     // Untagged documents never ask for alt text.
@@ -443,6 +444,7 @@ fn unknown_roles_warn_once_and_strict_mode_rejects_them() {
     );
     let error = strict_engine().render(input()).expect_err("strict");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.warning(), Some(WarningCode::UnknownRole));
     assert_eq!(error.path(), Some("pages[0].children[0].role"));
 }
 

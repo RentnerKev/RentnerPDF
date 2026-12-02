@@ -175,14 +175,17 @@ describe('WebAssembly backend', () => {
         expect(warnings).toEqual([
             expect.objectContaining({
                 code: 'UNKNOWN_CLASS',
-                class: 'pading-4',
+                className: 'pading-4',
                 suggestion: 'p-4',
                 path: 'pages[0].children[0]',
             }),
         ])
         const strict = await createEngine({ backend: 'wasm', strict: true })
         expect(() => strict.renderSync(document)).toThrow(
-            expect.objectContaining({ code: 'UNSUPPORTED_CLASS' }),
+            expect.objectContaining({
+                code: 'UNSUPPORTED_CLASS',
+                warning: 'UNKNOWN_CLASS',
+            }),
         )
     })
 

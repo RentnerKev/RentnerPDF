@@ -73,7 +73,7 @@ const ledger = (
         cellClassName="px-2 py-0.5"
         headerClassName="bg-gray-100 font-bold"
         rowClassName="odd:bg-gray-50"
-        footer={{ label: 'Total', className: 'border-t font-bold' }}
+        totals={{ label: 'Total', className: 'border-t font-bold' }}
         runningTotals={{
             carryForwardLabel: 'Carried forward',
             broughtForwardLabel: 'Brought forward',

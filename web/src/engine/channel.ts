@@ -5,12 +5,11 @@
 // `Float64Array`, NaN for empty cells. Columns reference their cells as
 // `{ at, len }`. Rust validates everything again; the checks here give
 // errors with the row and key instead of a channel offset.
-import type {
-    ChannelRange,
-    DataChannel,
-    TableColumn,
-} from '../ir/ir.generated.ts'
+import type { Document, TableColumn } from '../ir/ir.generated.ts'
 import type { TableColumnInput } from '../ir/Types/input.ts'
+
+export type ChannelRange = NonNullable<TableColumn['text']>
+export type DataChannel = NonNullable<Document['channel']>
 
 const utf8 = new TextEncoder()
 

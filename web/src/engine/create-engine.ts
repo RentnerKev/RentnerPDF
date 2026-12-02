@@ -118,6 +118,7 @@ export async function createEngine(
 
     const engine: Engine = {
         backend: backend.name,
+        version: backend.version,
         themeWarnings,
         threads: backend.threads,
         render: (input, renderOptions?: RenderOptions) =>

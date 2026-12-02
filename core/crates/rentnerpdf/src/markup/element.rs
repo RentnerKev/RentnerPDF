@@ -387,7 +387,7 @@ struct Replaced {
     style: Option<crate::ir::Style>,
     role: Option<String>,
     id: Option<String>,
-    bookmark: Option<crate::ir::Bookmark>,
+    bookmark: Option<crate::ir::BookmarkSetting>,
 }
 
 fn replaced<'a>(
@@ -462,7 +462,7 @@ pub(super) fn table<'a>(attributes: Attributes<'a, '_>) -> Result<(TableNode, De
             "rows" => set(&mut table.rows, values::integer(value, false)),
             "row-class-name" => set(&mut table.row_class_name, values::string(value)),
             "header-class-name" => set(&mut table.header_class_name, values::string(value)),
-            "footer" => set(&mut table.footer, values::json(value)),
+            "totals" => set(&mut table.totals, values::json(value)),
             _ => return None,
         })
     })?;

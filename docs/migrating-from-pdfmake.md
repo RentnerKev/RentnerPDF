@@ -312,7 +312,7 @@ const order = document({ title: 'Order', lang: 'en' }, [
 | `keepWithHeaderRows`                                       | Header rows always stay with the first body row                                                                         |
 | `layout` callbacks (`hLineWidth`, `fillColor`, `padding*`) | Classes: `border-b` on a row, `odd:`/`even:` row backgrounds (counted per section), `cellClassName="px-[4pt] py-[2pt]"` |
 | `layout: 'noBorders'`, `'lightHorizontalLines'`            | No borders unless a class sets them; `border-b border-gray-200` on rows                                                 |
-| Long `body` arrays                                         | Data tables: `table({ data, columns })` with typed `TableColumn`s, sums, running totals and a totals footer             |
+| Long `body` arrays                                         | Data tables: `table({ data, columns })` with typed `TableColumn`s, sums, running totals and a totals row                |
 
 ## Fonts
 

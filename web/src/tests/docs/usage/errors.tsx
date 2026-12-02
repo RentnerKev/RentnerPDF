@@ -43,18 +43,22 @@ const typo = (
     </Document>
 )
 const { warnings } = await engine.renderDetailed(typo)
-// [{ code: 'UNKNOWN_CLASS', class: 'pading-4', suggestion: 'p-4', path, source, … },
-//  { code: 'IGNORED_VARIANT', class: 'hover:underline', path, source, … }]
+// [{ code: 'UNKNOWN_CLASS', className: 'pading-4', suggestion: 'p-4', path, source, … },
+//  { code: 'IGNORED_VARIANT', className: 'hover:underline', path, source, … }]
 // #endregion warnings
 
 // #region strict
 const strict = await createEngine({ strict: true })
 let strictCode = ''
+let strictWarning = ''
 try {
     await strict.render(typo)
 } catch (error) {
     // UNSUPPORTED_CLASS for 'pading-4'; IGNORED_VARIANT stays a warning
-    if (error instanceof RentnerPdfError) strictCode = error.code
+    if (error instanceof RentnerPdfError) {
+        strictCode = error.code
+        strictWarning = error.warning ?? '' // 'UNKNOWN_CLASS', the warning it was
+    }
 }
 // #endregion strict
 
@@ -72,8 +76,8 @@ const { diagnostics } = await engine.renderDetailed(
         </Page>
     </Document>,
 )
-// [{ page: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]',
+// [{ pageIndex: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]',
 //    message: '…', source: { fileName, lineNumber, columnNumber } }]
 // #endregion diagnostics
 
-export { diagnostics, report, strictCode, warnings }
+export { diagnostics, report, strictCode, strictWarning, warnings }

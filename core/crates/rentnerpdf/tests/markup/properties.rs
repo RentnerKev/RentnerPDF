@@ -49,7 +49,7 @@ fn fields(object: &mut serde_json::Map<String, Value>, entries: Vec<(&str, Optio
 fn placeholder() -> impl Strategy<Value = Value> {
     prop_oneof![
         Just(json!({ "t": "pageNumber" })),
-        Just(json!({ "t": "pageNumber", "format": "upperAlpha" })),
+        Just(json!({ "t": "pageNumber", "format": "upper-alpha" })),
         Just(json!({ "t": "totalPages", "scope": "section" })),
         text().prop_map(|name| json!({ "t": "marker", "name": name, "select": "start" })),
     ]

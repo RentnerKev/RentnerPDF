@@ -117,6 +117,13 @@ export interface Engine {
     /** The backend this engine renders with. */
     readonly backend: BackendName
     /**
+     * The version of the engine that renders, for example `1.0.0`: the
+     * native addon's or the WebAssembly build's. It equals the package
+     * version unless a platform package or `@rentnerkev/pdf-wasm` of
+     * another version is installed.
+     */
+    readonly version: string
+    /**
      * `INVALID_THEME` warnings for the parts of `EngineOptions.theme` that
      * could not be read: imports that were not followed, malformed CSS,
      * invalid token values, undefined variables. Empty for a sound theme.
@@ -166,6 +173,9 @@ export interface Engine {
      * render. The engine writes the whole document before the first chunk
      * (krilla buffers it); streaming pages while they are written is
      * planned after 1.0.
+     *
+     * @experimental Exempt from SemVer in 1.x until promoted: the chunks
+     * stay, but incremental output may change when they arrive.
      */
     renderToStream(
         input: RenderInput,

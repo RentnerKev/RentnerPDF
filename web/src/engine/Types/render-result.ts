@@ -9,7 +9,8 @@ import type { SourceLocation } from '../../jsx/Types/element.ts'
  * (`Engine.themeWarnings`) marks a part of the app theme the engine could
  * not read; it never becomes an error. `MISSING_GLYPH` lists characters of
  * a text node no registered font covers (they draw as empty boxes); `strict`
- * makes it a `FONT_NOT_FOUND` error.
+ * makes it a `FONT_NOT_FOUND` error. Such errors name the warning's code in
+ * `RentnerPdfError.warning`.
  */
 export type RentnerPdfWarningCode =
     | 'UNKNOWN_CLASS'
@@ -34,7 +35,7 @@ export interface RenderWarning {
      */
     readonly path?: string
     /** The class the warning is about, for example `pading-4`. */
-    readonly class?: string
+    readonly className?: string
     /** A replacement class, for example `p-4`. */
     readonly suggestion?: string
     /** JSX source of the node (development JSX runtime only). */
@@ -66,10 +67,10 @@ export type WrapReason =
 /** A move or forced placement during pagination: "why did this block move?". */
 export interface WrapDiagnostic {
     /**
-     * Index of the output page, from 0: the page the content could not stay
-     * on, or the page it overflows.
+     * Index of the output page, from 0 (not the printed page number): the
+     * page the content could not stay on, or the page it overflows.
      */
-    readonly page: number
+    readonly pageIndex: number
     /** IR path of the node, for example `pages[0].children[3]`. */
     readonly path: string
     readonly reason: WrapReason

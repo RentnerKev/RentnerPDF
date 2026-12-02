@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# Published once the IR and core API stabilize (D-18).
+# Revisit crates.io publication after 1.0 (D-18).
 publish = false
 
 [features]
@@ -18,8 +18,9 @@ typescript = ["dep:ts-rs"]
 # (about 1.8 MB); without them these scripts break at spaces only. Both
 # bindings keep the default, so native and WebAssembly output stay equal.
 line-break-dictionaries = []
-# Dutch hyphenation patterns. Off by default: they are under LPPL 1 or later,
-# outside the permissive license policy until reviewed.
+# Dutch hyphenation patterns under LPPL 1 or later, outside the permissive
+# license policy. The maintainer kept them optional on 02.12.2026.
+# Experimental and exempt from SemVer in 1.x until promoted.
 hyphenation-dutch = []
 
 [dependencies]

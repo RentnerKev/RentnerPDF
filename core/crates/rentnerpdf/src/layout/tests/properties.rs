@@ -432,7 +432,7 @@ fn regions_json(template: &Template) -> String {
     }
     if regions.footer {
         out.push_str(
-            r#","footer":{"t":"text","className":"text-right","text":[{"t":"pageNumber","format":"lowerRoman"},"/",{"t":"totalPages","scope":"section"}]}"#,
+            r#","footer":{"t":"text","className":"text-right","text":[{"t":"pageNumber","format":"lower-roman"},"/",{"t":"totalPages","scope":"section"}]}"#,
         );
     }
     if regions.first_without_header {

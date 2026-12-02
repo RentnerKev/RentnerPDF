@@ -194,6 +194,7 @@ export function createWasmBackend(
 
     return {
         name: 'wasm',
+        version: binding.engineVersion(),
         themeWarnings: engine.themeWarnings(),
         threads: 1,
         render: async ({ ir, assets }) => {

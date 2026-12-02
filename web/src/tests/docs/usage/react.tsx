@@ -68,7 +68,7 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
                     columns={columns}
                     cellClassName="px-2 py-1"
                     headerClassName="border-b font-bold"
-                    footer={{ label: 'Total', className: 'font-bold' }}
+                    totals={{ label: 'Total', className: 'font-bold' }}
                 />
             </Page>
         </Document>
