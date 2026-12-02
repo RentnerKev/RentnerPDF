@@ -1,6 +1,6 @@
 {
     "generatedWith": {
-        "tailwindMerge": "3.7.1",
+        "tailwindMerge": "3.7.2",
         "clsx": "2.1.1"
     },
     "cases": [
@@ -55,7 +55,8 @@
         {
             "name": "leading before size",
             "input": "leading-6 text-sm",
-            "merged": "leading-6 text-sm",
+            "needsThemeConfig": true,
+            "merged": "text-sm",
             "mergedWithConfig": "leading-6 text-sm"
         },
         {
@@ -91,7 +92,8 @@
         {
             "name": "modifier replaced",
             "input": "leading-6 text-sm/7 text-base",
-            "merged": "leading-6 text-base",
+            "needsThemeConfig": true,
+            "merged": "text-base",
             "mergedWithConfig": "leading-6 text-base"
         },
         {

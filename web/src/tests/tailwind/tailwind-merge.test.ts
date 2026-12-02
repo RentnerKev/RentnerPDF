@@ -26,15 +26,21 @@ describe('merge fixture', () => {
         )
     })
 
-    test('documents where plain twMerge needs the app theme', () => {
-        const themed = buildMergeFixture().cases.filter(
+    // The Rust merge test checks that the configured result computes like the
+    // input and the plain one does not.
+    test('documents where plain twMerge needs the configured merge', () => {
+        const configured = buildMergeFixture().cases.filter(
             (entry) => entry.needsThemeConfig,
         )
-        expect(themed.length).toBeGreaterThan(0)
-        for (const entry of themed) {
+        expect(configured.length).toBeGreaterThan(0)
+        for (const entry of configured) {
             expect(entry.merged).not.toBe(entry.mergedWithConfig)
-            expect(entry.mergedWithConfig).toBe(entry.input)
         }
+    })
+
+    test('keeps a leading before a font size, as Tailwind CSS v4 does', () => {
+        expect(cn('leading-6 text-sm')).toBe('leading-6 text-sm')
+        expect(cn('leading-6 text-sm/7')).toBe('text-sm/7')
     })
 })
 
