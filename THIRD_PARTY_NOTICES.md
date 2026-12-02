@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm packages also contain the following third-party material under its own license: the main package `@rentnerkev/pdf` ships the Noto Sans files, and the engine in the native and WebAssembly packages compiles in Tailwind's default theme, hyphenation patterns, tiny-skia and the sRGB ICC profiles of PDF/A output intents. Every package ships this file.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm packages also contain the following third-party material under its own license. The main package `@rentnerkev/pdf` ships the Noto Sans files. The engine includes Tailwind's default theme, hyphenation patterns, tiny-skia-path and the sRGB ICC profiles of PDF/A output intents. Every package ships this file.
 
 ## Noto Sans
 
@@ -99,9 +99,9 @@ PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its
 | Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
 
-## tiny-skia
+## tiny-skia-path
 
-The engine compiles in [tiny-skia](https://github.com/linebender/tiny-skia) 0.12.0 and tiny-skia-path 0.12.0 (BSD-3-Clause) through krilla and krilla-svg, which use them for path geometry and for rasterizing SVG filter effects.
+The engine compiles in [tiny-skia-path](https://github.com/linebender/tiny-skia) 0.12.0 (BSD-3-Clause) through krilla, which uses it for path geometry.
 
 ```text
 Copyright (c) 2011 Google Inc. All rights reserved.

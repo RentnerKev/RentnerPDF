@@ -51,6 +51,10 @@ impl PathBuilder {
         }
     }
 
+    pub(super) fn segment_count(&self) -> usize {
+        self.segments.len()
+    }
+
     fn push(&mut self, segment: [f64; 7]) -> Result<(), TooManySegments> {
         if self.segments.len() >= self.budget {
             return Err(TooManySegments);
@@ -278,7 +282,10 @@ pub(super) struct Arc {
 /// # Errors
 ///
 /// [`TooManySegments`] beyond the builder's budget.
-pub(super) fn parse_path_data(data: &str, builder: &mut PathBuilder) -> Result<(), TooManySegments> {
+pub(super) fn parse_path_data(
+    data: &str,
+    builder: &mut PathBuilder,
+) -> Result<(), TooManySegments> {
     let mut scanner = Scanner::new(data);
     let mut command: Option<u8> = None;
     // The control point a smooth curve reflects: of the last `C`/`S` for
@@ -346,7 +353,11 @@ pub(super) fn parse_path_data(data: &str, builder: &mut PathBuilder) -> Result<(
                 }
                 None => false,
             },
-            b'C' => match (point(&mut scanner), point(&mut scanner), point(&mut scanner)) {
+            b'C' => match (
+                point(&mut scanner),
+                point(&mut scanner),
+                point(&mut scanner),
+            ) {
                 (Some(c1), Some(c2), Some(end)) => {
                     let c2 = (ox + c2.0, oy + c2.1);
                     builder.cubic_to(ox + c1.0, oy + c1.1, c2.0, c2.1, ox + end.0, oy + end.1)?;

@@ -3,7 +3,6 @@
 //! every value its axes cover and becomes an instance at those values.
 //! `unicode-range` and synthetic bold/italic are not supported.
 
-
 use super::{Family, FontId, FontInstance, FontOrigin, FontRegistry, Variation};
 use crate::text::style::{FontStyle, ParagraphStyle};
 

@@ -4,9 +4,9 @@
 mod vector;
 
 pub(crate) use vector::{
-    Affine, Clip as VectorClip, Drawing, FillRule, Gradient, GradientKind, ImageItem as VectorImage, LineCap,
-    LineJoin, Paint, PathItem, Segment, Spread, Stop, TextItem, VectorFill, VectorOp, VectorPath,
-    VectorStroke,
+    Affine, Clip as VectorClip, Drawing, FillRule, Gradient, GradientKind,
+    ImageItem as VectorImage, LineCap, LineJoin, Paint, PathItem, Segment, Spread, Stop, TextItem,
+    VectorFill, VectorOp, VectorPath, VectorStroke,
 };
 
 use crate::ir::{HeaderScope, PageNumberStyle};

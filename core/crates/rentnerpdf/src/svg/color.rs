@@ -113,7 +113,11 @@ fn parse_rgb(text: &str) -> Option<Color> {
         return None;
     }
     let channel = |(value, percent): &(f64, bool)| {
-        let fraction = if *percent { value / 100.0 } else { value / 255.0 };
+        let fraction = if *percent {
+            value / 100.0
+        } else {
+            value / 255.0
+        };
         fraction.clamp(0.0, 1.0) as f32
     };
     Some(Color::Rgba(

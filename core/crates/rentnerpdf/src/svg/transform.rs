@@ -74,18 +74,13 @@ impl Matrix {
     /// Whether the transform keeps areas (a singular one collapses them to
     /// a line or point, so nothing it transforms is visible) and is finite.
     pub(super) fn is_invertible(&self) -> bool {
-        let determinant = self.a * self.d - self.b * self.c;
-        determinant.is_normal()
-            && [self.a, self.b, self.c, self.d, self.e, self.f]
-                .iter()
-                .all(|value| value.is_finite())
+        self.to_affine().is_some()
     }
 
     pub(super) fn to_affine(self) -> Option<Affine> {
         let values = [self.a, self.b, self.c, self.d, self.e, self.f].map(|value| value as f32);
-        values
-            .iter()
-            .all(|value| value.is_finite())
+        let [a, b, c, d, _, _] = values;
+        ((a * d - b * c).is_normal() && values.iter().all(|value| value.is_finite()))
             .then_some(Affine(values))
     }
 }

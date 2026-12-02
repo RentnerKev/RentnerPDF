@@ -16,6 +16,15 @@ import { fixture, notoSans, pdfText } from '../fixtures.ts'
 const chart = fixture('images/chart.svg')
 const markup = new TextDecoder().decode(chart)
 
+const nestedSvgDocument = (depth: number) =>
+    document({}, [
+        page({}, [
+            svg({
+                src: `<svg xmlns="http://www.w3.org/2000/svg">${'<g opacity=".95">'.repeat(depth)}<rect width="5" height="5"/>${'</g>'.repeat(depth)}</svg>`,
+            }),
+        ]),
+    ])
+
 const Child = (): string => 'label'
 
 const lineOf = (marker: string): number =>
@@ -56,6 +65,48 @@ describe('Svg', () => {
         ])
         const bytes = await Promise.all([native.render(doc), wasm.render(doc)])
         expect(Buffer.compare(bytes[0], bytes[1])).toBe(0)
+    })
+
+    test.each(['native', 'wasm'] as const)(
+        '%s reports unsupported SVG features and rejects them in strict mode',
+        async (backend) => {
+            const src =
+                '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5" fill="url(https://example.com/paint) red"><animate attributeName="x"/></rect></svg>'
+            const doc = document({}, [page({}, [svg({ src })])])
+            const engine = await createEngine({ backend })
+            const result = await engine.renderDetailed(doc)
+            expect(result.warnings).toEqual([
+                expect.objectContaining({
+                    code: 'UNSUPPORTED_SVG_FEATURE',
+                    message: expect.stringContaining('animation'),
+                    path: 'pages[0].children[0]',
+                }),
+                expect.objectContaining({
+                    code: 'UNSUPPORTED_SVG_FEATURE',
+                    message: expect.stringContaining('external references'),
+                    path: 'pages[0].children[0]',
+                }),
+            ])
+
+            const strict = await createEngine({ backend, strict: true })
+            await expect(strict.render(doc)).rejects.toMatchObject({
+                code: 'UNSUPPORTED_IMAGE',
+                path: 'pages[0].children[0]',
+            })
+        },
+    )
+
+    test('WebAssembly enforces the depth limit before exhausting its stack', async () => {
+        const engine = await createEngine({ backend: 'wasm' })
+        expect(
+            pdfText(await engine.render(nestedSvgDocument(254))),
+        ).toStartWith('%PDF')
+        await expect(
+            engine.render(nestedSvgDocument(255)),
+        ).rejects.toMatchObject({
+            code: 'LIMIT_EXCEEDED',
+            path: 'pages[0].children[0]',
+        })
     })
 
     test('invalid markup fails with the code, path and JSX source', async () => {

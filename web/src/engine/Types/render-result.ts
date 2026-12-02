@@ -9,7 +9,8 @@ import type { SourceLocation } from '../../jsx/Types/element.ts'
  * (`Engine.themeWarnings`) marks a part of the app theme the engine could
  * not read; it never becomes an error. `MISSING_GLYPH` lists characters of
  * a text node no registered font covers (they draw as empty boxes); `strict`
- * makes it a `FONT_NOT_FOUND` error.
+ * makes it a `FONT_NOT_FOUND` error. `UNSUPPORTED_SVG_FEATURE` reports a
+ * skipped SVG feature and becomes an `UNSUPPORTED_IMAGE` error in strict mode.
  */
 export type RentnerPdfWarningCode =
     | 'UNKNOWN_CLASS'
@@ -21,6 +22,7 @@ export type RentnerPdfWarningCode =
     | 'UNKNOWN_ROLE'
     | 'MISSING_ALT_TEXT'
     | 'MISSING_GLYPH'
+    | 'UNSUPPORTED_SVG_FEATURE'
 
 /** A problem the engine worked around, for example an unknown class. */
 export interface RenderWarning {

@@ -47,11 +47,7 @@ pub(crate) struct SvgImage {
 pub(crate) fn read(source: &[u8], text: TextContext<'_>) -> Result<SvgImage, Error> {
     let converted = svg::convert(source, text)?;
     let (fit, position) = fit(converted.aspect);
-    // Operations, paths and glyphs: about 64 bytes per converted unit.
-    let cost = usize::try_from(converted.cost)
-        .unwrap_or(usize::MAX)
-        .saturating_mul(64)
-        .saturating_add(source.len());
+    let cost = converted.cost.saturating_add(source.len());
     Ok(SvgImage {
         drawing: converted.drawing,
         width: converted.width,

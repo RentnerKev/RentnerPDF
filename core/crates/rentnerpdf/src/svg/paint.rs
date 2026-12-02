@@ -1,7 +1,7 @@
 //! Paint servers: `linearGradient` and `radialGradient` with their `href`
 //! inheritance, resolved for the element they paint.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use roxmltree::{Node, NodeId};
@@ -9,9 +9,9 @@ use roxmltree::{Node, NodeId};
 use super::number::{Length, Unit, parse_fraction, parse_length};
 use super::transform::{Matrix, parse_transform};
 use super::tree::{Tree, href, is_svg, local_id};
-use super::{Rect, Viewport, cycle};
+use super::{MAX_DEPTH, Rect, Viewport, cycle};
 use crate::display::{Affine, Gradient, GradientKind, Paint, Spread, Stop};
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 
 /// A gradient's attributes after following its `href` chain.
 #[derive(Debug)]
@@ -38,28 +38,39 @@ fn is_gradient(node: Node<'_, '_>) -> bool {
 /// # Errors
 ///
 /// An `href` cycle is `UNSUPPORTED_IMAGE`.
-fn resolve(tree: &Tree<'_, '_>, node: Node<'_, '_>) -> Result<Source, Error> {
+fn resolve<'a, 'input>(
+    gradients: &mut Gradients,
+    tree: &Tree<'a, 'input>,
+    node: Node<'a, 'input>,
+) -> Result<Source, Error> {
     let linear = node.tag_name().name() == "linearGradient";
     let names: &[&str] = if linear { &LINEAR } else { &RADIAL };
     let mut chain = vec![node];
-    let mut seen: Vec<NodeId> = vec![node.id()];
+    let mut seen = HashSet::from([node.id()]);
     let mut current = node;
     while let Some(target) = href(current)
         .and_then(local_id)
         .and_then(|id| tree.element(id))
         .filter(|target| is_gradient(*target))
     {
-        if seen.contains(&target.id()) {
+        if !seen.insert(target.id()) {
             return Err(cycle(target.attribute("id").unwrap_or_default()));
         }
-        seen.push(target.id());
+        if chain.len() == MAX_DEPTH as usize {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                format!("the SVG nests gradient references deeper than {MAX_DEPTH} levels"),
+            ));
+        }
         chain.push(target);
         current = target;
     }
     let attribute = |name: &str, same_kind: bool| {
         chain
             .iter()
-            .filter(|gradient| !same_kind || (gradient.tag_name().name() == "linearGradient") == linear)
+            .filter(|gradient| {
+                !same_kind || (gradient.tag_name().name() == "linearGradient") == linear
+            })
             .find_map(|gradient| gradient.attribute(name))
     };
     let mut lengths = [None; 6];
@@ -75,22 +86,28 @@ fn resolve(tree: &Tree<'_, '_>, node: Node<'_, '_>) -> Result<Source, Error> {
         Some("repeat") => Spread::Repeat,
         _ => Spread::Pad,
     };
-    let stops = chain
-        .iter()
-        .map(|gradient| stops(tree, *gradient))
-        .find(|stops| !stops.is_empty())
-        .unwrap_or_default();
+    let mut stops = Arc::default();
+    for gradient in chain {
+        let candidate = gradients.stops(tree, gradient)?;
+        if !candidate.is_empty() {
+            stops = candidate;
+            break;
+        }
+    }
     Ok(Source {
         linear,
         bounding_box_units,
         transform,
         spread,
         lengths,
-        stops: Arc::from(stops),
+        stops,
     })
 }
 
-fn stops(tree: &Tree<'_, '_>, gradient: Node<'_, '_>) -> Vec<Stop> {
+fn stops<'a, 'input>(
+    tree: &Tree<'a, 'input>,
+    gradient: Node<'a, 'input>,
+) -> Result<Arc<[Stop]>, Error> {
     let mut stops: Vec<Stop> = Vec::new();
     for stop in gradient
         .children()
@@ -105,7 +122,7 @@ fn stops(tree: &Tree<'_, '_>, gradient: Node<'_, '_>) -> Vec<Stop> {
         if let Some(last) = stops.last() {
             offset = offset.max(last.offset);
         }
-        let style = tree.defined_style(stop);
+        let style = tree.defined_style(stop)?;
         let (color, alpha) = style.resolve_color(style.stop_color);
         stops.push(Stop {
             offset,
@@ -113,7 +130,7 @@ fn stops(tree: &Tree<'_, '_>, gradient: Node<'_, '_>) -> Vec<Stop> {
             opacity: (alpha * style.stop_opacity as f32).clamp(0.0, 1.0),
         });
     }
-    stops
+    Ok(stops.into())
 }
 
 impl Source {
@@ -126,6 +143,7 @@ impl Source {
     /// `None` paints nothing.
     pub(super) fn paint(&self, bbox: Option<Rect>, viewport: Viewport) -> Option<(Paint, f32)> {
         let (first, last) = (self.stops.first()?, self.stops.last()?);
+        let solid = || Some((Paint::Color(last.color), last.opacity));
         if self.stops.len() == 1 {
             return Some((Paint::Color(first.color), first.opacity));
         }
@@ -137,29 +155,51 @@ impl Source {
         };
         let transform = units.then(self.transform);
         if !transform.is_invertible() {
-            return Some((Paint::Color(last.color), last.opacity));
+            return solid();
         }
         let length = |index: usize, default: Length, axis: Axis| {
-            let length = self.lengths.get(index).copied().flatten().unwrap_or(default);
+            let length = self
+                .lengths
+                .get(index)
+                .copied()
+                .flatten()
+                .unwrap_or(default);
             self.resolve(length, axis, viewport)
         };
         let kind = if self.linear {
-            GradientKind::Linear {
-                x1: length(0, Length::percent(0.0), Axis::X),
-                y1: length(1, Length::percent(0.0), Axis::Y),
-                x2: length(2, Length::percent(100.0), Axis::X),
-                y2: length(3, Length::percent(0.0), Axis::Y),
+            let x1 = length(0, Length::percent(0.0), Axis::X);
+            let y1 = length(1, Length::percent(0.0), Axis::Y);
+            let x2 = length(2, Length::percent(100.0), Axis::X);
+            let y2 = length(3, Length::percent(0.0), Axis::Y);
+            if ![x1, y1, x2, y2].iter().all(|length| length.is_finite()) || (x1 == x2 && y1 == y2) {
+                return solid();
             }
+            GradientKind::Linear { x1, y1, x2, y2 }
         } else {
             let cx = length(0, Length::percent(50.0), Axis::X);
             let cy = length(1, Length::percent(50.0), Axis::Y);
             let r = length(2, Length::percent(50.0), Axis::Diagonal);
-            if r <= 0.0 {
-                return Some((Paint::Color(last.color), last.opacity));
+            if r <= 0.0 || !r.is_finite() {
+                return solid();
             }
-            let fx = self.lengths.get(3).copied().flatten().map_or(cx, |fx| self.resolve(fx, Axis::X, viewport));
-            let fy = self.lengths.get(4).copied().flatten().map_or(cy, |fy| self.resolve(fy, Axis::Y, viewport));
+            let fx = self
+                .lengths
+                .get(3)
+                .copied()
+                .flatten()
+                .map_or(cx, |fx| self.resolve(fx, Axis::X, viewport));
+            let fy = self
+                .lengths
+                .get(4)
+                .copied()
+                .flatten()
+                .map_or(cy, |fy| self.resolve(fy, Axis::Y, viewport));
             let fr = length(5, Length::percent(0.0), Axis::Diagonal).clamp(0.0, r);
+            if ![cx, cy, fx, fy, fr].iter().all(|length| length.is_finite())
+                || (cx == fx && cy == fy && r == fr)
+            {
+                return solid();
+            }
             GradientKind::Radial {
                 cx,
                 cy,
@@ -221,6 +261,7 @@ enum Axis {
 #[derive(Default)]
 pub(super) struct Gradients {
     sources: HashMap<NodeId, Arc<Source>>,
+    stops: HashMap<NodeId, Arc<[Stop]>>,
 }
 
 impl Gradients {
@@ -229,13 +270,30 @@ impl Gradients {
     /// # Errors
     ///
     /// An `href` cycle is `UNSUPPORTED_IMAGE`.
-    pub(super) fn get(&mut self, tree: &Tree<'_, '_>, node: Node<'_, '_>) -> Result<Arc<Source>, Error> {
+    pub(super) fn get<'a, 'input>(
+        &mut self,
+        tree: &Tree<'a, 'input>,
+        node: Node<'a, 'input>,
+    ) -> Result<Arc<Source>, Error> {
         if let Some(source) = self.sources.get(&node.id()) {
             return Ok(Arc::clone(source));
         }
-        let source = Arc::new(resolve(tree, node)?);
+        let source = Arc::new(resolve(self, tree, node)?);
         self.sources.insert(node.id(), Arc::clone(&source));
         Ok(source)
+    }
+
+    fn stops<'a, 'input>(
+        &mut self,
+        tree: &Tree<'a, 'input>,
+        node: Node<'a, 'input>,
+    ) -> Result<Arc<[Stop]>, Error> {
+        if let Some(stops) = self.stops.get(&node.id()) {
+            return Ok(Arc::clone(stops));
+        }
+        let stops = stops(tree, node)?;
+        self.stops.insert(node.id(), Arc::clone(&stops));
+        Ok(stops)
     }
 }
 

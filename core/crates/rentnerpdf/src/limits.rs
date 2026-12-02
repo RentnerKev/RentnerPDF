@@ -5,8 +5,8 @@
 /// Every render checks its own document against them, so a batch of
 /// renders never adds up its documents. [`Limits::unlimited`] lifts all of
 /// them for trusted input; the parsers' fixed bounds stay (JSON nests at
-/// most 128 values, React markup at most 256 elements, SVG instances 256
-/// levels and SVG clip paths 16), so no input can exhaust the stack.
+/// most 128 values, React markup at most 256 elements, SVG instances and
+/// gradient references 256 levels, and SVG clip paths 16).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// Size of the encoded IR input in bytes.
@@ -29,13 +29,16 @@ pub struct Limits {
     pub max_image_pixels: u64,
     /// Elements of one SVG as it is drawn, counted while it is converted,
     /// so SVG bombs fail early: every element instance (`<use>` copies
-    /// included), one per 32 path segments and one per 32 gradient stops
-    /// per painted element, plus one per `<style>` rule. Reference cycles,
-    /// nesting deeper than 256 levels and clip paths nested deeper than 16
-    /// are refused with any setting.
+    /// included), one per 32 path segments or dash entries and one per 32
+    /// gradient stops per painted element, plus one per `<style>` rule.
+    /// Fixed bounds also apply with `unlimited`: one million expanded
+    /// elements, one million path segments and dash entries, four cubics
+    /// per arc, 256 element or gradient reference levels and 16 clip path
+    /// levels. Reference cycles are refused with any setting.
     pub max_svg_elements: usize,
     /// UTF-8 bytes of one paragraph: a text node, a table cell's text or a
-    /// placeholder's text. Shaping needs about 20 bytes of memory per byte
+    /// placeholder's text. SVG text shares this budget across the asset.
+    /// Shaping needs about 20 bytes of memory per byte
     /// of text, so one huge text node cannot exhaust memory.
     pub max_text_bytes: usize,
     /// Bytes of one font file, checked when the font is registered.

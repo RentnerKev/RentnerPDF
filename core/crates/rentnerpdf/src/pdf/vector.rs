@@ -24,8 +24,8 @@ use krilla::surface::Surface;
 use super::PdfGlyph;
 use crate::assets::SvgImage;
 use crate::display::{
-    Affine, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread,
-    TextItem, VectorClip, VectorFill, VectorOp, VectorPath, VectorStroke,
+    Affine, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread, TextItem,
+    VectorClip, VectorFill, VectorOp, VectorPath, VectorStroke,
 };
 use crate::error::{Error, ErrorCode};
 use crate::svg::MAX_CLIP_DEPTH;
@@ -83,10 +83,11 @@ pub(super) fn draw_svg(
     let Some(bounds) = Rect::from_xywh(0.0, 0.0, width, height) else {
         return Ok(());
     };
-    surface.push_transform(&Transform::from_scale(
-        size.width() / width,
-        size.height() / height,
-    ));
+    let (scale_x, scale_y) = (size.width() / width, size.height() / height);
+    if !scale_x.is_normal() || !scale_y.is_normal() {
+        return Ok(());
+    }
+    surface.push_transform(&Transform::from_scale(scale_x, scale_y));
     let mut builder = PathBuilder::new();
     builder.push_rect(bounds);
     let clip = builder.finish();
@@ -109,63 +110,66 @@ fn draw_ops(
     depth: u32,
 ) -> Result<(), Error> {
     let mut open = 0_usize;
-    for op in ops {
-        match op {
-            VectorOp::PushTransform(affine) => {
-                surface.push_transform(&transform(*affine));
-                open += 1;
-            }
-            VectorOp::PushClip(VectorClip::Path(path, rule)) => {
-                match build(path) {
-                    Some(path) => surface.push_clip_path(&path, &fill_rule(*rule)),
-                    // A path without area clips everything away.
-                    None => surface.push_opacity(NormalizedF32::ZERO),
+    let result = (|| {
+        for op in ops {
+            match op {
+                VectorOp::PushTransform(affine) => {
+                    surface.push_transform(&transform(*affine));
+                    open += 1;
                 }
-                open += 1;
-            }
-            VectorOp::PushClip(VectorClip::Mask(content)) => {
-                if depth >= MAX_CLIP_DEPTH {
-                    return Err(Error::new(
-                        ErrorCode::Internal,
-                        "SVG clip masks nest deeper than the converter allows",
-                    ));
+                VectorOp::PushClip(VectorClip::Path(path, rule)) => {
+                    match build(path) {
+                        Some(path) => surface.push_clip_path(&path, &fill_rule(*rule)),
+                        // A path without area clips everything away.
+                        None => surface.push_opacity(NormalizedF32::ZERO),
+                    }
+                    open += 1;
                 }
-                let stream = {
-                    let mut builder = surface.stream_builder();
-                    let mut mask_surface = builder.surface();
-                    let drawn = draw_ops(&mut mask_surface, &content.ops, fonts, depth + 1);
-                    mask_surface.finish();
-                    drawn?;
-                    builder.finish()
-                };
-                surface.push_mask(Mask::new(stream, MaskType::Alpha));
-                open += 1;
-            }
-            VectorOp::PushOpacity(opacity) => {
-                surface.push_opacity(normalized(*opacity));
-                open += 1;
-            }
-            VectorOp::Pop => {
-                if open > 0 {
-                    surface.pop();
-                    open -= 1;
+                VectorOp::PushClip(VectorClip::Mask(content)) => {
+                    if depth >= MAX_CLIP_DEPTH {
+                        return Err(Error::new(
+                            ErrorCode::Internal,
+                            "SVG clip masks nest deeper than the converter allows",
+                        ));
+                    }
+                    let stream = {
+                        let mut builder = surface.stream_builder();
+                        let mut mask_surface = builder.surface();
+                        let drawn = draw_ops(&mut mask_surface, &content.ops, fonts, depth + 1);
+                        mask_surface.finish();
+                        drawn?;
+                        builder.finish()
+                    };
+                    surface.push_mask(Mask::new(stream, MaskType::Alpha));
+                    open += 1;
                 }
-            }
-            VectorOp::Path(item) => draw_path(surface, item),
-            VectorOp::Text(item) => draw_text(surface, item, fonts)?,
-            VectorOp::Image(item) => {
-                if let Some(size) = Size::from_wh(item.width, item.height) {
-                    surface.push_transform(&Transform::from_translate(item.x, item.y));
-                    surface.draw_image(item.image.pdf.clone(), size);
-                    surface.pop();
+                VectorOp::PushOpacity(opacity) => {
+                    surface.push_opacity(normalized(*opacity));
+                    open += 1;
+                }
+                VectorOp::Pop => {
+                    if open > 0 {
+                        surface.pop();
+                        open -= 1;
+                    }
+                }
+                VectorOp::Path(item) => draw_path(surface, item),
+                VectorOp::Text(item) => draw_text(surface, item, fonts)?,
+                VectorOp::Image(item) => {
+                    if let Some(size) = Size::from_wh(item.width, item.height) {
+                        surface.push_transform(&Transform::from_translate(item.x, item.y));
+                        surface.draw_image(item.image.pdf.clone(), size);
+                        surface.pop();
+                    }
                 }
             }
         }
-    }
+        Ok(())
+    })();
     for _ in 0..open {
         surface.pop();
     }
-    Ok(())
+    result
 }
 
 fn draw_path(surface: &mut Surface<'_>, item: &PathItem) {
@@ -178,7 +182,11 @@ fn draw_path(surface: &mut Surface<'_>, item: &PathItem) {
     surface.set_stroke(None);
 }
 
-fn draw_text(surface: &mut Surface<'_>, item: &TextItem, fonts: &mut Fonts<'_>) -> Result<(), Error> {
+fn draw_text(
+    surface: &mut Surface<'_>,
+    item: &TextItem,
+    fonts: &mut Fonts<'_>,
+) -> Result<(), Error> {
     let font = fonts.get(&item.font)?;
     let glyphs: Vec<PdfGlyph<'_>> = item.glyphs.iter().map(PdfGlyph).collect();
     surface.set_fill(item.fill.as_ref().map(pdf_fill));

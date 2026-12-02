@@ -5,15 +5,16 @@
 //! Matching needs no backtracking: one pass over the elements in document
 //! order keeps, per selector, which prefixes of its compounds match the
 //! element and which match any of its ancestors (bit sets), so the work is
-//! linear in elements × compounds and checked against a fixed budget before
-//! it starts. Selectors with attribute, pseudo-class or sibling parts,
+//! linear in elements × selector terms. The number of selector states and
+//! the declarations produced by matching also have fixed budgets. Selectors
+//! with attribute, pseudo-class or sibling parts,
 //! at-rules and other CSS are skipped (and reported by the converter).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use roxmltree::{Document, Node, NodeId};
 
-/// Element × compound steps the matching may take.
+/// Element × selector term steps the matching may take.
 pub(super) const MAX_SELECTOR_STEPS: u64 = 50_000_000;
 
 /// Ancestor states the matching keeps at most: nesting depth × selectors
@@ -23,10 +24,18 @@ const MAX_SELECTOR_STATES: u64 = 4_000_000;
 /// Compounds per selector at most (one bit each).
 const MAX_COMPOUNDS: usize = 64;
 
+/// Total bytes of stylesheet text per SVG, before allocating parsed rules.
+pub(super) const MAX_STYLESHEET_BYTES: usize = 4 * 1024 * 1024;
+const MAX_SELECTORS: usize = 32_768;
+
+/// Bytes of declarations and their values, including repeated matches or
+/// evaluations in referenced instances.
+pub(super) const MAX_CASCADE_BYTES: usize = 64 * 1024 * 1024;
+
 /// A `name: value` declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Declaration<'a> {
-    /// ASCII lowercase as written; unknown names are kept and ignored later.
+    /// A supported presentation property.
     pub(super) name: &'a str,
     pub(super) value: &'a str,
     pub(super) important: bool,
@@ -41,7 +50,7 @@ pub(super) fn declarations(text: &str) -> Vec<Declaration<'_>> {
             continue;
         };
         let name = name.trim();
-        if name.is_empty() || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-') {
+        if !super::style::is_presentation_attribute(name) {
             continue;
         }
         let mut value = value.trim();
@@ -66,27 +75,25 @@ pub(super) fn declarations(text: &str) -> Vec<Declaration<'_>> {
     list
 }
 
-/// Splits at `separator` outside quotes and parentheses.
-fn split_top_level(text: &str, separator: u8) -> Vec<&str> {
-    let bytes = text.as_bytes();
-    let mut parts = Vec::new();
-    let (mut start, mut depth, mut quote) = (0, 0_u32, None::<u8>);
-    for (index, &byte) in bytes.iter().enumerate() {
-        match (quote, byte) {
-            (Some(open), _) if byte == open => quote = None,
+/// Splits at `separator` outside quoted strings and parentheses.
+fn split_top_level(text: &str, separator: u8) -> impl Iterator<Item = &str> {
+    let (mut depth, mut quote, mut escaped) = (0_u32, None, false);
+    text.split(move |c| {
+        if std::mem::take(&mut escaped) {
+            return false;
+        }
+        match (quote, c) {
+            (Some(_), '\\') => escaped = true,
+            (Some(open), _) if c == open => quote = None,
             (Some(_), _) => {}
-            (None, b'"' | b'\'') => quote = Some(byte),
-            (None, b'(') => depth = depth.saturating_add(1),
-            (None, b')') => depth = depth.saturating_sub(1),
-            (None, _) if byte == separator && depth == 0 => {
-                parts.push(text.get(start..index).unwrap_or_default());
-                start = index + 1;
-            }
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '(') => depth = depth.saturating_add(1),
+            (None, ')') => depth = depth.saturating_sub(1),
+            (None, _) if c == char::from(separator) && depth == 0 => return true,
             (None, _) => {}
         }
-    }
-    parts.push(text.get(start..).unwrap_or_default());
-    parts
+        false
+    })
 }
 
 /// Removes `/* comments */`; an unterminated comment runs to the end.
@@ -96,7 +103,10 @@ pub(super) fn strip_comments(text: &str) -> String {
     while let Some(start) = rest.find("/*") {
         output.push_str(rest.get(..start).unwrap_or_default());
         output.push(' ');
-        rest = match rest.get(start + 2..).and_then(|after| after.find("*/").map(|end| (after, end))) {
+        rest = match rest
+            .get(start + 2..)
+            .and_then(|after| after.find("*/").map(|end| (after, end)))
+        {
             Some((after, end)) => after.get(end + 2..).unwrap_or_default(),
             None => "",
         };
@@ -114,28 +124,13 @@ struct Compound {
 }
 
 impl Compound {
-    fn matches(&self, node: Node<'_, '_>) -> bool {
-        if self
-            .tag
-            .as_deref()
-            .is_some_and(|tag| tag != node.tag_name().name())
-        {
-            return false;
-        }
-        if self
-            .id
-            .as_deref()
-            .is_some_and(|id| node.attribute("id") != Some(id))
-        {
-            return false;
-        }
-        if self.classes.is_empty() {
-            return true;
-        }
-        let classes = node.attribute("class").unwrap_or_default();
-        self.classes
-            .iter()
-            .all(|class| classes.split_ascii_whitespace().any(|own| own == class))
+    fn matches(&self, tag: &str, id: Option<&str>, classes: &HashSet<&str>) -> bool {
+        self.tag.as_deref().is_none_or(|name| name == tag)
+            && self.id.as_deref().is_none_or(|name| Some(name) == id)
+            && self
+                .classes
+                .iter()
+                .all(|class| classes.contains(class.as_str()))
     }
 }
 
@@ -155,6 +150,9 @@ struct Selector {
 
 /// Parses one selector of the subset; `None` for anything else.
 fn parse_selector(text: &str) -> Option<Selector> {
+    if text.len() > 1024 {
+        return None;
+    }
     let mut compounds: Vec<(Combinator, Compound)> = Vec::new();
     let mut combinator = Combinator::Descendant;
     let mut specificity = (0_u32, 0_u32, 0_u32);
@@ -162,17 +160,19 @@ fn parse_selector(text: &str) -> Option<Selector> {
     let mut index = 0;
     let name_end = |from: usize| {
         let mut end = from;
-        while bytes
-            .get(end)
-            .is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_') || *byte >= 0x80)
-        {
+        while bytes.get(end).is_some_and(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_') || *byte >= 0x80
+        }) {
             end += 1;
         }
         end
     };
     loop {
         let mut spaces = false;
-        while bytes.get(index).is_some_and(|byte| byte.is_ascii_whitespace()) {
+        while bytes
+            .get(index)
+            .is_some_and(|byte| byte.is_ascii_whitespace())
+        {
             index += 1;
             spaces = true;
         }
@@ -180,7 +180,7 @@ fn parse_selector(text: &str) -> Option<Selector> {
             break;
         };
         if byte == b'>' {
-            if compounds.is_empty() {
+            if compounds.is_empty() || combinator == Combinator::Child {
                 return None;
             }
             combinator = Combinator::Child;
@@ -195,7 +195,7 @@ fn parse_selector(text: &str) -> Option<Selector> {
         let mut empty = true;
         loop {
             match bytes.get(index) {
-                Some(b'*') => index += 1,
+                Some(b'*') if empty => index += 1,
                 Some(b'#') => {
                     let end = name_end(index + 1);
                     if end == index + 1 || compound.id.is_some() {
@@ -255,18 +255,24 @@ pub(super) struct StyleSheet<'a> {
     /// The rule of each selector, as an index into `rules`.
     selector_rules: Vec<usize>,
     rules: Vec<Vec<Declaration<'a>>>,
+    rule_bytes: Vec<usize>,
+    selector_cost: u64,
+    has_class_selectors: bool,
     /// Something was skipped: an at-rule or a selector outside the subset.
     pub(super) skipped: bool,
 }
 
 impl<'a> StyleSheet<'a> {
     /// Adds the rules of one sheet's text (comments already removed).
-    pub(super) fn add(&mut self, css: &'a str) {
+    pub(super) fn add(&mut self, css: &'a str, elements: u64) -> Result<(), TooComplex> {
         let mut rest = css;
         loop {
             rest = rest.trim_start();
             // HTML comment tokens are allowed around sheets.
-            if let Some(after) = rest.strip_prefix("<!--").or_else(|| rest.strip_prefix("-->")) {
+            if let Some(after) = rest
+                .strip_prefix("<!--")
+                .or_else(|| rest.strip_prefix("-->"))
+            {
                 rest = after;
                 continue;
             }
@@ -297,6 +303,24 @@ impl<'a> StyleSheet<'a> {
             for text in prelude.split(',') {
                 match parse_selector(text.trim()) {
                     Some(selector) => {
+                        // Charge for visiting the compounds and hashing the class names.
+                        self.selector_cost += selector
+                            .compounds
+                            .iter()
+                            .map(|(_, part)| {
+                                1 + part
+                                    .classes
+                                    .iter()
+                                    .map(|name| name.len() as u64 + 1)
+                                    .sum::<u64>()
+                            })
+                            .sum::<u64>();
+                        if self.selectors.len() == MAX_SELECTORS
+                            || elements.saturating_mul(self.selector_cost) > MAX_SELECTOR_STEPS
+                        {
+                            return Err(TooComplex);
+                        }
+                        self.has_class_selectors |= selector.specificity.1 != 0;
                         self.selectors.push(selector);
                         self.selector_rules.push(rule);
                         any = true;
@@ -305,19 +329,15 @@ impl<'a> StyleSheet<'a> {
                 }
             }
             if any {
+                self.rule_bytes.push(declaration_bytes(&declarations));
                 self.rules.push(declarations);
             } else {
                 // Keep rule indices aligned with nothing to apply.
+                self.rule_bytes.push(0);
                 self.rules.push(Vec::new());
             }
         }
-    }
-
-    fn compound_count(&self) -> u64 {
-        self.selectors
-            .iter()
-            .map(|selector| selector.compounds.len() as u64)
-            .sum()
+        Ok(())
     }
 
     /// The declarations that apply to every element, in cascade order
@@ -330,15 +350,11 @@ impl<'a> StyleSheet<'a> {
     pub(super) fn match_all(
         &self,
         document: &Document<'_>,
-        elements: u64,
         depth: u32,
     ) -> Result<HashMap<NodeId, Vec<Declaration<'a>>>, TooComplex> {
         let mut matched: HashMap<NodeId, Vec<Declaration<'a>>> = HashMap::new();
         if self.selectors.is_empty() {
             return Ok(matched);
-        }
-        if elements.saturating_mul(self.compound_count()) > MAX_SELECTOR_STEPS {
-            return Err(TooComplex);
         }
         // Selectors with combinators keep a state per nesting level.
         let tracked: Vec<usize> = (0..self.selectors.len())
@@ -355,9 +371,13 @@ impl<'a> StyleSheet<'a> {
         // selector, the prefixes matching that element and any above it.
         let mut levels: Vec<Vec<(u64, u64)>> = Vec::new();
         let mut path: Vec<NodeId> = Vec::new();
+        let mut remaining = MAX_CASCADE_BYTES;
         for node in document.root().descendants().filter(Node::is_element) {
             // Pop levels until the parent is on top.
-            let parent = node.parent().filter(Node::is_element).map(|parent| parent.id());
+            let parent = node
+                .parent()
+                .filter(Node::is_element)
+                .map(|parent| parent.id());
             while let Some(top) = path.last() {
                 if Some(*top) == parent {
                     break;
@@ -370,21 +390,29 @@ impl<'a> StyleSheet<'a> {
             let mut states = Vec::with_capacity(tracked.len());
             let mut hits: Vec<(usize, (u32, u32, u32))> = Vec::new();
             let mut tracked_index = 0;
+            let tag = node.tag_name().name();
+            let id = node.attribute("id");
+            let classes = if self.has_class_selectors {
+                node.attribute("class")
+                    .unwrap_or_default()
+                    .split_ascii_whitespace()
+                    .collect()
+            } else {
+                HashSet::new()
+            };
             for (index, selector) in self.selectors.iter().enumerate() {
                 if selector.compounds.len() == 1 {
                     if selector
                         .compounds
                         .first()
-                        .is_some_and(|(_, compound)| compound.matches(node))
+                        .is_some_and(|(_, compound)| compound.matches(tag, id, &classes))
                     {
                         hits.push((index, selector.specificity));
                     }
                     continue;
                 }
-                let (parent_matched, parent_any) = parent_states
-                    .get(tracked_index)
-                    .copied()
-                    .unwrap_or((0, 0));
+                let (parent_matched, parent_any) =
+                    parent_states.get(tracked_index).copied().unwrap_or((0, 0));
                 let any = parent_any | parent_matched;
                 let mut own = 0_u64;
                 for (position, (combinator, compound)) in selector.compounds.iter().enumerate() {
@@ -393,7 +421,7 @@ impl<'a> StyleSheet<'a> {
                         (_, Combinator::Descendant) => any & (1 << (position - 1)) != 0,
                         (_, Combinator::Child) => parent_matched & (1 << (position - 1)) != 0,
                     };
-                    if ready && compound.matches(node) {
+                    if ready && compound.matches(tag, id, &classes) {
                         own |= 1 << position;
                     }
                 }
@@ -412,22 +440,35 @@ impl<'a> StyleSheet<'a> {
             hits.sort_by_key(|(_, specificity)| *specificity);
             let list = matched.entry(node.id()).or_default();
             for (index, _) in hits {
-                if let Some(rule) = self
-                    .selector_rules
-                    .get(index)
-                    .and_then(|rule| self.rules.get(*rule))
-                {
-                    list.extend(rule.iter().copied());
-                }
+                let rule = self.selector_rules[index];
+                remaining = remaining
+                    .checked_sub(self.rule_bytes[rule])
+                    .ok_or(TooComplex)?;
+                list.extend(self.rules[rule].iter().copied());
             }
         }
         Ok(matched)
     }
 }
 
-/// Matching the sheet would exceed the fixed budgets.
+pub(super) fn declaration_bytes(declarations: &[Declaration<'_>]) -> usize {
+    declarations.iter().fold(0_usize, |bytes, decl| {
+        bytes.saturating_add(std::mem::size_of::<Declaration<'_>>() + decl.value.len())
+    })
+}
+
+/// Parsing or applying CSS would exceed its fixed budgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TooComplex;
+
+impl From<TooComplex> for crate::error::Error {
+    fn from(_: TooComplex) -> Self {
+        Self::new(
+            crate::error::ErrorCode::LimitExceeded,
+            "the SVG exceeds the work limit for CSS selectors or declarations",
+        )
+    }
+}
 
 /// Skips an at-rule: up to its `;`, or its block with nested blocks.
 fn skip_at_rule(text: &str) -> &str {

@@ -16,7 +16,6 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-
 use crate::display::{DisplayItem, DisplayList, Fill, LinkTarget};
 use crate::engine::FontSet;
 use crate::layout::layout;

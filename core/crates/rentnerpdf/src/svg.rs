@@ -22,9 +22,9 @@
 //!   [`STOPS_PER_ELEMENT`] gradient stops per painted element count
 //!   against `max_svg_elements`; the text of one SVG against
 //!   `max_text_bytes`. Instances nest at most [`MAX_DEPTH`] levels and
-//!   clip paths [`MAX_CLIP_DEPTH`]; reference cycles are refused. The
-//!   traversal keeps its own stack, so no input can exhaust the native or
-//!   WebAssembly stack.
+//!   clip paths [`MAX_CLIP_DEPTH`]; reference cycles are refused. Element
+//!   instances and path segments have fixed ceilings as well. The element
+//!   and text traversals use explicit stacks, including on WebAssembly.
 
 mod color;
 mod convert;
@@ -57,11 +57,19 @@ pub(crate) const MAX_DEPTH: u32 = 256;
 /// The deepest nesting of clip paths (a clip path clipped by another).
 pub(crate) const MAX_CLIP_DEPTH: u32 = 16;
 
+/// Absolute limits also apply when the configurable budget is unlimited.
+pub(crate) const MAX_ELEMENTS: usize = 1_000_000;
+pub(crate) const MAX_PATH_SEGMENTS: usize = 1_000_000;
+
 /// Path segments that count as one element.
 pub(crate) const SEGMENTS_PER_ELEMENT: u64 = 32;
 
 /// Gradient stops that count as one element, per painted element.
 pub(crate) const STOPS_PER_ELEMENT: u64 = 32;
+
+const ANIMATION_WARNING: &str = "animation is not supported; the document is drawn without it";
+const EXTERNAL_REFERENCE_WARNING: &str = "external references (files and URLs) are not loaded";
+const FOREIGN_OBJECT_WARNING: &str = "<foreignObject> is not supported; its content is not drawn";
 
 /// A converted SVG.
 #[derive(Debug)]
@@ -74,8 +82,8 @@ pub(crate) struct Converted {
     pub(crate) aspect: AspectRatio,
     /// `UNSUPPORTED_SVG_FEATURE` messages, one per feature.
     pub(crate) warnings: Vec<String>,
-    /// Instances, segments and stops converted, for the cache budget.
-    pub(crate) cost: u64,
+    /// Approximate decoded bytes for the asset cache.
+    pub(crate) cost: usize,
 }
 
 /// A rectangle in user units.
@@ -123,7 +131,7 @@ fn too_complex(limits: &Limits) -> Error {
         ErrorCode::LimitExceeded,
         format!(
             "the SVG has more than {} elements with its <use> references, curve segments and gradient stops expanded",
-            limits.max_svg_elements
+            limits.max_svg_elements.min(MAX_ELEMENTS)
         ),
     )
 }
@@ -132,6 +140,13 @@ fn too_deep() -> Error {
     Error::new(
         ErrorCode::LimitExceeded,
         format!("the SVG nests elements and <use> references deeper than {MAX_DEPTH} levels"),
+    )
+}
+
+fn too_many_segments() -> Error {
+    Error::new(
+        ErrorCode::LimitExceeded,
+        format!("the SVG has more than {MAX_PATH_SEGMENTS} path segments"),
     )
 }
 
@@ -156,9 +171,11 @@ pub(crate) fn convert(source: &[u8], text: TextContext<'_>) -> Result<Converted,
             "the SVG is gzip-compressed (SVGZ); pass the uncompressed markup",
         ));
     }
-    let markup = std::str::from_utf8(source).map_err(|_| unsupported("the SVG is not UTF-8 text"))?;
+    let markup =
+        std::str::from_utf8(source).map_err(|_| unsupported("the SVG is not UTF-8 text"))?;
     // XML nodes include the text and white space between elements.
-    let nodes_limit = u32::try_from(limits.max_svg_elements.saturating_mul(4)).unwrap_or(u32::MAX);
+    let budget = limits.max_svg_elements.min(MAX_ELEMENTS) as u64;
+    let nodes_limit = (budget * 4) as u32;
     let document = Document::parse_with_options(
         markup,
         ParsingOptions {
@@ -184,24 +201,32 @@ pub(crate) fn convert(source: &[u8], text: TextContext<'_>) -> Result<Converted,
     if depth > MAX_DEPTH {
         return Err(too_deep());
     }
-    let budget = u64::try_from(limits.max_svg_elements).unwrap_or(u64::MAX);
     if elements > budget {
         return Err(too_complex(limits));
     }
     // Rules count as elements, an upper bound from the braces before the
     // sheets are parsed.
-    let sheets: Vec<String> = document
-        .descendants()
-        .filter(|node| tree::is_svg(*node) && node.tag_name().name() == "style")
-        .filter(|node| node.attribute("type").is_none_or(|kind| kind.trim() == "text/css" || kind.trim().is_empty()))
-        .map(|node| {
-            let css: String = node
-                .children()
-                .filter_map(|child| child.text())
-                .collect();
-            css::strip_comments(&css)
-        })
-        .collect();
+    let mut sheets = Vec::new();
+    let mut stylesheet_bytes = css::MAX_STYLESHEET_BYTES;
+    for node in document.descendants().filter(|node| {
+        node.has_tag_name((tree::SVG_NS, "style"))
+            && node
+                .attribute("type")
+                .is_none_or(|kind| matches!(kind.trim(), "" | "text/css"))
+    }) {
+        let mut source = String::new();
+        for text in node
+            .children()
+            .filter(Node::is_text)
+            .filter_map(|child| child.text())
+        {
+            stylesheet_bytes = stylesheet_bytes
+                .checked_sub(text.len())
+                .ok_or(css::TooComplex)?;
+            source.push_str(text);
+        }
+        sheets.push(css::strip_comments(&source));
+    }
     let rules = sheets
         .iter()
         .map(|css| css.bytes().filter(|&byte| byte == b'{').count() as u64)
@@ -211,19 +236,40 @@ pub(crate) fn convert(source: &[u8], text: TextContext<'_>) -> Result<Converted,
     }
     let mut sheet = css::StyleSheet::default();
     for css in &sheets {
-        sheet.add(css);
+        sheet.add(css, elements)?;
     }
-    let matches = sheet.match_all(&document, elements, depth).map_err(|_| {
-        Error::new(
-            ErrorCode::LimitExceeded,
-            "the SVG's <style> selectors would take too long to match against its elements",
-        )
-    })?;
+    let matches = sheet.match_all(&document, depth)?;
     let tree = tree::Tree::new(&document, matches);
     let (width, height, view_box, aspect) = root_size(root)?;
     let mut converter = convert::Converter::new(&tree, text, budget.saturating_sub(rules));
     if sheet.skipped {
         converter.warn("CSS beyond type, class, id and universal selectors with descendant and child combinators (at-rules, attribute selectors, pseudo-classes)");
+    }
+    // Presentation does not visit children of shapes or text as elements, or
+    // the contents of definitions. Report unsupported markup there as well.
+    for node in document.descendants() {
+        if node.pi().is_some_and(|pi| pi.target == "xml-stylesheet") {
+            converter.warn(EXTERNAL_REFERENCE_WARNING);
+        }
+        if !tree::is_svg(node) {
+            continue;
+        }
+        let tag = node.tag_name().name();
+        match tag {
+            "animate" | "animateTransform" | "animateMotion" | "animateColor" | "set"
+            | "discard" => {
+                converter.warn(ANIMATION_WARNING);
+            }
+            "foreignObject" => converter.warn(FOREIGN_OBJECT_WARNING),
+            _ => {}
+        }
+        if let Some(target) = tree::href(node)
+            && !target.is_empty()
+            && tree::local_id(target).is_none()
+            && !(tag == "image" && image::is_data_url(target))
+        {
+            converter.warn(EXTERNAL_REFERENCE_WARNING);
+        }
     }
     let drawing = converter.root(root, width, height, view_box, aspect)?;
     let (warnings, cost) = converter.finish();
@@ -282,7 +328,7 @@ fn root_size(
         (None, None, Some(view_box)) => (view_box.width, view_box.height),
         (width, height, None) => (width.unwrap_or(100.0), height.unwrap_or(100.0)),
     };
-    let valid = |value: f64| value > 0.0 && value.is_finite() && value <= f64::from(f32::MAX);
+    let valid = |value: f64| value > 0.0 && (value as f32).is_normal();
     if !valid(width) || !valid(height) {
         return Err(unsupported(
             "the SVG has no valid size: it needs a positive width and height or a viewBox",

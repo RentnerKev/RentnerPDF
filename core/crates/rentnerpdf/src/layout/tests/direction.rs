@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-
 use crate::display::{DisplayItem, DisplayList, GlyphRun};
 use crate::engine::FontSet;
 use crate::layout::layout;

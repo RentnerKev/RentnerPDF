@@ -15,7 +15,7 @@ use super::number::Scanner;
 use super::style::{Style, TextAnchor};
 use super::tree::is_svg;
 use super::{Rect, Viewport};
-use crate::display::{Fill, TextItem, VectorOp};
+use crate::display::{Fill, FillRule, Paint, TextItem, VectorFill, VectorOp};
 use crate::error::{Error, ErrorCode};
 use crate::text::{ParagraphStyle, TextDirection};
 
@@ -31,6 +31,20 @@ struct Piece {
     y: Option<f64>,
     dx: f64,
     dy: f64,
+    group: Option<usize>,
+}
+
+/// One opacity group in a text element. A span can remain in the same group
+/// across several shaped runs and nested spans with their own styles.
+struct Group {
+    parent: Option<usize>,
+    depth: usize,
+    opacity: f32,
+}
+
+enum TextTask<'a, 'input> {
+    Visit(Node<'a, 'input>, Rc<Style>, Option<usize>),
+    Leave { pending: Pending, generation: usize },
 }
 
 /// A position that applies to the next character.
@@ -54,6 +68,7 @@ struct Placed {
     style: Rc<Style>,
     /// The piece's advance box.
     rect: Rect,
+    group: Option<usize>,
 }
 
 impl Converter<'_, '_, '_> {
@@ -65,7 +80,29 @@ impl Converter<'_, '_, '_> {
         style: &Style,
         viewport: Viewport,
     ) -> Result<Option<(Vec<VectorOp>, Rect)>, Error> {
-        let pieces = self.pieces(node, style, viewport)?;
+        self.draw_text(node, style, viewport, false)
+    }
+
+    /// Text used as clip geometry. Fill, stroke and opacity do not affect
+    /// the silhouettes of the glyphs.
+    pub(super) fn text_clip(
+        &mut self,
+        node: Node<'_, '_>,
+        style: &Style,
+        viewport: Viewport,
+    ) -> Result<Option<(Vec<VectorOp>, Rect)>, Error> {
+        self.draw_text(node, style, viewport, true)
+    }
+
+    fn draw_text(
+        &mut self,
+        node: Node<'_, '_>,
+        style: &Style,
+        viewport: Viewport,
+        clip: bool,
+    ) -> Result<Option<(Vec<VectorOp>, Rect)>, Error> {
+        let mut groups = Vec::new();
+        let pieces = self.pieces(node, style, viewport, &mut groups)?;
         let mut pen = (0.0_f64, 0.0_f64);
         let mut placed: Vec<Placed> = Vec::new();
         // Pieces of the current chunk (indices into `placed`), its start
@@ -86,17 +123,21 @@ impl Converter<'_, '_, '_> {
             pen.0 += piece.dx;
             pen.1 += piece.dy;
             let size = piece.style.font_size;
-            if !(size > 0.0 && size.is_finite()) || piece.text.is_empty() {
+            if size <= 0.0 || !(size as f32).is_normal() || piece.text.is_empty() {
                 continue;
             }
             let shaping_size = size.min(MAX_SHAPING_SIZE);
             let scale = size / shaping_size;
+            let letter_spacing = (piece.style.letter_spacing / scale) as f32;
+            if !letter_spacing.is_finite() {
+                continue;
+            }
             let paragraph = ParagraphStyle {
                 font_family: piece.style.font_family.to_vec(),
                 font_weight: piece.style.font_weight,
                 font_style: piece.style.font_style,
                 font_size: shaping_size as f32,
-                letter_spacing: (piece.style.letter_spacing / scale) as f32,
+                letter_spacing,
                 direction: TextDirection::Auto,
                 ..ParagraphStyle::default()
             };
@@ -122,6 +163,9 @@ impl Converter<'_, '_, '_> {
                 })
                 .collect();
             let width = f64::from(line.width) * scale;
+            if !width.is_finite() {
+                continue;
+            }
             let ascent = f64::from(shaped.strut_ascent) * size;
             let descent = f64::from(shaped.strut_descent) * size;
             let rect = Rect {
@@ -136,6 +180,7 @@ impl Converter<'_, '_, '_> {
                 items,
                 style: Rc::clone(&piece.style),
                 rect,
+                group: piece.group,
             });
         }
         anchor(&mut placed, &chunk, chunk_anchor, pen.0 - chunk_start);
@@ -143,21 +188,48 @@ impl Converter<'_, '_, '_> {
             return Ok(None);
         };
         let mut ops = Vec::new();
-        for Placed { items, style, .. } in placed {
+        let mut active = Vec::new();
+        for Placed {
+            items,
+            style,
+            group,
+            ..
+        } in placed
+        {
             if !style.visible || items.is_empty() {
                 continue;
             }
-            let fill = self.fill(&style, Some(bounds), viewport)?;
-            let stroke = self.stroke(&style, Some(bounds), viewport)?;
+            let (fill, stroke) = if clip {
+                (
+                    Some(VectorFill {
+                        paint: Paint::Color([0.0; 3]),
+                        opacity: 1.0,
+                        rule: FillRule::NonZero,
+                    }),
+                    None,
+                )
+            } else {
+                (
+                    self.fill(&style, Some(bounds), viewport)?,
+                    self.stroke(&style, Some(bounds), viewport)?,
+                )
+            };
             if fill.is_none() && stroke.is_none() {
                 continue;
             }
-            for mut item in items {
+            for mut item in items
+                .into_iter()
+                .filter(|item| item.x.is_finite() && item.baseline.is_finite())
+            {
+                if !clip {
+                    switch_groups(&mut ops, &groups, &mut active, group);
+                }
                 item.fill.clone_from(&fill);
                 item.stroke.clone_from(&stroke);
                 ops.push(VectorOp::Text(item));
             }
         }
+        switch_groups(&mut ops, &groups, &mut active, None);
         Ok(Some((ops, bounds)))
     }
 
@@ -170,21 +242,45 @@ impl Converter<'_, '_, '_> {
         node: Node<'_, '_>,
         style: &Style,
         viewport: Viewport,
+        groups: &mut Vec<Group>,
     ) -> Result<Vec<Piece>, Error> {
         let mut pieces: Vec<Piece> = Vec::new();
         let mut pending = self.position(node, style, viewport, Pending::default());
         let mut last_space = true;
         // Nodes to visit in document order, with their parent's style.
         let root = Rc::new(style.clone());
-        let mut stack: Vec<(Node<'_, '_>, Rc<Style>)> = node
+        let mut generation = 0;
+        let mut stack: Vec<_> = node
             .children()
             .rev()
-            .map(|child| (child, Rc::clone(&root)))
+            .map(|child| TextTask::Visit(child, Rc::clone(&root), None))
             .collect();
-        while let Some((child, parent)) = stack.pop() {
+        while let Some(task) = stack.pop() {
+            self.typesetter.check_cancel()?;
+            let (child, parent, group) = match task {
+                TextTask::Visit(child, parent, group) => (child, parent, group),
+                TextTask::Leave {
+                    pending: outer,
+                    generation: start,
+                } => {
+                    if generation == start {
+                        pending = outer;
+                    }
+                    continue;
+                }
+            };
             if child.is_text() {
                 let text = child.text().unwrap_or_default();
-                self.characters(text, &parent, &mut pending, &mut last_space, &mut pieces)?;
+                if self.characters(
+                    text,
+                    &parent,
+                    group,
+                    &mut pending,
+                    &mut last_space,
+                    &mut pieces,
+                )? {
+                    generation += 1;
+                }
                 continue;
             }
             if !is_svg(child) {
@@ -201,16 +297,32 @@ impl Converter<'_, '_, '_> {
                 _ => continue,
             }
             self.charge(1)?;
-            let child_style = Rc::new(self.tree.style(child, &parent));
+            let child_style = Rc::new(self.tree.style(child, &parent)?);
             if !child_style.displayed {
                 continue;
             }
+            self.warn_text_span(&child_style);
+            let group = if child_style.opacity < 1.0 {
+                let id = groups.len();
+                groups.push(Group {
+                    parent: group,
+                    depth: group.map_or(0, |id| groups[id].depth + 1),
+                    opacity: child_style.opacity as f32,
+                });
+                Some(id)
+            } else {
+                group
+            };
+            stack.push(TextTask::Leave {
+                pending,
+                generation,
+            });
             pending = self.position(child, &child_style, viewport, pending);
             stack.extend(
                 child
                     .children()
                     .rev()
-                    .map(|grandchild| (grandchild, Rc::clone(&child_style))),
+                    .map(|grandchild| TextTask::Visit(grandchild, Rc::clone(&child_style), group)),
             );
         }
         // Trailing spaces go (white space collapses per text element).
@@ -232,10 +344,11 @@ impl Converter<'_, '_, '_> {
         &mut self,
         text: &str,
         style: &Rc<Style>,
+        group: Option<usize>,
         pending: &mut Pending,
         last_space: &mut bool,
         pieces: &mut Vec<Piece>,
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         if text.len() > self.text_bytes {
             return Err(Error::new(
                 ErrorCode::LimitExceeded,
@@ -246,6 +359,7 @@ impl Converter<'_, '_, '_> {
             ));
         }
         self.text_bytes -= text.len();
+        let mut appended = false;
         for c in text.chars() {
             let c = if style.preserve_space {
                 match c {
@@ -276,14 +390,16 @@ impl Converter<'_, '_, '_> {
                     y: pending.y,
                     dx: pending.dx,
                     dy: pending.dy,
+                    group,
                 });
                 *pending = Pending::default();
             }
             if let Some(piece) = pieces.last_mut() {
                 piece.text.push(c);
+                appended = true;
             }
         }
-        Ok(())
+        Ok(appended)
     }
 
     /// `pending` with the position attributes of `node` applied.
@@ -328,6 +444,33 @@ impl Converter<'_, '_, '_> {
             self.warn("textLength is not supported; the text keeps its natural width");
         }
         pending
+    }
+}
+
+fn switch_groups(
+    ops: &mut Vec<VectorOp>,
+    groups: &[Group],
+    active: &mut Vec<usize>,
+    mut target: Option<usize>,
+) {
+    if active.last().copied() == target {
+        return;
+    }
+    let mut opens = Vec::new();
+    while let Some(id) = target {
+        let group = &groups[id];
+        if active.get(group.depth) == Some(&id) {
+            break;
+        }
+        opens.push(id);
+        target = group.parent;
+    }
+    let keep = target.map_or(0, |id| groups[id].depth + 1);
+    ops.extend((keep..active.len()).map(|_| VectorOp::Pop));
+    active.truncate(keep);
+    for id in opens.into_iter().rev() {
+        ops.push(VectorOp::PushOpacity(groups[id].opacity));
+        active.push(id);
     }
 }
 

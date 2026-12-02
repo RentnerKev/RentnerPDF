@@ -1,6 +1,7 @@
 //! The parsed SVG as the converter reads it: elements by id, the `<style>`
 //! rules matched per element and the cascaded style of an element.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -8,6 +9,7 @@ use roxmltree::{Document, Node, NodeId};
 
 use super::css::{self, Declaration};
 use super::style::{self, Style};
+use crate::error::Error;
 
 pub(super) const SVG_NS: &str = "http://www.w3.org/2000/svg";
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
@@ -20,7 +22,9 @@ pub(super) struct Tree<'a, 'input> {
     /// Sheet declarations per element, in cascade order.
     matches: HashMap<NodeId, Vec<Declaration<'a>>>,
     /// Styles of elements where they are defined (referenced content).
-    defined: std::cell::RefCell<HashMap<NodeId, Rc<Style>>>,
+    defined: RefCell<HashMap<NodeId, Rc<Style>>>,
+    /// Bounds applying declarations again when instances share the same source.
+    cascade_bytes: Cell<usize>,
 }
 
 impl<'a, 'input> Tree<'a, 'input> {
@@ -38,7 +42,8 @@ impl<'a, 'input> Tree<'a, 'input> {
             document,
             ids,
             matches,
-            defined: std::cell::RefCell::new(HashMap::new()),
+            defined: RefCell::new(HashMap::new()),
+            cascade_bytes: Cell::new(css::MAX_CASCADE_BYTES),
         }
     }
 
@@ -47,10 +52,11 @@ impl<'a, 'input> Tree<'a, 'input> {
     }
 
     /// The style of `node` as a child of `parent`.
-    pub(super) fn style(&self, node: Node<'_, '_>, parent: &Style) -> Style {
+    pub(super) fn style(&self, node: Node<'_, '_>, parent: &Style) -> Result<Style, Error> {
         let stripped;
         let inline = match node.attribute("style") {
             Some(text) => {
+                self.charge_cascade(text.len())?;
                 stripped = css::strip_comments(text);
                 css::declarations(&stripped)
             }
@@ -59,27 +65,40 @@ impl<'a, 'input> Tree<'a, 'input> {
         let attributes = node
             .attributes()
             .filter(|attribute| {
-                attribute.namespace().is_none() && style::is_presentation_attribute(attribute.name())
+                attribute.namespace().is_none()
+                    && style::is_presentation_attribute(attribute.name())
             })
             .map(|attribute| (attribute.name(), attribute.value()));
-        let sheet = self
-            .matches
-            .get(&node.id())
-            .map_or(&[][..], Vec::as_slice);
-        let mut style = Style::cascade(parent, style::ordered(attributes, sheet, &inline));
+        let sheet = self.matches.get(&node.id()).map_or(&[][..], Vec::as_slice);
+        self.charge_cascade(css::declaration_bytes(sheet))?;
+        let mut style = parent.child();
+        for (name, value) in style::ordered(attributes, sheet, &inline) {
+            self.charge_cascade(value.len())?;
+            style.apply(parent, name, value.trim());
+        }
         match node.attribute((XML_NS, "space")) {
             Some("preserve") => style.preserve_space = true,
             Some("default") => style.preserve_space = false,
             _ => {}
         }
-        style
+        Ok(style)
+    }
+
+    fn charge_cascade(&self, bytes: usize) -> Result<(), css::TooComplex> {
+        let remaining = self
+            .cascade_bytes
+            .get()
+            .checked_sub(bytes)
+            .ok_or(css::TooComplex)?;
+        self.cascade_bytes.set(remaining);
+        Ok(())
     }
 
     /// The style of `node` where it is defined: inherited from its own
     /// ancestors, as the content of clip paths and gradient stops is.
-    pub(super) fn defined_style(&self, node: Node<'a, 'input>) -> Rc<Style> {
+    pub(super) fn defined_style(&self, node: Node<'a, 'input>) -> Result<Rc<Style>, Error> {
         if let Some(style) = self.defined.borrow().get(&node.id()) {
-            return Rc::clone(style);
+            return Ok(Rc::clone(style));
         }
         // Ancestors without a cached style, nearest first.
         let mut chain = Vec::new();
@@ -92,13 +111,13 @@ impl<'a, 'input> Tree<'a, 'input> {
             chain.push(ancestor);
         }
         for element in chain.into_iter().rev() {
-            let style = Rc::new(self.style(element, &base));
+            let style = Rc::new(self.style(element, &base)?);
             self.defined
                 .borrow_mut()
                 .insert(element.id(), Rc::clone(&style));
             base = style;
         }
-        base
+        Ok(base)
     }
 }
 

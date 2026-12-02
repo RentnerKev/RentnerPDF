@@ -222,6 +222,13 @@ fn raster_images_inside_svgs_count_against_the_pixel_limit() {
     let pdf = render_svg(&markup).expect("embedded image");
     assert!(contains(&pdf, "/Subtype/Image"));
 
+    let encoded: String = png.iter().map(|byte| format!("%{byte:02X}")).collect();
+    let percent_markup = markup.replace(&format!(";base64,{base64}"), &format!(",{encoded}"));
+    assert_eq!(
+        render_svg(&percent_markup).expect("percent-encoded image"),
+        pdf
+    );
+
     let limited = Engine::new(EngineOptions {
         fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         limits: Limits {

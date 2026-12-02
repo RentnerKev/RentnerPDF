@@ -203,12 +203,16 @@ fn deep_nesting_is_refused() {
     // `<use>` copies count as levels too.
     let mut chain = String::from(r#"<defs><rect id="l0" width="5" height="5"/>"#);
     for level in 1..200 {
-        chain.push_str(&format!(r##"<g id="l{level}"><use href="#l{}"/></g>"##, level - 1));
+        chain.push_str(&format!(
+            r##"<g id="l{level}"><use href="#l{}"/></g>"##,
+            level - 1
+        ));
     }
     chain.push_str(r##"</defs><use href="#l199"/>"##);
     assert_refused(&chain, ErrorCode::LimitExceeded, "256 levels");
     // Clip paths clipped by clip paths nest at most 16 levels.
-    let mut clips = String::from(r#"<defs><clipPath id="c0"><rect width="5" height="5"/></clipPath>"#);
+    let mut clips =
+        String::from(r#"<defs><clipPath id="c0"><rect width="5" height="5"/></clipPath>"#);
     for level in 1..20 {
         clips.push_str(&format!(
             r#"<clipPath id="c{level}" clip-path="url(#c{})"><rect width="5" height="5"/></clipPath>"#,

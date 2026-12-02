@@ -24,17 +24,20 @@ use super::transform::{
 };
 use super::tree::{Tree, href, is_svg, local_id};
 use super::{
-    MAX_CLIP_DEPTH, MAX_DEPTH, Rect, SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle,
-    too_complex, too_deep,
+    ANIMATION_WARNING, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH, MAX_PATH_SEGMENTS, Rect,
+    SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex, too_deep,
+    too_many_segments,
 };
 use crate::assets::RasterImage;
 use crate::display::{
-    Drawing, FillRule, Paint, PathItem, Segment, VectorFill, VectorImage, VectorOp,
-    VectorClip, VectorPath, VectorStroke,
+    Drawing, FillRule, Paint, PathItem, Segment, VectorClip, VectorFill, VectorImage, VectorOp,
+    VectorPath, VectorStroke,
 };
-use crate::error::{Error, ErrorCode};
+use crate::error::Error;
 use crate::limits::Limits;
 use crate::text::{TextContext, Typesetter};
+
+mod clip;
 
 /// What an element is drawn as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,14 +69,25 @@ struct Visit<'a, 'input> {
     node: Node<'a, 'input>,
     parent: Rc<Style>,
     viewport: Viewport,
+    world: Matrix,
     depth: u32,
     instance: Instance,
+}
+
+struct Placement {
+    transform: Matrix,
+    content: Matrix,
+    viewport: Viewport,
+    viewport_clip: Option<Rect>,
 }
 
 enum Task<'a, 'input> {
     Visit(Visit<'a, 'input>),
     /// Ends a container: pops its groups and deactivates it.
-    End { pops: u32, active: NodeId },
+    End {
+        pops: u32,
+        active: NodeId,
+    },
 }
 
 /// The result of applying a `clip-path`.
@@ -93,6 +107,7 @@ pub(super) struct Converter<'t, 'a, 'input> {
     /// Element instances still allowed.
     budget: u64,
     initial: u64,
+    segments_left: usize,
     /// UTF-8 bytes of text still allowed.
     pub(super) text_bytes: usize,
     warnings: Vec<String>,
@@ -114,6 +129,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             limits: text.limits,
             budget,
             initial: budget,
+            segments_left: MAX_PATH_SEGMENTS,
             text_bytes: text.limits.max_text_bytes,
             warnings: Vec::new(),
             active: vec![false; tree.document.descendants().count()],
@@ -131,9 +147,21 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }
     }
 
-    /// The warnings and the instances, segments and stops converted.
-    pub(super) fn finish(self) -> (Vec<String>, u64) {
-        (self.warnings, self.initial.saturating_sub(self.budget))
+    /// The warnings and the approximate decoded bytes for the asset cache.
+    pub(super) fn finish(self) -> (Vec<String>, usize) {
+        let instances = (self.initial - self.budget) as usize;
+        let segments = MAX_PATH_SEGMENTS - self.segments_left;
+        let text_bytes = self.limits.max_text_bytes - self.text_bytes;
+        let bytes = self
+            .images
+            .values()
+            .flatten()
+            .fold(0_usize, |bytes, image| bytes.saturating_add(image.cost));
+        let bytes = bytes
+            .saturating_add(instances.saturating_mul(64))
+            .saturating_add(segments.saturating_mul(std::mem::size_of::<Segment>()))
+            .saturating_add(text_bytes.saturating_mul(20));
+        (self.warnings, bytes)
     }
 
     /// Charges `count` elements to the budget.
@@ -147,12 +175,17 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
 
     /// Path segments the budget still allows.
     fn segment_budget(&self) -> usize {
-        usize::try_from(self.budget.saturating_mul(SEGMENTS_PER_ELEMENT)).unwrap_or(usize::MAX)
+        let configured =
+            usize::try_from(self.budget.saturating_mul(SEGMENTS_PER_ELEMENT)).unwrap_or(usize::MAX);
+        configured.min(self.segments_left)
     }
 
-    fn charge_segments(&mut self, path: &VectorPath) -> Result<(), Error> {
-        let segments = path.segments.len() as u64;
-        self.charge(segments.div_ceil(SEGMENTS_PER_ELEMENT))
+    fn charge_segments(&mut self, segments: usize) -> Result<(), Error> {
+        self.segments_left = self
+            .segments_left
+            .checked_sub(segments)
+            .ok_or_else(too_many_segments)?;
+        self.charge((segments as u64).div_ceil(SEGMENTS_PER_ELEMENT))
     }
 
     fn set_active(&mut self, node: NodeId, active: bool) {
@@ -174,11 +207,23 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         view_box: Option<ViewBox>,
         aspect: AspectRatio,
     ) -> Result<Drawing, Error> {
+        let mut world = root
+            .attribute("transform")
+            .and_then(parse_transform)
+            .unwrap_or(Matrix::IDENTITY);
+        if world.to_affine().is_none() {
+            return Ok(Drawing { ops: Vec::new() });
+        }
         let mut ops = Vec::new();
-        let mut pops = 0;
+        let mut pops = push_transform(&mut ops, world);
         let viewport = match view_box {
             Some(view_box) => {
-                pops += push_transform(&mut ops, view_box_transform(view_box, aspect, width, height));
+                let mapping = view_box_transform(view_box, aspect, width, height);
+                world = world.then(mapping);
+                if world.to_affine().is_none() {
+                    return Ok(Drawing { ops: Vec::new() });
+                }
+                pops += push_transform(&mut ops, mapping);
                 Viewport {
                     width: view_box.width,
                     height: view_box.height,
@@ -190,6 +235,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             node: root,
             parent: Rc::new(Style::default()),
             viewport,
+            world,
             depth: 1,
             instance: Instance::Root,
         })];
@@ -207,7 +253,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         Ok(Drawing { ops })
     }
 
-    fn kind(&mut self, node: Node<'_, '_>, instance: Instance) -> Option<Kind> {
+    fn kind(node: Node<'_, '_>, instance: Instance) -> Option<Kind> {
         let kind = match node.tag_name().name() {
             "svg" => Kind::Viewport,
             "symbol" if matches!(instance, Instance::UseTarget { .. }) => Kind::Viewport,
@@ -217,14 +263,6 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" => Kind::Shape,
             "text" => Kind::Text,
             "image" => Kind::Image,
-            "foreignObject" => {
-                self.warn("<foreignObject> is not supported; its content is not drawn");
-                return None;
-            }
-            "animate" | "animateTransform" | "animateMotion" | "animateColor" | "set" => {
-                self.warn("animation is not supported; the document is drawn without it");
-                return None;
-            }
             // Definitions, metadata and unknown elements draw nothing.
             _ => return None,
         };
@@ -241,36 +279,122 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             node,
             parent,
             viewport,
+            world,
             depth,
             instance,
         } = visit;
         if !is_svg(node) {
             return Ok(());
         }
-        let Some(kind) = self.kind(node, instance) else {
+        if self.is_active(node.id()) {
+            return Err(cycle(node.attribute("id").unwrap_or_default()));
+        }
+        let Some(kind) = Self::kind(node, instance) else {
             return Ok(());
         };
         if depth > MAX_DEPTH {
             return Err(too_deep());
         }
         self.charge(1)?;
-        let style = Rc::new(self.tree.style(node, &parent));
+        let style = Rc::new(self.tree.style(node, &parent)?);
         if !style.displayed || style.opacity <= 0.0 {
             return Ok(());
         }
         self.warn_style(&style, kind);
-        let mut transform = node
-            .attribute("transform")
-            .and_then(parse_transform)
-            .unwrap_or(Matrix::IDENTITY);
+        let Some(placement) = self.placement(node, kind, instance, &style, viewport) else {
+            return Ok(());
+        };
+        let Placement {
+            transform,
+            content,
+            viewport: inner,
+            viewport_clip,
+        } = placement;
+        let world = world.then(transform).then(content);
+        if world.to_affine().is_none() {
+            return Ok(());
+        }
+        match kind {
+            Kind::Shape | Kind::Text | Kind::Image => {
+                self.leaf(node, kind, &style, transform, viewport, ops)
+            }
+            Kind::Group | Kind::Switch | Kind::Viewport | Kind::Use => {
+                let start = ops.len();
+                let mut pops = push_transform(ops, transform);
+                if let Some(id) = style.clip_path.as_deref() {
+                    let bbox = if self.needs_bbox(id) {
+                        self.subtree_bounds(node, kind, &style, &placement)?
+                    } else {
+                        None
+                    };
+                    match self.clip_path(id, bbox, viewport)? {
+                        Clipping::None => {}
+                        Clipping::Hidden => {
+                            ops.truncate(start);
+                            return Ok(());
+                        }
+                        Clipping::Clips(clips) => {
+                            pops += clips.len() as u32;
+                            ops.extend(clips.into_iter().map(VectorOp::PushClip));
+                        }
+                    }
+                }
+                if let Some(rect) = viewport_clip {
+                    let path = rect_path(rect);
+                    self.charge_segments(path.segments.len())?;
+                    ops.push(VectorOp::PushClip(VectorClip::Path(
+                        path,
+                        FillRule::NonZero,
+                    )));
+                    pops += 1;
+                }
+                if style.opacity < 1.0 {
+                    ops.push(VectorOp::PushOpacity(style.opacity as f32));
+                    pops += 1;
+                }
+                pops += push_transform(ops, content);
+                tasks.push(Task::End {
+                    pops,
+                    active: node.id(),
+                });
+                self.set_active(node.id(), true);
+                let child_context = Visit {
+                    node,
+                    parent: style,
+                    viewport: inner,
+                    world,
+                    depth,
+                    instance,
+                };
+                self.children(&child_context, kind, |visit| tasks.push(Task::Visit(visit)));
+                Ok(())
+            }
+        }
+    }
+
+    fn placement(
+        &mut self,
+        node: Node<'a, 'input>,
+        kind: Kind,
+        instance: Instance,
+        style: &Style,
+        viewport: Viewport,
+    ) -> Option<Placement> {
+        let mut transform = if instance == Instance::Root {
+            Matrix::IDENTITY
+        } else {
+            node.attribute("transform")
+                .and_then(parse_transform)
+                .unwrap_or(Matrix::IDENTITY)
+        };
         // A nested viewport: its clip and its viewBox mapping.
         let mut viewport_clip = None;
         let mut content = Matrix::IDENTITY;
         let mut inner = viewport;
         match (kind, instance) {
             (Kind::Use, _) => {
-                let x = self.length(node, "x", Axis::X, &style, viewport);
-                let y = self.length(node, "y", Axis::Y, &style, viewport);
+                let x = self.length(node, "x", Axis::X, style, viewport);
+                let y = self.length(node, "y", Axis::Y, style, viewport);
                 transform = transform.then(Matrix::translate(x, y));
             }
             (Kind::Viewport, Instance::Root) => {}
@@ -279,16 +403,34 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     Instance::UseTarget { width, height } => (width, height),
                     Instance::Root | Instance::Child => (None, None),
                 };
-                let x = self.length(node, "x", Axis::X, &style, viewport);
-                let y = self.length(node, "y", Axis::Y, &style, viewport);
+                let x = self.length(node, "x", Axis::X, style, viewport);
+                let y = self.length(node, "y", Axis::Y, style, viewport);
                 let width = use_width.unwrap_or_else(|| {
-                    self.length_or(node, "width", Length::percent(100.0), Axis::X, &style, viewport)
+                    self.length_or(
+                        node,
+                        "width",
+                        Length::percent(100.0),
+                        Axis::X,
+                        style,
+                        viewport,
+                    )
                 });
                 let height = use_height.unwrap_or_else(|| {
-                    self.length_or(node, "height", Length::percent(100.0), Axis::Y, &style, viewport)
+                    self.length_or(
+                        node,
+                        "height",
+                        Length::percent(100.0),
+                        Axis::Y,
+                        style,
+                        viewport,
+                    )
                 });
-                if width <= 0.0 || height <= 0.0 {
-                    return Ok(());
+                if width <= 0.0
+                    || height <= 0.0
+                    || !(width as f32).is_finite()
+                    || !(height as f32).is_finite()
+                {
+                    return None;
                 }
                 // `<symbol>` has no position of its own before SVG 2.
                 if node.tag_name().name() == "svg" {
@@ -316,87 +458,47 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             }
             _ => {}
         }
-        if !transform.is_invertible() || !content.is_invertible() {
-            return Ok(());
-        }
-        match kind {
-            Kind::Shape | Kind::Text | Kind::Image => {
-                self.leaf(node, kind, &style, transform, viewport, ops)
-            }
-            Kind::Group | Kind::Switch | Kind::Viewport | Kind::Use => {
-                let start = ops.len();
-                let mut pops = push_transform(ops, transform);
-                if let Some(id) = style.clip_path.as_deref() {
-                    let bbox = if self.needs_bbox(id) {
-                        self.subtree_bounds(node)?
-                    } else {
-                        None
-                    };
-                    match self.clip_path(id, bbox, viewport)? {
-                        Clipping::None => {}
-                        Clipping::Hidden => {
-                            ops.truncate(start);
-                            return Ok(());
-                        }
-                        Clipping::Clips(clips) => {
-                            pops += clips.len() as u32;
-                            ops.extend(clips.into_iter().map(VectorOp::PushClip));
-                        }
-                    }
-                }
-                if let Some(rect) = viewport_clip {
-                    ops.push(VectorOp::PushClip(VectorClip::Path(rect_path(rect), FillRule::NonZero)));
-                    pops += 1;
-                }
-                if style.opacity < 1.0 {
-                    ops.push(VectorOp::PushOpacity(style.opacity as f32));
-                    pops += 1;
-                }
-                pops += push_transform(ops, content);
-                tasks.push(Task::End {
-                    pops,
-                    active: node.id(),
-                });
-                self.set_active(node.id(), true);
-                self.children(node, kind, &style, inner, depth, tasks)
-            }
-        }
+        transform.to_affine()?;
+        content.to_affine()?;
+        Some(Placement {
+            transform,
+            content,
+            viewport: inner,
+            viewport_clip,
+        })
     }
 
     /// Queues what a container draws.
     fn children(
-        &mut self,
-        node: Node<'a, 'input>,
+        &self,
+        context: &Visit<'a, 'input>,
         kind: Kind,
-        style: &Rc<Style>,
-        viewport: Viewport,
-        depth: u32,
-        tasks: &mut Vec<Task<'a, 'input>>,
-    ) -> Result<(), Error> {
-        let visit = |child: Node<'a, 'input>, instance: Instance| {
-            Task::Visit(Visit {
-                node: child,
-                parent: Rc::clone(style),
-                viewport,
-                depth: depth + 1,
-                instance,
-            })
+        mut emit: impl FnMut(Visit<'a, 'input>),
+    ) {
+        let Visit {
+            node,
+            parent: ref style,
+            viewport,
+            world,
+            depth,
+            ..
+        } = *context;
+        let visit = |child: Node<'a, 'input>, instance: Instance| Visit {
+            node: child,
+            parent: Rc::clone(style),
+            viewport,
+            world,
+            depth: depth + 1,
+            instance,
         };
         match kind {
             Kind::Use => {
-                let Some(target) = href(node) else {
-                    return Ok(());
-                };
-                let Some(id) = local_id(target) else {
-                    self.warn("external references (files and URLs) are not loaded");
-                    return Ok(());
+                let Some(id) = href(node).and_then(local_id) else {
+                    return;
                 };
                 let Some(element) = self.tree.element(id) else {
-                    return Ok(());
+                    return;
                 };
-                if self.is_active(element.id()) {
-                    return Err(cycle(id));
-                }
                 let dimension = |name: &str, axis: Axis, this: &Self| {
                     node.attribute(name)
                         .and_then(parse_length)
@@ -406,7 +508,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     width: dimension("width", Axis::X, self),
                     height: dimension("height", Axis::Y, self),
                 };
-                tasks.push(visit(element, instance));
+                emit(visit(element, instance));
             }
             Kind::Switch => {
                 // The first child that draws; conditions are not evaluated.
@@ -414,21 +516,15 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     is_svg(*child)
                         && !matches!(child.tag_name().name(), "title" | "desc" | "metadata")
                 }) {
-                    tasks.push(visit(child, Instance::Child));
+                    emit(visit(child, Instance::Child));
                 }
             }
             _ => {
-                let children: Vec<Node<'a, 'input>> =
-                    node.children().filter(Node::is_element).collect();
-                tasks.extend(
-                    children
-                        .into_iter()
-                        .rev()
-                        .map(|child| visit(child, Instance::Child)),
-                );
+                for child in node.children().rev().filter(Node::is_element) {
+                    emit(visit(child, Instance::Child));
+                }
             }
         }
-        Ok(())
     }
 
     /// A shape, text or image with its groups.
@@ -447,7 +543,12 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 let Some(path) = self.shape(node, style, viewport)? else {
                     return Ok(());
                 };
-                if style.markers && matches!(node.tag_name().name(), "path" | "line" | "polyline" | "polygon") {
+                if style.markers
+                    && matches!(
+                        node.tag_name().name(),
+                        "path" | "line" | "polyline" | "polygon"
+                    )
+                {
                     self.warn("markers are not supported; paths are drawn without them");
                 }
                 let bbox = path::bounds(&path).map(|(x, y, width, height)| Rect {
@@ -517,15 +618,33 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         if style.mask {
             self.warn("masks are not supported; the elements are drawn unmasked");
         }
-        for feature in &style.unsupported {
-            let message = format!("{feature} is not supported and ignored");
-            self.warn(&message);
-        }
+        self.warn_unsupported_style(style);
         if matches!(kind, Kind::Shape | Kind::Text)
             && (matches!(style.fill, PaintSpec::Context)
                 || matches!(style.stroke, PaintSpec::Context))
         {
             self.warn("context-fill and context-stroke are not supported; they paint nothing");
+        }
+    }
+
+    pub(super) fn warn_text_span(&mut self, style: &Style) {
+        self.warn_style(style, Kind::Text);
+        if let Some(target) = style.clip_path.as_deref() {
+            if local_id(target).is_none() {
+                self.warn(EXTERNAL_REFERENCE_WARNING);
+            } else {
+                self.warn("clip paths on individual text spans are not supported");
+            }
+        }
+    }
+
+    fn warn_unsupported_style(&mut self, style: &Style) {
+        for feature in &style.unsupported {
+            match *feature {
+                "external references" => self.warn(EXTERNAL_REFERENCE_WARNING),
+                "animation" => self.warn(ANIMATION_WARNING),
+                other => self.warn(&format!("{other} is not supported and ignored")),
+            }
         }
     }
 
@@ -557,7 +676,13 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         self.resolve(length, axis, style, viewport)
     }
 
-    pub(super) fn resolve(&self, length: Length, axis: Axis, style: &Style, viewport: Viewport) -> f64 {
+    pub(super) fn resolve(
+        &self,
+        length: Length,
+        axis: Axis,
+        style: &Style,
+        viewport: Viewport,
+    ) -> f64 {
         match length.unit {
             Unit::Em => length.value * style.font_size,
             Unit::Ex => length.value * style.font_size / 2.0,
@@ -585,11 +710,12 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         if cached && let Some(path) = self.paths.get(&node.id()) {
             let path = path.clone();
             if let Some(path) = &path {
-                self.charge_segments(path)?;
+                self.charge_segments(path.segments.len())?;
             }
             return Ok(path);
         }
-        let mut builder = PathBuilder::new(self.segment_budget());
+        let segment_budget = self.segment_budget();
+        let mut builder = PathBuilder::new(segment_budget);
         let length = |name: &str, axis: Axis| self.length(node, name, axis, style, viewport);
         let built = match tag {
             "path" => path::parse_path_data(node.attribute("d").unwrap_or_default(), &mut builder),
@@ -633,7 +759,11 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 if r <= 0.0 {
                     return Ok(None);
                 }
-                path::ellipse(&mut builder, (length("cx", Axis::X), length("cy", Axis::Y)), (r, r))
+                path::ellipse(
+                    &mut builder,
+                    (length("cx", Axis::X), length("cy", Axis::Y)),
+                    (r, r),
+                )
             }
             _ => {
                 let radius = |name: &str, axis: Axis| {
@@ -650,14 +780,22 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 if rx <= 0.0 || ry <= 0.0 {
                     return Ok(None);
                 }
-                path::ellipse(&mut builder, (length("cx", Axis::X), length("cy", Axis::Y)), (rx, ry))
+                path::ellipse(
+                    &mut builder,
+                    (length("cx", Axis::X), length("cy", Axis::Y)),
+                    (rx, ry),
+                )
             }
         };
-        built.map_err(|TooManySegments| too_complex(self.limits))?;
+        built.map_err(|TooManySegments| {
+            if segment_budget == self.segments_left {
+                too_many_segments()
+            } else {
+                too_complex(self.limits)
+            }
+        })?;
+        self.charge_segments(builder.segment_count())?;
         let path = builder.finish().map(Arc::new);
-        if let Some(path) = &path {
-            self.charge_segments(path)?;
-        }
         if cached {
             self.paths.insert(node.id(), path.clone());
         }
@@ -679,20 +817,26 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 let (rgb, alpha) = style.resolve_color(*color);
                 Ok(Some((Paint::Color(rgb), alpha)))
             }
-            PaintSpec::Url(id, fallback) => {
-                let fallback = |this: &mut Self| match fallback {
-                    Some(paint) => this.paint(paint, style, bbox, viewport),
-                    None => Ok(None),
+            PaintSpec::Url(target, fallback) => {
+                let fallback = || {
+                    fallback.map(|color| {
+                        let (rgb, alpha) = style.resolve_color(color);
+                        (Paint::Color(rgb), alpha)
+                    })
+                };
+                let Some(id) = local_id(target) else {
+                    self.warn(EXTERNAL_REFERENCE_WARNING);
+                    return Ok(fallback());
                 };
                 let Some(target) = self.tree.element(id) else {
-                    return fallback(self);
+                    return Ok(fallback());
                 };
                 if is_pattern(target) {
                     self.warn("patterns are not supported; their elements are painted with the fallback color or not at all");
-                    return fallback(self);
+                    return Ok(fallback());
                 }
                 if !is_gradient_element(target) {
-                    return fallback(self);
+                    return Ok(fallback());
                 }
                 let source = self.gradients.get(self.tree, target)?;
                 let stops = source.stop_count() as u64;
@@ -708,7 +852,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         bbox: Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<VectorFill>, Error> {
-        let Some((paint, alpha)) = self.paint(&style.fill.clone(), style, bbox, viewport)? else {
+        let Some((paint, alpha)) = self.paint(&style.fill, style, bbox, viewport)? else {
             return Ok(None);
         };
         let opacity = alpha * style.fill_opacity as f32;
@@ -725,11 +869,11 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         bbox: Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<VectorStroke>, Error> {
-        let width = self.resolve(style.stroke_width, Axis::Diagonal, style, viewport);
+        let width = self.resolve(style.stroke_width, Axis::Diagonal, style, viewport) as f32;
         if !(width > 0.0 && width.is_finite()) {
             return Ok(None);
         }
-        let Some((paint, alpha)) = self.paint(&style.stroke.clone(), style, bbox, viewport)? else {
+        let Some((paint, alpha)) = self.paint(&style.stroke, style, bbox, viewport)? else {
             return Ok(None);
         };
         let opacity = alpha * style.stroke_opacity as f32;
@@ -747,15 +891,21 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             let total: f32 = array.iter().sum();
             let valid = total > 0.0 && total.is_finite() && array.iter().all(|value| *value >= 0.0);
             let offset = self.resolve(style.dash_offset, Axis::Diagonal, style, viewport) as f32;
-            (valid && offset.is_finite()).then_some((array, offset))
+            (valid && offset.is_finite()).then(|| {
+                let phase = offset.rem_euclid(total);
+                (array, if phase < total { phase } else { 0.0 })
+            })
         });
+        if let Some((array, _)) = &dash {
+            self.charge_segments(array.len())?;
+        }
         Ok(Some(VectorStroke {
             paint,
             opacity,
-            width: width as f32,
+            width,
             cap: style.line_cap,
             join: style.line_join,
-            miter_limit: style.miter_limit as f32,
+            miter_limit: style.miter_limit.min(f64::from(f32::MAX)) as f32,
             dash,
         }))
     }
@@ -778,7 +928,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     Some(result) => match result? {
                         Ok(image) => Some(image),
                         Err(Skipped::External) => {
-                            self.warn("external references (files and URLs) are not loaded");
+                            self.warn(EXTERNAL_REFERENCE_WARNING);
                             None
                         }
                         Err(Skipped::NestedSvg) => {
@@ -786,7 +936,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                             None
                         }
                         Err(Skipped::Unreadable) => {
-                            self.warn("an <image> cannot be read; only base64 data URLs of PNG, JPEG, GIF and WebP images are drawn");
+                            self.warn("an <image> cannot be read; only data URLs of PNG, JPEG, GIF and WebP images are drawn");
                             None
                         }
                     },
@@ -805,12 +955,17 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             node.attribute(name)
                 .filter(|value| value.trim() != "auto")
                 .and_then(parse_length)
-                .map_or(natural, |length| self.resolve(length, axis, style, viewport))
+                .map_or(natural, |length| {
+                    self.resolve(length, axis, style, viewport)
+                })
         };
         let mut width = size("width", Axis::X, natural_width);
         let mut height = size("height", Axis::Y, natural_height);
         // One `auto` size follows the other by the image's aspect ratio.
-        let has = |name: &str| node.attribute(name).is_some_and(|value| value.trim() != "auto");
+        let has = |name: &str| {
+            node.attribute(name)
+                .is_some_and(|value| value.trim() != "auto")
+        };
         match (has("width"), has("height")) {
             (true, false) => height = width * natural_height / natural_width,
             (false, true) => width = height * natural_width / natural_height,
@@ -832,13 +987,17 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             width: natural_width,
             height: natural_height,
         };
-        let mapping = Matrix::translate(x, y).then(view_box_transform(view_box, aspect, width, height));
+        let mapping =
+            Matrix::translate(x, y).then(view_box_transform(view_box, aspect, width, height));
         let Some(affine) = mapping.to_affine() else {
             return Ok(None);
         };
         let mut ops = Vec::new();
         if aspect.slice {
-            ops.push(VectorOp::PushClip(VectorClip::Path(rect_path(rect), FillRule::NonZero)));
+            ops.push(VectorOp::PushClip(VectorClip::Path(
+                rect_path(rect),
+                FillRule::NonZero,
+            )));
         }
         ops.push(VectorOp::PushTransform(affine));
         ops.push(VectorOp::Image(VectorImage {
@@ -854,267 +1013,6 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }
         Ok(Some((ops, rect)))
     }
-
-    /// Whether the clip path `id` needs the bounding box of what it clips.
-    fn needs_bbox(&self, id: &str) -> bool {
-        self.tree.element(id).is_some_and(|clip| {
-            clip.attribute("clipPathUnits") == Some("objectBoundingBox")
-        })
-    }
-
-    /// The bounding box of a container's shapes and images in its own user
-    /// space (for `objectBoundingBox` clip paths), without its text and
-    /// `<use>` copies; every element visited is charged.
-    fn subtree_bounds(&mut self, node: Node<'a, 'input>) -> Result<Option<Rect>, Error> {
-        let mut bounds: Option<Rect> = None;
-        let mut stack: Vec<(Node<'a, 'input>, Matrix)> = node
-            .children()
-            .filter(|child| is_svg(*child))
-            .map(|child| (child, Matrix::IDENTITY))
-            .collect();
-        let style = Style::default();
-        let viewport = Viewport {
-            width: 100.0,
-            height: 100.0,
-        };
-        while let Some((element, outer)) = stack.pop() {
-            self.charge(1)?;
-            let transform = outer.then(
-                element
-                    .attribute("transform")
-                    .and_then(parse_transform)
-                    .unwrap_or(Matrix::IDENTITY),
-            );
-            match element.tag_name().name() {
-                "g" | "a" => stack.extend(
-                    element
-                        .children()
-                        .filter(|child| is_svg(*child))
-                        .map(|child| (child, transform)),
-                ),
-                "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" => {
-                    if let Some(path) = self.shape(element, &style, viewport)? {
-                        let transformed = transform_path(&path, transform);
-                        if let Some((x, y, width, height)) = path::bounds(&transformed) {
-                            let rect = Rect {
-                                x,
-                                y,
-                                width,
-                                height,
-                            };
-                            bounds = Some(bounds.map_or(rect, |bounds| bounds.union(rect)));
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        Ok(bounds)
-    }
-
-    /// The clip regions of the clip path `id` for an element with the
-    /// bounding box `bbox`.
-    ///
-    /// # Errors
-    ///
-    /// A cycle of clip paths is `UNSUPPORTED_IMAGE`, nesting deeper than
-    /// [`MAX_CLIP_DEPTH`] `LIMIT_EXCEEDED`.
-    pub(super) fn clip_path(
-        &mut self,
-        id: &str,
-        bbox: Option<Rect>,
-        viewport: Viewport,
-    ) -> Result<Clipping, Error> {
-        let Some(clip) = self
-            .tree
-            .element(id)
-            .filter(|clip| is_svg(*clip) && clip.tag_name().name() == "clipPath")
-        else {
-            return Ok(Clipping::None);
-        };
-        if self.clips.contains(&clip.id()) {
-            return Err(cycle(id));
-        }
-        if self.clips.len() >= MAX_CLIP_DEPTH as usize {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                format!("the SVG nests clip paths deeper than {MAX_CLIP_DEPTH} levels"),
-            ));
-        }
-        self.clips.push(clip.id());
-        let result = self.clip_regions(clip, bbox, viewport);
-        self.clips.pop();
-        result
-    }
-
-    fn clip_regions(
-        &mut self,
-        clip: Node<'a, 'input>,
-        bbox: Option<Rect>,
-        viewport: Viewport,
-    ) -> Result<Clipping, Error> {
-        self.charge(1)?;
-        let style = self.tree.defined_style(clip);
-        let mut space = clip
-            .attribute("transform")
-            .and_then(parse_transform)
-            .unwrap_or(Matrix::IDENTITY);
-        if clip.attribute("clipPathUnits") == Some("objectBoundingBox") {
-            let Some(bbox) = bbox.filter(|bbox| bbox.width > 0.0 && bbox.height > 0.0) else {
-                return Ok(Clipping::Hidden);
-            };
-            space = space.then(Matrix::from_box(bbox.x, bbox.y, bbox.width, bbox.height));
-        }
-        if !space.is_invertible() {
-            return Ok(Clipping::Hidden);
-        }
-        let mut clips = Vec::new();
-        // The clip path's own `clip-path` intersects it.
-        if let Some(outer) = style.clip_path.as_deref() {
-            match self.clip_path(outer, bbox, viewport)? {
-                Clipping::None => {}
-                Clipping::Hidden => return Ok(Clipping::Hidden),
-                Clipping::Clips(outer) => clips.extend(outer),
-            }
-        }
-        // Each child: its transform, geometry or text, rule and own clip.
-        let mut shapes: Vec<(Matrix, ClipContent, FillRule, Option<Arc<str>>)> = Vec::new();
-        for child in clip.children().filter(|child| is_svg(*child)) {
-            let (mut element, mut transform, mut child_style) = (child, Matrix::IDENTITY, self.tree.defined_style(child));
-            if child.tag_name().name() == "use" {
-                self.charge(1)?;
-                let Some(target) = href(child).and_then(local_id).and_then(|id| self.tree.element(id)) else {
-                    continue;
-                };
-                let x = self.length(child, "x", Axis::X, &child_style, viewport);
-                let y = self.length(child, "y", Axis::Y, &child_style, viewport);
-                transform = child
-                    .attribute("transform")
-                    .and_then(parse_transform)
-                    .unwrap_or(Matrix::IDENTITY)
-                    .then(Matrix::translate(x, y));
-                let use_style = child_style;
-                child_style = Rc::new(self.tree.style(target, &use_style));
-                // The `<use>`'s clip path applies to the copy.
-                if child_style.clip_path.is_none() {
-                    Rc::make_mut(&mut child_style).clip_path.clone_from(&use_style.clip_path);
-                }
-                element = target;
-            }
-            if !is_svg(element) || !child_style.displayed || !child_style.visible {
-                continue;
-            }
-            transform = transform.then(
-                element
-                    .attribute("transform")
-                    .and_then(parse_transform)
-                    .unwrap_or(Matrix::IDENTITY),
-            );
-            if !transform.is_invertible() {
-                continue;
-            }
-            self.charge(1)?;
-            let content = match element.tag_name().name() {
-                "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" => {
-                    match self.shape(element, &child_style, viewport)? {
-                        Some(path) => ClipContent::Path(path),
-                        None => continue,
-                    }
-                }
-                "text" => match self.text(element, &child_style, viewport)? {
-                    Some((ops, _)) => ClipContent::Text(ops),
-                    None => continue,
-                },
-                _ => continue,
-            };
-            shapes.push((transform, content, child_style.clip_rule, child_style.clip_path.clone()));
-        }
-        let simple = shapes
-            .iter()
-            .all(|(_, content, _, own)| matches!(content, ClipContent::Path(_)) && own.is_none())
-            && (shapes.len() == 1
-                || shapes
-                    .iter()
-                    .all(|(_, _, rule, _)| *rule == FillRule::NonZero));
-        if simple {
-            let mut combined = VectorPath::default();
-            let mut rule = FillRule::NonZero;
-            for (transform, content, child_rule, _) in &shapes {
-                if let ClipContent::Path(path) = content {
-                    combined
-                        .segments
-                        .extend(transform_path(path, space.then(*transform)).segments);
-                    rule = *child_rule;
-                }
-            }
-            if combined.segments.is_empty() {
-                return Ok(Clipping::Hidden);
-            }
-            clips.push(VectorClip::Path(combined, rule));
-            return Ok(Clipping::Clips(clips));
-        }
-        // An alpha mask of the children in black.
-        let mut mask = Vec::new();
-        let space_pops = push_transform(&mut mask, space);
-        for (transform, content, rule, own) in shapes {
-            let start = mask.len();
-            let mut pops = push_transform(&mut mask, transform);
-            if let Some(own) = own.as_deref() {
-                let child_bbox = match &content {
-                    ClipContent::Path(path) => path::bounds(path).map(|(x, y, width, height)| Rect {
-                        x,
-                        y,
-                        width,
-                        height,
-                    }),
-                    ClipContent::Text(_) => None,
-                };
-                match self.clip_path(own, child_bbox, viewport)? {
-                    Clipping::None => {}
-                    Clipping::Hidden => {
-                        mask.truncate(start);
-                        continue;
-                    }
-                    Clipping::Clips(own) => {
-                        pops += own.len() as u32;
-                        mask.extend(own.into_iter().map(VectorOp::PushClip));
-                    }
-                }
-            }
-            match content {
-                ClipContent::Path(path) => mask.push(VectorOp::Path(PathItem {
-                    path,
-                    fill: Some(VectorFill {
-                        paint: Paint::Color([0.0; 3]),
-                        opacity: 1.0,
-                        rule,
-                    }),
-                    stroke: None,
-                })),
-                ClipContent::Text(ops) => mask.extend(ops.into_iter().map(|op| match op {
-                    VectorOp::Text(mut text) => {
-                        text.fill = Some(VectorFill {
-                            paint: Paint::Color([0.0; 3]),
-                            opacity: 1.0,
-                            rule: FillRule::NonZero,
-                        });
-                        text.stroke = None;
-                        VectorOp::Text(text)
-                    }
-                    other => other,
-                })),
-            }
-            mask.extend((0..pops).map(|_| VectorOp::Pop));
-        }
-        mask.extend((0..space_pops).map(|_| VectorOp::Pop));
-        clips.push(VectorClip::Mask(Drawing { ops: mask }));
-        Ok(Clipping::Clips(clips))
-    }
-}
-
-enum ClipContent {
-    Path(Arc<VectorPath>),
-    Text(Vec<VectorOp>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1150,36 +1048,4 @@ fn rect_path(rect: Rect) -> VectorPath {
             Segment::Close,
         ],
     }
-}
-
-/// `path` with every point transformed.
-fn transform_path(path: &VectorPath, transform: Matrix) -> VectorPath {
-    let map = |x: f32, y: f32| {
-        let (x, y) = transform.apply(f64::from(x), f64::from(y));
-        (x as f32, y as f32)
-    };
-    let segments = path
-        .segments
-        .iter()
-        .map(|segment| match *segment {
-            Segment::MoveTo(x, y) => {
-                let (x, y) = map(x, y);
-                Segment::MoveTo(x, y)
-            }
-            Segment::LineTo(x, y) => {
-                let (x, y) = map(x, y);
-                Segment::LineTo(x, y)
-            }
-            Segment::QuadTo(x1, y1, x, y) => {
-                let ((x1, y1), (x, y)) = (map(x1, y1), map(x, y));
-                Segment::QuadTo(x1, y1, x, y)
-            }
-            Segment::CubicTo(x1, y1, x2, y2, x, y) => {
-                let ((x1, y1), (x2, y2), (x, y)) = (map(x1, y1), map(x2, y2), map(x, y));
-                Segment::CubicTo(x1, y1, x2, y2, x, y)
-            }
-            Segment::Close => Segment::Close,
-        })
-        .collect();
-    VectorPath { segments }
 }

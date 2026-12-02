@@ -23,6 +23,7 @@ const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
     'UNKNOWN_ROLE',
     'MISSING_ALT_TEXT',
     'MISSING_GLYPH',
+    'UNSUPPORTED_SVG_FEATURE',
 ])
 
 const isWarningCode = (value: string): value is RentnerPdfWarningCode =>

@@ -97,7 +97,10 @@ fn numbers_follow_the_svg_grammar() {
     assert_eq!(scanner.length().map(|length| length.unit), Some(Unit::Em));
     assert_eq!(parse_length(" 50% ").map(|length| length.value), Some(50.0));
     assert_eq!(parse_length("."), None);
-    assert_eq!(parse_length("12pt").map(|length| length.unit), Some(Unit::Pt));
+    assert_eq!(
+        parse_length("12pt").map(|length| length.unit),
+        Some(Unit::Pt)
+    );
 }
 
 #[test]
@@ -171,11 +174,17 @@ fn path_data_reads_every_command() {
     // `m` after `z` starts at the closed subpath's start.
     assert_eq!(path.segments[8], Segment::MoveTo(15.0, 15.0));
     // `s` reflects the last control point, `t` the last quadratic one.
-    assert_eq!(path.segments[10], Segment::CubicTo(19.0, 19.0, 22.0, 22.0, 23.0, 23.0));
+    assert_eq!(
+        path.segments[10],
+        Segment::CubicTo(19.0, 19.0, 22.0, 22.0, 23.0, 23.0)
+    );
     assert_eq!(path.segments[12], Segment::QuadTo(26.0, 26.0, 28.0, 28.0));
     // Implicit lines after a move; an error keeps what came before.
     assert_eq!(path_of("M0 0 10 10 20 0 L x 5").segments.len(), 3);
-    assert!(path_of("L10 10").segments.is_empty(), "must start with a move");
+    assert!(
+        path_of("L10 10").segments.is_empty(),
+        "must start with a move"
+    );
     // Runs of `Z` close once.
     assert_eq!(path_of("M0 0 L1 1 ZZZZ").segments.len(), 3);
 }
@@ -208,7 +217,10 @@ fn arcs_are_at_most_four_curves_on_the_ellipse() {
             .take(2)
             .map(|value| value.parse().unwrap())
             .collect();
-        assert!(close(*x, end[1]) && close(*y, end[0]), "{data}: ends at the end point");
+        assert!(
+            close(*x, end[1]) && close(*y, end[0]),
+            "{data}: ends at the end point"
+        );
     }
     // A semicircle's curves stay on the circle (cubic error below 0.03 %).
     let path = path_of("M0 50 A50 50 0 0 1 100 50");
@@ -225,7 +237,10 @@ fn arcs_are_at_most_four_curves_on_the_ellipse() {
         start = (x, y);
     }
     // Zero radii draw a line; huge ones stay finite or drop the path.
-    assert_eq!(path_of("M0 0 A0 5 0 0 1 10 0").segments[1], Segment::LineTo(10.0, 0.0));
+    assert_eq!(
+        path_of("M0 0 A0 5 0 0 1 10 0").segments[1],
+        Segment::LineTo(10.0, 0.0)
+    );
     assert!(path_of("M0 0 A1 1 0 1 0 1e60 0").segments.len() <= 1);
 }
 
@@ -281,7 +296,10 @@ fn the_cascade_orders_attributes_sheets_and_style() {
         ]
     );
     assert!(
-        converted.warnings.iter().any(|message| message.contains("CSS")),
+        converted
+            .warnings
+            .iter()
+            .any(|message| message.contains("CSS")),
         "{:?}",
         converted.warnings
     );
@@ -298,9 +316,15 @@ fn inheritance_and_relative_units() {
     );
     let items = paths(&converted);
     assert!(items[0].fill.is_none());
-    assert_eq!(items[0].stroke.as_ref().map(|stroke| stroke.width), Some(10.0));
+    assert_eq!(
+        items[0].stroke.as_ref().map(|stroke| stroke.width),
+        Some(10.0)
+    );
     // 50 % of the normalized diagonal of a 100 × 100 viewport.
-    assert_eq!(items[1].stroke.as_ref().map(|stroke| stroke.width), Some(50.0));
+    assert_eq!(
+        items[1].stroke.as_ref().map(|stroke| stroke.width),
+        Some(50.0)
+    );
     assert_eq!(
         items[2].fill.as_ref().map(|fill| fill.paint.clone()),
         Some(Paint::Color([1.0, 0.0, 0.0]))
@@ -318,7 +342,11 @@ fn use_and_symbol_establish_viewports() {
         <use xlink:href="#r" x="1" xmlns:xlink="http://www.w3.org/1999/xlink"/>
         <symbol id="unused"><rect width="1" height="1"/></symbol>"##,
     );
-    assert_eq!(paths(&converted).len(), 2, "the unused symbol draws nothing");
+    assert_eq!(
+        paths(&converted).len(),
+        2,
+        "the unused symbol draws nothing"
+    );
     let transforms: Vec<[f32; 6]> = converted
         .drawing
         .ops
@@ -340,7 +368,12 @@ fn use_and_symbol_establish_viewports() {
         .drawing
         .ops
         .iter()
-        .filter(|op| !matches!(op, VectorOp::Pop | VectorOp::Path(_) | VectorOp::Text(_) | VectorOp::Image(_)))
+        .filter(|op| {
+            !matches!(
+                op,
+                VectorOp::Pop | VectorOp::Path(_) | VectorOp::Text(_) | VectorOp::Image(_)
+            )
+        })
         .count();
     let pops = converted
         .drawing
@@ -349,6 +382,43 @@ fn use_and_symbol_establish_viewports() {
         .filter(|op| matches!(op, VectorOp::Pop))
         .count();
     assert_eq!(pushes, pops, "balanced");
+}
+
+#[test]
+fn dash_arrays_repeat_and_negative_offsets_wrap_into_the_cycle() {
+    let converted = draw(
+        r#"<path d="M1 1L12 12" stroke="black" stroke-dasharray="2 3 4" stroke-dashoffset="-2"/>"#,
+    );
+    let items = paths(&converted);
+    let dash = items[0]
+        .stroke
+        .as_ref()
+        .and_then(|stroke| stroke.dash.as_ref());
+    assert_eq!(dash, Some(&(vec![2.0, 3.0, 4.0, 2.0, 3.0, 4.0], 16.0)));
+}
+
+#[test]
+fn root_transform_wraps_the_view_box_mapping() {
+    let markup = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"
+                         viewBox="0 0 20 20" transform="translate(2 3)">
+                         <rect width="1" height="1"/></svg>"#;
+    let converted = convert_with(markup, &Limits::default()).expect("SVG");
+    let transforms: Vec<_> = converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::PushTransform(affine) => Some(affine.0),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        transforms,
+        [
+            [1.0, 0.0, 0.0, 1.0, 2.0, 3.0],
+            [5.0, 0.0, 0.0, 5.0, 0.0, 0.0],
+        ]
+    );
 }
 
 #[test]
@@ -409,7 +479,7 @@ fn gradients_resolve_units_and_references() {
 fn clip_paths_are_pdf_clips_or_masks() {
     let converted = draw(
         r##"<defs>
-            <clipPath id="simple"><rect width="50" height="50"/><circle r="10" cx="70" cy="70"/></clipPath>
+            <clipPath id="simple"><rect width="50" height="50"/></clipPath>
             <clipPath id="evenodd"><rect width="50" height="50" clip-rule="evenodd"/><rect x="25" width="50" height="50" clip-rule="evenodd"/></clipPath>
             <clipPath id="box" clipPathUnits="objectBoundingBox"><rect width="0.5" height="1"/></clipPath>
         </defs>
@@ -429,15 +499,56 @@ fn clip_paths_are_pdf_clips_or_masks() {
         })
         .collect();
     assert_eq!(clips.len(), 3);
-    assert!(matches!(clips[0], VectorClip::Path(path, FillRule::NonZero) if path.segments.len() == 5 + 6));
+    assert!(
+        matches!(clips[0], VectorClip::Path(path, FillRule::NonZero) if path.segments.len() == 5)
+    );
     assert!(matches!(clips[1], VectorClip::Mask(_)));
     let VectorClip::Path(path, _) = clips[2] else {
         panic!("a rectangle");
     };
-    assert_eq!(path.segments[1], Segment::LineTo(50.0, 0.0), "half of the box");
+    assert_eq!(
+        path.segments[1],
+        Segment::LineTo(50.0, 0.0),
+        "half of the box"
+    );
     // The line has no area to clip against, so it is hidden; the missing
     // clip path is ignored.
     assert_eq!(paths(&converted).len(), 4);
+}
+
+#[test]
+fn clip_regions_union_the_silhouettes_and_use_the_instanced_bounds() {
+    let converted = draw(
+        r##"<defs>
+            <clipPath id="union"><rect width="10" height="10"/>
+                <rect width="10" height="10" transform="translate(10 0) scale(-1 1)"/>
+            </clipPath>
+            <clipPath id="box" clipPathUnits="objectBoundingBox" transform="translate(.1 0)">
+                <rect width="50%" height="100%"/>
+            </clipPath>
+            <rect id="tile" x="10%" width="25%" height="20"/>
+        </defs>
+        <rect width="20" height="20" clip-path="url(#union)"/>
+        <g clip-path="url(#box)"><use href="#tile" x="10"/><rect x="50%" width="25%" height="20"/></g>"##,
+    );
+    let clips: Vec<&VectorClip> = converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::PushClip(clip) => Some(clip),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        matches!(clips[0], VectorClip::Mask(drawing) if drawing.ops.iter().filter(|op| matches!(op, VectorOp::Path(_))).count() == 2)
+    );
+    let VectorClip::Path(path, _) = clips[1] else {
+        panic!("box clip")
+    };
+    assert_eq!(path.segments[0], Segment::MoveTo(25.5, 0.0));
+    assert_eq!(path.segments[1], Segment::LineTo(53.0, 0.0));
+    assert_eq!(paths(&converted).len(), 3);
 }
 
 #[test]
@@ -452,7 +563,11 @@ fn text_is_shaped_and_anchored() {
     );
     let items = texts(&converted);
     let line = |baseline: f32| -> Vec<&TextItem> {
-        items.iter().copied().filter(|item| item.baseline == baseline).collect()
+        items
+            .iter()
+            .copied()
+            .filter(|item| item.baseline == baseline)
+            .collect()
     };
     let start = line(20.0);
     let text: String = start.iter().map(|item| item.text.as_str()).collect();
@@ -469,6 +584,30 @@ fn text_is_shaped_and_anchored() {
     assert!(close(end[0].x + width(&end), 50.0));
     // White space collapses and is trimmed.
     assert_eq!(line(80.0)[0].text, "spaced out");
+}
+
+#[test]
+fn span_opacity_groups_follow_the_text_tree() {
+    let converted = draw(
+        r#"<text x="10" y="20">A<tspan opacity=".5">B<tspan opacity=".25">C</tspan>D</tspan><tspan x="90"/>E</text>"#,
+    );
+    let ops: Vec<_> = converted
+        .drawing
+        .ops
+        .iter()
+        .map(|op| match op {
+            VectorOp::Text(text) => text.text.as_str(),
+            VectorOp::PushOpacity(value) if *value == 0.5 => "half",
+            VectorOp::PushOpacity(value) if *value == 0.25 => "quarter",
+            VectorOp::Pop => "end",
+            _ => panic!("unexpected operation"),
+        })
+        .collect();
+    assert_eq!(
+        ops,
+        ["A", "half", "B", "quarter", "C", "end", "D", "end", "E"]
+    );
+    assert!(texts(&converted).last().unwrap().x < 90.0);
 }
 
 #[test]
@@ -510,4 +649,26 @@ fn limits_bound_segments_text_and_sizes() {
     )
     .expect("size");
     assert_eq!((converted.width, converted.height), (96.0, 48.0));
+}
+
+#[test]
+fn fixed_path_budget_also_charges_reused_geometry() {
+    let path = " L1 1".repeat(1024);
+    let copies = r##"<use href="#path"/>"##.repeat(super::MAX_PATH_SEGMENTS / 1024 + 1);
+    let markup = svg(&format!(
+        r#"<defs><path id="path" d="M0 0{path}"/></defs>{copies}"#
+    ));
+    let error = convert_with(&markup, &Limits::unlimited()).expect_err("fixed path budget");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(error.message().contains("path segments"));
+}
+
+#[test]
+fn stylesheet_budget_charges_cascaded_declarations() {
+    let declarations = "fill: red;".repeat(1024);
+    let shapes = r#"<rect width="1" height="1"/>"#.repeat(2048);
+    let markup = svg(&format!("<style>rect {{{declarations}}}</style>{shapes}"));
+    let error = convert_with(&markup, &Limits::unlimited()).expect_err("cascade work budget");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(error.message().contains("CSS selectors or declarations"));
 }

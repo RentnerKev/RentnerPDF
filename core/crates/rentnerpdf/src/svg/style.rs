@@ -24,9 +24,8 @@ pub(super) const DEFAULT_FONT_SIZE: f64 = 12.0;
 pub(super) enum PaintSpec {
     None,
     Color(Color),
-    /// A paint server (`url(#id)`), with the paint to use when it is
-    /// missing or invalid.
-    Url(Arc<str>, Option<Box<PaintSpec>>),
+    /// A paint server URL with an optional fallback color.
+    Url(Arc<str>, Option<Color>),
     /// `context-fill`, `context-stroke` (markers only; not supported).
     Context,
 }
@@ -136,20 +135,7 @@ impl Style {
         }
     }
 
-    /// Applies declarations in cascade order on top of [`Style::child`] of
-    /// `parent`.
-    pub(super) fn cascade<'a>(
-        parent: &Self,
-        declarations: impl IntoIterator<Item = (&'a str, &'a str)>,
-    ) -> Self {
-        let mut style = parent.child();
-        for (name, value) in declarations {
-            style.apply(parent, name, value.trim());
-        }
-        style
-    }
-
-    fn apply(&mut self, parent: &Self, name: &str, value: &str) {
+    pub(super) fn apply(&mut self, parent: &Self, name: &str, value: &str) {
         if value == "inherit" {
             self.inherit(parent, name);
             return;
@@ -224,7 +210,10 @@ impl Style {
                 }
             }
             "font-size" => set(&mut self.font_size, font_size(value, parent.font_size)),
-            "font-weight" => set(&mut self.font_weight, font_weight(value, parent.font_weight)),
+            "font-weight" => set(
+                &mut self.font_weight,
+                font_weight(value, parent.font_weight),
+            ),
             "font-style" => set(
                 &mut self.font_style,
                 match value {
@@ -268,12 +257,23 @@ impl Style {
             "clip-path" => {
                 if value == "none" {
                     self.clip_path = None;
-                } else if let Some(id) = url(value) {
-                    self.clip_path = Some(Arc::from(id));
+                } else if let Some((target, _)) = url(value) {
+                    self.clip_path = Some(Arc::from(target));
                 }
             }
-            "mask" => self.mask = value != "none",
-            "filter" => self.filter = value != "none",
+            "mask" | "filter" => {
+                if name == "mask" {
+                    self.mask = value != "none";
+                } else {
+                    self.filter = value != "none";
+                }
+                if url(value).is_some_and(|(target, _)| super::tree::local_id(target).is_none()) {
+                    self.unsupported.push("external references");
+                }
+            }
+            "animation" | "animation-name" if value != "none" => {
+                self.unsupported.push("animation");
+            }
             "stop-color" => set(&mut self.stop_color, parse_color(value)),
             "stop-opacity" => set(&mut self.stop_opacity, parse_opacity(value)),
             "overflow" => self.overflow_visible = matches!(value, "visible" | "auto"),
@@ -368,17 +368,14 @@ fn parse_rule(value: &str) -> Option<FillRule> {
     }
 }
 
-/// The id of `url(#id)` (quotes allowed); `None` for other values and
-/// references outside the document.
-pub(super) fn url(value: &str) -> Option<&str> {
+/// The target of `url(...)` and anything after it. The caller decides
+/// which kinds of references are allowed.
+fn url(value: &str) -> Option<(&str, &str)> {
     let inner = value.trim().strip_prefix("url(")?;
     let close = inner.find(')')?;
-    let target = inner
-        .get(..close)?
-        .trim()
-        .trim_matches(['"', '\''])
-        .trim();
-    target.strip_prefix('#').filter(|id| !id.is_empty())
+    let target = inner.get(..close)?.trim().trim_matches(['"', '\'']).trim();
+    let remaining = inner.get(close + 1..)?.trim();
+    (!target.is_empty()).then_some((target, remaining))
 }
 
 /// `fill` and `stroke`: `none`, a color, `url(#id) fallback`.
@@ -390,21 +387,12 @@ pub(super) fn parse_paint(value: &str) -> Option<PaintSpec> {
         _ => {}
     }
     if value.starts_with("url(") {
-        let close = value.find(')')?;
-        let fallback = value.get(close + 1..).unwrap_or_default().trim();
-        let fallback = if fallback.is_empty() {
-            None
-        } else {
-            Some(Box::new(match fallback {
-                "none" => PaintSpec::None,
-                other => PaintSpec::Color(parse_color(other)?),
-            }))
+        let (target, fallback) = url(value)?;
+        let fallback = match fallback {
+            "" | "none" => None,
+            other => Some(parse_color(other)?),
         };
-        // A reference outside the document paints with its fallback.
-        return Some(match url(value) {
-            Some(id) => PaintSpec::Url(Arc::from(id), fallback),
-            None => fallback.map_or(PaintSpec::None, |paint| *paint),
-        });
+        return Some(PaintSpec::Url(Arc::from(target), fallback));
     }
     parse_color(value).map(PaintSpec::Color)
 }
@@ -506,6 +494,7 @@ pub(super) fn is_presentation_attribute(name: &str) -> bool {
             | "font-style"
             | "text-anchor"
             | "letter-spacing"
+            | "marker"
             | "marker-start"
             | "marker-mid"
             | "marker-end"
@@ -514,6 +503,8 @@ pub(super) fn is_presentation_attribute(name: &str) -> bool {
             | "clip-path"
             | "mask"
             | "filter"
+            | "animation"
+            | "animation-name"
             | "stop-color"
             | "stop-opacity"
             | "overflow"
