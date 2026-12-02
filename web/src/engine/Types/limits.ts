@@ -24,7 +24,11 @@ export interface Limits {
     readonly maxAssetBytes?: number
     /** Pixels (width × height) of one image, read before decoding. Default 100,000,000. */
     readonly maxImagePixels?: number
-    /** Elements of one SVG after `<use>` references are expanded. Default 200,000. */
+    /**
+     * Elements of one SVG as the engine will build them: `<use>` copies,
+     * referenced content per reference, marker content per vertex, one per
+     * 32 curve segments and 256 per filtered element. Default 200,000.
+     */
     readonly maxSvgElements?: number
     /** UTF-8 bytes of one paragraph (a text node or a table cell). Default 4 MiB. */
     readonly maxTextBytes?: number

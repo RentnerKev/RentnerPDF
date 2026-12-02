@@ -4,14 +4,19 @@
 //! - Nothing outside the markup is loaded: no files, URLs or system fonts.
 //!   Raster images inside the SVG must be `data:` URLs and count against the
 //!   pixel limit; SVG documents nested as images are not drawn.
-//! - `<use>` references are expanded and counted against
-//!   `max_svg_elements` before usvg converts the document, so reference
-//!   bombs fail early (usvg itself stops at 1,000,000 elements).
+//! - What usvg builds from the markup (`<use>` copies, references, markers,
+//!   curve segments) is measured and counted against `max_svg_elements`
+//!   before usvg converts the document, and reference cycles and deep
+//!   nesting are refused ([`complexity`]), so SVG bombs fail early instead
+//!   of exhausting memory or the stack inside usvg.
 //! - Text uses the engine's fonts: every face a family name can select, with
 //!   the default family for `serif`, `sans-serif`, `monospace` and unknown
 //!   families. It is embedded as real, selectable text.
 
-use std::collections::{HashMap, HashSet};
+mod complexity;
+mod geometry;
+mod properties;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -21,11 +26,6 @@ use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 use crate::style::{ObjectFit, ObjectPosition};
 use crate::text::FontRegistry;
-
-const XLINK: &str = "http://www.w3.org/1999/xlink";
-
-/// usvg's own nesting limit.
-const MAX_DEPTH: usize = 1024;
 
 /// A parsed SVG that layout sizes and the PDF writer draws.
 pub(crate) struct SvgImage {
@@ -119,7 +119,7 @@ pub(crate) fn read(source: &[u8], fonts: &SvgFonts, limits: &Limits) -> Result<S
             root.tag_name().name()
         )));
     }
-    count_elements(&document, limits)?;
+    complexity::check(&document, limits)?;
 
     let oversized = Arc::new(AtomicBool::new(false));
     let options = options(fonts, limits, Arc::clone(&oversized));
@@ -180,67 +180,6 @@ fn options<'a>(fonts: &SvgFonts, limits: &Limits, oversized: Arc<AtomicBool>) ->
             resolve_string: Box::new(|_, _| None),
         },
         ..usvg::Options::default()
-    }
-}
-
-/// Counts the elements usvg would create, with every `<use>` replaced by a
-/// copy of the element it references.
-fn count_elements(document: &roxmltree::Document<'_>, limits: &Limits) -> Result<(), Error> {
-    let ids = document
-        .descendants()
-        .filter_map(|node| Some((node.attribute("id")?, node)))
-        .collect();
-    let mut counter = Counter {
-        ids,
-        counted: HashMap::new(),
-        active: HashSet::new(),
-        limit: u64::try_from(limits.max_svg_elements).unwrap_or(u64::MAX),
-    };
-    counter
-        .count(document.root_element(), 0)
-        .map(|_| ())
-        .ok_or_else(|| too_complex(limits))
-}
-
-struct Counter<'a, 'input> {
-    ids: HashMap<&'a str, roxmltree::Node<'a, 'input>>,
-    /// Expanded size of the subtree at each element counted so far.
-    counted: HashMap<roxmltree::NodeId, u64>,
-    /// Elements on the current path; a reference back to one is a cycle,
-    /// which usvg skips.
-    active: HashSet<roxmltree::NodeId>,
-    limit: u64,
-}
-
-impl Counter<'_, '_> {
-    /// The expanded size of the subtree at `node`; `None` beyond the limit.
-    fn count(&mut self, node: roxmltree::Node<'_, '_>, depth: usize) -> Option<u64> {
-        if let Some(&count) = self.counted.get(&node.id()) {
-            return Some(count);
-        }
-        if depth > MAX_DEPTH || !self.active.insert(node.id()) {
-            return Some(0);
-        }
-        let mut total: u64 = 1;
-        for child in node.children().filter(roxmltree::Node::is_element) {
-            total = total.saturating_add(self.count(child, depth + 1)?);
-            if total > self.limit {
-                return None;
-            }
-        }
-        if node.tag_name().name() == "use" {
-            let target = node
-                .attribute((XLINK, "href"))
-                .or_else(|| node.attribute("href"))
-                .and_then(|href| href.strip_prefix('#'))
-                .and_then(|id| self.ids.get(id).copied());
-            if let Some(target) = target {
-                total = total.saturating_add(self.count(target, depth + 1)?);
-            }
-        }
-        self.active.remove(&node.id());
-        self.counted.insert(node.id(), total);
-        (total <= self.limit).then_some(total)
     }
 }
 
