@@ -27,6 +27,17 @@ pub struct Limits {
     /// anything is decoded, so decompression bombs fail early. Raster
     /// images inside an SVG count too.
     pub max_image_pixels: u64,
+    /// Pixels of all images of one render together: every image buffer
+    /// once (however many nodes use it, and whether or not the engine's
+    /// image cache already holds it decoded) and the raster images inside
+    /// SVGs. Counted from the headers before an image is decoded.
+    pub max_total_image_pixels: u64,
+    /// Parsing work for the letterhead PDFs of one render, in bytes read,
+    /// decoded or allocated: what reading each file can cost (re-reading a
+    /// damaged file, looking objects up again, decoding cross-reference and
+    /// object streams) and the decoded content of every page it embeds.
+    /// Measured before the PDF parser runs.
+    pub max_letterhead_parse_bytes: u64,
     /// Elements of one SVG as usvg will build them, counted before the SVG
     /// is converted, so SVG bombs fail early: `<use>` copies, referenced
     /// content per reference, marker content per vertex, one per 32 curve
@@ -59,6 +70,8 @@ impl Limits {
             max_classes: usize::MAX,
             max_asset_bytes: usize::MAX,
             max_image_pixels: u64::MAX,
+            max_total_image_pixels: u64::MAX,
+            max_letterhead_parse_bytes: u64::MAX,
             max_svg_elements: usize::MAX,
             max_text_bytes: usize::MAX,
             max_font_bytes: usize::MAX,
@@ -81,6 +94,13 @@ impl Default for Limits {
             // About eight times a 12-megapixel photo; decoding one needs up
             // to 4 bytes per pixel (8 for 16-bit images).
             max_image_pixels: 100_000_000,
+            // Ten images at the per-image limit, or 115 A4 pages scanned at
+            // 300 dpi. JPEGs and opaque PNGs are embedded without decoding;
+            // decoded images take 4 bytes per pixel (8 for 16-bit PNGs).
+            max_total_image_pixels: 1_000_000_000,
+            // Valid letterheads cost a few times their size: this covers
+            // files of about 25 MB and more (compressed images are cheap).
+            max_letterhead_parse_bytes: 256 * 1024 * 1024,
             // A detailed chart has a few thousand elements; usvg's own hard
             // limit is 1,000,000.
             max_svg_elements: 200_000,

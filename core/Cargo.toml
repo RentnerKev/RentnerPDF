@@ -64,6 +64,12 @@ krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f
 # Image dimensions from the file header, checked against the pixel limit
 # before krilla decodes anything; the version krilla uses.
 imagesize = "0.15.0"
+# The letterhead budget (07 - Security, D-14): hayro-syntax's page and stream
+# API to measure what embedding a letterhead page decodes (the version
+# hayro-write 0.9 uses through the [patch] below; keep them equal), and
+# miniz_oxide to inflate streams in bounded steps (the version flate2 uses).
+hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"] }
+miniz_oxide = "0.9.1"
 # What usvg will build from an SVG, measured on the XML before it converts
 # anything (07 – Security): the versions usvg uses, so path data, arcs and
 # CSS selectors are read exactly as usvg reads them; no new crates.

@@ -1326,6 +1326,7 @@ dependencies = [
  "fearless_simd 0.7.0",
  "harfrust 0.16.2",
  "hayro",
+ "hayro-syntax",
  "hypher",
  "icu_properties",
  "icu_segmenter",

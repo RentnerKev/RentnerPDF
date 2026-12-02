@@ -18,7 +18,7 @@ mod geometry;
 mod properties;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use krilla_svg::usvg::{self, fontdb, roxmltree};
 
@@ -40,6 +40,9 @@ pub(crate) struct SvgImage {
     pub(crate) position: ObjectPosition,
     /// Approximate memory the parsed SVG holds, for the cache budget.
     pub(crate) cost: usize,
+    /// Pixels of the raster images inside, from their headers, for the
+    /// render's pixel budget.
+    pub(crate) pixels: u64,
 }
 
 /// The engine's fonts as usvg sees them.
@@ -122,7 +125,8 @@ pub(crate) fn read(source: &[u8], fonts: &SvgFonts, limits: &Limits) -> Result<S
     complexity::check(&document, limits)?;
 
     let oversized = Arc::new(AtomicBool::new(false));
-    let options = options(fonts, limits, Arc::clone(&oversized));
+    let pixels = Arc::new(AtomicU64::new(0));
+    let options = options(fonts, limits, Arc::clone(&oversized), Arc::clone(&pixels));
     let tree = usvg::Tree::from_xmltree(&document, &options).map_err(|error| match error {
         usvg::Error::ElementsLimitReached => too_complex(limits),
         usvg::Error::InvalidSize => unsupported(
@@ -148,11 +152,17 @@ pub(crate) fn read(source: &[u8], fonts: &SvgFonts, limits: &Limits) -> Result<S
         position,
         // The parsed tree is a few times larger than its markup.
         cost: source.len().saturating_mul(4),
+        pixels: pixels.load(Ordering::Relaxed),
         tree,
     })
 }
 
-fn options<'a>(fonts: &SvgFonts, limits: &Limits, oversized: Arc<AtomicBool>) -> usvg::Options<'a> {
+fn options<'a>(
+    fonts: &SvgFonts,
+    limits: &Limits,
+    oversized: Arc<AtomicBool>,
+    pixels: Arc<AtomicU64>,
+) -> usvg::Options<'a> {
     let default_data = usvg::ImageHrefResolver::default_data_resolver();
     let max_pixels = limits.max_image_pixels;
     let resolve_data = move |mime: &str, data: Arc<Vec<u8>>, options: &usvg::Options<'_>| {
@@ -164,10 +174,14 @@ fn options<'a>(fonts: &SvgFonts, limits: &Limits, oversized: Arc<AtomicBool>) ->
         let size = imagesize::blob_size(&data).ok()?;
         let width = u64::try_from(size.width).unwrap_or(u64::MAX);
         let height = u64::try_from(size.height).unwrap_or(u64::MAX);
-        if width.saturating_mul(height) > max_pixels {
+        let count = width.saturating_mul(height);
+        if count > max_pixels {
             oversized.store(true, Ordering::Relaxed);
             return None;
         }
+        let _ = pixels.try_update(Ordering::Relaxed, Ordering::Relaxed, |total| {
+            Some(total.saturating_add(count))
+        });
         default_data(mime, data, options)
     };
     usvg::Options {

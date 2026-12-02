@@ -79,6 +79,18 @@ pub(crate) fn check_pixels(width: u64, height: u64, limits: &Limits) -> Result<(
     Ok(())
 }
 
+/// Width and height from the header of a PNG, JPEG, GIF or WebP file,
+/// without decoding anything; `None` for other or unreadable files (reading
+/// them reports why).
+pub(crate) fn header_size(source: &[u8]) -> Option<(u64, u64)> {
+    Format::sniff(source)?;
+    let header = imagesize::blob_size(source).ok()?;
+    Some((
+        u64::try_from(header.width).unwrap_or(u64::MAX),
+        u64::try_from(header.height).unwrap_or(u64::MAX),
+    ))
+}
+
 /// Reads a raster image: header and pixel limit first, then krilla.
 ///
 /// # Errors

@@ -1,0 +1,491 @@
+//! PDF syntax as far as the budget needs it: how far hayro-syntax 0.9 reads
+//! from a position, and the few values the work model looks at.
+//!
+//! Extents are upper bounds of what hayro-syntax examines. Tokens follow its
+//! rules exactly (white space, comments, literal strings with escapes, hex
+//! strings, names), and a scan stops only where hayro-syntax must have
+//! stopped too: at the end of the object, at the end of the data, at
+//! delimiters no object can start with (`)`, `{`, `}`, a lone `>`, a
+//! closing bracket of the wrong kind) and beyond 513 levels of nesting
+//! (hayro-syntax stops at 512). Where hayro-syntax is stricter (keys that
+//! are not names, malformed numbers or keywords), it fails earlier, so the
+//! extent is never too small.
+//!
+//! Every scan takes an `end` up to which it may read: the budget left. A
+//! scan that would read beyond it fails with [`Exceeded`], so no input makes
+//! the scans themselves expensive. All loops are iterative.
+
+use super::meter::Exceeded;
+
+/// Nesting levels after which hayro-syntax has certainly stopped.
+const MAX_NESTING: usize = 513;
+
+pub(super) fn is_white(byte: u8) -> bool {
+    matches!(byte, 0x00 | 0x09 | 0x0A | 0x0C | 0x0D | 0x20)
+}
+
+fn is_delimiter(byte: u8) -> bool {
+    matches!(
+        byte,
+        b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%'
+    )
+}
+
+pub(super) fn is_regular(byte: u8) -> bool {
+    !is_white(byte) && !is_delimiter(byte)
+}
+
+/// How a scan ended: after a complete object, or where reading stopped
+/// without one (malformed input or the end of the data).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Outcome {
+    Done(usize),
+    Failed(usize),
+}
+
+impl Outcome {
+    /// The position the scan reached.
+    pub(super) fn position(self) -> usize {
+        match self {
+            Self::Done(position) | Self::Failed(position) => position,
+        }
+    }
+}
+
+/// The data a scan reads and how far it may read.
+#[derive(Clone, Copy)]
+pub(super) struct Span<'a> {
+    pub(super) data: &'a [u8],
+    /// Exclusive bound from the budget, at most `data.len()`.
+    pub(super) end: usize,
+}
+
+impl<'a> Span<'a> {
+    pub(super) fn new(data: &'a [u8], start: usize, budget: u64) -> Self {
+        let end = usize::try_from(budget)
+            .map_or(data.len(), |budget| start.saturating_add(budget))
+            .min(data.len());
+        Self { data, end }
+    }
+
+    /// The byte at `position`; `Ok(None)` at the end of the data and
+    /// [`Exceeded`] at the budget's bound before it.
+    fn byte(self, position: usize) -> Result<Option<u8>, Exceeded> {
+        if position < self.end {
+            Ok(self.data.get(position).copied())
+        } else if self.end < self.data.len() {
+            Err(Exceeded)
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub(super) fn starts_with(self, position: usize, tag: &[u8]) -> bool {
+        self.data
+            .get(position..)
+            .is_some_and(|rest| rest.starts_with(tag))
+    }
+
+    /// The position after white space and comments.
+    pub(super) fn trivia(self, mut position: usize) -> Result<usize, Exceeded> {
+        while let Some(byte) = self.byte(position)? {
+            if is_white(byte) {
+                position += 1;
+            } else if byte == b'%' {
+                position += 1;
+                while let Some(byte) = self.byte(position)? {
+                    if byte == b'\n' || byte == b'\r' {
+                        break;
+                    }
+                    position += 1;
+                }
+            } else {
+                break;
+            }
+        }
+        Ok(position)
+    }
+
+    /// The position after a run of regular characters.
+    fn regular(self, mut position: usize) -> Result<usize, Exceeded> {
+        while let Some(byte) = self.byte(position)? {
+            if !is_regular(byte) {
+                break;
+            }
+            position += 1;
+        }
+        Ok(position)
+    }
+
+    /// How far hayro-syntax reads the object at `start` (no trivia before
+    /// it): the end of a complete object or where reading fails.
+    pub(super) fn object(self, start: usize) -> Result<Outcome, Exceeded> {
+        #[derive(Clone, Copy, PartialEq, Eq)]
+        enum Open {
+            Dict,
+            Array,
+        }
+        let mut open: Vec<Open> = Vec::new();
+        let mut position = start;
+        loop {
+            if !open.is_empty() {
+                position = self.trivia(position)?;
+            }
+            let Some(byte) = self.byte(position)? else {
+                return Ok(Outcome::Failed(position));
+            };
+            let next = self.byte(position + 1).unwrap_or(None);
+            match byte {
+                b'<' if next == Some(b'<') => {
+                    if open.len() >= MAX_NESTING {
+                        return Ok(Outcome::Failed(position));
+                    }
+                    open.push(Open::Dict);
+                    position += 2;
+                    continue;
+                }
+                b'>' if next == Some(b'>') && open.last() == Some(&Open::Dict) => {
+                    open.pop();
+                    position += 2;
+                }
+                b'[' => {
+                    if open.len() >= MAX_NESTING {
+                        return Ok(Outcome::Failed(position));
+                    }
+                    open.push(Open::Array);
+                    position += 1;
+                    continue;
+                }
+                b']' if open.last() == Some(&Open::Array) => {
+                    open.pop();
+                    position += 1;
+                }
+                b'<' => match self.hex_string(position)? {
+                    Outcome::Done(after) => position = after,
+                    failed @ Outcome::Failed(_) => return Ok(failed),
+                },
+                b'(' => match self.literal_string(position)? {
+                    Outcome::Done(after) => position = after,
+                    failed @ Outcome::Failed(_) => return Ok(failed),
+                },
+                b'/' => position = self.regular(position + 1)?,
+                // No object starts with these; hayro-syntax's name-like
+                // fallback needs at least one regular character.
+                b')' | b'{' | b'}' | b'>' | b']' | b'%' => return Ok(Outcome::Failed(position)),
+                _ if is_white(byte) => return Ok(Outcome::Failed(position)),
+                // Numbers, `true`, `false`, `null`, `R` and operators.
+                _ => position = self.regular(position)?,
+            }
+            if open.is_empty() {
+                return Ok(Outcome::Done(position));
+            }
+        }
+    }
+
+    fn hex_string(self, start: usize) -> Result<Outcome, Exceeded> {
+        let mut position = start + 1;
+        while let Some(byte) = self.byte(position)? {
+            if byte == b'>' {
+                return Ok(Outcome::Done(position + 1));
+            }
+            if !byte.is_ascii_hexdigit() && !is_white(byte) {
+                return Ok(Outcome::Failed(position));
+            }
+            position += 1;
+        }
+        Ok(Outcome::Failed(position))
+    }
+
+    fn literal_string(self, start: usize) -> Result<Outcome, Exceeded> {
+        let mut position = start + 1;
+        let mut depth = 1_usize;
+        while let Some(byte) = self.byte(position)? {
+            position += 1;
+            match byte {
+                b'\\' => {
+                    if self.byte(position)?.is_none() {
+                        return Ok(Outcome::Failed(position));
+                    }
+                    position += 1;
+                }
+                b'(' => depth += 1,
+                b')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Ok(Outcome::Done(position));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(Outcome::Failed(position))
+    }
+
+    /// A reference `num gen R` at `start`: the object number and the
+    /// position after it.
+    pub(super) fn reference(self, start: usize) -> Result<Option<(u32, usize)>, Exceeded> {
+        let Some((number, after)) = self.unsigned(start)? else {
+            return Ok(None);
+        };
+        let position = self.trivia(after)?;
+        let Some((_, after)) = self.unsigned(position)? else {
+            return Ok(None);
+        };
+        let position = self.trivia(after)?;
+        if self.byte(position)? != Some(b'R') {
+            return Ok(None);
+        }
+        let after = position + 1;
+        if self.byte(after)?.is_some_and(is_regular) {
+            return Ok(None);
+        }
+        Ok(u32::try_from(number).ok().map(|number| (number, after)))
+    }
+
+    /// An object header `num gen obj` at `start`: the object number and the
+    /// position after `obj` if there is one, and how far reading got.
+    pub(super) fn header(self, start: usize) -> Result<(Option<(u32, usize)>, usize), Exceeded> {
+        let Some((number, after)) = self.unsigned(start)? else {
+            return Ok((None, start));
+        };
+        let position = self.trivia(after)?;
+        let Some((_, after)) = self.signed(position)? else {
+            return Ok((None, position));
+        };
+        let position = self.trivia(after)?;
+        let found = u32::try_from(number)
+            .ok()
+            .filter(|_| self.starts_with(position, b"obj") && position + 3 <= self.end);
+        Ok((found.map(|number| (number, position + 3)), position))
+    }
+
+    /// Digits at `start` as a number (saturating) and the position after
+    /// them; `None` without digits.
+    pub(super) fn unsigned(self, start: usize) -> Result<Option<(u64, usize)>, Exceeded> {
+        let mut position = start;
+        let mut value = 0_u64;
+        while let Some(byte) = self.byte(position)? {
+            if !byte.is_ascii_digit() {
+                break;
+            }
+            value = value
+                .saturating_mul(10)
+                .saturating_add(u64::from(byte - b'0'));
+            position += 1;
+        }
+        Ok((position > start).then_some((value, position)))
+    }
+
+    fn signed(self, start: usize) -> Result<Option<(i64, usize)>, Exceeded> {
+        let (negative, digits) = match self.byte(start)? {
+            Some(b'-') => (true, start + 1),
+            Some(b'+') => (false, start + 1),
+            _ => (false, start),
+        };
+        Ok(self.unsigned(digits)?.map(|(value, after)| {
+            let value = i64::try_from(value).unwrap_or(i64::MAX);
+            (if negative { -value } else { value }, after)
+        }))
+    }
+
+    /// A name at `start` (at its `/`) with `#xx` escapes decoded, and the
+    /// position after it.
+    fn name(self, start: usize) -> Result<(Vec<u8>, usize), Exceeded> {
+        let end = self.regular(start + 1)?;
+        let raw = self.data.get(start + 1..end).unwrap_or_default();
+        let mut name = Vec::with_capacity(raw.len());
+        let mut index = 0;
+        while let Some(&byte) = raw.get(index) {
+            let escaped = (byte == b'#')
+                .then(|| raw.get(index + 1..index + 3))
+                .flatten()
+                .and_then(|hex| std::str::from_utf8(hex).ok())
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+            if let Some(escaped) = escaped {
+                name.push(escaped);
+                index += 3;
+            } else {
+                name.push(byte);
+                index += 1;
+            }
+        }
+        Ok((name, end))
+    }
+
+    /// A value at `start`: a reference as one value, else one object.
+    pub(super) fn value(self, start: usize) -> Result<Outcome, Exceeded> {
+        if let Some((_, after)) = self.reference(start)? {
+            return Ok(Outcome::Done(after));
+        }
+        self.object(start)
+    }
+
+    /// The top-level entries of the dictionary at `start` (at its `<<`)
+    /// whose keys `keep` selects, with the spans of their values, and how
+    /// reading it ended. A key given twice keeps its last value, like
+    /// hayro-syntax's offset map.
+    pub(super) fn dict(
+        self,
+        start: usize,
+        keep: impl Fn(&[u8]) -> bool,
+    ) -> Result<(Vec<Entry>, Outcome), Exceeded> {
+        let mut entries: Vec<Entry> = Vec::new();
+        let mut position = start + 2;
+        loop {
+            position = self.trivia(position)?;
+            let Some(byte) = self.byte(position)? else {
+                return Ok((entries, Outcome::Failed(position)));
+            };
+            if byte == b'>' && self.byte(position + 1)? == Some(b'>') {
+                return Ok((entries, Outcome::Done(position + 2)));
+            }
+            if byte != b'/' {
+                // hayro-syntax skips what is not a key.
+                match self.object(position)? {
+                    Outcome::Done(after) => {
+                        position = after;
+                        continue;
+                    }
+                    failed @ Outcome::Failed(_) => return Ok((entries, failed)),
+                }
+            }
+            let (key, after) = self.name(position)?;
+            let value = self.trivia(after)?;
+            let end = match self.value(value)? {
+                Outcome::Done(end) => end,
+                failed @ Outcome::Failed(_) => return Ok((entries, failed)),
+            };
+            if keep(&key) {
+                entries.retain(|entry| entry.key != key);
+                entries.push(Entry {
+                    key,
+                    start: value,
+                    end,
+                });
+            }
+            position = end;
+        }
+    }
+
+    /// The items of the array at `start` (at its `[`): references and
+    /// dictionaries, the kinds of a page tree's `/Kids`.
+    pub(super) fn array_items(self, start: usize) -> Result<(Vec<Item>, Outcome), Exceeded> {
+        let mut items = Vec::new();
+        let mut position = start + 1;
+        loop {
+            position = self.trivia(position)?;
+            let Some(byte) = self.byte(position)? else {
+                return Ok((items, Outcome::Failed(position)));
+            };
+            if byte == b']' {
+                return Ok((items, Outcome::Done(position + 1)));
+            }
+            if let Some((number, after)) = self.reference(position)? {
+                items.push(Item::Reference(number));
+                position = after;
+                continue;
+            }
+            if self.starts_with(position, b"<<") {
+                items.push(Item::Dict(position));
+            }
+            match self.object(position)? {
+                Outcome::Done(after) => position = after,
+                failed @ Outcome::Failed(_) => return Ok((items, failed)),
+            }
+        }
+    }
+}
+
+/// A dictionary entry with the span of its value.
+#[derive(Debug, Clone)]
+pub(super) struct Entry {
+    pub(super) key: Vec<u8>,
+    pub(super) start: usize,
+    pub(super) end: usize,
+}
+
+/// An array item the page tree follows.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Item {
+    Reference(u32),
+    /// A direct dictionary at this position.
+    Dict(usize),
+}
+
+/// A value the model reads from an entry.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Value {
+    Reference(u32),
+    Number(f64),
+    Name(Vec<u8>),
+    Array(Vec<Value>),
+    /// A dictionary at this position.
+    Dict(usize),
+    Other,
+}
+
+impl Value {
+    /// The integer hayro-syntax reads from a number (integral values only).
+    pub(super) fn integer(&self) -> Option<i64> {
+        match self {
+            // Integral and within ±2^53, so the conversion is exact.
+            Self::Number(number)
+                if number.fract() == 0.0 && number.abs() < 9_007_199_254_740_992.0 =>
+            {
+                Some(*number as i64)
+            }
+            _ => None,
+        }
+    }
+}
+
+impl Span<'_> {
+    /// The value at `start` as far as the model needs it: references,
+    /// numbers, names, dictionaries (by position) and arrays of these, at
+    /// most `items` array items deep in total.
+    pub(super) fn read_value(self, start: usize, items: &mut usize) -> Result<Value, Exceeded> {
+        if let Some((number, _)) = self.reference(start)? {
+            return Ok(Value::Reference(number));
+        }
+        let Some(byte) = self.byte(start)? else {
+            return Ok(Value::Other);
+        };
+        Ok(match byte {
+            b'/' => Value::Name(self.name(start)?.0),
+            b'<' if self.starts_with(start, b"<<") => Value::Dict(start),
+            b'[' => {
+                let mut values = Vec::new();
+                let mut position = start + 1;
+                loop {
+                    position = self.trivia(position)?;
+                    if *items == 0 || self.byte(position)?.is_none_or(|byte| byte == b']') {
+                        break;
+                    }
+                    *items -= 1;
+                    let end = match self.value(position)? {
+                        Outcome::Done(end) => end,
+                        Outcome::Failed(_) => break,
+                    };
+                    // Nested arrays are not needed: one level is enough
+                    // for filter lists and `/W`.
+                    let value = match self.byte(position)? {
+                        Some(b'[') => Value::Other,
+                        _ => self.read_value(position, items)?,
+                    };
+                    values.push(value);
+                    position = end;
+                }
+                Value::Array(values)
+            }
+            b'+' | b'-' | b'.' | b'0'..=b'9' => {
+                let end = self.regular(start)?;
+                self.data
+                    .get(start..end)
+                    .and_then(|text| std::str::from_utf8(text).ok())
+                    .and_then(|text| text.parse::<f64>().ok())
+                    .map_or(Value::Other, Value::Number)
+            }
+            _ => Value::Other,
+        })
+    }
+}
