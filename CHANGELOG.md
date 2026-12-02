@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0
+
+This release stabilizes the documented TypeScript API and IR v1 under SemVer. The npm package bundles all six native engines and WebAssembly. The worker engine, React preview, Vite plugin, and `renderToStream()` are experimental. The npm release uses Trusted Publishing with provenance.
+
+[v0.1.1...v1.0.0](https://github.com/RentnerKev/RentnerPDF/compare/v0.1.1...v1.0.0)
+
 ## v0.1.1
 
 The npm package ships the TypeScript API, all six native engines and WebAssembly in one tarball. The runtime selects the engine for the current host.

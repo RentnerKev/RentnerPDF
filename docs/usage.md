@@ -3,7 +3,7 @@
 How to build PDFs with RentnerPDF from TypeScript and React. Coming from another library? Read the guide for [React-PDF](migrating-from-react-pdf.md), [pdfmake](migrating-from-pdfmake.md) or [PDFKit](migrating-from-pdfkit.md) next to this one. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
 
 > [!IMPORTANT]
-> RentnerPDF `0.1.1` is the candidate for the first npm release. Use the source build below until publication. The TypeScript API and IR v1 freeze with `1.0.0`. [API review](planning/05-api.md#api-review-phase-7) · [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a)
+> RentnerPDF `1.0.0` establishes the stable TypeScript API and IR v1 contract. [API review](planning/05-api.md#api-review-phase-7) · [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a)
 
 > [!NOTE]
 > **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
@@ -49,8 +49,8 @@ bun run pack:packages    # TypeScript build and one tarball with the built engin
 Install the tarball from `packages/tarballs/` in your project.
 
 ```sh
-bun add <clone>/packages/tarballs/rentnerkev-pdf-0.1.1.tgz
-npm install <clone>/packages/tarballs/rentnerkev-pdf-0.1.1.tgz
+bun add <clone>/packages/tarballs/rentnerkev-pdf-1.0.0.tgz
+npm install <clone>/packages/tarballs/rentnerkev-pdf-1.0.0.tgz
 ```
 
 The release matrix supplies all six native builds and WebAssembly. A local tarball only includes the engines built from that checkout. `createEngine()` checks that the selected engine can read the IR version the TypeScript API writes.
