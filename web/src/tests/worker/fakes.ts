@@ -61,6 +61,7 @@ export function fakeBackend(
     }
     return {
         name: 'wasm',
+        version: '9.8.7-fake',
         themeWarnings,
         threads: 1,
         render: async (document) => (await renderDetailed(document)).pdf,

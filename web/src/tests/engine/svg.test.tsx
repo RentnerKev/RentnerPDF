@@ -92,6 +92,7 @@ describe('Svg', () => {
             await expect(strict.render(doc)).rejects.toMatchObject({
                 code: 'UNSUPPORTED_IMAGE',
                 path: 'pages[0].children[0]',
+                warning: 'UNSUPPORTED_SVG_FEATURE',
             })
         },
     )

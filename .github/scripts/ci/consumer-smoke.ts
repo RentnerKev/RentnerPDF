@@ -132,10 +132,12 @@ export function registryConfig(
 export function smokeSource(wasm: boolean): string {
     if (!wasm)
         return [
-            "import { engineVersion } from '@rentnerkev/pdf'",
-            'const actual = engineVersion()',
-            'if (actual !== process.argv[2]) throw new Error(`engineVersion ${actual}, expected ${process.argv[2]}`)',
-            'console.log(`native engineVersion ${actual}`)',
+            "import { createEngine } from '@rentnerkev/pdf'",
+            "const engine = await createEngine({ backend: 'native' })",
+            'const actual = engine.version',
+            'await engine.close()',
+            'if (actual !== process.argv[2]) throw new Error(`Engine.version ${actual}, expected ${process.argv[2]}`)',
+            'console.log(`native Engine.version ${actual}`)',
             '',
         ].join('\n')
     return [
@@ -151,12 +153,14 @@ export function smokeSource(wasm: boolean): string {
         'if (actual !== process.argv[2]) throw new Error(`engineVersion ${actual}, expected ${process.argv[2]}`)',
         '// The main package finds the WebAssembly package on its own.',
         "const engine = await createEngine({ backend: 'wasm' })",
+        'if (engine.version !== actual) throw new Error(`Engine.version ${engine.version}, expected ${actual}`)',
         "const pdf = engine.renderSync({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
         "if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') throw new Error('no PDF from the WebAssembly engine')",
         '// The browser worker protocol of @rentnerkev/pdf/worker over a MessageChannel.',
         'const channel = new MessageChannel()',
         'serveRenderWorker(channel.port2)',
         'const worker = await createWorkerEngine({ worker: channel.port1 })',
+        'if (worker.version !== actual) throw new Error(`WorkerEngine.version ${worker.version}, expected ${actual}`)',
         "const fromWorker = await worker.render({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
         'await worker.close()',
         'channel.port2.close()',
@@ -164,7 +168,7 @@ export function smokeSource(wasm: boolean): string {
         '// A closed engine refuses further renders.',
         'await engine.close()',
         "try { engine.renderSync({ pages: [] }); throw new Error('the closed engine rendered') } catch (error) { if (error.code !== 'ENGINE_CLOSED') throw error }",
-        'console.log(`wasm engineVersion ${actual}, ${pdf.length} PDF bytes, worker engine identical`)',
+        'console.log(`wasm Engine.version ${actual}, ${pdf.length} PDF bytes, worker engine identical`)',
         '',
     ].join('\n')
 }

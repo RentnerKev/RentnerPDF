@@ -314,7 +314,7 @@ impl Checker {
             kind.roles()
         );
         if self.strict {
-            return Err(Error::new(ErrorCode::InvalidDocument, message).at(format!("{path}.role")));
+            return Err(Error::strict(WarningCode::UnknownRole, message).at(format!("{path}.role")));
         }
         self.warnings
             .push(Warning::new(WarningCode::UnknownRole, message).at(format!("{path}.role")));
@@ -339,7 +339,7 @@ impl Checker {
             .at(path));
         }
         if self.strict {
-            return Err(Error::new(ErrorCode::InvalidDocument, message).at(path));
+            return Err(Error::strict(WarningCode::MissingAltText, message).at(path));
         }
         self.warnings
             .push(Warning::new(WarningCode::MissingAltText, message).at(path));

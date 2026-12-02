@@ -84,6 +84,8 @@ pub(crate) struct Converted {
     pub(crate) warnings: Vec<String>,
     /// Approximate decoded bytes for the asset cache.
     pub(crate) cost: usize,
+    /// Embedded raster pixels counted against the render's budget.
+    pub(crate) pixels: u64,
 }
 
 /// A rectangle in user units.
@@ -164,7 +166,11 @@ fn cycle(id: &str) -> Error {
 /// size and for reference cycles, [`ErrorCode::LimitExceeded`] beyond the
 /// limits, errors of the text pipeline for text, and
 /// [`ErrorCode::Aborted`] once the render is cancelled.
-pub(crate) fn convert(source: &[u8], text: TextContext<'_>) -> Result<Converted, Error> {
+pub(crate) fn convert(
+    source: &[u8],
+    text: TextContext<'_>,
+    remaining_pixels: u64,
+) -> Result<Converted, Error> {
     let limits = text.limits;
     if source.starts_with(&[0x1F, 0x8B]) {
         return Err(unsupported(
@@ -241,7 +247,8 @@ pub(crate) fn convert(source: &[u8], text: TextContext<'_>) -> Result<Converted,
     let matches = sheet.match_all(&document, depth)?;
     let tree = tree::Tree::new(&document, matches);
     let (width, height, view_box, aspect) = root_size(root)?;
-    let mut converter = convert::Converter::new(&tree, text, budget.saturating_sub(rules));
+    let mut converter =
+        convert::Converter::new(&tree, text, budget.saturating_sub(rules), remaining_pixels);
     if sheet.skipped {
         converter.warn("CSS beyond type, class, id and universal selectors with descendant and child combinators (at-rules, attribute selectors, pseudo-classes)");
     }
@@ -272,7 +279,7 @@ pub(crate) fn convert(source: &[u8], text: TextContext<'_>) -> Result<Converted,
         }
     }
     let drawing = converter.root(root, width, height, view_box, aspect)?;
-    let (warnings, cost) = converter.finish();
+    let (warnings, cost, pixels_left) = converter.finish();
     Ok(Converted {
         drawing,
         width: width as f32,
@@ -280,6 +287,7 @@ pub(crate) fn convert(source: &[u8], text: TextContext<'_>) -> Result<Converted,
         aspect,
         warnings,
         cost,
+        pixels: remaining_pixels - pixels_left,
     })
 }
 

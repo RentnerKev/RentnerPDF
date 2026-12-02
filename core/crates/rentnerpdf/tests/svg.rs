@@ -247,6 +247,80 @@ fn raster_images_inside_svgs_count_against_the_pixel_limit() {
 }
 
 #[test]
+fn embedded_raster_budget_is_checked_before_decoding() {
+    use rentnerpdf::WarningCode;
+
+    let png = fixture("images/rgb.png");
+    // Keep the PNG header and omit the image data.
+    let base64 = base64_encode(&png[..33]);
+    let markup = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/png;base64,{base64}"/></svg>"#
+    );
+    let json = document(r#"{"t":"svg","asset":0}"#);
+    for (max_total_image_pixels, code, warning) in [
+        (799, ErrorCode::LimitExceeded, None),
+        (
+            800,
+            ErrorCode::UnsupportedImage,
+            Some(WarningCode::UnsupportedSvgFeature),
+        ),
+    ] {
+        let engine = Engine::new(EngineOptions {
+            strict: true,
+            limits: Limits {
+                max_total_image_pixels,
+                ..Limits::default()
+            },
+            ..EngineOptions::default()
+        })
+        .expect("engine");
+        let error = engine
+            .render(RenderInput::new(json.as_bytes()).with_assets(vec![markup.as_bytes().to_vec()]))
+            .expect_err("the embedded image is refused");
+        assert_eq!(error.code(), code);
+        assert_eq!(error.warning(), warning);
+        assert_eq!(error.path(), Some("pages[0].children[0]"));
+    }
+}
+
+#[test]
+fn a_cached_svg_uses_the_same_render_budget_as_a_cold_svg() {
+    let png = fixture("images/rgb.png");
+    let base64 = base64_encode(&png);
+    let markup = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><defs><image id="raster" href="data:image/png;base64,{base64}" width="40" height="20"/></defs><use href="#raster"/><use href="#raster"/></svg>"##
+    );
+    let svg = markup.into_bytes();
+    let repeated_svg = document(r#"{"t":"svg","asset":0},{"t":"svg","asset":0}"#);
+    let combined = document(r#"{"t":"image","asset":0},{"t":"svg","asset":1}"#);
+    for warm_cache in [false, true] {
+        let engine = Engine::new(EngineOptions {
+            limits: Limits {
+                max_total_image_pixels: 40 * 20,
+                ..Limits::default()
+            },
+            ..EngineOptions::default()
+        })
+        .expect("engine");
+        let draw_svg = || {
+            engine.render(RenderInput::new(repeated_svg.as_bytes()).with_assets(vec![svg.clone()]))
+        };
+        if warm_cache {
+            draw_svg().expect("both uses share one raster decode");
+            assert!(engine.stats().image_cache_bytes > 0);
+        }
+        let error = engine
+            .render(
+                RenderInput::new(combined.as_bytes()).with_assets(vec![png.clone(), svg.clone()]),
+            )
+            .expect_err("the PNG and the image inside the SVG share the budget");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+        assert_eq!(error.path(), Some("pages[0].children[1]"));
+        draw_svg().expect("a new render starts with the full pixel budget");
+    }
+}
+
+#[test]
 fn a_buffer_is_either_an_image_or_an_svg() {
     let error = render(
         &document(r#"{"t":"svg","asset":0},{"t":"image","asset":0}"#),

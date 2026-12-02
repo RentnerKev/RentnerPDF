@@ -2,8 +2,8 @@
 //!
 //! After shaping, soft hyphens (U+00AD) become hyphenation points
 //! (`manual`, `auto`) or lose their break opportunity (`none`), and `auto`
-//! adds the points that hypher's Knuth–Liang patterns find in the words of
-//! the paragraph's language. Breaking treats a point like any other
+//! adds the points that the Knuth–Liang patterns ([`patterns`]) find in
+//! the words of the paragraph's language. Breaking treats a point like any other
 //! opportunity, with the width of the hyphen added to the line.
 //!
 //! A point only exists at a cluster boundary: one inside a ligature or
@@ -12,7 +12,9 @@
 //! and fonts without a hyphen glyph get no hyphen; their soft hyphens stay
 //! plain break opportunities.
 
-use hypher::Lang;
+mod patterns;
+
+use patterns::Language;
 
 use super::fonts::{FontId, FontRegistry};
 use super::model::{Cluster, Glyph, ShapedParagraph};
@@ -29,20 +31,18 @@ const MIN_SIDE: usize = 2;
 const HYPHENS: [char; 2] = ['\u{2010}', '-'];
 
 /// The languages with embedded patterns, for messages.
-#[cfg(not(any(feature = "hyphenation-dutch", feature = "hyphenation-full")))]
+#[cfg(not(feature = "hyphenation-dutch"))]
 pub(crate) const LANGUAGES: &str = "de, en, es, fr, it";
-#[cfg(all(feature = "hyphenation-dutch", not(feature = "hyphenation-full")))]
+#[cfg(feature = "hyphenation-dutch")]
 pub(crate) const LANGUAGES: &str = "de, en, es, fr, it, nl";
-#[cfg(feature = "hyphenation-full")]
-pub(crate) const LANGUAGES: &str = "the 48 languages of hypher";
 
 /// The patterns for a BCP 47 language tag, chosen by its primary language
 /// subtag: `de-CH` and `de-1996` use German, `en-GB` the (American) English
-/// patterns, which are the only English ones hypher ships.
-pub(crate) fn patterns(tag: &str) -> Option<Lang> {
+/// patterns, the only English ones embedded.
+pub(crate) fn patterns(tag: &str) -> Option<Language> {
     let primary = tag.split(['-', '_']).next()?;
     let code: [u8; 2] = primary.as_bytes().try_into().ok()?;
-    Lang::from_iso(code.map(|byte| byte.to_ascii_lowercase()))
+    Language::from_code(code.map(|byte| byte.to_ascii_lowercase()))
 }
 
 /// Marks the hyphenation points of a shaped paragraph for `style.hyphens`
@@ -126,7 +126,7 @@ fn hyphen_glyph(fonts: &FontRegistry, font: FontId) -> Option<Glyph> {
 /// Adds the pattern hyphenation points of every word: the letters between
 /// white space, split at other characters (`E-Mail`, `l'information`). A
 /// word with a soft hyphen breaks only there (CSS Text 3, `hyphens: auto`).
-fn hyphenate_words(text: &str, clusters: &mut [Cluster], lang: Lang) -> bool {
+fn hyphenate_words(text: &str, clusters: &mut [Cluster], lang: Language) -> bool {
     let mut added = false;
     let mut word_start = None;
     for (offset, c) in text.char_indices().chain([(text.len(), ' ')]) {
@@ -158,22 +158,16 @@ fn hyphenate_words(text: &str, clusters: &mut [Cluster], lang: Lang) -> bool {
 fn hyphenate(
     text: &str,
     clusters: &mut [Cluster],
-    lang: Lang,
+    lang: Language,
     range: std::ops::Range<usize>,
 ) -> bool {
     let letters = &text[range.clone()];
     if letters.chars().nth(MIN_WORD - 1).is_none() {
         return false;
     }
-    let (left, right) = lang.bounds();
     let mut added = false;
-    let mut split = range.start;
-    let syllables =
-        hypher::hyphenate_bounded(letters, lang, left.max(MIN_SIDE), right.max(MIN_SIDE));
-    // The last syllable ends the word, not at a point.
-    let count = syllables.len();
-    for syllable in syllables.take(count.saturating_sub(1)) {
-        split += syllable.len();
+    for point in lang.points(letters, lang.left.max(MIN_SIDE), lang.right.max(MIN_SIDE)) {
+        let split = range.start + point;
         let Ok(index) = clusters.binary_search_by_key(&split, |cluster| cluster.text.start) else {
             // Inside a ligature or another multi-character cluster.
             continue;

@@ -29,6 +29,8 @@ pub fn limits() -> Limits {
         max_depth: 30,
         max_asset_bytes: 1 << 20,
         max_image_pixels: 1 << 20,
+        max_total_image_pixels: 1 << 20,
+        max_letterhead_parse_bytes: 4 << 20,
         max_svg_elements: 2_000,
         ..Limits::default()
     }

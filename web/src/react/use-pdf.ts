@@ -33,6 +33,9 @@ const statusFor = (document: RenderInput | null | undefined): PdfStatus =>
  *     return state.url && <iframe src={state.url} title="Invoice" />
  * }
  * ```
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted: its options and
+ * state may change in a minor release.
  */
 export function usePdf(
     document: RenderInput | null | undefined,

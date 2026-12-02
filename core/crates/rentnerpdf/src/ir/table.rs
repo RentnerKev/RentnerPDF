@@ -5,7 +5,7 @@
 //! A data-driven table (D-09) has no children: `rows` says how many body
 //! rows it has, and each column references its cells in the document's
 //! columnar channel (D-06) as a `{ at, len }` range. Its header row comes
-//! from the columns' `header`s and its footer row from `footer`. Both kinds
+//! from the columns' `header`s and its totals row from `totals`. Both kinds
 //! share the column descriptions (`width`, `align`, `sum`, `format`), the
 //! running totals and the table layout.
 
@@ -38,8 +38,9 @@ pub struct TableNode {
     /// Default `true`.
     pub repeat_header: Option<bool>,
     /// Repeat the footer rows at the bottom of every page the table spans.
-    /// Default `true` (data tables: `false`, their footer holds the grand
-    /// totals); with `false` they appear once, after the last body row.
+    /// Default `true`; with `false` they appear once, after the last body
+    /// row. Data tables: repeats the `totals` row, default `false` (it
+    /// holds the grand totals).
     pub repeat_footer: Option<bool>,
     /// Carried-forward and brought-forward rows with the running sums of
     /// the `sum` columns at every page break of the table.
@@ -54,9 +55,10 @@ pub struct TableNode {
     /// Data tables: classes of the header row built from the columns'
     /// `header`s, for example `font-bold border-b`.
     pub header_class_name: Option<String>,
-    /// Data tables: a footer row with the totals of the `sum` columns.
-    #[cfg_attr(feature = "typescript", ts(as = "Option<TableFooter>"))]
-    pub footer: Option<Box<TableFooter>>,
+    /// Data tables: a row after the body rows with the totals of the
+    /// `sum` columns.
+    #[cfg_attr(feature = "typescript", ts(as = "Option<TableTotals>"))]
+    pub totals: Option<Box<TableTotals>>,
     /// Tailwind CSS v4 utility classes of the table box, for example `text-sm`.
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
@@ -72,7 +74,8 @@ pub struct TableNode {
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
     pub id: Option<String>,
-    pub bookmark: Option<super::Bookmark>,
+    #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
+    pub bookmark: Option<super::BookmarkSetting>,
 }
 
 /// A table child; `t` selects the kind.
@@ -123,15 +126,16 @@ pub struct ChannelRange {
     pub len: u32,
 }
 
-/// The footer row of a data table: the label over the columns before the
-/// first `sum` column, then the total of every `sum` column.
+/// The totals row of a data table, in its footer section: the label over
+/// the columns before the first `sum` column, then the total of every `sum`
+/// column.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct TableFooter {
+pub struct TableTotals {
     /// For example `Total`.
     pub label: Option<String>,
-    /// Classes of the footer row, for example `font-bold border-t`.
+    /// Classes of the totals row, for example `font-bold border-t`.
     pub class_name: Option<String>,
 }
 

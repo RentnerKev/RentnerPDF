@@ -43,7 +43,7 @@ fn convert_with(markup: &str, limits: &Limits) -> Result<Converted, Error> {
         limits,
         cancel: &cancel,
     };
-    convert(markup.as_bytes(), text)
+    convert(markup.as_bytes(), text, limits.max_total_image_pixels)
 }
 
 fn svg(body: &str) -> String {

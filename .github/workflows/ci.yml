@@ -27,16 +27,30 @@ jobs:
         name: rust
         runs-on: ubuntu-latest
         timeout-minutes: 30
+        env:
+            CHECK_DEPENDENT_CARGO_LOCKS: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'dependabot/cargo/') }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
+                  fetch-depth: ${{ env.CHECK_DEPENDENT_CARGO_LOCKS == 'true' && '2' || '1' }}
 
             - name: Install pinned Rust toolchain
               working-directory: core
               # Installs the channel, components and targets from core/rust-toolchain.toml.
               run: rustup toolchain install
+
+            - name: Set up Bun for the Cargo lockfile check
+              if: env.CHECK_DEPENDENT_CARGO_LOCKS == 'true'
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Check dependent Cargo lockfiles
+              if: env.CHECK_DEPENDENT_CARGO_LOCKS == 'true'
+              shell: bash
+              run: bun --no-env-file .github/scripts/ci/cargo-lockfiles.ts "$(git rev-parse HEAD^1)" --check
 
             - name: Check formatting
               working-directory: core
@@ -50,6 +64,27 @@ jobs:
             - name: Test
               working-directory: core
               run: cargo test --locked --workspace
+
+            - name: Compare optional Dutch hyphenation patterns
+              working-directory: core
+              run: cargo test --locked -p rentnerpdf --lib --features hyphenation-dutch text::hyphenation::patterns::tests
+
+            - name: Check bidi conformance (Unicode 18.0.0)
+              # The UAX #9 conformance files of the Unicode version of ICU's
+              # data, pinned by SHA-256 (src/text/bidi/tests/conformance.rs).
+              working-directory: core
+              shell: bash
+              run: |
+                  export RENTNERPDF_UCD_DIR="$RUNNER_TEMP/ucd"
+                  mkdir -p "$RENTNERPDF_UCD_DIR"
+                  for file in BidiTest.txt BidiCharacterTest.txt; do
+                    curl --fail --silent --show-error --location --retry 3 \
+                      --output "$RENTNERPDF_UCD_DIR/$file" \
+                      "https://www.unicode.org/Public/18.0.0/ucd/$file"
+                  done
+                  echo "9af2f882a4ab50912e388f069a673b94eacd82fa6d07d20a3ff7f3c759e905aa  $RENTNERPDF_UCD_DIR/BidiTest.txt" | sha256sum --check --strict
+                  echo "045b24d2c8ab066951bd32fe8c6b4de34647f72b5b1c7df0265f24ab53573e01  $RENTNERPDF_UCD_DIR/BidiCharacterTest.txt" | sha256sum --check --strict
+                  cargo test --locked -p rentnerpdf --lib conformance -- --ignored
 
             - name: Check generated IR types drift
               # web/src/ir/ir.generated.ts is generated from the Rust IR types and committed.

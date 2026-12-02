@@ -48,7 +48,7 @@ describe('page templates in the engine', () => {
         const engine = await createEngine({ fonts: [notoSans] })
         const pdf = await engine.render(
             <Document>
-                <Page numbering={{ format: 'lowerRoman' }}>
+                <Page numbering={{ format: 'lower-roman' }}>
                     <Text>Preface</Text>
                 </Page>
                 <Page numbering={{ start: 1 }}>
@@ -117,7 +117,7 @@ describe('wrap diagnostics', () => {
         )
         expect(result.diagnostics).toEqual([
             {
-                page: 0,
+                pageIndex: 0,
                 path: 'pages[0].children[1]',
                 reason: 'KEEP_TOGETHER',
                 message:
@@ -127,7 +127,7 @@ describe('wrap diagnostics', () => {
                 }),
             },
             {
-                page: 1,
+                pageIndex: 1,
                 path: 'pages[0].children[2]',
                 reason: 'DOES_NOT_FIT',
                 message: expect.stringContaining('does not fit'),
@@ -136,7 +136,7 @@ describe('wrap diagnostics', () => {
                 }),
             },
             {
-                page: 2,
+                pageIndex: 2,
                 path: 'pages[0].children[2]',
                 reason: 'FORCED_OVERSIZE',
                 message: expect.stringContaining('taller than'),

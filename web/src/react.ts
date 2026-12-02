@@ -1,7 +1,8 @@
 // `@rentnerkev/pdf/react` (D-09): React components with the same names and
 // props as the own JSX runtime's, rendered with the app's own `react` and
 // `react-dom` (optional peer dependencies) through `renderToPdf`, and the
-// browser preview helpers `usePdf` and `PdfPreview`.
+// browser preview helpers `usePdf` and `PdfPreview` (experimental: exempt
+// from SemVer in 1.x until promoted).
 export {
     Anchor,
     Cell,
@@ -76,7 +77,7 @@ export type {
     MarkerSelect,
     NumberFormat,
     Orientation,
-    PageNumberStyle,
+    PageNumberFormat,
     PageNumbering,
     PageScope,
     PageSize,
@@ -85,6 +86,6 @@ export type {
     Standard,
     Style,
     StyleLength,
-    TableFooter,
+    TableTotals,
     TextAlign,
 } from './ir/ir.generated.ts'

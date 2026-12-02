@@ -48,7 +48,7 @@ SOFTWARE.
 
 ## Hyphenation patterns
 
-The engine compiles in the hyphenation patterns of [hypher](https://github.com/typst/hypher) 0.1.8 (code: MIT OR Apache-2.0), which converts the [hyph-utf8](https://www.hyphenation.org/tex) pattern files into tries at build time. The default build embeds five languages, each under a permissive license:
+The engine builds its Knuth–Liang tries from the unmodified hyph-utf8 files in `core/crates/rentnerpdf/assets/hyphenation/`. The default build embeds patterns for five languages under their respective licenses. [hyph-utf8 project](https://www.hyphenation.org/tex), [pattern files used by hypher 0.1.8](https://github.com/typst/hypher/tree/d81cc506416bffef2a75ee2dc969d4b41bc36613/patterns)
 
 | Language                   | Pattern file       | Copyright                                                                    | License                               |
 | -------------------------- | ------------------ | ---------------------------------------------------------------------------- | ------------------------------------- |
@@ -88,7 +88,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-The Rust features `hyphenation-dutch` and `hyphenation-full` embed further patterns, some under the LaTeX Project Public License (Dutch: LPPL 1, Copyright (C) 1996 Piet Tutelaers). The npm packages are built without them.
+The optional Cargo feature `hyphenation-dutch` builds and embeds `hyph-nl.tex` (Copyright (C) 1996 Piet Tutelaers, [LPPL version 1 or later](https://www.latex-project.org/lppl/)). The npm packages embed the five default languages.
 
 ## sRGB ICC profiles
 

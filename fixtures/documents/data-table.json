@@ -19,7 +19,7 @@
                     "t": "table",
                     "rowClassName": "odd:bg-gray-100",
                     "headerClassName": "font-bold border-b border-gray-400",
-                    "footer": {
+                    "totals": {
                         "label": "Summe",
                         "className": "font-bold border-t"
                     },

@@ -137,7 +137,7 @@ export function PageTemplates(): PdfElement {
         <Document title="Page templates" lang="de-DE">
             <Page
                 size="A5"
-                numbering={{ format: 'lowerRoman' }}
+                numbering={{ format: 'lower-roman' }}
                 className="px-[15mm] py-[12mm] text-[9pt] leading-[13pt] text-gray-900"
                 footer={
                     <Text className="mt-3 text-center text-gray-500">

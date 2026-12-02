@@ -49,20 +49,20 @@ describe('renderDetailed', () => {
                 code: 'IGNORED_VARIANT',
                 message: expect.stringContaining('`hover:`'),
                 path: 'pages[0]',
-                class: 'hover:p-8',
+                className: 'hover:p-8',
             },
             {
                 code: 'UNKNOWN_CLASS',
                 message: 'unknown class',
                 path: 'pages[0].children[0]',
-                class: 'pading-4',
+                className: 'pading-4',
                 suggestion: 'p-4',
             },
             {
                 code: 'NO_EFFECT',
                 message: 'has no effect on paper',
                 path: 'pages[0].children[0]',
-                class: 'cursor-pointer',
+                className: 'cursor-pointer',
             },
         ])
     })
@@ -92,6 +92,7 @@ describe('strict', () => {
         expect(error).toBeInstanceOf(RentnerPdfError)
         expect(error).toMatchObject({
             code: 'UNSUPPORTED_CLASS',
+            warning: 'UNKNOWN_CLASS',
             path: 'pages[0].children[0]',
         })
         expect(() => engine.renderSync(document)).toThrow(RentnerPdfError)

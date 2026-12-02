@@ -14,7 +14,7 @@ use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::{JsError, wasm_bindgen};
 
-/// Returns the version of the RentnerPDF engine.
+/// The version of the RentnerPDF engine, read into `Engine.version`.
 #[wasm_bindgen(js_name = engineVersion)]
 #[must_use]
 pub fn engine_version() -> String {
@@ -189,6 +189,14 @@ impl EngineOptions {
             "maxFontBytes" => &mut limits.max_font_bytes,
             "maxImagePixels" => {
                 limits.max_image_pixels = limit_u64(value);
+                return Ok(());
+            }
+            "maxTotalImagePixels" => {
+                limits.max_total_image_pixels = limit_u64(value);
+                return Ok(());
+            }
+            "maxLetterheadParseBytes" => {
+                limits.max_letterhead_parse_bytes = limit_u64(value);
                 return Ok(());
             }
             _ => {
@@ -406,8 +414,8 @@ fn render_result(output: &rentnerpdf::RenderOutput) -> Result<JsValue, JsError> 
     let diagnostics = Array::new();
     for diagnostic in &output.diagnostics {
         let object = Object::new();
-        let page = u32::try_from(diagnostic.page()).unwrap_or(u32::MAX);
-        set(&object, "page", &page.into())?;
+        let page_index = u32::try_from(diagnostic.page_index()).unwrap_or(u32::MAX);
+        set(&object, "pageIndex", &page_index.into())?;
         set(&object, "path", &diagnostic.path().into())?;
         set(&object, "reason", &diagnostic.reason().as_str().into())?;
         set(&object, "message", &diagnostic.message().into())?;
@@ -426,7 +434,7 @@ fn warning_array(warnings: &[rentnerpdf::Warning]) -> Result<Array, JsError> {
         set(&object, "message", &warning.message().into())?;
         for (key, value) in [
             ("path", warning.path()),
-            ("class", warning.class()),
+            ("className", warning.class()),
             ("suggestion", warning.suggestion()),
         ] {
             if let Some(value) = value {
@@ -458,7 +466,7 @@ export interface RenderResult {
 /** Why content moved to another page or was forced onto one. */
 export interface WrapDiagnostic {
     /** Index of the output page, from 0. */
-    page: number;
+    pageIndex: number;
     /** IR path of the node, for example `pages[0].children[2]`. */
     path: string;
     /** Stable reason such as `KEEP_WITH_NEXT`. */
@@ -502,7 +510,7 @@ export interface RenderWarning {
     /** IR path of the node, for example `pages[0].children[2]`. */
     path?: string;
     /** The class the warning is about. */
-    class?: string;
+    className?: string;
     /** A replacement class ("did you mean"). */
     suggestion?: string;
 }

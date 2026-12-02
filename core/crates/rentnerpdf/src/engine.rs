@@ -220,6 +220,9 @@ impl<'a> RenderInput<'a> {
     /// set when the render is called, so a font registered meanwhile does
     /// not change the output. A set of another engine fails the render with
     /// [`ErrorCode::InvalidDocument`].
+    ///
+    /// **Experimental:** exempt from SemVer in 1.x until promoted, like
+    /// [`FontSet`].
     #[must_use]
     pub fn with_fonts(mut self, fonts: FontSet) -> Self {
         self.fonts = Some(fonts);
@@ -613,7 +616,7 @@ impl Engine {
         if self.strict
             && let Some(missing) = output.warnings.first()
         {
-            let mut error = Error::new(ErrorCode::FontNotFound, missing.message());
+            let mut error = Error::strict(missing.code(), missing.message());
             if let Some(path) = missing.path() {
                 error = error.at(path);
             }

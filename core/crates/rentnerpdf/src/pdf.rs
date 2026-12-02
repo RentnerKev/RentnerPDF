@@ -40,7 +40,7 @@ use crate::display::{
     PageLabel, PdfPageItem, Position,
 };
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, PageNumberStyle};
+use crate::ir::{Document, PageNumberFormat};
 use crate::text::{FontRegistry, ShapedGlyph};
 
 struct PdfGlyph<'a>(&'a ShapedGlyph);
@@ -387,11 +387,11 @@ fn outline(entries: &[OutlineEntry]) -> Outline {
 /// A page label as krilla writes it into `/PageLabels`.
 fn page_label(label: PageLabel) -> PdfPageLabel {
     let style = match label.style {
-        PageNumberStyle::Decimal => NumberingStyle::Arabic,
-        PageNumberStyle::LowerRoman => NumberingStyle::LowerRoman,
-        PageNumberStyle::UpperRoman => NumberingStyle::UpperRoman,
-        PageNumberStyle::LowerAlpha => NumberingStyle::LowerAlpha,
-        PageNumberStyle::UpperAlpha => NumberingStyle::UpperAlpha,
+        PageNumberFormat::Decimal => NumberingStyle::Arabic,
+        PageNumberFormat::LowerRoman => NumberingStyle::LowerRoman,
+        PageNumberFormat::UpperRoman => NumberingStyle::UpperRoman,
+        PageNumberFormat::LowerAlpha => NumberingStyle::LowerAlpha,
+        PageNumberFormat::UpperAlpha => NumberingStyle::UpperAlpha,
     };
     let number = u32::try_from(label.number).ok().and_then(NonZeroU32::new);
     PdfPageLabel::new(Some(style), None, number)

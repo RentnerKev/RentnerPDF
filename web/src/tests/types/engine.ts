@@ -11,8 +11,12 @@ import type {
     ir,
     Limits,
     PageSize,
+    RentnerPdfError,
+    RentnerPdfWarningCode,
     Style,
 } from '../../index.ts'
+// @ts-expect-error: replaced by `Engine.version`
+import type { engineVersion } from '../../index.ts'
 import type {
     PageNumbering as ReactPageNumbering,
     Style as ReactStyle,
@@ -99,8 +103,16 @@ export const propTypes: true[] = [
     true satisfies Equal<ReactPageNumbering, ir.PageNumbering>,
 ]
 
+// Engines report their version; strict mode errors the warning they came from.
+export const versions: string[] = [engine.version]
+export const strictWarning = (
+    error: RentnerPdfError,
+): RentnerPdfWarningCode | undefined => error.warning
+export type RemovedEngineVersion = typeof engineVersion
+
 // The worker engine shares the lifecycle; `terminate()` became `close()`.
 export async function workerLifecycle(worker: WorkerEngine): Promise<void> {
+    worker.version satisfies string
     await worker.registerFont(new ArrayBuffer(4))
     await worker.close()
     worker satisfies Disposable & AsyncDisposable

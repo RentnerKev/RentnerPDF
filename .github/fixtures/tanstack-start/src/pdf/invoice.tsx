@@ -1,5 +1,5 @@
 // A DIN 5008 invoice letter with the React components: logo, address
-// field, a data table with running totals and a totals footer, and
+// field, a data table with running totals and a totals row, and
 // "Seite x von y" in the footer of every page.
 import type { TableColumn } from '@rentnerkev/pdf'
 import {
@@ -117,7 +117,7 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
                         carryForwardLabel: 'Übertrag',
                         broughtForwardLabel: 'Übertrag',
                     }}
-                    footer={{ label: 'Nettobetrag' }}
+                    totals={{ label: 'Nettobetrag' }}
                 />
                 <View className="mt-3 ml-auto flex w-[70mm] flex-col gap-1 text-[9pt] break-inside-avoid">
                     <Total label="Umsatzsteuer 19 %" cents={vat} />

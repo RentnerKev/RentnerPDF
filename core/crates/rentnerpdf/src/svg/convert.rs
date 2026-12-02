@@ -116,13 +116,21 @@ pub(super) struct Converter<'t, 'a, 'input> {
     /// Geometry of `path`, `polyline` and `polygon`, which has no units.
     paths: HashMap<NodeId, Option<Arc<VectorPath>>>,
     gradients: Gradients,
+    /// Remaining raster pixels before decoding embedded images.
+    remaining_pixels: u64,
+    /// Each image node decodes once, even when reused by `<use>` or bounds.
     images: HashMap<NodeId, Option<Arc<RasterImage>>>,
     /// Clip paths being converted, innermost last.
     clips: Vec<NodeId>,
 }
 
 impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
-    pub(super) fn new(tree: &'t Tree<'a, 'input>, text: TextContext<'t>, budget: u64) -> Self {
+    pub(super) fn new(
+        tree: &'t Tree<'a, 'input>,
+        text: TextContext<'t>,
+        budget: u64,
+        remaining_pixels: u64,
+    ) -> Self {
         Self {
             tree,
             typesetter: Typesetter::new(text),
@@ -135,6 +143,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             active: vec![false; tree.document.descendants().count()],
             paths: HashMap::new(),
             gradients: Gradients::default(),
+            remaining_pixels,
             images: HashMap::new(),
             clips: Vec::new(),
         }
@@ -147,8 +156,8 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }
     }
 
-    /// The warnings and the approximate decoded bytes for the asset cache.
-    pub(super) fn finish(self) -> (Vec<String>, usize) {
+    /// Warnings, approximate decoded bytes and the remaining raster pixel budget.
+    pub(super) fn finish(self) -> (Vec<String>, usize, u64) {
         let instances = (self.initial - self.budget) as usize;
         let segments = MAX_PATH_SEGMENTS - self.segments_left;
         let text_bytes = self.limits.max_text_bytes - self.text_bytes;
@@ -161,7 +170,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             .saturating_add(instances.saturating_mul(64))
             .saturating_add(segments.saturating_mul(std::mem::size_of::<Segment>()))
             .saturating_add(text_bytes.saturating_mul(20));
-        (self.warnings, bytes)
+        (self.warnings, bytes, self.remaining_pixels)
     }
 
     /// Charges `count` elements to the budget.
@@ -923,7 +932,9 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         let image = match self.images.get(&node.id()) {
             Some(image) => image.clone(),
             None => {
-                let image = match href(node).map(|href| image::read(href, self.limits)) {
+                let image = match href(node)
+                    .map(|href| image::read(href, self.limits, &mut self.remaining_pixels))
+                {
                     None => None,
                     Some(result) => match result? {
                         Ok(image) => Some(image),

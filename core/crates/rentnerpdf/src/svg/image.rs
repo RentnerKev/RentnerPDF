@@ -9,7 +9,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
 use base64::engine::{DecodePaddingMode, general_purpose};
 
-use crate::assets::{RasterImage, read_raster};
+use crate::assets::{RasterImage, read_embedded_raster};
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 
@@ -38,11 +38,12 @@ pub(super) fn is_data_url(href: &str) -> bool {
 ///
 /// # Errors
 ///
-/// [`ErrorCode::LimitExceeded`] for an image beyond `max_image_pixels`;
-/// images that cannot be drawn are `Ok(Err(_))`.
+/// [`ErrorCode::LimitExceeded`] beyond the per-image or remaining render
+/// pixel budget. Images that cannot be drawn are `Ok(Err(_))`.
 pub(super) fn read(
     href: &str,
     limits: &Limits,
+    remaining_pixels: &mut u64,
 ) -> Result<Result<Arc<RasterImage>, Skipped>, Error> {
     if !is_data_url(href) {
         return Ok(Err(Skipped::External));
@@ -84,7 +85,7 @@ pub(super) fn read(
     } else {
         payload.into_owned()
     };
-    match read_raster(Arc::new(bytes), limits) {
+    match read_embedded_raster(bytes, limits, remaining_pixels) {
         Ok(image) => Ok(Ok(Arc::new(image))),
         Err(error) if error.code() == ErrorCode::LimitExceeded => Err(Error::new(
             ErrorCode::LimitExceeded,

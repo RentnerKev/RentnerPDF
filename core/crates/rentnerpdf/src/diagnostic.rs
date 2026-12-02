@@ -80,10 +80,10 @@ impl WrapDiagnostic {
         Self { page, path, reason }
     }
 
-    /// Index of the output page, from 0: where the content was forced, or
-    /// the page it could not stay on.
+    /// Index of the output page, from 0 (not the printed page number):
+    /// where the content was forced, or the page it could not stay on.
     #[must_use]
-    pub fn page(&self) -> usize {
+    pub fn page_index(&self) -> usize {
         self.page
     }
 

@@ -91,6 +91,9 @@ async function renderInWorker<T>(
  * })
  * const pdf = await engine.render(<Invoice invoice={invoice} />, { signal })
  * ```
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted: the API of
+ * `@rentnerkev/pdf/worker` and its protocol may change in a minor release.
  */
 export async function createWorkerEngine({
     worker,
@@ -98,6 +101,7 @@ export async function createWorkerEngine({
     ...options
 }: WorkerEngineOptions): Promise<WorkerEngine> {
     let connection: WorkerConnection
+    let version: string
     let themeWarnings: WorkerEngine['themeWarnings']
     try {
         const prepared = prepareEngineOptions(options)
@@ -121,6 +125,7 @@ export async function createWorkerEngine({
             [],
         )
         if (reply.type !== 'ready') throw unexpected(reply)
+        version = reply.version
         themeWarnings = engineThemeWarnings(
             prepared.themeWarnings,
             reply.themeWarnings,
@@ -143,6 +148,7 @@ export async function createWorkerEngine({
 
     return {
         backend: 'wasm',
+        version,
         themeWarnings,
         render: (input, renderOptions) =>
             lifecycle.run(renderOptions?.signal, (signal) =>

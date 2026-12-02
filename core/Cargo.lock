@@ -656,7 +656,6 @@ dependencies = [
  "icu_locale_core",
  "icu_properties_data",
  "icu_provider",
- "unicode-bidi",
  "zerotrie",
  "zerovec",
 ]
@@ -1238,8 +1237,10 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "fearless_simd 0.7.0",
+ "gif",
  "harfrust",
  "hayro",
+ "hayro-syntax",
  "hypher",
  "icu_properties",
  "icu_segmenter",

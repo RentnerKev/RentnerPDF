@@ -34,7 +34,7 @@ describe('page templates', () => {
         const ir = renderToIrSync(
             <Document>
                 <Page
-                    numbering={{ start: 3, format: 'lowerRoman' }}
+                    numbering={{ start: 3, format: 'lower-roman' }}
                     header={<Text className="text-xs">Report</Text>}
                     footer={
                         <Text className="text-right">
@@ -52,7 +52,7 @@ describe('page templates', () => {
             </Document>,
         )
         expect(ir.pages[0]).toEqual({
-            numbering: { start: 3, format: 'lowerRoman' },
+            numbering: { start: 3, format: 'lower-roman' },
             header: { t: 'text', text: 'Report', className: 'text-xs' },
             footer: {
                 t: 'text',
@@ -79,7 +79,7 @@ describe('page templates', () => {
                 <Page
                     footer={
                         <Text>
-                            <PageNumber format="upperRoman" />/
+                            <PageNumber format="upper-roman" />/
                             <TotalPages scope="section" />
                         </Text>
                     }
@@ -96,7 +96,7 @@ describe('page templates', () => {
             page(
                 {
                     footer: text([
-                        pageNumber({ format: 'upperRoman' }),
+                        pageNumber({ format: 'upper-roman' }),
                         '/',
                         totalPages({ scope: 'section' }),
                     ]),

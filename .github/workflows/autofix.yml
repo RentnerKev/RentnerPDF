@@ -7,6 +7,7 @@ on:
 
 permissions:
     contents: read
+    pull-requests: read
 
 concurrency:
     group: autofix-${{ github.event.pull_request.number || github.ref }}
@@ -21,20 +22,52 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
+                  fetch-depth: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'dependabot/cargo/') && '0' || '1' }}
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: 1.4.5
 
+            - name: Verify the Dependabot Cargo update
+              id: cargo
+              if: >-
+                  github.event_name == 'pull_request' &&
+                  github.base_ref == 'main' &&
+                  github.event.pull_request.head.repo.full_name == github.repository &&
+                  startsWith(github.head_ref, 'dependabot/cargo/')
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: |
+                  [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+                  mkdir "$RUNNER_TEMP/cargo-lock-automation"
+                  git archive "$BASE_SHA" .github/scripts | tar -x -C "$RUNNER_TEMP/cargo-lock-automation"
+                  bun --no-env-file "$RUNNER_TEMP/cargo-lock-automation/.github/scripts/security/dependabot-cargo.ts"
+
+            - name: Checkout the verified Dependabot head
+              if: steps.cargo.outputs.head != ''
+              env:
+                  DEPENDABOT_HEAD: ${{ steps.cargo.outputs.head }}
+              run: git switch --detach "$DEPENDABOT_HEAD"
+
             - name: Install pinned Rust toolchain
               working-directory: core
               run: rustup toolchain install
 
+            - name: Synchronize dependent Cargo lockfiles
+              if: steps.cargo.outputs.head != ''
+              env:
+                  CARGO_MERGE_BASE: ${{ steps.cargo.outputs.base }}
+              run: bun --no-env-file "$RUNNER_TEMP/cargo-lock-automation/.github/scripts/ci/cargo-lockfiles.ts" "$CARGO_MERGE_BASE"
+
             - name: Install locked dependencies without lifecycle scripts
+              if: steps.cargo.outputs.head == ''
               run: bun --no-env-file install --frozen-lockfile --ignore-scripts
 
             - name: Format maintained source, configuration, and documentation
+              if: steps.cargo.outputs.head == ''
               shell: bash
               # autofix.ci forbids .github changes; workflow checks validate those files.
               # Bun fmt formats TypeScript, JSON, TOML and Markdown; rustfmt formats Rust.
@@ -76,7 +109,8 @@ jobs:
                     git ls-files --others --exclude-standard -z
                   )
 
-            - name: Apply formatting fixes
+            - name: Apply fixes
               uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1.3.4
               with:
-                  commit-message: 'style: apply automatic formatting'
+                  commit-message: >-
+                      ${{ steps.cargo.outputs.head != '' && 'chore: sync dependent Cargo lockfiles' || 'style: apply automatic formatting' }}

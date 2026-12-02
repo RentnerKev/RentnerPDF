@@ -70,6 +70,9 @@ export const clientImportMessage = (
  *
  * export default defineConfig({ plugins: [rentnerPdf(), tanstackStart(), nitro()] })
  * ```
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted: it follows
+ * Nitro's module API, which still changes quickly.
  */
 export function rentnerPdf(
     options: RentnerPdfViteOptions = {},

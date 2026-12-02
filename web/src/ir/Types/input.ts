@@ -3,7 +3,8 @@
 // content in `src`, and data-driven tables their rows in `data`. Neither
 // travels inside the JSON (D-06): the engine's encoder moves the content
 // into separate asset buffers (`asset`) and the table cells into the
-// columnar channel (`rows`, the columns' `text` and `values`).
+// columnar channel (`rows`, the columns' `text` and `values`). Lists are
+// readonly: the encoder never changes a document.
 import type {
     Attachment,
     CellNode,
@@ -63,17 +64,17 @@ export type SvgNodeInput = Omit<SvgNode, 'asset'> & {
 
 /** A view node whose subtree may contain image nodes with bytes. */
 export type ViewNodeInput = Omit<ViewNode, 'children'> & {
-    children?: NodeInput[]
+    children?: readonly NodeInput[]
 }
 
 /** A table cell whose content may contain image nodes with bytes. */
 export type CellNodeInput = Omit<CellNode, 'children'> & {
-    children?: NodeInput[]
+    children?: readonly NodeInput[]
 }
 
 /** A table row of cells. */
 export type RowNodeInput = Omit<RowNode, 'children'> & {
-    children?: ({ t: 'cell' } & CellNodeInput)[]
+    children?: readonly ({ t: 'cell' } & CellNodeInput)[]
 }
 
 /**
@@ -90,8 +91,8 @@ export type TableNodeInput = Omit<
     TableNode,
     'children' | 'columns' | 'rows'
 > & {
-    children?: ({ t: 'row' } & RowNodeInput)[]
-    columns?: TableColumnInput[]
+    children?: readonly ({ t: 'row' } & RowNodeInput)[]
+    columns?: readonly TableColumnInput[]
     /**
      * The rows of a data-driven table: objects whose `key` properties the
      * columns show. The encoder writes their cells to the columnar channel.
@@ -129,7 +130,7 @@ export type PageInput = Omit<
     | 'even'
     | 'last'
 > & {
-    children?: NodeInput[]
+    children?: readonly NodeInput[]
     letterhead?: LetterheadInput
     header?: NodeInput
     footer?: NodeInput
@@ -148,6 +149,6 @@ export type DocumentInput = Omit<
     'v' | 'pages' | 'channel' | 'attachments'
 > & {
     v?: number
-    pages: PageInput[]
-    attachments?: AttachmentInput[]
+    pages: readonly PageInput[]
+    attachments?: readonly AttachmentInput[]
 }

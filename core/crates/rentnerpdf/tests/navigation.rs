@@ -138,6 +138,11 @@ fn ids_and_link_targets_are_validated_with_paths() {
             "pages[0].children[0].bookmark.title",
             "needs a title",
         ),
+        (
+            r#"{"t":"text","text":"Draft","role":"h2","bookmark":{"level":0}}"#,
+            "pages[0].children[0].bookmark.level",
+            "`bookmark: false` keeps a node out of the outline",
+        ),
     ];
     for (children, path, message) in cases {
         let error = render(&document(&[page(children)])).expect_err(children);
@@ -145,6 +150,13 @@ fn ids_and_link_targets_are_validated_with_paths() {
         assert_eq!(error.path(), Some(path), "{error}");
         assert!(error.message().contains(message), "{error}");
     }
+    // `false` is the only boolean a bookmark takes.
+    let error = render(&document(&[page(
+        r#"{"t":"text","text":"a","bookmark":true}"#,
+    )]))
+    .expect_err("bookmark: true");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument, "{error}");
+    assert!(error.message().contains("`false` or a bookmark"), "{error}");
     // Scheme names are case-insensitive.
     render(&document(&[page(
         r#"{"t":"view","href":"HTTPS://example.com"}"#,
@@ -156,7 +168,7 @@ fn ids_and_link_targets_are_validated_with_paths() {
 fn headings_and_bookmarks_build_the_outline() {
     let pdf = render(&document(&[
         page(
-            r#"{"t":"text","text":"Report","role":"h1"},{"t":"text","text":"Summary\n  of results","role":"h2"},{"t":"text","text":"Draft note","role":"h2","bookmark":{"level":0}},{"t":"image","asset":0,"bookmark":{"title":"Logo","level":3}}"#,
+            r#"{"t":"text","text":"Report","role":"h1"},{"t":"text","text":"Summary\n  of results","role":"h2"},{"t":"text","text":"Draft note","role":"h2","bookmark":false},{"t":"image","asset":0,"bookmark":{"title":"Logo","level":3}}"#,
         ),
         page(
             r#"{"t":"text","text":"Appendix","role":"h1","bookmark":{"title":"Appendix A"}},{"t":"view","bookmark":{"title":"Tables"},"className":"h-4"}"#,
@@ -168,7 +180,7 @@ fn headings_and_bookmarks_build_the_outline() {
     let png = common::fixture("images/rgb.png");
     let json = document(&[
         page(
-            r#"{"t":"text","text":"Report","role":"h1"},{"t":"text","text":"Summary\n  of results","role":"h2"},{"t":"text","text":"Draft note","role":"h2","bookmark":{"level":0}},{"t":"image","asset":0,"bookmark":{"title":"Logo","level":3}}"#,
+            r#"{"t":"text","text":"Report","role":"h1"},{"t":"text","text":"Summary\n  of results","role":"h2"},{"t":"text","text":"Draft note","role":"h2","bookmark":false},{"t":"image","asset":0,"bookmark":{"title":"Logo","level":3}}"#,
         ),
         page(
             r#"{"t":"text","text":"Appendix","role":"h1","bookmark":{"title":"Appendix A"}},{"t":"view","bookmark":{"title":"Tables"},"className":"h-4"}"#,
