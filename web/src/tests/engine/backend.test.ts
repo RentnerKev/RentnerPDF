@@ -89,7 +89,7 @@ describe('backend selection', () => {
             await expect(
                 createBackend(backend, options, undefined, loaders),
             ).rejects.toThrow(
-                'reads IR version 7, but this package writes version 0',
+                'reads IR version 7, but this package writes version 1',
             )
         }
     })

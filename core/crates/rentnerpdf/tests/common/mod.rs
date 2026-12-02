@@ -356,7 +356,7 @@ pub fn long_document(paragraphs: usize) -> String {
         })
         .collect();
     format!(
-        r#"{{"v":0,"pages":[{{"size":"A4","className":"p-12","children":[{}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"size":"A4","className":"p-12","children":[{}]}}]}}"#,
         children.join(",")
     )
 }

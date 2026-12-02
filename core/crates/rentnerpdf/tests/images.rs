@@ -13,7 +13,7 @@ fn rgb() -> Vec<u8> {
 /// A page of `width` × `height` pt with the given children (JSON).
 fn document(width: u32, height: u32, children: &str) -> String {
     format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":{width},"height":{height}}},"children":[{children}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"size":{{"width":{width},"height":{height}}},"children":[{children}]}}]}}"#
     )
 }
 

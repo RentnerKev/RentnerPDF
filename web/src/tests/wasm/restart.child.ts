@@ -45,7 +45,7 @@ const options: BackendOptions = {
 const hebrew = fixture('fonts/NotoSansHebrew-Regular.ttf')
 const ir = new TextEncoder().encode(
     JSON.stringify({
-        v: 0,
+        v: 1,
         pages: [
             {
                 children: [

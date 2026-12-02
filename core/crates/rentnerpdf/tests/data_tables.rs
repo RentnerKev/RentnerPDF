@@ -49,7 +49,7 @@ impl Channel {
 /// A one-page document around `table` with the channel in assets 0–2.
 fn document(table: Value) -> String {
     json!({
-        "v": 0,
+        "v": 1,
         "pages": [{ "className": "p-[20mm] text-[10pt]", "children": [
             { "t": "text", "text": "Kontoauszug" },
             table,
@@ -193,7 +193,10 @@ fn invalid_data_tables_are_rejected_with_their_path() {
         (
             changed(|table| {
                 table["columns"][2]["sum"] = json!(false);
-                table["runningTotals"] = Value::Null;
+                table
+                    .as_object_mut()
+                    .expect("table")
+                    .remove("runningTotals");
             }),
             "totals",
             "needs a column with `sum: true`",
@@ -307,7 +310,7 @@ fn channel_buffers_are_not_images() {
     let (table, mut buffers) = ledger(2);
     buffers.push(Vec::new());
     let json = json!({
-        "v": 0,
+        "v": 1,
         "pages": [{ "children": [table, { "t": "image", "asset": 1 }] }],
         "channel": { "text": 0, "ends": 1, "values": 2 },
     })
@@ -317,7 +320,7 @@ fn channel_buffers_are_not_images() {
     assert!(error.message().contains("columnar channel"), "{error}");
 
     let json = json!({
-        "v": 0,
+        "v": 1,
         "pages": [{}],
         "channel": { "text": 0, "ends": 0 },
     })
@@ -406,7 +409,7 @@ fn data_tables_work_in_page_templates() {
     let lines = channel.text(&["Kontoauszug 12/2026", "Konto 4711"]);
     let table = ledger_in(&mut channel, 120);
     let json = json!({
-        "v": 0,
+        "v": 1,
         "pages": [{
             "className": "p-[20mm] text-[10pt]",
             "header": {

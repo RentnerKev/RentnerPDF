@@ -168,7 +168,7 @@ fn rendering_markup_checks_assets_and_fields_like_json() {
     // A JSON document with a channel next to it is an error.
     let error = engine
         .render(
-            RenderInput::new(br#"{"v":0,"pages":[{}]}"#)
+            RenderInput::new(br#"{"v":1,"pages":[{}]}"#)
                 .with_channel(rentnerpdf::ir::DataChannel::default()),
         )
         .expect_err("channel next to JSON");

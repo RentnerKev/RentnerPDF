@@ -46,6 +46,6 @@ pub fn render(engine: &Engine, input: RenderInput<'_>) {
 /// A one-page IR document (JSON) with the given children.
 pub fn document(children: &str) -> String {
     format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":300,"height":300}},"children":[{children}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"size":{{"width":300,"height":300}},"children":[{children}]}}]}}"#
     )
 }

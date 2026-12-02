@@ -268,8 +268,8 @@ fn page() -> impl Strategy<Value = Value> {
 
 fn document() -> impl Strategy<Value = Value> {
     (prop::collection::vec(page(), 1..3), optional(text())).prop_map(|(pages, title)| match title {
-        Some(title) => json!({ "v": 0, "meta": { "title": title }, "pages": pages }),
-        None => json!({ "v": 0, "pages": pages }),
+        Some(title) => json!({ "v": 1, "meta": { "title": title }, "pages": pages }),
+        None => json!({ "v": 1, "pages": pages }),
     })
 }
 

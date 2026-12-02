@@ -95,7 +95,7 @@ describe('factories', () => {
             lang: 'en',
             alt: 'Total',
         })
-        expect(JSON.stringify(document())).toBe('{"v":0,"pages":[]}')
+        expect(JSON.stringify(document())).toBe('{"v":1,"pages":[]}')
         expect(JSON.stringify(page({ className: undefined }, []))).toBe('{}')
     })
 

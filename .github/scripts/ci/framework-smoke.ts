@@ -276,7 +276,7 @@ function checkOutput(output: string, preset: Preset): void {
 
 /**
  * Removes installed RentnerPDF packages from an existing project: staged
- * builds share one version (0.0.0), and Bun keeps an extracted package of
+ * builds can share a version, and Bun keeps an extracted package of
  * the same version instead of the rebuilt tarball.
  */
 export function removeInstalledPackages(project: string): string[] {
@@ -368,7 +368,7 @@ export async function frameworkSmoke(
         join(dirname(options.index), 'tarballs'),
         options.relayNpm ? npmRelay : undefined,
     )
-    // A private install cache, so a rebuilt 0.0.0 never comes from an old run.
+    // A private install cache keeps a rebuilt version separate from older runs.
     const cache = mkdtempSync(join(tmpdir(), 'rentnerpdf-bun-cache-'))
     const temporary = [cache]
     const env = { ...process.env, ...options.env, BUN_INSTALL_CACHE_DIR: cache }

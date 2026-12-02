@@ -6,6 +6,8 @@ import {
     waitForPublication,
 } from '../../scripts/release/registry.ts'
 import type { RegistrySnapshot } from '../../scripts/release/Types/registry.types.ts'
+import { releasePackageNames } from '../../scripts/release/packages.ts'
+import { publishedStageId } from '../../scripts/release/stage.ts'
 
 const expected = {
     name: '@rentnerkev/example',
@@ -14,16 +16,31 @@ const expected = {
 }
 const published = { ...expected, dist: { integrity: expected.integrity } }
 
+test('only accepts an npm stage ID paired with the verified tarball', () => {
+    const stage = {
+        ...expected,
+        stageId: '01234567-89ab-cdef-0123-456789abcdef',
+    }
+    expect(publishedStageId(stage, expected)).toBe(stage.stageId)
+    expect(publishedStageId({ [expected.name]: stage }, expected)).toBe(
+        stage.stageId,
+    )
+    expect(() =>
+        publishedStageId({ ...stage, integrity: 'sha512-different' }, expected),
+    ).toThrow('verified tarball')
+})
+
 test('limits registry requests to public suite identities and canonical stable versions', () => {
-    for (const packageName of ['pdf']) {
-        expect(registryPackagePath(`@rentnerkev/${packageName}`)).toBe(
-            `@rentnerkev%2F${packageName}`,
+    for (const packageName of releasePackageNames()) {
+        expect(registryPackagePath(packageName)).toBe(
+            packageName.replaceAll('/', '%2F'),
         )
     }
     for (const invalid of [
         '@rentnerkev/menu',
         'https://evil.invalid',
         '@rentnerkev/tooltips/secret',
+        '@rentnerkev/pdf-darwin-x64',
         '@other/package',
     ]) {
         expect(() => registryPackagePath(invalid)).toThrow(

@@ -3,7 +3,7 @@
 How to build PDFs with RentnerPDF from TypeScript and React. Coming from another library? Read the guide for [React-PDF](migrating-from-react-pdf.md), [pdfmake](migrating-from-pdfmake.md) or [PDFKit](migrating-from-pdfkit.md) next to this one. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
 
 > [!IMPORTANT]
-> RentnerPDF is pre-release: there is **no npm package yet**. Install it from packed tarballs (below). The API is a release candidate: the [API review](planning/05-api.md#api-review-phase-7) and the [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a) are decided, and the API freezes with `1.0.0`.
+> RentnerPDF `0.1.0` is the candidate for the first npm release. Install it from the packed tarballs below until publication. The TypeScript API and IR v1 freeze with `1.0.0`. [API review](planning/05-api.md#api-review-phase-7) · [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a)
 
 > [!NOTE]
 > **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
@@ -56,12 +56,12 @@ bun run build:wasm
 bun run build:ts && bun .github/scripts/release/assemble-packages.ts --native web/src/native --wasm web/src/wasm/pkg --out packages
 ```
 
-`packages/tarballs/` then holds `rentnerkev-pdf-0.0.0.tgz`, the native package of this machine (for example `rentnerkev-pdf-win32-x64-msvc-0.0.0.tgz`) and, with the second command, `rentnerkev-pdf-wasm-0.0.0.tgz`. Install the main package together with the engine you need:
+`packages/tarballs/` then holds `rentnerkev-pdf-0.1.0.tgz`, the native package of this machine (for example `rentnerkev-pdf-win32-x64-msvc-0.1.0.tgz`) and, with the second command, `rentnerkev-pdf-wasm-0.1.0.tgz`. Install the main package together with the engine you need:
 
 ```sh
-bun add <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.0.0.tgz
-npm install <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.0.0.tgz
-bun add <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-wasm-0.0.0.tgz   # macOS
+bun add <clone>/packages/tarballs/rentnerkev-pdf-0.1.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.1.0.tgz
+npm install <clone>/packages/tarballs/rentnerkev-pdf-0.1.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.1.0.tgz
+bun add <clone>/packages/tarballs/rentnerkev-pdf-0.1.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-wasm-0.1.0.tgz   # macOS
 ```
 
 `bun run build:native` builds the native package for the machine it runs on; on other platforms use the WebAssembly tarball. Bun prints a 404 warning for the native package (for example `GET https://registry.npmjs.org/@rentnerkev%2fpdf-win32-x64-msvc - 404`) because the main package's optional dependency is not on npm yet; the tarball next to it satisfies it.

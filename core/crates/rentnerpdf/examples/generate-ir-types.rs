@@ -9,7 +9,7 @@ use std::path::Path;
 use rentnerpdf::ir::{
     AlignItems, AlignSelf, Attachment, Bookmark, BorderStyle, BreakBetween, BreakInside, CellNode,
     ChannelRange, CustomPageSize, DataChannel, Dir, Display, Document, FacturX, FacturXLevel,
-    FlexDirection, FlexWrap, FontStretch, FontStyle, HeaderScope, Hyphens, ImageNode,
+    FlexDirection, FlexWrap, FontStretch, FontStyle, HeaderScope, Hyphens, IR_VERSION, ImageNode,
     JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta,
     NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
     PageNumberField, PageNumberFormat, PageNumbering, PageScope, PageSize, PageVariant,
@@ -88,8 +88,9 @@ fn main() -> std::io::Result<()> {
         ObjectPosition::decl(&config),
         VerticalAlign::decl(&config),
     ];
-    let mut output = String::from(
-        "// Generated from core/crates/rentnerpdf/src/ir.rs by `bun run ir:generate`. Do not edit.\n",
+    let mut output = format!(
+        "// Generated from core/crates/rentnerpdf/src/ir.rs by `bun run ir:generate`. Do not edit.\n\
+         // IR schema version: {IR_VERSION}.\n",
     );
     for declaration in declarations {
         output.push_str("\nexport ");

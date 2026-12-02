@@ -21,7 +21,7 @@ use crate::error::{Error, ErrorCode};
 /// let engine = Engine::new(EngineOptions::default())?;
 /// let token = CancelToken::new();
 /// token.cancel();
-/// let input = RenderInput::new(br#"{"v":0,"pages":[{}]}"#).with_cancel(token);
+/// let input = RenderInput::new(br#"{"v":1,"pages":[{}]}"#).with_cancel(token);
 /// let error = engine.render(input).unwrap_err();
 /// assert_eq!(error.code(), ErrorCode::Aborted);
 /// # Ok::<(), rentnerpdf::Error>(())

@@ -27,7 +27,7 @@ fn css(path: &str) -> String {
 /// A page with one view of class `classes`.
 fn render(engine: &Engine, classes: &str) -> RenderOutput {
     let ir = format!(
-        r#"{{"v":0,"pages":[{{"children":[{{"t":"view","className":"h-10 {classes}"}}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"children":[{{"t":"view","className":"h-10 {classes}"}}]}}]}}"#
     );
     engine
         .render_detailed(ir.as_bytes())

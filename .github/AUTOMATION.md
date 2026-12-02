@@ -41,9 +41,29 @@ Ordinary Dependabot auto-merge uses `GITHUB_TOKEN` and needs no personal token. 
 
 ## npm releases
 
-There is no release workflow yet, and `package.json` is marked `private` so an accidental `npm publish` fails. **No public npm or crates.io publication happens without the maintainer's explicit approval** (see [docs/planning/09-delivery.md](../docs/planning/09-delivery.md#publication-gate-maintainer-requirement-30112026)).
+The [npm release workflow](workflows/npm-publish.yml) runs when `RentnerKev` publishes a stable GitHub release. The tag must match the committed package version and resolve to the event commit on `main`. The workflow runs Platforms at that commit, checks the index and tarballs, and downloads the same immutable artifact by ID after its consumer and framework jobs pass. The source manifest is private. The assembler supplies all eight publishable tarballs.
 
-The release scripts in `.github/scripts/release` and their tests come from the sibling packages. They will be extended for the native platform packages (napi-rs) and the WASM package when Phase 0's distribution proof is ready. That release workflow will use npm Trusted Publishing (OIDC) with provenance, `npm publish` (not `bun publish`), a protected `npm-publish` environment with required maintainer approval, and publish platform packages before the main package.
+Configure `npm-publish` as a protected GitHub environment with a required reviewer and deployment restricted to release tags (`v*`). If GitHub's **Prevent self-review** option is enabled, assign a separate reviewer who can approve the maintainer's deployments. Publish the release from a tested `main` commit. The maintainer's approval applies to the specific version. [Publication gate](../docs/planning/09-delivery.md#publication-gate-maintainer-requirement-30112026)
+
+### First npm release (0.1.0)
+
+1. Provide `NPM_BOOTSTRAP_TOKEN` as an environment secret. Use a short-lived granular npm token with **Read and write (stage only)** access to the `@rentnerkev` scope and permission to create the packages. Approve the **Stage npm 0.1.0 packages** job after the dry run and package tests pass.
+2. Review and approve the six platform packages and `@rentnerkev/pdf-wasm` with 2FA on npm. The job reports the stage IDs and verified SHA-512 digests. npm may expose a `0.0.0-stage` placeholder for a new package while its requested version awaits approval.
+3. Rerun **Stage npm 0.1.0 packages** only and approve the environment deployment again. The job verifies the seven public versions and their integrity before staging `@rentnerkev/pdf`. Review and approve the main stage with 2FA.
+4. Run the public consumer smoke with the tested package index on Linux and Windows, then revoke the token and remove the environment secret. Keep the release run's package artifact for review. Rerun the publishing job using that artifact if a stage fails.
+
+```sh
+bun --no-env-file .github/scripts/ci/consumer-smoke.ts --public --index packages/index.json --manager npm --runtime node
+bun --no-env-file .github/scripts/ci/consumer-smoke.ts --public --index packages/index.json --wasm --manager npm --runtime node
+```
+
+### Trusted Publishing (1.0.0 and later)
+
+Configure a Trusted Publisher for each of the eight npm packages when the `1.0.0` release is ready. Set owner `RentnerKev`, repository `RentnerPDF`, workflow `npm-publish.yml`, environment `npm-publish`, and the permission to publish directly. Complete the first trusted publication within npm's two-day setup window. Set each package to require 2FA and disallow tokens once trusted publishing works. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
+
+After the environment review, the OIDC job verifies the publisher for each package, publishes the seven supporting tarballs with provenance, and confirms their registry integrity before publishing the main tarball. The following jobs install the published versions from npm and render on Linux and Windows. Use the same release run for retries so it retains the tested tarball identity.
+
+Use the secret-free Platforms workflow for a dry run. The two publication jobs use Node.js 24 and npm CLI 11.18.0.
 
 ## Community and supply-chain checks
 
@@ -57,4 +77,4 @@ OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practic
 
 ## Release banner
 
-RentnerPDF uses the [shared RentnerKev release banner](assets/release-banners/new-release-banner.png). The [release notes script](scripts/release/update-notes.ts) will upload it as `release-banner.png` and embed it in the release notes when the release workflow runs.
+Use the generated changelog entry and the shared banner when preparing the GitHub release. [Changelog](../CHANGELOG.md) · [Banner](assets/release-banners/new-release-banner.png)

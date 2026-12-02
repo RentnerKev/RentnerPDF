@@ -19,7 +19,7 @@ fn limited(limits: Limits) -> Engine {
 
 fn text_document(text: &str) -> String {
     format!(
-        r#"{{"v":0,"pages":[{{"children":[{{"t":"view","children":[{{"t":"text","text":"{text}"}}]}}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"children":[{{"t":"view","children":[{{"t":"text","text":"{text}"}}]}}]}}]}}"#
     )
 }
 
@@ -47,7 +47,7 @@ fn table_cell_values_count_against_max_text_bytes() {
     });
     let table = |value: i64| {
         format!(
-            r#"{{"v":0,"pages":[{{"children":[{{"t":"table","children":[{{"t":"row","children":[{{"t":"cell","value":{value}}}]}}]}}]}}]}}"#
+            r#"{{"v":1,"pages":[{{"children":[{{"t":"table","children":[{{"t":"row","children":[{{"t":"cell","value":{value}}}]}}]}}]}}]}}"#
         )
     };
     assert!(engine.render(&table(1234)).is_ok());
@@ -122,7 +122,7 @@ fn unlimited_lifts_every_configurable_limit() {
     // 600 classes break the default limit of 512 per `className`.
     let classes = vec!["p-1"; 600].join(" ");
     let json = format!(
-        r#"{{"v":0,"pages":[{{"children":[{{"t":"text","className":"{classes}","text":"x"}}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"children":[{{"t":"text","className":"{classes}","text":"x"}}]}}]}}"#
     );
     let error = limited(Limits::default())
         .render(&json)
@@ -139,7 +139,7 @@ fn the_parsers_keep_their_fixed_depth_with_unlimited_limits() {
     for _ in 0..depth {
         json = format!(r#"{{"t":"view","children":[{json}]}}"#);
     }
-    let json = format!(r#"{{"v":0,"pages":[{{"children":[{json}]}}]}}"#);
+    let json = format!(r#"{{"v":1,"pages":[{{"children":[{json}]}}]}}"#);
     let error = limited(Limits::unlimited())
         .render(&json)
         .expect_err("too deep for the parser");
@@ -154,7 +154,7 @@ fn limits_apply_to_each_document_on_its_own() {
         max_pages: 1,
         ..Limits::default()
     });
-    let json = r#"{"v":0,"pages":[{"children":[{"t":"view","children":[{"t":"text","text":"a"},{"t":"text","text":"b"}]},{"t":"text","text":"c"}]}]}"#;
+    let json = r#"{"v":1,"pages":[{"children":[{"t":"view","children":[{"t":"text","text":"a"},{"t":"text","text":"b"}]},{"t":"text","text":"c"}]}]}"#;
     std::thread::scope(|scope| {
         let handles: Vec<_> = (0..4)
             .map(|_| scope.spawn(|| (0..5).all(|_| engine.render(json).is_ok())))

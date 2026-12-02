@@ -35,6 +35,16 @@ on:
             - .github/scripts/lib/**
             - .github/scripts/release/**
     workflow_dispatch:
+    workflow_call:
+        inputs:
+            commit:
+                description: Verified commit of the published release tag
+                type: string
+                required: true
+        outputs:
+            artifact-id:
+                description: Immutable artifact tested by the consumer and framework jobs
+                value: ${{ jobs.packages.outputs.artifact-id }}
 
 concurrency:
     group: platforms-${{ github.event.pull_request.number || github.ref }}
@@ -47,6 +57,7 @@ env:
     BUN_VERSION: 1.4.5
     NODE_VERSION: '24'
     CARGO_TERM_COLOR: always
+    SOURCE_COMMIT: ${{ inputs.commit || github.sha }}
 
 jobs:
     native:
@@ -80,12 +91,14 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ env.SOURCE_COMMIT }}
                   persist-credentials: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: ${{ github.event_name == 'release' }}
 
             - name: Install pinned Rust toolchain and target
               working-directory: core
@@ -125,6 +138,7 @@ jobs:
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: native-${{ matrix.target }}
+                  overwrite: true
                   path: web/src/native/rentnerpdf.*.node
                   if-no-files-found: error
                   retention-days: 7
@@ -140,12 +154,14 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ env.SOURCE_COMMIT }}
                   persist-credentials: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: ${{ github.event_name == 'release' }}
 
             - name: Install pinned Rust toolchain
               working-directory: core
@@ -176,6 +192,7 @@ jobs:
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: wasm
+                  overwrite: true
                   path: web/src/wasm/pkg
                   if-no-files-found: error
                   retention-days: 7
@@ -185,10 +202,13 @@ jobs:
         needs: [native, wasm]
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        outputs:
+            artifact-id: ${{ steps.upload.outputs.artifact-id }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ env.SOURCE_COMMIT }}
                   persist-credentials: false
 
             - name: Set up Node.js
@@ -200,6 +220,7 @@ jobs:
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: ${{ github.event_name == 'release' }}
 
             - name: Install dependencies
               run: bun install --frozen-lockfile
@@ -223,6 +244,12 @@ jobs:
             - name: Assemble and pack all packages
               run: bun .github/scripts/release/assemble-packages.ts --native artifacts/native --wasm artifacts/wasm --out packages --require-all
 
+            - name: Verify the package set and record its checksums
+              shell: bash
+              run: |
+                  test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+                  bun --no-env-file .github/scripts/release/artifacts.ts packages --record
+
             - name: Dry-run npm publication
               shell: bash
               run: |
@@ -231,14 +258,22 @@ jobs:
                   done
 
             - name: Upload packages
+              id: upload
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: packages
+                  name: packages-${{ github.run_attempt }}
                   path: |
                       packages/index.json
+                      packages/verification.json
                       packages/tarballs
                   if-no-files-found: error
-                  retention-days: 7
+                  retention-days: ${{ github.event_name == 'release' && 30 || 7 }}
+
+            - name: Require an immutable artifact ID
+              shell: bash
+              env:
+                  ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+              run: '[[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]'
 
     consumer:
         name: consumer ${{ matrix.target }}
@@ -284,6 +319,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ env.SOURCE_COMMIT }}
                   persist-credentials: false
 
             - name: Set up Node.js
@@ -295,12 +331,14 @@ jobs:
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
-                  no-cache: ${{ matrix.bun-no-cache == true }}
+                  no-cache: ${{ github.event_name == 'release' || matrix.bun-no-cache == true }}
 
             - name: Download packages
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                  name: packages
+                  artifact-ids: ${{ needs.packages.outputs.artifact-id }}
+                  merge-multiple: true
+                  digest-mismatch: error
                   path: packages
 
             - name: Install and run native package
@@ -350,6 +388,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ env.SOURCE_COMMIT }}
                   persist-credentials: false
 
             - name: Set up Node.js
@@ -361,11 +400,14 @@ jobs:
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: ${{ github.event_name == 'release' }}
 
             - name: Download packages
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                  name: packages
+                  artifact-ids: ${{ needs.packages.outputs.artifact-id }}
+                  merge-multiple: true
+                  digest-mismatch: error
                   path: packages
 
             - name: Build and run the TanStack Start fixture

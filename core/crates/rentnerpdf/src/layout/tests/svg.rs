@@ -9,7 +9,7 @@ use crate::limits::Limits;
 /// The image item of a page 200 pt wide with one SVG node.
 fn place(class: &str, svg: &str) -> (f32, f32, f32, f32, bool) {
     let json = format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":200}},"children":[{{"t":"svg","asset":0,"className":"{class}"}}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":200}},"children":[{{"t":"svg","asset":0,"className":"{class}"}}]}}]}}"#
     );
     let markup = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" {svg}><rect width="10" height="10"/></svg>"#

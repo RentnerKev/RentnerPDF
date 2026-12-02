@@ -11,7 +11,7 @@ fn page(children: &str) -> String {
 }
 
 fn document(pages: &[String]) -> String {
-    format!(r#"{{"v":0,"pages":[{}]}}"#, pages.join(","))
+    format!(r#"{{"v":1,"pages":[{}]}}"#, pages.join(","))
 }
 
 fn render(json: &str) -> Result<Vec<u8>, rentnerpdf::Error> {
@@ -242,7 +242,7 @@ fn documents_without_headings_or_bookmarks_have_no_outline() {
 #[test]
 fn creator_and_creation_date_are_opt_in_metadata() {
     let pdf = render(&format!(
-        r#"{{"v":0,"meta":{{"title":"Invoice","creator":"Billing 4.2","creationDate":"2026-12-01T09:30:00+01:00"}},"pages":[{}]}}"#,
+        r#"{{"v":1,"meta":{{"title":"Invoice","creator":"Billing 4.2","creationDate":"2026-12-01T09:30:00+01:00"}},"pages":[{}]}}"#,
         page("")
     ))
     .expect("render");
@@ -257,7 +257,7 @@ fn creator_and_creation_date_are_opt_in_metadata() {
     assert!(!contains(&plain, "/CreationDate") && !contains(&plain, "CreateDate"));
 
     let error = render(&format!(
-        r#"{{"v":0,"meta":{{"creationDate":"01.12.2026"}},"pages":[{}]}}"#,
+        r#"{{"v":1,"meta":{{"creationDate":"01.12.2026"}},"pages":[{}]}}"#,
         page("")
     ))
     .expect_err("German date format");

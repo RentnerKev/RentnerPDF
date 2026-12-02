@@ -5,6 +5,7 @@ import type {
 } from './Types/registry.types.ts'
 import { isRecord } from '../lib/runtime.ts'
 import { stableVersion } from './identity.ts'
+import { releasePackageNames } from './packages.ts'
 
 async function registryResponse(url: string): Promise<Response> {
     return fetch(url, {
@@ -17,12 +18,9 @@ async function registryResponse(url: string): Promise<Response> {
 export function registryPackagePath(name: string): string {
     // Only public identities owned by this package suite can leave the runner.
     // File/event contents are never interpolated as an arbitrary registry path.
-    switch (name) {
-        case '@rentnerkev/pdf':
-            return '@rentnerkev%2Fpdf'
-        default:
-            throw new Error('Unexpected public registry package identity')
-    }
+    if (!releasePackageNames().includes(name))
+        throw new Error('Unexpected public registry package identity')
+    return name.replaceAll('/', '%2F')
 }
 
 export function registryVersion(version: string): string {

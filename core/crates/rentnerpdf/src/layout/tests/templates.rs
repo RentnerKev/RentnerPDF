@@ -26,7 +26,7 @@ const PAGE_X_OF_Y: &str = r#""Page ",{"t":"pageNumber"}," of ",{"t":"totalPages"
 /// One template 200 pt wide and `height` tall; `extra` adds fields.
 fn document(height: f32, extra: &str, children: &[String]) -> String {
     format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":{height}}}{extra},"children":[{}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":{height}}}{extra},"children":[{}]}}]}}"#,
         children.join(",")
     )
 }
@@ -175,7 +175,7 @@ fn a_single_page_takes_the_first_and_the_last_variant() {
 #[test]
 fn numbering_restarts_and_changes_format_per_template() {
     let json = format!(
-        r#"{{"v":0,"pages":[
+        r#"{{"v":1,"pages":[
             {{"size":{{"width":200,"height":120}},"numbering":{{"format":"lower-roman"}},"footer":{},"children":[{}]}},
             {{"size":{{"width":200,"height":120}},"numbering":{{"start":1}},"footer":{},"children":[{}]}}
         ]}}"#,

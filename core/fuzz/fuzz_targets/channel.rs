@@ -46,7 +46,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let json = format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":300,"height":200}},"children":[{{"t":"table","rows":{rows},"totals":{{"label":"Summe"}},"runningTotals":{{"carryForwardLabel":"Übertrag"}},"columns":[{{"header":"Text","text":{{"at":0,"len":{rows}}}}},{{"header":"Betrag","sum":true,"format":{{"minorUnits":2}},"values":{{"at":0,"len":{rows}}}}}]}}]}}],"channel":{{"text":0,"ends":1,"values":2}}}}"#
+        r#"{{"v":1,"pages":[{{"size":{{"width":300,"height":200}},"children":[{{"t":"table","rows":{rows},"totals":{{"label":"Summe"}},"runningTotals":{{"carryForwardLabel":"Übertrag"}},"columns":[{{"header":"Text","text":{{"at":0,"len":{rows}}}}},{{"header":"Betrag","sum":true,"format":{{"minorUnits":2}},"values":{{"at":0,"len":{rows}}}}}]}}]}}],"channel":{{"text":0,"ends":1,"values":2}}}}"#
     );
     engine::render(
         engine::engine(),

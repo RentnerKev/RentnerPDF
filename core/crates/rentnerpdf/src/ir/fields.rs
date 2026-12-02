@@ -89,6 +89,8 @@ pub enum Placeholder {
 pub struct PageNumberField {
     /// How the number is written; default the page template's
     /// `numbering.format`, else decimal.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
 
@@ -99,8 +101,12 @@ pub struct PageNumberField {
 #[serde(deny_unknown_fields)]
 pub struct TotalPagesField {
     /// Default `document`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub scope: Option<PageScope>,
     /// How the count is written; default decimal.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
 
@@ -112,6 +118,8 @@ pub struct MarkerField {
     /// The marker's name, as content nodes set it (`markers`).
     pub name: String,
     /// Which value: default `first`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub select: Option<MarkerSelect>,
 }
 
@@ -177,6 +185,8 @@ pub struct MarkerSet {
     pub name: String,
     /// The marker's value; a text node defaults to its text, other nodes
     /// need one.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub value: Option<String>,
 }
 

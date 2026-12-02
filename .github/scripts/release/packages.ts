@@ -1,4 +1,6 @@
 import { isRecord } from '../lib/runtime.ts'
+import { basename } from 'node:path'
+import type { PackageIdentity, PackedArtifact } from './Types/release.types.ts'
 import type {
     NativeTarget,
     PackageIndexEntry,
@@ -76,6 +78,14 @@ export function nativeTargetByName(name: string): NativeTarget {
     const target = nativeTargets.find((entry) => entry.name === name)
     if (!target) throw new Error(`Unsupported native target ${name}`)
     return target
+}
+
+export function releasePackageNames(): string[] {
+    return [
+        ...nativeTargets.map(({ name }) => `@rentnerkev/pdf-${name}`),
+        '@rentnerkev/pdf-wasm',
+        '@rentnerkev/pdf',
+    ]
 }
 
 /** napi-rs platform name of the running host (glibc assumed on Linux). */
@@ -220,6 +230,25 @@ export function wasmManifest(root: RootManifest): Record<string, unknown> {
     }
 }
 
+export function releasePackageManifests(raw: Record<string, unknown>) {
+    if (
+        !validRootManifest(raw) ||
+        raw.private !== true ||
+        raw.publishConfig.access !== 'public' ||
+        raw.publishConfig.registry !== 'https://registry.npmjs.org' ||
+        new Set(raw.napi.targets).size !== nativeTargets.length ||
+        raw.napi.targets.length !== nativeTargets.length
+    )
+        throw new Error(
+            'Expected the private source manifest and all native targets',
+        )
+    return [
+        ...nativeTargets.map((target) => platformManifest(raw, target)),
+        wasmManifest(raw),
+        mainManifest(raw, raw, raw.napi.targets.map(nativeTarget)),
+    ]
+}
+
 export function validPackageIndex(
     value: unknown,
 ): value is PackageIndexEntry[] {
@@ -239,4 +268,25 @@ export function validPackageIndex(
                 entry.manifest.version === entry.version,
         )
     )
+}
+
+export function checkedPackedArtifact(
+    packs: PackedArtifact[],
+    expected: PackageIdentity,
+): PackedArtifact {
+    if (
+        packs.length !== 1 ||
+        packs[0].name !== expected.name ||
+        packs[0].version !== expected.version ||
+        basename(packs[0].filename) !== packs[0].filename ||
+        !packs[0].filename.endsWith('.tgz')
+    )
+        throw new Error('Invalid packed artifact')
+    if (
+        packs[0].files.some((file) =>
+            /^(src|test|tests|playground|\.github)\//.test(file.path),
+        )
+    )
+        throw new Error('Package contains private source/test files')
+    return packs[0]
 }

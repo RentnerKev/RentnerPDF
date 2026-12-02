@@ -10,9 +10,10 @@ import {
 } from 'node:fs'
 import { basename, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { command, isMain, isRecord } from '../lib/runtime.ts'
+import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import {
     binaryFileName,
+    checkedPackedArtifact,
     legalFiles,
     mainManifest,
     nativeTarget,
@@ -26,6 +27,8 @@ import type {
     PackageIndexEntry,
     RootManifest,
 } from './Types/packages.types.ts'
+import type { PackageIdentity } from './Types/release.types.ts'
+import { isPackedArtifacts } from './releaseValidation.ts'
 
 // Stages the main, native platform and WebAssembly packages from build
 // artifacts, packs them with npm and writes packages/index.json.
@@ -82,8 +85,12 @@ function writeManifest(
     )
 }
 
-function pack(directory: string, destination: string): string {
-    const result: unknown = JSON.parse(
+function pack(
+    directory: string,
+    destination: string,
+    identity: PackageIdentity,
+): string {
+    const result = parseJson(
         command('npm', [
             'pack',
             directory,
@@ -92,15 +99,9 @@ function pack(directory: string, destination: string): string {
             '--ignore-scripts',
             '--json',
         ]),
+        isPackedArtifacts,
     )
-    if (
-        !Array.isArray(result) ||
-        result.length !== 1 ||
-        !isRecord(result[0]) ||
-        typeof result[0].filename !== 'string'
-    )
-        throw new Error(`Unexpected npm pack output for ${directory}`)
-    return basename(result[0].filename)
+    return checkedPackedArtifact(result, identity).filename
 }
 
 function assertInside(parent: string, child: string): void {
@@ -186,8 +187,13 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
 
     const index: PackageIndexEntry[] = staged.map((entry) => {
         const name = String(entry.name)
-        const file = pack(stageDirectory(options.outDirectory, name), tarballs)
-        return { name, version: String(entry.version), file, manifest: entry }
+        const version = String(entry.version)
+        const file = pack(
+            stageDirectory(options.outDirectory, name),
+            tarballs,
+            { name, version },
+        )
+        return { name, version, file, manifest: entry }
     })
     writeFileSync(
         join(options.outDirectory, 'index.json'),

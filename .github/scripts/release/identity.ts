@@ -19,6 +19,7 @@ import {
     isMain,
     output,
     parseJson,
+    requiredEnv,
 } from '../lib/runtime.ts'
 import type { ReleaseMetadata } from './Types/release.types.ts'
 
@@ -137,12 +138,44 @@ export function verifyPreparedCheckout(
     return source
 }
 
+export function npmReleaseMode(version: string): 'stage' | 'oidc' {
+    const stable = stableVersion(`v${version}`)
+    if (stable === '0.1.0') return 'stage'
+    if (!stable.startsWith('0.')) return 'oidc'
+    throw new Error('Only v0.1.0 bootstraps the npm package suite')
+}
+
+export function verifyNpmRelease(
+    eventCommit: string,
+    operations: ReleaseCheckoutOperations = checkoutOperations,
+): VerifiedSourceRelease {
+    const source = verifySourceCheckout(operations)
+    if (source.commit !== eventCommit)
+        throw new Error('Release event does not match the tagged commit')
+    if (
+        source.manifest.version !== source.version ||
+        source.manifest.private !== true
+    )
+        throw new Error(
+            'Tag must match the committed private source manifest version',
+        )
+    npmReleaseMode(source.version)
+    return source
+}
+
 if (isMain(import.meta.url)) {
-    // Older release workflows also load trusted automation from main.
-    const sourceCheckout =
-        process.argv.includes('--source-checkout') ||
-        process.argv.includes('--checkout')
-    const selected = sourceCheckout ? verifySourceCheckout() : selectedRelease()
-    output('tag', selected.tag)
-    output('version', selected.version)
+    if (process.argv.includes('--npm-release')) {
+        const source = verifyNpmRelease(requiredEnv('GITHUB_SHA'))
+        output('mode', npmReleaseMode(source.version))
+    } else {
+        // Older release workflows also load trusted automation from main.
+        const sourceCheckout =
+            process.argv.includes('--source-checkout') ||
+            process.argv.includes('--checkout')
+        const selected = sourceCheckout
+            ? verifySourceCheckout()
+            : selectedRelease()
+        output('tag', selected.tag)
+        output('version', selected.version)
+    }
 }
