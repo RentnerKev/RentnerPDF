@@ -1234,10 +1234,12 @@ The engine refuses documents beyond these limits with `LIMIT_EXCEEDED` and the p
 | Classes per `className`                 | `maxClasses`        | 512                                                                                       |
 | Assets (images, SVGs, PDFs, table data) | `maxAssetBytes`     | 256 MiB                                                                                   |
 | Image pixels                            | `maxImagePixels`    | 100,000,000                                                                               |
-| SVG elements (after `<use>`)            | `maxSvgElements`    | 200,000                                                                                   |
+| SVG elements (expanded¹)                | `maxSvgElements`    | 200,000                                                                                   |
 | Text per paragraph (or table cell)      | `maxTextBytes`      | 4 MiB                                                                                     |
 | Font file (checked by `createEngine`)   | `maxFontBytes`      | 64 MiB                                                                                    |
 | Theme CSS                               | –                   | 4 MiB and 50,000 custom properties per stylesheet; `themeFromCssFile()`: 64 files, 16 MiB |
+
+¹ What the SVG becomes when it is drawn: `<use>` copies, referenced content (patterns, masks, filters) once per element that uses it, marker content once per vertex, one per 32 curve segments and 256 per filtered element. Reference cycles, nesting deeper than 256 levels and other SVG bombs fail with any limits.
 
 Time limits are signals: `engine.render(document, { signal: AbortSignal.timeout(10_000) })` ([cancellation](#cancellation)).
 

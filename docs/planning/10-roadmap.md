@@ -247,6 +247,14 @@ Moved on from 6a: language-specific CJK font selection and per-script fallback l
 
 Exit: no open P0/P1 issues; all platforms and runtimes green; benchmark report current.
 
+Status (01.12.2026) – Phase 7c security review and extended fuzzing ([07 – Security](07-security.md#security-review-phase-7), [08 – Testing](08-testing.md#fuzzing-phase-7c)):
+
+- **Review:** every entry point against the threat model. Fixed with regression tests: SVGs that crashed the process (reference cycles usvg misses, runs of empty path commands, arcs split into endless segments) or exhausted memory and CPU (markers inside markers, content converted per reference, huge radii, backtracking `<style>` selectors, deep nesting), now measured before usvg converts them; XMP injection through `meta.lang`; a `text-balance` loop on very wide lines and unbounded `text-pretty` work; attachment names; package imports that escaped `themeFromCssFile()` confinement, its import and warning limits; a worker answer that stalled the queue.
+- **Fuzzing:** seven new targets (`svg`, `image`, `letterhead`, `font`, `theme`, `channel`, `fields`) next to `markup` and `ir_json`, seeded from `fixtures/` with dictionaries; every target runs 60 seconds per pull request, and a manual extended campaign (`workflow_dispatch`, minutes per target) uploads corpora and crashes.
+- **Supply chain:** `bun audit` and cargo-deny clean; two informational "unmaintained" advisories (rustybuzz, ttf-parser) through usvg; licenses of the Phase 4–6 additions checked.
+
+Open maintainer decisions: the LPPL-only Dutch hyphenation patterns (non-default feature), a per-render pixel budget for raster images, reporting the usvg/svgtypes/kurbo defects upstream, and whether cargo-deny fails on unmaintained transitive crates. Moved on: size checks before copying into WebAssembly memory and the module's crash handling (engine lifecycle, Phase 7a). Soak tests stay with release preparation.
+
 ## `1.0.0`
 
 - Stable TypeScript API and IR v1 under SemVer.
