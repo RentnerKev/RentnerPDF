@@ -177,4 +177,11 @@ fn selectors_that_backtrack_endlessly_are_refused() {
         "</g>".repeat(200)
     );
     assert_refused(&body, ErrorCode::LimitExceeded, "selectors");
+    // Each rule costs simplecss and usvg about 150 bytes; rules count as
+    // elements before the sheet is parsed.
+    let rules = format!(
+        r#"<style>{}</style><rect width="5" height="5"/>"#,
+        "a{fill:red}".repeat(200_001)
+    );
+    assert_refused(&rules, ErrorCode::LimitExceeded, "elements");
 }

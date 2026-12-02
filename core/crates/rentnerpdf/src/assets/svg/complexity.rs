@@ -98,6 +98,17 @@ pub(super) fn check(document: &roxmltree::Document<'_>, limits: &Limits) -> Resu
     if depth > MAX_DEPTH {
         return Err(too_deep());
     }
+    // simplecss (and usvg after it) allocates about 150 bytes per rule;
+    // every rule counts as an element, an upper bound from the braces.
+    let rules = document
+        .descendants()
+        .filter(|node| node.has_tag_name("style"))
+        .filter_map(|node| node.text())
+        .map(|css| css.bytes().filter(|&byte| byte == b'{').count())
+        .fold(0_usize, usize::saturating_add);
+    if rules > limits.max_svg_elements {
+        return Err(too_complex(limits));
+    }
     let styles = Styles::new(document);
     if styles.matching_cost(elements, depth) > MAX_SELECTOR_STEPS {
         return Err(selectors_too_complex());
