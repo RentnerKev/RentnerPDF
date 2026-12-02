@@ -3,7 +3,7 @@
 How to build PDFs with RentnerPDF from TypeScript and React. Coming from another library? Read the guide for [React-PDF](migrating-from-react-pdf.md), [pdfmake](migrating-from-pdfmake.md) or [PDFKit](migrating-from-pdfkit.md) next to this one. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
 
 > [!IMPORTANT]
-> RentnerPDF is pre-release: there is **no npm package yet**. Install it from packed tarballs (below). APIs may still change before `1.0.0`.
+> RentnerPDF is pre-release: there is **no npm package yet**. Install it from packed tarballs (below). The API is a release candidate, not frozen: the [API review](planning/05-api.md#api-review-phase-7) and the [IR v1 proposal](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a-proposal) wait for the maintainer's sign-off, so names may still change before `1.0.0`.
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -63,7 +63,7 @@ bun add <clone>/packages/tarballs/rentnerkev-pdf-0.0.0.tgz <clone>/packages/tarb
 
 `bun run build:native` builds the native package for the machine it runs on; on other platforms use the WebAssembly tarball. Bun prints a 404 warning for the native package (for example `GET https://registry.npmjs.org/@rentnerkev%2fpdf-win32-x64-msvc - 404`) because the main package's optional dependency is not on npm yet; the tarball next to it satisfies it.
 
-Install and build on the platform you run on: a lockfile or `node_modules` from another operating system can lack the right native package, as with `sharp`.
+Install and build on the platform you run on: a lockfile or `node_modules` from another operating system can lack the right native package, as with `sharp`. Install the same version of every `@rentnerkev/pdf*` package: `createEngine()` compares the engine's IR version (`irVersion()` of the native addon or `@rentnerkev/pdf-wasm`) with the `IR_VERSION` the main package writes and throws if they differ.
 
 ## Compatibility
 
@@ -541,6 +541,8 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 | `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                 | –                                                      |
 
 "Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored. Nested elements inside `Text` (inline bold, inline links) are not supported yet.
+
+The types the props use are exported by name from `@rentnerkev/pdf` and `@rentnerkev/pdf/react`: `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberStyle`, `NumberFormat`, `RunningTotals`, `TableFooter`, `Standard`, `FacturX`, `Relationship`, `Dir`, `TextAlign` and others; the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) come from the main entry, the complete generated IR under the `ir` namespace.
 
 ### Document and Page
 
