@@ -33,10 +33,10 @@ harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
 # The 2.3 requirement (locked at 2.4) keeps core/oracles/text resolvable:
 # parley_engine 0.13 pins icu_segmenter ~2.3.0 and both share one graph there.
 icu_segmenter = { version = "2.3", default-features = false, features = ["compiled_data"] }
-# Scripts (UAX #24) and the bidi classes unicode-bidi reads (one Unicode version).
-icu_properties = { version = "2.3", default-features = false, features = ["compiled_data", "unicode_bidi"] }
-# Bidi levels (UAX #9) with ICU's data instead of its own tables.
-unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
+# Scripts (UAX #24) and the bidi data of the engine's own UAX #9
+# implementation: bidi classes, paired brackets and mirroring glyphs, all of
+# one Unicode version.
+icu_properties = { version = "2.3", default-features = false, features = ["compiled_data"] }
 # Flexbox, grid and block sizing on our own box tree through the low-level
 # API (D-03); fragmentation stays ours. `calc` resolves `calc(100% - 20mm)`.
 taffy = { version = "0.16.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc"] }

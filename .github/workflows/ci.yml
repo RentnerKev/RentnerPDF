@@ -51,6 +51,23 @@ jobs:
               working-directory: core
               run: cargo test --locked --workspace
 
+            - name: Check bidi conformance (Unicode 18.0.0)
+              # The UAX #9 conformance files of the Unicode version of ICU's
+              # data, pinned by SHA-256 (src/text/bidi/tests/conformance.rs).
+              working-directory: core
+              shell: bash
+              run: |
+                  export RENTNERPDF_UCD_DIR="$RUNNER_TEMP/ucd"
+                  mkdir -p "$RENTNERPDF_UCD_DIR"
+                  for file in BidiTest.txt BidiCharacterTest.txt; do
+                    curl --fail --silent --show-error --location --retry 3 \
+                      --output "$RENTNERPDF_UCD_DIR/$file" \
+                      "https://www.unicode.org/Public/18.0.0/ucd/$file"
+                  done
+                  echo "9af2f882a4ab50912e388f069a673b94eacd82fa6d07d20a3ff7f3c759e905aa  $RENTNERPDF_UCD_DIR/BidiTest.txt" | sha256sum --check --strict
+                  echo "045b24d2c8ab066951bd32fe8c6b4de34647f72b5b1c7df0265f24ab53573e01  $RENTNERPDF_UCD_DIR/BidiCharacterTest.txt" | sha256sum --check --strict
+                  cargo test --locked -p rentnerpdf --lib conformance -- --ignored
+
             - name: Check generated IR types drift
               # web/src/ir/ir.generated.ts is generated from the Rust IR types and committed.
               working-directory: core

@@ -35,7 +35,6 @@ simplecss.workspace = true
 svgtypes.workspace = true
 taffy.workspace = true
 ts-rs = { workspace = true, optional = true }
-unicode-bidi.workspace = true
 
 # The engine's pool for the work units of a render (concurrency model);
 # WebAssembly renders on the calling thread.
@@ -50,6 +49,9 @@ imagesize = "0.15.0"
 # before (src/text/hyphenation/patterns/tests.rs); its tries come from the
 # same pattern files.
 hypher = { version = "0.1.8", default-features = false, features = ["alloc", "dutch", "english", "french", "german", "italian", "spanish"] }
+# The bidi levels are compared with unicode-bidi, which the engine used
+# before (src/text/bidi/tests/differential.rs), with the same ICU data.
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
 # The scalar SIMD level for vello_cpu, hayro's rasterizer (tests/visual.rs), so
 # pages rasterize identically on x86-64 and ARM64; the version vello_cpu uses.
 fearless_simd = { version = "0.7.0", features = ["force_support_fallback"] }

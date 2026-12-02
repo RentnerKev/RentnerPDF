@@ -10,12 +10,11 @@
 
 use std::ops::Range;
 
-use icu_properties::props::{BidiClass, DefaultIgnorableCodePoint, Script};
+use icu_properties::props::{DefaultIgnorableCodePoint, Script};
 use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesShortBorrowed};
 use icu_segmenter::options::LineBreakOptions;
 use icu_segmenter::{GraphemeClusterSegmenter, LineSegmenter};
-use unicode_bidi::{BidiInfo, Level};
-
+use super::bidi::resolve_levels;
 use super::style::TextDirection;
 
 /// ISO 15924 tag of a script, for example `Latn`.
@@ -61,7 +60,7 @@ impl Analysis {
             self.offsets.push(offset);
         }
         self.offsets.push(text.len());
-        self.analyze_bidi(text, direction);
+        self.analyze_bidi(direction);
         self.analyze_scripts();
         self.analyze_boundaries(text);
     }
@@ -71,28 +70,13 @@ impl Analysis {
         self.offsets[..self.chars.len()].binary_search(&offset).ok()
     }
 
-    fn analyze_bidi(&mut self, text: &str, direction: TextDirection) {
-        let default_level = match direction {
-            TextDirection::Auto => None,
-            TextDirection::Ltr => Some(Level::ltr()),
-            TextDirection::Rtl => Some(Level::rtl()),
-        };
-        let bidi = BidiInfo::new_with_data_source(
-            &CodePointMapData::<BidiClass>::new(),
-            text,
-            default_level,
-        );
-        self.levels.clear();
-        self.levels.extend(
-            self.offsets[..self.chars.len()]
-                .iter()
-                .map(|&offset| bidi.levels.get(offset).map_or(0, Level::number)),
-        );
+    fn analyze_bidi(&mut self, direction: TextDirection) {
+        let paragraphs = resolve_levels(&self.chars, direction, &mut self.levels);
         self.paragraphs.clear();
         self.paragraphs
-            .extend(bidi.paragraphs.iter().map(|paragraph| BidiParagraph {
-                text: paragraph.range.clone(),
-                level: paragraph.level.number(),
+            .extend(paragraphs.into_iter().map(|(chars, level)| BidiParagraph {
+                text: self.offsets[chars.start]..self.offsets[chars.end],
+                level,
             }));
     }
 
