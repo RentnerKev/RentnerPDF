@@ -7,6 +7,7 @@ import {
     assertChannelProgression,
     lookupPackage,
     lookupChannels,
+    publishAndVerify,
     verifyPublication,
 } from './registry.ts'
 import { stagePackage } from './stage.ts'
@@ -65,16 +66,17 @@ if (isMain(import.meta.url)) {
         checkChannel((await lookupChannels(name)).latest)
         if (mode === 'stage') await stagePackage(artifact)
         else {
-            command('npm', [
-                'publish',
-                artifact.tarball,
-                '--access=public',
-                '--tag=latest',
-                '--registry=https://registry.npmjs.org',
-                '--provenance',
-                '--ignore-scripts',
-            ])
-            await verifyPublication(artifact)
+            await publishAndVerify(artifact, () =>
+                command('npm', [
+                    'publish',
+                    artifact.tarball,
+                    '--access=public',
+                    '--tag=latest',
+                    '--registry=https://registry.npmjs.org',
+                    '--provenance',
+                    '--ignore-scripts',
+                ]),
+            )
             console.log(`Published and verified ${name}@${version} on npm`)
         }
     }

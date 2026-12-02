@@ -62,7 +62,7 @@ bun --no-env-file .github/scripts/ci/consumer-smoke.ts --public --index packages
 
 Configure a Trusted Publisher for `@rentnerkev/pdf` when the `1.0.0` release is ready. Set owner `RentnerKev`, repository `RentnerPDF`, workflow `npm-publish.yml`, environment `npm-publish`, and the permission to publish directly. Complete the first trusted publication within npm's two-day setup window. Require 2FA and disallow tokens once Trusted Publishing works. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 
-After the environment review, the OIDC job verifies the publisher, publishes the tested tarball with provenance, and confirms its public registry integrity and `latest` tag. The following jobs install that version from npm and render on Linux and Windows. Retry within the same release run to keep the tested tarball identity.
+After the environment review, the OIDC job verifies the publisher, publishes the tested tarball with provenance, and confirms its public registry integrity and `latest` tag. npm can take several minutes to show a large version, so the job waits up to 25 minutes. If `npm publish` fails, for example on a rerun after npm accepted an earlier upload, the job waits for that version and accepts only the same integrity and `latest` tag. The following jobs install that version from npm and render on Linux and Windows. Retry within the same release run to keep the tested tarball identity.
 
 Use the secret-free Platforms workflow for a dry run. The two publication jobs use Node.js 24 and npm CLI 11.18.0.
 
