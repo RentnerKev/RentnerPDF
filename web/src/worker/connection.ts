@@ -64,13 +64,17 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
         if (!isWorkerResponse(data) || data.id !== active?.id) return
         const request = active
         active = undefined
-        if (data.type === 'failed') {
-            const error = fromWorkerError(data.error)
-            settle(request, () => request.reject(error))
-        } else {
-            settle(request, () => request.resolve(data))
+        try {
+            if (data.type === 'failed') {
+                const error = fromWorkerError(data.error)
+                settle(request, () => request.reject(error))
+            } else {
+                settle(request, () => request.resolve(data))
+            }
+        } finally {
+            // A malformed answer must not stall the requests behind it.
+            post()
         }
-        post()
     }
 
     const close = (reason: unknown): void => {

@@ -54,8 +54,10 @@ export function normalizeTheme(
             )
         }
         if (isTheme(part)) {
-            stylesheets.push(...part.stylesheets)
-            warnings.push(...(part.warnings ?? []))
+            // Loops instead of spreading: a spread of a long list throws.
+            for (const stylesheet of part.stylesheets)
+                stylesheets.push(stylesheet)
+            for (const warning of part.warnings ?? []) warnings.push(warning)
         } else {
             for (const [name, value] of Object.entries(part)) {
                 variables.push([name, variableValue(name, value)])

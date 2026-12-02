@@ -60,9 +60,20 @@ export function toWorkerError(error: unknown): WorkerError {
  * The error a worker reported, rebuilt on the page; `toRentnerPdfError`
  * turns engine errors (`CODE: message (at path)`) into `RentnerPdfError`s.
  */
-export function fromWorkerError({ name, message, stack }: WorkerError): Error {
-    const error = new Error(message)
-    error.name = name
+export function fromWorkerError(reported: WorkerError | undefined): Error {
+    // Answers come from another realm: read only string fields.
+    const field = (name: string): string | undefined => {
+        const value: unknown =
+            typeof reported === 'object' && reported !== null
+                ? Reflect.get(reported, name)
+                : undefined
+        return typeof value === 'string' ? value : undefined
+    }
+    const error = new Error(
+        field('message') ?? 'the render worker reported an unreadable error',
+    )
+    error.name = field('name') ?? 'Error'
+    const stack = field('stack')
     if (stack !== undefined) error.stack = stack
     return error
 }
