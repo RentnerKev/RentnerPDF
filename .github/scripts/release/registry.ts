@@ -112,34 +112,84 @@ async function pauseRegistry(milliseconds: number): Promise<void> {
     await new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 }
 
+// npm needed about 9 minutes to show the 64 MB 1.0.1 tarball. The budget
+// leaves room for larger packages and stays well inside the 60-minute job.
+export const registryWaitMilliseconds = 25 * 60_000
+
+export function registryPollDelays(): number[] {
+    // Small packages appear within seconds; back off to 30 seconds after that.
+    const delays: number[] = []
+    let delay = 5_000
+    let total = 0
+    while (total < registryWaitMilliseconds) {
+        const next = Math.min(delay, registryWaitMilliseconds - total)
+        delays.push(next)
+        total += next
+        delay = Math.min(delay * 2, 30_000)
+    }
+    return delays
+}
+
 export async function waitForPublication(
     expected: ExpectedArtifact,
     read: () => Promise<RegistrySnapshot>,
     pause: (milliseconds: number) => Promise<void> = pauseRegistry,
+    publishFailure?: unknown,
 ): Promise<void> {
+    const delays = registryPollDelays()
+    let visible = false
     /* eslint-disable no-await-in-loop -- Retry order and delay depend on the preceding registry response. */
-    for (let attempt = 0; attempt < 61; attempt++) {
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
         const snapshot = await read()
         // Only missing visibility/channel propagation is retried. A conflicting
         // immutable artifact always fails immediately, including on a retry.
-        if (snapshot.published)
+        if (snapshot.published) {
             assertArtifactIdentity(snapshot.published, expected)
+            visible = true
+        }
         assertChannelProgression(snapshot.latest, expected.version)
         if (snapshot.published && snapshot.latest === expected.version) return
-        if (attempt < 60) await pause(5_000)
+        if (attempt < delays.length) await pause(delays[attempt])
     }
     /* eslint-enable no-await-in-loop */
+    // Without the verified artifact on npm, the failed publish remains the cause.
+    if (publishFailure !== undefined && !visible) throw publishFailure
     throw new Error(
         'Published artifact/latest channel did not become visible in time',
     )
 }
 
+async function readPublication(
+    expected: ExpectedArtifact,
+): Promise<RegistrySnapshot> {
+    const published = await lookupPackage(expected.name, expected.version)
+    const { latest } = await lookupChannels(expected.name)
+    return { published, latest }
+}
+
 export async function verifyPublication(
     expected: ExpectedArtifact,
 ): Promise<void> {
-    await waitForPublication(expected, async () => {
-        const published = await lookupPackage(expected.name, expected.version)
-        const { latest } = await lookupChannels(expected.name)
-        return { published, latest }
-    })
+    await waitForPublication(expected, () => readPublication(expected))
+}
+
+export async function publishAndVerify(
+    expected: ExpectedArtifact,
+    publish: () => void,
+    read: () => Promise<RegistrySnapshot> = () => readPublication(expected),
+    pause: (milliseconds: number) => Promise<void> = pauseRegistry,
+): Promise<void> {
+    try {
+        publish()
+    } catch (failure) {
+        // A rerun can reach this point while npm still processes the upload of
+        // an earlier attempt. Only the exact verified artifact and the latest
+        // channel turn this into success; otherwise the publish failure stands.
+        console.log(
+            `npm publish failed; checking npm for an accepted upload of ${expected.name}@${expected.version}`,
+        )
+        await waitForPublication(expected, read, pause, failure)
+        return
+    }
+    await waitForPublication(expected, read, pause)
 }

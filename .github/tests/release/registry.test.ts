@@ -1,9 +1,13 @@
 import { expect, spyOn, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import {
     assertChannelProgression,
     lookupChannels,
+    publishAndVerify,
     registryPackagePath,
+    registryPollDelays,
     registryVersion,
+    registryWaitMilliseconds,
     waitForPublication,
 } from '../../scripts/release/registry.ts'
 import type { RegistrySnapshot } from '../../scripts/release/Types/registry.types.ts'
@@ -19,6 +23,12 @@ const expected = {
     integrity: 'sha512-verified',
 }
 const published = { ...expected, dist: { integrity: expected.integrity } }
+const pollDelays = registryPollDelays()
+const sum = (values: number[]) =>
+    values.reduce((total, value) => total + value, 0)
+const failPublish = () => {
+    throw new Error('npm command failed')
+}
 
 test('only accepts an npm stage ID paired with the verified tarball', () => {
     const stage = {
@@ -178,7 +188,31 @@ test('waits for version visibility and then channel propagation', async () => {
         },
     )
     expect(reads).toBe(3)
-    expect(pauses).toEqual([5_000, 5_000])
+    expect(pauses).toEqual([5_000, 10_000])
+})
+
+test('backs off to 30 seconds within a 25-minute visibility budget', () => {
+    expect(registryWaitMilliseconds).toBe(25 * 60_000)
+    expect(pollDelays.slice(0, 4)).toEqual([5_000, 10_000, 20_000, 30_000])
+    expect(Math.max(...pollDelays)).toBe(30_000)
+    expect(pollDelays.every((delay) => delay > 0)).toBe(true)
+    expect(sum(pollDelays)).toBe(registryWaitMilliseconds)
+})
+
+test('keeps the visibility budget well inside the publish job timeout', () => {
+    const workflow: unknown = Bun.YAML.parse(
+        readFileSync(
+            new URL('../../workflows/npm-publish.yml', import.meta.url),
+            'utf8',
+        ),
+    )
+    const timeout = (workflow as { jobs: { publish: Record<string, unknown> } })
+        .jobs.publish['timeout-minutes']
+    expect(typeof timeout).toBe('number')
+    // Setup, the provenance upload and the polling requests need the rest.
+    expect(registryWaitMilliseconds + 20 * 60_000).toBeLessThanOrEqual(
+        (timeout as number) * 60_000,
+    )
 })
 
 test('rejects a conflicting immutable artifact immediately after an absent lookup', async () => {
@@ -211,7 +245,7 @@ test('rejects a conflicting immutable artifact immediately after an absent looku
 
 test('bounds absent registry visibility without accepting a false success', async () => {
     let reads = 0
-    let pauses = 0
+    const pauses: number[] = []
     await expect(
         waitForPublication(
             expected,
@@ -219,13 +253,147 @@ test('bounds absent registry visibility without accepting a false success', asyn
                 reads++
                 return { published: undefined, latest: undefined }
             },
-            async () => {
-                pauses++
+            async (milliseconds) => {
+                pauses.push(milliseconds)
             },
         ),
     ).rejects.toThrow('did not become visible')
-    expect(reads).toBe(61)
-    expect(pauses).toBe(60)
+    expect(reads).toBe(pollDelays.length + 1)
+    expect(pauses).toEqual(pollDelays)
+})
+
+test('publishes once and waits for the exact artifact and channel', async () => {
+    const log = spyOn(console, 'log').mockImplementation(() => {})
+    const snapshots: RegistrySnapshot[] = [
+        { published: undefined, latest: '1.2.2' },
+        { published, latest: expected.version },
+    ]
+    let publishes = 0
+    let reads = 0
+    try {
+        await publishAndVerify(
+            expected,
+            () => {
+                publishes++
+            },
+            async () => snapshots[reads++],
+            async () => {},
+        )
+        expect(publishes).toBe(1)
+        expect(reads).toBe(2)
+        expect(log).not.toHaveBeenCalled()
+    } finally {
+        log.mockRestore()
+    }
+})
+
+test('accepts an earlier upload that npm shows only after a failed rerun publish', async () => {
+    const log = spyOn(console, 'log').mockImplementation(() => {})
+    // A rerun sees 404 before publishing, but npm already holds the version.
+    const snapshots: RegistrySnapshot[] = [
+        { published: undefined, latest: '1.2.2' },
+        { published: undefined, latest: '1.2.2' },
+        { published, latest: '1.2.2' },
+        { published, latest: expected.version },
+    ]
+    let publishes = 0
+    let reads = 0
+    const pauses: number[] = []
+    try {
+        await publishAndVerify(
+            expected,
+            () => {
+                publishes++
+                throw new Error('npm command failed: token=secret')
+            },
+            async () => snapshots[reads++],
+            async (milliseconds) => {
+                pauses.push(milliseconds)
+            },
+        )
+        expect(publishes).toBe(1)
+        expect(reads).toBe(4)
+        expect(pauses).toEqual(pollDelays.slice(0, 3))
+        expect(log).toHaveBeenCalledTimes(1)
+        // Only the fixed notice is printed, never the npm failure itself.
+        expect(log.mock.calls[0]).toEqual([
+            'npm publish failed; checking npm for an accepted upload of @rentnerkev/example@1.2.3',
+        ])
+    } finally {
+        log.mockRestore()
+    }
+})
+
+test('reports the publish failure when no accepted upload appears', async () => {
+    const log = spyOn(console, 'log').mockImplementation(() => {})
+    const failure = new Error('npm command failed')
+    let reads = 0
+    const pauses: number[] = []
+    try {
+        await expect(
+            publishAndVerify(
+                expected,
+                () => {
+                    throw failure
+                },
+                async () => {
+                    reads++
+                    return { published: undefined, latest: '1.2.2' }
+                },
+                async (milliseconds) => {
+                    pauses.push(milliseconds)
+                },
+            ),
+        ).rejects.toBe(failure)
+        expect(reads).toBe(pollDelays.length + 1)
+        expect(sum(pauses)).toBe(registryWaitMilliseconds)
+    } finally {
+        log.mockRestore()
+    }
+})
+
+test('keeps the collision and channel checks after a failed publish', async () => {
+    const log = spyOn(console, 'log').mockImplementation(() => {})
+    const conflict = {
+        ...published,
+        dist: { integrity: 'sha512-conflict' },
+    }
+    try {
+        let reads = 0
+        await expect(
+            publishAndVerify(
+                expected,
+                failPublish,
+                async () => ({
+                    published: ++reads === 1 ? undefined : conflict,
+                    latest: '1.2.2',
+                }),
+                async () => {},
+            ),
+        ).rejects.toThrow('refusing collision')
+        expect(reads).toBe(2)
+
+        await expect(
+            publishAndVerify(
+                expected,
+                failPublish,
+                async () => ({ published: undefined, latest: '1.2.4' }),
+                async () => {},
+            ),
+        ).rejects.toThrow('older version')
+
+        // The exact artifact is visible, but npm never moves latest to it.
+        await expect(
+            publishAndVerify(
+                expected,
+                failPublish,
+                async () => ({ published, latest: '1.2.2' }),
+                async () => {},
+            ),
+        ).rejects.toThrow('did not become visible in time')
+    } finally {
+        log.mockRestore()
+    }
 })
 
 test('does not reinterpret registry errors as an absent version', async () => {
