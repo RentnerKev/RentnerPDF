@@ -1497,6 +1497,8 @@ These bounds are fixed and stay with `'unlimited'`, so no input can exhaust the 
 | Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides                                                      | `INVALID_THEME` warnings; the rest is ignored         |
 | Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                                                                   | `INVALID_THEME` warnings; a missing entry file throws |
 
+Pass letterhead PDFs from trusted sources only for now: the PDF parser can fail on some malformed files with `INTERNAL` (on WebAssembly the engine has to be created again); a parser update will lift this.
+
 The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
 
 ### Not supported yet

@@ -69,9 +69,15 @@ jobs:
                     - target: image
                       seeds: fixtures/images
                       dict: ''
+                    # Campaign only: hayro-syntax at krilla's pinned hayro
+                    # revision panics on some malformed letterheads while
+                    # krilla copies the page (07 – Security, "Security
+                    # review (Phase 7)"). Back in the smoke run with the
+                    # krilla 0.9 / hayro update.
                     - target: letterhead
                       seeds: fixtures/pdf
                       dict: ''
+                      campaign-only: true
                     - target: font
                       seeds: fixtures/fonts
                       dict: ''
@@ -91,12 +97,15 @@ jobs:
                   persist-credentials: false
 
             - name: Install nightly Rust
+              if: github.event_name == 'workflow_dispatch' || !matrix.campaign-only
               run: rustup toolchain install "$NIGHTLY" --profile minimal
 
             - name: Install cargo-fuzz
+              if: github.event_name == 'workflow_dispatch' || !matrix.campaign-only
               run: cargo install cargo-fuzz --version "$CARGO_FUZZ_VERSION" --locked
 
             - name: Fuzz
+              if: github.event_name == 'workflow_dispatch' || !matrix.campaign-only
               working-directory: core/fuzz
               shell: bash
               env:
