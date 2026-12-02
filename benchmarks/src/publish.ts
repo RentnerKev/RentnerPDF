@@ -47,6 +47,22 @@ const rank = (result: BenchmarkResults): number =>
 const ordered = (results: BenchmarkResults[]): BenchmarkResults[] =>
     results.toSorted((a, b) => rank(a) - rank(b))
 
+/** Result files, in the report's scenario order. */
+const readResults = async (
+    paths: readonly string[],
+): Promise<BenchmarkResults[]> =>
+    ordered(
+        await Promise.all(
+            paths.map(async (file) => {
+                const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
+                if (!isBenchmarkResults(parsed)) {
+                    throw new Error(`not a results file: ${file}`)
+                }
+                return parsed
+            }),
+        ),
+    )
+
 const main = async (): Promise<void> => {
     const args = process.argv.slice(2)
     if (args.includes('--help') || args.length === 0) {
@@ -66,22 +82,8 @@ const main = async (): Promise<void> => {
             !['--out', '--raw', '--local'].includes(args[index - 1] ?? ''),
     )
     const locals = args.filter((_, index) => args[index - 1] === '--local')
-    const read = async (paths: readonly string[]) =>
-        ordered(
-            await Promise.all(
-                paths.map(async (file) => {
-                    const parsed: unknown = JSON.parse(
-                        await readFile(file, 'utf8'),
-                    )
-                    if (!isBenchmarkResults(parsed)) {
-                        throw new Error(`not a results file: ${file}`)
-                    }
-                    return parsed
-                }),
-            ),
-        )
-    const results = await read(files)
-    const local = await read(locals)
+    const results = await readResults(files)
+    const local = await readResults(locals)
     const report = publishedReport(results, {
         rawData: relative(join(out, '..'), raw).replaceAll('\\', '/'),
         repository: await repositoryUrl(),
