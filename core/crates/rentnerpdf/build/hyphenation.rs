@@ -1,5 +1,5 @@
 //! Compiles Knuth–Liang hyphenation patterns (TeX `\patterns{…}` files of
-//! hyph-utf8) into the tries `src/text/hyphenation/trie.rs` reads.
+//! hyph-utf8) into the tries `src/text/hyphenation/patterns.rs` reads.
 //!
 //! A pattern such as `.ab1c2` is the letters `.abc` with a level before `c`
 //! (1) and after it (2). The trie follows the UTF-8 bytes of the letters;
@@ -32,17 +32,18 @@ use std::fs;
 use std::path::Path;
 
 /// Pattern files and the names of the tries made from them.
-const LANGUAGES: [(&str, &str); 6] = [
+const LANGUAGES: &[(&str, &str)] = &[
     ("hyph-de-1996.tex", "de"),
     ("hyph-en-us.tex", "en"),
     ("hyph-es.tex", "es"),
     ("hyph-fr.tex", "fr"),
     ("hyph-it.tex", "it"),
+    #[cfg(feature = "hyphenation-dutch")]
     ("hyph-nl.tex", "nl"),
 ];
 
 pub fn generate(patterns: &Path, out: &Path) {
-    for (file, name) in LANGUAGES {
+    for &(file, name) in LANGUAGES {
         let path = patterns.join(file);
         println!("cargo::rerun-if-changed={}", path.display());
         let tex =

@@ -21,13 +21,7 @@ use hypher::Lang;
 
 use super::{Language, points};
 
-const DUTCH: Language = Language {
-    trie: trie!("nl"),
-    left: 2,
-    right: 2,
-};
-
-fn languages() -> [(&'static str, &'static str, Language, Lang); 6] {
+fn languages() -> impl Iterator<Item = (&'static str, &'static str, Language, Lang)> {
     [
         (
             "de",
@@ -59,8 +53,15 @@ fn languages() -> [(&'static str, &'static str, Language, Lang); 6] {
             Language::from_code(*b"it").expect("it"),
             Lang::Italian,
         ),
-        ("nl", "hyph-nl.tex", DUTCH, Lang::Dutch),
+        #[cfg(feature = "hyphenation-dutch")]
+        (
+            "nl",
+            "hyph-nl.tex",
+            Language::from_code(*b"nl").expect("nl"),
+            Lang::Dutch,
+        ),
     ]
+    .into_iter()
 }
 
 fn hypher_points(word: &str, lang: Lang, left: usize, right: usize) -> Vec<usize> {
@@ -207,6 +208,14 @@ fn minimums_are_those_of_hypher() {
     for (code, _, language, lang) in languages() {
         assert_eq!((language.left, language.right), lang.bounds(), "{code}");
     }
+}
+
+#[test]
+fn dutch_patterns_follow_the_feature() {
+    assert_eq!(
+        Language::from_code(*b"nl").is_some(),
+        cfg!(feature = "hyphenation-dutch")
+    );
 }
 
 #[test]

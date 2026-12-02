@@ -493,7 +493,8 @@ impl Sequence<'_> {
             };
             if found.opens {
                 if stack.len() == MAX_BRACKETS {
-                    break;
+                    // BD16 discards every pair in the sequence on overflow.
+                    return;
                 }
                 stack.push((found.pair, position));
             } else if let Some(depth) = stack.iter().rposition(|&(pair, _)| pair == found.pair) {

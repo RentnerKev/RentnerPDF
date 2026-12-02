@@ -1,31 +1,30 @@
 //! The levels and paragraphs against unicode-bidi 0.3.18, which the engine
 //! used before (a dev-dependency kept for this comparison), with the same
-//! ICU character data: generated texts over every bidi class, brackets,
-//! explicit controls nested past the depth limit and multi-byte
-//! characters, for every paragraph direction.
+//! ICU bidi classes and its built-in bracket table. The generated inputs
+//! cover every bidi class, brackets, explicit controls nested past the depth
+//! limit and multi-byte characters, for every paragraph direction.
 //!
-//! unicode-bidi departs from UAX #9 in two cases, both about bracket pairs
-//! in an isolating run sequence that an isolate interrupts (neither is in
-//! the conformance files, which both implementations pass): N0 looks for
-//! the context before a pair through the sequence's earlier level runs in
-//! forward order, and BD16 goes on after a full bracket stack in the next
-//! level run. Generated texts with isolate controls therefore have no
-//! brackets; `unicode_bidi_departs_from_uax9` shows both cases.
+//! unicode-bidi 0.3.18 looks forward for N0 context in part of an isolating
+//! run sequence and keeps earlier BD16 pairs after its stack overflows. It
+//! can also resume pairing in the next level run after an overflow. The
+//! targeted tests below pin the resulting differences and the new Unicode
+//! bracket pair. Generated texts with isolate controls use unpaired
+//! neutrals to avoid the differences where bracket context crosses isolates.
 
 use std::ops::Range;
 
 use proptest::prelude::*;
-use unicode_bidi::data_source::{BidiDataSource, BidiMatchedOpeningBracket};
+use unicode_bidi::data_source::BidiDataSource;
 use unicode_bidi::{BidiClass as Reference, BidiInfo, Level};
 
 use super::super::algorithm::Class;
 use super::super::{data, resolve_levels};
 use crate::text::style::TextDirection;
 
-/// unicode-bidi with the engine's character data.
-struct Icu;
+/// The previous engine used ICU bidi classes with unicode-bidi's bracket table.
+struct IcuClasses;
 
-impl BidiDataSource for Icu {
+impl BidiDataSource for IcuClasses {
     fn bidi_class(&self, c: char) -> Reference {
         match data::class(c) {
             Class::L => Reference::L,
@@ -53,13 +52,6 @@ impl BidiDataSource for Icu {
             Class::PDI => Reference::PDI,
         }
     }
-
-    fn bidi_matched_opening_bracket(&self, c: char) -> Option<BidiMatchedOpeningBracket> {
-        data::bracket(c).map(|bracket| BidiMatchedOpeningBracket {
-            opening: bracket.pair,
-            is_open: bracket.opens,
-        })
-    }
 }
 
 type Resolved = (Vec<u8>, Vec<(Range<usize>, u8)>);
@@ -82,7 +74,7 @@ fn reference(text: &str, direction: TextDirection) -> Resolved {
         TextDirection::Ltr => Some(Level::ltr()),
         TextDirection::Rtl => Some(Level::rtl()),
     };
-    let info = BidiInfo::new_with_data_source(&Icu, text, default);
+    let info = BidiInfo::new_with_data_source(&IcuClasses, text, default);
     let levels = text
         .char_indices()
         .map(|(offset, _)| info.levels[offset].number())
@@ -125,6 +117,8 @@ const CONTROLS: &[char] = &[
     '\u{2069}', 'a', 'א', '1', '(', ')',
 ];
 
+const ISOLATE_BODY: &[char] = &['a', 'א', 'ب', '1', '٣', ' ', '(', ')', '[', ']', '\u{300}'];
+
 /// Texts unicode-bidi resolves by UAX #9: brackets become `!` (also ON)
 /// where isolate controls are present.
 fn comparable(text: impl IntoIterator<Item = char>) -> String {
@@ -161,6 +155,14 @@ proptest! {
     fn short_texts_match_unicode_bidi(text in prop::collection::vec(prop::sample::select(POOL), 0..24)) {
         compare(&comparable(text))?;
     }
+
+    #[test]
+    fn brackets_inside_an_isolate_match_unicode_bidi(
+        body in prop::collection::vec(prop::sample::select(ISOLATE_BODY), 0..24),
+    ) {
+        let body: String = body.into_iter().collect();
+        compare(&format!("א\u{2066}{body}\u{2069}a"))?;
+    }
 }
 
 proptest! {
@@ -184,17 +186,9 @@ proptest! {
 
 #[test]
 fn bracket_data_matches_unicode_bidi() {
-    // unicode-bidi's own bracket table (Unicode 16), through the trait's
-    // default method.
-    struct Builtin;
-    impl BidiDataSource for Builtin {
-        fn bidi_class(&self, _: char) -> Reference {
-            Reference::ON
-        }
-    }
     let mut differ = Vec::new();
     for c in (0..=0x10_FFFF).filter_map(char::from_u32) {
-        let builtin = Builtin
+        let builtin = IcuClasses
             .bidi_matched_opening_bracket(c)
             .map(|bracket| (bracket.opening, bracket.is_open));
         let ours = data::bracket(c).map(|bracket| (bracket.pair, bracket.opens));
@@ -210,6 +204,13 @@ fn bracket_data_matches_unicode_bidi() {
             "U+2E63 Some(('\\u{2e62}', false)) None",
         ]
     );
+}
+
+#[test]
+fn icu_resolves_the_new_unicode_bracket_pair() {
+    let text = "\u{5D0}\u{2E62}\u{5D0}\u{2E63}a";
+    assert_eq!(ours(text, TextDirection::Ltr).0, [1, 1, 1, 1, 0]);
+    assert_eq!(reference(text, TextDirection::Ltr).0, [1, 1, 1, 0, 0]);
 }
 
 #[test]
@@ -233,4 +234,18 @@ fn unicode_bidi_departs_from_uax9() {
         .collect();
     assert_eq!(ours(&text, TextDirection::Ltr).0[68], 1);
     assert_eq!(reference(&text, TextDirection::Ltr).0[68], 0);
+}
+
+#[test]
+fn bracket_stack_overflow_discards_preceding_pairs() {
+    let prefix = "\u{5D0}(\u{5D0})a";
+    // The pair is initially resolved as R. Once BD16 discards the pair, its
+    // closing bracket between R and L instead gets the embedding direction.
+    assert_eq!(ours(prefix, TextDirection::Ltr).0[..5], [1, 1, 1, 1, 0]);
+    let text = format!("{prefix}{}", "(".repeat(64));
+    assert_eq!(ours(&text, TextDirection::Ltr).0[..5], [1, 1, 1, 0, 0]);
+    assert_eq!(
+        reference(&text, TextDirection::Ltr).0[..5],
+        [1, 1, 1, 1, 0]
+    );
 }

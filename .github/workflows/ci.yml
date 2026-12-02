@@ -51,6 +51,10 @@ jobs:
               working-directory: core
               run: cargo test --locked --workspace
 
+            - name: Compare optional Dutch hyphenation patterns
+              working-directory: core
+              run: cargo test --locked -p rentnerpdf --lib --features hyphenation-dutch text::hyphenation::patterns::tests
+
             - name: Check bidi conformance (Unicode 18.0.0)
               # The UAX #9 conformance files of the Unicode version of ICU's
               # data, pinned by SHA-256 (src/text/bidi/tests/conformance.rs).

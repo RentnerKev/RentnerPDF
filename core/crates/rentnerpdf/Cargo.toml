@@ -18,7 +18,7 @@ typescript = ["dep:ts-rs"]
 # (about 1.8 MB); without them these scripts break at spaces only. Both
 # bindings keep the default, so native and WebAssembly output stay equal.
 line-break-dictionaries = []
-# Dutch hyphenation patterns. Off by default: they are under LPPL 1,
+# Dutch hyphenation patterns. Off by default: they are under LPPL 1 or later,
 # outside the permissive license policy until reviewed.
 hyphenation-dutch = []
 
@@ -50,7 +50,7 @@ imagesize = "0.15.0"
 # same pattern files.
 hypher = { version = "0.1.8", default-features = false, features = ["alloc", "dutch", "english", "french", "german", "italian", "spanish"] }
 # The bidi levels are compared with unicode-bidi, which the engine used
-# before (src/text/bidi/tests/differential.rs), with the same ICU data.
+# before (src/text/bidi/tests/differential.rs), with the same ICU bidi classes.
 unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
 # The scalar SIMD level for vello_cpu, hayro's rasterizer (tests/visual.rs), so
 # pages rasterize identically on x86-64 and ARM64; the version vello_cpu uses.
