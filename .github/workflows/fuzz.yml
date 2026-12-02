@@ -1,27 +1,38 @@
 name: Fuzz
 
-# Short cargo-fuzz runs of the decoder targets in core/fuzz (07 – Security):
-# the React path's markup and the IR JSON, each followed by a render with
-# tight limits. A smoke run per target on pull requests and main pushes that
-# touch the engine; continuous fuzzing (ClusterFuzzLite) is a later step.
+# cargo-fuzz runs of the targets in core/fuzz (07 – Security): the React
+# path's markup, the IR JSON, SVG, raster image, letterhead PDF and font
+# bytes, theme CSS, the columnar channel and the document's string fields,
+# each followed by a render with tight limits. Pull requests and main pushes
+# that touch the engine get a 60-second smoke run per target, in parallel.
+# The extended campaign is manual (workflow_dispatch with the minutes per
+# target); it uploads the grown corpus and any crashing input. Continuous
+# fuzzing (ClusterFuzzLite) is a later step.
 
 on:
     pull_request:
         branches: [main]
         paths:
             - core/**
+            - fixtures/**
             - web/src/fonts/**
             - .github/workflows/fuzz.yml
     push:
         branches: [main]
         paths:
             - core/**
+            - fixtures/**
             - web/src/fonts/**
             - .github/workflows/fuzz.yml
     workflow_dispatch:
+        inputs:
+            minutes:
+                description: Minutes per target (1 to 300); 1 is the smoke run
+                type: number
+                default: 30
 
 concurrency:
-    group: fuzz-${{ github.event.pull_request.number || github.ref }}
+    group: fuzz-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
     cancel-in-progress: true
 
 permissions:
@@ -37,11 +48,42 @@ jobs:
     fuzz:
         name: fuzz ${{ matrix.target }}
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        # A campaign of up to 300 minutes per target plus building stays
+        # below the hosted runners' six hours.
+        timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 350 || 30 }}
         strategy:
             fail-fast: false
             matrix:
-                target: [markup, ir_json]
+                # Seeds are fixture directories (read, never written);
+                # dictionaries live in core/fuzz/dictionaries.
+                include:
+                    - target: markup
+                      seeds: ''
+                      dict: markup
+                    - target: ir_json
+                      seeds: fixtures/documents fixtures/ir
+                      dict: ir
+                    - target: svg
+                      seeds: fixtures/images
+                      dict: svg
+                    - target: image
+                      seeds: fixtures/images
+                      dict: ''
+                    - target: letterhead
+                      seeds: fixtures/pdf
+                      dict: ''
+                    - target: font
+                      seeds: fixtures/fonts
+                      dict: ''
+                    - target: theme
+                      seeds: fixtures/themes
+                      dict: css
+                    - target: channel
+                      seeds: ''
+                      dict: ''
+                    - target: fields
+                      seeds: ''
+                      dict: ''
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,11 +96,29 @@ jobs:
             - name: Install cargo-fuzz
               run: cargo install cargo-fuzz --version "$CARGO_FUZZ_VERSION" --locked
 
-            - name: Fuzz for 60 seconds
+            - name: Fuzz
               working-directory: core/fuzz
+              shell: bash
               env:
                   TARGET: ${{ matrix.target }}
-              run: cargo "+$NIGHTLY" fuzz run "$TARGET" -- -max_total_time=60
+                  SEEDS: ${{ matrix.seeds }}
+                  DICT: ${{ matrix.dict }}
+                  MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.minutes || 1 }}
+              run: |
+                  set -euo pipefail
+                  case "$MINUTES" in
+                    '' | *[!0-9]*) echo "minutes must be a whole number" >&2; exit 1 ;;
+                  esac
+                  if [ "$MINUTES" -lt 1 ] || [ "$MINUTES" -gt 300 ]; then
+                    echo "minutes must be 1 to 300" >&2
+                    exit 1
+                  fi
+                  mkdir -p "corpus/$TARGET"
+                  corpora=("corpus/$TARGET")
+                  for seed in $SEEDS; do corpora+=("../../$seed"); done
+                  options=("-max_total_time=$((MINUTES * 60))")
+                  if [ -n "$DICT" ]; then options+=("-dict=dictionaries/$DICT.dict"); fi
+                  cargo "+$NIGHTLY" fuzz run "$TARGET" "${corpora[@]}" -- "${options[@]}"
 
             - name: Upload the failing input
               if: failure()
@@ -67,3 +127,12 @@ jobs:
                   name: fuzz-${{ matrix.target }}
                   path: core/fuzz/artifacts
                   if-no-files-found: ignore
+
+            - name: Upload the corpus of the campaign
+              if: always() && github.event_name == 'workflow_dispatch'
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: fuzz-corpus-${{ matrix.target }}
+                  path: core/fuzz/corpus
+                  if-no-files-found: ignore
+                  retention-days: 14

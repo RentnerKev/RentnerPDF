@@ -801,9 +801,12 @@ dependencies = [
  "imagesize",
  "krilla",
  "krilla-svg",
+ "kurbo",
  "rayon",
  "serde",
  "serde_json",
+ "simplecss",
+ "svgtypes",
  "taffy",
  "unicode-bidi",
 ]
@@ -814,6 +817,7 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "rentnerpdf",
+ "serde_json",
 ]
 
 [[package]]

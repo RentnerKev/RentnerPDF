@@ -12,11 +12,7 @@ fuzz_target!(|markup: &[u8]| {
     let limits = engine::limits();
     let _ = rentnerpdf::markup::debug_paths(markup, &limits);
     match rentnerpdf::markup::to_document(markup, &limits) {
-        Ok(_) => {
-            if let Err(error) = engine::engine().render(RenderInput::markup(markup)) {
-                assert_ne!(error.code(), ErrorCode::Internal, "{error}");
-            }
-        }
+        Ok(_) => engine::render(engine::engine(), RenderInput::markup(markup)),
         Err(error) => assert!(
             matches!(
                 error.code(),
