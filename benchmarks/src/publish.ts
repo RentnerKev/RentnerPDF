@@ -18,6 +18,8 @@ const usage = `Usage: bun run bench:publish <results.json>... [options]
                   measuring phase that precedes the release candidate)
   --local <file>  results of a local run, shown in a section of their own
                   (repeatable)
+  --note <text>   a note about the run, below the missing scenarios
+                  (repeatable Markdown)
 `
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url))
@@ -79,9 +81,12 @@ const main = async (): Promise<void> => {
     const files = args.filter(
         (arg, index) =>
             !arg.startsWith('--') &&
-            !['--out', '--raw', '--local'].includes(args[index - 1] ?? ''),
+            !['--out', '--raw', '--local', '--note'].includes(
+                args[index - 1] ?? '',
+            ),
     )
     const locals = args.filter((_, index) => args[index - 1] === '--local')
+    const notes = args.filter((_, index) => args[index - 1] === '--note')
     const results = await readResults(files)
     const local = await readResults(locals)
     const report = publishedReport(results, {
@@ -89,6 +94,7 @@ const main = async (): Promise<void> => {
         repository: await repositoryUrl(),
         preliminary: args.includes('--preliminary'),
         local,
+        notes,
     })
     await writeFile(out, report)
     // Local results follow the hosted ones; their environment has no `ci`.

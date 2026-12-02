@@ -223,6 +223,18 @@ describe('child failures', () => {
         )
     })
 
+    test('report a child stopped at its time limit as not finished', () => {
+        expect(failure({ ...outcome, signal: 'SIGTERM' }, 7_200_000)).toBe(
+            'did not finish within 120 min (the time limit per library and runtime)',
+        )
+        expect(
+            failure(
+                { ...outcome, signal: 'SIGKILL', wallMs: 60_000 },
+                7_200_000,
+            ),
+        ).toBe('killed by SIGKILL after 1 min (timeout or out of memory)')
+    })
+
     test('read resident memory from /proc where it exists', () => {
         const rss = residentBytes(process.pid)
         if (process.platform === 'linux') expect(rss).toBeGreaterThan(0)
@@ -308,6 +320,17 @@ describe('published report', () => {
         expect(report).toContain('bun run bench:publish <results.json>...')
         expect(report).toContain('## Caveats')
         expect(report).not.toContain('## Local run')
+    })
+
+    test('shows notes about the run below the missing scenarios', () => {
+        const report = publishedReport([results], {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+            notes: ['S11 was cancelled after 4 h.'],
+        })
+        expect(report.indexOf('S11 was cancelled after 4 h.')).toBeGreaterThan(
+            report.indexOf('Not measured in this run'),
+        )
     })
 
     test('shows a local run in a section of its own', () => {

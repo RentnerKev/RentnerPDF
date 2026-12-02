@@ -56,7 +56,7 @@ export const measureConcurrency = async (
             return {
                 ...base,
                 concurrency: points,
-                error: `${label}: ${failure(outcome)}`,
+                error: `${label}: ${failure(outcome, childTimeoutMs(false))}`,
             }
         }
         const point = resultLine(outcome.stdout)
