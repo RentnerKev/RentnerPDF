@@ -244,8 +244,5 @@ fn bracket_stack_overflow_discards_preceding_pairs() {
     assert_eq!(ours(prefix, TextDirection::Ltr).0[..5], [1, 1, 1, 1, 0]);
     let text = format!("{prefix}{}", "(".repeat(64));
     assert_eq!(ours(&text, TextDirection::Ltr).0[..5], [1, 1, 1, 0, 0]);
-    assert_eq!(
-        reference(&text, TextDirection::Ltr).0[..5],
-        [1, 1, 1, 1, 0]
-    );
+    assert_eq!(reference(&text, TextDirection::Ltr).0[..5], [1, 1, 1, 1, 0]);
 }
