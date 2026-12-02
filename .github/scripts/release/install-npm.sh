@@ -9,6 +9,8 @@ curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
     --output "$archive" "https://registry.npmjs.org/npm/-/npm-$version.tgz"
 printf '%s  %s\n' "$sha512" "$archive" | sha512sum --check --strict
 tar --extract --gzip --force-local --file "$archive" --directory "$directory" --no-same-owner
-npm_bin="$directory/package/bin"
+npm_bin="$directory/bin"
+mkdir -- "$npm_bin"
+ln -s -- ../package/bin/npm-cli.js "$npm_bin/npm"
 test "$("$npm_bin/npm" --version)" = "$version"
 printf '%s\n' "$npm_bin" >> "$GITHUB_PATH"
