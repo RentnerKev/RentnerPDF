@@ -77,14 +77,21 @@ const localSection = (results: readonly BenchmarkResults[]): string[] => {
     if (first === undefined) return []
     const records = results.flatMap((result) => result.records)
     const env = first.environment
-    const commit = env.commit?.slice(0, 7) ?? 'unknown'
+    const commits = [
+        ...new Set(
+            results.map(
+                (result) =>
+                    `\`${result.environment.commit?.slice(0, 7) ?? 'unknown'}\``,
+            ),
+        ),
+    ].join(', ')
     const runtimes = Object.entries(env.runtimes)
         .map(([name, version]) => `${name} ${version}`)
         .join(', ')
     return [
         '## Local run (developer laptop)',
         '',
-        `The native engine on Windows, which the hosted report does not cover: ${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit \`${commit}\`, ${env.date.slice(0, 10)}. Every process was pinned to the two performance cores (four logical CPUs) of a hybrid laptop CPU, so the S8 rows above four workers oversubscribe them; Node.js only. A laptop's power management makes these numbers indicative; compare within a table.`,
+        `The native engine on Windows, which the hosted report does not cover: ${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit ${commits}, ${env.date.slice(0, 10)}. Every process was pinned to the two performance cores (four logical CPUs) of a hybrid laptop CPU, so S8 batches with more than four workers oversubscribe them; Node.js only. A laptop's power management makes these numbers indicative; compare within a table.`,
         '',
         '### Large business documents',
         '',
