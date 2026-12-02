@@ -179,6 +179,15 @@ impl FontRegistry {
                 ),
             ));
         }
+        if let Some(problem) = checks::name_table_problem(&data) {
+            return Err(Error::new(
+                ErrorCode::UnsupportedFont,
+                format!(
+                    "font {}: its name table {problem}, which the PDF writer cannot subset",
+                    id.0
+                ),
+            ));
+        }
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
