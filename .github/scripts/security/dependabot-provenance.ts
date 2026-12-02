@@ -1,4 +1,16 @@
-import type { Provenance } from './Types/dependabot.types.ts'
+import type { BotCommit, Provenance } from './Types/dependabot.types.ts'
+
+export function verifiedDependabotCommits(commits: BotCommit[]): boolean {
+    return (
+        commits.length > 0 &&
+        commits.length < 100 &&
+        commits.every(
+            (commit) =>
+                commit.author?.login === 'dependabot[bot]' &&
+                commit.commit.verification.verified,
+        )
+    )
+}
 
 export function eligibleDependabot(provenance: Provenance): boolean {
     const { run, pr, repository, runId, attempt, head, prNumber, workflowId } =
@@ -66,13 +78,5 @@ export function eligibleDependabot(provenance: Provenance): boolean {
         !/^sha256:[a-f0-9]{64}$/.test(markers[0].digest)
     )
         return false
-    return (
-        provenance.commits.length > 0 &&
-        provenance.commits.length < 100 &&
-        provenance.commits.every(
-            (commit) =>
-                commit.author?.login === 'dependabot[bot]' &&
-                commit.commit.verification.verified,
-        )
-    )
+    return verifiedDependabotCommits(provenance.commits)
 }
