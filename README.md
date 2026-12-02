@@ -96,8 +96,25 @@ await writeFile('invoice.pdf', pdf)
 | [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
 | [Benchmarks](docs/benchmarks.md)                                                                                                                 | Every scenario against React-PDF and pdfmake, how to reproduce it; re-measured weekly                          |
 | [IR versioning](docs/usage.md#ir-versioning)                                                                                                     | IR compatibility, validation, and evolution                                                                    |
+| [Local documentation for tools](docs/usage.md#local-documentation-for-tools)                                                                     | `@rentnerkev/pdf/ai`: guides and declarations of the installed version for AI agents                           |
 
 The [playground](docs/usage.md#playground) is a local JSX editor with a live PDF preview: `bun run build:wasm`, then `bun run playground:dev`.
+
+## AI and MCP access
+
+AI agents and local tools read the installed version through `@rentnerkev/pdf/ai`: the README, the usage guide, package metadata and the public TypeScript declarations, without loading an engine or React and without network access. [Local documentation for tools](docs/usage.md#local-documentation-for-tools) shows the five read-only helpers. Keep the entry in Node.js or Bun tooling.
+
+The [RentnerPackages website](https://packages.rentner.dev/docs/pdf) also serves the RentnerPDF documentation through a public read-only MCP server and [llms.txt](https://packages.rentner.dev/llms.txt). It needs no account and uses the website's documentation snapshot; prefer the installed `/ai` entry when the versions differ.
+
+```json
+{
+    "mcpServers": {
+        "rentnerPackages": {
+            "url": "https://packages.rentner.dev/mcp"
+        }
+    }
+}
+```
 
 ## Development
 
@@ -121,7 +138,6 @@ The WebAssembly tests load the local build from `bun run build:wasm` (wasm-bindg
 | `core/`          | Rust workspace: `rentnerpdf` (engine), `rentnerpdf-napi` (Node-API), `rentnerpdf-wasm` (WebAssembly) |
 | `.github/`       | Workflows, automation scripts and their tests                                                        |
 | `docs`           | Usage guide, migration guides, recipes, Tailwind support matrix, benchmarks                          |
-| `docs/planning`  | Architecture and planning documents                                                                  |
 
 See [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
 

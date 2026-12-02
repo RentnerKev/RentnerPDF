@@ -11,6 +11,7 @@
     "files": [
         "dist",
         "README.md",
+        "docs/usage.md",
         "LICENSE",
         "THIRD_PARTY_NOTICES.md"
     ],
@@ -47,6 +48,10 @@
         "./worker": {
             "types": "./dist/worker.d.ts",
             "import": "./dist/worker.js"
+        },
+        "./ai": {
+            "types": "./dist/ai.d.ts",
+            "import": "./dist/ai.js"
         },
         "./wasm-binary": "./dist/wasm/pkg/rentnerpdf_wasm_bg.wasm",
         "./package.json": "./package.json"
