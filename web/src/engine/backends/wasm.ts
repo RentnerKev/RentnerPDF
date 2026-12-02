@@ -2,25 +2,71 @@ import { assertIrVersion } from '../../ir/version.ts'
 import type { WasmBinding } from '../../wasm/loader.ts'
 import type { Backend, BackendOptions } from '../Types/backend.ts'
 
+type WasmEngine = InstanceType<WasmBinding['Engine']>
+
+/** A font as the engine registered it: a user font or a default font. */
+type RegisteredFont = readonly [bytes: Uint8Array, kind: 'user' | 'default']
+
 /**
- * The WebAssembly engine. It renders on the calling thread: `render` and
- * `renderDetailed` return promises for API parity, but block the thread
- * while the engine works, so a signal cannot stop a running render (the
- * engine layer checks it before each render). It has no threads.
+ * How often each loaded module was instantiated again, keyed by its
+ * `__wbg_reset_state`: the engines of a realm share one instance, so a
+ * reset after a trap in one engine retires the engines of all of them.
  */
-export function createWasmBackend(
+const restarts = new WeakMap<() => void, number>()
+
+/** The reset function of the glue; builds without it cannot recover. */
+const resetOf = (binding: WasmBinding): (() => void) | undefined => {
+    // oxlint-disable-next-line no-underscore-dangle -- wasm-bindgen's name
+    const reset = binding.__wbg_reset_state
+    return typeof reset === 'function' ? reset : undefined
+}
+
+const restartsOf = (binding: WasmBinding): number => {
+    const reset = resetOf(binding)
+    return reset === undefined ? 0 : (restarts.get(reset) ?? 0)
+}
+
+/**
+ * Instantiates the module again after `trap` and returns why that failed,
+ * or `undefined`. Engines of the old instance must never be called or
+ * freed afterwards: their pointers refer to its memory.
+ */
+function resetModule(binding: WasmBinding, trap: Error): unknown {
+    const reset = resetOf(binding)
+    if (reset === undefined) return trap
+    try {
+        reset()
+    } catch (error) {
+        return error
+    }
+    restarts.set(reset, restartsOf(binding) + 1)
+    return undefined
+}
+
+/**
+ * Whether an error means the module trapped: `WebAssembly.RuntimeError`
+ * (a Rust panic, `panic = abort`, or an out-of-bounds access) or a stack
+ * overflow (`RangeError` in V8 and JavaScriptCore, `InternalError` in
+ * SpiderMonkey). By name: no DOM types needed. The engine's own errors are
+ * plain `Error`s with a code prefix.
+ */
+const isTrap = (error: unknown): error is Error =>
+    error instanceof Error &&
+    (error.name === 'RuntimeError' ||
+        error.name === 'RangeError' ||
+        error.name === 'InternalError')
+
+const stoppedError = (trap: Error): Error =>
+    new Error(`INTERNAL: the WebAssembly engine stopped: ${trap.message}`, {
+        cause: trap,
+    })
+
+/** Creates an engine with its options and registers `fonts` in order. */
+function createInstance(
     binding: WasmBinding,
-    {
-        fonts,
-        defaultFonts,
-        strict,
-        imageCacheBytes,
-        shapedRunsMax,
-        limits,
-        theme,
-    }: BackendOptions,
-): Backend {
-    assertIrVersion('WebAssembly', binding.irVersion())
+    { strict, imageCacheBytes, shapedRunsMax, limits, theme }: BackendOptions,
+    fonts: readonly RegisteredFont[],
+): WasmEngine {
     const options = new binding.EngineOptions()
     options.strict = strict
     options.imageCacheBytes = imageCacheBytes
@@ -39,59 +85,162 @@ export function createWasmBackend(
     }
     const engine = new binding.Engine(options)
     try {
-        for (const font of fonts) engine.registerFont(font)
-        for (const font of defaultFonts) engine.registerDefaultFont(font)
+        for (const [bytes, kind] of fonts) {
+            if (kind === 'user') engine.registerFont(bytes)
+            else engine.registerDefaultFont(bytes)
+        }
     } catch (error) {
-        engine.free()
+        try {
+            engine.free()
+        } catch {
+            // A trapped module may fail to free; the error below says why.
+        }
         throw error
     }
-    // A Rust panic traps the module (`panic = abort`); this engine's state
-    // may be inconsistent afterwards, so it refuses further renders.
-    let trap: unknown
-    const guard = <T>(run: () => T): T => {
-        if (trap !== undefined) {
+    return engine
+}
+
+/**
+ * The WebAssembly engine. It renders on the calling thread: `render` and
+ * `renderDetailed` return promises for API parity, but block the thread
+ * while the engine works, so a signal cannot stop a running render (the
+ * engine layer checks it before each render). It has no threads.
+ *
+ * Documents are checked against `maxInputBytes` and `maxAssetBytes` before
+ * they are copied into WebAssembly memory, which never shrinks. A trap (a
+ * Rust panic aborts the module) fails its call with `INTERNAL` and
+ * instantiates the module again; the next call creates the engine anew
+ * with the same options and every font registered so far.
+ */
+export function createWasmBackend(
+    binding: WasmBinding,
+    options: BackendOptions,
+): Backend {
+    assertIrVersion('WebAssembly', binding.irVersion())
+    // Every font in registration order; the same buffers are registered
+    // again after a reset.
+    const fonts: RegisteredFont[] = [
+        ...options.fonts.map((font) => [font, 'user'] as const),
+        ...options.defaultFonts.map((font) => [font, 'default'] as const),
+    ]
+    let engine: WasmEngine
+    try {
+        engine = createInstance(binding, options, fonts)
+    } catch (error) {
+        if (!isTrap(error)) throw error
+        resetModule(binding, error)
+        throw stoppedError(error)
+    }
+    let generation = restartsOf(binding)
+    // Engines created again get the same options, so the same limits.
+    const { maxInputBytes, maxAssetBytes } = engine
+    // Why the module could not be instantiated again; the engine refuses
+    // every further call then.
+    let stopped: unknown
+
+    /** This engine on the current instance, created again after a reset. */
+    const current = (): WasmEngine => {
+        if (stopped !== undefined) {
             throw new Error(
-                'INTERNAL: this WebAssembly engine stopped after an internal error; create a new engine',
-                { cause: trap },
+                'INTERNAL: this WebAssembly engine stopped after an internal error, and its module could not be instantiated again',
+                { cause: stopped },
             )
         }
-        try {
-            return run()
-        } catch (error) {
-            // `WebAssembly.RuntimeError`, by name: no DOM types needed.
-            if (!(error instanceof Error) || error.name !== 'RuntimeError') {
-                throw error
+        const latest = restartsOf(binding)
+        if (generation !== latest) {
+            try {
+                engine = createInstance(binding, options, fonts)
+            } catch (error) {
+                stopped = error
+                if (isTrap(error)) resetModule(binding, error)
+                throw new Error(
+                    `INTERNAL: the WebAssembly engine could not be created again: ${error instanceof Error ? error.message : String(error)}`,
+                    { cause: error },
+                )
             }
-            trap = error
+            generation = latest
+        }
+        return engine
+    }
+
+    const guard = <T>(run: (engine: WasmEngine) => T): T => {
+        const target = current()
+        try {
+            return run(target)
+        } catch (error) {
+            if (!isTrap(error)) throw error
+            stopped = resetModule(binding, error)
+            throw stoppedError(error)
+        }
+    }
+
+    // The engine's own first checks (decode.rs), with its messages.
+    const checkSizes = (input: Uint8Array, assets: readonly Uint8Array[]) => {
+        const assetBytes = assets.reduce(
+            (total, asset) => total + asset.byteLength,
+            0,
+        )
+        if (assetBytes > maxAssetBytes) {
             throw new Error(
-                `INTERNAL: the WebAssembly engine stopped: ${error.message}`,
-                { cause: error },
+                `LIMIT_EXCEEDED: assets have ${assetBytes} bytes, the limit is ${maxAssetBytes}`,
+            )
+        }
+        if (input.byteLength > maxInputBytes) {
+            throw new Error(
+                `LIMIT_EXCEEDED: input has ${input.byteLength} bytes, the limit is ${maxInputBytes}`,
             )
         }
     }
+
     return {
         name: 'wasm',
         themeWarnings: engine.themeWarnings(),
         threads: 1,
-        render: async ({ ir, assets }) =>
-            guard(() => engine.render(ir, assets)),
-        renderDetailed: async ({ ir, assets }) =>
-            guard(() => engine.renderDetailed(ir, assets)),
-        renderSync: ({ ir, assets }) => guard(() => engine.render(ir, assets)),
-        renderMarkup: async ({ markup, assets, channel }) =>
-            guard(() => engine.renderMarkup(markup, assets, channel)),
-        renderMarkupDetailed: async ({ markup, assets, channel }) =>
-            guard(() => engine.renderMarkupDetailed(markup, assets, channel)),
+        render: async ({ ir, assets }) => {
+            checkSizes(ir, assets)
+            return guard((target) => target.render(ir, assets))
+        },
+        renderDetailed: async ({ ir, assets }) => {
+            checkSizes(ir, assets)
+            return guard((target) => target.renderDetailed(ir, assets))
+        },
+        renderSync: ({ ir, assets }) => {
+            checkSizes(ir, assets)
+            return guard((target) => target.render(ir, assets))
+        },
+        renderMarkup: async ({ markup, assets, channel }) => {
+            checkSizes(markup, assets)
+            return guard((target) =>
+                target.renderMarkup(markup, assets, channel),
+            )
+        },
+        renderMarkupDetailed: async ({ markup, assets, channel }) => {
+            checkSizes(markup, assets)
+            return guard((target) =>
+                target.renderMarkupDetailed(markup, assets, channel),
+            )
+        },
+        // Larger markup has no paths: the engine refused to render it.
         markupDebugPaths: (markup) =>
-            guard(() => binding.markupDebugPaths(markup)),
-        stats: () => guard(() => engine.stats()),
-        registerFont: (font) => guard(() => engine.registerFont(font)),
+            markup.byteLength > maxInputBytes
+                ? []
+                : guard(() => binding.markupDebugPaths(markup)),
+        stats: () => guard((target) => target.stats()),
+        registerFont: (font) =>
+            guard((target) => {
+                target.registerFont(font)
+                fonts.push([font, 'user'])
+            }),
         close: () => {
+            // An engine of an earlier or trapped instance is left to the
+            // collector: freeing it could free memory of the current one.
+            if (stopped !== undefined || generation !== restartsOf(binding)) {
+                return
+            }
             try {
                 engine.free()
             } catch {
-                // A trapped module may fail to free; the instance is
-                // unusable either way and nothing refers to it any more.
+                // Nothing refers to the engine any more either way.
             }
         },
     }

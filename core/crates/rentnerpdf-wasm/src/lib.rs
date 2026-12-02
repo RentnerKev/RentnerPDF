@@ -5,7 +5,10 @@
 //! calling thread (the engine has no threads here, and a render cannot be
 //! cancelled once it runs); assets (image bytes) travel as separate buffers
 //! next to the IR JSON (D-06), or next to the React path's markup
-//! (`renderMarkup`, D-09), and are copied into WebAssembly memory once.
+//! (`renderMarkup`, D-09), and are copied into WebAssembly memory once,
+//! after the TypeScript backend checked them against `maxInputBytes` and
+//! `maxAssetBytes` (memory never shrinks). After a trap, the backend
+//! instantiates the module again (`__wbg_reset_state`, scripts/build-wasm.ts).
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
@@ -239,6 +242,9 @@ impl EngineOptions {
 #[wasm_bindgen]
 pub struct Engine {
     inner: rentnerpdf::Engine,
+    /// The engine's limits, for the size checks the TypeScript backend runs
+    /// before it copies a document into WebAssembly memory.
+    limits: rentnerpdf::Limits,
 }
 
 #[wasm_bindgen]
@@ -254,15 +260,32 @@ impl Engine {
         if let Some(runs) = options.shaped_runs_max {
             cache.max_shaped_runs = usize::try_from(runs).unwrap_or(usize::MAX);
         }
+        let limits = options.limits;
         rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
             strict: options.strict,
             cache,
             theme: options.theme,
-            limits: options.limits,
+            limits,
             ..rentnerpdf::EngineOptions::default()
         })
-        .map(|inner| Self { inner })
+        .map(|inner| Self { inner, limits })
         .map_err(|error| to_js(&error))
+    }
+
+    /// `limits.maxInputBytes` of this engine: the most bytes of IR JSON or
+    /// markup a render accepts.
+    #[wasm_bindgen(getter, js_name = maxInputBytes)]
+    #[must_use]
+    pub fn max_input_bytes(&self) -> f64 {
+        self.limits.max_input_bytes as f64
+    }
+
+    /// `limits.maxAssetBytes` of this engine: the most bytes all asset
+    /// buffers of a render may have together.
+    #[wasm_bindgen(getter, js_name = maxAssetBytes)]
+    #[must_use]
+    pub fn max_asset_bytes(&self) -> f64 {
+        self.limits.max_asset_bytes as f64
     }
 
     /// Registers a TrueType or OpenType font, also after renders: later

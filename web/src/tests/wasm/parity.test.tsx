@@ -30,6 +30,22 @@ const engines = async (
         createEngine({ ...options, backend: 'wasm' }),
     ])
 
+/** The messages of both backends for a document over small byte limits. */
+const limitFailures = async (document: DocumentInput): Promise<string[]> => {
+    const both = await engines({
+        limits: { maxInputBytes: 200, maxAssetBytes: 16 },
+    })
+    const results = await Promise.all(
+        both.map((engine) =>
+            engine.render(document).catch((caught: unknown) => caught),
+        ),
+    )
+    return results.map((error) => {
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        return error instanceof RentnerPdfError ? error.message : ''
+    })
+}
+
 const invoice = (
     <Document title="Invoice" lang="de-DE">
         <Page size="A5" className="p-page">
@@ -191,6 +207,21 @@ describe('WebAssembly backend', () => {
             fonts: [new Uint8Array(8)],
         }).catch((caught: unknown) => caught)
         expect(font).toMatchObject({ code: 'UNSUPPORTED_FONT' })
+    })
+
+    test('refuses oversized documents like the native backend', async () => {
+        // The WASM backend checks the sizes before it copies the document
+        // into WebAssembly memory, with the engine's messages.
+        const image = await limitFailures({
+            pages: [{ children: [{ t: 'image', src: new Uint8Array(17) }] }],
+        })
+        expect(image[1]).toBe(image[0])
+        expect(image[0]).toBe('assets have 17 bytes, the limit is 16')
+        const input = await limitFailures({
+            pages: [{ children: [{ t: 'text', text: 'x'.repeat(200) }] }],
+        })
+        expect(input[1]).toBe(input[0])
+        expect(input[0]).toMatch(/^input has \d+ bytes, the limit is 200$/)
     })
 
     test('registers the bundled default fonts as bytes', async () => {

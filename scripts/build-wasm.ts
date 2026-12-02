@@ -74,6 +74,9 @@ execFileSync(
     [
         '--target',
         'web',
+        // `__wbg_reset_state()` instantiates the compiled module again: the
+        // WASM backend calls it after a trap (07 – Security).
+        '--experimental-reset-state-function',
         ...(debug
             ? []
             : ['--remove-name-section', '--remove-producers-section']),
