@@ -21,7 +21,6 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
-            commit: ${{ steps.release.outputs.commit }}
             mode: ${{ steps.release.outputs.mode }}
         steps:
             - name: Checkout the release event commit
@@ -50,7 +49,7 @@ jobs:
         # validator on main still requires "./" for same-repository references.
         uses: ./.github/workflows/platforms.yml # zizmor: ignore[self-repository]
         with:
-            commit: ${{ needs.source.outputs.commit }}
+            commit: ${{ github.sha }}
 
     stage:
         name: Stage npm 0.1.0 packages
@@ -63,7 +62,7 @@ jobs:
             - name: Checkout the verified release commit
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ needs.source.outputs.commit }}
+                  ref: ${{ github.sha }}
                   fetch-depth: 0
                   persist-credentials: false
 
@@ -112,7 +111,7 @@ jobs:
             - name: Checkout the verified release commit
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ needs.source.outputs.commit }}
+                  ref: ${{ github.sha }}
                   fetch-depth: 0
                   persist-credentials: false
 
@@ -147,7 +146,7 @@ jobs:
 
     smoke:
         name: npm consumer smoke (${{ matrix.runner }})
-        needs: [source, platforms, publish]
+        needs: [platforms, publish]
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 10
         strategy:
@@ -158,7 +157,7 @@ jobs:
             - name: Checkout the verified release commit
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ needs.source.outputs.commit }}
+                  ref: ${{ github.sha }}
                   persist-credentials: false
 
             - name: Download the tested package index

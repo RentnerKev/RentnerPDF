@@ -33,7 +33,7 @@ test('only accepts an npm stage ID paired with the verified tarball', () => {
 test('limits registry requests to public suite identities and canonical stable versions', () => {
     for (const packageName of releasePackageNames()) {
         expect(registryPackagePath(packageName)).toBe(
-            packageName.replace('/', '%2F'),
+            packageName.replaceAll('/', '%2F'),
         )
     }
     for (const invalid of [

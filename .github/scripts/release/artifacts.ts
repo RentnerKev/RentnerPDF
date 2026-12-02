@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import {
+    closeSync,
+    fstatSync,
+    lstatSync,
+    openSync,
+    readdirSync,
+    writeFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { readRegularFile } from '../lib/regularFile.ts'
+import { readRegularDescriptor, readRegularFile } from '../lib/regularFile.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import type { ExpectedArtifact } from './Types/registry.types.ts'
 import {
@@ -20,13 +27,25 @@ const receiptName = 'verification.json'
 const maxTarballBytes = 64 * 1024 * 1024
 
 function readArtifact(path: string, maxBytes: number): Buffer {
-    if (process.platform !== 'win32')
-        return readRegularFile(path, { minBytes: 1, maxBytes })
+    const limits = { minBytes: 1, maxBytes }
+    if (process.platform !== 'win32') return readRegularFile(path, limits)
     // Windows supports local dry runs. The protected jobs use O_NOFOLLOW on Linux.
-    const metadata = lstatSync(path)
-    if (!metadata.isFile() || metadata.size < 1 || metadata.size > maxBytes)
-        throw new Error('Expected regular artifact within its size limits')
-    return readFileSync(path)
+    const descriptor = openSync(path, 'r')
+    try {
+        const opened = fstatSync(descriptor, { bigint: true })
+        const named = lstatSync(path, { bigint: true })
+        if (
+            !named.isFile() ||
+            opened.dev !== named.dev ||
+            opened.ino !== named.ino
+        )
+            throw new Error(
+                'Expected a regular release artifact at its original path',
+            )
+        return readRegularDescriptor(descriptor, limits)
+    } finally {
+        closeSync(descriptor)
+    }
 }
 
 export function artifactIntegrity(bytes: Buffer): string {

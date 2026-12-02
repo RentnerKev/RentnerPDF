@@ -166,7 +166,6 @@ export function verifyNpmRelease(
 if (isMain(import.meta.url)) {
     if (process.argv.includes('--npm-release')) {
         const source = verifyNpmRelease(requiredEnv('GITHUB_SHA'))
-        output('commit', source.commit)
         output('mode', npmReleaseMode(source.version))
     } else {
         // Older release workflows also load trusted automation from main.

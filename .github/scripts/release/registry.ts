@@ -20,7 +20,7 @@ export function registryPackagePath(name: string): string {
     // File/event contents are never interpolated as an arbitrary registry path.
     if (!releasePackageNames().includes(name))
         throw new Error('Unexpected public registry package identity')
-    return name.replace('/', '%2F')
+    return name.replaceAll('/', '%2F')
 }
 
 export function registryVersion(version: string): string {
