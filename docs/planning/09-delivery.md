@@ -76,6 +76,8 @@ Pre-1.0 (once publication is approved): versions `0.y.z` are published to `lates
 
 **Recommendation:** C. Reserve nothing artificially; publish when there is a useful crate. Internal crates stay `publish = false` until they have an independent reason to exist publicly.
 
+**Decision (02.12.2026):** A, npm only for now. A crates.io release is revisited after 1.0; it also needs krilla 0.9, which removes the git dependency (crates.io refuses crates with git dependencies). The crate's public modules (`text`, `markup`) stay as they are for tests and tools until then.
+
 ## D-19 – License
 
 The sibling packages use MIT. Rust crates often use `MIT OR Apache-2.0` (Apache-2.0 adds an explicit patent grant). All candidate dependencies are MIT/Apache-2.0/ISC/Zlib/BSD/Unicode-3.0 and compatible with an MIT-licensed project.
@@ -110,7 +112,7 @@ Build and test matrix (based on the napi-rs package template, adjusted):
 | linux-arm64-musl    | `ubuntu-latest`, `cargo zigbuild`                      | `ubuntu-24.04-arm` + `node:24-alpine`                                                                                                      |
 | WASM (wasm-bindgen) | `ubuntu-latest`                                        | `ubuntu-latest` with Node.js and Bun, directly and through the worker protocol; planned: Playwright (Chromium, Firefox), workerd/Miniflare |
 
-The consumer jobs install each package and load it (`engineVersion()`). Rendering runs natively in `ci.yml` (Linux x64), `rendering.yml` (Linux and Windows x64) and the framework job (Linux and Windows x64), and on WASM in the parity tests and the WASM consumer job.
+The consumer jobs install each package, create an engine and compare its `Engine.version` with the package version. Rendering runs natively in `ci.yml` (Linux x64), `rendering.yml` (Linux and Windows x64) and the framework job (Linux and Windows x64), and on WASM in the parity tests and the WASM consumer job.
 
 GitHub's ARM64 Linux and Windows runners are free for public repositories since 08/2025. napi-rs marks its cross-compilation modes as experimental; every cross-built artifact is executed on matching hardware before release. Cross-compiling alone is not a passed test.
 

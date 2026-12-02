@@ -3,7 +3,10 @@
 How to build PDFs with RentnerPDF from TypeScript and React. Coming from another library? Read the guide for [React-PDF](migrating-from-react-pdf.md), [pdfmake](migrating-from-pdfmake.md) or [PDFKit](migrating-from-pdfkit.md) next to this one. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
 
 > [!IMPORTANT]
-> RentnerPDF is pre-release: there is **no npm package yet**. Install it from packed tarballs (below). The API is a release candidate, not frozen: the [API review](planning/05-api.md#api-review-phase-7) and the [IR v1 proposal](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a-proposal) wait for the maintainer's sign-off, so names may still change before `1.0.0`.
+> RentnerPDF is pre-release: there is **no npm package yet**. Install it from packed tarballs (below). The API is a release candidate: the [API review](planning/05-api.md#api-review-phase-7) and the [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a) are decided, and the API freezes with `1.0.0`.
+
+> [!NOTE]
+> **Experimental** parts are exempt from SemVer in 1.x until they are promoted: they may change in a minor release. They are `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the hyphenation languages beyond the five defaults (Rust features). Their sections below say so.
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -233,7 +236,7 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
                     columns={columns}
                     cellClassName="px-2 py-1"
                     headerClassName="border-b font-bold"
-                    footer={{ label: 'Total', className: 'font-bold' }}
+                    totals={{ label: 'Total', className: 'font-bold' }}
                 />
             </Page>
         </Document>
@@ -413,7 +416,10 @@ const sameBytes: Uint8Array = engine.renderSync(letter)
 ```tsx
 const wasm = await createEngine({ backend: 'wasm' })
 const backend = wasm.backend // 'wasm'; 'auto' gives 'native' where the addon loads
+const version = wasm.version // the engine's version, the same as the package's
 ```
+
+`engine.version` is the version of the engine that renders: the native addon's or the WebAssembly build's, the same as the package version when all `@rentnerkev/pdf*` packages match.
 
 ### Cancellation
 
@@ -471,6 +477,8 @@ for await (const result of engine.renderMany(
 ```
 
 ### Streams
+
+**Experimental:** exempt from SemVer in 1.x until promoted; the chunks stay, but when they arrive may change.
 
 `renderToStream()` returns the PDF as a `ReadableStream` of 64 KiB chunks; cancelling the stream cancels the render. The engine writes the whole document before the first chunk, because the PDF writer (krilla) keeps the document until it is finished; writing pages into the stream while they are rendered is planned after 1.0.
 
@@ -542,7 +550,7 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 
 "Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored. Nested elements inside `Text` (inline bold, inline links) are not supported yet.
 
-The types the props use are exported by name from `@rentnerkev/pdf` and `@rentnerkev/pdf/react`: `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberStyle`, `NumberFormat`, `RunningTotals`, `TableFooter`, `Standard`, `FacturX`, `Relationship`, `Dir`, `TextAlign` and others; the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) come from the main entry, the complete generated IR under the `ir` namespace.
+The types the props use are exported by name from `@rentnerkev/pdf` and `@rentnerkev/pdf/react`: `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir`, `TextAlign` and others; the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) come from the main entry, the complete generated IR under the `ir` namespace. Lists in the input types are `readonly`, so a `readonly NodeInput[]` built elsewhere passes as `children`. The columnar channel types of the IR (`ir.DataChannel`, `ir.ChannelRange`, a column's `text` and `values`, a table's `rows`) are internal: only the encoder writes them.
 
 ### Document and Page
 
@@ -883,7 +891,7 @@ const ledger = (
         cellClassName="px-2 py-0.5"
         headerClassName="bg-gray-100 font-bold"
         rowClassName="odd:bg-gray-50"
-        footer={{ label: 'Total', className: 'border-t font-bold' }}
+        totals={{ label: 'Total', className: 'border-t font-bold' }}
         runningTotals={{
             carryForwardLabel: 'Carried forward',
             broughtForwardLabel: 'Brought forward',
@@ -895,7 +903,7 @@ const ledger = (
 ```
 
 - `satisfies TableColumn<Row>[]` checks `key` against the row type; `format` and `sum` are only allowed on number properties. Columns with `format` or `sum` hold integer minor units; others show strings and `String(number)`.
-- `rowClassName` (body rows), `headerClassName` (header row from the columns' `header`s), a column's `className` (its body cells), `footer: { label, className }` (grand totals, once at the end).
+- `rowClassName` (body rows), `headerClassName` (header row from the columns' `header`s), a column's `className` (its body cells), `totals: { label, className }`, a totals row with the grand totals once after the last row (`repeatFooter` repeats it on every page).
 - Custom cell components and element rows inside a data table are not supported yet.
 
 ## Page templates and placeholders
@@ -939,7 +947,7 @@ const report = (
 
 - `header` and `footer` repeat on every page the template creates, inside the page padding; the content takes the space between them.
 - `first`, `odd`, `even` and `last` override `header`, `footer` or `letterhead` on those pages; `null` removes them. A page takes each from `last`, `first`, `odd`/`even`, then the template.
-- `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`); `<Marker select="first" | "last" | "start" | "firstExcept" />` shows it.
+- `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`); `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
 - `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it.
 
 Every `Page` is a section. `numbering` restarts or restyles the page numbers (also as PDF page labels); `<TotalPages scope="section" />` counts the section's pages:
@@ -951,7 +959,7 @@ const preface = (
     <Page
         size="A4"
         className="p-page"
-        numbering={{ start: 1, format: 'lowerRoman' }}
+        numbering={{ start: 1, format: 'lower-roman' }}
         footer={
             <Text className="text-center text-xs">
                 <PageNumber />
@@ -977,7 +985,7 @@ const body = (
 )
 ```
 
-Formats: `'decimal'`, `'lowerRoman'`, `'upperRoman'`, `'lowerAlpha'`, `'upperAlpha'`.
+Formats: `'decimal'`, `'lower-roman'`, `'upper-roman'`, `'lower-alpha'`, `'upper-alpha'`.
 
 ## Images, SVG, links and bookmarks
 
@@ -1113,7 +1121,7 @@ const invoice = (
 
 Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
 
-- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). Patterns are embedded for German, English, Spanish, French and Italian; `en-GB` uses the English (US) patterns. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
+- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). Patterns are embedded for German, English, Spanish, French and Italian; `en-GB` uses the English (US) patterns. More languages are Rust features of the engine crate (`hyphenation-dutch`, `hyphenation-full`), off in the npm builds and **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
 - `text-justify` stretches the spaces of every line but the last; letters are never spaced apart.
 - `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
 
@@ -1239,6 +1247,8 @@ const report = (
 
 In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `@rentnerkev/pdf/worker` connects the page and the worker; `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` keep a live preview in a React app.
 
+**Experimental:** `@rentnerkev/pdf/worker` (its API and protocol), `usePdf()` and `<PdfPreview>` are exempt from SemVer in 1.x until promoted. A worker engine reports its engine's version in `version`, like `Engine.version`.
+
 The worker module:
 
 <!-- snippet: web/src/tests/docs/usage/preview/pdf.worker.ts -->
@@ -1335,7 +1345,7 @@ Not in this release:
 - **Bundler integration.** The worker loads the WebAssembly engine like `createEngine({ backend: 'wasm' })`: the wasm-bindgen glue from `./pkg/` next to the bundled loader or from `@rentnerkev/pdf-wasm` (a bare import the browser resolves only through an import map), and the bundled fonts from `../fonts/`. Bundlers do not copy these yet, so serve them next to the worker bundle as the playground build does ([`scripts/playground/build.ts`](../scripts/playground/build.ts)); `wasmModule` points at a `.wasm` file elsewhere, and `fonts` with `defaultFont: false` replaces the bundled fonts.
 - **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews use the own JSX runtime or the factories.
 - **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
-- In TanStack Start and other Nitro apps, the Vite plugin blocks engine imports in client code; `rentnerPdf({ client: 'allow' })` allows `@rentnerkev/pdf` and `@rentnerkev/pdf/react` there for previews.
+- In TanStack Start and other Nitro apps, the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) blocks engine imports in client code; `rentnerPdf({ client: 'allow' })` allows `@rentnerkev/pdf` and `@rentnerkev/pdf/react` there for previews.
 
 ## Errors, warnings and diagnostics
 
@@ -1388,7 +1398,7 @@ try {
 | `STANDARD_VIOLATION` | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
 | `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
 
-`error.path` is the IR path of the node (`pages[0].children[2]`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack.
+`error.path` is the IR path of the node (`pages[0].children[2]`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 
 ### Warnings
 
@@ -1408,32 +1418,36 @@ const typo = (
     </Document>
 )
 const { warnings } = await engine.renderDetailed(typo)
-// [{ code: 'UNKNOWN_CLASS', class: 'pading-4', suggestion: 'p-4', path, source, … },
-//  { code: 'IGNORED_VARIANT', class: 'hover:underline', path, source, … }]
+// [{ code: 'UNKNOWN_CLASS', className: 'pading-4', suggestion: 'p-4', path, source, … },
+//  { code: 'IGNORED_VARIANT', className: 'hover:underline', path, source, … }]
 ```
 
-Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH` (characters no registered font covers, each reported once), `INVALID_THEME` in `engine.themeWarnings`, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
+Each warning has a `code`, a `message`, the node's `path`, for class problems the `className` and a `suggestion`, and with the development JSX runtime the `source`. Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH` (characters no registered font covers, each reported once), `INVALID_THEME` in `engine.themeWarnings`, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into `INVALID_DOCUMENT` errors, and `MISSING_GLYPH` into a `FONT_NOT_FOUND` error. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. Use it in development and CI to catch typos.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into `INVALID_DOCUMENT` errors, and `MISSING_GLYPH` into a `FONT_NOT_FOUND` error. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. The error's `warning` names the warning it was made from (`UNKNOWN_CLASS`, `MISSING_ALT_TEXT`, …). Use it in development and CI to catch typos.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 
 ```tsx
 const strict = await createEngine({ strict: true })
 let strictCode = ''
+let strictWarning = ''
 try {
     await strict.render(typo)
 } catch (error) {
     // UNSUPPORTED_CLASS for 'pading-4'; IGNORED_VARIANT stays a warning
-    if (error instanceof RentnerPdfError) strictCode = error.code
+    if (error instanceof RentnerPdfError) {
+        strictCode = error.code
+        strictWarning = error.warning ?? '' // 'UNKNOWN_CLASS', the warning it was
+    }
 }
 ```
 
 ### Wrap diagnostics
 
-`renderDetailed()` also explains page breaks the layout had to make: which node moved to the next page or was forced onto one, on which page and why.
+`renderDetailed()` also explains page breaks the layout had to make: which node moved to the next page or was forced onto one, on which page (`pageIndex`, from 0: not the printed page number) and why.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#diagnostics -->
 
@@ -1451,7 +1465,7 @@ const { diagnostics } = await engine.renderDetailed(
         </Page>
     </Document>,
 )
-// [{ page: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]',
+// [{ pageIndex: 0, reason: 'KEEP_TOGETHER', path: 'pages[0].children[1]',
 //    message: '…', source: { fileName, lineNumber, columnNumber } }]
 ```
 
@@ -1506,7 +1520,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Area          | Not supported in this release                                                                                                                                                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Text          | Inline runs inside a paragraph (mixed styles, inline links, `Span`); vertical text; multi-column text flow; text indent; line clamping; truncation and underline (parsed, rendering planned)                                                                         |
-| Typography    | Synthetic bold and italic; system fonts; hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts; inter-character justification for Chinese, Japanese and Thai; language-specific CJK font selection; Dutch hyphenation (license review) |
+| Typography    | Synthetic bold and italic; system fonts; hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts; inter-character justification for Chinese, Japanese and Thai; language-specific CJK font selection; Dutch hyphenation in the npm builds (an optional Rust feature) |
 | Emoji         | COLR and CBDT color fonts are tested; sbix and SVG-in-OpenType fonts are untested                                                                                                                                                                                    |
 | Graphics      | Rounded corners, opacity, dashed and dotted borders (parsed, rendering planned); shadows; transforms (`rotate-*`, `scale-*`); CSS gradients (after 1.0)                                                                                                              |
 | Pages         | Page references and tables of contents with page numbers; mirrored margins for odd and even pages; markers on tables and images                                                                                                                                      |

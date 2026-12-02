@@ -75,7 +75,7 @@ Moved on from round 1: inline links inside paragraphs (need `Span`), link alt te
 Status (01.12.2026), round 2, page templates, placeholders and diagnostics; details in [05 – API](05-api.md) and [04 – Architecture](04-architecture.md#d-03--layout-and-pagination-model):
 
 - **Headers, footers and page templates:** `Page` `header`/`footer` and the variants `first`, `odd`, `even` and `last` (header, footer, letterhead, `null` removes), so first and following pages get different stationery; every `Page` is a section with optional `numbering` (restart, Roman and alphabetic formats) and PDF page labels.
-- **Placeholders (D-10):** `PageNumber`, `TotalPages` (document or section) and `Marker` (running headers with `first`, `last`, `start`, `firstExcept`, set by `marker` on texts and views) evaluated in Rust after pagination, in headers, footers and the content, as real text; headers whose values change their height and content texts get the bounded re-run.
+- **Placeholders (D-10):** `PageNumber`, `TotalPages` (document or section) and `Marker` (running headers with `first`, `last`, `start`, `first-except`, set by `marker` on texts and views) evaluated in Rust after pagination, in headers, footers and the content, as real text; headers whose values change their height and content texts get the bounded re-run.
 - **Wrap diagnostics:** `renderDetailed()` returns them (Rust `RenderOutput.diagnostics`, napi, WASM, TypeScript with JSX source locations).
 - **Quality and benchmarks:** scenario tests, property invariants for variants, page numbers, counts and markers (5,000 cases locally), Rust behaviour and TypeScript tests, the corpus document `page-templates` in the snapshot, visual, determinism and WebAssembly parity suites; S3 prints "Page x of y" in all three libraries again.
 
@@ -261,7 +261,7 @@ Status (01.12.2026): **complete.** The exit criterion passes on `main` (PRs #44 
 
 Exit: no open P0/P1 issues; all platforms and runtimes green; benchmark report current.
 
-Status (01.12.2026) – Phase 7a, API review, engine lifecycle and the IR v1 proposal; details in [05 – API](05-api.md#engine-lifecycle-phase-7a) and [04 – Architecture](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a-proposal):
+Status (01.12.2026) – Phase 7a, API review, engine lifecycle and the IR v1 proposal; details in [05 – API](05-api.md#engine-lifecycle-phase-7a) and [04 – Architecture](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a):
 
 - **Engine lifecycle** for `createEngine()` on both backends and for the worker engine: `registerFont()` (copy-on-write font sets in Rust, so renders keep the fonts they started with and output stays deterministic; the default family never changes; parsed SVGs cached per font generation), `close()` with the new error code `ENGINE_CLOSED` (renders in progress are cancelled with `ABORTED`, the native handle, the WebAssembly instance or the worker is released), `using`/`await using`. `WorkerEngine.terminate()` is renamed `close()`. Rust behaviour tests (concurrent renders while registering, pinned font sets, unchanged bytes) and TypeScript tests on both backends, the worker protocol and the typed API.
 - **API review** of every export and IR field in 05 – API: non-breaking fixes (`FontSource` with `ArrayBuffer`, the props' IR types exported by name, planning drift), inconsistencies, eight proposed breaking changes, internal exports and `@experimental` candidates, and a decision checklist for the maintainer.
@@ -278,6 +278,14 @@ Status (01.12.2026) – Phase 7c security review and extended fuzzing ([07 – S
 Open maintainer decisions: the LPPL-only Dutch hyphenation patterns (non-default feature), a per-render pixel budget for raster images, reporting the usvg/svgtypes/kurbo defects upstream, and whether cargo-deny fails on unmaintained transitive crates. Moved on: size checks before copying into WebAssembly memory and the module's crash handling (a follow-up to the Phase 7a engine lifecycle). Soak tests stay with release preparation.
 
 Follow-ups (02.12.2026): hayro-write and hayro-syntax 0.9 through `[patch]` (krilla `main` is still the pinned revision) fix the letterhead panics and a stack overflow on nested objects, with output unchanged; `letterhead` is back in the fuzz smoke run and letterheads no longer need to be trusted (a parsing budget for hostile PDFs is a maintainer decision). The WASM backend checks the byte limits before copying and instantiates its module again after a trap.
+
+Status (02.12.2026) – Phase 7 decisions ([05 – API review](05-api.md#api-review-phase-7)): the maintainer accepted all eight proposed breaking changes, kept `close()` cancelling renders in progress, accepted the IR v1 rules ([04 – Architecture](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a)) and the experimental parts, and decided D-18 (npm only; crates.io is revisited after 1.0). Applied:
+
+- **Breaking changes:** CSS keyword spelling (`PageNumberFormat` with `lower-roman` …, `MarkerSelect` `first-except`), the data table's `totals` (was `footer`), the props' `TextValue` (was `TextContent`), `Engine.version` on native, WebAssembly and worker engines (the worker reports it in `ready`) instead of `engineVersion()`, readonly lists in the input types and the generated IR, `RenderWarning.className` and `WrapDiagnostic.pageIndex`, IR `bookmark: false` (`{ level: 0 }` is now an error) and `RentnerPdfError.warning` for strict mode errors. Rendered PDFs are unchanged.
+- **Surface:** the theme reader's limits (`/node`) and `NITRO_TRACE_DEPS` (`/vite`) are no longer exported; `@rentnerkev/pdf/worker`, `usePdf`/`PdfPreview`, `@rentnerkev/pdf/vite`, `renderToStream`, the Rust `RenderInput::with_fonts`/`FontSet` and the hyphenation languages beyond the five defaults are marked experimental (exempt from SemVer in 1.x until promoted).
+- **Not pursued now:** the Dutch hyphenation patterns stay optional (`hyphenation-dutch`), and upstream bug reports and a stricter cargo-deny policy wait.
+
+The API is frozen at this surface, the experimental parts excepted. Left for the release candidate: flipping `IR_VERSION` to 1 (v1 readers then refuse `null` where it has no meaning); the worker protocol tag stays `rentnerpdf-worker/1` until the first publication.
 
 ## `1.0.0`
 
