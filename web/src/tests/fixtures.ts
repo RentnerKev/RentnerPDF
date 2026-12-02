@@ -1,12 +1,13 @@
 // Shared fixtures (`fixtures/`) for the TypeScript tests.
 import { readFileSync } from 'node:fs'
+import type { DataChannel } from '../engine/channel.ts'
 import type {
     DocumentInput,
     LetterheadInput,
     NodeInput,
     PageInput,
 } from '../index.ts'
-import type { DataChannel, TableColumn } from '../ir/ir.generated.ts'
+import type { TableColumn } from '../ir/ir.generated.ts'
 
 const root = new URL('../../../fixtures/', import.meta.url)
 

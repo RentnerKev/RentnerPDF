@@ -83,3 +83,13 @@ test('the WebAssembly smoke also renders through the worker subpath', () => {
     expect(wasm).toContain("error.code !== 'ENGINE_CLOSED'")
     expect(smokeSource(false)).not.toContain('@rentnerkev/pdf/worker')
 })
+
+test('both smokes check Engine.version against the package version', () => {
+    const native = smokeSource(false)
+    expect(native).toContain("createEngine({ backend: 'native' })")
+    expect(native).toContain('engine.version')
+    expect(native).not.toContain('engineVersion')
+    const wasm = smokeSource(true)
+    expect(wasm).toContain('engine.version !== actual')
+    expect(wasm).toContain('worker.version !== actual')
+})

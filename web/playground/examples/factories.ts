@@ -69,7 +69,7 @@ export default document({ title: 'Factories', lang: 'en' }, [
                 ],
                 cellClassName: 'px-1 py-1',
                 headerClassName: 'border-b border-gray-900 font-bold',
-                footer: { label: 'Total', className: 'border-t font-bold' },
+                totals: { label: 'Total', className: 'border-t font-bold' },
             }),
         ],
     ),

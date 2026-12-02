@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Deserializer};
 
-use super::fields::PageNumberStyle;
+use super::fields::PageNumberFormat;
 use super::{Letterhead, Node, Page};
 
 /// Overrides for some pages of a template. A page takes each field from
@@ -79,7 +79,7 @@ pub struct PageNumbering {
     pub start: Option<u32>,
     /// How `pageNumber` placeholders and the PDF page labels write the
     /// numbers; default decimal.
-    pub format: Option<PageNumberStyle>,
+    pub format: Option<PageNumberFormat>,
 }
 
 /// The most a numbering may start at, so page numbers stay PDF integers.

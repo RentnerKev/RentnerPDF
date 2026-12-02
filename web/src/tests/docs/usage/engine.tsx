@@ -39,6 +39,7 @@ const sameBytes: Uint8Array = engine.renderSync(letter)
 // #region backend
 const wasm = await createEngine({ backend: 'wasm' })
 const backend = wasm.backend // 'wasm'; 'auto' gives 'native' where the addon loads
+const version = wasm.version // the engine's version, the same as the package's
 // #endregion backend
 
 // #region options
@@ -145,5 +146,6 @@ export {
     pageCount,
     pdf,
     sameBytes,
+    version,
     warnings,
 }

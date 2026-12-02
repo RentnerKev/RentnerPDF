@@ -144,7 +144,7 @@ impl Format {
     }
 }
 
-/// Returns the version of the native RentnerPDF engine.
+/// The version of the native RentnerPDF engine, read into `Engine.version`.
 #[napi]
 #[must_use]
 pub fn engine_version() -> String {
@@ -335,7 +335,7 @@ pub struct NativeWarning {
     /// IR path of the node, for example `pages[0].children[2]`.
     pub path: Option<String>,
     /// The class the warning is about.
-    pub class: Option<String>,
+    pub class_name: Option<String>,
     /// A replacement class ("did you mean").
     pub suggestion: Option<String>,
 }
@@ -345,7 +345,7 @@ fn native_warning(warning: &rentnerpdf::Warning) -> NativeWarning {
         code: warning.code().as_str().to_owned(),
         message: warning.message().to_owned(),
         path: warning.path().map(str::to_owned),
-        class: warning.class().map(str::to_owned),
+        class_name: warning.class().map(str::to_owned),
         suggestion: warning.suggestion().map(str::to_owned),
     }
 }
@@ -355,7 +355,7 @@ fn native_warning(warning: &rentnerpdf::Warning) -> NativeWarning {
 #[napi(object)]
 pub struct NativeWrapDiagnostic {
     /// Index of the output page, from 0.
-    pub page: u32,
+    pub page_index: u32,
     /// IR path of the node, for example `pages[0].children[2]`.
     pub path: String,
     /// Stable reason such as `KEEP_WITH_NEXT`.
@@ -378,7 +378,7 @@ fn render_result(output: rentnerpdf::RenderOutput) -> NativeRenderResult {
         .diagnostics
         .iter()
         .map(|diagnostic| NativeWrapDiagnostic {
-            page: u32::try_from(diagnostic.page()).unwrap_or(u32::MAX),
+            page_index: u32::try_from(diagnostic.page_index()).unwrap_or(u32::MAX),
             path: diagnostic.path().to_owned(),
             reason: diagnostic.reason().as_str().to_owned(),
             message: diagnostic.message().to_owned(),

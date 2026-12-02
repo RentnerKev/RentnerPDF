@@ -106,7 +106,7 @@ describe('renderToPdf', () => {
         expect(result.warnings).toEqual([
             expect.objectContaining({
                 code: 'UNKNOWN_CLASS',
-                class: 'pading-4',
+                className: 'pading-4',
                 path: 'pages[0].children[0]',
             }),
         ])

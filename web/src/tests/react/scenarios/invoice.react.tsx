@@ -117,7 +117,7 @@ export function Invoice({ logo }: { logo: Uint8Array }) {
                     cellClassName="px-2 py-1"
                     headerClassName="font-bold border-b"
                     rowClassName="odd:bg-gray-50"
-                    footer={{ label: 'Total', className: 'font-bold border-t' }}
+                    totals={{ label: 'Total', className: 'font-bold border-t' }}
                     className="text-sm my-6"
                 />
                 <Table

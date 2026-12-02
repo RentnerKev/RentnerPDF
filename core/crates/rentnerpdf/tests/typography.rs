@@ -213,6 +213,7 @@ fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
     .expect("engine");
     let error = strict.render(ir.as_bytes()).expect_err("strict");
     assert_eq!(error.code(), rentnerpdf::ErrorCode::FontNotFound);
+    assert_eq!(error.warning(), Some(rentnerpdf::WarningCode::MissingGlyph));
     assert_eq!(error.path(), Some("pages[0].children[0]"));
 }
 

@@ -11,13 +11,13 @@
 //! - Text nodes with a heading role (`h1`–`h6`) are outline entries
 //!   automatically, like the document outline of HTML-to-PDF tools;
 //!   `bookmark` adds an entry to any node (tables included), or changes or
-//!   (with level 0) removes a heading's entry.
+//!   (with `false`) removes a heading's entry.
 
 use std::collections::HashMap;
 
 use crate::display::LinkTarget;
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Bookmark, Document, Node, TableChild, TextContent};
+use crate::ir::{BookmarkSetting, Document, Node, TableChild, TextContent};
 use crate::table::row_cells;
 
 /// URI schemes a link may open.
@@ -43,7 +43,7 @@ pub(crate) struct OutlineMark {
 struct Fields<'a> {
     id: Option<&'a str>,
     href: Option<&'a str>,
-    bookmark: Option<&'a Bookmark>,
+    bookmark: Option<&'a BookmarkSetting>,
     /// The text of a text node.
     text: Option<&'a TextContent>,
     /// `1`–`6` for a text node with the role `h1`–`h6`.
@@ -103,26 +103,35 @@ fn title_text(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The outline entry of a node; `Err` with a message for a bookmark
-/// without a title on a node without text.
-fn outline_mark(fields: &Fields<'_>) -> Result<Option<OutlineMark>, &'static str> {
+/// An invalid `bookmark`: the field of it the error points at and why.
+type BookmarkProblem = (&'static str, &'static str);
+
+/// The outline entry of a node; `Err` for a bookmark without a title on a
+/// node without text, or with level 0.
+fn outline_mark(fields: &Fields<'_>) -> Result<Option<OutlineMark>, BookmarkProblem> {
     let (title, level) = match (fields.bookmark, fields.heading) {
-        (None, None) => return Ok(None),
+        (None, None) | (Some(BookmarkSetting::Off), _) => return Ok(None),
         (None, Some(level)) => (fields.text.map(|text| title_text(&text.literal())), level),
-        (Some(bookmark), heading) => {
+        (Some(BookmarkSetting::Entry(bookmark)), heading) => {
+            if bookmark.level == Some(0) {
+                return Err((
+                    "level",
+                    "bookmark levels count from 1; `bookmark: false` keeps a node out of the outline",
+                ));
+            }
             let title = match (&bookmark.title, fields.text) {
                 (Some(title), _) => Some(title_text(title)),
                 (None, Some(text)) => Some(title_text(&text.literal())),
                 (None, None) => {
-                    return Err("a bookmark of a view, image or SVG needs a title");
+                    return Err(("title", "a bookmark of a view, image or SVG needs a title"));
                 }
             };
             (title, bookmark.level.or(heading).unwrap_or(1))
         }
     };
     Ok(match title {
-        // Empty titles and level 0 make no entry.
-        Some(title) if !title.is_empty() && level > 0 => Some(OutlineMark { title, level }),
+        // Empty titles make no entry.
+        Some(title) if !title.is_empty() => Some(OutlineMark { title, level }),
         _ => None,
     })
 }
@@ -220,9 +229,9 @@ impl<'a> Checker<'a> {
         if let Some(href) = fields.href {
             self.links.push((path.clone(), href));
         }
-        if let Err(message) = outline_mark(&fields) {
+        if let Err((field, message)) = outline_mark(&fields) {
             return Err(Error::new(ErrorCode::InvalidDocument, message)
-                .at(format!("{path}.bookmark.title")));
+                .at(format!("{path}.bookmark.{field}")));
         }
         match node {
             Node::View(view) => self.children(&view.children, &path)?,

@@ -1,5 +1,5 @@
-import type { DataChannel } from '../../ir/ir.generated.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
+import type { DataChannel } from '../channel.ts'
 import type { Limits } from './limits.ts'
 import type { EngineStats } from './render-options.ts'
 import type { RenderWarning } from './render-result.ts'
@@ -44,13 +44,13 @@ export interface BackendWarning {
     readonly code: string
     readonly message: string
     readonly path?: string
-    readonly class?: string
+    readonly className?: string
     readonly suggestion?: string
 }
 
 /** A wrap diagnostic as both bindings return it. */
 export interface BackendWrapDiagnostic {
-    readonly page: number
+    readonly pageIndex: number
     readonly path: string
     readonly reason: string
     readonly message: string
@@ -71,6 +71,8 @@ export interface BackendRenderResult {
  */
 export interface Backend {
     readonly name: BackendName
+    /** The engine's version (`rentnerpdf::engine_version`). */
+    readonly version: string
     /** `INVALID_THEME` warnings for the parts of the theme the engine could not read. */
     readonly themeWarnings: readonly BackendWarning[]
     /** The engine's thread count; 1 on WebAssembly. */

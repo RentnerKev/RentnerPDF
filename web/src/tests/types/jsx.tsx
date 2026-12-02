@@ -327,7 +327,7 @@ export const dataTable = (
         cellClassName="px-2"
         rowClassName="odd:bg-gray-50"
         headerClassName="font-bold"
-        footer={{ label: 'Total', className: 'border-t' }}
+        totals={{ label: 'Total', className: 'border-t' }}
         runningTotals={{
             carryForwardLabel: 'Übertrag',
             broughtForwardLabel: 'Übertrag',
@@ -373,12 +373,12 @@ export const regionNodes: Equal<
 export const templates = (
     <Document>
         <Page
-            numbering={{ start: 1, format: 'upperRoman' }}
+            numbering={{ start: 1, format: 'upper-roman' }}
             header={<Text marker="ignored">Head</Text>}
             footer={
                 <Text>
                     <PageNumber /> / <TotalPages scope="section" />{' '}
-                    <Marker name="chapter" select="firstExcept" />
+                    <Marker name="chapter" select="first-except" />
                 </Text>
             }
             first={{ header: null }}

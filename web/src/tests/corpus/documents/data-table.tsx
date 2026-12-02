@@ -78,7 +78,7 @@ export function DataTable() {
                     cellClassName="px-1 py-[1pt]"
                     rowClassName="odd:bg-gray-100"
                     headerClassName="font-bold border-b border-gray-400"
-                    footer={{ label: 'Summe', className: 'font-bold border-t' }}
+                    totals={{ label: 'Summe', className: 'font-bold border-t' }}
                     runningTotals={{
                         carryForwardLabel: 'Übertrag',
                         broughtForwardLabel: 'Übertrag',

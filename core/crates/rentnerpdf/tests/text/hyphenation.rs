@@ -33,7 +33,7 @@ fn every_default_language_has_patterns() {
         ("de-DE", "Silbentrennung", "Sil-ben-tren-nung"),
         ("de-CH", "Rechnungsbetrag", "Rech-nungs-be-trag"),
         ("en-US", "hyphenation", "hy-phen-ation"),
-        // hypher ships one set of English patterns, the American one.
+        // One set of English patterns is embedded, the American one.
         ("en-GB", "hyphenation", "hy-phen-ation"),
         ("fr", "constitution", "consti-tu-tion"),
         ("es", "computadora", "compu-tado-ra"),

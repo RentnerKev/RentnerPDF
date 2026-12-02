@@ -88,6 +88,7 @@ function fakeBinding({ reset = true } = {}) {
     }
     const binding = {
         irVersion: () => 0,
+        engineVersion: () => '0.0.0-fake',
         EngineOptions,
         Engine,
         markupDebugPaths: () => {

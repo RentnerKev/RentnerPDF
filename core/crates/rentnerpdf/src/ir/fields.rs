@@ -89,7 +89,7 @@ pub enum Placeholder {
 pub struct PageNumberField {
     /// How the number is written; default the page template's
     /// `numbering.format`, else decimal.
-    pub format: Option<PageNumberStyle>,
+    pub format: Option<PageNumberFormat>,
 }
 
 /// The number of pages of the document, or of the page template's run of
@@ -101,7 +101,7 @@ pub struct TotalPagesField {
     /// Default `document`.
     pub scope: Option<PageScope>,
     /// How the count is written; default decimal.
-    pub format: Option<PageNumberStyle>,
+    pub format: Option<PageNumberFormat>,
 }
 
 /// The value of a running marker on the page, like CSS `string()`.
@@ -129,10 +129,10 @@ pub enum PageScope {
 
 /// Which value of a running marker a page shows, as in CSS `string()`.
 /// The value in effect where a page starts is the last one set on earlier
-/// pages (empty before the first).
+/// pages (empty before the first). Values are spelled like CSS keywords.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "kebab-case")]
 pub enum MarkerSelect {
     /// The first value set on the page, else the value in effect where the
     /// page starts.
@@ -149,11 +149,12 @@ pub enum MarkerSelect {
     FirstExcept,
 }
 
-/// How page numbers are written; the same styles as PDF page labels.
+/// How page numbers are written; the same styles as PDF page labels,
+/// spelled like CSS `list-style-type` keywords.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub enum PageNumberStyle {
+#[serde(rename_all = "kebab-case")]
+pub enum PageNumberFormat {
     /// `1, 2, 3`.
     #[default]
     Decimal,

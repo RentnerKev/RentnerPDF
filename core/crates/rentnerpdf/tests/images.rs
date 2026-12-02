@@ -474,7 +474,7 @@ fn total_pixels_count_each_buffer_once_per_render_with_or_without_the_cache() {
 }
 
 #[test]
-fn the_total_pixel_limit_checks_headers_and_gif_frame_dimensions_before_decoding() {
+fn the_total_pixel_limit_checks_headers_and_frame_dimensions_before_decoding() {
     let engine = Engine::new(EngineOptions {
         limits: Limits {
             max_total_image_pixels: 8,
@@ -497,7 +497,12 @@ fn the_total_pixel_limit_checks_headers_and_gif_frame_dimensions_before_decoding
             })
             .expect("GIF frame");
     }
-    for image in [png_header(4, 4), gif] {
+    // An extended WebP declares a 1 × 1 canvas and a 4 × 4 lossy payload.
+    // The size is available without the rest of the encoded frame.
+    let mut webp = b"RIFF\x28\0\0\0WEBPVP8X\x0a\0\0\0".to_vec();
+    webp.extend_from_slice(&[0; 10]);
+    webp.extend_from_slice(b"VP8 \x0a\0\0\0\x50\x02\0\x9d\x01\x2a\x04\0\x04\0");
+    for image in [png_header(4, 4), gif, webp] {
         let error = engine
             .render(RenderInput::new(json.as_bytes()).with_assets(vec![image]))
             .expect_err("16 pixels");

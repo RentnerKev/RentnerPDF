@@ -107,7 +107,7 @@ fn ledger_in(channel: &mut Channel, rows: usize) -> Value {
             },
         ],
         "runningTotals": { "carryForwardLabel": "Übertrag", "broughtForwardLabel": "Übertrag" },
-        "footer": { "label": "Summe", "className": "font-bold border-t" },
+        "totals": { "label": "Summe", "className": "font-bold border-t" },
     })
 }
 
@@ -139,7 +139,7 @@ fn rendering_is_deterministic_with_the_channel() {
 }
 
 #[test]
-fn an_empty_data_table_has_its_header_and_footer() {
+fn an_empty_data_table_has_its_header_and_totals() {
     let (table, buffers) = ledger(0);
     let output = render(&default_engine(), &document(table), buffers).expect("render");
     assert_eq!(output.page_count, 1);
@@ -195,7 +195,7 @@ fn invalid_data_tables_are_rejected_with_their_path() {
                 table["columns"][2]["sum"] = json!(false);
                 table["runningTotals"] = Value::Null;
             }),
-            "footer",
+            "totals",
             "needs a column with `sum: true`",
         ),
     ];
@@ -232,7 +232,7 @@ fn data_fields_belong_to_data_tables() {
             false,
             "rowClassName",
         ),
-        ("footer", json!({ "label": "Summe" }), false, "footer"),
+        ("totals", json!({ "label": "Summe" }), false, "totals"),
         ("header", json!("Datum"), true, "columns[0].header"),
         (
             "text",
@@ -389,7 +389,7 @@ fn data_table_breaks_are_wrap_diagnostics() {
         output.diagnostics
     );
     for (index, diagnostic) in breaks.iter().enumerate() {
-        assert_eq!(diagnostic.page(), index);
+        assert_eq!(diagnostic.page_index(), index);
         assert!(
             diagnostic
                 .path()

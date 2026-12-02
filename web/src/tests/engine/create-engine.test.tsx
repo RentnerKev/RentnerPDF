@@ -195,7 +195,7 @@ describe('rendering elements', () => {
                 code: 'UNKNOWN_CLASS',
                 message: 'unknown class',
                 path: 'pages[0].children[0]',
-                class: 'pading-4',
+                className: 'pading-4',
                 suggestion: 'p-4',
                 source: {
                     fileName: import.meta.path,

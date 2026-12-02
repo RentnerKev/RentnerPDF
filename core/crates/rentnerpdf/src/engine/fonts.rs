@@ -20,6 +20,8 @@ use crate::text::{FaceInfo, FontRegistry};
 /// to an earlier one, so a font registered while the render waits for a
 /// thread does not change its output.
 ///
+/// **Experimental:** exempt from SemVer in 1.x until promoted.
+///
 /// ```
 /// use rentnerpdf::{Engine, EngineOptions};
 ///

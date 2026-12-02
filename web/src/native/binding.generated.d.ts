@@ -74,7 +74,7 @@ export declare class NativeEngine {
   renderMarkupDetailed(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null): Promise<NativeRenderResult>
 }
 
-/** Returns the version of the native RentnerPDF engine. */
+/** The version of the native RentnerPDF engine, read into `Engine.version`. */
 export declare function engineVersion(): string
 
 /**
@@ -207,7 +207,7 @@ export interface NativeWarning {
   /** IR path of the node, for example `pages[0].children[2]`. */
   path?: string
   /** The class the warning is about. */
-  class?: string
+  className?: string
   /** A replacement class ("did you mean"). */
   suggestion?: string
 }
@@ -218,7 +218,7 @@ export interface NativeWarning {
  */
 export interface NativeWrapDiagnostic {
   /** Index of the output page, from 0. */
-  page: number
+  pageIndex: number
   /** IR path of the node, for example `pages[0].children[2]`. */
   path: string
   /** Stable reason such as `KEEP_WITH_NEXT`. */

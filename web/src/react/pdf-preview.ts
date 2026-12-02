@@ -11,6 +11,8 @@ import { usePdf } from './use-pdf.ts'
  * ```tsx
  * <PdfPreview document={<Invoice invoice={invoice} />} engine={engine} className="h-full w-full" />
  * ```
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted, like `usePdf`.
  */
 export function PdfPreview({
     document,

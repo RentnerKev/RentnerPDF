@@ -3,8 +3,8 @@
 // images (fixtures/documents/<name>.json and <name>.assets.json). The
 // buffers of the columnar channel are committed as
 // fixtures/channel/<name>.text, .ends and .values.
+import type { DataChannel } from '../../engine/channel.ts'
 import { encodeDocument } from '../../engine/encode.ts'
-import type { DataChannel } from '../../ir/ir.generated.ts'
 import { renderToIr } from '../../jsx/evaluate.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import { corpusImagePath } from './images.ts'

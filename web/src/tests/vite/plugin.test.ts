@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { NITRO_TRACE_DEPS, rentnerPdf } from '../../vite.ts'
+import { rentnerPdf } from '../../vite.ts'
+import { NITRO_TRACE_DEPS } from '../../vite/plugin.ts'
 import type { NitroOptionsLike } from '../../vite/Types/plugin.ts'
 
 // A throwaway project with React installed and one without it.

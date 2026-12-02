@@ -82,7 +82,7 @@ describe('links, anchors and the outline', () => {
             t: 'text',
             text: 'Draft',
             role: 'h2',
-            bookmark: { level: 0 },
+            bookmark: false,
         })
         expect(ir.pages[0]?.children?.[4]).toMatchObject({
             bookmark: { title: 'Details' },
