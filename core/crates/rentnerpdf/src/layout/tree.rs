@@ -254,7 +254,11 @@ impl BoxTree {
             .pages
             .iter()
             .map(|page| {
-                let regions: usize = page.regions.iter().map(|region| 1 + region.nodes.len()).sum();
+                let regions: usize = page
+                    .regions
+                    .iter()
+                    .map(|region| 1 + region.nodes.len())
+                    .sum();
                 1 + page.nodes.len() + regions
             })
             .sum();
@@ -902,10 +906,8 @@ impl Builder<'_> {
             return Rc::clone(shared);
         }
         let converted = Rc::new(convert(&input, &mut self.tree.calc));
-        self.taffy_styles.insert(
-            key,
-            (Arc::clone(&style.computed), Rc::clone(&converted)),
-        );
+        self.taffy_styles
+            .insert(key, (Arc::clone(&style.computed), Rc::clone(&converted)));
         converted
     }
 }
