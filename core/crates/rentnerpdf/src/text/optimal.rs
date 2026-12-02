@@ -53,6 +53,12 @@ const OVERFLOW_DEMERITS: f64 = 1e15;
 const SEPARATOR_STRETCH: f32 = 0.5;
 /// A ragged line stretches by this part of the line width.
 const RAGGED_STRETCH: f32 = 1.0 / 3.0;
+/// Active nodes kept at most, the newest ones. A line of ordinary text
+/// holds a few dozen break opportunities (up to three nodes each), so this
+/// only bounds the work for tiny text on wide lines (Phase 7 review: a
+/// paragraph of 20,000 tiny words kept every node active and took
+/// minutes); the breaks are then near-optimal instead of optimal.
+const MAX_ACTIVE: usize = 128;
 /// The last line may leave this part of the line width free at no cost...
 const LAST_LINE_FREE: f32 = 1.0 / 3.0;
 /// ...and stretches by this part beyond it: half full costs little
@@ -112,6 +118,16 @@ struct Active {
     first: bool,
 }
 
+/// The stretchability of the word separators on a justified line from a
+/// node, summed up to `end` and extended as later breakpoints need it: the
+/// same additions in the same order as summing the line from scratch, so
+/// the result is identical, but each cluster is added once per node.
+#[derive(Clone, Copy, Default)]
+struct Stretch {
+    end: usize,
+    sum: f32,
+}
+
 /// Breaks the paragraph into lines of at most `max_width` points with the
 /// fewest total demerits; returns the cluster range of every line in order,
 /// like [`breaking::break_lines`].
@@ -169,6 +185,10 @@ impl Segment<'_> {
             node: 0,
             first: true,
         }];
+        let mut stretches = vec![Stretch {
+            end: start,
+            sum: 0.0,
+        }];
         let breakpoints = (start + 1..end)
             .filter(|&index| clusters[index].break_before)
             .chain([end]);
@@ -182,7 +202,9 @@ impl Segment<'_> {
                 let width = self.measure.line_width(node.position, breakpoint);
                 let fits = width <= self.max_width + TOLERANCE;
                 if fits || entry.first {
-                    let candidate = self.candidate(&nodes, entry.node, breakpoint, width, fits);
+                    let stretch = stretches.get_mut(entry.node);
+                    let candidate =
+                        self.candidate(&nodes, stretch, entry.node, breakpoint, width, fits);
                     let slot = &mut best[candidate.fitness.index()];
                     if slot
                         .as_ref()
@@ -208,7 +230,15 @@ impl Segment<'_> {
                     node: nodes.len(),
                     first: true,
                 });
+                stretches.push(Stretch {
+                    end: node.position,
+                    sum: 0.0,
+                });
                 nodes.push(node);
+            }
+            // The new nodes come last and always stay.
+            if kept.len() > MAX_ACTIVE {
+                kept.drain(..kept.len() - MAX_ACTIVE);
             }
             active = kept;
         }
@@ -229,10 +259,12 @@ impl Segment<'_> {
         positions.windows(2).map(|pair| pair[0]..pair[1]).collect()
     }
 
-    /// The node for a line from node `from` to `breakpoint`, `width` wide.
+    /// The node for a line from node `from` to `breakpoint`, `width` wide;
+    /// `stretch` is the running separator sum of lines from `from`.
     fn candidate(
         &self,
         nodes: &[Node],
+        stretch: Option<&mut Stretch>,
         from: usize,
         breakpoint: usize,
         width: f32,
@@ -250,7 +282,7 @@ impl Segment<'_> {
             let stretch = (self.max_width * LAST_LINE_STRETCH).max(TOLERANCE);
             (100.0 * f64::from(excess / stretch).powi(3), Fitness::Decent)
         } else {
-            let ratio = self.ratio(node.position, breakpoint, width);
+            let ratio = self.ratio(stretch, node.position, breakpoint, width);
             let badness = ratio.map_or(INFINITE_BADNESS, |ratio| 100.0 * ratio.powi(3));
             (badness, ratio.map_or(Fitness::VeryLoose, Fitness::of))
         };
@@ -286,16 +318,35 @@ impl Segment<'_> {
 
     /// The adjustment ratio of a line that fits: free space over
     /// stretchability; `None` when it has free space it cannot fill.
-    fn ratio(&self, start: usize, end: usize, width: f32) -> Option<f64> {
+    fn ratio(
+        &self,
+        running: Option<&mut Stretch>,
+        start: usize,
+        end: usize,
+        width: f32,
+    ) -> Option<f64> {
         let free = (self.max_width - width).max(0.0);
         let stretch = if self.options.justify {
             let visible_end = self.measure.visible_end(start, end);
             let paragraph = self.paragraph;
-            paragraph.clusters[start..visible_end]
-                .iter()
-                .filter(|cluster| justify::is_word_separator(&paragraph.text[cluster.text.clone()]))
-                .map(|cluster| cluster.advance * SEPARATOR_STRETCH)
-                .sum::<f32>()
+            let separators = |range: std::ops::Range<usize>, sum: f32| {
+                paragraph.clusters[range]
+                    .iter()
+                    .filter(|cluster| {
+                        justify::is_word_separator(&paragraph.text[cluster.text.clone()])
+                    })
+                    .map(|cluster| cluster.advance * SEPARATOR_STRETCH)
+                    .fold(sum, |sum, stretch| sum + stretch)
+            };
+            match running {
+                // `visible_end` only grows with later breakpoints.
+                Some(running) if running.end <= visible_end && running.end >= start => {
+                    running.sum = separators(running.end..visible_end, running.sum);
+                    running.end = visible_end;
+                    running.sum
+                }
+                _ => separators(start..visible_end, 0.0),
+            }
         } else {
             self.max_width * RAGGED_STRETCH
         };

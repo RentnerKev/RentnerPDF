@@ -18,6 +18,12 @@ pub(crate) const TOLERANCE: f32 = 1e-3;
 /// of the narrowest width that keeps the line count.
 const BALANCE_PRECISION: f32 = 0.01;
 
+/// Bisection steps of balanced breaking at most. Beyond 131,072 pt the gap
+/// between neighbouring `f32` values exceeds [`BALANCE_PRECISION`], so the
+/// bisection must also stop on its own (Phase 7 review: it looped forever
+/// on very wide lines); 64 halvings exhaust any `f32` range.
+const MAX_BALANCE_STEPS: u32 = 64;
+
 /// Prefix sums over the clusters of a paragraph.
 pub(crate) struct Measure {
     /// `advance[i]`: width of clusters `0..i`.
@@ -166,8 +172,14 @@ pub(crate) fn break_balanced(
     let mut best = greedy;
     let mut high = widest(&best).min(max_width);
     let mut low = 0.0_f32;
-    while high - low > BALANCE_PRECISION {
+    let mut steps = 0;
+    while high - low > BALANCE_PRECISION && steps < MAX_BALANCE_STEPS {
+        steps += 1;
         let middle = (low + high) / 2.0;
+        if middle <= low || middle >= high {
+            // `low` and `high` are neighbouring floats.
+            break;
+        }
         let lines = break_lines(paragraph, measure, middle);
         if lines.len() <= count {
             high = widest(&lines).min(middle);
