@@ -63,7 +63,7 @@ krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce5
 krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e" }
 # Image dimensions from the file header, checked against the pixel limit
 # before krilla decodes anything; the version krilla uses.
-imagesize = "0.14.0"
+imagesize = "0.15.0"
 # What usvg will build from an SVG, measured on the XML before it converts
 # anything (07 – Security): the versions usvg uses, so path data, arcs and
 # CSS selectors are read exactly as usvg reads them; no new crates.
