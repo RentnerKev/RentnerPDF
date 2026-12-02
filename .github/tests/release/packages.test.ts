@@ -111,6 +111,16 @@ describe('published package', () => {
             'react-dom': { optional: true },
         })
     })
+    test('rejects dependencies on the former engine packages', () => {
+        expect(() =>
+            releasePackageManifest({
+                ...raw,
+                optionalDependencies: {
+                    '@rentnerkev/pdf-linux-x64-gnu': '1.2.3',
+                },
+            }),
+        ).toThrow('All RentnerPDF engines must ship in @rentnerkev/pdf')
+    })
     test('requires the complete build matrix and a private source manifest', () => {
         expect(() =>
             releasePackageManifest({ ...raw, private: false }),

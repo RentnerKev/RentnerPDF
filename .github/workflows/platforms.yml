@@ -1,9 +1,8 @@
 name: Platforms
 
-# Distribution proof: builds every native target and the WebAssembly package,
-# assembles the npm packages, and installs them from a local registry on real
-# runners of each platform and into a TanStack Start fixture (D-23). Nothing
-# is published.
+# Distribution proof: builds every native target and WebAssembly, then installs
+# the single tarball from a local registry on the platform runners and in the
+# TanStack Start fixture (D-23).
 
 on:
     pull_request:

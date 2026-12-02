@@ -145,6 +145,22 @@ export function releasePackageManifest(raw: Record<string, unknown>) {
         throw new Error(
             'Expected the private source manifest and all native targets',
         )
+    for (const field of [
+        'dependencies',
+        'optionalDependencies',
+        'peerDependencies',
+    ]) {
+        const dependencies = raw[field]
+        if (
+            isRecord(dependencies) &&
+            Object.keys(dependencies).some((name) =>
+                name.startsWith(`${npmPackageName}-`),
+            )
+        )
+            throw new Error(
+                'All RentnerPDF engines must ship in @rentnerkev/pdf',
+            )
+    }
     const {
         private: _private,
         scripts: _scripts,
