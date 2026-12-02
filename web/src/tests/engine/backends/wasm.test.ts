@@ -138,7 +138,9 @@ describe('WebAssembly backend: limits before the copy', () => {
         )
         await expect(
             backend.renderDetailed(document(7, 1, [15, 6])),
-        ).rejects.toThrow('LIMIT_EXCEEDED: assets have 21 bytes, the limit is 20')
+        ).rejects.toThrow(
+            'LIMIT_EXCEEDED: assets have 21 bytes, the limit is 20',
+        )
         // The assets come first, as in the engine.
         expect(() => backend.renderSync(document(7, 11, [21]))).toThrow(
             'LIMIT_EXCEEDED: assets have 21 bytes',
