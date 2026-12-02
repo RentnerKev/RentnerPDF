@@ -1,4 +1,4 @@
-name: Publish npm packages
+name: Publish npm package
 on:
     release:
         types: [published]
@@ -43,7 +43,7 @@ jobs:
               run: bun --no-env-file .github/scripts/release/identity.ts --npm-release
 
     platforms:
-        name: Build and test the release packages
+        name: Build and test the release package
         needs: source
         # Job-level reusable workflows are pinned to this commit. The pin
         # validator on main still requires "./" for same-repository references.
@@ -52,7 +52,7 @@ jobs:
             commit: ${{ github.sha }}
 
     stage:
-        name: Stage npm 0.1.0 packages
+        name: Stage npm 0.1.1 package
         needs: [source, platforms]
         if: needs.source.outputs.mode == 'stage'
         runs-on: ubuntu-latest

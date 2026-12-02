@@ -95,7 +95,7 @@ export const engineMarkers = [
     'NativeEngine',
     'renderMarkup',
     'rentnerpdf_wasm',
-    '@rentnerkev/pdf-',
+    'rentnerpdf.',
     'NotoSans',
 ] as const
 
@@ -263,7 +263,7 @@ function checkOutput(output: string, preset: Preset): void {
     const modules = join(output, 'server/node_modules')
     const required = [
         '@rentnerkev/pdf/dist/fonts/NotoSans-Regular.ttf',
-        `@rentnerkev/pdf-${target}/rentnerpdf.${target}.node`,
+        `@rentnerkev/pdf/dist/native/rentnerpdf.${target}.node`,
         'react/package.json',
         'react-dom/package.json',
     ]

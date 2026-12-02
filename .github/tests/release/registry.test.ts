@@ -8,7 +8,6 @@ import {
 } from '../../scripts/release/registry.ts'
 import type { RegistrySnapshot } from '../../scripts/release/Types/registry.types.ts'
 import { artifactIntegrity } from '../../scripts/release/artifacts.ts'
-import { releasePackageNames } from '../../scripts/release/packages.ts'
 import {
     publishedStageId,
     verifyStagedTarball,
@@ -78,16 +77,14 @@ test('reports the HTTP status when staged bytes remain unavailable', async () =>
 })
 
 test('limits registry requests to public suite identities and canonical stable versions', () => {
-    for (const packageName of releasePackageNames()) {
-        expect(registryPackagePath(packageName)).toBe(
-            packageName.replaceAll('/', '%2F'),
-        )
-    }
+    expect(registryPackagePath('@rentnerkev/pdf')).toBe('@rentnerkev%2Fpdf')
     for (const invalid of [
         '@rentnerkev/menu',
         'https://evil.invalid',
         '@rentnerkev/tooltips/secret',
         '@rentnerkev/pdf-darwin-x64',
+        '@rentnerkev/pdf-linux-x64-gnu',
+        '@rentnerkev/pdf-wasm',
         '@other/package',
     ]) {
         expect(() => registryPackagePath(invalid)).toThrow(

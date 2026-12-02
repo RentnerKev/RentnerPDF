@@ -1,8 +1,24 @@
 # Changelog
 
+## v0.1.1
+
+The npm package ships the TypeScript API, all six native engines and WebAssembly in one tarball. The runtime selects the engine for the current host.
+
+[v0.1.0...v0.1.1](https://github.com/RentnerKev/RentnerPDF/compare/v0.1.0...v0.1.1)
+
+### 🌟 Features
+
+- **release:** bundle all engines in @rentnerkev/pdf ([528654b](https://github.com/RentnerKev/RentnerPDF/commit/528654b799da57c8869e01554d261694de92f283))
+
+### 🐛 Fixes
+
+- **release:** wait for staged npm tarballs ([1b12fd4](https://github.com/RentnerKev/RentnerPDF/commit/1b12fd4a08dd5029e87859c7dac84eb745f0d59f))
+- **release:** read scoped npm channels from package metadata ([88e9853](https://github.com/RentnerKev/RentnerPDF/commit/88e98539465c77f0bc2fd3f6b701033ba677f37f))
+- **release:** start the pinned npm CLI ([e237eda](https://github.com/RentnerKev/RentnerPDF/commit/e237edab44b36ae8f9d263916379be0c81121d3c))
+
 ## v0.1.0
 
-The first npm release includes the TypeScript API, six Windows and Linux platform packages, and the WebAssembly package. Raw IR documents use schema version 1, which accepts explicit `null` only for page variant overrides.
+This GitHub release introduced the Phase 7 TypeScript API and IR schema version 1. Raw IR documents accept explicit `null` only for page variant overrides.
 
 ### 💥 Breaking Changes
 - apply the Phase 7 API decisions ([37a8e2f](https://github.com/RentnerKev/RentnerPDF/commit/37a8e2f63c6f6a55f525ead521c9af9d15760375))

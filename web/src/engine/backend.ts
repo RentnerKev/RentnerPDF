@@ -50,7 +50,7 @@ export async function createBackend(
         } catch (wasmError) {
             throw new AggregateError(
                 [nativeError, wasmError],
-                'RentnerPDF has no engine here: the native binding does not load and the WebAssembly engine (@rentnerkev/pdf-wasm) is not available.',
+                'RentnerPDF could not load its native or WebAssembly engine.',
                 { cause: wasmError },
             )
         }

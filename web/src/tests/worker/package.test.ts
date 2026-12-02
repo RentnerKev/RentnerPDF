@@ -26,7 +26,7 @@ describe('worker entry', () => {
             await Promise.all(result.outputs.map((output) => output.text()))
         ).join('\n')
         expect(code).toContain('rentnerpdf-worker/1')
-        expect(code).not.toContain('@rentnerkev/pdf-linux-x64-gnu')
+        expect(code).not.toContain('rentnerpdf.linux-x64-gnu.node')
         // React's own internals, present in any bundle that includes React.
         expect(code).not.toContain('__CLIENT_INTERNALS_DO_NOT_USE')
     })

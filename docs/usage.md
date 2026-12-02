@@ -3,7 +3,7 @@
 How to build PDFs with RentnerPDF from TypeScript and React. Coming from another library? Read the guide for [React-PDF](migrating-from-react-pdf.md), [pdfmake](migrating-from-pdfmake.md) or [PDFKit](migrating-from-pdfkit.md) next to this one. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
 
 > [!IMPORTANT]
-> RentnerPDF `0.1.0` is the candidate for the first npm release. Install it from the packed tarballs below until publication. The TypeScript API and IR v1 freeze with `1.0.0`. [API review](planning/05-api.md#api-review-phase-7) · [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a)
+> RentnerPDF `0.1.1` is the candidate for the first npm release. Use the source build below until publication. The TypeScript API and IR v1 freeze with `1.0.0`. [API review](planning/05-api.md#api-review-phase-7) · [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a)
 
 > [!NOTE]
 > **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
@@ -35,38 +35,25 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 
 Requirements: Node.js 22.14+ or Bun 1.4+; React 19 only for `@rentnerkev/pdf/react`. What is tested where: [Compatibility](#compatibility).
 
-| Package                      | Content                                                                                               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@rentnerkev/pdf`            | Engine, components, factories, JSX runtime; zero dependencies                                         |
-| `@rentnerkev/pdf-<platform>` | Native engine for Windows (x64, arm64) and Linux (x64, arm64; glibc and musl), an optional dependency |
-| `@rentnerkev/pdf-wasm`       | WebAssembly engine for macOS, browsers and edge runtimes, used when no native engine loads            |
+Install the published package with `npm install @rentnerkev/pdf` (or `bun add @rentnerkev/pdf`). It bundles the native engines for Windows and Linux on x64 and ARM64, including glibc and musl on Linux, and the WebAssembly engine. `backend: 'auto'` loads the matching native binary or falls back to WebAssembly, including on macOS.
 
-Until the first release, build the packages from a clone ([requirements](../README.md#development): Bun 1.4.5 and rustup; wasm-bindgen only for the WebAssembly engine). On Windows and Linux the native engine is enough:
+For a source checkout, install the [development requirements](../README.md#development) and build the engines you need.
 
 ```sh
 bun install --frozen-lockfile
-bun run build:native     # native engine for this machine
-bun run pack:packages    # TypeScript build + tarballs
+bun run build:native     # native engine on supported Windows and Linux hosts
+bun run build:wasm       # WebAssembly engine, including on macOS
+bun run pack:packages    # TypeScript build and one tarball with the built engines
 ```
 
-For the WebAssembly engine (macOS, browsers), build it too and pass it to the assembly:
+Install the tarball from `packages/tarballs/` in your project.
 
 ```sh
-bun run build:wasm
-bun run build:ts && bun .github/scripts/release/assemble-packages.ts --native web/src/native --wasm web/src/wasm/pkg --out packages
+bun add <clone>/packages/tarballs/rentnerkev-pdf-0.1.1.tgz
+npm install <clone>/packages/tarballs/rentnerkev-pdf-0.1.1.tgz
 ```
 
-`packages/tarballs/` then holds `rentnerkev-pdf-0.1.0.tgz`, the native package of this machine (for example `rentnerkev-pdf-win32-x64-msvc-0.1.0.tgz`) and, with the second command, `rentnerkev-pdf-wasm-0.1.0.tgz`. Install the main package together with the engine you need:
-
-```sh
-bun add <clone>/packages/tarballs/rentnerkev-pdf-0.1.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.1.0.tgz
-npm install <clone>/packages/tarballs/rentnerkev-pdf-0.1.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-win32-x64-msvc-0.1.0.tgz
-bun add <clone>/packages/tarballs/rentnerkev-pdf-0.1.0.tgz <clone>/packages/tarballs/rentnerkev-pdf-wasm-0.1.0.tgz   # macOS
-```
-
-`bun run build:native` builds the native package for the machine it runs on; on other platforms use the WebAssembly tarball. Bun prints a 404 warning for the native package (for example `GET https://registry.npmjs.org/@rentnerkev%2fpdf-win32-x64-msvc - 404`) because the main package's optional dependency is not on npm yet; the tarball next to it satisfies it.
-
-Install and build on the platform you run on: a lockfile or `node_modules` from another operating system can lack the right native package, as with `sharp`. Install the same version of every `@rentnerkev/pdf*` package: `createEngine()` compares the engine's IR version (`irVersion()` of the native addon or `@rentnerkev/pdf-wasm`) with the `IR_VERSION` the main package writes and throws if they differ.
+The release matrix supplies all six native builds and WebAssembly. A local tarball only includes the engines built from that checkout. `createEngine()` checks that the selected engine can read the IR version the TypeScript API writes.
 
 ## Compatibility
 
@@ -84,18 +71,18 @@ What runs where and what the repository's CI checks for it, on every pull reques
 
 ### Platforms
 
-| Package                            | Built in CI on                                     | Installed and loaded in CI on          | Package managers in CI |
-| ---------------------------------- | -------------------------------------------------- | -------------------------------------- | ---------------------- |
-| `@rentnerkev/pdf-win32-x64-msvc`   | `windows-latest`                                   | `windows-latest`                       | npm, pnpm, Yarn, Bun   |
-| `@rentnerkev/pdf-win32-arm64-msvc` | `windows-latest` (cross-compiled)                  | `windows-11-arm`                       | npm, pnpm, Yarn, Bun   |
-| `@rentnerkev/pdf-linux-x64-gnu`    | `ubuntu-latest`, glibc 2.17 floor                  | `ubuntu-latest`                        | npm, pnpm, Yarn, Bun   |
-| `@rentnerkev/pdf-linux-arm64-gnu`  | `ubuntu-latest` (cross-compiled), glibc 2.17 floor | `ubuntu-24.04-arm`                     | npm, pnpm, Yarn, Bun   |
-| `@rentnerkev/pdf-linux-x64-musl`   | `ubuntu-latest` (cargo-zigbuild)                   | `node:24-alpine` container             | npm, pnpm (Node.js)    |
-| `@rentnerkev/pdf-linux-arm64-musl` | `ubuntu-latest` (cargo-zigbuild)                   | `node:24-alpine` on `ubuntu-24.04-arm` | npm, pnpm (Node.js)    |
-| `@rentnerkev/pdf-wasm`             | `ubuntu-latest`                                    | `ubuntu-latest`, rendering a PDF       | npm, pnpm, Yarn, Bun   |
+| Engine             | Built in CI on                                     | Installed and loaded in CI on          | Package managers in CI |
+| ------------------ | -------------------------------------------------- | -------------------------------------- | ---------------------- |
+| `win32-x64-msvc`   | `windows-latest`                                   | `windows-latest`                       | npm, pnpm, Yarn, Bun   |
+| `win32-arm64-msvc` | `windows-latest` (cross-compiled)                  | `windows-11-arm`                       | npm, pnpm, Yarn, Bun   |
+| `linux-x64-gnu`    | `ubuntu-latest`, glibc 2.17 floor                  | `ubuntu-latest`                        | npm, pnpm, Yarn, Bun   |
+| `linux-arm64-gnu`  | `ubuntu-latest` (cross-compiled), glibc 2.17 floor | `ubuntu-24.04-arm`                     | npm, pnpm, Yarn, Bun   |
+| `linux-x64-musl`   | `ubuntu-latest` (cargo-zigbuild)                   | `node:24-alpine` container             | npm, pnpm (Node.js)    |
+| `linux-arm64-musl` | `ubuntu-latest` (cargo-zigbuild)                   | `node:24-alpine` on `ubuntu-24.04-arm` | npm, pnpm (Node.js)    |
+| WebAssembly        | `ubuntu-latest`                                    | `ubuntu-latest`, rendering a PDF       | npm, pnpm, Yarn, Bun   |
 
-- **macOS** has no native package and no CI job: `backend: 'auto'` uses the WebAssembly package there (install `@rentnerkev/pdf-wasm` next to the main package), as on any platform without a native package.
-- **Rendering:** the TypeScript suite renders natively on Linux x64; the Rust snapshot, visual and determinism suites run on Linux x64 and Windows x64, whose corpus PDFs must be byte-identical; the TanStack Start check renders its PDF route on both. The other native targets are built, installed and loaded on their own hardware, which checks the binary and the package metadata but renders nothing. Parity tests check that the WebAssembly engine renders the corpus to the same bytes as the native one.
+- **macOS** uses the bundled WebAssembly engine with `backend: 'auto'`. The project has no macOS CI job.
+- **Rendering:** each native consumer job renders a smoke PDF on its target platform. The Rust snapshot, visual and determinism suites run on Linux x64 and Windows x64, whose corpus PDFs must be byte-identical. The TanStack Start check renders its PDF route on both. Parity tests check that the WebAssembly engine renders the corpus to the same bytes as the native one.
 - **Output:** the corpus rendered as PDF/A-3b and as PDF/UA-1 passes veraPDF 1.30.4, and the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice passes Mustang 2.26.0 (Linux). PDF viewers are not checked automatically.
 - **Package managers:** pnpm 12 and Yarn 4 in CI.
 
@@ -1342,7 +1329,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 
 Not in this release:
 
-- **Bundler integration.** The worker loads the WebAssembly engine like `createEngine({ backend: 'wasm' })`: the wasm-bindgen glue from `./pkg/` next to the bundled loader or from `@rentnerkev/pdf-wasm` (a bare import the browser resolves only through an import map), and the bundled fonts from `../fonts/`. Bundlers do not copy these yet, so serve them next to the worker bundle as the playground build does ([`scripts/playground/build.ts`](../scripts/playground/build.ts)); `wasmModule` points at a `.wasm` file elsewhere, and `fonts` with `defaultFont: false` replaces the bundled fonts.
+- **Bundler integration.** The worker and `createEngine({ backend: 'wasm' })` load the wasm-bindgen glue from `./pkg/` next to the loader and the bundled fonts from `../fonts/`. Serve those assets with the browser bundle as the [playground build](../scripts/playground/build.ts) does. `@rentnerkev/pdf/wasm-binary` exposes the `.wasm` file for tools that handle the module as an asset. Pass that module via `wasmModule` and supply `fonts` with `defaultFont: false` to replace the bundled fonts.
 - **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews use the own JSX runtime or the factories.
 - **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
 - In TanStack Start and other Nitro apps, the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) blocks engine imports in client code; `rentnerPdf({ client: 'allow' })` allows `@rentnerkev/pdf` and `@rentnerkev/pdf/react` there for previews.

@@ -19,7 +19,7 @@ let nodeRequire: NodeJS.Require | undefined
 const requireFile = (id: string): NativeBinding =>
     (nodeRequire ??= createRequire(import.meta.url))(id) as NativeBinding
 
-// macOS has no native package (no Apple CI); it uses the WebAssembly backend.
+// macOS uses the bundled WebAssembly engine.
 const supportedTargets = new Set([
     'win32-x64-msvc',
     'win32-arm64-msvc',
@@ -30,28 +30,26 @@ const supportedTargets = new Set([
 ])
 
 /**
- * Loads the platform package of a target. The literal specifiers next to a
- * local `createRequire` let file tracers (Next.js output tracing, Nitro,
- * Vercel) find the packages and copy the installed binary; a wrapper around
- * `require` would hide them.
+ * Loads the selected addon. Literal paths keep the binaries visible to file
+ * tracers such as Next.js and Nitro.
  */
-function requirePlatformPackage(target: string): NativeBinding {
+function requireBundledBinary(target: string): NativeBinding {
     const require = createRequire(import.meta.url)
     switch (target) {
         case 'win32-x64-msvc':
-            return require('@rentnerkev/pdf-win32-x64-msvc') as NativeBinding
+            return require('./rentnerpdf.win32-x64-msvc.node') as NativeBinding
         case 'win32-arm64-msvc':
-            return require('@rentnerkev/pdf-win32-arm64-msvc') as NativeBinding
+            return require('./rentnerpdf.win32-arm64-msvc.node') as NativeBinding
         case 'linux-x64-gnu':
-            return require('@rentnerkev/pdf-linux-x64-gnu') as NativeBinding
+            return require('./rentnerpdf.linux-x64-gnu.node') as NativeBinding
         case 'linux-x64-musl':
-            return require('@rentnerkev/pdf-linux-x64-musl') as NativeBinding
+            return require('./rentnerpdf.linux-x64-musl.node') as NativeBinding
         case 'linux-arm64-gnu':
-            return require('@rentnerkev/pdf-linux-arm64-gnu') as NativeBinding
+            return require('./rentnerpdf.linux-arm64-gnu.node') as NativeBinding
         case 'linux-arm64-musl':
-            return require('@rentnerkev/pdf-linux-arm64-musl') as NativeBinding
+            return require('./rentnerpdf.linux-arm64-musl.node') as NativeBinding
         default:
-            throw new Error(`No platform package for ${target}`)
+            throw new Error(`No bundled native binary for ${target}`)
     }
 }
 
@@ -86,8 +84,8 @@ function isMusl(): boolean {
 }
 
 /**
- * Loads the native binding: an explicit library path first, then a locally
- * built binary next to this file, then the matching platform package.
+ * Loads an explicit library path first, then the matching binary next to this
+ * loader, whether built locally or installed from npm.
  */
 export function loadNativeBinding(
     options: NativeLoadOptions = {},
@@ -99,13 +97,7 @@ export function loadNativeBinding(
         nativeTargetName(process.platform, process.arch, isMusl())
     const candidates: (() => NativeBinding)[] = [
         ...(libraryPath ? [() => requireFile(libraryPath)] : []),
-        ...(target
-            ? [
-                  // A local build next to this file (`bun run build:native`).
-                  () => requireFile(`./rentnerpdf.${target}.node`),
-              ]
-            : []),
-        ...(target ? [() => requirePlatformPackage(target)] : []),
+        ...(target ? [() => requireBundledBinary(target)] : []),
     ]
     const failures: unknown[] = []
     for (const load of candidates) {
@@ -117,8 +109,8 @@ export function loadNativeBinding(
     }
     const platform = `${process.platform}-${process.arch}`
     const message = target
-        ? `Cannot load the RentnerPDF native binding for ${target}. Reinstall dependencies so that the optional package @rentnerkev/pdf-${target} is installed (lockfiles created on another OS can omit it).`
-        : `RentnerPDF has no native binding for ${platform}. Use the WebAssembly backend (\`backend: 'auto'\` or \`'wasm'\`) with @rentnerkev/pdf-wasm.`
+        ? `Cannot load rentnerpdf.${target}.node from @rentnerkev/pdf. Reinstall the package or build the native binding from source.`
+        : `RentnerPDF has no native binding for ${platform}. Use the bundled WebAssembly backend (\`backend: 'auto'\` or \`'wasm'\`).`
     throw new Error(message, { cause: failures })
 }
 

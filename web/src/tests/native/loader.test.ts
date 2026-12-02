@@ -38,10 +38,10 @@ describe('loadNativeBinding', () => {
         expect(typeof binding.engineVersion()).toBe('string')
     })
 
-    test('reports a missing platform package with an actionable message', () => {
+    test('reports the name of the missing native binary', () => {
         expect(() =>
             loadNativeBinding({ libraryPath: '', target: 'linux-arm64-musl' }),
-        ).toThrow('@rentnerkev/pdf-linux-arm64-musl')
+        ).toThrow('rentnerpdf.linux-arm64-musl.node')
     })
 
     test('reports unsupported platforms', () => {

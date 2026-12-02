@@ -12,9 +12,9 @@ import {
     inspectReleaseArtifacts,
     verifyReleaseArtifacts,
 } from '../../scripts/release/artifacts.ts'
-import { releasePackageManifests } from '../../scripts/release/packages.ts'
+import { releasePackageManifest } from '../../scripts/release/packages.ts'
 
-test('verifies the eight tarballs in publication order and rejects changes after testing', async () => {
+test('requires every bundled engine in the single tarball and rejects changes after testing', async () => {
     const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as Record<
         string,
         unknown
@@ -25,34 +25,54 @@ test('verifies the eight tarballs in publication order and rejects changes after
     const indexPath = join(directory, 'index.json')
     try {
         mkdirSync(tarballs)
-        const index = await Promise.all(
-            releasePackageManifests(manifest).map(async (expected) => {
-                const name = String(expected.name)
-                const version = String(expected.version)
-                const file = `${name.replace('@', '').replace('/', '-')}-${version}.tgz`
-                const files = (expected.files as string[]).map((path) =>
-                    path === 'dist' ? 'dist/index.js' : path,
-                )
-                const contents = Object.fromEntries(
-                    files.map((path) => [`package/${path}`, 'fixture']),
-                )
-                contents['package/package.json'] = JSON.stringify(expected)
-                await Bun.Archive.write(join(tarballs, file), contents, {
-                    compress: 'gzip',
-                })
-                return { name, version, file, manifest: expected }
-            }),
+        const expected = releasePackageManifest(manifest)
+        const name = String(expected.name)
+        const version = String(expected.version)
+        const file = `rentnerkev-pdf-${version}.tgz`
+        const index = [{ name, version, file, manifest: expected }]
+        const bundle = join(tarballs, file)
+        const wasm = 'package/dist/wasm/pkg/rentnerpdf_wasm_bg.wasm'
+        const files = [
+            'README.md',
+            'LICENSE',
+            'THIRD_PARTY_NOTICES.md',
+            'dist/index.js',
+            'dist/native/rentnerpdf.win32-x64-msvc.node',
+            'dist/native/rentnerpdf.win32-arm64-msvc.node',
+            'dist/native/rentnerpdf.linux-x64-gnu.node',
+            'dist/native/rentnerpdf.linux-x64-musl.node',
+            'dist/native/rentnerpdf.linux-arm64-gnu.node',
+            'dist/native/rentnerpdf.linux-arm64-musl.node',
+            'dist/wasm/pkg/rentnerpdf_wasm.js',
+            'dist/wasm/pkg/rentnerpdf_wasm.d.ts',
+            'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm.d.ts',
+        ]
+        const contents = Object.fromEntries(
+            files.map((path) => [`package/${path}`, 'fixture']),
         )
+        contents['package/package.json'] = JSON.stringify(expected)
         writeFileSync(indexPath, JSON.stringify(index))
+        await Bun.Archive.write(bundle, contents, { compress: 'gzip' })
+        expect(() =>
+            inspectReleaseArtifacts(directory, commit, manifest),
+        ).toThrow(
+            'Missing release package file dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+        )
+        await Bun.Archive.write(
+            bundle,
+            { ...contents, [wasm]: 'fixture' },
+            {
+                compress: 'gzip',
+            },
+        )
         const { receipt } = inspectReleaseArtifacts(directory, commit, manifest)
         writeFileSync(
             join(directory, 'verification.json'),
             JSON.stringify(receipt),
         )
         const verified = verifyReleaseArtifacts(directory, commit, manifest)
-        expect(verified).toHaveLength(8)
-        expect(verified.at(-2)?.name).toBe('@rentnerkev/pdf-wasm')
-        expect(verified.at(-1)?.name).toBe('@rentnerkev/pdf')
+        expect(verified).toHaveLength(1)
+        expect(verified[0].name).toBe('@rentnerkev/pdf')
         expect(() =>
             verifyReleaseArtifacts(directory, 'b'.repeat(40), manifest),
         ).toThrow('integrity')

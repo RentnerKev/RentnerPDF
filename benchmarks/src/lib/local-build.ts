@@ -80,7 +80,7 @@ const directorySize = async (dir: string): Promise<number> => {
 
 /**
  * Size of what an install would contain: the compiled package plus the native
- * binary of this platform (shipped in a platform package), or plus the
+ * bundled binary for its platform, or plus the
  * WebAssembly package (glue and module). No dependencies.
  */
 export const localInstallSize = async (

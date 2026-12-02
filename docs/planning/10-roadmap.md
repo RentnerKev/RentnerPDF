@@ -4,7 +4,7 @@ Status: **Accepted (30.11.2026)**, revised for React/Tailwind DX and the publica
 
 Guiding rules:
 
-- **Publication gate.** The maintainer explicitly approves each npm publication, the `0.1.0` bootstrap and the Trusted Publisher setup for `1.0.0`. Distribution is verified beforehand with tarballs, dry runs and a local registry.
+- **Publication gate.** The maintainer explicitly approves each npm publication, the `0.1.1` bootstrap and the Trusted Publisher setup for `1.0.0`. Distribution is verified beforehand with a tarball, dry runs and a local registry.
 - **Risk first.** Phase 0 tests the pagination model, text stack, transfer cost, React integration and package distribution before the public API freezes.
 - **DX from day one.** JSX and `className` are the primary API from Phase 1, not a later layer; the React integration and full Tailwind tooling follow in Phase 3.
 - **Architecture for standards from day one.** Semantic roles, alt text, language tags and embedded-font-only output are part of the IR from Phase 1, even though PDF/UA and PDF/A output arrive later. Retrofitting them would be expensive.
@@ -285,12 +285,12 @@ Status (02.12.2026) – Phase 7 decisions ([05 – API review](05-api.md#api-rev
 - **Surface.** The theme reader's limits (`/node`), `NITRO_TRACE_DEPS` (`/vite`) and the IR types `DataChannel` and `ChannelRange` were removed from the public exports. `@rentnerkev/pdf/worker`, `usePdf`/`PdfPreview`, `@rentnerkev/pdf/vite`, `renderToStream`, the Rust `RenderInput::with_fonts`/`FontSet` and the hyphenation languages beyond the five defaults are marked experimental (exempt from SemVer in 1.x until promoted).
 - **Not pursued now:** the Dutch hyphenation patterns stay optional (`hyphenation-dutch`), and upstream bug reports and a stricter cargo-deny policy wait.
 
-The `0.1.0` release candidate uses IR v1 and rejects `null` outside page variant overrides. It keeps the worker protocol tag `rentnerpdf-worker/1`. The first npm release awaits the maintainer's GitHub release and npm staging approvals. [Release procedure](../../.github/AUTOMATION.md#npm-releases)
+The GitHub release `v0.1.0` introduced IR v1 and rejects `null` outside page variant overrides. It keeps the worker protocol tag `rentnerpdf-worker/1`. The `0.1.1` npm candidate bundles all engines in `@rentnerkev/pdf` and awaits the maintainer's release approvals. [Release procedure](../../.github/AUTOMATION.md#npm-releases)
 
 ## `1.0.0`
 
 - Stable TypeScript API and IR v1 under SemVer.
-- npm Trusted Publishing with provenance for all eight packages.
+- npm Trusted Publishing with provenance for `@rentnerkev/pdf`.
 - Supported runtimes/platforms as listed in [09 – Delivery](09-delivery.md#supported-platforms-v1-target).
 - PDF/A and PDF/UA-1 output, ZUGFeRD-ready attachments.
 - Published benchmarks and methodology.

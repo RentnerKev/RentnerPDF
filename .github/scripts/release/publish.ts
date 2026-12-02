@@ -25,60 +25,44 @@ if (isMain(import.meta.url)) {
         throw new Error(
             'Trusted publishing requires a token-free npm environment',
         )
-    const artifacts = verifyReleaseArtifacts(
+    const [artifact] = verifyReleaseArtifacts(
         resolve('packages'),
         source.commit,
         source.manifest,
     )
-    const checkChannel = (latest: string | undefined, version: string) => {
+    if (!artifact) throw new Error('Missing verified npm tarball')
+    const { name, version } = artifact
+    const checkChannel = (latest: string | undefined) => {
         // npm creates this placeholder on the first stage of a new package.
         if (!(mode === 'stage' && latest === '0.0.0-stage'))
             assertChannelProgression(latest, version)
     }
 
-    // Check the whole suite before the first write, including a partial rerun.
-    const packages = await Promise.all(
-        artifacts.map(async (artifact) => {
-            const [existing, { latest }] = await Promise.all([
-                lookupPackage(artifact.name, artifact.version),
-                lookupChannels(artifact.name),
-            ])
-            if (existing) assertArtifactIdentity(existing, artifact)
-            checkChannel(latest, artifact.version)
-            return { artifact, existing }
-        }),
-    )
+    const [existing, { latest }] = await Promise.all([
+        lookupPackage(name, version),
+        lookupChannels(name),
+    ])
+    if (existing) assertArtifactIdentity(existing, artifact)
+    checkChannel(latest)
     if (mode === 'oidc') {
         const request = {
             requestUrl: requiredEnv('ACTIONS_ID_TOKEN_REQUEST_URL'),
             requestToken: requiredEnv('ACTIONS_ID_TOKEN_REQUEST_TOKEN'),
         }
-        await Promise.all(
-            artifacts.map(({ name }) => verifyTrustedPublisher(name, request)),
-        )
+        await verifyTrustedPublisher(name, request)
     }
 
-    const supportingPackages = packages.slice(0, -1)
-    const stageDependencies =
-        mode === 'stage' && supportingPackages.some(({ existing }) => !existing)
-    const wave = stageDependencies ? supportingPackages : packages
-    /* eslint-disable no-await-in-loop -- Dependencies must be visible before the main package can be staged or published. */
-    for (const { artifact, existing } of wave) {
-        if (existing) {
-            await verifyPublication(artifact)
-            console.log(`Verified ${artifact.name}@${artifact.version} on npm`)
-            continue
-        }
+    if (existing) {
+        await verifyPublication(artifact)
+        console.log(`Verified ${name}@${version} on npm`)
+    } else {
         const fresh = verifyNpmRelease(eventCommit)
         if (
             fresh.commit !== source.commit ||
             fresh.release.id !== source.release.id
         )
             throw new Error('GitHub release changed before publication')
-        checkChannel(
-            (await lookupChannels(artifact.name)).latest,
-            artifact.version,
-        )
+        checkChannel((await lookupChannels(name)).latest)
         if (mode === 'stage') await stagePackage(artifact)
         else {
             command('npm', [
@@ -91,14 +75,7 @@ if (isMain(import.meta.url)) {
                 '--ignore-scripts',
             ])
             await verifyPublication(artifact)
-            console.log(
-                `Published and verified ${artifact.name}@${artifact.version} on npm`,
-            )
+            console.log(`Published and verified ${name}@${version} on npm`)
         }
     }
-    /* eslint-enable no-await-in-loop */
-    if (stageDependencies)
-        console.log(
-            'Approve the seven supporting packages on npm, then rerun this job to stage the main package.',
-        )
 }

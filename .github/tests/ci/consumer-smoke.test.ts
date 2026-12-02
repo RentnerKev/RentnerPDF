@@ -1,52 +1,13 @@
-import { afterEach, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { expect, test } from 'bun:test'
 import {
     installCommand,
-    installedPlatformPackages,
     registryConfig,
     smokeSource,
 } from '../../scripts/ci/consumer-smoke.ts'
 
-const projects: string[] = []
-
-function project(...directories: string[]): string {
-    const root = mkdtempSync(join(tmpdir(), 'rentnerpdf-consumer-test-'))
-    projects.push(root)
-    for (const directory of directories)
-        mkdirSync(join(root, directory), { recursive: true })
-    return root
-}
-
-afterEach(() => {
-    for (const root of projects.splice(0))
-        rmSync(root, { recursive: true, force: true })
-})
-
-test('finds platform packages in hoisted node_modules layouts', () => {
-    const root = project(
-        'node_modules/@rentnerkev/pdf',
-        'node_modules/@rentnerkev/pdf-linux-x64-gnu',
-        'node_modules/@rentnerkev/pdf-wasm',
-    )
-    expect(installedPlatformPackages(root)).toEqual([
-        '@rentnerkev/pdf-linux-x64-gnu',
-    ])
-})
-
-test('finds platform packages in the pnpm store layout', () => {
-    const root = project(
-        'node_modules/.pnpm/@rentnerkev+pdf@1.2.3',
-        'node_modules/.pnpm/@rentnerkev+pdf-linux-arm64-gnu@1.2.3',
-    )
-    expect(installedPlatformPackages(root)).toEqual([
-        '@rentnerkev/pdf-linux-arm64-gnu',
-    ])
-})
-
-test('reports an empty project', () => {
-    expect(installedPlatformPackages(project())).toEqual([])
+test('both smokes use engines bundled inside the same package', () => {
+    expect(smokeSource(false)).toContain('dist/native/rentnerpdf.')
+    expect(smokeSource(true)).toContain('@rentnerkev/pdf/wasm-binary')
 })
 
 test('pins the package manager versions', () => {
@@ -78,7 +39,7 @@ test('routes only the @rentnerkev scope to the local registry', () => {
 test('the WebAssembly smoke also renders through the worker subpath', () => {
     const wasm = smokeSource(true)
     expect(wasm).toContain("from '@rentnerkev/pdf/worker'")
-    expect(wasm).toContain('createWorkerEngine({ worker: channel.port1 })')
+    expect(wasm).toContain('createWorkerEngine({ worker: channel.port1,')
     expect(wasm).toContain('await worker.close()')
     expect(wasm).toContain("error.code !== 'ENGINE_CLOSED'")
     expect(smokeSource(false)).not.toContain('@rentnerkev/pdf/worker')
@@ -90,6 +51,7 @@ test('both smokes check Engine.version against the package version', () => {
     expect(native).toContain('engine.version')
     expect(native).not.toContain('engineVersion')
     const wasm = smokeSource(true)
-    expect(wasm).toContain('engine.version !== actual')
+    expect(wasm).toContain('const actual = engine.version')
+    expect(wasm).toContain('actual !== process.argv[2]')
     expect(wasm).toContain('worker.version !== actual')
 })

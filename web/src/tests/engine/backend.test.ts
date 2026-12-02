@@ -68,11 +68,11 @@ describe('backend selection', () => {
     test('without any engine the error keeps both causes', async () => {
         const error = await createBackend('auto', options, undefined, {
             native: missingAddon,
-            wasm: () => Promise.reject(new Error('no wasm package')),
+            wasm: () => Promise.reject(new Error('no wasm engine')),
         }).catch((caught: unknown) => caught)
         expect(error).toBeInstanceOf(AggregateError)
         expect((error as AggregateError).message).toContain(
-            '@rentnerkev/pdf-wasm',
+            'could not load its native or WebAssembly engine',
         )
         expect((error as AggregateError).errors).toHaveLength(2)
     })

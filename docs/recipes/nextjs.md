@@ -20,7 +20,7 @@ const config: NextConfig = {
 export default config
 ```
 
-Without `serverExternalPackages`, Turbopack tries to bundle the engine and the build stops with `Module not found: Can't resolve '@rentnerkev/pdf-linux-x64-gnu'` and similar errors. With it, Next.js loads the package from `node_modules` at run time, and `output: 'standalone'` copies the package, its fonts and the installed platform binary into `.next/standalone`.
+Keep `@rentnerkev/pdf` external so Next.js loads the native binary from the installed package at runtime. With `output: 'standalone'`, the server output also needs the traced fonts and native binding.
 
 ## App Router route handler
 

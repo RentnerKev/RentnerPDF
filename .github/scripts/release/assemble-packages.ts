@@ -15,23 +15,16 @@ import {
     binaryFileName,
     checkedPackedArtifact,
     legalFiles,
-    mainManifest,
     nativeTarget,
-    platformManifest,
+    releasePackageManifest,
     validRootManifest,
-    wasmManifest,
-    wasmPackageFiles,
+    wasmBindingFiles,
 } from './packages.ts'
-import type {
-    NativeTarget,
-    PackageIndexEntry,
-    RootManifest,
-} from './Types/packages.types.ts'
+import type { PackageIndexEntry } from './Types/packages.types.ts'
 import type { PackageIdentity } from './Types/release.types.ts'
 import { isPackedArtifacts } from './releaseValidation.ts'
 
-// Stages the main, native platform and WebAssembly packages from build
-// artifacts, packs them with npm and writes packages/index.json.
+// Assembles a single npm tarball with the built engines and writes packages/index.json.
 // It never publishes: publication is a separate, maintainer-approved step.
 
 interface Options {
@@ -50,10 +43,16 @@ function parseOptions(args: readonly string[]): Options {
     }
     const nativeDirectory = value('--native')
     const outDirectory = value('--out') ?? 'packages'
+    const defaultWasm = join(root, 'web/src/wasm/pkg')
+    const wasmDirectory = value('--wasm')
     if (!nativeDirectory) throw new Error('--native <directory> is required')
     return {
         nativeDirectory: resolve(nativeDirectory),
-        wasmDirectory: value('--wasm') ? resolve(value('--wasm')!) : undefined,
+        wasmDirectory: wasmDirectory
+            ? resolve(wasmDirectory)
+            : existsSync(defaultWasm)
+              ? defaultWasm
+              : undefined,
         outDirectory: resolve(root, outDirectory),
         requireAll: args.includes('--require-all'),
     }
@@ -63,16 +62,6 @@ function findFiles(directory: string, pattern: RegExp): string[] {
     return readdirSync(directory, { withFileTypes: true, recursive: true })
         .filter((entry) => entry.isFile() && pattern.test(entry.name))
         .map((entry) => join(entry.parentPath, entry.name))
-}
-
-function stageDirectory(outDirectory: string, name: string): string {
-    const directory = join(
-        outDirectory,
-        'stage',
-        name.replace('@rentnerkev/', ''),
-    )
-    mkdirSync(directory, { recursive: true })
-    return directory
 }
 
 function writeManifest(
@@ -117,84 +106,74 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
     )
     if (!isRecord(raw) || !validRootManifest(raw))
         throw new Error('Unexpected root package.json')
-    const manifest: RootManifest = raw
-    if (!existsSync(join(root, 'dist/index.js')))
+    const manifest = releasePackageManifest(raw)
+    const dist = join(root, 'dist')
+    if (!existsSync(join(dist, 'index.js')))
         throw new Error('Run bun run build:ts before assembling packages')
 
-    const binaries = new Map(
-        findFiles(options.nativeDirectory, /^rentnerpdf\..+\.node$/).map(
-            (path) => [basename(path), path],
-        ),
+    const nativeFiles = findFiles(
+        options.nativeDirectory,
+        /^rentnerpdf\..+\.node$/,
     )
-    const targets: NativeTarget[] = []
-    for (const triple of manifest.napi.targets) {
+    const binaries = new Map(nativeFiles.map((path) => [basename(path), path]))
+    if (binaries.size !== nativeFiles.length)
+        throw new Error('Duplicate native build output')
+    const bundledBinaries = raw.napi.targets.flatMap((triple) => {
         const target = nativeTarget(triple)
-        if (binaries.has(binaryFileName(manifest, target))) targets.push(target)
-        else if (options.requireAll)
+        const file = binaryFileName(raw, target)
+        const source = binaries.get(file)
+        if (source) return [{ file, source }]
+        if (options.requireAll)
             throw new Error(`Missing native binary for ${target.name}`)
-    }
-    if (targets.length === 0) throw new Error('No native binaries found')
+        return []
+    })
+    const wasmDirectory = options.wasmDirectory
+    if (!wasmDirectory && options.requireAll)
+        throw new Error('Missing --wasm output')
+    const wasmFiles = wasmDirectory ? findFiles(wasmDirectory, /./) : []
+    const bundledWasm = wasmDirectory
+        ? wasmBindingFiles().map((file) => {
+              const matches = wasmFiles.filter(
+                  (path) => basename(path) === file,
+              )
+              if (matches.length !== 1)
+                  throw new Error(
+                      `Expected exactly one WebAssembly output ${file}`,
+                  )
+              return { file, source: matches[0]! }
+          })
+        : []
+    if (bundledBinaries.length + bundledWasm.length === 0)
+        throw new Error(
+            'Build a native or WebAssembly engine before assembling the package',
+        )
 
     rmSync(options.outDirectory, { recursive: true, force: true })
     const tarballs = join(options.outDirectory, 'tarballs')
     mkdirSync(tarballs, { recursive: true })
-    const staged: Record<string, unknown>[] = []
-
-    for (const target of targets) {
-        const platform = platformManifest(manifest, target)
-        const directory = stageDirectory(
-            options.outDirectory,
-            String(platform.name),
-        )
-        const binary = binaryFileName(manifest, target)
-        copyFileSync(binaries.get(binary)!, join(directory, binary))
-        for (const file of legalFiles)
-            copyFileSync(join(root, file), join(directory, file))
-        writeManifest(directory, platform)
-        staged.push(platform)
-    }
-
-    const main = mainManifest(raw, manifest, targets)
-    const mainDirectory = stageDirectory(options.outDirectory, manifest.name)
+    const directory = join(options.outDirectory, 'stage', 'pdf')
+    mkdirSync(directory, { recursive: true })
     for (const file of ['README.md', ...legalFiles])
-        copyFileSync(join(root, file), join(mainDirectory, file))
-    cpSync(join(root, 'dist'), join(mainDirectory, 'dist'), { recursive: true })
-    writeManifest(mainDirectory, main)
-    staged.push(main)
-
-    if (options.wasmDirectory) {
-        const wasm = wasmManifest(manifest)
-        const directory = stageDirectory(
-            options.outDirectory,
-            String(wasm.name),
-        )
-        for (const file of wasmPackageFiles()) {
-            const source = findFiles(
-                options.wasmDirectory,
-                new RegExp(`^${file.replaceAll('.', '\\.')}$`),
-            )
-            if (source.length !== 1)
-                throw new Error(`Missing WebAssembly output ${file}`)
-            copyFileSync(source[0]!, join(directory, file))
-        }
-        for (const file of legalFiles)
-            copyFileSync(join(root, file), join(directory, file))
-        writeManifest(directory, wasm)
-        staged.push(wasm)
-    } else if (options.requireAll) {
-        throw new Error('Missing --wasm output')
-    }
-
-    const index: PackageIndexEntry[] = staged.map((entry) => {
-        const name = String(entry.name)
-        const version = String(entry.version)
-        const file = pack(
-            stageDirectory(options.outDirectory, name),
-            tarballs,
-            { name, version },
-        )
-        return { name, version, file, manifest: entry }
+        copyFileSync(join(root, file), join(directory, file))
+    cpSync(dist, join(directory, 'dist'), {
+        recursive: true,
+        // Engines come exclusively from the inputs selected for this tarball.
+        filter: (source) =>
+            !source.endsWith('.node') &&
+            relative(dist, source) !== join('wasm', 'pkg'),
     })
+    for (const { file, source } of bundledBinaries)
+        copyFileSync(source, join(directory, 'dist/native', file))
+    if (bundledWasm.length > 0) {
+        const wasm = join(directory, 'dist/wasm/pkg')
+        mkdirSync(wasm, { recursive: true })
+        for (const { file, source } of bundledWasm)
+            copyFileSync(source, join(wasm, file))
+    }
+    writeManifest(directory, manifest)
+    const { name, version } = raw
+    const file = pack(directory, tarballs, { name, version })
+    const index: PackageIndexEntry[] = [{ name, version, file, manifest }]
     writeFileSync(
         join(options.outDirectory, 'index.json'),
         `${JSON.stringify(index, null, 4)}\n`,

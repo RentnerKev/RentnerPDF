@@ -34,6 +34,7 @@ render_always = true
 conventional_commits = true
 filter_unconventional = true
 split_commits = false
+tag_pattern = '^v[0-9]+\.[0-9]+\.[0-9]+$'
 commit_parsers = [
     { message = "^chore\\(release\\):", skip = true },
     { message = "^(fix|chore|deps)\\(security\\):", group = "<!-- 00 -->🔒 Security" },
