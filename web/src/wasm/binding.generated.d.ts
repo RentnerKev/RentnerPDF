@@ -114,6 +114,16 @@ export class Engine {
      * not read, as plain objects.
      */
     themeWarnings(): RenderWarning[];
+    /**
+     * `limits.maxAssetBytes` of this engine: the most bytes all asset
+     * buffers of a render may have together.
+     */
+    readonly maxAssetBytes: number;
+    /**
+     * `limits.maxInputBytes` of this engine: the most bytes of IR JSON or
+     * markup a render accepts.
+     */
+    readonly maxInputBytes: number;
 }
 
 /**
@@ -162,6 +172,8 @@ export class EngineOptions {
     strict: boolean;
 }
 
+export function __wbg_reset_state(): void;
+
 /**
  * Returns the version of the RentnerPDF engine.
  */
@@ -188,6 +200,8 @@ export interface InitOutput {
     readonly __wbg_engine_free: (a: number, b: number) => void;
     readonly __wbg_engineoptions_free: (a: number, b: number) => void;
     readonly engineVersion: () => [number, number];
+    readonly engine_maxAssetBytes: (a: number) => number;
+    readonly engine_maxInputBytes: (a: number) => number;
     readonly engine_new: (a: number) => [number, number, number];
     readonly engine_registerDefaultFont: (a: number, b: number, c: number) => [number, number];
     readonly engine_registerFont: (a: number, b: number, c: number) => [number, number];

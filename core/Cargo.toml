@@ -73,6 +73,21 @@ svgtypes = "0.16.2"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 
+# Letterheads (07 – Security, "Security review (Phase 7)"): krilla's revision
+# pins hayro-write to hayro a728f7c (hayro-syntax 0.7.2), whose parser
+# unwraps entries it cannot read and recurses without a depth limit, so
+# malformed PDFs panic or overflow the stack. hayro-write 0.9.0, released with
+# hayro-syntax 0.9.0 (the version tests/visual.rs rasterizes with), fixes both
+# and keeps the API krilla calls. pdf-writer is patched to krilla's own
+# revision so both write the same chunk type. The same patches are in
+# core/fuzz and core/oracles/text. Remove all three when krilla's pin
+# reaches hayro-write 0.9 (D-20).
+[patch."https://github.com/LaurenzV/hayro"]
+hayro-write = "0.9.0"
+
+[patch.crates-io]
+pdf-writer = { git = "https://github.com/typst/pdf-writer", rev = "fdf090125f1e7209fa630c4ca1f5f29910c87c93" }
+
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"

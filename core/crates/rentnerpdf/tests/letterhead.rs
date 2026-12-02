@@ -78,6 +78,110 @@ fn letterhead_errors_point_at_the_letterhead() {
     assert_eq!(error.path(), Some("pages[0].children[0].asset"));
 }
 
+/// A one-page PDF with a correct cross-reference table: `resources` is the
+/// page's `/Resources` value, `kids` the page tree node's `/Kids` (object
+/// 2 is the node, 3 the page).
+fn hand_built_pdf(resources: &str, kids: &str) -> Vec<u8> {
+    let content = "0 0 1 rg 10 10 50 50 re f";
+    let objects = [
+        "<</Type/Catalog/Pages 2 0 R>>".to_owned(),
+        format!("<</Type/Pages/Kids{kids}/Count 1>>"),
+        format!(
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources {resources}/Contents 4 0 R>>"
+        ),
+        format!(
+            "<</Length {}>>\nstream\n{content}\nendstream",
+            content.len()
+        ),
+    ];
+    let mut pdf = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(format!("{} 0 obj\n{object}\nendobj\n", index + 1).as_bytes());
+    }
+    let xref = pdf.len();
+    pdf.extend_from_slice(
+        format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
+    );
+    for offset in offsets {
+        pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!(
+            "trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .as_bytes(),
+    );
+    pdf
+}
+
+/// Malformed letterheads render, or fail with a stable error code; never
+/// with a panic (`INTERNAL`) or a crash of the process.
+fn assert_handled(name: &str, pdf: Vec<u8>) {
+    match render(&document(r#"{"asset":0}"#, 1), vec![pdf]) {
+        Ok(output) => assert_eq!(page_count(&output), 1, "{name}"),
+        Err(error) => {
+            assert_ne!(error.code(), ErrorCode::Internal, "{name}: {error}");
+            assert_eq!(error.path(), Some("pages[0].letterhead"), "{name}: {error}");
+        }
+    }
+}
+
+#[test]
+fn a_hand_built_letterhead_is_embedded() {
+    // The base of the malformed cases below is a valid letterhead.
+    let pdf = render(
+        &document(r#"{"asset":0}"#, 1),
+        vec![hand_built_pdf("<<>>", "[3 0 R]")],
+    )
+    .expect("render");
+    assert_eq!(forms(&pdf), 1);
+}
+
+#[test]
+fn malformed_letterheads_found_by_fuzzing_do_not_panic() {
+    // Found by the `letterhead` fuzz target: hayro-syntax 0.7 (krilla's
+    // pinned hayro revision) accepted dictionary entries and array items
+    // while skipping that it could not read later, and unwrapped them
+    // while hayro-write copied the page.
+    for name in ["fuzz-dictionary-entry", "fuzz-array-item"] {
+        assert_handled(name, fixture(&format!("pdf/malformed/{name}.pdf")));
+    }
+    // The same defects, minimal: a lone sign is skipped as a number but
+    // cannot be read as one.
+    assert_handled(
+        "sign in a dictionary",
+        hand_built_pdf("<</ExtGState<</G0<</CA + >>>>>>", "[3 0 R]"),
+    );
+    assert_handled(
+        "sign in an array",
+        hand_built_pdf("<</ColorSpace<</C0[/Indexed + ]>>>>", "[3 0 R]"),
+    );
+}
+
+#[test]
+fn deeply_nested_letterheads_do_not_overflow_the_stack() {
+    // hayro-syntax 0.7 skipped nested arrays and dictionaries recursively
+    // without a depth limit: the stack overflowed, which aborts the process.
+    // 0.9 stops at 512 levels; the page then cannot be read.
+    let depth = 100_000;
+    let nested = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+    assert_handled(
+        "nested arrays",
+        hand_built_pdf(&format!("<</Properties<</P0 {nested}>>>>"), "[3 0 R]"),
+    );
+    // Fewer levels: without a readable page, hayro-syntax rebuilds the
+    // cross-reference table and probes every dictionary up to that limit.
+    let depth = 5_000;
+    let nested = format!("{}{}", "<</A ".repeat(depth), ">>".repeat(depth));
+    assert_handled(
+        "nested dictionaries",
+        hand_built_pdf(&format!("<</Properties<</P0 {nested}>>>>"), "[3 0 R]"),
+    );
+}
+
 #[test]
 fn rendering_with_a_letterhead_is_deterministic() {
     let json = document(r#"{"asset":0}"#, 30);
