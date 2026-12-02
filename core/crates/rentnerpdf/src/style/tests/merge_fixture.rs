@@ -66,8 +66,9 @@ fn twmerge_output_computes_identically() {
             case.input,
             case.merged_with_config
         );
-        // Without the theme-aware config twMerge drops `text-title` as a color;
-        // that is tailwind-merge's documented behavior for custom text sizes.
+        // Without the configured twMerge, tailwind-merge drops `text-title` as a
+        // color (its documented behavior for custom text sizes) and, until its
+        // next major version, a `leading-*` before a font size.
         assert_eq!(
             same_everywhere(&system, &case.input, &case.merged),
             !case.needs_theme_config,

@@ -120,17 +120,16 @@ async function copyInto(
 async function copyStatic(outDir: string): Promise<void> {
     const fonts = resolve(root, 'web/src/fonts')
     const examples = resolve(playground, 'examples')
-    const fontFiles = (await readdir(fonts)).filter((file) =>
-        /\.(ttf|txt)$/.test(file),
-    )
+    const [fontFiles, exampleFiles] = await Promise.all([
+        readdir(fonts).then((files) =>
+            files.filter((file) => /\.(ttf|txt)$/.test(file)),
+        ),
+        readdir(examples),
+    ])
     await Promise.all([
         copyInto(wasmPackage, wasmFiles, resolve(outDir, 'lib/pkg')),
         copyInto(fonts, fontFiles, resolve(outDir, 'fonts')),
-        copyInto(
-            examples,
-            await readdir(examples),
-            resolve(outDir, 'examples'),
-        ),
+        copyInto(examples, exampleFiles, resolve(outDir, 'examples')),
         copyInto(playground, ['index.html'], outDir),
     ])
 }

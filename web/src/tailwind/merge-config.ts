@@ -23,7 +23,10 @@ export function isLineCount(classPart: string): boolean {
  * ```
  *
  * Without it, plain `twMerge` keeps the print utilities as unknown classes,
- * which RentnerPDF still renders correctly ("last class wins").
+ * which RentnerPDF still renders correctly ("last class wins"). It also
+ * opts into Tailwind CSS v4's font-size semantics: a font size without a
+ * line-height modifier keeps an earlier `leading-*` class, as RentnerPDF and
+ * browsers compute it.
  */
 export const rentnerPdfMergeConfig = {
     extend: {
@@ -34,5 +37,12 @@ export const rentnerPdfMergeConfig = {
             'rentnerpdf-orphans': [{ orphans: [isLineCount] }],
             'rentnerpdf-repeat-header': ['repeat-header'],
         },
+    },
+    override: {
+        // tailwind-merge 3.7.2 keeps `text-sm` removing an earlier `leading-6`
+        // until its next major version; in Tailwind CSS v4 only a size with a
+        // line-height modifier (`text-sm/7`) overrides it, which tailwind-merge
+        // still handles through its conflicting class group modifiers.
+        conflictingClassGroups: { 'font-size': [] },
     },
 } as const satisfies RentnerPdfMergeConfig
