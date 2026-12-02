@@ -26,4 +26,9 @@ export interface RentnerPdfMergeConfig {
             ]: readonly ClassDefinition[]
         }
     }
+    readonly override: {
+        readonly conflictingClassGroups: {
+            readonly 'font-size': readonly string[]
+        }
+    }
 }

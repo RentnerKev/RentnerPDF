@@ -21,6 +21,7 @@ export const appTwMerge = extendTailwindMerge<RentnerPdfClassGroupId>({
         classGroups: rentnerPdfMergeConfig.extend.classGroups,
         theme: { text: ['title'] },
     },
+    override: rentnerPdfMergeConfig.override,
 })
 
 export function buildMergeFixture(): MergeFixture {

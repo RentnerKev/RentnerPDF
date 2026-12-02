@@ -3,8 +3,10 @@ export interface MergeCase {
     readonly name: string
     readonly input: string
     /**
-     * Set when plain `twMerge` changes the result because the class needs a
-     * theme-aware tailwind-merge config (custom `--text-*` sizes).
+     * Set when plain `twMerge` changes the result and only the configured
+     * one keeps it: custom `--text-*` sizes need the theme, and a font size
+     * after `leading-*` needs `rentnerPdfMergeConfig`'s Tailwind CSS v4
+     * font-size override.
      */
     readonly needsThemeConfig?: boolean
 }
