@@ -113,6 +113,29 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<ShapedText, Error> {
+        self.shape_with(text, white_space::collapse, style)
+    }
+
+    /// Shapes `text` as it is, without white space processing, and lays it
+    /// out as one line with its spaces (SVG text, whose white space the SVG
+    /// rules already processed). Line breaks in `text` become spaces.
+    pub(crate) fn shape_line(
+        &mut self,
+        text: &str,
+        style: &ParagraphStyle,
+    ) -> Result<(ShapedText, Line), Error> {
+        let shaped = self.shape_with(text, |text| text.replace(['\n', '\r'], " "), style)?;
+        let line = lines::unbroken(&shaped, style);
+        Ok((shaped, line))
+    }
+
+    /// Shapes `text` after `white_space` processed it.
+    fn shape_with(
+        &mut self,
+        text: &str,
+        white_space: impl FnOnce(&str) -> String,
+        style: &ParagraphStyle,
+    ) -> Result<ShapedText, Error> {
         // Paragraph granularity of cancellation (concurrency model).
         self.context.cancel.check()?;
         if text.len() > self.context.limits.max_text_bytes {
@@ -126,7 +149,7 @@ impl<'a> Typesetter<'a> {
             ));
         }
         style.validate()?;
-        let text = white_space::collapse(text);
+        let text = white_space(text);
         let fonts = self.context.fonts;
         let chain = fonts.font_chain(style);
         let Some(primary) = chain.first().map(|instance| instance.id) else {

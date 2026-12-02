@@ -1,0 +1,349 @@
+//! `<text>` and `<tspan>`: the characters with their white space processed
+//! by the SVG rules, split into chunks at absolute positions, shaped piece
+//! by piece with the engine's text pipeline and registered fonts (font
+//! fallback and bidi included) and anchored by `text-anchor`.
+//!
+//! Only the first value of the `x`, `y`, `dx` and `dy` lists applies; text
+//! on a path, `rotate` and baseline alignment are not supported.
+
+use std::rc::Rc;
+
+use roxmltree::Node;
+
+use super::convert::{Axis, Converter};
+use super::number::Scanner;
+use super::style::{Style, TextAnchor};
+use super::tree::is_svg;
+use super::{Rect, Viewport};
+use crate::display::{Fill, TextItem, VectorOp};
+use crate::error::{Error, ErrorCode};
+use crate::text::{ParagraphStyle, TextDirection};
+
+/// Font sizes are shaped at most at this size and scaled beyond it (the
+/// text pipeline's limit; SVG user units can be any size).
+const MAX_SHAPING_SIZE: f64 = 14_400.0;
+
+/// A run of characters with one style, starting at an optional position.
+struct Piece {
+    text: String,
+    style: Rc<Style>,
+    x: Option<f64>,
+    y: Option<f64>,
+    dx: f64,
+    dy: f64,
+}
+
+/// A position that applies to the next character.
+#[derive(Default, Clone, Copy)]
+struct Pending {
+    x: Option<f64>,
+    y: Option<f64>,
+    dx: f64,
+    dy: f64,
+}
+
+impl Pending {
+    fn is_set(&self) -> bool {
+        self.x.is_some() || self.y.is_some() || self.dx != 0.0 || self.dy != 0.0
+    }
+}
+
+/// A laid-out piece before its paint is resolved.
+struct Placed {
+    items: Vec<TextItem>,
+    style: Rc<Style>,
+    /// The piece's advance box.
+    rect: Rect,
+}
+
+impl Converter<'_, '_, '_> {
+    /// The glyph runs of a `<text>` element and their bounding box; `None`
+    /// when it draws nothing.
+    pub(super) fn text(
+        &mut self,
+        node: Node<'_, '_>,
+        style: &Style,
+        viewport: Viewport,
+    ) -> Result<Option<(Vec<VectorOp>, Rect)>, Error> {
+        let pieces = self.pieces(node, style, viewport)?;
+        let mut pen = (0.0_f64, 0.0_f64);
+        let mut placed: Vec<Placed> = Vec::new();
+        // Pieces of the current chunk (indices into `placed`), its start
+        // and its anchor.
+        let mut chunk: Vec<usize> = Vec::new();
+        let mut chunk_start = 0.0;
+        let mut chunk_anchor = TextAnchor::Start;
+        let mut first = true;
+        for piece in pieces {
+            if piece.x.is_some() || piece.y.is_some() || first {
+                anchor(&mut placed, &chunk, chunk_anchor, pen.0 - chunk_start);
+                chunk.clear();
+                first = false;
+                pen = (piece.x.unwrap_or(pen.0), piece.y.unwrap_or(pen.1));
+                chunk_start = pen.0;
+                chunk_anchor = piece.style.text_anchor;
+            }
+            pen.0 += piece.dx;
+            pen.1 += piece.dy;
+            let size = piece.style.font_size;
+            if !(size > 0.0 && size.is_finite()) || piece.text.is_empty() {
+                continue;
+            }
+            let shaping_size = size.min(MAX_SHAPING_SIZE);
+            let scale = size / shaping_size;
+            let paragraph = ParagraphStyle {
+                font_family: piece.style.font_family.to_vec(),
+                font_weight: piece.style.font_weight,
+                font_style: piece.style.font_style,
+                font_size: shaping_size as f32,
+                letter_spacing: (piece.style.letter_spacing / scale) as f32,
+                direction: TextDirection::Auto,
+                ..ParagraphStyle::default()
+            };
+            let (shaped, line) = self.typesetter.shape_line(&piece.text, &paragraph)?;
+            let black = Fill {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                opacity: 1.0,
+            };
+            let items: Vec<TextItem> = shaped
+                .glyph_runs(&line, 0.0, 0.0, black)
+                .into_iter()
+                .map(|run| TextItem {
+                    font: run.font,
+                    size: (f64::from(run.size) * scale) as f32,
+                    x: (pen.0 + f64::from(run.x) * scale) as f32,
+                    baseline: pen.1 as f32,
+                    text: run.text,
+                    glyphs: run.glyphs,
+                    fill: None,
+                    stroke: None,
+                })
+                .collect();
+            let width = f64::from(line.width) * scale;
+            let ascent = f64::from(shaped.strut_ascent) * size;
+            let descent = f64::from(shaped.strut_descent) * size;
+            let rect = Rect {
+                x: pen.0,
+                y: pen.1 - ascent,
+                width,
+                height: ascent + descent,
+            };
+            pen.0 += width;
+            chunk.push(placed.len());
+            placed.push(Placed {
+                items,
+                style: Rc::clone(&piece.style),
+                rect,
+            });
+        }
+        anchor(&mut placed, &chunk, chunk_anchor, pen.0 - chunk_start);
+        let Some(bounds) = placed.iter().map(|piece| piece.rect).reduce(Rect::union) else {
+            return Ok(None);
+        };
+        let mut ops = Vec::new();
+        for Placed { items, style, .. } in placed {
+            if !style.visible || items.is_empty() {
+                continue;
+            }
+            let fill = self.fill(&style, Some(bounds), viewport)?;
+            let stroke = self.stroke(&style, Some(bounds), viewport)?;
+            if fill.is_none() && stroke.is_none() {
+                continue;
+            }
+            for mut item in items {
+                item.fill.clone_from(&fill);
+                item.stroke.clone_from(&stroke);
+                ops.push(VectorOp::Text(item));
+            }
+        }
+        Ok(Some((ops, bounds)))
+    }
+
+    /// The characters of `<text>` as styled pieces, with SVG white space
+    /// processing: without `xml:space="preserve"`, line breaks are removed,
+    /// tabs become spaces, spaces collapse and leading and trailing spaces
+    /// are removed.
+    fn pieces(
+        &mut self,
+        node: Node<'_, '_>,
+        style: &Style,
+        viewport: Viewport,
+    ) -> Result<Vec<Piece>, Error> {
+        let mut pieces: Vec<Piece> = Vec::new();
+        let mut pending = self.position(node, style, viewport, Pending::default());
+        let mut last_space = true;
+        // Nodes to visit in document order, with their parent's style.
+        let root = Rc::new(style.clone());
+        let mut stack: Vec<(Node<'_, '_>, Rc<Style>)> = node
+            .children()
+            .rev()
+            .map(|child| (child, Rc::clone(&root)))
+            .collect();
+        while let Some((child, parent)) = stack.pop() {
+            if child.is_text() {
+                let text = child.text().unwrap_or_default();
+                self.characters(text, &parent, &mut pending, &mut last_space, &mut pieces)?;
+                continue;
+            }
+            if !is_svg(child) {
+                continue;
+            }
+            match child.tag_name().name() {
+                "tspan" | "a" => {}
+                "textPath" => {
+                    self.warn(
+                        "text on a path (<textPath>) is not supported; its text is not drawn",
+                    );
+                    continue;
+                }
+                _ => continue,
+            }
+            self.charge(1)?;
+            let child_style = Rc::new(self.tree.style(child, &parent));
+            if !child_style.displayed {
+                continue;
+            }
+            pending = self.position(child, &child_style, viewport, pending);
+            stack.extend(
+                child
+                    .children()
+                    .rev()
+                    .map(|grandchild| (grandchild, Rc::clone(&child_style))),
+            );
+        }
+        // Trailing spaces go (white space collapses per text element).
+        for piece in pieces.iter_mut().rev() {
+            if piece.style.preserve_space {
+                break;
+            }
+            let trimmed = piece.text.trim_end_matches(' ').len();
+            piece.text.truncate(trimmed);
+            if !piece.text.is_empty() {
+                break;
+            }
+        }
+        Ok(pieces)
+    }
+
+    /// Appends the characters of a text node.
+    fn characters(
+        &mut self,
+        text: &str,
+        style: &Rc<Style>,
+        pending: &mut Pending,
+        last_space: &mut bool,
+        pieces: &mut Vec<Piece>,
+    ) -> Result<(), Error> {
+        if text.len() > self.text_bytes {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "the SVG has more than {} bytes of text",
+                    self.limits.max_text_bytes
+                ),
+            ));
+        }
+        self.text_bytes -= text.len();
+        for c in text.chars() {
+            let c = if style.preserve_space {
+                match c {
+                    '\n' | '\r' | '\t' => ' ',
+                    c => c,
+                }
+            } else {
+                match c {
+                    '\n' | '\r' => continue,
+                    '\t' | ' ' => {
+                        if *last_space {
+                            continue;
+                        }
+                        ' '
+                    }
+                    c => c,
+                }
+            };
+            *last_space = c == ' ';
+            let same_style = pieces
+                .last()
+                .is_some_and(|piece| Rc::ptr_eq(&piece.style, style));
+            if pending.is_set() || !same_style {
+                pieces.push(Piece {
+                    text: String::new(),
+                    style: Rc::clone(style),
+                    x: pending.x,
+                    y: pending.y,
+                    dx: pending.dx,
+                    dy: pending.dy,
+                });
+                *pending = Pending::default();
+            }
+            if let Some(piece) = pieces.last_mut() {
+                piece.text.push(c);
+            }
+        }
+        Ok(())
+    }
+
+    /// `pending` with the position attributes of `node` applied.
+    fn position(
+        &mut self,
+        node: Node<'_, '_>,
+        style: &Style,
+        viewport: Viewport,
+        mut pending: Pending,
+    ) -> Pending {
+        let first = |name: &str, axis: Axis, this: &mut Self| {
+            let value = node.attribute(name)?;
+            let mut scanner = Scanner::new(value);
+            scanner.skip_spaces();
+            let length = scanner.length()?;
+            scanner.skip_separator();
+            if !scanner.is_end() {
+                this.warn(
+                    "per-character positions (lists in x, y, dx and dy) are not supported; the first value applies",
+                );
+            }
+            Some(this.resolve(length, axis, style, viewport))
+        };
+        if let Some(x) = first("x", Axis::X, self) {
+            pending.x = Some(x);
+            pending.dx = 0.0;
+        }
+        if let Some(y) = first("y", Axis::Y, self) {
+            pending.y = Some(y);
+            pending.dy = 0.0;
+        }
+        if let Some(dx) = first("dx", Axis::X, self) {
+            pending.dx += dx;
+        }
+        if let Some(dy) = first("dy", Axis::Y, self) {
+            pending.dy += dy;
+        }
+        if node.attribute("rotate").is_some() {
+            self.warn("rotated characters (rotate) are not supported; they are drawn upright");
+        }
+        if node.attribute("textLength").is_some() {
+            self.warn("textLength is not supported; the text keeps its natural width");
+        }
+        pending
+    }
+}
+
+/// Moves a finished chunk by its `text-anchor`; `width` is its advance.
+fn anchor(placed: &mut [Placed], chunk: &[usize], anchor: TextAnchor, width: f64) {
+    let shift = match anchor {
+        TextAnchor::Start => return,
+        TextAnchor::Middle => -width / 2.0,
+        TextAnchor::End => -width,
+    };
+    for index in chunk {
+        if let Some(piece) = placed.get_mut(*index) {
+            piece.rect.x += shift;
+            for item in &mut piece.items {
+                item.x = (f64::from(item.x) + shift) as f32;
+            }
+        }
+    }
+}

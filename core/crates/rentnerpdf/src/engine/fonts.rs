@@ -2,13 +2,12 @@
 //! engine was created builds a new set (copy on write, the parsed faces are
 //! shared) and swaps it in, so a render keeps the set it started with while
 //! later renders see the new font. Font ids only grow, so the shaped-run
-//! cache stays valid across sets; parsed SVGs, whose text depends on the
+//! cache stays valid across sets; converted SVGs, whose text depends on the
 //! whole set, are cached per set generation (see `assets::cache`).
 
 use std::fmt;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
-use crate::assets::SvgFonts;
 use crate::text::{FaceInfo, FontRegistry};
 
 /// The fonts of an [`Engine`](crate::Engine) at one point in time: the fonts
@@ -41,8 +40,6 @@ struct State {
     /// fonts.
     generation: u64,
     registry: FontRegistry,
-    /// The set as SVG text sees it, built for the first SVG.
-    svg: OnceLock<SvgFonts>,
 }
 
 impl FontSet {
@@ -52,7 +49,6 @@ impl FontSet {
                 engine,
                 generation,
                 registry,
-                svg: OnceLock::new(),
             }),
         }
     }
@@ -73,13 +69,6 @@ impl FontSet {
 
     pub(crate) fn registry(&self) -> &FontRegistry {
         &self.state.registry
-    }
-
-    /// The set's fonts as SVG text sees them.
-    pub(crate) fn svg(&self) -> &SvgFonts {
-        self.state
-            .svg
-            .get_or_init(|| SvgFonts::new(&self.state.registry))
     }
 }
 

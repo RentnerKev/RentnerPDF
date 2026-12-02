@@ -62,6 +62,25 @@ fn text_context<'a>(fonts: &'a FontRegistry, limits: &'a Limits) -> TextContext<
     }
 }
 
+/// Reads the assets of `document` without a cache, as a non-strict render.
+fn load_assets(
+    document: &crate::ir::Document,
+    buffers: Vec<Vec<u8>>,
+    fonts: &FontSet,
+    limits: &Limits,
+) -> Result<Assets, crate::Error> {
+    let cache = AssetCache::new(0);
+    let context = assets::LoadContext {
+        cache: &cache,
+        fonts,
+        runs: &RUNS,
+        limits,
+        cancel: &NOT_CANCELLED,
+        strict: false,
+    };
+    assets::load(document, buffers, &context).map(|(assets, _)| assets)
+}
+
 /// A laid-out and paginated document.
 struct Laid {
     tree: BoxTree,
@@ -95,14 +114,7 @@ fn try_lay_out_with_assets(
     limits: &Limits,
 ) -> Result<Laid, crate::Error> {
     let document = decode(json.as_bytes(), &assets, limits)?;
-    let assets: Assets = assets::load(
-        &document,
-        assets,
-        &AssetCache::new(0),
-        &FONTS,
-        limits,
-        &NOT_CANCELLED,
-    )?;
+    let assets = load_assets(&document, assets, &FONTS, limits)?;
     let (styles, _) = style_document(&document, &STYLES, false)?;
     let text = text_context(FONTS.registry(), limits);
     let run = super::run(&document, styles, text, Parallel::default(), &assets)?;

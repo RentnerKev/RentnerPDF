@@ -3,7 +3,6 @@
 //! every value its axes cover and becomes an instance at those values.
 //! `unicode-range` and synthetic bold/italic are not supported.
 
-use std::sync::Arc;
 
 use super::{Family, FontId, FontInstance, FontOrigin, FontRegistry, Variation};
 use crate::text::style::{FontStyle, ParagraphStyle};
@@ -74,23 +73,6 @@ impl FontRegistry {
         candidates
             .find(|family| family.origin == FontOrigin::User)
             .or(Some(first))
-    }
-
-    /// What SVG text can use: the files of every face a family name can
-    /// select, in registration order, and the default family's name.
-    pub(crate) fn selectable_faces(&self) -> (Vec<Arc<Vec<u8>>>, Option<&str>) {
-        let faces = self
-            .visible_families()
-            .flat_map(|family| &family.faces)
-            .filter_map(|id| self.face(*id))
-            .map(|face| Arc::clone(&face.data))
-            .collect();
-        let default = self
-            .default_family()
-            .and_then(|family| family.faces.first())
-            .and_then(|id| self.face(*id))
-            .map(|face| face.info.family.as_str());
-        (faces, default)
     }
 
     /// The family of the first registered font, by name: a user family of

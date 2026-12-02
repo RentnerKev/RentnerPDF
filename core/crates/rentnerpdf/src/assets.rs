@@ -16,8 +16,8 @@ use std::sync::Arc;
 
 pub(crate) use cache::{AssetCache, DEFAULT_MAX_BYTES};
 pub(crate) use pdf::PdfAsset;
-pub(crate) use raster::RasterImage;
-pub(crate) use svg::{SvgFonts, SvgImage};
+pub(crate) use raster::{RasterImage, read as read_raster};
+pub(crate) use svg::SvgImage;
 
 use crate::cancel::CancelToken;
 use crate::channel::Channel;
@@ -25,6 +25,8 @@ use crate::engine::FontSet;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, Letterhead, Node};
 use crate::limits::Limits;
+use crate::text::{RunCache, TextContext};
+use crate::warning::{Warning, WarningCode};
 
 /// What a buffer is read as; the cache keeps the kinds apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -36,8 +38,8 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    /// Whether reading it depends on the engine's fonts: SVG text is laid
-    /// out while the SVG is parsed.
+    /// Whether reading it depends on the engine's fonts: SVG text is
+    /// shaped while the SVG is converted.
     pub(crate) fn uses_fonts(self) -> bool {
         self == Self::Svg
     }
@@ -130,24 +132,34 @@ impl Assets {
     }
 }
 
+/// What reading the assets of a render needs besides the buffers.
+pub(crate) struct LoadContext<'a> {
+    pub(crate) cache: &'a AssetCache,
+    /// The render's fonts, for SVG text.
+    pub(crate) fonts: &'a FontSet,
+    pub(crate) runs: &'a RunCache,
+    pub(crate) limits: &'a Limits,
+    pub(crate) cancel: &'a CancelToken,
+    /// `UNSUPPORTED_SVG_FEATURE` becomes an `UNSUPPORTED_IMAGE` error.
+    pub(crate) strict: bool,
+}
+
 /// Takes the columnar channel's buffers (D-06), then reads every buffer a
-/// node references, once per buffer; errors carry the IR path of the first
-/// node that references it.
+/// node references, once per buffer; errors and the warnings of SVGs carry
+/// the IR path of the first node that references the buffer.
 ///
 /// # Errors
 ///
 /// [`ErrorCode::UnsupportedImage`] for unknown formats and unreadable
-/// files, [`ErrorCode::LimitExceeded`] beyond the limits and
+/// files (and, in strict mode, SVGs with unsupported features),
+/// [`ErrorCode::LimitExceeded`] beyond the limits and
 /// [`ErrorCode::InvalidDocument`] for a buffer referenced as two kinds and
 /// a malformed channel.
 pub(crate) fn load(
     document: &Document,
     mut buffers: Vec<Vec<u8>>,
-    cache: &AssetCache,
-    fonts: &FontSet,
-    limits: &Limits,
-    cancel: &CancelToken,
-) -> Result<Assets, Error> {
+    context: &LoadContext<'_>,
+) -> Result<(Assets, Vec<Warning>), Error> {
     let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
     let mut loader = Loader {
         assets: Assets {
@@ -155,10 +167,8 @@ pub(crate) fn load(
             channel,
         },
         pending: buffers.into_iter().map(Some).collect(),
-        cache,
-        fonts,
-        limits,
-        cancel,
+        context,
+        warnings: Vec::new(),
         prefix: String::new(),
         path: Vec::new(),
     };
@@ -176,18 +186,15 @@ pub(crate) fn load(
     for (index, attachment) in document.attachments.iter().enumerate() {
         loader.file(index, attachment)?;
     }
-    Ok(loader.assets)
+    Ok((loader.assets, loader.warnings))
 }
 
 struct Loader<'a> {
     assets: Assets,
     /// Buffers not read yet.
     pending: Vec<Option<Vec<u8>>>,
-    cache: &'a AssetCache,
-    /// The render's fonts, for SVG text.
-    fonts: &'a FontSet,
-    limits: &'a Limits,
-    cancel: &'a CancelToken,
+    context: &'a LoadContext<'a>,
+    warnings: Vec<Warning>,
     /// IR path of the page or header or footer being read, for example
     /// `pages[0]` or `pages[0].footer`.
     prefix: String,
@@ -306,25 +313,52 @@ impl Loader<'_> {
                 _ => Ok(()),
             };
         };
-        self.cancel.check()?;
-        let (cache, fonts, limits) = (self.cache, self.fonts, self.limits);
+        let context = self.context;
+        context.cancel.check()?;
+        let text = TextContext {
+            fonts: context.fonts.registry(),
+            runs: context.runs,
+            limits: context.limits,
+            cancel: context.cancel,
+        };
         let read = |source: Arc<Vec<u8>>| match kind {
             Kind::Raster => {
-                raster::read(source, limits).map(|image| Asset::Raster(Arc::new(image)))
+                raster::read(source, context.limits).map(|image| Asset::Raster(Arc::new(image)))
             }
-            Kind::Svg => {
-                svg::read(&source, fonts.svg(), limits).map(|svg| Asset::Svg(Arc::new(svg)))
-            }
+            Kind::Svg => svg::read(&source, text).map(|svg| Asset::Svg(Arc::new(svg))),
             Kind::Pdf => pdf::read(source).map(|pdf| Asset::Pdf(Arc::new(pdf))),
             Kind::File => Ok(Asset::File(source)),
         };
-        match cache.load(kind, fonts.generation(), bytes, read) {
-            Ok(asset) => {
-                *target = Some(asset);
-                Ok(())
+        let asset = match context
+            .cache
+            .load(kind, context.fonts.generation(), bytes, read)
+        {
+            Ok(asset) => asset,
+            Err(error) => return Err(error.at(self.ir_path())),
+        };
+        if let Asset::Svg(svg) = &asset {
+            for message in &svg.warnings {
+                if context.strict {
+                    return Err(Error::new(
+                        ErrorCode::UnsupportedImage,
+                        format!("the SVG uses a feature RentnerPDF does not draw: {message}"),
+                    )
+                    .at(self.ir_path()));
+                }
+                self.warnings.push(
+                    Warning::new(WarningCode::UnsupportedSvgFeature, message.clone())
+                        .at(self.ir_path()),
+                );
             }
-            Err(error) => Err(error.at(self.ir_path())),
         }
+        if let Some(target) = self
+            .assets
+            .slots
+            .get_mut(usize::try_from(index).unwrap_or(usize::MAX))
+        {
+            *target = Some(asset);
+        }
+        Ok(())
     }
 
     fn ir_path(&self) -> String {

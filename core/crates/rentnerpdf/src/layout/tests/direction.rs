@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-use crate::assets::{self, AssetCache};
+
 use crate::display::{DisplayItem, DisplayList, GlyphRun};
 use crate::engine::FontSet;
 use crate::layout::layout;
@@ -35,15 +35,7 @@ fn display(meta: &str, children: &str) -> DisplayList {
     );
     let limits = Limits::default();
     let ir = crate::decode::decode(json.as_bytes(), &[], &limits).expect("valid document");
-    let assets = assets::load(
-        &ir,
-        Vec::new(),
-        &AssetCache::new(0),
-        &FONTS,
-        &limits,
-        &super::NOT_CANCELLED,
-    )
-    .expect("assets");
+    let assets = super::load_assets(&ir, Vec::new(), &FONTS, &limits).expect("assets");
     let (styles, warnings) = style_document(&ir, &super::STYLES, false).expect("styles");
     assert!(warnings.is_empty(), "{warnings:?}");
     let text = super::text_context(FONTS.registry(), &limits);

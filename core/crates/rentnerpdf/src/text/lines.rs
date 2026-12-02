@@ -76,6 +76,22 @@ pub(crate) fn lay_out(text: &ShapedText, style: &ParagraphStyle, max_width: f32)
     }
 }
 
+/// All of `text` as one line, trailing spaces included, at `x = 0`: SVG
+/// text, which positions its pieces itself and keeps the spaces between
+/// them.
+pub(crate) fn unbroken(text: &ShapedText, style: &ParagraphStyle) -> Line {
+    let shaped = &text.paragraph;
+    let measure = Measure::new(shaped);
+    let line_height = style.line_height.resolve(style.font_size);
+    let strut = half_leading_box(
+        text.strut_ascent * style.font_size,
+        text.strut_descent * style.font_size,
+        line_height,
+    );
+    let end = shaped.clusters.len();
+    assemble_until(shaped, &measure, 0..end, end, strut, line_height, 0.0)
+}
+
 /// Space above and below the baseline that a font occupies on a line.
 fn half_leading_box(ascent: f32, descent: f32, line_height: f32) -> (f32, f32) {
     let half_leading = (line_height - (ascent + descent)) / 2.0;
@@ -93,6 +109,27 @@ fn assemble(
     spacing: f32,
 ) -> Line {
     let visible_end = measure.visible_end(clusters.start, clusters.end);
+    assemble_until(
+        paragraph,
+        measure,
+        clusters,
+        visible_end,
+        strut,
+        line_height,
+        spacing,
+    )
+}
+
+/// [`assemble`] with the clusters from `visible_end` on left out.
+fn assemble_until(
+    paragraph: &ShapedParagraph,
+    measure: &Measure,
+    clusters: Range<usize>,
+    visible_end: usize,
+    strut: (f32, f32),
+    line_height: f32,
+    spacing: f32,
+) -> Line {
     let hyphenated = measure.is_hyphenated(clusters.end);
     // Split the visible clusters into run fragments, in logical order.
     let mut fragments = Vec::new();

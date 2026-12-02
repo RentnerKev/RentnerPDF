@@ -13,10 +13,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::AssetCache;
-use crate::assets::{Asset, Kind, SvgFonts, raster, svg};
+use crate::assets::{Asset, Kind, raster, svg};
+use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
-use crate::text::FontRegistry;
+use crate::text::{FontRegistry, RunCache, TextContext};
 
 fn fixture(path: &str) -> Vec<u8> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -118,13 +119,26 @@ fn failed_reads_are_not_cached() {
 #[test]
 fn svgs_are_kept_per_font_generation() {
     let cache = AssetCache::new(super::DEFAULT_MAX_BYTES);
-    let fonts = SvgFonts::new(&FontRegistry::default());
+    let (fonts, runs, limits, cancel) = (
+        FontRegistry::default(),
+        RunCache::new(0),
+        Limits::default(),
+        CancelToken::new(),
+    );
+    let text = TextContext {
+        fonts: &fonts,
+        runs: &runs,
+        limits: &limits,
+        cancel: &cancel,
+    };
     let reads = Cell::new(0);
+    // Without fonts the chart's text fails to shape; a shape-only SVG.
+    let markup = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="5" height="5"/></svg>"#;
     let svg = |generation: u64| {
         cache
-            .load(Kind::Svg, generation, fixture("chart.svg"), |source| {
+            .load(Kind::Svg, generation, markup.to_vec(), |source| {
                 reads.set(reads.get() + 1);
-                svg::read(&source, &fonts, &Limits::default()).map(|svg| Asset::Svg(Arc::new(svg)))
+                svg::read(&source, text).map(|svg| Asset::Svg(Arc::new(svg)))
             })
             .expect("svg")
     };

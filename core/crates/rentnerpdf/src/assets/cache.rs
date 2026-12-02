@@ -7,9 +7,10 @@
 //! is bounded by an approximate memory budget and evicts the least recently
 //! used entries first. Failed reads are not cached.
 //!
-//! Parsed SVGs depend on the engine's fonts (usvg lays out their text while
-//! parsing), so they are also keyed by the generation of the font set they
-//! were parsed with. Registering a font starts a new generation: older SVGs
+//! Converted SVGs depend on the engine's fonts (their text is shaped while
+//! they are converted), so they are also keyed by the generation of the
+//! font set they were converted with. Registering a font starts a new
+//! generation: older SVGs
 //! are dropped, and a render that still runs with the old fonts never
 //! stores its SVGs for later renders.
 

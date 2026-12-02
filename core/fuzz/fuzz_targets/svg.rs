@@ -1,6 +1,7 @@
-//! SVG assets: the complexity check, usvg's conversion and krilla-svg's
-//! drawing must never panic, hang or fail with an internal error, whatever
-//! the markup (seeds: `fixtures/images`, dictionary: `svg.dict`).
+//! SVG assets: the own converter (XML, CSS, path data, transforms, paints,
+//! clip paths, text) and the PDF writer's drawing must never panic, hang,
+//! overflow the stack or fail with an internal error, whatever the markup
+//! (seeds: `fixtures/images`, dictionary: `svg.dict`).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

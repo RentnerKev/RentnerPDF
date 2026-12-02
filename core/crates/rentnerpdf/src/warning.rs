@@ -35,6 +35,14 @@ pub enum WarningCode {
     /// turns it into a [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound)
     /// error.
     MissingGlyph,
+    /// An SVG uses something RentnerPDF's SVG converter does not draw
+    /// (filters, masks, markers, patterns, `foreignObject`, animation, text
+    /// on a path, external references, CSS beyond the subset); the rest of
+    /// the SVG is drawn. One warning per feature and SVG, at the node's
+    /// path. `strict` turns it into an
+    /// [`ErrorCode::UnsupportedImage`](crate::ErrorCode::UnsupportedImage)
+    /// error.
+    UnsupportedSvgFeature,
 }
 
 impl WarningCode {
@@ -51,6 +59,7 @@ impl WarningCode {
             Self::UnknownRole => "UNKNOWN_ROLE",
             Self::MissingAltText => "MISSING_ALT_TEXT",
             Self::MissingGlyph => "MISSING_GLYPH",
+            Self::UnsupportedSvgFeature => "UNSUPPORTED_SVG_FEATURE",
         }
     }
 
@@ -58,7 +67,8 @@ impl WarningCode {
     /// warnings into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass),
     /// `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into
     /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument),
-    /// `MISSING_GLYPH` into [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound).
+    /// `MISSING_GLYPH` into [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound),
+    /// `UNSUPPORTED_SVG_FEATURE` into [`ErrorCode::UnsupportedImage`](crate::ErrorCode::UnsupportedImage).
     /// `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared
     /// with a web UI also render in strict mode.
     #[must_use]
@@ -71,6 +81,7 @@ impl WarningCode {
                 | Self::UnknownRole
                 | Self::MissingAltText
                 | Self::MissingGlyph
+                | Self::UnsupportedSvgFeature
         )
     }
 }

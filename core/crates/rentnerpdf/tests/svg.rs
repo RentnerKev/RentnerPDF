@@ -130,7 +130,7 @@ fn invalid_svgs_are_unsupported_images_with_the_node_path() {
             "<html xmlns=\"http://www.w3.org/1999/xhtml\"/>",
             "root element is <html>",
         ),
-        // No namespace: not an SVG to usvg either.
+        // No namespace: not an SVG either.
         ("<svg width=\"10\" height=\"10\"/>", "root element is <svg>"),
         (
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"10\"/>",
@@ -162,7 +162,7 @@ fn invalid_svgs_are_unsupported_images_with_the_node_path() {
 }
 
 #[test]
-fn use_references_are_counted_before_usvg_expands_them() {
+fn use_references_are_counted_as_they_expand() {
     // Ten levels of ten references: 10^10 elements once expanded.
     let mut markup = String::from(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><rect id="l0" width="1" height="1"/>"#,
@@ -198,7 +198,7 @@ fn use_references_are_counted_before_usvg_expands_them() {
 
 #[test]
 fn nothing_outside_the_markup_is_loaded() {
-    // A file next to the test binary would be read by usvg's default resolver.
+    // A file next to the test binary must not be read.
     let path = std::env::current_dir()
         .expect("cwd")
         .join("Cargo.toml")

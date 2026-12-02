@@ -29,6 +29,7 @@ mod parallel;
 mod pdf;
 mod standard;
 mod style;
+mod svg;
 mod table;
 mod tagging;
 pub mod text;

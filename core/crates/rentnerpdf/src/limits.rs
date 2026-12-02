@@ -5,8 +5,8 @@
 /// Every render checks its own document against them, so a batch of
 /// renders never adds up its documents. [`Limits::unlimited`] lifts all of
 /// them for trusted input; the parsers' fixed bounds stay (JSON nests at
-/// most 128 values, React markup at most 256 elements, usvg reads at most
-/// 1,000,000 SVG elements), so no input can exhaust the stack.
+/// most 128 values, React markup at most 256 elements, SVG instances 256
+/// levels and SVG clip paths 16), so no input can exhaust the stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// Size of the encoded IR input in bytes.
@@ -27,11 +27,12 @@ pub struct Limits {
     /// anything is decoded, so decompression bombs fail early. Raster
     /// images inside an SVG count too.
     pub max_image_pixels: u64,
-    /// Elements of one SVG as usvg will build them, counted before the SVG
-    /// is converted, so SVG bombs fail early: `<use>` copies, referenced
-    /// content per reference, marker content per vertex, one per 32 curve
-    /// segments and 256 per filtered element. Reference cycles and nesting
-    /// deeper than 256 levels are refused with any setting.
+    /// Elements of one SVG as it is drawn, counted while it is converted,
+    /// so SVG bombs fail early: every element instance (`<use>` copies
+    /// included), one per 32 path segments and one per 32 gradient stops
+    /// per painted element, plus one per `<style>` rule. Reference cycles,
+    /// nesting deeper than 256 levels and clip paths nested deeper than 16
+    /// are refused with any setting.
     pub max_svg_elements: usize,
     /// UTF-8 bytes of one paragraph: a text node, a table cell's text or a
     /// placeholder's text. Shaping needs about 20 bytes of memory per byte
@@ -81,8 +82,7 @@ impl Default for Limits {
             // About eight times a 12-megapixel photo; decoding one needs up
             // to 4 bytes per pixel (8 for 16-bit images).
             max_image_pixels: 100_000_000,
-            // A detailed chart has a few thousand elements; usvg's own hard
-            // limit is 1,000,000.
+            // A detailed chart has a few thousand elements.
             max_svg_elements: 200_000,
             // A whole novel chapter without a break is far below; shaping
             // 4 MiB takes about 100 MiB of memory.

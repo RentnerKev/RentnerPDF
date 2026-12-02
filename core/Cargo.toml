@@ -57,19 +57,14 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # image-webp); JPEGs and opaque PNGs pass through without decoding. `pdf`
 # embeds pages of existing PDFs (letterheads) through hayro-write.
 krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false, features = ["raster-images", "pdf"] }
-# SVG as PDF vectors through usvg, from the same krilla revision. Its manifest
-# enables usvg's and krilla's default features (system font loading, which
-# the engine never calls, and `simple-text`).
-krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e" }
 # Image dimensions from the file header, checked against the pixel limit
 # before krilla decodes anything; the version krilla uses.
 imagesize = "0.15.0"
-# What usvg will build from an SVG, measured on the XML before it converts
-# anything (07 – Security): the versions usvg uses, so path data, arcs and
-# CSS selectors are read exactly as usvg reads them; no new crates.
-kurbo = "0.13.1"
-simplecss = "0.2.2"
-svgtypes = "0.16.2"
+# The XML parser of the own SVG converter (03 – Technology, D-20): small,
+# maintained, no dependencies; DTD entities with an expansion limit.
+roxmltree = "0.21.2"
+# Base64 `data:` URLs of images inside SVGs; the version krilla uses.
+base64 = "0.22.1"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 
