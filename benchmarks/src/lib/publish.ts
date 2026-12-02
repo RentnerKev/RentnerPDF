@@ -91,7 +91,7 @@ const localSection = (results: readonly BenchmarkResults[]): string[] => {
     return [
         '## Local run (developer laptop)',
         '',
-        `The native engine on Windows, which the hosted report does not cover: ${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit ${commits}, ${env.date.slice(0, 10)}. Every process was pinned to the two performance cores (four logical CPUs) of a hybrid laptop CPU, so S8 batches with more than four workers oversubscribe them; Node.js only. A laptop's power management makes these numbers indicative; compare within a table.`,
+        `The native engine on Windows, which the hosted report does not cover: ${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit ${commits}, ${env.date.slice(0, 10)}. Every process was pinned to the two performance cores (four logical CPUs) of a hybrid laptop CPU, so S8 batches with more than four workers oversubscribe them; Node.js only. A dash marks a scenario the local run left out, such as those that take a competitor minutes per render; the hosted tables have every scenario. A laptop's power management makes these numbers indicative; compare within a table.`,
         '',
         '### Large business documents',
         '',
@@ -107,7 +107,11 @@ const localSection = (results: readonly BenchmarkResults[]): string[] => {
         '',
         '### Peak RSS per scenario',
         '',
-        peakMemory(records),
+        perScenario(records),
+        '',
+        '### Warm median per scenario',
+        '',
+        perScenario(records, (record) => formatMs(record.warm?.warm.medianMs)),
         '',
     ]
 }
@@ -219,7 +223,12 @@ const eventLoop = (records: readonly RunRecord[]): string =>
         ]),
     )
 
-const peakMemory = (records: readonly RunRecord[]): string => {
+/** One value per scenario, runtime and library: peak RSS by default. */
+const perScenario = (
+    records: readonly RunRecord[],
+    value: (record: RunRecord) => string = (record) =>
+        formatBytes(record.warm?.memory.maxRssBytes),
+): string => {
     const scenarios = ['s1', 's2', 's3', 's4', 's5', 's11', 's12']
     const libraries = [...competitors]
     const runtimes = [...new Set(records.map((record) => record.runtime))]
@@ -244,7 +253,7 @@ const peakMemory = (records: readonly RunRecord[]): string => {
                         if (record === undefined) return '–'
                         if (record.unsupported) return 'not supported'
                         if (record.error) return 'error'
-                        return formatBytes(record.warm?.memory.maxRssBytes)
+                        return value(record)
                     }),
                 ),
             ),
@@ -339,7 +348,7 @@ export const publishedReport = (
         '',
         '### Peak RSS per scenario',
         '',
-        peakMemory(records),
+        perScenario(records),
         '',
         '## Where RentnerPDF loses',
         '',
