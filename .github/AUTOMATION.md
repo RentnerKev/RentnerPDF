@@ -52,6 +52,8 @@ Configure `npm-publish` as a protected GitHub environment with a required review
 3. Rerun **Stage npm 0.1.0 packages** only and approve the environment deployment again. The job verifies the seven public versions and their integrity before staging `@rentnerkev/pdf`. Review and approve the main stage with 2FA.
 4. Run the public consumer smoke with the tested package index on Linux and Windows, then revoke the token and remove the environment secret. Keep the release run's package artifact for review. Rerun the publishing job using that artifact if a stage fails.
 
+The original `v0.1.0` run passed all package tests and failed while starting the npm CLI. Dispatch [Recover npm 0.1.0 staging](workflows/npm-bootstrap-recovery.yml) at `v0.1.0-npm-recovery` on `main` and select `v0.1.0`. It checks the original run and downloads its exact artifact by ID and digest. Approve the same `npm-publish` environment and follow the two npm approval steps above. Rerun **Stage recovered npm 0.1.0 packages** for the second batch.
+
 ```sh
 bun --no-env-file .github/scripts/ci/consumer-smoke.ts --public --index packages/index.json --manager npm --runtime node
 bun --no-env-file .github/scripts/ci/consumer-smoke.ts --public --index packages/index.json --wasm --manager npm --runtime node
