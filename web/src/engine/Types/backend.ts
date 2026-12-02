@@ -1,5 +1,5 @@
-import type { DataChannel } from '../../ir/ir.generated.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
+import type { DataChannel } from '../channel.ts'
 import type { Limits } from './limits.ts'
 import type { EngineStats } from './render-options.ts'
 import type { RenderWarning } from './render-result.ts'

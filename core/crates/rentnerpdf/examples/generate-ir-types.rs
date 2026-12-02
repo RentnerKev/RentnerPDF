@@ -64,9 +64,7 @@ fn main() -> std::io::Result<()> {
         RowChild::decl(&config),
         CellNode::decl(&config),
         HeaderScope::decl(&config),
-        ChannelRange::decl(&config),
         TableTotals::decl(&config),
-        DataChannel::decl(&config),
         Style::decl(&config),
         StyleLength::decl(&config),
         LineHeight::decl(&config),
@@ -95,11 +93,18 @@ fn main() -> std::io::Result<()> {
     );
     for declaration in declarations {
         output.push_str("\nexport ");
-        // The engine only reads documents: lists are readonly, so a
-        // `readonly` list built elsewhere type-checks as one.
-        output.push_str(&declaration.replace("Array<", "ReadonlyArray<"));
+        output.push_str(&declaration);
         output.push('\n');
     }
+    // The IR references these wire types without exporting their names.
+    for declaration in [ChannelRange::decl(&config), DataChannel::decl(&config)] {
+        output.push('\n');
+        for line in declaration.lines() {
+            output.push_str(line.trim_end());
+            output.push('\n');
+        }
+    }
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/ir/ir.generated.ts");
-    std::fs::write(path, output)
+    // The engine only reads documents, so callers can reuse readonly lists.
+    std::fs::write(path, output.replace("Array<", "ReadonlyArray<"))
 }

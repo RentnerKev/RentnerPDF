@@ -631,8 +631,6 @@ dir?: Dir, };
 
 export type HeaderScope = "col" | "row" | "both";
 
-export type ChannelRange = { at: number, len: number, };
-
 export type TableTotals = { 
 /**
  * For example `Total`.
@@ -642,23 +640,6 @@ label?: string,
  * Classes of the totals row, for example `font-bold border-t`.
  */
 className?: string, };
-
-export type DataChannel = { 
-/**
- * Asset index of the text cells, concatenated as one UTF-8 buffer.
- */
-text?: number, 
-/**
- * Asset index of one `u32` per text cell: where it ends in `text`,
- * in UTF-16 code units (JavaScript string lengths) from the start.
- * A cell starts where the previous one ends.
- */
-ends?: number, 
-/**
- * Asset index of one `f64` per number cell: an integer in minor units
- * within ±(2^53 − 1), or NaN for an empty cell.
- */
-values?: number, };
 
 export type Style = { display?: Display, width?: StyleLength, height?: StyleLength, minWidth?: StyleLength, minHeight?: StyleLength, maxWidth?: StyleLength, maxHeight?: StyleLength, padding?: StyleLength, paddingTop?: StyleLength, paddingRight?: StyleLength, paddingBottom?: StyleLength, paddingLeft?: StyleLength, margin?: StyleLength, marginTop?: StyleLength, marginRight?: StyleLength, marginBottom?: StyleLength, marginLeft?: StyleLength, flexDirection?: FlexDirection, flexWrap?: FlexWrap, flexGrow?: number, flexShrink?: number, flexBasis?: StyleLength, alignItems?: AlignItems, alignSelf?: AlignSelf, justifyContent?: JustifyContent, gap?: StyleLength, rowGap?: StyleLength, columnGap?: StyleLength, 
 /**
@@ -757,3 +738,22 @@ export type ObjectFit = "fill" | "contain" | "cover" | "none" | "scale-down";
 export type ObjectPosition = "center" | "top" | "bottom" | "left" | "right" | "top left" | "top right" | "bottom left" | "bottom right";
 
 export type VerticalAlign = "baseline" | "top" | "middle" | "bottom" | "text-top" | "text-bottom" | "sub" | "super";
+
+type ChannelRange = { at: number, len: number, };
+
+type DataChannel = {
+/**
+ * Asset index of the text cells, concatenated as one UTF-8 buffer.
+ */
+text?: number,
+/**
+ * Asset index of one `u32` per text cell: where it ends in `text`,
+ * in UTF-16 code units (JavaScript string lengths) from the start.
+ * A cell starts where the previous one ends.
+ */
+ends?: number,
+/**
+ * Asset index of one `f64` per number cell: an integer in minor units
+ * within ±(2^53 − 1), or NaN for an empty cell.
+ */
+values?: number, };

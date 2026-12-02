@@ -550,7 +550,7 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 
 "Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored. Nested elements inside `Text` (inline bold, inline links) are not supported yet.
 
-The types the props use are exported by name from `@rentnerkev/pdf` and `@rentnerkev/pdf/react`: `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir`, `TextAlign` and others; the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) come from the main entry, the complete generated IR under the `ir` namespace. Lists in the input types are `readonly`, so a `readonly NodeInput[]` built elsewhere passes as `children`. The columnar channel types of the IR (`ir.DataChannel`, `ir.ChannelRange`, a column's `text` and `values`, a table's `rows`) are internal: only the encoder writes them.
+`@rentnerkev/pdf` and `@rentnerkev/pdf/react` export the types used by the props, including `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir` and `TextAlign`. The main entry exports the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) and the generated document and node types under `ir`. Input lists are readonly, so a `readonly NodeInput[]` can be passed as `children`. The package writes the columnar wire fields internally (`Document.channel`, `TableNode.rows`, `TableColumn.text` and `TableColumn.values`).
 
 ### Document and Page
 
@@ -780,7 +780,7 @@ Install [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?i
 }
 ```
 
-The `classRegex` line covers `className` keys inside objects: data-table `columns`, `footer` and `runningTotals`, and the factories' props. Completions and hovers then include the print utilities (`keep-with-next`, `widows-2`, `repeat-header`) and the tokens `bg-paper`, `text-ink` and `p-page`. The language server needs a few seconds after the editor starts before the first suggestions appear.
+The `classRegex` line covers `className` keys in data-table `columns`, `totals` and `runningTotals`, as well as in factory props. Completions and hovers then include the print utilities (`keep-with-next`, `widows-2`, `repeat-header`) and the tokens `bg-paper`, `text-ink` and `p-page`. The language server needs a few seconds after the editor starts before the first suggestions appear.
 
 `cn()` works unchanged. To let `twMerge` dedupe the print utilities too:
 

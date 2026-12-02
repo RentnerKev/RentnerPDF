@@ -19,6 +19,11 @@ type Equal<A, B> =
         ? true
         : false
 
+// @ts-expect-error -- the channel is an internal wire detail.
+export type InternalDataChannel = ir.DataChannel
+// @ts-expect-error -- column ranges are internal wire details.
+export type InternalChannelRange = ir.ChannelRange
+
 export const minimal = { pages: [] } satisfies DocumentInput
 
 export const full = {
