@@ -51,8 +51,8 @@ bun run pack:packages    # TypeScript build and one tarball with the built engin
 Install the tarball from `packages/tarballs/` in your project.
 
 ```sh
-bun add <clone>/packages/tarballs/rentnerkev-pdf-1.0.0.tgz
-npm install <clone>/packages/tarballs/rentnerkev-pdf-1.0.0.tgz
+bun add <clone>/packages/tarballs/rentnerkev-pdf-1.0.1.tgz
+npm install <clone>/packages/tarballs/rentnerkev-pdf-1.0.1.tgz
 ```
 
 The release matrix supplies all six native builds and WebAssembly. A local tarball only includes the engines built from that checkout. `createEngine()` checks that the selected engine can read the IR version the TypeScript API writes.
