@@ -1,11 +1,13 @@
-//! The engine both targets render with: the bundled Noto Sans Regular and
-//! limits small enough that every input finishes quickly.
+//! What the targets share: an engine with the bundled Noto Sans Regular and
+//! limits small enough that every input finishes quickly, and the check
+//! that a render either succeeds or fails with an engine error.
+#![allow(dead_code, reason = "each target uses part of the shared helpers")]
 
 use std::sync::OnceLock;
 
-use rentnerpdf::{Engine, EngineOptions, Limits};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput};
 
-static FONT: &[u8] = include_bytes!("../../../web/src/fonts/NotoSans-Regular.ttf");
+pub static FONT: &[u8] = include_bytes!("../../../web/src/fonts/NotoSans-Regular.ttf");
 
 pub fn engine() -> &'static Engine {
     static ENGINE: OnceLock<Engine> = OnceLock::new();
@@ -30,4 +32,18 @@ pub fn limits() -> Limits {
         max_svg_elements: 2_000,
         ..Limits::default()
     }
+}
+
+/// Renders and accepts any outcome but a panic or an internal error.
+pub fn render(engine: &Engine, input: RenderInput<'_>) {
+    if let Err(error) = engine.render(input) {
+        assert_ne!(error.code(), ErrorCode::Internal, "{error}");
+    }
+}
+
+/// A one-page IR document (JSON) with the given children.
+pub fn document(children: &str) -> String {
+    format!(
+        r#"{{"v":0,"pages":[{{"size":{{"width":300,"height":300}},"children":[{children}]}}]}}"#
+    )
 }

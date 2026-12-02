@@ -58,6 +58,24 @@ describe('worker connection', () => {
         expect(await request).toMatchObject({ value: { type: 'rendered' } })
     })
 
+    test('a malformed failure answer rejects and the queue goes on', async () => {
+        // A failure without an error object threw inside the listener and
+        // left every later request waiting (Phase 7 review).
+        const port = recordingPort()
+        const connection = connectWorker(port)
+        const first = settle(connection.request(render, []))
+        const second = connection.request(render, [])
+        port.deliver({ protocol: WORKER_PROTOCOL, type: 'failed', id: 1 })
+        expect(await first).toMatchObject({
+            error: {
+                message: 'the render worker reported an unreadable error',
+            },
+        })
+        expect(port.posted.map((message) => message.id)).toEqual([1, 2])
+        port.deliver(answer(2, 'two'))
+        expect(await second).toMatchObject({ type: 'rendered' })
+    })
+
     test('a waiting request whose signal aborts is never posted', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)

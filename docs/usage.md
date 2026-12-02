@@ -1473,9 +1473,11 @@ Document content, images, fonts and SVGs may come from untrusted users; the engi
 | Classes in one `className`                                              | `maxClasses`        | 512         | Expensive class parsing                                 |
 | Asset bytes of one render (images, SVGs, PDFs, attachments, table data) | `maxAssetBytes`     | 256 MiB     | Memory                                                  |
 | Pixels of one image, read from its header before decoding               | `maxImagePixels`    | 100,000,000 | Decompression bombs                                     |
-| Elements of one SVG after `<use>` references are expanded               | `maxSvgElements`    | 200,000     | Reference bombs                                         |
+| Elements of one SVG as it will be drawn¹                                | `maxSvgElements`    | 200,000     | SVG bombs                                               |
 | UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`      | 4 MiB       | Shaping memory (about 20 bytes per byte of text)        |
 | Bytes of one font file, checked when the engine registers it            | `maxFontBytes`      | 64 MiB      | Font memory; `createEngine()` or `registerFont()` fails |
+
+¹ `<use>` copies, referenced content (patterns, gradients, masks, filters) once per element that uses it, marker content once per vertex, one per 32 curve segments and 256 per filtered element, counted before the SVG is converted.
 
 - `createEngine({ limits: { maxPages: 500 } })` overrides single limits; absent ones keep their defaults, `Infinity` lifts one. Unknown names throw a `TypeError` and invalid values a `RangeError` before an engine exists.
 - `limits: 'unlimited'` lifts every limit above, for trusted batch jobs only.
@@ -1483,15 +1485,19 @@ Document content, images, fonts and SVGs may come from untrusted users; the engi
 
 These bounds are fixed and stay with `'unlimited'`, so no input can exhaust the stack:
 
-| Bound                                        | Value                                                                                                      | Result                                                |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| JSON nesting                                 | 128 values                                                                                                 | `INVALID_DOCUMENT`                                    |
-| React markup nesting, attributes per element | `maxDepth` + 4 levels (at most 256), 32 attributes                                                         | `LIMIT_EXCEEDED`                                      |
-| Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                             | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`            |
-| SVG backstop (usvg)                          | 1,000,000 elements, nesting depth 1,024                                                                    | `UNSUPPORTED_IMAGE`                                   |
-| Attachment names                             | 255 bytes, no slashes                                                                                      | `INVALID_DOCUMENT`                                    |
-| Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides | `INVALID_THEME` warnings; the rest is ignored         |
-| Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 4 MiB per file, 16 MiB in all                                                  | `INVALID_THEME` warnings; a missing entry file throws |
+| Bound                                        | Value                                                                                                                                                           | Result                                                |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| JSON nesting                                 | 128 values                                                                                                                                                      | `INVALID_DOCUMENT`                                    |
+| React markup nesting, attributes per element | `maxDepth` + 4 levels (at most 256), 32 attributes                                                                                                              | `LIMIT_EXCEEDED`                                      |
+| Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                                                                                  | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`            |
+| SVG structure                                | No reference cycles; 256 levels of elements, `<use>` copies, references and markers; 65,536 curve segments per arc; 64 path commands in a row that draw nothing | Cycles `UNSUPPORTED_IMAGE`, the rest `LIMIT_EXCEEDED` |
+| SVG backstop (usvg)                          | 1,000,000 elements                                                                                                                                              | `UNSUPPORTED_IMAGE`                                   |
+| Attachment names                             | 255 bytes; no `/`, `\`, `:`, control or bidirectional control characters; not `.` or `..`                                                                       | `INVALID_DOCUMENT`                                    |
+| Metadata                                     | `meta.lang` a BCP 47 tag; no control characters in text fields                                                                                                  | `INVALID_DOCUMENT`                                    |
+| Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides                                                      | `INVALID_THEME` warnings; the rest is ignored         |
+| Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                                                                   | `INVALID_THEME` warnings; a missing entry file throws |
+
+Pass letterhead PDFs from trusted sources only for now: the PDF parser can fail on some malformed files with `INTERNAL` (on WebAssembly the engine has to be created again); a parser update will lift this.
 
 The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
 

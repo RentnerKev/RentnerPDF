@@ -2,6 +2,9 @@
 //! Sizing and `preserveAspectRatio` are covered by the layout scenarios.
 mod common;
 
+#[path = "svg/hostile.rs"]
+mod hostile;
+
 use common::{contains, engine, fixture, streams};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput};
 

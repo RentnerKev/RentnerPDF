@@ -1,10 +1,10 @@
-import type { RenderWarning } from '../engine/Types/render-result.ts'
 import { cssImports, importKind } from './css-imports.ts'
 import type {
     Theme,
     ThemeFromCssOptions,
     ThemeStylesheet,
 } from './Types/theme.ts'
+import { themeWarningList } from './warnings.ts'
 
 /**
  * The scope selectors `themeFromCss()` and `themeFromCssFile()` read when
@@ -40,17 +40,6 @@ export const themeStylesheet = (
         ...(source === undefined ? {} : { source }),
     })
 
-/** An `INVALID_THEME` warning, optionally at a stylesheet. */
-export const themeWarning = (
-    message: string,
-    path: string | undefined,
-): RenderWarning =>
-    Object.freeze({
-        code: 'INVALID_THEME' as const,
-        message,
-        ...(path === undefined ? {} : { path }),
-    })
-
 /**
  * Reads design tokens from app CSS, such as a Tailwind CSS entry with
  * `@theme` blocks (D-22). The engine reads `@theme` variables, custom
@@ -76,21 +65,19 @@ export function themeFromCss(
     }
     const scopes = themeScopes(options.scopes)
     const path = options.source
-    const warnings = cssImports(css)
-        .filter((cssImport) => {
-            const kind = importKind(cssImport)
-            return kind === 'relative' || kind === 'package'
-        })
-        .map(({ specifier }) =>
-            themeWarning(
-                `\`@import '${specifier}'\` is not followed by themeFromCss(); use themeFromCssFile() from @rentnerkev/pdf/node or pass that file's CSS as well`,
-                path,
-            ),
+    const warnings = themeWarningList()
+    for (const cssImport of cssImports(css)) {
+        const kind = importKind(cssImport)
+        if (kind !== 'relative' && kind !== 'package') continue
+        warnings.add(
+            `\`@import '${cssImport.specifier}'\` is not followed by themeFromCss(); use themeFromCssFile() from @rentnerkev/pdf/node or pass that file's CSS as well`,
+            path,
         )
+    }
     return Object.freeze({
         stylesheets: Object.freeze([
             themeStylesheet(css, scopes, options.source),
         ]),
-        warnings: Object.freeze(warnings),
+        warnings: warnings.list(),
     })
 }

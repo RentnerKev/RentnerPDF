@@ -247,7 +247,8 @@ fn count_node(
     nodes: &mut usize,
     limits: &Limits,
 ) -> Result<(), Error> {
-    *nodes += 1;
+    // A data table can add `usize::MAX` on 32-bit targets (WebAssembly).
+    *nodes = nodes.saturating_add(1);
     if *nodes > limits.max_nodes {
         return Err(Error::new(
             ErrorCode::LimitExceeded,

@@ -202,3 +202,148 @@ fn text_needs_a_font_and_a_valid_style() {
         assert_eq!(error.code(), ErrorCode::InvalidDocument, "{style:?}");
     }
 }
+
+/// Noto Sans Regular with its cmap replaced by one format 12 subtable that
+/// maps `A` to `Z` to glyph 70,000, beyond OpenType's 16-bit glyph ids.
+fn font_with_wide_glyph_ids() -> Vec<u8> {
+    let font = noto_sans("NotoSans-Regular.ttf");
+    let read_u32 = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().expect("4 bytes"));
+    let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let mut cmap = Vec::new();
+    for value in [0_u16, 1, 3, 10] {
+        cmap.extend(value.to_be_bytes());
+    }
+    cmap.extend(12_u32.to_be_bytes());
+    cmap.extend(12_u16.to_be_bytes());
+    cmap.extend(0_u16.to_be_bytes());
+    for value in [28_u32, 0, 1, 0x41, 0x5A, 70_000] {
+        cmap.extend(value.to_be_bytes());
+    }
+    let tables: Vec<([u8; 4], Vec<u8>)> = (0..count)
+        .map(|index| {
+            let record = 12 + index * 16;
+            let tag: [u8; 4] = font[record..record + 4].try_into().expect("tag");
+            let offset = read_u32(record + 8) as usize;
+            let length = read_u32(record + 12) as usize;
+            let data = if &tag == b"cmap" {
+                cmap.clone()
+            } else {
+                font[offset..offset + length].to_vec()
+            };
+            (tag, data)
+        })
+        .collect();
+    let header = 12 + tables.len() * 16;
+    let mut directory = font[..12].to_vec();
+    let mut body = Vec::new();
+    for (tag, data) in &tables {
+        let offset = u32::try_from(header + body.len()).expect("offset");
+        let length = u32::try_from(data.len()).expect("length");
+        directory.extend(tag);
+        directory.extend(0_u32.to_be_bytes());
+        directory.extend(offset.to_be_bytes());
+        directory.extend(length.to_be_bytes());
+        body.extend(data);
+        body.resize(body.len().next_multiple_of(4), 0);
+    }
+    directory.extend(body);
+    directory
+}
+
+/// Noto Sans Regular whose simple glyphs claim no contours but keep point
+/// data after an empty instruction block, starting with a flag byte
+/// without the repeat bit.
+fn font_with_contourless_glyphs() -> Vec<u8> {
+    let mut font = noto_sans("NotoSans-Regular.ttf");
+    let read_u16 =
+        |font: &[u8], at: usize| usize::from(u16::from_be_bytes([font[at], font[at + 1]]));
+    let read_u32 = |font: &[u8], at: usize| {
+        u32::from_be_bytes(font[at..at + 4].try_into().expect("4 bytes")) as usize
+    };
+    let table = |font: &[u8], wanted: &[u8; 4]| {
+        (0..read_u16(font, 4))
+            .map(|index| 12 + index * 16)
+            .find(|&record| &font[record..record + 4] == wanted)
+            .map(|record| read_u32(font, record + 8))
+            .expect("table")
+    };
+    let (head, maxp, loca, glyf) = (
+        table(&font, b"head"),
+        table(&font, b"maxp"),
+        table(&font, b"loca"),
+        table(&font, b"glyf"),
+    );
+    let long = read_u16(&font, head + 50) == 1;
+    let offset = |font: &[u8], index: usize| {
+        if long {
+            read_u32(font, loca + index * 4)
+        } else {
+            read_u16(font, loca + index * 2) * 2
+        }
+    };
+    for glyph in 0..read_u16(&font, maxp + 4) {
+        let (start, end) = (offset(&font, glyph), offset(&font, glyph + 1));
+        let record = glyf + start;
+        if end - start > 13 && read_u16(&font, record) < 0x8000 {
+            font[record..record + 2].copy_from_slice(&[0, 0]);
+            font[record + 10..record + 12].copy_from_slice(&[0, 0]);
+            font[record + 12] = 0x01;
+        }
+    }
+    font
+}
+
+#[test]
+fn fonts_with_contourless_glyphs_that_carry_points_are_refused() {
+    // Found by the `font` fuzz target (Phase 7c): krilla's font parser
+    // (read-fonts 0.41) indexed past an empty buffer for such a glyph while
+    // writing the PDF.
+    let error = Engine::new(EngineOptions {
+        fonts: vec![font_with_contourless_glyphs()],
+        ..EngineOptions::default()
+    })
+    .err()
+    .expect("the font is refused");
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont, "{error}");
+    assert!(error.message().contains("no contours"), "{error}");
+}
+
+#[test]
+fn fonts_without_units_per_em_are_refused() {
+    // Found by the `font` fuzz target (Phase 7c): krilla divided by the
+    // units per em for the font descriptor and unwrapped the result.
+    let mut font = noto_sans("NotoSans-Regular.ttf");
+    let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let head = (0..count)
+        .map(|index| 12 + index * 16)
+        .find(|&record| &font[record..record + 4] == b"head")
+        .map(|record| {
+            u32::from_be_bytes(font[record + 8..record + 12].try_into().expect("offset")) as usize
+        })
+        .expect("head");
+    font[head + 18..head + 20].copy_from_slice(&0_u16.to_be_bytes());
+    let error = Engine::new(EngineOptions {
+        fonts: vec![font],
+        ..EngineOptions::default()
+    })
+    .err()
+    .expect("the font is refused");
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont, "{error}");
+    assert!(error.message().contains("units per em"), "{error}");
+}
+
+#[test]
+fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
+    // Found by the `font` fuzz target (Phase 7c): krilla unwrapped the
+    // conversion of the glyph id to 16 bits while writing the font.
+    let engine = Engine::new(EngineOptions {
+        fonts: vec![font_with_wide_glyph_ids()],
+        ..EngineOptions::default()
+    })
+    .expect("the font registers");
+    let json = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"ABC abc"}]}]}"#;
+    match engine.render(json.as_bytes()) {
+        Ok(pdf) => assert!(pdf.starts_with(b"%PDF-")),
+        Err(error) => assert_ne!(error.code(), ErrorCode::Internal, "{error}"),
+    }
+}

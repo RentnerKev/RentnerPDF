@@ -5,10 +5,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
     MAX_IMPORT_DEPTH,
+    MAX_IMPORTS_PER_FILE,
     MAX_THEME_BYTES,
     MAX_THEME_FILE_BYTES,
     themeFromCssFile,
 } from '../../node.ts'
+import { MAX_THEME_WARNINGS } from '../../theme/warnings.ts'
 
 // A throwaway project: an app entry that imports Tailwind, the RentnerPDF
 // tokens, a RentnerKev package's theme (a copy of fixtures/themes/rentner-table
@@ -202,6 +204,64 @@ describe('themeFromCssFile', () => {
             0,
         )
         expect(bytes).toBeLessThanOrEqual(MAX_THEME_BYTES)
+    })
+
+    test('package imports stay inside their package', async () => {
+        // Node's resolver normalizes `..` against node_modules, so these
+        // read any .css file on disk before the Phase 7 review.
+        write(
+            'app/escape/entry.css',
+            [
+                "@import '@rentnerkev/../../../outside.css';",
+                "@import '@rentnerkev/table/../../../../outside.css';",
+                "@import '@rentnerkev/table/./theme.css';",
+                "@import '@rentnerkev/table/theme.css';",
+            ].join('\n'),
+        )
+        const theme = await themeFromCssFile(
+            join(project, 'app/escape/entry.css'),
+            { root: project },
+        )
+        expect(paths(theme)).toEqual([
+            'node_modules/@rentnerkev/table/theme.css',
+            'escape/entry.css',
+        ])
+        expect(theme.warnings.map(({ message }) => message)).toEqual([
+            expect.stringContaining('only .css files of @rentnerkev packages'),
+            expect.stringContaining('only .css files of @rentnerkev packages'),
+            expect.stringContaining('only .css files of @rentnerkev packages'),
+        ])
+    })
+
+    test('a refused path does not reveal whether it exists', async () => {
+        write(
+            'app/oracle/entry.css',
+            "@import '../../outside.css'; @import '../../none.css';",
+        )
+        const theme = await themeFromCssFile(
+            join(project, 'app/oracle/entry.css'),
+        )
+        const [existing, missing] = theme.warnings.map(({ message }) =>
+            message.replace(/'[^']*'/, ''),
+        )
+        expect(existing).toBe(missing)
+    })
+
+    test('limits imports per file and the warnings of a theme', async () => {
+        write(
+            'app/many/entry.css',
+            Array.from(
+                { length: MAX_IMPORTS_PER_FILE + 50 },
+                (_, index) => `@import './missing-${index}.css';`,
+            ).join('\n'),
+        )
+        const theme = await themeFromCssFile(
+            join(project, 'app/many/entry.css'),
+        )
+        expect(theme.warnings).toHaveLength(MAX_THEME_WARNINGS + 1)
+        expect(theme.warnings.at(-1)?.message).toBe(
+            `${MAX_IMPORTS_PER_FILE + 1 - MAX_THEME_WARNINGS} more theme warnings are not listed`,
+        )
     })
 
     test('the entry file must exist', async () => {

@@ -14,6 +14,23 @@ use crate::ir::{Attachment, Relationship};
 /// The longest attachment name; PDF names of files stay short in practice.
 const MAX_NAME_BYTES: usize = 255;
 
+/// Whether a viewer could save an attachment under `name` without being
+/// steered elsewhere: a single path component (no `/`, `\` or the drive
+/// separator `:`, not `.` or `..`), no control characters (which XMP
+/// cannot hold either) and no bidirectional controls that disguise the
+/// extension (`invoice\u{202E}lmx.exe`).
+fn is_safe_file_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.len() <= MAX_NAME_BYTES
+        && name != "."
+        && name != ".."
+        && !name.chars().any(|character| {
+            matches!(character, '/' | '\\' | ':')
+                || character.is_control()
+                || matches!(character, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+        })
+}
+
 /// Checks the attachments' names, MIME types and dates; their assets are
 /// checked with the other asset references.
 ///
@@ -25,12 +42,26 @@ pub(crate) fn validate(attachments: &[Attachment]) -> Result<(), Error> {
     for (index, attachment) in attachments.iter().enumerate() {
         let path = format!("attachments[{index}]");
         let name = &attachment.name;
-        if name.trim().is_empty() || name.len() > MAX_NAME_BYTES || name.contains(['/', '\\']) {
+        if !is_safe_file_name(name) {
             return Err(invalid(
                 format!(
-                    "an attachment needs a file name of 1 to {MAX_NAME_BYTES} bytes without slashes, for example factur-x.xml"
+                    "an attachment needs a file name of 1 to {MAX_NAME_BYTES} bytes without slashes, colons or control characters, for example factur-x.xml"
                 ),
                 format!("{path}.name"),
+            ));
+        }
+        if attachment
+            .description
+            .as_deref()
+            .is_some_and(|description| {
+                description
+                    .chars()
+                    .any(crate::metadata::is_forbidden_in_xml)
+            })
+        {
+            return Err(invalid(
+                "an attachment description cannot contain control characters",
+                format!("{path}.description"),
             ));
         }
         if !names.insert(name.as_str()) {

@@ -338,6 +338,29 @@ fn attachment_fields_are_validated() {
             r#""attachments":[{"asset":0,"name":"../factur-x.xml"}],"#.to_owned(),
             "attachments[0].name",
         ),
+        // Names a viewer could save elsewhere or that disguise their type
+        // (Phase 7 review): a Windows drive-relative path, the parent
+        // directory, control characters and a right-to-left override.
+        (
+            r#""attachments":[{"asset":0,"name":"C:evil.exe"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":".."}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":"a\u0000.xml"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":"invoice\u202elmx.exe"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":"a.xml","description":"a\u0001b"}],"#.to_owned(),
+            "attachments[0].description",
+        ),
         (
             r#""attachments":[{"asset":0,"name":"a.xml"},{"asset":1,"name":"a.xml"}],"#.to_owned(),
             "attachments[1].name",
@@ -355,6 +378,35 @@ fn attachment_fields_are_validated() {
         let json = document(&fields);
         let error = error(render(&json, vec![xml(), xml()]));
         assert_error(&error, ErrorCode::InvalidDocument, path);
+    }
+}
+
+#[test]
+fn metadata_cannot_break_out_of_the_xmp_packet() {
+    // krilla writes the language into the XMP packet unescaped (Phase 7
+    // review): a value with markup injected elements into the metadata.
+    let injected =
+        document(r#""meta":{"lang":"de</rdf:li><pdfaid:part>3</pdfaid:part><rdf:li>"},"#);
+    let refused = error(render(&injected, vec![]));
+    assert_error(&refused, ErrorCode::InvalidDocument, "meta.lang");
+    // XML text cannot hold control characters.
+    let control = document(r#""meta":{"title":"Invoice\u0007"},"#);
+    assert_error(
+        &error(render(&control, vec![])),
+        ErrorCode::InvalidDocument,
+        "meta.title",
+    );
+    let keywords = document(r#""meta":{"keywords":["a","b\u001b"]},"#);
+    assert_error(
+        &error(render(&keywords, vec![])),
+        ErrorCode::InvalidDocument,
+        "meta.keywords",
+    );
+    for lang in ["de", "de-DE", "zh-Hant-TW", "x-private", "sr-Latn-RS"] {
+        let json = document(&format!(
+            r#""meta":{{"lang":"{lang}","title":"Rechnung\n2026"}},"#
+        ));
+        render(&json, vec![]).unwrap_or_else(|error| panic!("{lang}: {error}"));
     }
 }
 

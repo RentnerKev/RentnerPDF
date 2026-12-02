@@ -27,8 +27,11 @@ pub struct Limits {
     /// anything is decoded, so decompression bombs fail early. Raster
     /// images inside an SVG count too.
     pub max_image_pixels: u64,
-    /// Elements of one SVG after `<use>` references are expanded, counted
-    /// before the SVG is converted, so reference bombs fail early.
+    /// Elements of one SVG as usvg will build them, counted before the SVG
+    /// is converted, so SVG bombs fail early: `<use>` copies, referenced
+    /// content per reference, marker content per vertex, one per 32 curve
+    /// segments and 256 per filtered element. Reference cycles and nesting
+    /// deeper than 256 levels are refused with any setting.
     pub max_svg_elements: usize,
     /// UTF-8 bytes of one paragraph: a text node, a table cell's text or a
     /// placeholder's text. Shaping needs about 20 bytes of memory per byte

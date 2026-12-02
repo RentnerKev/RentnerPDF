@@ -64,6 +64,12 @@ krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f
 # Image dimensions from the file header, checked against the pixel limit
 # before krilla decodes anything; the version krilla uses.
 imagesize = "0.14.0"
+# What usvg will build from an SVG, measured on the XML before it converts
+# anything (07 – Security): the versions usvg uses, so path data, arcs and
+# CSS selectors are read exactly as usvg reads them; no new crates.
+kurbo = "0.13.1"
+simplecss = "0.2.2"
+svgtypes = "0.16.2"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 

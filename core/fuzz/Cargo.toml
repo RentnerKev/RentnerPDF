@@ -1,10 +1,16 @@
-# cargo-fuzz targets (07 – Security): the React markup decoder and the IR
-# JSON decoder, each followed by a render with tight limits.
+# cargo-fuzz targets (07 – Security): every parser untrusted input reaches,
+# each followed by a render with tight limits.
+#
+# - markup, ir_json: the React path's markup and the IR JSON
+# - svg, image, letterhead, font: asset and font bytes
+# - theme: theme CSS; channel: the columnar channel's buffers
+# - fields: metadata, attachments, standards and link fields (structured)
 #
 # A standalone workspace, intentionally not a member of core/Cargo.toml:
-# libFuzzer needs a nightly toolchain and sanitizer flags. Run from here:
-#   cargo +nightly fuzz run markup
-#   cargo +nightly fuzz run ir_json
+# libFuzzer needs a nightly toolchain and sanitizer flags. Run from here,
+# with the fixtures as seeds and a dictionary where one exists:
+#   cargo +nightly fuzz run svg corpus/svg ../../fixtures/images -- -dict=dictionaries/svg.dict
+# The `Fuzz` workflow lists the seeds and dictionaries of every target.
 [workspace]
 
 [package]
@@ -21,6 +27,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.10"
 rentnerpdf = { path = "../crates/rentnerpdf" }
+# Builds the structured documents of the `fields` target; the engine's version.
+serde_json = "1.0.154"
 
 [[bin]]
 name = "markup"
@@ -32,6 +40,55 @@ bench = false
 [[bin]]
 name = "ir_json"
 path = "fuzz_targets/ir_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "svg"
+path = "fuzz_targets/svg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image"
+path = "fuzz_targets/image.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "letterhead"
+path = "fuzz_targets/letterhead.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "font"
+path = "fuzz_targets/font.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "theme"
+path = "fuzz_targets/theme.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "channel"
+path = "fuzz_targets/channel.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fields"
+path = "fuzz_targets/fields.rs"
 test = false
 doc = false
 bench = false

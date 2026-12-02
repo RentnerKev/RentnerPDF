@@ -3,13 +3,11 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use rentnerpdf::ErrorCode;
+use rentnerpdf::RenderInput;
 
 #[path = "engine.rs"]
 mod engine;
 
 fuzz_target!(|json: &[u8]| {
-    if let Err(error) = engine::engine().render(json) {
-        assert_ne!(error.code(), ErrorCode::Internal, "{error}");
-    }
+    engine::render(engine::engine(), RenderInput::new(json));
 });

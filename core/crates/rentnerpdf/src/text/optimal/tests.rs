@@ -111,7 +111,8 @@ fn demerits(segment: &Segment<'_>, lines: &[Range<usize>]) -> Option<f64> {
         if !fits && inner {
             return None;
         }
-        let node = segment.candidate(&nodes, nodes.len() - 1, line.end, width, fits);
+        // Summed from scratch: the brute force checks the running sums too.
+        let node = segment.candidate(&nodes, None, nodes.len() - 1, line.end, width, fits);
         nodes.push(node);
     }
     nodes.last().map(|node| node.demerits)

@@ -192,6 +192,53 @@ fn balanced_lines_keep_the_line_count_and_even_out_their_widths() {
     );
 }
 
+/// Lays out on another thread and fails instead of hanging the suite.
+fn layout_within(text: String, style: ParagraphStyle, seconds: u64) -> Paragraph {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(engine().layout_paragraph(&text, &style));
+    });
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(seconds))
+        .expect("the paragraph is laid out in time")
+        .expect("layout")
+}
+
+#[test]
+fn balancing_very_wide_lines_terminates() {
+    // Beyond 131,072 pt neighbouring floats are further apart than the
+    // bisection's precision; it looped forever (Phase 7 review).
+    let text = vec!["word"; 60].join(" ");
+    let style = ParagraphStyle {
+        font_size: 10_000.0,
+        ..wrap(TextWrapStyle::Balance, 400_000.0)
+    };
+    let balanced = layout_within(text.clone(), style.clone(), 30);
+    let greedy = layout(
+        &text,
+        &ParagraphStyle {
+            text_wrap_style: TextWrapStyle::Auto,
+            ..style
+        },
+    );
+    assert_eq!(balanced.lines().len(), greedy.lines().len());
+}
+
+#[test]
+fn total_fit_work_is_bounded_for_tiny_text() {
+    // Tiny text on a wide line kept every breakpoint active, and justified
+    // lines summed their separators again for every candidate: 20,000
+    // words took minutes (Phase 7 review).
+    let text = vec!["a"; 20_000].join(" ");
+    let style = ParagraphStyle {
+        font_size: 0.01,
+        text_align: TextAlign::Justify,
+        ..wrap(TextWrapStyle::Pretty, 14_000.0)
+    };
+    let paragraph = layout_within(text, style, 60);
+    check_lines(&paragraph, 14_000.0);
+}
+
 #[test]
 fn one_line_and_unlimited_paragraphs_are_not_balanced() {
     let short = layout("Kurzer Titel", &wrap(TextWrapStyle::Balance, 300.0));

@@ -3,6 +3,7 @@
 // system.
 export {
     MAX_IMPORT_DEPTH,
+    MAX_IMPORTS_PER_FILE,
     MAX_THEME_BYTES,
     MAX_THEME_FILE_BYTES,
     MAX_THEME_FILES,

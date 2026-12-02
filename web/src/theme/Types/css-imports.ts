@@ -12,6 +12,20 @@ export interface CssImport {
     readonly media: string
 }
 
+/** An `@rentnerkev/<package>/<path>` import, split. */
+export interface PackageImport {
+    /** The package name, such as `@rentnerkev/table`. */
+    readonly name: string
+    /** The file inside the package, such as `theme.css`. */
+    readonly path: string
+}
+
+/** An import resolved to a real file and the root its own imports stay in. */
+export interface ResolvedImport {
+    readonly file: string
+    readonly root: string
+}
+
 /** How `themeFromCssFile()` treats an import. */
 export type ImportKind =
     /** `./x.css` or `../x.css`, below the importer's root. */
