@@ -1,13 +1,48 @@
-//! Bidi helpers around `unicode-bidi`'s levels (UAX #9): the base direction
-//! of a text from its first strong character (rules P2/P3, `dir="auto"`)
-//! and the visual order of a line's runs (rule L2). Levels themselves are
-//! resolved per bidi paragraph in `analysis`; lines break in logical order
-//! and are reordered here afterwards.
+//! Bidirectional text (UAX #9): the embedding levels of every character
+//! and the bidi paragraphs of a text ([`algorithm`] on ICU's character
+//! [`data`]), the base direction of a text from its first strong
+//! character (rules P2/P3, `dir="auto"`) and the visual order of a line's
+//! runs (rule L2). Lines break in logical order and are reordered here
+//! afterwards.
+
+mod algorithm;
+mod data;
+
+use std::ops::Range;
 
 use icu_properties::CodePointMapData;
 use icu_properties::props::BidiClass;
 
 use super::style::TextDirection;
+
+/// The embedding level of every character of `chars` (one per character)
+/// and its bidi paragraphs, which end after each paragraph separator:
+/// their character ranges and levels. `direction` sets every paragraph's
+/// level; `Auto` takes it from the paragraph's first strong character.
+pub(crate) fn resolve_levels(
+    chars: &[char],
+    direction: TextDirection,
+    levels: &mut Vec<u8>,
+) -> Vec<(Range<usize>, u8)> {
+    let default = match direction {
+        TextDirection::Auto => None,
+        TextDirection::Ltr => Some(0),
+        TextDirection::Rtl => Some(1),
+    };
+    let classes: Vec<algorithm::Class> = chars.iter().map(|&c| data::class(c)).collect();
+    let mut paragraphs = Vec::new();
+    algorithm::resolve(
+        &classes,
+        &|index| chars.get(index).and_then(|&c| data::bracket(c)),
+        default,
+        levels,
+        &mut paragraphs,
+    );
+    paragraphs
+        .into_iter()
+        .map(|paragraph| (paragraph.chars, paragraph.level))
+        .collect()
+}
 
 /// The direction of the first strong character of `text` (UAX #9 P2/P3):
 /// `Rtl` for Hebrew, Arabic and other right-to-left letters, `Ltr` for
@@ -63,35 +98,4 @@ pub(crate) fn visual_order(levels: &[u8]) -> Vec<usize> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_first_strong_character_decides() {
-        assert_eq!(
-            first_strong_direction("123 שלום abc"),
-            Some(TextDirection::Rtl)
-        );
-        assert_eq!(
-            first_strong_direction("(Hallo) مرحبا"),
-            Some(TextDirection::Ltr)
-        );
-        assert_eq!(first_strong_direction("123 – 456"), None);
-        // An isolate's content does not count.
-        assert_eq!(
-            first_strong_direction("\u{2067}abc\u{2069} שלום"),
-            Some(TextDirection::Rtl)
-        );
-    }
-
-    #[test]
-    fn reordering_reverses_runs_by_level() {
-        assert_eq!(visual_order(&[0, 0, 0]), [0, 1, 2]);
-        assert_eq!(visual_order(&[1, 1, 1]), [2, 1, 0]);
-        // Digits (level 2) inside right-to-left text keep their own order.
-        assert_eq!(visual_order(&[1, 2, 1]), [2, 1, 0]);
-        assert_eq!(visual_order(&[1, 2, 2, 1]), [3, 1, 2, 0]);
-        // A right-to-left phrase inside left-to-right text.
-        assert_eq!(visual_order(&[0, 1, 1, 0]), [0, 2, 1, 3]);
-    }
-}
+mod tests;

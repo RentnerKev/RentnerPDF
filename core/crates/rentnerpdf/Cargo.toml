@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# Published once the IR and core API stabilize (D-18).
+# Revisit crates.io publication after 1.0 (D-18).
 publish = false
 
 [features]
@@ -18,22 +18,15 @@ typescript = ["dep:ts-rs"]
 # (about 1.8 MB); without them these scripts break at spaces only. Both
 # bindings keep the default, so native and WebAssembly output stay equal.
 line-break-dictionaries = []
-# Dutch hyphenation (63 KiB of tries). Off by default and staying optional
-# (maintainer decision of 02.12.2026): the patterns are under LPPL 1,
-# outside the permissive license policy. Experimental: exempt from SemVer
-# in 1.x until promoted.
-hyphenation-dutch = ["hypher/dutch"]
-# Every hyphenation language hypher ships (48) instead of the default set
-# (de, en, es, fr, it); about 0.9 MiB more tries, some patterns under LPPL.
-# Experimental: exempt from SemVer in 1.x until promoted.
-hyphenation-full = ["hyphenation-dutch", "hypher/full"]
+# Dutch hyphenation patterns under LPPL 1 or later, outside the permissive
+# license policy. The maintainer kept them optional on 02.12.2026.
+# Experimental and exempt from SemVer in 1.x until promoted.
+hyphenation-dutch = []
 
 [dependencies]
 harfrust.workspace = true
-hypher.workspace = true
 icu_properties.workspace = true
 icu_segmenter.workspace = true
-imagesize.workspace = true
 krilla.workspace = true
 krilla-svg.workspace = true
 kurbo.workspace = true
@@ -43,7 +36,6 @@ simplecss.workspace = true
 svgtypes.workspace = true
 taffy.workspace = true
 ts-rs = { workspace = true, optional = true }
-unicode-bidi.workspace = true
 
 # The engine's pool for the work units of a render (concurrency model);
 # WebAssembly renders on the calling thread.
@@ -51,6 +43,16 @@ unicode-bidi.workspace = true
 rayon.workspace = true
 
 [dev-dependencies]
+# The image header readers are compared with imagesize, which the engine
+# used before its own readers (src/assets/raster/header/tests.rs).
+imagesize = "0.15.0"
+# The hyphenation tries are compared with hypher, which the engine used
+# before (src/text/hyphenation/patterns/tests.rs); its tries come from the
+# same pattern files.
+hypher = { version = "0.1.8", default-features = false, features = ["alloc", "dutch", "english", "french", "german", "italian", "spanish"] }
+# The bidi levels are compared with unicode-bidi, which the engine used
+# before (src/text/bidi/tests/differential.rs), with the same ICU bidi classes.
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
 # The scalar SIMD level for vello_cpu, hayro's rasterizer (tests/visual.rs), so
 # pages rasterize identically on x86-64 and ARM64; the version vello_cpu uses.
 fearless_simd = { version = "0.7.0", features = ["force_support_fallback"] }

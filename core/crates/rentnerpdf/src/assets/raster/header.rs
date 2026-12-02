@@ -1,0 +1,244 @@
+//! The format and the stated size of a raster image, read from its first
+//! bytes before anything is decoded, so the pixel limit (D-14) applies
+//! first. The readers take what the file header states and check it only
+//! as far as they read it; the decoders check the rest.
+//!
+//! - PNG: the `IHDR` chunk, which must come first.
+//! - JPEG: the first frame header (any SOF marker), after the segments
+//!   before it, skipping fill bytes (`FF FF …`) between markers.
+//! - GIF: the logical screen descriptor (frames can be larger; the decoded
+//!   size is checked again after decoding).
+//! - WebP: the first chunk, `VP8 ` (lossy, the 14-bit size without the
+//!   scale bits), `VP8L` (lossless) or `VP8X` (extended, the canvas).
+//!
+//! Every read is bounds-checked and nothing is allocated. The JPEG walk
+//! only moves forward and stops at the first frame header, so its work is
+//! linear in the input.
+
+use std::fmt;
+
+#[cfg(test)]
+mod tests;
+
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+const JPEG_SIGNATURE: &[u8] = &[0xFF, 0xD8, 0xFF];
+
+/// Raster formats the engine reads, recognized by their signature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Format {
+    Png,
+    Jpeg,
+    Gif,
+    Webp,
+}
+
+/// The size an image header states, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ImageSize {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+}
+
+/// Why a header cannot be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HeaderError {
+    /// The data ends inside the header.
+    Truncated,
+    /// The header contradicts its format.
+    Corrupt(&'static str),
+}
+
+impl fmt::Display for HeaderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Truncated => f.write_str("the file ends inside its header"),
+            Self::Corrupt(reason) => f.write_str(reason),
+        }
+    }
+}
+
+impl Format {
+    pub(crate) fn sniff(bytes: &[u8]) -> Option<Self> {
+        if bytes.starts_with(PNG_SIGNATURE) {
+            Some(Self::Png)
+        } else if bytes.starts_with(JPEG_SIGNATURE) {
+            Some(Self::Jpeg)
+        } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+            Some(Self::Gif)
+        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP".as_slice()) {
+            Some(Self::Webp)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Png => "PNG",
+            Self::Jpeg => "JPEG",
+            Self::Gif => "GIF",
+            Self::Webp => "WebP",
+        }
+    }
+
+    /// The size the header of `bytes`, a file of this format, states.
+    ///
+    /// # Errors
+    ///
+    /// [`HeaderError::Truncated`] when the header is incomplete,
+    /// [`HeaderError::Corrupt`] when it contradicts the format.
+    pub(crate) fn size(self, bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+        match self {
+            Self::Png => png_size(bytes),
+            Self::Jpeg => jpeg_size(bytes),
+            Self::Gif => gif_size(bytes),
+            Self::Webp => webp_size(bytes),
+        }
+    }
+}
+
+/// The size of a PNG from its `IHDR` chunk: 13 bytes after the signature
+/// and the chunk's length and type.
+fn png_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+    if bytes.get(12..16).is_some_and(|kind| kind != b"IHDR") {
+        return Err(HeaderError::Corrupt("the first chunk is not IHDR"));
+    }
+    if be_u32(bytes, 8)? != 13 {
+        return Err(HeaderError::Corrupt("the IHDR chunk is not 13 bytes long"));
+    }
+    // The chunk's data must be complete: width, height and five one-byte fields.
+    bytes.get(16..29).ok_or(HeaderError::Truncated)?;
+    Ok(ImageSize {
+        width: be_u32(bytes, 16)?,
+        height: be_u32(bytes, 20)?,
+    })
+}
+
+/// The size of a JPEG from its first frame header (ITU T.81, B.2.2): after
+/// the start-of-image marker, segments are skipped by their length until
+/// a start-of-frame marker; markers may be preceded by fill bytes.
+fn jpeg_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+    let mut pos = 2;
+    loop {
+        if *bytes.get(pos).ok_or(HeaderError::Truncated)? != 0xFF {
+            return Err(HeaderError::Corrupt(
+                "a segment does not start with a marker",
+            ));
+        }
+        while *bytes.get(pos).ok_or(HeaderError::Truncated)? == 0xFF {
+            pos += 1;
+        }
+        let marker = bytes[pos];
+        pos += 1;
+        match marker {
+            // Start of frame: baseline, extended, progressive and lossless,
+            // Huffman or arithmetic coded. C4 (DHT), C8 (JPG) and CC (DAC)
+            // share the range but are not frame headers.
+            0xC0..=0xCF if !matches!(marker, 0xC4 | 0xC8 | 0xCC) => {
+                let length = usize::from(be_u16(bytes, pos)?);
+                // Lf, P, Y, X, Nf and at least one component (3 bytes).
+                if length < 11 {
+                    return Err(HeaderError::Corrupt("the frame header is too short"));
+                }
+                bytes.get(pos..pos + length).ok_or(HeaderError::Truncated)?;
+                return Ok(ImageSize {
+                    width: u32::from(be_u16(bytes, pos + 5)?),
+                    height: u32::from(be_u16(bytes, pos + 3)?),
+                });
+            }
+            // Markers without a segment: TEM and the restart markers.
+            0x01 | 0xD0..=0xD7 => {}
+            0xD8 => return Err(HeaderError::Corrupt("a second start-of-image marker")),
+            0xD9 | 0xDA => {
+                return Err(HeaderError::Corrupt(
+                    "the image data starts before a frame header",
+                ));
+            }
+            0x00 => return Err(HeaderError::Corrupt("a stuffed byte outside image data")),
+            _ => {
+                let length = usize::from(be_u16(bytes, pos)?);
+                if length < 2 {
+                    return Err(HeaderError::Corrupt("a segment length below 2"));
+                }
+                pos += length;
+            }
+        }
+    }
+}
+
+/// The size of a GIF from its logical screen descriptor (7 bytes after the
+/// 6-byte signature).
+fn gif_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+    bytes.get(6..13).ok_or(HeaderError::Truncated)?;
+    Ok(ImageSize {
+        width: u32::from(le_u16(bytes, 6)?),
+        height: u32::from(le_u16(bytes, 8)?),
+    })
+}
+
+/// The size of a WebP from its first chunk after the RIFF header.
+fn webp_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+    let chunk = bytes.get(12..16).ok_or(HeaderError::Truncated)?;
+    match chunk {
+        // Lossy (RFC 6386, 9.1): a key frame's 3-byte tag, the start code
+        // and the 14-bit width and height, each with two scale bits above.
+        b"VP8 " => {
+            if bytes.get(23..26).ok_or(HeaderError::Truncated)? != [0x9D, 0x01, 0x2A] {
+                return Err(HeaderError::Corrupt("the VP8 frame has no start code"));
+            }
+            Ok(ImageSize {
+                width: u32::from(le_u16(bytes, 26)? & 0x3FFF),
+                height: u32::from(le_u16(bytes, 28)? & 0x3FFF),
+            })
+        }
+        // Lossless: the signature byte, then width − 1 and height − 1 in
+        // 14 bits each.
+        b"VP8L" => {
+            if *bytes.get(20).ok_or(HeaderError::Truncated)? != 0x2F {
+                return Err(HeaderError::Corrupt("the VP8L chunk has no signature"));
+            }
+            let bits = le_u32(bytes, 21)?;
+            Ok(ImageSize {
+                width: (bits & 0x3FFF) + 1,
+                height: ((bits >> 14) & 0x3FFF) + 1,
+            })
+        }
+        // Extended: 4 bytes of flags, then the canvas width − 1 and
+        // height − 1 in 24 bits each.
+        b"VP8X" => Ok(ImageSize {
+            width: le_u24(bytes, 24)? + 1,
+            height: le_u24(bytes, 27)? + 1,
+        }),
+        _ => Err(HeaderError::Corrupt(
+            "the first chunk is not VP8, VP8L or VP8X",
+        )),
+    }
+}
+
+fn array<const N: usize>(bytes: &[u8], offset: usize) -> Result<[u8; N], HeaderError> {
+    offset
+        .checked_add(N)
+        .and_then(|end| bytes.get(offset..end))
+        .and_then(|slice| slice.try_into().ok())
+        .ok_or(HeaderError::Truncated)
+}
+
+fn be_u16(bytes: &[u8], offset: usize) -> Result<u16, HeaderError> {
+    array(bytes, offset).map(u16::from_be_bytes)
+}
+
+fn le_u16(bytes: &[u8], offset: usize) -> Result<u16, HeaderError> {
+    array(bytes, offset).map(u16::from_le_bytes)
+}
+
+fn le_u24(bytes: &[u8], offset: usize) -> Result<u32, HeaderError> {
+    array(bytes, offset).map(|[a, b, c]| u32::from_le_bytes([a, b, c, 0]))
+}
+
+fn be_u32(bytes: &[u8], offset: usize) -> Result<u32, HeaderError> {
+    array(bytes, offset).map(u32::from_be_bytes)
+}
+
+fn le_u32(bytes: &[u8], offset: usize) -> Result<u32, HeaderError> {
+    array(bytes, offset).map(u32::from_le_bytes)
+}

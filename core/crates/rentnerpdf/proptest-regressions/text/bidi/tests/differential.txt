@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e38633e3faa7b104b0e1ef368cab983cdfa26f38f113dbae8a0de830e1294f47 # shrinks to text = ['a', 'א', '\u{2066}', 'a', '\u{2069}', '{', 'a', '}', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a']
+cc f60cf1a0afd54a278d5e4a61e08a20e70236f3c09f1aa1cedca48e719931538c # shrinks to depth = 100, opener = '(', tail = ['\u{2066}', 'a', '\u{2069}', 'א', ')', 'א']

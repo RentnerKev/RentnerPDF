@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF is pre-release: there is **no npm package yet**. Install it from packed tarballs (below). The API is a release candidate: the [API review](planning/05-api.md#api-review-phase-7) and the [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a) are decided, and the API freezes with `1.0.0`.
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until they are promoted: they may change in a minor release. They are `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the hyphenation languages beyond the five defaults (Rust features). Their sections below say so.
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -1121,7 +1121,7 @@ const invoice = (
 
 Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
 
-- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). Patterns are embedded for German, English, Spanish, French and Italian; `en-GB` uses the English (US) patterns. More languages are Rust features of the engine crate (`hyphenation-dutch`, `hyphenation-full`), off in the npm builds and **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
+- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. The optional Rust feature `hyphenation-dutch` adds Dutch patterns and is **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
 - `text-justify` stretches the spaces of every line but the last; letters are never spaced apart.
 - `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
 
