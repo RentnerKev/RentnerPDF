@@ -4,7 +4,7 @@ Thanks for helping improve @rentnerkev/pdf. Please follow the [Code of Conduct](
 
 ## Before you start
 
-Read the [README](../README.md) and the [planning documents](../docs/planning/README.md), which record the architecture decisions. Search [existing issues](https://github.com/RentnerKev/RentnerPDF/issues) before opening a bug report or feature request. For larger API, IR or architecture changes, discuss the proposal in an issue first.
+Read the [README](../README.md), [usage guide](../docs/usage.md) and [repository automation guide](AUTOMATION.md). Search [existing issues](https://github.com/RentnerKev/RentnerPDF/issues) before opening a bug report or feature request. For larger API, IR or architecture changes, discuss the proposal in an issue first.
 
 Report vulnerabilities privately using the [security policy](../SECURITY.md), never in a public issue.
 

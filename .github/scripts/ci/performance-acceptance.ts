@@ -1,9 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import { eventData, isMain, isRecord } from '../lib/runtime.ts'
 
-// The explicit acceptance path of the performance budgets (D-13 in
-// docs/planning/06-performance.md): a maintainer labels the pull request,
-// and its body names each accepted budget with a justification:
+// A maintainer can accept a regression by labeling the pull request and
+// naming each accepted budget in the body with a justification.
 //
 //     Performance-Regression-Accepted: s12-peak-rss: the shaping cache trades 20 MiB for 30 % speed
 //

@@ -3,7 +3,7 @@
 How to build PDFs with RentnerPDF from TypeScript and React. Coming from another library? Read the guide for [React-PDF](migrating-from-react-pdf.md), [pdfmake](migrating-from-pdfmake.md) or [PDFKit](migrating-from-pdfkit.md) next to this one. Framework setups (Node.js, Bun, TanStack Start, Next.js) are in the [recipes](recipes/README.md).
 
 > [!IMPORTANT]
-> RentnerPDF `1.0.0` establishes the stable TypeScript API and IR v1 contract. [API review](planning/05-api.md#api-review-phase-7) · [IR v1 rules](planning/04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a)
+> RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
 > **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
@@ -14,6 +14,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 
 - [Install](#install)
 - [Compatibility](#compatibility): runtimes, platforms, frameworks and what CI checks
+- [IR versioning](#ir-versioning)
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, batches, streams, fonts at run time, closing
@@ -97,6 +98,16 @@ What runs where and what the repository's CI checks for it, on every pull reques
 | `node:http`, Express 5, Fastify 5, Hono 4, `Bun.serve`          | None                                          | Locally: Windows, Node.js 25 and Bun 1.4.5 ([recipe](recipes/node-and-bun.md))                                                                                                                                                                                                                        |
 | Tailwind CSS 4, `clsx`, `tailwind-merge` 3                      | [Editor support](#editor-support)             | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.1 in the test suite                                                                                                                                                    |
 | Cloudflare Workers, Next.js' edge runtime, Nitro's edge presets | –                                             | Not supported yet                                                                                                                                                                                                                                                                                     |
+
+## IR versioning
+
+TypeScript and the native and WebAssembly engines use IR version `1`. The `v` field is required and must be a non-negative integer. Engines report an unsupported version as `INVALID_DOCUMENT` at `v` before inspecting other fields. `createEngine()` checks the binding's IR version before rendering.
+
+Within a version, unknown fields, node kinds and closed enum values are `INVALID_DOCUMENT` errors. Open sets such as Tailwind classes and CSS values use the documented warnings. Writers omit unset fields. IR v1 accepts `null` only for `header`, `footer` and `letterhead` on page variants, where it clears an inherited region.
+
+Minor releases can add optional fields or values while preserving the decoding and output of documents that use existing features. Producers that use a new field or value need an engine that understands it. Removing or renaming fields, changing defaults or units, or changing the asset or channel layout requires a new major IR version. A field or value slated for removal is documented and deprecated for at least one minor release first.
+
+Numbers are finite JSON numbers and integers stay within the JavaScript safe-integer range. Asset indices and columnar channel encodings belong to the IR version. React's markup and the Web Worker message protocol have their own compatibility rules.
 
 ## Quick start
 
@@ -1524,7 +1535,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                     |
 | Runtimes      | Cloudflare Workers and edge runtimes; Deno (untested); bundler integration for browser builds; React documents in the worker engine                                                                                                                                                              |
 
-The [roadmap](planning/10-roadmap.md) tracks what comes later.
+See the [1.1.0 milestone](https://github.com/RentnerKev/RentnerPDF/milestone/1) for planned follow-ups.
 
 ## Performance
 
@@ -1555,7 +1566,7 @@ for await (const { pdf } of engine.renderMany(
 - **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is small, as shaping is a small part of a render.
 - **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker ([browser preview](#browser-preview)).
 
-The [benchmark report](benchmarks.md) is preliminary; its final numbers are measured at the end of the release candidate.
+The [benchmark report](benchmarks.md) records the inputs, runners and results for the published measurements.
 
 ## Playground
 

@@ -16,7 +16,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly on macOS and in browsers.
 
 > [!IMPORTANT]
-> RentnerPDF `1.0.0` stabilizes the documented TypeScript API and IR v1 under SemVer. The npm package `@rentnerkev/pdf` includes six native bindings and WebAssembly. The worker engine, React preview, Vite plugin and `renderToStream()` are experimental. [Development](#development) · [Install](docs/usage.md#install) · [Roadmap](docs/planning/10-roadmap.md)
+> RentnerPDF `1.0.0` stabilizes the documented TypeScript API and IR v1 under SemVer. The npm package `@rentnerkev/pdf` includes six native bindings and WebAssembly. The worker engine, React preview, Vite plugin and `renderToStream()` are experimental. [Development](#development) · [Install](docs/usage.md#install) · [1.1.0 milestone](https://github.com/RentnerKev/RentnerPDF/milestone/1)
 
 ## Features
 
@@ -95,7 +95,7 @@ await writeFile('invoice.pdf', pdf)
 | [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                               |
 | [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
 | [Benchmarks](docs/benchmarks.md)                                                                                                                 | Every scenario against React-PDF and pdfmake, how to reproduce it; re-measured weekly                          |
-| [Planning](docs/planning/README.md)                                                                                                              | Architecture, decisions and roadmap                                                                            |
+| [IR versioning](docs/usage.md#ir-versioning)                                                                                                     | IR compatibility, validation, and evolution                                                                    |
 
 The [playground](docs/usage.md#playground) is a local JSX editor with a live PDF preview: `bun run build:wasm`, then `bun run playground:dev`.
 

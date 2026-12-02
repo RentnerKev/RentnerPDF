@@ -57,7 +57,7 @@ export const budgetSummary = (
             ]),
         ),
         '',
-        `Value: the median of ${context.repeats} harness repeats per budget (the minimum for heap peaks, whose noise only adds); binary sizes are measured once. Tolerances and their variance measurements: \`benchmarks/budgets.json\` and docs/planning/06-performance.md (D-13).`,
+        `Value: the median of ${context.repeats} harness repeats per budget (the minimum for heap peaks, whose noise only adds); binary sizes are measured once. See \`benchmarks/budgets.json\` for tolerances and variance measurements.`,
         ...(accepted.length === 0
             ? []
             : [
