@@ -121,7 +121,9 @@ fn jpeg_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
     let mut pos = 2;
     loop {
         if *bytes.get(pos).ok_or(HeaderError::Truncated)? != 0xFF {
-            return Err(HeaderError::Corrupt("a segment does not start with a marker"));
+            return Err(HeaderError::Corrupt(
+                "a segment does not start with a marker",
+            ));
         }
         while *bytes.get(pos).ok_or(HeaderError::Truncated)? == 0xFF {
             pos += 1;
@@ -148,7 +150,9 @@ fn jpeg_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
             0x01 | 0xD0..=0xD7 => {}
             0xD8 => return Err(HeaderError::Corrupt("a second start-of-image marker")),
             0xD9 | 0xDA => {
-                return Err(HeaderError::Corrupt("the image data starts before a frame header"));
+                return Err(HeaderError::Corrupt(
+                    "the image data starts before a frame header",
+                ));
             }
             0x00 => return Err(HeaderError::Corrupt("a stuffed byte outside image data")),
             _ => {

@@ -45,8 +45,8 @@ pub fn generate(patterns: &Path, out: &Path) {
     for (file, name) in LANGUAGES {
         let path = patterns.join(file);
         println!("cargo::rerun-if-changed={}", path.display());
-        let tex = fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let tex =
+            fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         let mut trie = Trie::default();
         parse(&tex, |pattern| trie.insert(pattern));
         let bytes = trie.encode();
@@ -150,7 +150,11 @@ impl Trie {
         let mut bytes = vec![0; 4];
         let mut addresses = vec![None; shapes.len()];
         let root_address = write(root, &shapes, &mut addresses, &mut bytes);
-        bytes[..4].copy_from_slice(&u32::try_from(root_address).expect("small trie").to_le_bytes());
+        bytes[..4].copy_from_slice(
+            &u32::try_from(root_address)
+                .expect("small trie")
+                .to_le_bytes(),
+        );
         bytes
     }
 
@@ -196,7 +200,10 @@ fn write(
         Some(&max) if max >= 1 << 8 => 2,
         _ => 1,
     };
-    assert!(offsets.iter().all(|&offset| offset < 1 << 24), "trie too large");
+    assert!(
+        offsets.iter().all(|&offset| offset < 1 << 24),
+        "trie too large"
+    );
     let count = children.len();
     let has_levels = levels.as_ref().is_some_and(|levels| !levels.is_empty());
     bytes.push(u8::from(has_levels) << 7 | (width - 1) << 5 | count.min(31) as u8);

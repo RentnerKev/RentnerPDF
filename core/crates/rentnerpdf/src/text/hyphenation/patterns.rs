@@ -87,7 +87,12 @@ fn points(trie: &[u8], word: &str, left: usize, right: usize) -> Vec<usize> {
     // Points are offsets in `dotted`: between `dotted[i - 1]` and
     // `dotted[i]`, so `i - 1` in the word.
     let before: usize = word.chars().take(left.max(1)).map(char::len_utf8).sum();
-    let after: usize = word.chars().rev().take(right.max(1)).map(char::len_utf8).sum();
+    let after: usize = word
+        .chars()
+        .rev()
+        .take(right.max(1))
+        .map(char::len_utf8)
+        .sum();
     let allowed = 1 + before..=(1 + word.len()).saturating_sub(after);
     // `levels[i]` is the level of the point after `i + 1` bytes.
     let mut levels = vec![0u8; word.len().saturating_sub(1)];
