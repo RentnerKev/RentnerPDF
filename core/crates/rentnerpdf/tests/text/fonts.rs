@@ -250,6 +250,64 @@ fn font_with_wide_glyph_ids() -> Vec<u8> {
     directory
 }
 
+/// Noto Sans Regular whose simple glyphs claim no contours but keep point
+/// data after an empty instruction block, starting with a flag byte
+/// without the repeat bit.
+fn font_with_contourless_glyphs() -> Vec<u8> {
+    let mut font = noto_sans("NotoSans-Regular.ttf");
+    let read_u16 =
+        |font: &[u8], at: usize| usize::from(u16::from_be_bytes([font[at], font[at + 1]]));
+    let read_u32 = |font: &[u8], at: usize| {
+        u32::from_be_bytes(font[at..at + 4].try_into().expect("4 bytes")) as usize
+    };
+    let table = |font: &[u8], wanted: &[u8; 4]| {
+        (0..read_u16(font, 4))
+            .map(|index| 12 + index * 16)
+            .find(|&record| &font[record..record + 4] == wanted)
+            .map(|record| read_u32(font, record + 8))
+            .expect("table")
+    };
+    let (head, maxp, loca, glyf) = (
+        table(&font, b"head"),
+        table(&font, b"maxp"),
+        table(&font, b"loca"),
+        table(&font, b"glyf"),
+    );
+    let long = read_u16(&font, head + 50) == 1;
+    let offset = |font: &[u8], index: usize| {
+        if long {
+            read_u32(font, loca + index * 4)
+        } else {
+            read_u16(font, loca + index * 2) * 2
+        }
+    };
+    for glyph in 0..read_u16(&font, maxp + 4) {
+        let (start, end) = (offset(&font, glyph), offset(&font, glyph + 1));
+        let record = glyf + start;
+        if end - start > 13 && read_u16(&font, record) < 0x8000 {
+            font[record..record + 2].copy_from_slice(&[0, 0]);
+            font[record + 10..record + 12].copy_from_slice(&[0, 0]);
+            font[record + 12] = 0x01;
+        }
+    }
+    font
+}
+
+#[test]
+fn fonts_with_contourless_glyphs_that_carry_points_are_refused() {
+    // Found by the `font` fuzz target (Phase 7c): krilla's font parser
+    // (read-fonts 0.41) indexed past an empty buffer for such a glyph while
+    // writing the PDF.
+    let error = Engine::new(EngineOptions {
+        fonts: vec![font_with_contourless_glyphs()],
+        ..EngineOptions::default()
+    })
+    .err()
+    .expect("the font is refused");
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont, "{error}");
+    assert!(error.message().contains("no contours"), "{error}");
+}
+
 #[test]
 fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
     // Found by the `font` fuzz target (Phase 7c): krilla unwrapped the

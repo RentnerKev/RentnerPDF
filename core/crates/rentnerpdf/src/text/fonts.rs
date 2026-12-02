@@ -10,6 +10,7 @@
 //! after creation. Matching faces to a style lives in [`matching`], variable
 //! font instances in [`variation`].
 
+mod glyf;
 mod matching;
 mod variation;
 
@@ -158,6 +159,15 @@ impl FontRegistry {
                 format!("font {} is not a valid TrueType or OpenType font", id.0),
             )
         };
+        if let Some(glyph) = glyf::contourless_glyph_with_points(&data) {
+            return Err(Error::new(
+                ErrorCode::UnsupportedFont,
+                format!(
+                    "font {}: glyph {glyph} has no contours but point data, which the PDF writer cannot read",
+                    id.0
+                ),
+            ));
+        }
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
