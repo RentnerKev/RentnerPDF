@@ -310,7 +310,7 @@ impl BoxTree {
                 value.is_finite().then_some(value)
             }
         };
-        let [top, right, bottom, left] = *inset;
+        let [top, right, bottom, left] = **inset;
         let dx = resolve(left, basis_width)
             .or_else(|| resolve(right, basis_width).map(|right| -right))
             .unwrap_or(0.0);

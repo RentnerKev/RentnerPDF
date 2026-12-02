@@ -465,10 +465,9 @@ impl Painter<'_, '_> {
     /// border belongs to the first fragment, the bottom border to the last.
     fn decoration(&mut self, id: BoxId, x: f32, y: f32, height: f32, first: bool, last: bool) {
         let node = self.tree.node(id);
-        let decoration = node.decoration;
-        if !decoration.is_visible() {
+        let Some(&decoration) = node.decoration.as_deref() else {
             return;
-        }
+        };
         self.mark(Mark::Artifact(
             self.artifact.unwrap_or(ArtifactKind::Layout),
         ));

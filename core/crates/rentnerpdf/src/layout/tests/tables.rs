@@ -414,7 +414,11 @@ fn zebra_rows_count_within_their_section() {
     let striped_rows: Vec<bool> = (0..5)
         .map(|index| {
             let row = laid.node(&format!("pages[0].children[0].children[{index}]"));
-            laid.tree.node(row).decoration.background.is_some()
+            laid.tree
+                .node(row)
+                .decoration
+                .as_ref()
+                .is_some_and(|decoration| decoration.background.is_some())
         })
         .collect();
     assert_eq!(striped_rows, vec![true, true, false, true, true]);

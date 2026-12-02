@@ -193,6 +193,7 @@ fn run(
 ) -> Result<Run, Error> {
     let mut tree = BoxTree::build(document, &styles, text, parallel, assets)?;
     drop(styles);
+    tree.create_caches();
     let tagging = document
         .is_tagged()
         .then(|| structure::build(&tree, document.meta.lang.as_deref()));
@@ -247,6 +248,7 @@ fn run(
             }
         }
         if !again || pass >= MAX_PASSES {
+            tree.drop_caches();
             return Ok(Run {
                 tree,
                 pagination,
