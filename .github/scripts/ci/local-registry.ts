@@ -7,7 +7,7 @@ import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 
 // Minimal read-only npm registry for consumer tests. It serves the staged
 // RentnerPDF packages from packages/index.json, so npm, pnpm, Yarn and Bun can
-// resolve optional platform dependencies exactly as from the public registry.
+// install the exact package used by the platform and framework tests.
 // With a relay, it passes the metadata of every other package on, for
 // projects that already use other packages of the scope; tarball URLs in
 // those documents still point at the public registry.

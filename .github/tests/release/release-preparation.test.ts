@@ -95,10 +95,10 @@ test('npm release uses the committed package version and original release event 
 })
 
 test('selects staging for the bootstrap and OIDC for stable releases from 1.0.0', () => {
-    expect(npmReleaseMode('0.1.0')).toBe('stage')
+    expect(npmReleaseMode('0.1.1')).toBe('stage')
     expect(npmReleaseMode('1.0.0')).toBe('oidc')
     expect(npmReleaseMode('2.3.4')).toBe('oidc')
-    for (const version of ['0.1.1', '0.2.0', '1.0.0-rc.1'])
+    for (const version of ['0.1.0', '0.2.0', '1.0.0-rc.1'])
         expect(() => npmReleaseMode(version)).toThrow()
 })
 

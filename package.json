@@ -1,6 +1,6 @@
 {
     "name": "@rentnerkev/pdf",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "private": true,
     "description": "Native-speed PDF engine for TypeScript with a Rust core, React-style components and Tailwind-style classes.",
     "author": "RentnerKev",
@@ -48,6 +48,7 @@
             "types": "./dist/worker.d.ts",
             "import": "./dist/worker.js"
         },
+        "./wasm-binary": "./dist/wasm/pkg/rentnerpdf_wasm_bg.wasm",
         "./package.json": "./package.json"
     },
     "engines": {

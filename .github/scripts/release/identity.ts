@@ -140,9 +140,9 @@ export function verifyPreparedCheckout(
 
 export function npmReleaseMode(version: string): 'stage' | 'oidc' {
     const stable = stableVersion(`v${version}`)
-    if (stable === '0.1.0') return 'stage'
+    if (stable === '0.1.1') return 'stage'
     if (!stable.startsWith('0.')) return 'oidc'
-    throw new Error('Only v0.1.0 bootstraps the npm package suite')
+    throw new Error('Only v0.1.1 bootstraps the npm package')
 }
 
 export function verifyNpmRelease(

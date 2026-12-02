@@ -235,16 +235,16 @@ jobs:
                   path: artifacts/native
                   merge-multiple: true
 
-            - name: Download WebAssembly package files
+            - name: Download the WebAssembly engine files
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: wasm
                   path: artifacts/wasm
 
-            - name: Assemble and pack all packages
+            - name: Pack the npm package with all engines
               run: bun .github/scripts/release/assemble-packages.ts --native artifacts/native --wasm artifacts/wasm --out packages --require-all
 
-            - name: Verify the package set and record its checksums
+            - name: Verify the tarball and record its checksums
               shell: bash
               run: |
                   test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
@@ -253,9 +253,9 @@ jobs:
             - name: Dry-run npm publication
               shell: bash
               run: |
-                  for tarball in packages/tarballs/*.tgz; do
-                    npm publish --dry-run --ignore-scripts "$tarball"
-                  done
+                  tarballs=(packages/tarballs/*.tgz)
+                  test "${#tarballs[@]}" = 1
+                  npm publish --dry-run --ignore-scripts "${tarballs[0]}"
 
             - name: Upload packages
               id: upload
@@ -341,7 +341,7 @@ jobs:
                   digest-mismatch: error
                   path: packages
 
-            - name: Install and run native package
+            - name: Install the package and run the native engine
               shell: bash
               env:
                   TARGET: ${{ matrix.target }}
@@ -355,7 +355,7 @@ jobs:
                   if [ -n "$DOCKER_IMAGE" ]; then args+=(--docker-image "$DOCKER_IMAGE"); fi
                   bun .github/scripts/ci/consumer-smoke.ts "${args[@]}"
 
-            - name: Install and run WebAssembly package
+            - name: Install the package and run the WebAssembly engine
               if: matrix.wasm
               shell: bash
               env:

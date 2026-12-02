@@ -2,7 +2,7 @@
 
 ## v0.1.0
 
-The first npm release includes the TypeScript API, six Windows and Linux platform packages, and the WebAssembly package. Raw IR documents use schema version 1, which accepts explicit `null` only for page variant overrides.
+This GitHub release introduced the Phase 7 TypeScript API and IR schema version 1. Raw IR documents accept explicit `null` only for page variant overrides.
 
 ### 💥 Breaking Changes
 - apply the Phase 7 API decisions ([37a8e2f](https://github.com/RentnerKev/RentnerPDF/commit/37a8e2f63c6f6a55f525ead521c9af9d15760375))

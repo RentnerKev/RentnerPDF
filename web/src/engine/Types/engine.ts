@@ -82,7 +82,7 @@ export interface EngineOptions {
     /**
      * The engine implementation. `auto` (the default) uses the native addon
      * when it loads for this platform and falls back to the WebAssembly
-     * engine from `@rentnerkev/pdf-wasm`; `native` and `wasm` use only that
+     * engine bundled in the package; `native` and `wasm` use only that
      * backend. Both render the same documents to the same bytes.
      */
     backend?: BackendChoice
@@ -119,8 +119,8 @@ export interface Engine {
     /**
      * The version of the engine that renders, for example `1.0.0`: the
      * native addon's or the WebAssembly build's. It equals the package
-     * version unless a platform package or `@rentnerkev/pdf-wasm` of
-     * another version is installed.
+     * version for bundled engines. A development override can load an
+     * engine built from another version.
      */
     readonly version: string
     /**

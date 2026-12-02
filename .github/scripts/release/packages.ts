@@ -56,6 +56,9 @@ const wasmFiles = [
     'rentnerpdf_wasm_bg.wasm',
     'rentnerpdf_wasm_bg.wasm.d.ts',
 ] as const
+const packageVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+
+export const npmPackageName = '@rentnerkev/pdf'
 
 /**
  * License files every package ships: the project license and the notices for
@@ -63,8 +66,8 @@ const wasmFiles = [
  */
 export const legalFiles = ['LICENSE', 'THIRD_PARTY_NOTICES.md'] as const
 
-/** Files the WebAssembly package ships, as produced by `wasm-bindgen --target web`. */
-export function wasmPackageFiles(): readonly string[] {
+/** Bundled files produced by `wasm-bindgen --target web`. */
+export function wasmBindingFiles(): readonly string[] {
     return wasmFiles
 }
 
@@ -78,14 +81,6 @@ export function nativeTargetByName(name: string): NativeTarget {
     const target = nativeTargets.find((entry) => entry.name === name)
     if (!target) throw new Error(`Unsupported native target ${name}`)
     return target
-}
-
-export function releasePackageNames(): string[] {
-    return [
-        ...nativeTargets.map(({ name }) => `@rentnerkev/pdf-${name}`),
-        '@rentnerkev/pdf-wasm',
-        '@rentnerkev/pdf',
-    ]
 }
 
 /** napi-rs platform name of the running host (glibc assumed on Linux). */
@@ -116,9 +111,9 @@ export function validRootManifest(value: unknown): value is RootManifest {
     if (!isRecord(value) || !isRecord(value.napi)) return false
     const { napi } = value
     return (
-        value.name === '@rentnerkev/pdf' &&
+        value.name === npmPackageName &&
         typeof value.version === 'string' &&
-        /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(value.version) &&
+        packageVersion.test(value.version) &&
         typeof value.description === 'string' &&
         value.license === 'MIT' &&
         isRecord(value.repository) &&
@@ -137,100 +132,8 @@ export function validRootManifest(value: unknown): value is RootManifest {
     )
 }
 
-function sharedFields(root: RootManifest): Record<string, unknown> {
-    return {
-        version: root.version,
-        license: root.license,
-        repository: root.repository,
-        homepage: root.homepage,
-        bugs: root.bugs,
-        publishConfig: root.publishConfig,
-    }
-}
-
-export function platformManifest(
-    root: RootManifest,
-    target: NativeTarget,
-): Record<string, unknown> {
-    const binary = binaryFileName(root, target)
-    return {
-        name: `${root.napi.packageName}-${target.name}`,
-        description: `Native ${target.name} binary for ${root.name}. Install ${root.name} instead of this package.`,
-        ...sharedFields(root),
-        os: [target.os],
-        cpu: [target.cpu],
-        ...(target.libc ? { libc: [target.libc] } : {}),
-        main: binary,
-        files: [binary, ...legalFiles],
-        ...(root.engines?.node ? { engines: { node: root.engines.node } } : {}),
-    }
-}
-
-/**
- * Publishable main manifest: development-only fields are removed, the
- * staged platform packages become exact-version optional dependencies and
- * the WebAssembly package an exact-version optional peer, so pnpm and Yarn
- * let the main package import it where the consumer installs it. The root
- * manifest's own optional peers (`react`, `react-dom` for
- * `@rentnerkev/pdf/react`) stay.
- */
-export function mainManifest(
-    raw: Record<string, unknown>,
-    root: RootManifest,
-    targets: readonly NativeTarget[],
-): Record<string, unknown> {
-    const {
-        private: _private,
-        scripts: _scripts,
-        devDependencies: _devDependencies,
-        napi: _napi,
-        packageManager: _packageManager,
-        peerDependencies,
-        peerDependenciesMeta,
-        ...published
-    } = raw
-    const wasm = `${root.napi.packageName}-wasm`
-    return {
-        ...published,
-        optionalDependencies: Object.fromEntries(
-            targets.map((target) => [
-                `${root.napi.packageName}-${target.name}`,
-                root.version,
-            ]),
-        ),
-        peerDependencies: {
-            ...(isRecord(peerDependencies) ? peerDependencies : {}),
-            [wasm]: root.version,
-        },
-        peerDependenciesMeta: {
-            ...(isRecord(peerDependenciesMeta) ? peerDependenciesMeta : {}),
-            [wasm]: { optional: true },
-        },
-    }
-}
-
-export function wasmManifest(root: RootManifest): Record<string, unknown> {
-    return {
-        name: `${root.napi.packageName}-wasm`,
-        description: `WebAssembly build of ${root.name} for browsers and edge runtimes.`,
-        ...sharedFields(root),
-        type: 'module',
-        main: './rentnerpdf_wasm.js',
-        types: './rentnerpdf_wasm.d.ts',
-        exports: {
-            '.': {
-                types: './rentnerpdf_wasm.d.ts',
-                import: './rentnerpdf_wasm.js',
-            },
-            './rentnerpdf_wasm_bg.wasm': './rentnerpdf_wasm_bg.wasm',
-            './package.json': './package.json',
-        },
-        files: [...wasmFiles, ...legalFiles],
-        sideEffects: false,
-    }
-}
-
-export function releasePackageManifests(raw: Record<string, unknown>) {
+/** Publishable manifest derived from the private source manifest. */
+export function releasePackageManifest(raw: Record<string, unknown>) {
     if (
         !validRootManifest(raw) ||
         raw.private !== true ||
@@ -242,11 +145,15 @@ export function releasePackageManifests(raw: Record<string, unknown>) {
         throw new Error(
             'Expected the private source manifest and all native targets',
         )
-    return [
-        ...nativeTargets.map((target) => platformManifest(raw, target)),
-        wasmManifest(raw),
-        mainManifest(raw, raw, raw.napi.targets.map(nativeTarget)),
-    ]
+    const {
+        private: _private,
+        scripts: _scripts,
+        devDependencies: _devDependencies,
+        napi: _napi,
+        packageManager: _packageManager,
+        ...published
+    } = raw
+    return published
 }
 
 export function validPackageIndex(
@@ -254,13 +161,13 @@ export function validPackageIndex(
 ): value is PackageIndexEntry[] {
     return (
         Array.isArray(value) &&
-        value.length > 0 &&
+        value.length === 1 &&
         value.every(
             (entry) =>
                 isRecord(entry) &&
-                typeof entry.name === 'string' &&
-                /^@rentnerkev\/pdf(?:-[a-z0-9-]+)?$/.test(entry.name) &&
+                entry.name === npmPackageName &&
                 typeof entry.version === 'string' &&
+                packageVersion.test(entry.version) &&
                 typeof entry.file === 'string' &&
                 /^[\w.@-]+\.tgz$/.test(entry.file) &&
                 isRecord(entry.manifest) &&

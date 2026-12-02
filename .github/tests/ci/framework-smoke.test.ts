@@ -71,12 +71,12 @@ test('finds engine code and addons in client files', () => {
         clientLeaks([
             { path: 'assets/index.js', text: 'twMerge("rentnerpdf-widows")' },
             { path: 'assets/a.js', text: 'new NativeEngine(fonts)' },
-            { path: 'assets/b.js', text: 'import("@rentnerkev/pdf-wasm")' },
+            { path: 'assets/b.js', text: 'import("./pkg/rentnerpdf_wasm.js")' },
             { path: 'assets/c.node', text: '' },
         ]),
     ).toEqual([
         'assets/a.js: NativeEngine',
-        'assets/b.js: @rentnerkev/pdf-',
+        'assets/b.js: rentnerpdf_wasm',
         'assets/c.node: native addon',
     ])
 })

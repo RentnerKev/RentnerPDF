@@ -1,16 +1,13 @@
 import { spawn } from 'node:child_process'
-import {
-    existsSync,
-    mkdtempSync,
-    readFileSync,
-    readdirSync,
-    rmSync,
-    writeFileSync,
-} from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { isMain, parseJson } from '../lib/runtime.ts'
-import { hostTargetName, validPackageIndex } from '../release/packages.ts'
+import {
+    hostTargetName,
+    nativeTargetByName,
+    validPackageIndex,
+} from '../release/packages.ts'
 import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 import { startLocalRegistry } from './local-registry.ts'
 
@@ -50,32 +47,20 @@ function parseOptions(args: readonly string[]): SmokeOptions {
         throw new Error('Unsupported --runtime')
     if (managers.length === 0 || runtimes.length === 0)
         throw new Error('At least one --manager and one --runtime are required')
+    const wasm = args.includes('--wasm')
+    const expectTarget = wasm
+        ? 'wasm'
+        : (values('--expect-target')[0] ?? hostTargetName())
+    if (!wasm) nativeTargetByName(expectTarget)
     return {
         index: resolve(values('--index')[0] ?? 'packages/index.json'),
         managers,
         runtimes,
-        expectTarget: values('--expect-target')[0] ?? hostTargetName(),
+        expectTarget,
         dockerImage: values('--docker-image')[0],
-        wasm: args.includes('--wasm'),
+        wasm,
         publicRegistry: args.includes('--public'),
     }
-}
-
-/** Platform package names installed in a consumer project (npm, Yarn, Bun and pnpm layouts). */
-export function installedPlatformPackages(project: string): string[] {
-    const found = new Set<string>()
-    const scoped = join(project, 'node_modules', '@rentnerkev')
-    if (existsSync(scoped))
-        for (const name of readdirSync(scoped))
-            if (/^pdf-(?!wasm$)/.test(name)) found.add(`@rentnerkev/${name}`)
-    const pnpmStore = join(project, 'node_modules', '.pnpm')
-    if (existsSync(pnpmStore))
-        for (const name of readdirSync(pnpmStore)) {
-            const match = /^@rentnerkev\+(pdf-[a-z0-9-]+)@/.exec(name)
-            if (match && match[1] !== 'pdf-wasm')
-                found.add(`@rentnerkev/${match[1]}`)
-        }
-    return [...found].toSorted()
 }
 
 export function installCommand(manager: Manager): string[] {
@@ -134,9 +119,18 @@ export function registryConfig(
 export function smokeSource(wasm: boolean): string {
     if (!wasm)
         return [
+            "import { existsSync } from 'node:fs'",
+            "import { createRequire } from 'node:module'",
+            "import { dirname, join } from 'node:path'",
             "import { createEngine } from '@rentnerkev/pdf'",
+            'const require = createRequire(import.meta.url)',
+            "const root = dirname(require.resolve('@rentnerkev/pdf/package.json'))",
+            'const binary = join(root, `dist/native/rentnerpdf.${process.argv[3]}.node`)',
+            'if (!existsSync(binary)) throw new Error(`Missing bundled native binary ${binary}`)',
             "const engine = await createEngine({ backend: 'native' })",
             'const actual = engine.version',
+            "const pdf = engine.renderSync({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
+            "if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') throw new Error('no PDF from the native engine')",
             'await engine.close()',
             'if (actual !== process.argv[2]) throw new Error(`Engine.version ${actual}, expected ${process.argv[2]}`)',
             'console.log(`native Engine.version ${actual}`)',
@@ -147,21 +141,18 @@ export function smokeSource(wasm: boolean): string {
         "import { createRequire } from 'node:module'",
         "import { createEngine } from '@rentnerkev/pdf'",
         "import { createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf/worker'",
-        "import init, { engineVersion } from '@rentnerkev/pdf-wasm'",
         'const require = createRequire(import.meta.url)',
-        "const wasm = await readFile(require.resolve('@rentnerkev/pdf-wasm/rentnerpdf_wasm_bg.wasm'))",
-        'await init({ module_or_path: wasm })',
-        'const actual = engineVersion()',
-        'if (actual !== process.argv[2]) throw new Error(`engineVersion ${actual}, expected ${process.argv[2]}`)',
-        '// The main package finds the WebAssembly package on its own.',
+        "const wasm = await readFile(require.resolve('@rentnerkev/pdf/wasm-binary'))",
+        "if (wasm.readUInt32BE(0) !== 0x0061736d) throw new Error('missing WebAssembly header')",
         "const engine = await createEngine({ backend: 'wasm' })",
-        'if (engine.version !== actual) throw new Error(`Engine.version ${engine.version}, expected ${actual}`)',
+        'const actual = engine.version',
+        'if (actual !== process.argv[2]) throw new Error(`Engine.version ${actual}, expected ${process.argv[2]}`)',
         "const pdf = engine.renderSync({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
         "if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') throw new Error('no PDF from the WebAssembly engine')",
         '// The browser worker protocol of @rentnerkev/pdf/worker over a MessageChannel.',
         'const channel = new MessageChannel()',
         'serveRenderWorker(channel.port2)',
-        'const worker = await createWorkerEngine({ worker: channel.port1 })',
+        'const worker = await createWorkerEngine({ worker: channel.port1, wasmModule: new Uint8Array(wasm) })',
         'if (worker.version !== actual) throw new Error(`WorkerEngine.version ${worker.version}, expected ${actual}`)',
         "const fromWorker = await worker.render({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
         'await worker.close()',
@@ -179,12 +170,10 @@ function writeProject(
     project: string,
     manager: Manager,
     registry: string,
-    dependencies: readonly PackageIndexEntry[],
+    dependency: PackageIndexEntry,
     wasm: boolean,
 ): void {
-    const versions = Object.fromEntries(
-        dependencies.map((entry) => [entry.name, entry.version]),
-    )
+    const versions = { [dependency.name]: dependency.version }
     writeFileSync(
         join(project, 'package.json'),
         `${JSON.stringify({ name: 'rentnerpdf-consumer', private: true, type: 'module', dependencies: versions }, null, 4)}\n`,
@@ -271,17 +260,7 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
         readFileSync(options.index, 'utf8'),
         validPackageIndex,
     )
-    // The WebAssembly smoke installs the main package next to the
-    // WebAssembly package, as a consumer without a native binary would.
-    const names = options.wasm
-        ? ['@rentnerkev/pdf', '@rentnerkev/pdf-wasm']
-        : ['@rentnerkev/pdf']
-    const dependencies = names.map((name) => {
-        const entry = entries.find((candidate) => candidate.name === name)
-        if (!entry) throw new Error(`${name} is not staged`)
-        return entry
-    })
-    const [dependency] = dependencies
+    const [dependency] = entries
     if (!dependency) throw new Error('No package to install')
     const registry = options.publicRegistry
         ? undefined
@@ -300,7 +279,7 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
                 project,
                 manager,
                 registry?.url ?? 'https://registry.npmjs.org',
-                dependencies,
+                dependency,
                 options.wasm,
             )
             const install = installCommand(manager)
@@ -308,7 +287,7 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
                 const runtimes = options.runtimes
                     .map(
                         (runtime) =>
-                            `${runtime} smoke.mjs ${dependency.version}`,
+                            `${runtime} smoke.mjs ${dependency.version} ${options.expectTarget}`,
                     )
                     .join(' && ')
                 // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
@@ -324,16 +303,8 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
                     // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
                     await run(
                         runtime,
-                        ['smoke.mjs', dependency.version],
+                        ['smoke.mjs', dependency.version, options.expectTarget],
                         project,
-                    )
-            }
-            if (!options.wasm) {
-                const installed = installedPlatformPackages(project)
-                const expected = [`@rentnerkev/pdf-${options.expectTarget}`]
-                if (JSON.stringify(installed) !== JSON.stringify(expected))
-                    throw new Error(
-                        `${manager} installed ${installed.join(', ') || 'no platform package'}, expected ${expected[0]}`,
                     )
             }
             console.log(

@@ -59,7 +59,7 @@ RentnerPDF/
 │   │   ├── rentnerpdf-napi/  # Node-API binding (cdylib)
 │   │   └── rentnerpdf-wasm/  # WASM binding (cdylib), per D-06
 │   └── fuzz/                 # cargo-fuzz targets (not a workspace member)
-├── npm/                      # platform package manifests (napi-rs layout)
+├── packages/                 # generated npm tarball and artifact index
 ├── tests/
 │   ├── fixtures/             # shared IR contract fixtures + corpus assets
 │   └── visual/               # approved reference renders
@@ -71,11 +71,11 @@ RentnerPDF/
 └── .github/
 ```
 
-| Option                                                                     | Pros                                                                               | Cons                                                                                   |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| A. Rentner-Rules hybrid default (`web/` + `core/`, root manifest) as above | Consistent with the conventions, no special case, one entry point for all commands | `web/` is a slightly odd name for a Node/Bun library                                   |
-| B. napi-rs default (Cargo and TS mixed at the root, `src/` + `src/lib.rs`) | Matches napi-rs templates                                                          | Mixes languages in one tree, violates the hybrid rules                                 |
-| C. Full monorepo (`packages/*`, `crates/*`, several `package.json`)        | Scales to many packages                                                            | Duplicate manifests without a real need; platform packages are generated, not authored |
+| Option                                                                     | Pros                                                                               | Cons                                                   |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| A. Rentner-Rules hybrid default (`web/` + `core/`, root manifest) as above | Consistent with the conventions, no special case, one entry point for all commands | `web/` is a slightly odd name for a Node/Bun library   |
+| B. napi-rs default (Cargo and TS mixed at the root, `src/` + `src/lib.rs`) | Matches napi-rs templates                                                          | Mixes languages in one tree, violates the hybrid rules |
+| C. Full monorepo (`packages/*`, `crates/*`, several `package.json`)        | Scales to many packages                                                            | Duplicate manifests without a real need                |
 
 **Recommendation:** A. Start with three crates; split the engine crate only when compile times or a genuine reuse case justify it (for example a standalone `rentnerpdf-ir` for a CLI or Python binding).
 
@@ -108,7 +108,7 @@ src/
 
 ## IR versioning and forward compatibility (Phase 7a)
 
-The `0.1.0` release candidate uses `IR_VERSION = 1` in Rust and TypeScript. Engines reject v0 input with a version error. [API review checklist](05-api.md#api-review-phase-7)
+Rust and TypeScript use `IR_VERSION = 1` from `0.1.0` onward. Engines reject v0 input with a version error. [API review checklist](05-api.md#api-review-phase-7)
 
 1. **Version first.** `v` is a required non-negative integer. Engines read the version in `rentnerpdf::ir::IR_VERSION`, and the TypeScript factories and encoder write the same `IR_VERSION`. A document of another version fails with `INVALID_DOCUMENT` at `v` before unknown fields are reported. Both bindings export `irVersion()`. `createEngine` checks this value before the first render to catch stale or mismatched packages. IR v1 freezes with package version `1.0.0`.
 2. **Must understand.** Within a version, unknown object fields, unknown node and placeholder kinds (`t`) and unknown values of closed sets (standards, page sizes, number formats, typed style keywords) are `INVALID_DOCUMENT` errors in every position (_current behaviour_, `deny_unknown_fields` throughout). A document engine must not drop what it does not understand: a lost `tagged` or `standards` would produce a file that silently lacks what was asked for. Open value sets that follow web conventions stay warnings, as documented: class names (`UNKNOWN_CLASS`, …), roles (`UNKNOWN_ROLE`), CSS strings in typed style (`INVALID_VALUE`), theme tokens (`INVALID_THEME`).
