@@ -50,6 +50,11 @@ updates:
           timezone: Europe/Berlin
       cooldown:
           default-days: 1
+      ignore:
+          # A dev-dependency that must be the version vello_cpu (hayro's
+          # rasterizer, pinned for the visual baselines) uses; it moves with
+          # a hayro update.
+          - dependency-name: fearless_simd
       groups:
           routine-updates:
               applies-to: version-updates
