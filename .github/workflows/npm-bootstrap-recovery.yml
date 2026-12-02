@@ -27,7 +27,7 @@ jobs:
         if: >-
             github.repository == 'RentnerKev/RentnerPDF' &&
             github.actor == 'RentnerKev' &&
-            github.ref == 'refs/tags/v0.1.0-npm-recovery' &&
+            startsWith(github.ref, 'refs/tags/v0.1.0-npm-recovery.') &&
             inputs.tag == 'v0.1.0'
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -75,7 +75,7 @@ jobs:
                   persist-credentials: false
                   path: release
 
-            - name: Checkout the recovery installer
+            - name: Checkout the reviewed recovery tooling
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ github.sha }}
@@ -115,4 +115,4 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
                   NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
-              run: GITHUB_SHA="$RELEASE_SHA" bun --no-env-file .github/scripts/release/publish.ts stage
+              run: GITHUB_SHA="$RELEASE_SHA" bun --no-env-file ../recovery/.github/scripts/release/publish.ts stage

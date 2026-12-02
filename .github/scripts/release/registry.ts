@@ -7,9 +7,12 @@ import { isRecord } from '../lib/runtime.ts'
 import { stableVersion } from './identity.ts'
 import { releasePackageNames } from './packages.ts'
 
-async function registryResponse(url: string): Promise<Response> {
+async function registryResponse(
+    url: string,
+    accept = 'application/json',
+): Promise<Response> {
     return fetch(url, {
-        headers: { 'Cache-Control': 'no-cache' },
+        headers: { 'Cache-Control': 'no-cache', Accept: accept },
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
     })
@@ -72,18 +75,21 @@ export function assertArtifactIdentity(
 }
 
 export async function lookupChannels(name: string): Promise<NpmChannels> {
+    // The standalone dist-tags endpoint can require authentication for a new scope package.
     const response = await registryResponse(
-        `https://registry.npmjs.org/-/package/${registryPackagePath(name)}/dist-tags`,
+        `https://registry.npmjs.org/${registryPackagePath(name)}`,
+        'application/vnd.npm.install-v1+json',
     )
     if (response.status === 404) return {}
     if (!response.ok) throw new Error('Registry channel lookup failed')
     const value: unknown = await response.json()
+    const tags = isRecord(value) ? value['dist-tags'] : undefined
     if (
-        !isRecord(value) ||
-        (value.latest !== undefined && typeof value.latest !== 'string')
+        !isRecord(tags) ||
+        (tags.latest !== undefined && typeof tags.latest !== 'string')
     )
         throw new Error('Invalid registry channel response')
-    return { latest: value.latest }
+    return { latest: tags.latest }
 }
 
 export function assertChannelProgression(
