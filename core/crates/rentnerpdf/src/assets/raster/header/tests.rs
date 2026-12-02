@@ -4,6 +4,13 @@
 //! variant and mutated headers. Where the readers are deliberately stricter
 //! or more exact, a test says so.
 
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test code asserts invariants"
+)]
+
 use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
