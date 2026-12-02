@@ -23,6 +23,7 @@ Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests
 | `fonts/NotoNaskhArabic-Regular.ttf` | Noto Naskh Arabic Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                                                            |
 | `fonts/NotoSansThai-Regular.ttf`    | Noto Sans Thai Regular, SIL Open Font License 1.1 (`fonts/OFL.txt`); test font only                                                                                               |
 | `fonts/*-Subset.*`                  | Subsets of Noto Sans Devanagari and SC, Noto Color Emoji (COLRv1, CBDT) and Open Sans (variable) with the characters the tests use; OFL 1.1 (`fonts/OFL*.txt`); test fonts only   |
+| `fonts/malformed/`                  | Mutations of `fonts/NotoSansSC-Subset.otf` by the `font` fuzz target that crashed subsetter 0.2.6; regression inputs for `tests/text/fonts.rs` and fuzz seeds; OFL 1.1            |
 | `fonts/sources.json`                | Pinned download URLs, subsetting options and SHA-256 hashes of the test fonts, verified by `web/src/tests/engine/default-fonts.test.ts`                                           |
 | `fonts/corpus.json`                 | The user fonts every corpus engine registers (Noto Sans first, then the S6 script, emoji and variable fonts), read by the Rust suites and `web/src/tests/corpus/theme.ts`         |
 
