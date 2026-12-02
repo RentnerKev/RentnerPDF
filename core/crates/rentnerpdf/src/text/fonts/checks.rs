@@ -7,7 +7,15 @@
 //!   follows its instructions;
 //! - krilla divides by the units per em for the font descriptor and
 //!   unwraps the result, so a value of 0 panics. OpenType allows 16 to
-//!   16,384.
+//!   16,384;
+//! - subsetter 0.2.6, krilla's font subsetter (the latest release), adds a
+//!   name record's string offset and length, the lengths of the strings it
+//!   keeps and the size of the records it writes in 16 bits: they overflow
+//!   (a panic with overflow checks, a failed subset or a wrong `name` table
+//!   without), and records or strings outside the table fail the subset
+//!   mid-render.
+
+use std::collections::HashSet;
 
 /// The units per em OpenType allows.
 pub(super) const UNITS_PER_EM: std::ops::RangeInclusive<usize> = 16..=16_384;
@@ -92,4 +100,77 @@ pub(super) fn contourless_glyph_with_points(data: &[u8]) -> Option<usize> {
             .and_then(|instructions| 12_usize.checked_add(instructions))
             .is_some_and(|points| points < record.len())
     })
+}
+
+/// The name IDs whose Unicode records subsetter 0.2.6 keeps; it drops all
+/// other records unread.
+const KEPT_NAME_IDS: [usize; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14];
+
+/// The most names subsetter 0.2.6 can write: it computes their storage
+/// offset (a 6-byte header and 12 bytes per record) in 16 bits.
+const MAX_KEPT_NAMES: usize = (0xFFFF - 6) / 12;
+const _: () = assert!(MAX_KEPT_NAMES == 5_460, "the message below names it");
+
+/// What subsetter 0.2.6 cannot subset in the first face's `name` table;
+/// `None` if nothing or the font has no readable `name` table (subsetter
+/// then skips it too).
+pub(super) fn name_table_problem(data: &[u8]) -> Option<&'static str> {
+    let tables = tables(data)?;
+    // subsetter looks the table up by binary search, which can land on any
+    // `name` record of a directory that is unsorted or lists it twice.
+    tables
+        .iter()
+        .filter(|(tag, ..)| tag == b"name")
+        .filter_map(|(_, offset, length)| data.get(*offset..offset.checked_add(*length)?))
+        .find_map(name_problem)
+}
+
+fn name_problem(table: &[u8]) -> Option<&'static str> {
+    let Some(version) = read_u16(table, 0) else {
+        return Some("is truncated");
+    };
+    // subsetter copies other versions unchanged.
+    if version != 0 {
+        return None;
+    }
+    let (Some(count), Some(storage)) = (read_u16(table, 2), read_u16(table, 4)) else {
+        return Some("is truncated");
+    };
+    let Some(records) = table.get(6..6 + count * 12) else {
+        return Some("has more records than fit in it");
+    };
+    let Some(strings) = table.get(storage..) else {
+        return Some("starts its string storage beyond its end");
+    };
+    let mut distinct = HashSet::new();
+    let (mut names, mut distinct_bytes) = (0_usize, 0_usize);
+    for record in records.as_chunks::<12>().0 {
+        let field = |index: usize| {
+            usize::from(u16::from_be_bytes([
+                record[2 * index],
+                record[2 * index + 1],
+            ]))
+        };
+        let (platform, encoding, name_id) = (field(0), field(1), field(3));
+        let unicode = platform == 0 || (platform == 3 && matches!(encoding, 0 | 1 | 10));
+        if !unicode || !KEPT_NAME_IDS.contains(&name_id) {
+            continue;
+        }
+        let (length, offset) = (field(4), field(5));
+        if offset + length > usize::from(u16::MAX) {
+            return Some("has a string that ends beyond 64 KiB");
+        }
+        let Some(string) = strings.get(offset..offset + length) else {
+            return Some("has a string outside its storage");
+        };
+        names += 1;
+        // Equal strings are stored once.
+        if distinct.insert(string) {
+            distinct_bytes += length;
+        }
+    }
+    if distinct_bytes > usize::from(u16::MAX) {
+        return Some("has more than 64 KiB of strings to keep");
+    }
+    (names > MAX_KEPT_NAMES).then_some("has more than 5,460 names to keep")
 }

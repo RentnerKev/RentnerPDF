@@ -206,9 +206,6 @@ fn text_needs_a_font_and_a_valid_style() {
 /// Noto Sans Regular with its cmap replaced by one format 12 subtable that
 /// maps `A` to `Z` to glyph 70,000, beyond OpenType's 16-bit glyph ids.
 fn font_with_wide_glyph_ids() -> Vec<u8> {
-    let font = noto_sans("NotoSans-Regular.ttf");
-    let read_u32 = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().expect("4 bytes"));
-    let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
     let mut cmap = Vec::new();
     for value in [0_u16, 1, 3, 10] {
         cmap.extend(value.to_be_bytes());
@@ -219,14 +216,23 @@ fn font_with_wide_glyph_ids() -> Vec<u8> {
     for value in [28_u32, 0, 1, 0x41, 0x5A, 70_000] {
         cmap.extend(value.to_be_bytes());
     }
+    noto_sans_with_table(b"cmap", &cmap)
+}
+
+/// Noto Sans Regular with one table replaced; the tables are laid out anew
+/// (checksums 0).
+fn noto_sans_with_table(replaced: &[u8; 4], replacement: &[u8]) -> Vec<u8> {
+    let font = noto_sans("NotoSans-Regular.ttf");
+    let read_u32 = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().expect("4 bytes"));
+    let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
     let tables: Vec<([u8; 4], Vec<u8>)> = (0..count)
         .map(|index| {
             let record = 12 + index * 16;
             let tag: [u8; 4] = font[record..record + 4].try_into().expect("tag");
             let offset = read_u32(record + 8) as usize;
             let length = read_u32(record + 12) as usize;
-            let data = if &tag == b"cmap" {
-                cmap.clone()
+            let data = if &tag == replaced {
+                replacement.to_vec()
             } else {
                 font[offset..offset + length].to_vec()
             };
@@ -330,6 +336,119 @@ fn fonts_without_units_per_em_are_refused() {
     .expect("the font is refused");
     assert_eq!(error.code(), ErrorCode::UnsupportedFont, "{error}");
     assert!(error.message().contains("units per em"), "{error}");
+}
+
+/// A version 0 `name` table: records of platform, encoding, name ID, length
+/// and string offset (language 0x409), then the string storage.
+fn name_table(records: &[[u16; 5]], storage: &[u8]) -> Vec<u8> {
+    let count = u16::try_from(records.len()).expect("count");
+    // With more records than 16 bits can skip, the storage starts inside
+    // them; strings of length 0 still lie in it.
+    let storage_offset = u16::try_from(6 + 12 * records.len()).unwrap_or(u16::MAX);
+    let mut table = Vec::new();
+    for value in [0, count, storage_offset] {
+        table.extend(value.to_be_bytes());
+    }
+    for &[platform, encoding, name, length, offset] in records {
+        for value in [platform, encoding, 0x409, name, length, offset] {
+            table.extend(value.to_be_bytes());
+        }
+    }
+    table.extend(storage);
+    table
+}
+
+/// The malformed `name` tables of the refusal test, with the problem each
+/// message names.
+fn malformed_name_tables() -> Vec<(&'static str, Vec<u8>, &'static str)> {
+    let storage: Vec<u8> = (0..40_000_u32).map(|byte| (byte % 251) as u8).collect();
+    vec![
+        (
+            "overlapping strings",
+            name_table(&[[3, 1, 1, 39_000, 0], [3, 1, 2, 39_000, 1]], &storage),
+            "more than 64 KiB",
+        ),
+        (
+            "too many names",
+            name_table(&[[3, 1, 1, 0, 0]; 5_461], &[]),
+            "more than 5,460 names",
+        ),
+        (
+            "string outside the storage",
+            name_table(&[[3, 1, 1, 8, 4]], b"Name"),
+            "outside its storage",
+        ),
+        (
+            "records outside the table",
+            name_table(&[[3, 1, 1, 0, 0]], &[])[..12].to_vec(),
+            "more records than fit",
+        ),
+        (
+            "storage beyond the end",
+            [0_u16, 0, 100]
+                .iter()
+                .flat_map(|value| value.to_be_bytes())
+                .collect(),
+            "storage beyond its end",
+        ),
+        ("one byte", vec![0], "truncated"),
+    ]
+}
+
+/// Refuses a font with `UNSUPPORTED_FONT` and a message naming the problem.
+fn assert_refused(case: &str, font: Vec<u8>, problem: &str) {
+    let error = Engine::new(EngineOptions {
+        fonts: vec![font],
+        ..EngineOptions::default()
+    })
+    .err()
+    .unwrap_or_else(|| panic!("{case}: the font is refused"));
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont, "{case}: {error}");
+    assert!(error.message().contains("name table"), "{case}: {error}");
+    assert!(error.message().contains(problem), "{case}: {error}");
+}
+
+#[test]
+fn fonts_whose_name_table_the_pdf_writer_cannot_subset_are_refused() {
+    // Found by the `font` fuzz target: subsetter 0.2.6 (krilla's font
+    // subsetter) adds a record's string offset and length in 16 bits, which
+    // overflowed for a string ending beyond 64 KiB (a panic with overflow
+    // checks while the PDF was written, a failed subset without).
+    assert_refused(
+        "fuzz input",
+        fixture("fonts/malformed/fuzz-name-record.otf"),
+        "ends beyond 64 KiB",
+    );
+    // It also adds up the distinct strings it keeps and the size of the
+    // records it writes in 16 bits, and fails on records or strings outside
+    // the table.
+    for (case, table, problem) in malformed_name_tables() {
+        assert_refused(case, noto_sans_with_table(b"name", &table), problem);
+    }
+}
+
+#[test]
+fn name_records_the_pdf_writer_drops_are_not_checked() {
+    // subsetter keeps only Unicode records of name IDs 0 to 14 but 10:
+    // broken Macintosh, description and font-specific records do not matter.
+    let family: Vec<u8> = "Test".encode_utf16().flat_map(u16::to_be_bytes).collect();
+    let table = name_table(
+        &[
+            [3, 1, 1, 8, 0],
+            [1, 0, 1, 8, 65_530],
+            [3, 1, 10, 404, 65_385],
+            [3, 1, 256, 100, 0],
+        ],
+        &family,
+    );
+    let engine = Engine::new(EngineOptions {
+        fonts: vec![noto_sans_with_table(b"name", &table)],
+        ..EngineOptions::default()
+    })
+    .expect("the font registers");
+    let json = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"ABC abc"}]}]}"#;
+    let pdf = engine.render(json.as_bytes()).expect("render");
+    assert!(pdf.starts_with(b"%PDF-"));
 }
 
 #[test]
