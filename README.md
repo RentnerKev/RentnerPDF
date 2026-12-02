@@ -10,14 +10,13 @@
     <a href="https://github.com/RentnerKev/RentnerPDF/actions/workflows/ci.yml"><img src="https://github.com/RentnerKev/RentnerPDF/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
     <a href="https://github.com/RentnerKev/RentnerPDF/actions/workflows/codeql.yml"><img src="https://github.com/RentnerKev/RentnerPDF/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
     <a href="https://scorecard.dev/viewer/?uri=github.com/RentnerKev/RentnerPDF"><img src="https://api.scorecard.dev/projects/github.com/RentnerKev/RentnerPDF/badge" alt="OpenSSF Scorecard"></a>
-    <img src="https://img.shields.io/badge/status-pre--release-orange" alt="Status: pre-release">
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly on macOS and in browsers.
 
 > [!IMPORTANT]
-> RentnerPDF `0.1.1` is the candidate for the first npm release. One package, `@rentnerkev/pdf`, includes the TypeScript API, six native bindings and WebAssembly. The TypeScript API and IR v1 freeze with `1.0.0`. The worker engine, React preview, Vite plugin and `renderToStream()` remain experimental until promoted. [Development](#development) · [Install](docs/usage.md#install) · [Roadmap](docs/planning/10-roadmap.md)
+> RentnerPDF `1.0.0` stabilizes the documented TypeScript API and IR v1 under SemVer. The npm package `@rentnerkev/pdf` includes six native bindings and WebAssembly. The worker engine, React preview, Vite plugin and `renderToStream()` are experimental. [Development](#development) · [Install](docs/usage.md#install) · [Roadmap](docs/planning/10-roadmap.md)
 
 ## Features
 

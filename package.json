@@ -1,6 +1,6 @@
 {
     "name": "@rentnerkev/pdf",
-    "version": "0.1.1",
+    "version": "1.0.0",
     "private": true,
     "description": "Native-speed PDF engine for TypeScript with a Rust core, React-style components and Tailwind-style classes.",
     "author": "RentnerKev",

@@ -285,7 +285,7 @@ Status (02.12.2026) – Phase 7 decisions ([05 – API review](05-api.md#api-rev
 - **Surface.** The theme reader's limits (`/node`), `NITRO_TRACE_DEPS` (`/vite`) and the IR types `DataChannel` and `ChannelRange` were removed from the public exports. `@rentnerkev/pdf/worker`, `usePdf`/`PdfPreview`, `@rentnerkev/pdf/vite`, `renderToStream`, the Rust `RenderInput::with_fonts`/`FontSet` and the hyphenation languages beyond the five defaults are marked experimental (exempt from SemVer in 1.x until promoted).
 - **Not pursued now:** the Dutch hyphenation patterns stay optional (`hyphenation-dutch`), and upstream bug reports and a stricter cargo-deny policy wait.
 
-The GitHub release `v0.1.0` introduced IR v1 and rejects `null` outside page variant overrides. It keeps the worker protocol tag `rentnerpdf-worker/1`. The `0.1.1` npm candidate bundles all engines in `@rentnerkev/pdf` and awaits the maintainer's release approvals. [Release procedure](../../.github/AUTOMATION.md#npm-releases)
+The GitHub release `v0.1.0` introduced IR v1 and rejects `null` outside page variant overrides. It keeps the worker protocol tag `rentnerpdf-worker/1`. The first npm release, `0.1.1`, bundled all engines in `@rentnerkev/pdf`. [Release procedure](../../.github/AUTOMATION.md#npm-releases)
 
 ## `1.0.0`
 
