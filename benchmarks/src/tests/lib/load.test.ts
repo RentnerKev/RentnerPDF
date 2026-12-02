@@ -298,4 +298,37 @@ describe('published report', () => {
             'https://example.com/repo/commit/abcdef0123456789',
         )
     })
+
+    test('says how to reproduce it and what the numbers do not say', () => {
+        const report = publishedReport([results], {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+        })
+        expect(report).toContain('## How to reproduce')
+        expect(report).toContain('bun run bench:publish <results.json>...')
+        expect(report).toContain('## Caveats')
+        expect(report).not.toContain('## Local run')
+    })
+
+    test('shows a local run in a section of its own', () => {
+        const local = {
+            ...results,
+            environment: {
+                ...results.environment,
+                os: 'win32',
+                cpu: 'laptop',
+            },
+        } satisfies BenchmarkResults
+        const report = publishedReport([results], {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+            local: [local],
+        })
+        const section = report.slice(report.indexOf('## Local run'))
+        expect(section).toContain('win32 (x64), laptop')
+        expect(section).toContain('| pdfmake | node | pass | 110.0 ms |')
+        expect(report.indexOf('## Local run')).toBeLessThan(
+            report.indexOf('## Caveats'),
+        )
+    })
 })

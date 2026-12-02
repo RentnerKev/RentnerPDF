@@ -34,6 +34,75 @@ export interface PublishOptions {
      * the release candidate (maintainer decision, 01.12.2026).
      */
     readonly preliminary?: boolean
+    /**
+     * Results of local runs on a developer machine (for example the native
+     * engine on Windows, which the hosted report does not cover), shown in
+     * a section of their own and never mixed into the hosted tables.
+     */
+    readonly local?: readonly BenchmarkResults[]
+}
+
+/** How to reproduce the numbers; the commands are the documented ones. */
+export const reproduction = [
+    '## How to reproduce',
+    '',
+    'Locally, from the repository root (results land in `benchmarks/results/`, the report in `benchmarks/results/report.md`):',
+    '',
+    '```sh',
+    'bun install --frozen-lockfile && bun run bench:install',
+    'bun run build          # release build of the native engine and the package',
+    'bun run build:wasm     # the WebAssembly engine (rentnerpdf-wasm, S10)',
+    'bun run bench          # every scenario, library and runtime on the PATH',
+    'bun run bench --scenario s12 --library rentnerpdf --runtime node',
+    'bun run bench --scenario s8,s9,s13 --library pdfmake,react-pdf,rentnerpdf',
+    'bun run bench:publish <results.json>...   # this page from result files',
+    '```',
+    '',
+    'The hosted numbers come from the `Benchmark report` workflow (weekly, on demand with `gh workflow run benchmark-report.yml --ref <branch>`, or with the `benchmark-report` label on a pull request); its `benchmark-report` artifact holds this page and its raw data. Pin local runs to fast cores and compare variants back to back: on a hybrid laptop CPU, separate runs of the same build differ by up to a third.',
+].join('\n')
+
+/** What the numbers do not say. */
+export const caveats = [
+    '## Caveats',
+    '',
+    '- **Shared machines.** GitHub-hosted runners are virtual machines with neighbours, and their CPU model changes between jobs (see the environment table). Compare libraries within one table; absolute times move by tens of percent between runs. Sizes, peak RSS and heap peaks are stable to a few percent.',
+    '- **Equivalent output, not identical output.** Every library renders the same content and passes the same correctness gate, but line breaks, metrics and compression differ slightly; file sizes reflect that.',
+    "- **Bun's memory numbers** come from the same `process.resourceUsage().maxRSS` call, whose equivalence with Node.js is not verified; the event-loop delay on Bun uses the timer-drift probe only.",
+    '- **Not every library can do every scenario.** React-PDF and pdfmake have no running totals (S12, "not supported"); a scenario a library fails or cannot finish in the time limit is reported as an error, not dropped.',
+    '- **One run per scenario.** Each table is one run with warm-up and many samples, not a series of runs; small differences (a few percent) are within the noise.',
+].join('\n')
+
+const localSection = (results: readonly BenchmarkResults[]): string[] => {
+    const first = results[0]
+    if (first === undefined) return []
+    const records = results.flatMap((result) => result.records)
+    const env = first.environment
+    const commit = env.commit?.slice(0, 7) ?? 'unknown'
+    const runtimes = Object.entries(env.runtimes)
+        .map(([name, version]) => `${name} ${version}`)
+        .join(', ')
+    return [
+        '## Local run (developer laptop)',
+        '',
+        `The native engine on Windows, which the hosted report does not cover: ${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit \`${commit}\`, ${env.date.slice(0, 10)}. Every process was pinned to the two performance cores (four logical CPUs) of a hybrid laptop CPU, so the S8 rows above four workers oversubscribe them; Node.js only. A laptop's power management makes these numbers indicative; compare within a table.`,
+        '',
+        '### Large business documents',
+        '',
+        largeDocuments(records),
+        '',
+        '### Parallel mass generation (S8, longest batch)',
+        '',
+        massGeneration(records),
+        '',
+        '### Event-loop blocking (S13)',
+        '',
+        eventLoop(records),
+        '',
+        '### Peak RSS per scenario',
+        '',
+        peakMemory(records),
+        '',
+    ]
 }
 
 /** Scenarios of the report without a single record in `records`. */
@@ -275,6 +344,9 @@ export const publishedReport = (
                   ...lost,
               ].join('\n'),
         '',
+        ...localSection(options.local ?? []),
+        caveats,
+        '',
         '## Environment',
         '',
         'Each job of the report workflow ran on its own runner; the libraries of one scenario always ran on the same machine, one process at a time.',
@@ -300,6 +372,8 @@ export const publishedReport = (
         '## Gate findings',
         '',
         gateFindings(records),
+        '',
+        reproduction,
         '',
         methodLine,
         '',
