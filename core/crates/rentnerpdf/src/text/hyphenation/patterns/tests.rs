@@ -29,11 +29,36 @@ const DUTCH: Language = Language {
 
 fn languages() -> [(&'static str, &'static str, Language, Lang); 6] {
     [
-        ("de", "hyph-de-1996.tex", Language::from_code(*b"de").expect("de"), Lang::German),
-        ("en", "hyph-en-us.tex", Language::from_code(*b"en").expect("en"), Lang::English),
-        ("es", "hyph-es.tex", Language::from_code(*b"es").expect("es"), Lang::Spanish),
-        ("fr", "hyph-fr.tex", Language::from_code(*b"fr").expect("fr"), Lang::French),
-        ("it", "hyph-it.tex", Language::from_code(*b"it").expect("it"), Lang::Italian),
+        (
+            "de",
+            "hyph-de-1996.tex",
+            Language::from_code(*b"de").expect("de"),
+            Lang::German,
+        ),
+        (
+            "en",
+            "hyph-en-us.tex",
+            Language::from_code(*b"en").expect("en"),
+            Lang::English,
+        ),
+        (
+            "es",
+            "hyph-es.tex",
+            Language::from_code(*b"es").expect("es"),
+            Lang::Spanish,
+        ),
+        (
+            "fr",
+            "hyph-fr.tex",
+            Language::from_code(*b"fr").expect("fr"),
+            Lang::French,
+        ),
+        (
+            "it",
+            "hyph-it.tex",
+            Language::from_code(*b"it").expect("it"),
+            Lang::Italian,
+        ),
         ("nl", "hyph-nl.tex", DUTCH, Lang::Dutch),
     ]
 }
@@ -53,7 +78,9 @@ fn hypher_points(word: &str, lang: Lang, left: usize, right: usize) -> Vec<usize
 /// The letters of every pattern of a TeX pattern file, without levels and
 /// word-boundary dots.
 fn pattern_letters(file: &str) -> Vec<String> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/hyphenation").join(file);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("assets/hyphenation")
+        .join(file);
     let tex = std::fs::read_to_string(path).expect("pattern file");
     let mut letters = Vec::new();
     let mut inside = false;
@@ -71,7 +98,10 @@ fn pattern_letters(file: &str) -> Vec<String> {
             None => (rest, false),
         };
         letters.extend(body.split_whitespace().map(|pattern| {
-            pattern.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>()
+            pattern
+                .chars()
+                .filter(|c| !c.is_ascii_digit() && *c != '.')
+                .collect::<String>()
         }));
         inside = !closed;
     }
@@ -86,7 +116,10 @@ fn fixture_words() -> Vec<String> {
     for dir in ["documents", "ir", "text"] {
         for entry in std::fs::read_dir(root.join(dir)).expect("fixture directory") {
             let path = entry.expect("entry").path();
-            if path.extension().is_some_and(|extension| extension == "json") {
+            if path
+                .extension()
+                .is_some_and(|extension| extension == "json")
+            {
                 let text = std::fs::read_to_string(&path).expect("fixture");
                 words.extend(
                     text.split(|c: char| !c.is_alphabetic())
@@ -131,7 +164,11 @@ fn words(file: &str, fixtures: &[String]) -> Vec<String> {
     }
     for _ in 0..20_000 {
         let length = 1 + random.below(24);
-        words.push((0..length).map(|_| alphabet[random.below(alphabet.len())]).collect());
+        words.push(
+            (0..length)
+                .map(|_| alphabet[random.below(alphabet.len())])
+                .collect(),
+        );
     }
     words.extend_from_slice(fixtures);
     // Long words take the paths hypher allocates for (over 45 bytes).
@@ -153,7 +190,11 @@ fn every_point_matches_hypher() {
                 (3, 4),
             ] {
                 let ours = language.points(word, left, right);
-                assert_eq!(ours, hypher_points(word, lang, left, right), "{code}: {word}");
+                assert_eq!(
+                    ours,
+                    hypher_points(word, lang, left, right),
+                    "{code}: {word}"
+                );
                 points += ours.len();
             }
         }

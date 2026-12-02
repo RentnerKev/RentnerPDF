@@ -161,7 +161,11 @@ fn jpeg(segments: &[(u8, Vec<u8>)], sof: u8, width: u16, height: u16, components
     let mut bytes = vec![0xFF, 0xD8];
     for (marker, payload) in segments {
         bytes.extend([0xFF, *marker]);
-        bytes.extend(u16::try_from(payload.len() + 2).expect("short").to_be_bytes());
+        bytes.extend(
+            u16::try_from(payload.len() + 2)
+                .expect("short")
+                .to_be_bytes(),
+        );
         bytes.extend(payload);
     }
     bytes.extend([0xFF, sof]);
@@ -261,13 +265,31 @@ proptest! {
 fn stricter_and_more_exact_than_imagesize() {
     // A lossy WebP's scale bits are not part of its size.
     let scaled = vp8(0x4000 | 640, 0x8000 | 480);
-    assert_eq!(size(&scaled), Ok(ImageSize { width: 640, height: 480 }));
-    assert_eq!(reference(&scaled), Some(ImageSize { width: 0x4000 | 640, height: 0x8000 | 480 }));
+    assert_eq!(
+        size(&scaled),
+        Ok(ImageSize {
+            width: 640,
+            height: 480
+        })
+    );
+    assert_eq!(
+        reference(&scaled),
+        Some(ImageSize {
+            width: 0x4000 | 640,
+            height: 0x8000 | 480
+        })
+    );
 
     // Fill bytes before a marker (T.81, B.1.1.2).
     let mut filled = jpeg(&[], 0xC0, 300, 200, 3);
     filled.splice(2..2, [0xFF, 0xFF]);
-    assert_eq!(size(&filled), Ok(ImageSize { width: 300, height: 200 }));
+    assert_eq!(
+        size(&filled),
+        Ok(ImageSize {
+            width: 300,
+            height: 200
+        })
+    );
     assert_eq!(reference(&filled), None);
 
     // A PNG whose first chunk is not IHDR, an incomplete IHDR, a GIF
@@ -285,7 +307,10 @@ fn stricter_and_more_exact_than_imagesize() {
     let mut cut_frame = jpeg(&[], 0xC0, 10, 10, 3);
     cut_frame.truncate(cut_frame.len() - 2);
     let mut nested = jpeg(&[], 0xC0, 10, 10, 1);
-    nested.splice(2..2, [0xFF, 0xD8, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xD9, 0x00, 0x02]);
+    nested.splice(
+        2..2,
+        [0xFF, 0xD8, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xD9, 0x00, 0x02],
+    );
     for bytes in [
         &png(10, 10)[..28],
         &not_ihdr,
@@ -318,5 +343,11 @@ fn segment_lengths_are_checked() {
     // Restart markers and TEM have no length.
     let mut standalone = jpeg(&[], 0xC2, 7, 5, 1);
     standalone.splice(2..2, [0xFF, 0xD0, 0xFF, 0x01]);
-    assert_eq!(size(&standalone), Ok(ImageSize { width: 7, height: 5 }));
+    assert_eq!(
+        size(&standalone),
+        Ok(ImageSize {
+            width: 7,
+            height: 5
+        })
+    );
 }
