@@ -14,9 +14,9 @@ import { hostTargetName, validPackageIndex } from '../release/packages.ts'
 import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 import { startLocalRegistry } from './local-registry.ts'
 
-// Installs the staged packages from a local registry into fresh consumer
-// projects with each package manager and runs a smoke import with each
-// runtime. Optionally runs inside a Docker image (for example Alpine/musl).
+// Installs the packages into fresh consumer projects and runs a smoke import
+// with each runtime. PRs use a local registry and release smoke tests can use
+// npm. Optionally runs inside a Docker image (for example Alpine/musl).
 
 export type Manager = 'npm' | 'pnpm' | 'yarn' | 'bun'
 export type Runtime = 'node' | 'bun'
@@ -30,6 +30,7 @@ export interface SmokeOptions {
     expectTarget: string
     dockerImage?: string
     wasm: boolean
+    publicRegistry?: boolean
 }
 
 function parseOptions(args: readonly string[]): SmokeOptions {
@@ -56,6 +57,7 @@ function parseOptions(args: readonly string[]): SmokeOptions {
         expectTarget: values('--expect-target')[0] ?? hostTargetName(),
         dockerImage: values('--docker-image')[0],
         wasm: args.includes('--wasm'),
+        publicRegistry: args.includes('--public'),
     }
 }
 
@@ -281,10 +283,12 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
     })
     const [dependency] = dependencies
     if (!dependency) throw new Error('No package to install')
-    const registry = await startLocalRegistry(
-        entries,
-        join(dirname(options.index), 'tarballs'),
-    )
+    const registry = options.publicRegistry
+        ? undefined
+        : await startLocalRegistry(
+              entries,
+              join(dirname(options.index), 'tarballs'),
+          )
     const projects: string[] = []
     try {
         for (const manager of options.managers) {
@@ -295,7 +299,7 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
             writeProject(
                 project,
                 manager,
-                registry.url,
+                registry?.url ?? 'https://registry.npmjs.org',
                 dependencies,
                 options.wasm,
             )
@@ -337,7 +341,7 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
             )
         }
     } finally {
-        await registry.close()
+        await registry?.close()
         for (const project of projects)
             rmSync(project, { recursive: true, force: true })
     }

@@ -20,7 +20,7 @@ fn lines(count: usize) -> String {
 #[test]
 fn headers_and_footers_with_placeholders_render_on_every_page() {
     let json = format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":120}},
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":120}},
             "header":{{"t":"text","text":["Chapter ",{{"t":"marker","name":"chapter"}}]}},
             "footer":{{"t":"text","text":["Page ",{{"t":"pageNumber"}}," of ",{{"t":"totalPages"}}]}},
             "first":{{"header":null}},
@@ -39,7 +39,7 @@ fn headers_and_footers_with_placeholders_render_on_every_page() {
 
 #[test]
 fn numbering_writes_page_labels() {
-    let json = r#"{"v":0,"pages":[
+    let json = r#"{"v":1,"pages":[
         {"numbering":{"format":"upper-roman"},"children":[{"t":"text","text":"Preface"}]},
         {"numbering":{"start":5,"format":"lower-alpha"},"children":[{"t":"text","text":"Annex"}]}
     ]}"#;
@@ -55,7 +55,7 @@ fn render_detailed_reports_wrap_diagnostics() {
     // 120 pt pages hold six 18 pt lines: the keep group moves, the 200 pt
     // box moves and is then forced.
     let json = format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":120}},"children":[{},{{"t":"view","className":"break-inside-avoid","children":[{}]}},{{"t":"view","className":"h-[200pt]"}}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":120}},"children":[{},{{"t":"view","className":"break-inside-avoid","children":[{}]}},{{"t":"view","className":"h-[200pt]"}}]}}]}}"#,
         lines(4),
         lines(3)
     );
@@ -97,27 +97,27 @@ fn render_detailed_reports_wrap_diagnostics() {
 fn invalid_templates_are_rejected_with_their_path() {
     let cases = [
         (
-            r#"{"v":0,"pages":[{"numbering":{"start":0}}]}"#,
+            r#"{"v":1,"pages":[{"numbering":{"start":0}}]}"#,
             "pages[0].numbering.start",
         ),
         (
-            r#"{"v":0,"pages":[{"footer":{"t":"text","text":"x","markers":[{"name":"m"}]}}]}"#,
+            r#"{"v":1,"pages":[{"footer":{"t":"text","text":"x","markers":[{"name":"m"}]}}]}"#,
             "pages[0].footer.markers",
         ),
         (
-            r#"{"v":0,"pages":[{"last":{"header":{"t":"view","children":[{"t":"view","markers":[{"name":"m","value":"v"}]}]}}}]}"#,
+            r#"{"v":1,"pages":[{"last":{"header":{"t":"view","children":[{"t":"view","markers":[{"name":"m","value":"v"}]}]}}}]}"#,
             "pages[0].last.header.children[0].markers",
         ),
         (
-            r#"{"v":0,"pages":[{"children":[{"t":"view","markers":[{"name":"m"}]}]}]}"#,
+            r#"{"v":1,"pages":[{"children":[{"t":"view","markers":[{"name":"m"}]}]}]}"#,
             "pages[0].children[0].markers[0].value",
         ),
         (
-            r#"{"v":0,"pages":[{"children":[{"t":"text","text":"x","markers":[{"name":""}]}]}]}"#,
+            r#"{"v":1,"pages":[{"children":[{"t":"text","text":"x","markers":[{"name":""}]}]}]}"#,
             "pages[0].children[0].markers[0].name",
         ),
         (
-            r#"{"v":0,"pages":[{"children":[{"t":"text","text":["a",{"t":"marker","name":""}]}]}]}"#,
+            r#"{"v":1,"pages":[{"children":[{"t":"text","text":["a",{"t":"marker","name":""}]}]}]}"#,
             "pages[0].children[0].text[1].name",
         ),
     ];
@@ -131,29 +131,29 @@ fn invalid_templates_are_rejected_with_their_path() {
 #[test]
 fn unknown_placeholders_and_fields_are_rejected() {
     let unknown = render_error(
-        r#"{"v":0,"pages":[{"children":[{"t":"text","text":["Page ",{"t":"pageCount"}]}]}]}"#,
+        r#"{"v":1,"pages":[{"children":[{"t":"text","text":["Page ",{"t":"pageCount"}]}]}]}"#,
     );
     assert_eq!(unknown.code(), ErrorCode::InvalidDocument);
     assert!(unknown.message().contains("pageCount"), "{unknown}");
 
     let field = render_error(
-        r#"{"v":0,"pages":[{"children":[{"t":"text","text":[{"t":"pageNumber","style":"roman"}]}]}]}"#,
+        r#"{"v":1,"pages":[{"children":[{"t":"text","text":[{"t":"pageNumber","style":"roman"}]}]}]}"#,
     );
     assert_eq!(field.code(), ErrorCode::InvalidDocument);
     assert!(field.message().contains("style"), "{field}");
 
-    let variant = render_error(r#"{"v":0,"pages":[{"first":{"background":"red"}}]}"#);
+    let variant = render_error(r#"{"v":1,"pages":[{"first":{"background":"red"}}]}"#);
     assert_eq!(variant.code(), ErrorCode::InvalidDocument);
     assert!(variant.message().contains("background"), "{variant}");
 }
 
 #[test]
 fn header_images_and_letterhead_variants_reference_assets() {
-    let error = render_error(r#"{"v":0,"pages":[{"header":{"t":"image","asset":3}}]}"#);
+    let error = render_error(r#"{"v":1,"pages":[{"header":{"t":"image","asset":3}}]}"#);
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
     assert_eq!(error.path(), Some("pages[0].header.asset"));
 
-    let letterhead = render_error(r#"{"v":0,"pages":[{"odd":{"letterhead":{"asset":0}}}]}"#);
+    let letterhead = render_error(r#"{"v":1,"pages":[{"odd":{"letterhead":{"asset":0}}}]}"#);
     assert_eq!(letterhead.code(), ErrorCode::InvalidDocument);
     assert_eq!(letterhead.path(), Some("pages[0].odd.letterhead.asset"));
 }
@@ -161,7 +161,7 @@ fn header_images_and_letterhead_variants_reference_assets() {
 #[test]
 fn placeholder_documents_render_the_same_bytes_every_time() {
     let json = format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":120}},
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":120}},
             "footer":{{"t":"text","text":["Page ",{{"t":"pageNumber"}}," of ",{{"t":"totalPages"}}]}},
             "children":[{{"t":"text","text":["This document has ",{{"t":"totalPages"}}," pages."]}},{}]}}]}}"#,
         lines(14)

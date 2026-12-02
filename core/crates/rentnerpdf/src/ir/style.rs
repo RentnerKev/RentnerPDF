@@ -42,81 +42,197 @@ pub enum FontStretch {
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Style {
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub display: Option<Display>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub width: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub height: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub min_width: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub min_height: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub max_width: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub max_height: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_top: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_right: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_bottom: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_left: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_top: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_right: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_bottom: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_left: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_direction: Option<FlexDirection>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_wrap: Option<FlexWrap>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_grow: Option<f32>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_shrink: Option<f32>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_basis: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub align_items: Option<AlignItems>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub align_self: Option<AlignSelf>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub justify_content: Option<JustifyContent>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub gap: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub row_gap: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub column_gap: Option<StyleLength>,
     /// A CSS track list, for example `"30mm 1fr auto"` or `"repeat(3, 1fr)"`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub grid_template_columns: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub grid_template_rows: Option<String>,
     /// A CSS color: hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
     /// `color-mix()` or a basic named color.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub background_color: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_width: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_color: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_style: Option<BorderStyle>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_radius: Option<StyleLength>,
     /// 0 to 1.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub opacity: Option<f32>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub color: Option<String>,
     /// A CSS font family list, for example `"Inter, sans-serif"`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_family: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_size: Option<StyleLength>,
     /// 1 to 1000; 400 is normal, 700 bold.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_weight: Option<u16>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_style: Option<FontStyle>,
     /// Width of the face: condensed or expanded faces, the `wdth` axis of
     /// variable fonts.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_stretch: Option<FontStretch>,
     /// Axis positions of variable fonts as CSS `font-variation-settings`,
     /// for example `"'wght' 650, 'GRAD' 50"`, or `"normal"`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_variation_settings: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub line_height: Option<LineHeight>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub letter_spacing: Option<StyleLength>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_align: Option<TextAlign>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_decoration: Option<TextDecoration>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_transform: Option<TextTransform>,
     /// Where words may be hyphenated; `auto` uses the patterns of the
     /// node's `lang`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub hyphens: Option<Hyphens>,
     /// How lines are chosen: `pretty` breaks the whole paragraph at once
     /// (Knuth–Plass), `balance` evens out the line lengths.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_wrap_style: Option<TextWrapStyle>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_before: Option<BreakBetween>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_after: Option<BreakBetween>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_inside: Option<BreakInside>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub widows: Option<u16>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub orphans: Option<u16>,
     /// How an image fills its content box.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub object_fit: Option<ObjectFit>,
     /// Where an image sits in its content box when it does not fill it.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub object_position: Option<ObjectPosition>,
     /// Vertical alignment of a table cell's content (rows pass theirs to
     /// their cells); cells default to `middle`, as in HTML.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub vertical_align: Option<VerticalAlign>,
 }
 

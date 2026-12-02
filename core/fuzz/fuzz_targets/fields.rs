@@ -94,7 +94,7 @@ fn document(input: &mut Unstructured<'_>) -> Result<(Value, Vec<Vec<u8>>)> {
     }
     let standard = *input.choose(&STANDARDS)?;
     let mut document = json!({
-        "v": 0,
+        "v": 1,
         "meta": meta,
         "attachments": attachments,
         "tagged": input.arbitrary::<bool>()?,

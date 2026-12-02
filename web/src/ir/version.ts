@@ -1,5 +1,5 @@
 /** IR version written by this package; must match `rentnerpdf::ir::IR_VERSION`. */
-export const IR_VERSION = 0
+export const IR_VERSION = 1
 
 /**
  * Refuses an engine binding that reads another IR version than this

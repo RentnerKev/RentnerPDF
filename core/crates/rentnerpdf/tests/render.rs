@@ -51,7 +51,7 @@ fn overflowing_text_continues_on_new_pages_of_the_same_size() {
     // 18 pt per line: an A5 page (595.28 pt) holds 33 lines.
     let lines = vec!["Line"; 100].join("\\n");
     let input = format!(
-        r#"{{"v":0,"pages":[{{"size":"A5","children":[{{"t":"text","text":"{lines}"}}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"size":"A5","children":[{{"t":"text","text":"{lines}"}}]}}]}}"#
     );
     let pdf = engine().render(input.as_bytes()).expect("render");
     assert_eq!(page_count(&pdf), 4);
@@ -72,7 +72,7 @@ fn long_paragraphs_wrap_to_the_page_width_and_continue_on_new_pages() {
     // 18 pt per line: an A5 page (595.28 pt) holds 33 lines.
     assert!(lines > 33, "{lines} lines");
     let input = format!(
-        r#"{{"v":0,"pages":[{{"size":"A5","children":[{{"t":"text","text":"{words}"}}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"size":"A5","children":[{{"t":"text","text":"{words}"}}]}}]}}"#
     );
     let pdf = engine().render(input.as_bytes()).expect("render");
     assert_eq!(page_count(&pdf), lines.div_ceil(33));
@@ -82,7 +82,7 @@ fn long_paragraphs_wrap_to_the_page_width_and_continue_on_new_pages() {
 fn pages_without_text_need_no_font() {
     let engine = Engine::new(EngineOptions::default()).expect("engine without fonts");
     let pdf = engine
-        .render(br#"{"v":0,"pages":[{},{"children":[{"t":"view"}]}]}"#)
+        .render(br#"{"v":1,"pages":[{},{"children":[{"t":"view"}]}]}"#)
         .expect("render");
     assert_eq!(page_count(&pdf), 2);
 }

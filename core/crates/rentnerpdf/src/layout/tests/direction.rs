@@ -30,7 +30,7 @@ static FONTS: LazyLock<FontSet> = LazyLock::new(|| {
 /// and the document attributes `meta` (JSON object fields, may be empty).
 fn display(meta: &str, children: &str) -> DisplayList {
     let json = format!(
-        r#"{{"v":0,"meta":{{{meta}}},"pages":[{{"className":"p-10","children":[{children}]}}]}}"#
+        r#"{{"v":1,"meta":{{{meta}}},"pages":[{{"className":"p-10","children":[{children}]}}]}}"#
     );
     let limits = Limits::default();
     let ir = crate::decode::decode(json.as_bytes(), &[], &limits).expect("valid document");

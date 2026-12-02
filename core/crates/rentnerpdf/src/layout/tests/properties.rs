@@ -452,7 +452,7 @@ fn regions_json(template: &Template) -> String {
 
 fn document_json(templates: &[Template]) -> String {
     // German, so `hyphens-auto` hyphenates the words.
-    let mut out = String::from(r#"{"v":0,"meta":{"lang":"de"},"pages":["#);
+    let mut out = String::from(r#"{"v":1,"meta":{"lang":"de"},"pages":["#);
     for (index, template) in templates.iter().enumerate() {
         if index > 0 {
             out.push(',');

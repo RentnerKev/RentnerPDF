@@ -249,7 +249,7 @@ fn templated(height: u16, before: usize, table: Value, channel: bool, regions: b
         .collect();
     children.push(table);
     let mut document = json!({
-        "v": 0,
+        "v": 1,
         "pages": [{
             "size": { "width": 300, "height": height },
             "className": "p-[10pt] text-[9pt] leading-[11pt]",

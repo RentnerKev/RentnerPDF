@@ -91,7 +91,7 @@ fn a_document_with_every_node_kind_matches_its_json() {
         "</rpdf-page></rpdf-document>",
     );
     let expected = json(concat!(
-        r#"{"v":0,"meta":{"title":"Invoice 2026-0815","author":"A & B","subject":"S","keywords":["k"],"lang":"de-DE","creator":"Billing","creationDate":"2026-12-01T09:30:00Z"},"#,
+        r#"{"v":1,"meta":{"title":"Invoice 2026-0815","author":"A & B","subject":"S","keywords":["k"],"lang":"de-DE","creator":"Billing","creationDate":"2026-12-01T09:30:00Z"},"#,
         r#""pages":[{"size":"A5","orientation":"landscape","className":"p-page","style":{"paddingTop":10},"letterhead":{"asset":2},"numbering":{"start":3,"format":"lower-roman"},"#,
         r#""footer":{"t":"text","className":"text-xs","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages"}]},"#,
         r#""last":{"header":{"t":"text","text":"Last"}},"#,

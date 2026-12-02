@@ -142,7 +142,7 @@ fn render(json: &str) -> Vec<Page> {
 /// One page `width` × `height` with page classes and children JSON.
 fn page(width: f32, height: f32, class: &str, children: &str) -> String {
     format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":{width},"height":{height}}},"className":"{class}","children":[{children}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"size":{{"width":{width},"height":{height}}},"className":"{class}","children":[{children}]}}]}}"#
     )
 }
 

@@ -179,7 +179,7 @@ fn complex_scripts_and_emoji_sequences_extract_as_written() {
 /// A one-page document with one text node.
 fn one_text(text: &str, attributes: &str) -> String {
     format!(
-        r#"{{"v":0,"pages":[{{"children":[{{"t":"text"{attributes},"text":{}}}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"children":[{{"t":"text"{attributes},"text":{}}}]}}]}}"#,
         serde_json::to_string(text).expect("JSON string")
     )
 }
@@ -187,7 +187,7 @@ fn one_text(text: &str, attributes: &str) -> String {
 #[test]
 fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
     let engine = common::engine();
-    let ir = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"日本 Hallo"},{"t":"text","text":"日"},{"t":"text","text":"ไทย"}]}]}"#;
+    let ir = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"日本 Hallo"},{"t":"text","text":"日"},{"t":"text","text":"ไทย"}]}]}"#;
     let output = engine
         .render_detailed(ir.as_bytes())
         .expect("renders with .notdef");
@@ -246,7 +246,7 @@ fn a_variable_font_embeds_one_instance_per_weight() {
         vec![common::fixture("fonts/OpenSans-Variable-Subset.ttf")],
         Vec::new(),
     );
-    let ir = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Regular"},{"t":"text","className":"font-bold","text":"Bold"},{"t":"text","className":"font-stretch-condensed","text":"Condensed"},{"t":"text","style":{"fontVariationSettings":"'wght' 650"},"text":"Settings"}]}]}"#;
+    let ir = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"Regular"},{"t":"text","className":"font-bold","text":"Bold"},{"t":"text","className":"font-stretch-condensed","text":"Condensed"},{"t":"text","style":{"fontVariationSettings":"'wght' 650"},"text":"Settings"}]}]}"#;
     let output = engine.render_detailed(ir.as_bytes()).expect("render");
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
     let text = String::from_utf8_lossy(&output.pdf);

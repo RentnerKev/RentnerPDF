@@ -1,9 +1,9 @@
 {
-    "v": 0,
+    "v": 1,
     "meta": {
         "title": "Contract fixture",
         "author": "Sample Author",
-        "subject": "Every IR v0 field",
+        "subject": "Every IR v1 field",
         "keywords": ["rentnerpdf", "fixture"],
         "lang": "de-DE"
     },

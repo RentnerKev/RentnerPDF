@@ -137,7 +137,7 @@ pub struct EngineStats {
 /// ```
 /// use rentnerpdf::{InputFormat, RenderInput};
 ///
-/// let json = br#"{"v":0,"pages":[{}]}"#;
+/// let json = br#"{"v":1,"pages":[{}]}"#;
 /// let plain = RenderInput::from(json);
 /// let with_assets = RenderInput::new(json).with_assets(vec![vec![0x89, b'P', b'N', b'G']]);
 /// assert_eq!(plain.ir(), with_assets.ir());

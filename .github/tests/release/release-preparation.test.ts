@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import {
+    npmReleaseMode,
+    verifyNpmRelease,
     verifyPreparedCheckout,
     verifySourceCheckout,
 } from '../../scripts/release/identity.ts'
 import { prepareRelease } from '../../scripts/release/prepare.ts'
-import { checkedPackedArtifact } from '../../scripts/release/publish.ts'
+import { checkedPackedArtifact } from '../../scripts/release/packages.ts'
 import type {
     ReleasePreparationOperations,
     SelectedRelease,
@@ -17,6 +19,7 @@ function fixture() {
     const manifest = {
         name: '@rentnerkev/pdf',
         version: '1.0.0',
+        private: true,
         scripts: { build: 'compile', prepare: 'compile' },
         dependencies: { example: '^1.2.3' },
         exports: { '.': './dist/index.js' },
@@ -78,6 +81,26 @@ function fixture() {
     }
     return { manifest, selected, files, state, commands, writes, operations }
 }
+
+test('npm release uses the committed package version and original release event commit', () => {
+    const input = fixture()
+    expect(() => verifyNpmRelease(commit, input.operations)).toThrow(
+        'committed',
+    )
+    input.manifest.version = input.selected.version
+    expect(() => verifyNpmRelease(otherCommit, input.operations)).toThrow(
+        'event',
+    )
+    expect(verifyNpmRelease(commit, input.operations).commit).toBe(commit)
+})
+
+test('selects staging for the bootstrap and OIDC for stable releases from 1.0.0', () => {
+    expect(npmReleaseMode('0.1.0')).toBe('stage')
+    expect(npmReleaseMode('1.0.0')).toBe('oidc')
+    expect(npmReleaseMode('2.3.4')).toBe('oidc')
+    for (const version of ['0.1.1', '0.2.0', '1.0.0-rc.1'])
+        expect(() => npmReleaseMode(version)).toThrow()
+})
 
 describe('tag-derived release preparation', () => {
     test('validates the tagged source while allowing a stale committed version', () => {

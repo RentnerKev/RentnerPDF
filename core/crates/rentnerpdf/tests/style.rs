@@ -25,7 +25,7 @@ fn strict_engine() -> Engine {
 
 /// A one-page document; `page` and `text` are extra JSON members.
 fn page_with_text(page: &str, text: &str) -> String {
-    format!(r#"{{"v":0,"pages":[{{{page}"children":[{{"t":"text","text":"Ab\nCd"{text}}}]}}]}}"#)
+    format!(r#"{{"v":1,"pages":[{{{page}"children":[{{"t":"text","text":"Ab\nCd"{text}}}]}}]}}"#)
 }
 
 /// The numbers before each occurrence of `operator` in a content stream.
@@ -120,7 +120,7 @@ fn text_size_and_line_height_from_classes() {
 
 #[test]
 fn text_properties_inherit_from_page_and_views() {
-    let input = r##"{"v":0,"pages":[{"className":"text-[#336699] text-[20pt]/[1.2]","children":[
+    let input = r##"{"v":1,"pages":[{"className":"text-[#336699] text-[20pt]/[1.2]","children":[
         {"t":"view","className":"text-[#ff0000]","children":[{"t":"text","text":"Red"}]},
         {"t":"text","text":"Page color"},
         {"t":"text","text":"Own","className":"text-[#00ff00] text-[0.5em]"}
@@ -138,7 +138,7 @@ fn text_properties_inherit_from_page_and_views() {
     let lines = lines(&output);
     assert_close(lines[1].1 - lines[0].1, 24.0);
     let own = self::lines(&render(
-        r##"{"v":0,"pages":[{"className":"text-[20pt]/[1.2]","children":[
+        r##"{"v":1,"pages":[{"className":"text-[20pt]/[1.2]","children":[
             {"t":"text","text":"a\nb","className":"text-[0.5em]"}]}]}"##,
     ));
     assert_close(own[1].1 - own[0].1, 12.0);
@@ -163,7 +163,7 @@ fn palette_colors_and_opacity_reach_the_pdf() {
 fn page_background_repeats_on_overflow_pages() {
     let lines = vec!["Line"; 60].join("\\n");
     let input = format!(
-        r##"{{"v":0,"pages":[{{"size":"A5","className":"bg-[#ff0000] py-[100pt]","children":[{{"t":"text","text":"{lines}"}}]}}]}}"##
+        r##"{{"v":1,"pages":[{{"size":"A5","className":"bg-[#ff0000] py-[100pt]","children":[{{"t":"text","text":"{lines}"}}]}}]}}"##
     );
     let output = render(&input);
     // 18 pt lines between 100 pt padding: (595.28 - 200) / 18 = 21 lines a page.
@@ -203,7 +203,7 @@ fn typed_style_wins_over_classes_and_loses_to_important_ones() {
 
 #[test]
 fn warnings_carry_code_path_class_and_suggestion() {
-    let input = r#"{"v":0,"pages":[{"className":"p-4 hover:p-8","children":[
+    let input = r#"{"v":1,"pages":[{"className":"p-4 hover:p-8","children":[
         {"t":"text","text":"a","className":"pading-4 cursor-pointer"},
         {"t":"text","text":"b","className":"pading-4"},
         {"t":"view","className":"w-[42xx]","style":{"color":"nope"}}
@@ -281,7 +281,7 @@ fn strict_mode_turns_class_and_value_problems_into_errors() {
             WarningCode::InvalidValue,
         ),
     ] {
-        let input = format!(r#"{{"v":0,"pages":[{{{class_name}}}]}}"#);
+        let input = format!(r#"{{"v":1,"pages":[{{{class_name}}}]}}"#);
         let error = strict_engine()
             .render(input.as_bytes())
             .expect_err("strict error");
@@ -290,7 +290,7 @@ fn strict_mode_turns_class_and_value_problems_into_errors() {
         assert_eq!(error.warning(), Some(warning), "{error}");
     }
     let error = strict_engine()
-        .render(br#"{"v":0,"pages":[{"className":"pading-4"}]}"#)
+        .render(br#"{"v":1,"pages":[{"className":"pading-4"}]}"#)
         .expect_err("strict error");
     // The bindings read the code and the warning's code from the front.
     assert_eq!(
@@ -300,7 +300,7 @@ fn strict_mode_turns_class_and_value_problems_into_errors() {
     // Screen variants and classes without paper meaning stay warnings, so
     // components shared with a web UI also render in strict mode.
     let output = strict_engine()
-        .render_detailed(br#"{"v":0,"pages":[{"className":"p-4 sm:p-8 cursor-pointer"}]}"#)
+        .render_detailed(br#"{"v":1,"pages":[{"className":"p-4 sm:p-8 cursor-pointer"}]}"#)
         .expect("render");
     let codes: Vec<WarningCode> = output
         .warnings
@@ -312,7 +312,7 @@ fn strict_mode_turns_class_and_value_problems_into_errors() {
 
 #[test]
 fn sibling_variants_style_alternating_nodes() {
-    let input = r##"{"v":0,"pages":[{"children":[
+    let input = r##"{"v":1,"pages":[{"children":[
         {"t":"text","text":"1","className":"odd:text-[#ff0000] even:text-[#0000ff] last:text-[#00ff00]"},
         {"t":"text","text":"2","className":"odd:text-[#ff0000] even:text-[#0000ff] last:text-[#00ff00]"},
         {"t":"text","text":"3","className":"odd:text-[#ff0000] even:text-[#0000ff] last:text-[#00ff00]"}
@@ -345,12 +345,12 @@ fn class_strings_over_the_limits_are_rejected() {
     })
     .expect("engine");
     let long = limited
-        .render(br#"{"v":0,"pages":[{"className":"p-4 m-4 w-full h-full"}]}"#)
+        .render(br#"{"v":1,"pages":[{"className":"p-4 m-4 w-full h-full"}]}"#)
         .expect_err("too long");
     assert_eq!(long.code(), ErrorCode::LimitExceeded);
     assert_eq!(long.path(), Some("pages[0].className"));
     let many = limited
-        .render(br#"{"v":0,"pages":[{"children":[{"t":"view","className":"p-1 p-2 p-3"}]}]}"#)
+        .render(br#"{"v":1,"pages":[{"children":[{"t":"view","className":"p-1 p-2 p-3"}]}]}"#)
         .expect_err("too many classes");
     assert_eq!(many.code(), ErrorCode::LimitExceeded);
     assert_eq!(many.path(), Some("pages[0].children[0].className"));
@@ -359,9 +359,9 @@ fn class_strings_over_the_limits_are_rejected() {
 #[test]
 fn typed_style_is_validated_by_the_decoder() {
     for input in [
-        r#"{"v":0,"pages":[{"style":{"colour":"red"}}]}"#,
-        r#"{"v":0,"pages":[{"style":{"display":"table"}}]}"#,
-        r#"{"v":0,"pages":[{"style":{"fontWeight":"bold"}}]}"#,
+        r#"{"v":1,"pages":[{"style":{"colour":"red"}}]}"#,
+        r#"{"v":1,"pages":[{"style":{"display":"table"}}]}"#,
+        r#"{"v":1,"pages":[{"style":{"fontWeight":"bold"}}]}"#,
     ] {
         let error = engine().render(input.as_bytes()).expect_err(input);
         assert_eq!(error.code(), ErrorCode::InvalidDocument, "{input}");
@@ -423,7 +423,7 @@ fn alignment_and_line_width_follow_the_content_box() {
     let words = vec!["word"; 60].join(" ");
     let count = |class: &str| {
         let input = format!(
-            r#"{{"v":0,"pages":[{{"className":"{class}","children":[{{"t":"text","text":"{words}"}}]}}]}}"#
+            r#"{{"v":1,"pages":[{{"className":"{class}","children":[{{"t":"text","text":"{words}"}}]}}]}}"#
         );
         lines(&render(&input)).len()
     };
@@ -435,7 +435,7 @@ fn line_breaking_classes_and_typed_style_reach_the_text_pipeline() {
     let words = "Zahlungserinnerung Rechnungsbetrag Lieferbedingungen ".repeat(8);
     let pdf = |text: &str| {
         let input = format!(
-            r#"{{"v":0,"meta":{{"lang":"de"}},"pages":[{{"className":"px-[220pt]","children":[{{"t":"text","text":"{words}"{text}}}]}}]}}"#
+            r#"{{"v":1,"meta":{{"lang":"de"}},"pages":[{{"className":"px-[220pt]","children":[{{"t":"text","text":"{words}"{text}}}]}}]}}"#
         );
         render(&input)
     };
@@ -474,7 +474,7 @@ fn line_breaking_classes_and_typed_style_reach_the_text_pipeline() {
 fn hyphens_auto_without_patterns_has_no_effect_and_warns() {
     let document = |lang: &str, view_lang: &str| {
         format!(
-            r#"{{"v":0{lang},"pages":[{{"children":[{{"t":"view"{view_lang},"className":"hyphens-auto","children":[{{"t":"text","text":"Silbentrennung"}}]}}]}}]}}"#
+            r#"{{"v":1{lang},"pages":[{{"children":[{{"t":"view"{view_lang},"className":"hyphens-auto","children":[{{"t":"text","text":"Silbentrennung"}}]}}]}}]}}"#
         )
     };
     let warnings = |input: &str| {
@@ -517,7 +517,7 @@ fn hyphens_auto_without_patterns_has_no_effect_and_warns() {
 
 #[test]
 fn table_cells_take_vertical_align_utilities_and_column_widths_warn() {
-    let input = r#"{"v":0,"pages":[{"children":[{"t":"table",
+    let input = r#"{"v":1,"pages":[{"children":[{"t":"table",
         "columns":[{"width":"abc"},{"width":"1fr"}],
         "children":[{"t":"row","className":"align-bottom","children":[
             {"t":"cell","className":"align-top align-[4px]","children":[{"t":"text","text":"a"}]},

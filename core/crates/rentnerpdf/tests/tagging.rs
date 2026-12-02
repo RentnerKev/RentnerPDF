@@ -13,7 +13,7 @@ use structure::{all, outline};
 /// A tagged document of 300 × 200 pt pages with these pages' JSON.
 fn tagged(pages: &[&str]) -> String {
     format!(
-        r#"{{"v":0,"meta":{{"title":"Report","lang":"en"}},"tagged":true,"pages":[{}]}}"#,
+        r#"{{"v":1,"meta":{{"title":"Report","lang":"en"}},"tagged":true,"pages":[{}]}}"#,
         pages.join(",")
     )
 }
@@ -308,7 +308,7 @@ fn text_in_another_language_gets_a_span_in_a_cell() {
 
 #[test]
 fn pdf_ua_1_writes_its_identification() {
-    let json = r#"{"v":0,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[{"t":"text","text":"Hello"}]}]}"#;
+    let json = r#"{"v":1,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[{"t":"text","text":"Hello"}]}]}"#;
     let pdf = render(json);
     let text = String::from_utf8_lossy(&pdf);
     assert!(text.contains("/MarkInfo<</Marked true"));
@@ -326,14 +326,14 @@ fn pdf_ua_1_writes_its_identification() {
 
 #[test]
 fn pdf_ua_1_combines_with_pdf_a() {
-    let json = r#"{"v":0,"meta":{"title":"Report","lang":"en","creationDate":"2026-12-01"},"standards":["pdf-a-3b","pdf-ua-1"],"pages":[{"children":[{"t":"text","role":"h1","text":"Hello"}]}]}"#;
+    let json = r#"{"v":1,"meta":{"title":"Report","lang":"en","creationDate":"2026-12-01"},"standards":["pdf-a-3b","pdf-ua-1"],"pages":[{"children":[{"t":"text","role":"h1","text":"Hello"}]}]}"#;
     let pdf = render(json);
     let text = String::from_utf8_lossy(&pdf);
     assert!(text.contains("pdfaid:part>3<"), "PDF/A identification");
     assert!(text.contains("pdfuaid:part>1<"), "PDF/UA identification");
     assert_eq!(outline(&pdf), "Document{Lang=en}(H1{T=Hello}(mc))");
 
-    let twice = r#"{"v":0,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1","pdf-ua-1"],"pages":[{}]}"#;
+    let twice = r#"{"v":1,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1","pdf-ua-1"],"pages":[{}]}"#;
     let error = engine().render(twice).expect_err("selected twice");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
     assert_eq!(error.path(), Some("standards[1]"));
@@ -343,7 +343,7 @@ fn pdf_ua_1_combines_with_pdf_a() {
 fn pdf_ua_1_needs_title_language_alt_text_and_no_letterhead() {
     let without = |meta: &str| {
         format!(
-            r#"{{"v":0,"meta":{meta},"standards":["pdf-ua-1"],"pages":[{{"children":[{{"t":"text","text":"Hi"}}]}}]}}"#
+            r#"{{"v":1,"meta":{meta},"standards":["pdf-ua-1"],"pages":[{{"children":[{{"t":"text","text":"Hi"}}]}}]}}"#
         )
     };
     let error = engine()
@@ -357,14 +357,14 @@ fn pdf_ua_1_needs_title_language_alt_text_and_no_letterhead() {
     assert_eq!(error.code(), ErrorCode::StandardViolation);
     assert_eq!(error.path(), Some("meta.lang"));
 
-    let image = r#"{"v":0,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[{"t":"view","children":[{"t":"image","asset":0}]}]}]}"#;
+    let image = r#"{"v":1,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[{"t":"view","children":[{"t":"image","asset":0}]}]}]}"#;
     let error = engine()
         .render(RenderInput::new(image.as_bytes()).with_assets(vec![fixture("images/rgb.png")]))
         .expect_err("no alt");
     assert_eq!(error.code(), ErrorCode::StandardViolation);
     assert_eq!(error.path(), Some("pages[0].children[0].children[0]"));
 
-    let letterhead = r#"{"v":0,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"letterhead":{"asset":0}}]}"#;
+    let letterhead = r#"{"v":1,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"letterhead":{"asset":0}}]}"#;
     let error = engine()
         .render(
             RenderInput::new(letterhead.as_bytes())
@@ -452,7 +452,7 @@ fn unknown_roles_warn_once_and_strict_mode_rejects_them() {
 fn untagged_documents_have_no_structure() {
     let document = |tagged: &str| {
         format!(
-            r#"{{"v":0,"meta":{{"title":"T","lang":"en"}}{tagged},"pages":[{{"children":[{{"t":"text","role":"h1","text":"Hi"}},{{"t":"view","href":"https://example.com","children":[{{"t":"text","text":"Link"}}]}}]}}]}}"#
+            r#"{{"v":1,"meta":{{"title":"T","lang":"en"}}{tagged},"pages":[{{"children":[{{"t":"text","role":"h1","text":"Hi"}},{{"t":"view","href":"https://example.com","children":[{{"t":"text","text":"Link"}}]}}]}}]}}"#
         )
     };
     let plain = render(&document(""));
@@ -495,7 +495,7 @@ fn tagged_output_is_deterministic() {
 #[test]
 fn the_markup_path_reads_the_tagging_fields() {
     let markup = br#"<rpdf-document title="Report" lang="en" standards="[&quot;pdf-ua-1&quot;]" tagged=""><rpdf-page><rpdf-view role="figure" alt="Chart"><rpdf-text>Q1</rpdf-text></rpdf-view><rpdf-table><rpdf-row header=""><rpdf-cell scope="both"><rpdf-text>Item</rpdf-text></rpdf-cell></rpdf-row></rpdf-table></rpdf-page></rpdf-document>"#;
-    let json = r#"{"v":0,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],"tagged":true,"pages":[{"children":[{"t":"view","role":"figure","alt":"Chart","children":[{"t":"text","text":"Q1"}]},{"t":"table","children":[{"t":"row","header":true,"children":[{"t":"cell","scope":"both","children":[{"t":"text","text":"Item"}]}]}]}]}]}"#;
+    let json = r#"{"v":1,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],"tagged":true,"pages":[{"children":[{"t":"view","role":"figure","alt":"Chart","children":[{"t":"text","text":"Q1"}]},{"t":"table","children":[{"t":"row","header":true,"children":[{"t":"cell","scope":"both","children":[{"t":"text","text":"Item"}]}]}]}]}]}"#;
     let from_markup = engine()
         .render(RenderInput::markup(markup))
         .expect("markup");

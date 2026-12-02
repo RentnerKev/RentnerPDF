@@ -27,7 +27,7 @@ export type InternalChannelRange = ir.ChannelRange
 export const minimal = { pages: [] } satisfies DocumentInput
 
 export const full = {
-    v: 0,
+    v: 1,
     meta: { title: 'Invoice', keywords: ['a'], lang: 'de-DE' },
     pages: [
         {
@@ -109,7 +109,7 @@ export const viewFieldsMatch: Equal<
 > = true
 
 export const unknownNode = {
-    // @ts-expect-error -- `list` is not an IR v0 node kind.
+    // @ts-expect-error -- `list` is not an IR v1 node kind.
     pages: [{ children: [{ t: 'list' }] }],
 } satisfies DocumentInput
 

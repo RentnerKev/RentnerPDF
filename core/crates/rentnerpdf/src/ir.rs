@@ -1,8 +1,8 @@
-//! Document IR v0: the JSON contract between the TypeScript API and the engine.
+//! Document IR v1: the JSON contract between the TypeScript API and the engine.
 //!
 //! These Rust types are authoritative. `examples/generate-ir-types.rs` derives
 //! `web/src/ir/ir.generated.ts` from them (feature `typescript`). Lengths are
-//! PDF points (1/72 in). v0 grows with Phase 1; it is not stable before 1.0.
+//! PDF points (1/72 in). The IR becomes stable with package version 1.0.0.
 
 mod fields;
 mod standard;
@@ -35,7 +35,24 @@ pub(crate) use template::{MAX_NUMBERING_START, RegionKind, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};
 
 /// IR version this engine reads.
-pub const IR_VERSION: u32 = 0;
+pub const IR_VERSION: u32 = 1;
+
+mod present {
+    use serde::{Deserialize, Deserializer, de::Error};
+
+    // Missing fields get their default, while only page variant overrides
+    // interpret an explicit null as a value.
+    pub(super) fn deserialize<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+    where
+        D: Deserializer<'de>,
+        T: Deserialize<'de>,
+    {
+        let value = Option::deserialize(deserializer)?;
+        value
+            .map(Some)
+            .ok_or_else(|| D::Error::custom("omit the optional IR field instead of passing null"))
+    }
+}
 
 /// A complete document: metadata and pages in order.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -49,7 +66,8 @@ pub struct Document {
     pub meta: Meta,
     pub pages: Vec<Page>,
     /// The columnar channel with the cells of data-driven tables.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub channel: Option<DataChannel>,
     /// Standards the PDF conforms to, at most one of each family, for
     /// example `["pdf-a-3b"]`.
@@ -61,15 +79,17 @@ pub struct Document {
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Attachment>>", optional))]
     pub attachments: Vec<Attachment>,
     /// The Factur-X / ZUGFeRD descriptor in the XMP metadata.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "facturX")]
-    #[cfg_attr(feature = "typescript", ts(rename = "facturX", optional))]
+    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "facturX", optional))]
     pub factur_x: Option<FacturX>,
     /// Writes a tagged PDF: a structure tree in reading order (headings,
     /// paragraphs, lists, tables with their headers, figures with alt
     /// text, links), with headers, footers, page numbers and decoration
     /// marked as artifacts. Default `false`; the standard `pdf-ua-1`
     /// implies it.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub tagged: Option<bool>,
 }
 
@@ -96,13 +116,19 @@ impl Document {
 #[serde(deny_unknown_fields)]
 pub struct DataChannel {
     /// Asset index of the text cells, concatenated as one UTF-8 buffer.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text: Option<u32>,
     /// Asset index of one `u32` per text cell: where it ends in `text`,
     /// in UTF-16 code units (JavaScript string lengths) from the start.
     /// A cell starts where the previous one ends.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub ends: Option<u32>,
     /// Asset index of one `f64` per number cell: an integer in minor units
     /// within ±(2^53 − 1), or NaN for an empty cell.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub values: Option<u32>,
 }
 
@@ -111,26 +137,39 @@ pub struct DataChannel {
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct Meta {
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub title: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub author: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub subject: Option<String>,
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<String>>", optional))]
     pub keywords: Vec<String>,
     /// Natural language of the document as a BCP 47 tag, for example `de-DE`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub lang: Option<String>,
     /// Base direction of every page, like `dir` on HTML's root element;
     /// nodes inherit it unless they set their own.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub dir: Option<Dir>,
     /// The application that created the content, for example `Billing 4.2`.
     /// The producer is always `RentnerPDF` with its version.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub creator: Option<String>,
     /// Creation date, for example `2026-12-01T09:30:00Z`: a date
     /// (`YYYY-MM-DD`) or a date and time (`THH:MM`, optional `:SS` and
     /// fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
     /// no default, so the same input always gives the same bytes.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "creationDate")]
-    #[cfg_attr(feature = "typescript", ts(rename = "creationDate"))]
+    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "creationDate"))]
     pub creation_date: Option<String>,
 }
 
@@ -144,9 +183,13 @@ pub struct Meta {
 pub struct Bookmark {
     /// The entry's text; text nodes default to their text, other nodes
     /// need one.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub title: Option<String>,
     /// Nesting level from 1; defaults to the heading level of a heading,
     /// else 1.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub level: Option<u8>,
 }
 
@@ -204,38 +247,48 @@ pub struct Page {
     pub orientation: Orientation,
     /// Tailwind CSS v4 utility classes for the page box, for example `p-page`
     /// for the page margins or `bg-paper`.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "className")]
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub style: Option<Style>,
     /// A page of an existing PDF drawn behind the content of every page of
     /// this template, for example company stationery.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub letterhead: Option<Letterhead>,
     /// Content at the top of every page's content box, laid out at the
     /// content width; placeholders in it show each page's values.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub header: Option<Node>,
     /// Content at the bottom of every page's content box.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub footer: Option<Node>,
     /// Overrides for the template's first page.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub first: Option<PageVariant>,
     /// Overrides for odd pages (page 1, 3, … of the document).
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub odd: Option<PageVariant>,
     /// Overrides for even pages of the document.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub even: Option<PageVariant>,
     /// Overrides for the template's last page, the page where its content
     /// ends.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub last: Option<PageVariant>,
     /// Restarts or restyles the page numbers from this template on.
-    #[cfg_attr(feature = "typescript", ts(optional))]
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub numbering: Option<PageNumbering>,
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
@@ -253,6 +306,8 @@ pub struct Letterhead {
     /// (D-06).
     pub asset: u32,
     /// Page of the PDF, from 0; default 0.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub page: Option<u32>,
 }
 
@@ -373,29 +428,46 @@ pub struct ViewNode {
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
     pub children: Vec<Node>,
     /// Tailwind CSS v4 utility classes, for example `flex gap-4`.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "className")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub style: Option<Style>,
     /// Structure role for tagged PDF: `section`, `article`, `part`, `div`,
     /// `blockquote`, `caption`, `figure` (with `alt`), `list`, `listitem`,
     /// `label`, `p`, `h1`–`h6`, `presentation` (no element of its own, the
     /// default) or `artifact` (decoration: the subtree is left out of the
     /// structure).
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub role: Option<String>,
     /// Replacement text for assistive technology; describes a `figure`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub alt: Option<String>,
     /// Language of this subtree as a BCP 47 tag.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub lang: Option<String>,
     /// Base direction of this subtree.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub dir: Option<Dir>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub id: Option<String>,
     /// Makes the box a link: `#id` jumps to the node with that `id`; an
     /// `http`, `https`, `mailto` or `tel` URI opens in the viewer's
     /// application. Each page fragment of the box is clickable.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub href: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<BookmarkSetting>,
     /// Running markers set where the box starts (`{ name, value }`), shown
@@ -414,24 +486,39 @@ pub struct TextNode {
     /// `marker`) that the engine fills per page.
     pub text: TextContent,
     /// Tailwind CSS v4 utility classes, for example `text-sm text-gray-600`.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "className")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub style: Option<Style>,
     /// Structure role for tagged PDF: `p` (the default), `h1`–`h6`,
     /// `caption`, `blockquote`, `code`, `label` (a list item's bullet or
     /// number), `presentation` (the text belongs to the enclosing element)
     /// or `artifact` (decoration, left out of the structure).
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub role: Option<String>,
     /// Language of this text as a BCP 47 tag.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub lang: Option<String>,
     /// Base direction of this text; `auto` detects it per line.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub dir: Option<Dir>,
     /// Replacement text for assistive technology.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub alt: Option<String>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub id: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<BookmarkSetting>,
     /// Running markers set where the text starts; a marker without a value
@@ -452,18 +539,29 @@ pub struct ImageNode {
     /// JSON; bytes never travel inside the IR (D-06).
     pub asset: u32,
     /// Replacement text for assistive technology.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub alt: Option<String>,
     /// Tailwind CSS v4 utility classes, for example `w-32 object-contain`.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "className")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub style: Option<Style>,
     /// Structure role for tagged PDF: `figure` (the default) or
     /// `artifact` for a decorative image, which needs no `alt`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub role: Option<String>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub id: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<BookmarkSetting>,
 }
@@ -480,18 +578,29 @@ pub struct SvgNode {
     /// the JSON (D-06).
     pub asset: u32,
     /// Replacement text for assistive technology.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub alt: Option<String>,
     /// Tailwind CSS v4 utility classes, for example `w-48 object-contain`.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "className")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub style: Option<Style>,
     /// Structure role for tagged PDF: `figure` (the default) or
     /// `artifact` for a decorative graphic, which needs no `alt`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub role: Option<String>,
     /// Anchor name that links (`#id`) and the outline point to; unique in
     /// the document.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub id: Option<String>,
+    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<BookmarkSetting>,
 }

@@ -8,10 +8,10 @@ use rentnerpdf::{Engine, EngineOptions, ErrorCode, RenderInput, WarningCode};
 
 /// Hebrew text, which the bundled Noto Sans does not cover, next to Latin.
 const MIXED: &str =
-    r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Rechnung"},{"t":"text","text":"שלום"}]}]}"#;
+    r#"{"v":1,"pages":[{"children":[{"t":"text","text":"Rechnung"},{"t":"text","text":"שלום"}]}]}"#;
 
 /// Latin text only.
-const LATIN: &str = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Rechnung"}]}]}"#;
+const LATIN: &str = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"Rechnung"}]}]}"#;
 
 fn hebrew() -> Vec<u8> {
     fixture("fonts/NotoSansHebrew-Regular.ttf")
@@ -79,7 +79,7 @@ fn later_fonts_never_change_the_default_family() {
     // Open Sans covers this text; text without a family stays in the
     // bundled default family all the same.
     let open_sans = || fixture("fonts/OpenSans-Variable-Subset.ttf");
-    let regular = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"Regular"}]}]}"#;
+    let regular = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"Regular"}]}]}"#;
     let engine = default_engine();
     let before = engine.render(regular.as_bytes()).expect("before");
     engine.register_font(open_sans()).expect("valid font");

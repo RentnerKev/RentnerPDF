@@ -746,7 +746,7 @@ Review of 01.12.2026 (Phase 7a) over every export of the nine entries — runtim
 - [x] Mark the `@experimental` candidates (JSDoc `@experimental` and a docs badge). **Marked** in JSDoc (Rust: rustdoc and the Cargo feature comments) and in the usage guide, which states that experimental parts are exempt from SemVer in 1.x until promoted.
 - [x] Lifecycle: keep `close()` cancelling renders in progress (alternative: drain, with an `abort` option). **Kept.**
 - [x] IR v1: accept the forward-compatibility rules in [04](04-architecture.md#ir-versioning-and-forward-compatibility-phase-7a), including "must understand" for unknown fields and `null` only where it has a meaning. **Accepted.**
-- [x] IR v1: flip `IR_VERSION` to 1 (Rust and TypeScript together) with the release candidate; v0 documents are then refused with the version error. **Accepted;** the flip is a release candidate preparation step, `IR_VERSION` is still 0.
+- [x] IR v1 runs in Rust and TypeScript for the `0.1.0` release candidate. Engines reject v0 documents with the version error.
 - [x] Keep the worker protocol tag at `rentnerpdf-worker/1` until the first publication, then bump it with every protocol change. **Kept** (the `version` field in `ready` is additive).
 
 Also decided on 02.12.2026: D-18, npm only (a crates.io release is revisited after 1.0, see [09](09-delivery.md#d-18--publish-the-rust-crate)); the Dutch hyphenation patterns stay optional (`hyphenation-dutch`); upstream bug reports and a stricter cargo-deny policy are not pursued for now.

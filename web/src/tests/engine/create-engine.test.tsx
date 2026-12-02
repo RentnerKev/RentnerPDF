@@ -69,9 +69,9 @@ describe('createEngine', () => {
         expect(Buffer.compare(asyncPdf, engine.renderSync(contract))).toBe(0)
     })
 
-    test('reports invalid documents with code and path', async () => {
+    test('rejects IR v0 with the version error', async () => {
         const engine = await createEngine({ fonts: [font] })
-        const invalid = { ...hello, v: 1 }
+        const invalid = { ...hello, v: 0 }
         const error = await engine
             .render(invalid)
             .catch((caught: unknown) => caught)

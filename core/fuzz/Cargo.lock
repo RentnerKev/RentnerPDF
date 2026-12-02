@@ -703,7 +703,7 @@ dependencies = [
 
 [[package]]
 name = "rentnerpdf"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64",
  "gif",
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "rentnerpdf-fuzz"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libfuzzer-sys",
  "rentnerpdf",

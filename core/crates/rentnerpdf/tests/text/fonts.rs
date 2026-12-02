@@ -446,7 +446,7 @@ fn name_records_the_pdf_writer_drops_are_not_checked() {
         ..EngineOptions::default()
     })
     .expect("the font registers");
-    let json = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"ABC abc"}]}]}"#;
+    let json = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"ABC abc"}]}]}"#;
     let pdf = engine.render(json.as_bytes()).expect("render");
     assert!(pdf.starts_with(b"%PDF-"));
 }
@@ -460,7 +460,7 @@ fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
         ..EngineOptions::default()
     })
     .expect("the font registers");
-    let json = r#"{"v":0,"pages":[{"children":[{"t":"text","text":"ABC abc"}]}]}"#;
+    let json = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"ABC abc"}]}]}"#;
     match engine.render(json.as_bytes()) {
         Ok(pdf) => assert!(pdf.starts_with(b"%PDF-")),
         Err(error) => assert_ne!(error.code(), ErrorCode::Internal, "{error}"),

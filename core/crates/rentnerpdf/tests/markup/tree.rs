@@ -15,7 +15,7 @@ fn blank_text_between_boxes_is_ignored() {
     assert_eq!(
         document,
         json(
-            r#"{"v":0,"pages":[{"children":[{"t":"view","children":[{"t":"text","text":"a"}]}]}]}"#
+            r#"{"v":1,"pages":[{"children":[{"t":"view","children":[{"t":"text","text":"a"}]}]}]}"#
         )
     );
 }
@@ -159,7 +159,7 @@ fn text_runs_and_placeholders_build_paragraphs() {
     assert_eq!(
         document,
         json(concat!(
-            r#"{"v":0,"pages":[{"children":["#,
+            r#"{"v":1,"pages":[{"children":["#,
             r#"{"t":"text","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages","scope":"section","format":"upper-roman"}]},"#,
             r#"{"t":"text","text":[{"t":"marker","name":"chapter","select":"first-except"},{"t":"pageNumber"}]},"#,
             r#"{"t":"text","text":""},"#,
@@ -262,7 +262,7 @@ fn slots_become_headers_and_footers() {
     assert_eq!(
         document,
         json(concat!(
-            r#"{"v":0,"pages":[{"#,
+            r#"{"v":1,"pages":[{"#,
             r#""header":{"t":"text","text":"H"},"#,
             r#""footer":{"t":"view","children":[{"t":"text","text":"F1"},{"t":"text","text":"F2"}]},"#,
             r#""first":{"header":null,"letterhead":{"asset":1,"page":2}},"#,

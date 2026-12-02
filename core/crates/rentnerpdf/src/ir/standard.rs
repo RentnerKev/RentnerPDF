@@ -72,21 +72,27 @@ pub struct Attachment {
     pub name: String,
     /// MIME type, for example `text/xml` or `application/pdf`. Required by
     /// PDF/A-3.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "mimeType")]
-    #[cfg_attr(feature = "typescript", ts(rename = "mimeType"))]
+    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "mimeType"))]
     pub mime_type: Option<String>,
     /// A description viewers show next to the file. Required by PDF/A-3.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub description: Option<String>,
     /// How the file relates to the document (`/AFRelationship`); default
     /// `Unspecified`. Written in PDF/A-3, whose associated files carry it;
     /// other PDFs (PDF 1.7) have no associated files.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub relationship: Option<Relationship>,
     /// The file's modification date, in the format of `meta.creationDate`.
     /// The engine never reads the clock: without it the file has no date,
     /// except in PDF/A-3, which requires one and gets the document's
     /// `creationDate`.
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "modificationDate")]
-    #[cfg_attr(feature = "typescript", ts(rename = "modificationDate"))]
+    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "modificationDate"))]
     pub modification_date: Option<String>,
 }
 
@@ -124,8 +130,9 @@ pub struct FacturX {
     pub conformance_level: FacturXLevel,
     /// The attachment that holds the invoice XML; default `factur-x.xml`
     /// (XRechnung in ZUGFeRD uses `xrechnung.xml`).
+    #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "documentFileName")]
-    #[cfg_attr(feature = "typescript", ts(rename = "documentFileName"))]
+    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "documentFileName"))]
     pub document_file_name: Option<String>,
 }
 

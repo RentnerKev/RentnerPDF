@@ -629,7 +629,7 @@ export interface TextProps<TNode> extends TextAttributes {
      * Strings and numbers, concatenated, and the placeholders `PageNumber`,
      * `TotalPages` and `Marker`; components inside `Text` may return them
      * too. Nested elements such as `View` or a nested `Text` are not part of
-     * IR v0 yet and fail with `INVALID_DOCUMENT`.
+     * the IR and fail with `INVALID_DOCUMENT`.
      */
     readonly children?: TNode
 }

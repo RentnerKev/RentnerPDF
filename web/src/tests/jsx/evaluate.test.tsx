@@ -188,7 +188,7 @@ describe('renderToIr', () => {
             </Document>,
         )
         expect(JSON.stringify(ir)).toBe(
-            '{"v":0,"pages":[{"children":[{"t":"text","text":""}]}]}',
+            '{"v":1,"pages":[{"children":[{"t":"text","text":""}]}]}',
         )
     })
 })

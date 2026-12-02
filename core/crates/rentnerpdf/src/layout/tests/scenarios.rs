@@ -47,7 +47,7 @@ fn band_items(laid: &Laid, path: &str) -> Vec<Vec<u32>> {
 /// One page template 200 pt wide and `height` tall, without padding.
 fn document(height: f32, class: &str, children: &[String]) -> Laid {
     lay_out(&format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":{height}}},"className":"{class}","children":[{}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":{height}}},"className":"{class}","children":[{}]}}]}}"#,
         children.join(",")
     ))
 }
@@ -155,7 +155,7 @@ fn text_boxes_are_as_tall_as_their_lines_when_a_word_overflows_them() {
     // at its min-content width instead, the box was one line shorter than
     // its lines, and the kept-together text spanned two pages.
     let laid = lay_out(
-        r#"{"v":0,"pages":[{"size":{"width":150,"height":461},"className":"p-[24pt] text-[10pt]","children":[
+        r#"{"v":1,"pages":[{"size":{"width":150,"height":461},"className":"p-[24pt] text-[10pt]","children":[
             {"t":"view","className":"p-[4pt]","children":[
                 {"t":"text","text":"Rechnung invoice Betrag Kundennummer a total Lieferung Position of net tax Übertrag","className":"text-[14pt] break-inside-avoid"}]}]}]}"#,
     );
@@ -452,7 +452,7 @@ fn flex_columns_fragment_between_and_inside_items() {
 
 #[test]
 fn pages_without_content_render_once() {
-    let empty = lay_out(r#"{"v":0,"pages":[{},{"children":[{"t":"view"}]}]}"#);
+    let empty = lay_out(r#"{"v":1,"pages":[{},{"children":[{"t":"view"}]}]}"#);
     assert_eq!(empty.page_count(), 2);
     // A trailing forced break does not add an empty page.
     let trailing = document(90.0, "", &[text(1, ""), view("break-after-page", &[])]);
@@ -462,7 +462,7 @@ fn pages_without_content_render_once() {
 #[test]
 fn page_templates_repeat_their_padding_and_size() {
     let laid = lay_out(&format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":100}},"className":"pt-[10pt] pb-[20pt]","children":[{}]}},{{"size":"A5","children":[{}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":100}},"className":"pt-[10pt] pb-[20pt]","children":[{}]}},{{"size":"A5","children":[{}]}}]}}"#,
         text(10, ""),
         text(1, "")
     ));
@@ -486,7 +486,7 @@ fn generated_pages_count_against_the_page_limit() {
         ..Limits::default()
     };
     let json = format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":200,"height":90}},"children":[{}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":90}},"children":[{}]}}]}}"#,
         text(20, "")
     );
     let error = try_lay_out(&json, &limits).err().expect("too many pages");
@@ -496,7 +496,7 @@ fn generated_pages_count_against_the_page_limit() {
 #[test]
 fn text_transform_and_letter_spacing_reach_the_text_pipeline() {
     let laid = lay_out(
-        r#"{"v":0,"pages":[{"children":[
+        r#"{"v":1,"pages":[{"children":[
             {"t":"text","text":"Straße groß","className":"uppercase"},
             {"t":"view","className":"capitalize","children":[
                 {"t":"text","text":"hello wörld (again) o'neil 2nd"}]},

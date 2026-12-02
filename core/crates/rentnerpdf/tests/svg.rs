@@ -15,7 +15,7 @@ fn chart() -> Vec<u8> {
 /// A 300 × 300 pt page with the given children (JSON).
 fn document(children: &str) -> String {
     format!(
-        r#"{{"v":0,"pages":[{{"size":{{"width":300,"height":300}},"children":[{children}]}}]}}"#
+        r#"{{"v":1,"pages":[{{"size":{{"width":300,"height":300}},"children":[{children}]}}]}}"#
     )
 }
 

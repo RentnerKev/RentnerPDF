@@ -1,4 +1,5 @@
 // Generated from core/crates/rentnerpdf/src/ir.rs by `bun run ir:generate`. Do not edit.
+// IR schema version: 1.
 
 export type Document = { 
 /**

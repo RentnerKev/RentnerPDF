@@ -76,9 +76,13 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Override<T> {
 pub struct PageNumbering {
     /// The number of the template's first page; without it, numbering
     /// continues from the previous page. From 1.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub start: Option<u32>,
     /// How `pageNumber` placeholders and the PDF page labels write the
     /// numbers; default decimal.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
 

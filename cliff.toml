@@ -1,7 +1,7 @@
 [changelog]
-header = ""
+header = "# Changelog\n\n"
 body = """
-## Changelog
+## {{ version | default(value="Unreleased") }}
 
 {% if previous.version -%}
 [{{ previous.version }}...{{ version }}](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/compare/{{ previous.version }}...{{ version }})

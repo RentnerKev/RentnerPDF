@@ -17,7 +17,7 @@ fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, rentnerpdf::Error
 fn document(letterhead: &str, lines: usize) -> String {
     let text: Vec<String> = (1..=lines).map(|line| format!("Line {line}")).collect();
     format!(
-        r#"{{"v":0,"pages":[{{"className":"p-[20mm] bg-amber-50","letterhead":{letterhead},"children":[{{"t":"text","text":"{}"}}]}}]}}"#,
+        r#"{{"v":1,"pages":[{{"className":"p-[20mm] bg-amber-50","letterhead":{letterhead},"children":[{{"t":"text","text":"{}"}}]}}]}}"#,
         text.join("\\n")
     )
 }
@@ -73,7 +73,7 @@ fn letterhead_errors_point_at_the_letterhead() {
 
     // A buffer is a letterhead or an image, not both.
     let json =
-        r#"{"v":0,"pages":[{"letterhead":{"asset":0},"children":[{"t":"image","asset":0}]}]}"#;
+        r#"{"v":1,"pages":[{"letterhead":{"asset":0},"children":[{"t":"image","asset":0}]}]}"#;
     let error = render(json, vec![letterhead()]).expect_err("two kinds");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
     assert_eq!(error.path(), Some("pages[0].children[0].asset"));
@@ -162,8 +162,8 @@ fn with_parse_budget(bytes: u64) -> Engine {
 fn letterhead_work_is_per_render_and_cache_hits_use_the_same_budget() {
     let engine = with_parse_budget(13_000);
     let pdf = hand_built_pdf("<<>>", "[3 0 R]");
-    let reused = r#"{"v":0,"pages":[{"letterhead":{"asset":0}},{"letterhead":{"asset":0}}]}"#;
-    let two = r#"{"v":0,"pages":[{"letterhead":{"asset":0}},{"letterhead":{"asset":1}}]}"#;
+    let reused = r#"{"v":1,"pages":[{"letterhead":{"asset":0}},{"letterhead":{"asset":0}}]}"#;
+    let two = r#"{"v":1,"pages":[{"letterhead":{"asset":0}},{"letterhead":{"asset":1}}]}"#;
     let render_one =
         || engine.render(RenderInput::new(reused.as_bytes()).with_assets(vec![pdf.clone()]));
     render_one().expect("the same embedded page is counted once");

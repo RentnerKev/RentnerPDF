@@ -10,7 +10,7 @@ use rentnerpdf::RenderInput;
 mod engine;
 
 fuzz_target!(|pdf: &[u8]| {
-    let json = r#"{"v":0,"pages":[{"size":{"width":300,"height":300},"letterhead":{"asset":0},"children":[{"t":"text","text":"Rechnung"}]}]}"#;
+    let json = r#"{"v":1,"pages":[{"size":{"width":300,"height":300},"letterhead":{"asset":0},"children":[{"t":"text","text":"Rechnung"}]}]}"#;
     engine::render(
         engine::engine(),
         RenderInput::new(json.as_bytes()).with_assets(vec![pdf.to_vec()]),

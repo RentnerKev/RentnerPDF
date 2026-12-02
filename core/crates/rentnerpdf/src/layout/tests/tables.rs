@@ -21,7 +21,7 @@ fn row(cells: Vec<Value>) -> Value {
 /// A document with one page of `width` × `height` points without padding.
 fn document(width: f32, height: f32, children: Vec<Value>) -> String {
     json!({
-        "v": 0,
+        "v": 1,
         "pages": [{
             "size": { "width": width, "height": height },
             "className": "text-[10pt] leading-[12pt]",

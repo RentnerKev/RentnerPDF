@@ -4,8 +4,8 @@ Status: **Accepted (30.11.2026)**, revised for React/Tailwind DX and the publica
 
 Guiding rules:
 
-- **Publication gate.** No public npm (or crates.io) publication – including `0.0.x` bootstrap packages and Trusted Publisher setup – without the maintainer's explicit approval for that specific publication. Until then, distribution is verified with tarballs, dry runs and a local registry.
-- **Risk first.** The hardest unknowns (pagination model, text stack, transfer cost, React integration, distribution of 10 packages) are attacked in Phase 0 with throwaway spikes before any public API is fixed.
+- **Publication gate.** The maintainer explicitly approves each npm publication, the `0.1.0` bootstrap and the Trusted Publisher setup for `1.0.0`. Distribution is verified beforehand with tarballs, dry runs and a local registry.
+- **Risk first.** Phase 0 tests the pagination model, text stack, transfer cost, React integration and package distribution before the public API freezes.
 - **DX from day one.** JSX and `className` are the primary API from Phase 1, not a later layer; the React integration and full Tailwind tooling follow in Phase 3.
 - **Architecture for standards from day one.** Semantic roles, alt text, language tags and embedded-font-only output are part of the IR from Phase 1, even though PDF/UA and PDF/A output arrive later. Retrofitting them would be expensive.
 - **Benchmarks from day one.** The harness exists before the first optimization, so every phase can show measured progress (and regressions).
@@ -15,7 +15,7 @@ Guiding rules:
 Deliverables:
 
 - Repository skeleton per [04 – Architecture](04-architecture.md#d-05--repository-layout), CI baseline (lint, format, tests), autofix.ci, security workflows.
-- Distribution proof **without public publication:** a trivial native function built for all 8 targets plus WASM (6 targets since 01.12.2026: the darwin targets were dropped and macOS uses the WebAssembly backend); packed tarballs installed with npm, pnpm, Yarn and Bun on each OS from a local registry and run with Node.js and Bun; `npm publish --dry-run` for every package; the OIDC release workflow tested up to, but not including, the publish step. Implemented in `.github/workflows/platforms.yml`: the local registry is a small TypeScript server (`.github/scripts/ci/local-registry.ts`) instead of Verdaccio, because GitHub offers no service containers on Windows runners and it adds no dependency. Locally: `bun run pack:packages && bun run pack:consumer`. Bootstrapping the real npm packages and Trusted Publishers waits for explicit approval.
+- Distribution proof runs in `.github/workflows/platforms.yml`. It builds six native targets and WebAssembly, runs `npm publish --dry-run` for all eight tarballs, and installs them from a local registry with npm, pnpm, Yarn and Bun on the supported runners. It exercises Node.js and Bun, including the WebAssembly backend used on macOS. Run `bun run pack:packages && bun run pack:consumer` for a local native smoke test.
 - Spike A – **Pagination model:** flow + table fragmentation with continuation state, Taffy integration for flex/grid inside the custom tree.
 - Spike B – **Text stack:** compare the candidate stacks from [03 – Technology](03-technology.md#d-04--text-layout-stack) on shaping correctness, line breaking, hyphenation hooks, binary size and speed.
 - Spike C – **Boundary transfer:** JSON, JSON + columnar data channel, compact binary IR, plus MessagePack and direct N-API conversion as references; 1k/100k-node documents and S2/S4/S8/S12-like inputs, native and WASM, end to end (see [04](04-architecture.md#d-06--bindings-and-boundary-transfer)).
@@ -285,11 +285,12 @@ Status (02.12.2026) – Phase 7 decisions ([05 – API review](05-api.md#api-rev
 - **Surface.** The theme reader's limits (`/node`), `NITRO_TRACE_DEPS` (`/vite`) and the IR types `DataChannel` and `ChannelRange` were removed from the public exports. `@rentnerkev/pdf/worker`, `usePdf`/`PdfPreview`, `@rentnerkev/pdf/vite`, `renderToStream`, the Rust `RenderInput::with_fonts`/`FontSet` and the hyphenation languages beyond the five defaults are marked experimental (exempt from SemVer in 1.x until promoted).
 - **Not pursued now:** the Dutch hyphenation patterns stay optional (`hyphenation-dutch`), and upstream bug reports and a stricter cargo-deny policy wait.
 
-The API is frozen at this surface, the experimental parts excepted. Left for the release candidate: flipping `IR_VERSION` to 1 (v1 readers then refuse `null` where it has no meaning); the worker protocol tag stays `rentnerpdf-worker/1` until the first publication.
+The `0.1.0` release candidate uses IR v1 and rejects `null` outside page variant overrides. It keeps the worker protocol tag `rentnerpdf-worker/1`. The first npm release awaits the maintainer's GitHub release and npm staging approvals. [Release procedure](../../.github/AUTOMATION.md#npm-releases)
 
 ## `1.0.0`
 
 - Stable TypeScript API and IR v1 under SemVer.
+- npm Trusted Publishing with provenance for all eight packages.
 - Supported runtimes/platforms as listed in [09 – Delivery](09-delivery.md#supported-platforms-v1-target).
 - PDF/A and PDF/UA-1 output, ZUGFeRD-ready attachments.
 - Published benchmarks and methodology.

@@ -12,7 +12,7 @@ const DATE: &str = r#""creationDate":"2026-12-01T09:30:00+01:00""#;
 /// and a line of text.
 fn document(fields: &str) -> String {
     format!(
-        r#"{{"v":0,{fields}"pages":[{{"className":"p-[20mm]","children":[{{"t":"text","text":"Invoice 2026-0042"}}]}}]}}"#
+        r#"{{"v":1,{fields}"pages":[{{"className":"p-[20mm]","children":[{{"t":"text","text":"Invoice 2026-0042"}}]}}]}}"#
     )
 }
 
@@ -220,7 +220,7 @@ fn pdf_a_needs_a_creation_date() {
 #[test]
 fn pdf_a_refuses_letterheads() {
     let json = format!(
-        r#"{{"v":0,{}"standards":["pdf-a-3b"],"pages":[{{}},{{"first":{{"letterhead":{{"asset":0}}}}}}]}}"#,
+        r#"{{"v":1,{}"standards":["pdf-a-3b"],"pages":[{{}},{{"first":{{"letterhead":{{"asset":0}}}}}}]}}"#,
         meta("")
     );
     let error = error(render(&json, vec![fixture("pdf/letterhead.pdf")]));
@@ -412,7 +412,7 @@ fn metadata_cannot_break_out_of_the_xmp_packet() {
 
 #[test]
 fn an_attachment_needs_a_buffer_no_node_uses() {
-    let json = r#"{"v":0,"attachments":[{"asset":0,"name":"logo.png","mimeType":"image/png"}],"pages":[{"children":[{"t":"image","asset":0}]}]}"#;
+    let json = r#"{"v":1,"attachments":[{"asset":0,"name":"logo.png","mimeType":"image/png"}],"pages":[{"children":[{"t":"image","asset":0}]}]}"#;
     let error = error(render(json, vec![fixture("images/rgb.png")]));
     assert_error(&error, ErrorCode::InvalidDocument, "attachments[0].asset");
     assert!(error.message().contains("an image"), "{error}");
@@ -423,7 +423,7 @@ fn characters_without_a_glyph_violate_pdf_a() {
     // Noto Sans has no Arabic letters: without a standard the engine draws
     // the empty glyph and warns; PDF/A forbids it.
     let json = format!(
-        r#"{{"v":0,{}"standards":["pdf-a-3b"],"pages":[{{"children":[{{"t":"text","text":"مرحبا"}}]}}]}}"#,
+        r#"{{"v":1,{}"standards":["pdf-a-3b"],"pages":[{{"children":[{{"t":"text","text":"مرحبا"}}]}}]}}"#,
         meta("")
     );
     let error = error(render(&json, Vec::new()));
@@ -434,7 +434,7 @@ fn characters_without_a_glyph_violate_pdf_a() {
 #[test]
 fn images_svgs_links_and_outlines_render_in_pdf_a() {
     let json = format!(
-        r#"{{"v":0,{}"standards":["pdf-a-3b"],"pages":[{{"children":[{{"t":"text","role":"h1","text":"Report"}},{{"t":"image","asset":0}},{{"t":"image","asset":1,"className":"opacity-50"}},{{"t":"svg","asset":2}},{{"t":"view","href":"https://example.com","children":[{{"t":"text","text":"Link"}}]}}]}}]}}"#,
+        r#"{{"v":1,{}"standards":["pdf-a-3b"],"pages":[{{"children":[{{"t":"text","role":"h1","text":"Report"}},{{"t":"image","asset":0}},{{"t":"image","asset":1,"className":"opacity-50"}},{{"t":"svg","asset":2}},{{"t":"view","href":"https://example.com","children":[{{"t":"text","text":"Link"}}]}}]}}]}}"#,
         meta("")
     );
     let pdf = render(

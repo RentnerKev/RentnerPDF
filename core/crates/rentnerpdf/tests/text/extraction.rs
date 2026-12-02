@@ -138,7 +138,7 @@ fn join(lines: &[String]) -> String {
 
 fn render(engine: &Engine, class_name: &str, text: &str) -> Vec<u8> {
     let document = serde_json::json!({
-        "v": 0,
+        "v": 1,
         "meta": { "lang": "de-DE" },
         "pages": [{
             "size": "A4",

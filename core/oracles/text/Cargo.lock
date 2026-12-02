@@ -763,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "rentnerpdf"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64",
  "gif",
@@ -963,7 +963,7 @@ dependencies = [
 
 [[package]]
 name = "text-oracle"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "fontique",
  "parley_engine",

@@ -1,0 +1,185 @@
+import { createHash } from 'node:crypto'
+import { lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { readRegularFile } from '../lib/regularFile.ts'
+import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
+import type { ExpectedArtifact } from './Types/registry.types.ts'
+import {
+    legalFiles,
+    releasePackageManifests,
+    validPackageIndex,
+} from './packages.ts'
+import { isPackageIdentity } from './releaseValidation.ts'
+
+interface ReleaseArtifact extends ExpectedArtifact {
+    tarball: string
+}
+
+const receiptName = 'verification.json'
+const maxTarballBytes = 64 * 1024 * 1024
+
+function readArtifact(path: string, maxBytes: number): Buffer {
+    if (process.platform !== 'win32')
+        return readRegularFile(path, { minBytes: 1, maxBytes })
+    // Windows supports local dry runs. The protected jobs use O_NOFOLLOW on Linux.
+    const metadata = lstatSync(path)
+    if (!metadata.isFile() || metadata.size < 1 || metadata.size > maxBytes)
+        throw new Error('Expected regular artifact within its size limits')
+    return readFileSync(path)
+}
+
+export function artifactIntegrity(bytes: Buffer): string {
+    return `sha512-${createHash('sha512').update(bytes).digest('base64')}`
+}
+
+function verifyTarball(
+    tarball: string,
+    manifest: Record<string, unknown>,
+): void {
+    // List and inspect the archive as data, without unpacking it to the runner.
+    const paths = command('tar', ['-tzf', tarball]).split(/\r?\n/)
+    const details = command('tar', ['-tzvf', tarball]).split(/\r?\n/)
+    const files = manifest.files
+    if (!isFileList(files)) throw new Error('Invalid npm manifest file list')
+    const allowed = ['package.json', ...legalFiles, ...files]
+    if (
+        paths.length !== details.length ||
+        new Set(paths).size !== paths.length ||
+        details.some((line) => !line.startsWith('-')) ||
+        paths.some((path) => {
+            if (
+                !/^package\/[\w./-]+$/.test(path) ||
+                path
+                    .split('/')
+                    .some(
+                        (part) => part === '' || part === '.' || part === '..',
+                    )
+            )
+                return true
+            const file = path.slice('package/'.length)
+            return (
+                !allowed.includes(file) &&
+                !(files.includes('dist') && file.startsWith('dist/'))
+            )
+        })
+    )
+        throw new Error('Unexpected files in npm tarball')
+    for (const file of allowed) {
+        const required = file === 'dist' ? 'dist/index.js' : file
+        if (!paths.includes(`package/${required}`))
+            throw new Error(`Missing release package file ${required}`)
+    }
+    const packed = parseJson(
+        command('tar', ['-xOzf', tarball, 'package/package.json']),
+        isRecord,
+    )
+    if (!isDeepStrictEqual(packed, manifest))
+        throw new Error(
+            'Packed manifest differs from the committed package configuration',
+        )
+}
+
+function isFileList(value: unknown): value is string[] {
+    return (
+        Array.isArray(value) && value.every((file) => typeof file === 'string')
+    )
+}
+
+export function inspectReleaseArtifacts(
+    directory: string,
+    commit: string,
+    manifest: Record<string, unknown>,
+) {
+    if (!/^[a-f0-9]{40}$/.test(commit))
+        throw new Error(
+            'Expected an exact Git commit for the release artifacts',
+        )
+    const tarballs = join(directory, 'tarballs')
+    if (
+        !lstatSync(directory).isDirectory() ||
+        !lstatSync(tarballs).isDirectory()
+    )
+        throw new Error('Invalid release artifact directory')
+    const indexBytes = readArtifact(join(directory, 'index.json'), 256 * 1024)
+    const index = parseJson(indexBytes.toString('utf8'), validPackageIndex)
+    const manifests = releasePackageManifests(manifest)
+    if (
+        index.length !== manifests.length ||
+        readdirSync(tarballs).length !== manifests.length
+    )
+        throw new Error('Expected exactly eight npm artifacts')
+    const packages = manifests.map((expected): ReleaseArtifact => {
+        if (!isPackageIdentity(expected))
+            throw new Error('Missing release package identity')
+        const { name, version } = expected
+        const file = `${name.replace('@', '').replace('/', '-')}-${version}.tgz`
+        const matches = index.filter((entry) => entry.name === name)
+        if (
+            matches.length !== 1 ||
+            matches[0].file !== file ||
+            matches[0].version !== version ||
+            !isDeepStrictEqual(matches[0].manifest, expected)
+        )
+            throw new Error(`Invalid package index entry for ${name}`)
+        const tarball = resolve(tarballs, file)
+        const integrity = artifactIntegrity(
+            readArtifact(tarball, maxTarballBytes),
+        )
+        verifyTarball(tarball, expected)
+        return { name, version, tarball, integrity }
+    })
+    const indexSha256 = createHash('sha256').update(indexBytes).digest('hex')
+    return {
+        packages,
+        receipt: {
+            commit,
+            indexSha256,
+            packages: packages.map(({ name, version, integrity }) => ({
+                name,
+                version,
+                integrity,
+            })),
+        },
+    }
+}
+
+export function verifyReleaseArtifacts(
+    directory: string,
+    commit: string,
+    manifest: Record<string, unknown>,
+): ReleaseArtifact[] {
+    const { packages, receipt } = inspectReleaseArtifacts(
+        directory,
+        commit,
+        manifest,
+    )
+    const recorded: unknown = JSON.parse(
+        readArtifact(join(directory, receiptName), 16 * 1024).toString('utf8'),
+    )
+    if (!isDeepStrictEqual(recorded, receipt))
+        throw new Error(
+            'Release commit, package index, or tarball integrity differs from the tested artifact',
+        )
+    return packages
+}
+
+if (isMain(import.meta.url)) {
+    const directory = resolve(process.argv[2] ?? 'packages')
+    const commit = command('git', ['rev-parse', 'HEAD'])
+    const manifest = parseJson(
+        command('git', ['show', 'HEAD:package.json']),
+        isRecord,
+    )
+    if (process.argv[3] === '--record') {
+        const { receipt } = inspectReleaseArtifacts(directory, commit, manifest)
+        writeFileSync(
+            join(directory, receiptName),
+            `${JSON.stringify(receipt, null, 4)}\n`,
+            { flag: 'wx' },
+        )
+    } else {
+        verifyReleaseArtifacts(directory, commit, manifest)
+    }
+    console.log(`Verified all eight npm tarballs for ${commit}`)
+}
