@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import {
     assertChannelProgression,
+    lookupChannels,
     registryPackagePath,
     registryVersion,
     waitForPublication,
@@ -55,6 +56,38 @@ test('limits registry requests to public suite identities and canonical stable v
         '9007199254740992.0.0',
     ]) {
         expect(() => registryVersion(invalid)).toThrow()
+    }
+})
+
+test('reads public package metadata for absent, staged, and published scoped packages', async () => {
+    const fetch = spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(
+            Response.json({ 'dist-tags': { latest: '0.0.0-stage' } }),
+        )
+        .mockResolvedValueOnce(
+            Response.json({ 'dist-tags': { latest: '0.1.0' } }),
+        )
+        .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    const name = '@rentnerkev/pdf'
+    try {
+        expect(await lookupChannels(name)).toEqual({})
+        expect(await lookupChannels(name)).toEqual({ latest: '0.0.0-stage' })
+        expect(await lookupChannels(name)).toEqual({ latest: '0.1.0' })
+        await expect(lookupChannels(name)).rejects.toThrow(
+            'Registry channel lookup failed',
+        )
+        expect(fetch).toHaveBeenLastCalledWith(
+            'https://registry.npmjs.org/@rentnerkev%2Fpdf',
+            expect.objectContaining({
+                headers: {
+                    'Cache-Control': 'no-cache',
+                    Accept: 'application/vnd.npm.install-v1+json',
+                },
+            }),
+        )
+    } finally {
+        fetch.mockRestore()
     }
 })
 
