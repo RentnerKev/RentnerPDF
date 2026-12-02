@@ -332,7 +332,7 @@ export const publishedReport = (
         ...(missing.length === 0
             ? []
             : [
-                  `Not measured in this run: ${missing.join(', ')}. Their sections are missing below.`,
+                  `Not measured in this run: ${missing.join(', ')}. ${missing.length === 1 ? 'Its section is' : 'Their sections are'} missing below.`,
                   '',
               ]),
         ...(options.notes ?? []).flatMap((note) => [note, '']),
