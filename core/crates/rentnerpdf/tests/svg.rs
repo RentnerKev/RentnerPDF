@@ -130,7 +130,7 @@ fn invalid_svgs_are_unsupported_images_with_the_node_path() {
             "<html xmlns=\"http://www.w3.org/1999/xhtml\"/>",
             "root element is <html>",
         ),
-        // No namespace: not an SVG to usvg either.
+        // No namespace: not an SVG either.
         ("<svg width=\"10\" height=\"10\"/>", "root element is <svg>"),
         (
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"10\"/>",
@@ -162,7 +162,7 @@ fn invalid_svgs_are_unsupported_images_with_the_node_path() {
 }
 
 #[test]
-fn use_references_are_counted_before_usvg_expands_them() {
+fn use_references_are_counted_as_they_expand() {
     // Ten levels of ten references: 10^10 elements once expanded.
     let mut markup = String::from(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><rect id="l0" width="1" height="1"/>"#,
@@ -198,7 +198,7 @@ fn use_references_are_counted_before_usvg_expands_them() {
 
 #[test]
 fn nothing_outside_the_markup_is_loaded() {
-    // A file next to the test binary would be read by usvg's default resolver.
+    // A file next to the test binary must not be read.
     let path = std::env::current_dir()
         .expect("cwd")
         .join("Cargo.toml")
@@ -222,6 +222,13 @@ fn raster_images_inside_svgs_count_against_the_pixel_limit() {
     let pdf = render_svg(&markup).expect("embedded image");
     assert!(contains(&pdf, "/Subtype/Image"));
 
+    let encoded: String = png.iter().map(|byte| format!("%{byte:02X}")).collect();
+    let percent_markup = markup.replace(&format!(";base64,{base64}"), &format!(",{encoded}"));
+    assert_eq!(
+        render_svg(&percent_markup).expect("percent-encoded image"),
+        pdf
+    );
+
     let limited = Engine::new(EngineOptions {
         fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         limits: Limits {
@@ -240,11 +247,48 @@ fn raster_images_inside_svgs_count_against_the_pixel_limit() {
 }
 
 #[test]
+fn embedded_raster_budget_is_checked_before_decoding() {
+    use rentnerpdf::WarningCode;
+
+    let png = fixture("images/rgb.png");
+    // Keep the PNG header and omit the image data.
+    let base64 = base64_encode(&png[..33]);
+    let markup = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/png;base64,{base64}"/></svg>"#
+    );
+    let json = document(r#"{"t":"svg","asset":0}"#);
+    for (max_total_image_pixels, code, warning) in [
+        (799, ErrorCode::LimitExceeded, None),
+        (
+            800,
+            ErrorCode::UnsupportedImage,
+            Some(WarningCode::UnsupportedSvgFeature),
+        ),
+    ] {
+        let engine = Engine::new(EngineOptions {
+            strict: true,
+            limits: Limits {
+                max_total_image_pixels,
+                ..Limits::default()
+            },
+            ..EngineOptions::default()
+        })
+        .expect("engine");
+        let error = engine
+            .render(RenderInput::new(json.as_bytes()).with_assets(vec![markup.as_bytes().to_vec()]))
+            .expect_err("the embedded image is refused");
+        assert_eq!(error.code(), code);
+        assert_eq!(error.warning(), warning);
+        assert_eq!(error.path(), Some("pages[0].children[0]"));
+    }
+}
+
+#[test]
 fn a_cached_svg_uses_the_same_render_budget_as_a_cold_svg() {
     let png = fixture("images/rgb.png");
     let base64 = base64_encode(&png);
     let markup = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><image href="data:image/png;base64,{base64}" width="40" height="20"/></svg>"#
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><defs><image id="raster" href="data:image/png;base64,{base64}" width="40" height="20"/></defs><use href="#raster"/><use href="#raster"/></svg>"##
     );
     let svg = markup.into_bytes();
     let repeated_svg = document(r#"{"t":"svg","asset":0},{"t":"svg","asset":0}"#);
@@ -262,7 +306,7 @@ fn a_cached_svg_uses_the_same_render_budget_as_a_cold_svg() {
             engine.render(RenderInput::new(repeated_svg.as_bytes()).with_assets(vec![svg.clone()]))
         };
         if warm_cache {
-            draw_svg().expect("one SVG buffer fits the budget");
+            draw_svg().expect("both uses share one raster decode");
             assert!(engine.stats().image_cache_bytes > 0);
         }
         let error = engine

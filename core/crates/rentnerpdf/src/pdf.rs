@@ -2,8 +2,9 @@
 //! ActualText from each glyph's text range (and marks right-to-left words as
 //! `/ReversedChars`), subsets the embedded fonts (a variable font instance
 //! is a font of its own, instanced while subsetting), draws color glyphs as
-//! Type 3 glyphs and embeds each image once, however often it is drawn; krilla-svg draws SVGs
-//! as vectors, with their text as real text in the engine's fonts. Anchors
+//! Type 3 glyphs and embeds each image once, however often it is drawn; SVGs
+//! are drawn from their vector drawings (`vector`), with their text as real
+//! text in the engine's fonts. Anchors
 //! become named destinations, links become link annotations and the outline
 //! becomes bookmarks. A document with a standard is validated by krilla
 //! while it is written (see [`crate::standard`]); attachments become
@@ -11,6 +12,7 @@
 //! link annotations and the structure tree.
 
 mod tags;
+mod vector;
 
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
@@ -30,7 +32,6 @@ use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 use krilla::paint::{Fill as PdfFill, FillRule};
 use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
-use krilla_svg::{SurfaceExt, SvgSettings};
 
 use crate::assets::Assets;
 use crate::cancel::CancelToken;
@@ -40,7 +41,7 @@ use crate::display::{
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
-use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
+use crate::text::{FontRegistry, ShapedGlyph};
 
 struct PdfGlyph<'a>(&'a ShapedGlyph);
 
@@ -107,7 +108,7 @@ pub(crate) fn write(
         .collect();
     let mut asset_paths: Vec<&str> = Vec::new();
     // krilla fonts of variable font instances, made once per render.
-    let mut instances: HashMap<&FontInstance, krilla::text::Font> = HashMap::new();
+    let mut pdf_fonts = vector::Fonts::new(fonts);
     // PDF/A-3 requires a modification date of every attachment.
     let file_date = source
         .standards
@@ -150,24 +151,7 @@ pub(crate) fn write(
             match item {
                 DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
                 DisplayItem::Glyphs(run) => {
-                    let missing = || Error::new(ErrorCode::Internal, "font missing at write time");
-                    let font = if run.font.variation.is_default() {
-                        fonts.face(run.font.id).ok_or_else(missing)?.pdf.clone()
-                    } else if let Some(font) = instances.get(&run.font) {
-                        font.clone()
-                    } else {
-                        let font = fonts.pdf_font(&run.font).ok_or_else(|| {
-                            Error::new(
-                                ErrorCode::UnsupportedFont,
-                                format!(
-                                    "font {} has no instance at the requested axis positions",
-                                    run.font.id.index()
-                                ),
-                            )
-                        })?;
-                        instances.insert(&run.font, font.clone());
-                        font
-                    };
+                    let font = pdf_fonts.get(&run.font)?;
                     let glyphs: Vec<PdfGlyph<'_>> = run.glyphs.iter().map(PdfGlyph).collect();
                     surface.set_fill(Some(pdf_fill(run.fill)));
                     surface.draw_glyphs(
@@ -184,7 +168,7 @@ pub(crate) fn write(
                     let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
-                    draw_image(&mut surface, image, assets, location)?;
+                    draw_image(&mut surface, image, assets, location, &mut pdf_fonts)?;
                 }
                 DisplayItem::PdfPage(embedded) => {
                     asset_paths.push(&embedded.path);
@@ -277,6 +261,7 @@ fn draw_image(
     item: &ImageItem,
     assets: &Assets,
     location: Option<Location>,
+    fonts: &mut vector::Fonts<'_>,
 ) -> Result<(), Error> {
     let raster = assets.raster(item.asset);
     let svg = assets.svg(item.asset);
@@ -303,18 +288,21 @@ fn draw_image(
         surface.set_location(location);
     }
     surface.push_transform(&Transform::from_translate(item.x, item.y));
-    if let Some(image) = raster {
-        surface.draw_image(image.pdf.clone(), size);
-    } else if let Some(svg) = svg {
-        // krilla-svg scales the SVG's natural size to `size` and clips to it.
-        surface.draw_svg(&svg.tree, size, SvgSettings::default());
-    }
+    let drawn = match (raster, svg) {
+        (Some(image), _) => {
+            surface.draw_image(image.pdf.clone(), size);
+            Ok(())
+        }
+        // Scaled from its natural size to `size` and clipped to it.
+        (None, Some(svg)) => vector::draw_svg(surface, svg, size, fonts),
+        (None, None) => Ok(()),
+    };
     surface.pop();
     surface.reset_location();
     if clip.is_some() {
         surface.pop();
     }
-    Ok(())
+    drawn
 }
 
 fn draw_pdf_page(

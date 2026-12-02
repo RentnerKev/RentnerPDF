@@ -595,16 +595,21 @@ impl Engine {
         };
         let tagging_warnings = crate::tagging::check(&document, self.strict)?;
         cancel.check()?;
-        let assets = assets::load(
+        let (assets, asset_warnings) = assets::load(
             &document,
             assets,
-            &self.assets,
-            &fonts,
-            &self.limits,
-            &cancel,
+            &assets::LoadContext {
+                cache: &self.assets,
+                fonts: &fonts,
+                runs: &self.runs,
+                limits: &self.limits,
+                cancel: &cancel,
+                strict: self.strict,
+            },
         )?;
         let (styles, mut warnings) = style_document(&document, &self.styles, self.strict)?;
         warnings.extend(tagging_warnings);
+        warnings.extend(asset_warnings);
         cancel.check()?;
         let text = self.text_context(fonts.registry(), &cancel);
         let output = layout(&document, styles, text, self.parallel(), &assets)?;

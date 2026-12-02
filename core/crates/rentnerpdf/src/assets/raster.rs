@@ -59,17 +59,6 @@ pub(super) struct Header {
     pub(super) pixels: u64,
 }
 
-impl Header {
-    pub(super) fn mime(&self) -> &'static str {
-        match self.format {
-            Format::Png => "image/png",
-            Format::Jpeg => "image/jpeg",
-            Format::Gif => "image/gif",
-            Format::Webp => "image/webp",
-        }
-    }
-}
-
 /// Checks the declared dimensions without decoding any pixel data.
 pub(super) fn header(source: &[u8], limit: u64) -> Result<Header, Error> {
     let format = Format::sniff(source).ok_or_else(|| {
@@ -114,6 +103,23 @@ fn unreadable(format: Format, message: impl std::fmt::Display) -> Error {
         ErrorCode::UnsupportedImage,
         format!("the {} image cannot be read: {message}", format.name()),
     )
+}
+
+/// Charges the header dimensions of a raster embedded in an SVG before
+/// decoding. An unreadable payload can still have used decoder resources.
+pub(crate) fn read_embedded(
+    source: Vec<u8>,
+    limits: &Limits,
+    remaining_pixels: &mut u64,
+) -> Result<RasterImage, Error> {
+    let header = header(&source, limits.max_image_pixels)?;
+    check_total_pixels(
+        header.pixels,
+        *remaining_pixels,
+        limits.max_total_image_pixels,
+    )?;
+    *remaining_pixels -= header.pixels;
+    read(Arc::new(source), &header, limits)
 }
 
 /// Reads a raster image whose header has already passed the pixel limits.

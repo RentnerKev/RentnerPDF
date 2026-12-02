@@ -1,6 +1,14 @@
 //! Display list: positioned drawing operations per page, the boundary between
 //! layout and the PDF writer (D-20). Coordinates are points, origin top left.
 
+mod vector;
+
+pub(crate) use vector::{
+    Affine, Clip as VectorClip, Drawing, FillRule, Gradient, GradientKind,
+    ImageItem as VectorImage, LineCap, LineJoin, Paint, PathItem, Segment, Spread, Stop, TextItem,
+    VectorFill, VectorOp, VectorPath, VectorStroke,
+};
+
 use crate::ir::{HeaderScope, PageNumberFormat};
 use crate::text::{FontInstance, ShapedGlyph};
 

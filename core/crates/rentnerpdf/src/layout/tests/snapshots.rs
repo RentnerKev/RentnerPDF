@@ -16,7 +16,6 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use crate::assets::{self, AssetCache};
 use crate::display::{DisplayItem, DisplayList, Fill, LinkTarget};
 use crate::engine::FontSet;
 use crate::layout::layout;
@@ -248,15 +247,8 @@ fn snapshot(document: &Document) -> String {
     let limits = Limits::default();
     let ir = crate::decode::decode(&document.json, &document.assets, &limits)
         .expect("valid corpus document");
-    let assets = assets::load(
-        &ir,
-        document.assets.clone(),
-        &AssetCache::new(0),
-        &FAMILY,
-        &limits,
-        &super::NOT_CANCELLED,
-    )
-    .expect("assets");
+    let assets =
+        super::load_assets(&ir, document.assets.clone(), &FAMILY, &limits).expect("assets");
     let (styles, _) = style_document(&ir, &STYLES, false).expect("styles");
     // Texts are shaped on four threads, so the snapshots also cover
     // parallel shaping.

@@ -1011,7 +1011,7 @@ const header = (
 
 - `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`): PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or URLs: read or fetch them yourself.
 - Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. With both sizes set, `object-contain`, `object-cover` and `object-*` positions fit it.
-- `Svg` takes markup or `.svg` bytes and draws vectors; text uses the engine's fonts. Nothing outside the markup is loaded (raster images inside must be `data:` URLs).
+- `Svg` takes markup or UTF-8 `.svg` bytes. Basic shapes, paths, gradients and clipping draw as vectors. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Filters, masks, patterns, animation, `foreignObject` and external references produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
 - The same buffer used twice is embedded once, and the engine cache decodes the same logo once across renders.
 
 <!-- snippet: web/src/tests/docs/usage/assets.tsx#links -->
@@ -1422,11 +1422,11 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', className: 'hover:underline', path, source, … }]
 ```
 
-Each warning has a `code`, a `message`, the node's `path`, for class problems the `className` and a `suggestion`, and with the development JSX runtime the `source`. Codes: `UNKNOWN_CLASS` (with a `suggestion` when one is close), `INVALID_VALUE`, `UNSUPPORTED_CLASS` (with advice), `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH` (characters no registered font covers, each reported once), `INVALID_THEME` in `engine.themeWarnings`, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
+Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH` and `UNSUPPORTED_SVG_FEATURE`. `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into `INVALID_DOCUMENT` errors, and `MISSING_GLYPH` into a `FONT_NOT_FOUND` error. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. The error's `warning` names the warning it was made from (`UNKNOWN_CLASS`, `MISSING_ALT_TEXT`, …). Use it in development and CI to catch typos.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `MISSING_GLYPH` becomes `FONT_NOT_FOUND`, and `UNSUPPORTED_SVG_FEATURE` becomes `UNSUPPORTED_IMAGE`. In tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT`. `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared with a web UI also render. The `warning` field on a strict-mode error identifies the original warning code.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 
@@ -1493,9 +1493,9 @@ Document content, images, fonts, SVGs and letterheads may come from untrusted us
 | UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`            | 4 MiB         | Shaping memory (about 20 bytes per byte of text)        |
 | Bytes of one font file, checked when the engine registers it            | `maxFontBytes`            | 64 MiB        | Font memory; `createEngine()` or `registerFont()` fails |
 
-¹ `<use>` copies, referenced content (patterns, gradients, masks, filters) once per element that uses it, marker content once per vertex, one per 32 curve segments and 256 per filtered element, counted before the SVG is converted.
+¹ The converter counts each expanded element instance, including `<use>` copies and referenced clip geometry. It also charges each style rule, each group of up to 32 path segments or dash entries and each group of up to 32 gradient stops per painted element. All text processed for one SVG shares `maxTextBytes`.
 
-The total pixel budget counts each referenced asset buffer once, including raster images within SVGs. For GIFs and extended WebP images, the engine counts the largest pixel area it reads from the canvas and frame headers. The letterhead budget counts each referenced PDF buffer and the work of embedding each selected page. Cached assets use the same budgets as newly loaded assets. These options work in the native, WebAssembly and worker engines.
+The total pixel budget counts each referenced asset buffer once, including raster images within SVGs. Repeated uses of the same SVG image node share its decoder and pixel charge. For GIFs and extended WebP images, the engine counts the largest pixel area it reads from the canvas and frame headers. The letterhead budget counts each referenced PDF buffer and the work of embedding each selected page. Cached assets use the same budgets as newly loaded assets. These options work in the native, WebAssembly and worker engines.
 
 - `createEngine({ limits: { maxPages: 500 } })` overrides single limits; absent ones keep their defaults, `Infinity` lifts one. Unknown names throw a `TypeError` and invalid values a `RangeError` before an engine exists.
 - `limits: 'unlimited'` lifts every limit above, for trusted batch jobs only.
@@ -1503,18 +1503,19 @@ The total pixel budget counts each referenced asset buffer once, including raste
 
 These fixed bounds also apply with `limits: 'unlimited'`.
 
-| Bound                                        | Value                                                                                                                                                           | Result                                                |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| JSON nesting                                 | 128 values                                                                                                                                                      | `INVALID_DOCUMENT`                                    |
-| React markup nesting, attributes per element | `maxDepth` + 4 levels (at most 256), 32 attributes                                                                                                              | `LIMIT_EXCEEDED`                                      |
-| Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                                                                                  | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`            |
-| SVG structure                                | No reference cycles; 256 levels of elements, `<use>` copies, references and markers; 65,536 curve segments per arc; 64 path commands in a row that draw nothing | Cycles `UNSUPPORTED_IMAGE`, the rest `LIMIT_EXCEEDED` |
-| SVG backstop (usvg)                          | 1,000,000 elements                                                                                                                                              | `UNSUPPORTED_IMAGE`                                   |
-| Letterhead PDF structure                     | 128 object levels, 32 filters per decoded stream and 64 MiB per predictor row                                                                                   | `LIMIT_EXCEEDED`                                      |
-| Attachment names                             | 255 bytes; no `/`, `\`, `:`, control or bidirectional control characters; not `.` or `..`                                                                       | `INVALID_DOCUMENT`                                    |
-| Metadata                                     | `meta.lang` a BCP 47 tag; no control characters in text fields                                                                                                  | `INVALID_DOCUMENT`                                    |
-| Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides                                                      | `INVALID_THEME` warnings; the rest is ignored         |
-| Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                                                                   | `INVALID_THEME` warnings; a missing entry file throws |
+| Bound                                        | Value                                                                                                               | Result                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| JSON nesting                                 | 128 values                                                                                                          | `INVALID_DOCUMENT`                                                 |
+| React markup nesting, attributes per element | `maxDepth` + 4 levels (at most 256), 32 attributes                                                                  | `LIMIT_EXCEEDED`                                                   |
+| Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                                      | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`                         |
+| SVG structure                                | 256 levels of elements, `<use>` copies and gradient references, 16 levels of clip paths, and no reference cycles    | Cycles use `UNSUPPORTED_IMAGE`. Other bounds use `LIMIT_EXCEEDED`. |
+| SVG expansion                                | 1,000,000 expanded elements and 1,000,000 path segments and dash entries. An arc emits at most four cubic segments. | `LIMIT_EXCEEDED`                                                   |
+| SVG CSS                                      | 4 MiB of stylesheet text and fixed budgets for selector work and cascaded declarations                              | `LIMIT_EXCEEDED`                                                   |
+| Letterhead PDF structure                     | 128 object levels, 32 filters per decoded stream and 64 MiB per predictor row                                       | `LIMIT_EXCEEDED`                                                   |
+| Attachment names                             | 255 bytes; no `/`, `\`, `:`, control or bidirectional control characters; not `.` or `..`                           | `INVALID_DOCUMENT`                                                 |
+| Metadata                                     | `meta.lang` a BCP 47 tag; no control characters in text fields                                                      | `INVALID_DOCUMENT`                                                 |
+| Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides          | `INVALID_THEME` warnings; the rest is ignored                      |
+| Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                       | `INVALID_THEME` warnings; a missing entry file throws              |
 
 The letterhead preflight checks object nesting, cross-reference data, stream expansion and page tree work before opening the PDF. The engine checks each selected page's content before embedding it. It rejects encrypted and unreadable PDFs with `UNSUPPORTED_IMAGE`. Structural limits also apply when the preflight cannot bound an ambiguous object stream, such as a filter defined through an indirect reference.
 

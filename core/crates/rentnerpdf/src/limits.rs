@@ -33,14 +33,18 @@ pub struct Limits {
     /// Counts object and page tree traversal, stream expansion and embedding
     /// selected pages, including work saved by the cache.
     pub max_letterhead_parse_bytes: u64,
-    /// Elements of one SVG as usvg will build them, counted before the SVG
-    /// is converted, so SVG bombs fail early: `<use>` copies, referenced
-    /// content per reference, marker content per vertex, one per 32 curve
-    /// segments and 256 per filtered element. Reference cycles and nesting
-    /// deeper than 256 levels are refused with any setting.
+    /// Elements of one SVG as it is drawn, counted while it is converted,
+    /// so SVG bombs fail early: every element instance (`<use>` copies
+    /// included), one per 32 path segments or dash entries and one per 32
+    /// gradient stops per painted element, plus one per `<style>` rule.
+    /// Fixed bounds also apply with `unlimited`: one million expanded
+    /// elements, one million path segments and dash entries, four cubics
+    /// per arc, 256 element or gradient reference levels and 16 clip path
+    /// levels. Reference cycles are refused with any setting.
     pub max_svg_elements: usize,
     /// UTF-8 bytes of one paragraph: a text node, a table cell's text or a
-    /// placeholder's text. Shaping needs about 20 bytes of memory per byte
+    /// placeholder's text. SVG text shares this budget across the asset.
+    /// Shaping needs about 20 bytes of memory per byte
     /// of text, so one huge text node cannot exhaust memory.
     pub max_text_bytes: usize,
     /// Bytes of one font file, checked when the font is registered.
@@ -95,8 +99,7 @@ impl Default for Limits {
             max_total_image_pixels: 1_000_000_000,
             // Parsing work includes repeated reads and stream expansion.
             max_letterhead_parse_bytes: 256 * 1024 * 1024,
-            // A detailed chart has a few thousand elements; usvg's own hard
-            // limit is 1,000,000.
+            // A detailed chart has a few thousand elements.
             max_svg_elements: 200_000,
             // A whole novel chapter without a break is far below; shaping
             // 4 MiB takes about 100 MiB of memory.

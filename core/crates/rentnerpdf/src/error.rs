@@ -95,6 +95,7 @@ impl Error {
         let code = match warning {
             WarningCode::UnknownRole | WarningCode::MissingAltText => ErrorCode::InvalidDocument,
             WarningCode::MissingGlyph => ErrorCode::FontNotFound,
+            WarningCode::UnsupportedSvgFeature => ErrorCode::UnsupportedImage,
             // The class warnings: `UNKNOWN_CLASS`, `INVALID_VALUE`, `UNSUPPORTED_CLASS`.
             _ => ErrorCode::UnsupportedClass,
         };

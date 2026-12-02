@@ -17,8 +17,8 @@ use std::sync::Arc;
 
 pub(crate) use cache::{AssetCache, DEFAULT_MAX_BYTES};
 pub(crate) use pdf::PdfAsset;
-pub(crate) use raster::RasterImage;
-pub(crate) use svg::{SvgFonts, SvgImage};
+pub(crate) use raster::{RasterImage, read_embedded as read_embedded_raster};
+pub(crate) use svg::SvgImage;
 
 use crate::cancel::CancelToken;
 use crate::channel::Channel;
@@ -26,6 +26,8 @@ use crate::engine::FontSet;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, Letterhead, Node};
 use crate::limits::Limits;
+use crate::text::{RunCache, TextContext};
+use crate::warning::{Warning, WarningCode};
 
 /// What a buffer is read as; the cache keeps the kinds apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,8 +39,8 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    /// Whether reading it depends on the engine's fonts: SVG text is laid
-    /// out while the SVG is parsed.
+    /// Whether reading it depends on the engine's fonts: SVG text is
+    /// shaped while the SVG is converted.
     pub(crate) fn uses_fonts(self) -> bool {
         self == Self::Svg
     }
@@ -131,25 +133,35 @@ impl Assets {
     }
 }
 
+/// What reading the assets of a render needs besides the buffers.
+pub(crate) struct LoadContext<'a> {
+    pub(crate) cache: &'a AssetCache,
+    /// The render's fonts, for SVG text.
+    pub(crate) fonts: &'a FontSet,
+    pub(crate) runs: &'a RunCache,
+    pub(crate) limits: &'a Limits,
+    pub(crate) cancel: &'a CancelToken,
+    /// `UNSUPPORTED_SVG_FEATURE` becomes an `UNSUPPORTED_IMAGE` error.
+    pub(crate) strict: bool,
+}
+
 /// Takes the columnar channel's buffers (D-06), then reads every buffer a
-/// node references, once per buffer; errors carry the IR path of the first
-/// node that references it.
+/// node references, once per buffer; errors and the warnings of SVGs carry
+/// the IR path of the first node that references the buffer.
 ///
 /// # Errors
 ///
 /// [`ErrorCode::UnsupportedImage`] for unknown formats and unreadable
-/// files, [`ErrorCode::LimitExceeded`] beyond the limits (the render's
-/// image pixels and letterhead parsing work included, counted the same with
-/// and without the cache) and [`ErrorCode::InvalidDocument`] for a buffer
-/// referenced as two kinds and a malformed channel.
+/// files or unsupported SVG features in strict mode. Raster pixels and
+/// letterhead parsing work count toward the render limits on every load,
+/// including cache hits. Exceeding a limit returns [`ErrorCode::LimitExceeded`].
+/// A buffer referenced as two kinds or a malformed channel returns
+/// [`ErrorCode::InvalidDocument`].
 pub(crate) fn load(
     document: &Document,
     mut buffers: Vec<Vec<u8>>,
-    cache: &AssetCache,
-    fonts: &FontSet,
-    limits: &Limits,
-    cancel: &CancelToken,
-) -> Result<Assets, Error> {
+    context: &LoadContext<'_>,
+) -> Result<(Assets, Vec<Warning>), Error> {
     let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
     let mut loader = Loader {
         assets: Assets {
@@ -157,14 +169,12 @@ pub(crate) fn load(
             channel,
         },
         pending: buffers.into_iter().map(Some).collect(),
-        cache,
-        fonts,
-        limits,
-        cancel,
+        context,
+        warnings: Vec::new(),
         prefix: String::new(),
         path: Vec::new(),
-        remaining_pixels: limits.max_total_image_pixels,
-        remaining_letterhead_work: limits.max_letterhead_parse_bytes,
+        remaining_pixels: context.limits.max_total_image_pixels,
+        remaining_letterhead_work: context.limits.max_letterhead_parse_bytes,
         letterhead_pages: HashSet::new(),
     };
     for (index, page) in document.pages.iter().enumerate() {
@@ -181,18 +191,15 @@ pub(crate) fn load(
     for (index, attachment) in document.attachments.iter().enumerate() {
         loader.file(index, attachment)?;
     }
-    Ok(loader.assets)
+    Ok((loader.assets, loader.warnings))
 }
 
 struct Loader<'a> {
     assets: Assets,
     /// Buffers not read yet.
     pending: Vec<Option<Vec<u8>>>,
-    cache: &'a AssetCache,
-    /// The render's fonts, for SVG text.
-    fonts: &'a FontSet,
-    limits: &'a Limits,
-    cancel: &'a CancelToken,
+    context: &'a LoadContext<'a>,
+    warnings: Vec<Warning>,
     /// IR path of the page or header or footer being read, for example
     /// `pages[0]` or `pages[0].footer`.
     prefix: String,
@@ -257,7 +264,7 @@ impl Loader<'_> {
                     .content_work(
                         page,
                         self.remaining_letterhead_work,
-                        self.limits.max_letterhead_parse_bytes,
+                        self.context.limits.max_letterhead_parse_bytes,
                     )
                     .map_err(|error| error.at(&path))?;
                 self.remaining_letterhead_work -= work;
@@ -279,7 +286,7 @@ impl Loader<'_> {
         raster::check_total_pixels(
             pixels,
             self.remaining_pixels,
-            self.limits.max_total_image_pixels,
+            self.context.limits.max_total_image_pixels,
         )
         .map_err(|error| error.at(self.ir_path()))?;
         self.remaining_pixels -= pixels;
@@ -340,42 +347,63 @@ impl Loader<'_> {
                 _ => Ok(()),
             };
         };
-        self.cancel.check()?;
-        // The pixel budget counts the header before anything is decoded,
-        // also when the cache holds the image already.
+        let context = self.context;
+        context.cancel.check()?;
+        // Check the header even when a standalone raster is already cached.
         let header = (kind == Kind::Raster)
-            .then(|| raster::header(&bytes, self.limits.max_image_pixels))
+            .then(|| raster::header(&bytes, context.limits.max_image_pixels))
             .transpose()
             .map_err(|error| error.at(self.ir_path()))?;
         if let Some(header) = &header {
             self.count_pixels(header.pixels)?;
         }
-        let (cache, fonts, limits) = (self.cache, self.fonts, self.limits);
+        let text = TextContext {
+            fonts: context.fonts.registry(),
+            runs: context.runs,
+            limits: context.limits,
+            cancel: context.cancel,
+        };
         let read = |source: Arc<Vec<u8>>| match (kind, &header) {
-            (Kind::Raster, Some(header)) => {
-                raster::read(source, header, limits).map(|image| Asset::Raster(Arc::new(image)))
-            }
+            (Kind::Raster, Some(header)) => raster::read(source, header, context.limits)
+                .map(|image| Asset::Raster(Arc::new(image))),
             (Kind::Raster, None) => Err(Error::new(ErrorCode::Internal, "missing raster header")),
-            (Kind::Svg, _) => svg::read(&source, fonts.svg(), limits, self.remaining_pixels)
-                .map(|svg| Asset::Svg(Arc::new(svg))),
+            (Kind::Svg, _) => {
+                svg::read(&source, text, self.remaining_pixels).map(|svg| Asset::Svg(Arc::new(svg)))
+            }
             (Kind::Pdf, _) => pdf::read(
                 source,
                 self.remaining_letterhead_work,
-                limits.max_letterhead_parse_bytes,
+                context.limits.max_letterhead_parse_bytes,
             )
             .map(|pdf| Asset::Pdf(Arc::new(pdf))),
             (Kind::File, _) => Ok(Asset::File(source)),
         };
-        let asset = cache
-            .load(kind, fonts.generation(), bytes, read)
+        let asset = context
+            .cache
+            .load(kind, context.fonts.generation(), bytes, read)
             .map_err(|error| error.at(self.ir_path()))?;
         match &asset {
-            Asset::Svg(svg) => self.count_pixels(svg.pixels)?,
+            Asset::Svg(svg) => {
+                self.count_pixels(svg.pixels)?;
+                for message in &svg.warnings {
+                    if context.strict {
+                        return Err(Error::strict(
+                            WarningCode::UnsupportedSvgFeature,
+                            format!("the SVG uses a feature RentnerPDF does not draw: {message}"),
+                        )
+                        .at(self.ir_path()));
+                    }
+                    self.warnings.push(
+                        Warning::new(WarningCode::UnsupportedSvgFeature, message.clone())
+                            .at(self.ir_path()),
+                    );
+                }
+            }
             Asset::Pdf(pdf) => {
                 pdf::check_work(
                     pdf.parse_work(),
                     self.remaining_letterhead_work,
-                    limits.max_letterhead_parse_bytes,
+                    context.limits.max_letterhead_parse_bytes,
                 )
                 .map_err(|error| error.at(self.ir_path()))?;
                 self.remaining_letterhead_work -= pdf.parse_work();

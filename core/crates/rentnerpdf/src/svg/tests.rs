@@ -1,0 +1,674 @@
+//! The converter's parsers and geometry (colocated, see 08 – Testing):
+//! numbers, colors, transforms, path data and arcs, the CSS subset, and
+//! drawings of small SVGs. Rendering through the public API is tested in
+//! `tests/svg.rs`.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test code asserts invariants"
+)]
+
+use std::path::PathBuf;
+use std::sync::LazyLock;
+
+use super::color::{Color, parse_color};
+use super::number::{Scanner, Unit, parse_length, parse_numbers};
+use super::path::{PathBuilder, bounds, parse_path_data};
+use super::transform::{Matrix, parse_transform, sin_cos_degrees};
+use super::{Converted, convert};
+use crate::cancel::CancelToken;
+use crate::display::{
+    FillRule, GradientKind, Paint, PathItem, Segment, TextItem, VectorClip, VectorOp, VectorPath,
+};
+use crate::error::{Error, ErrorCode};
+use crate::limits::Limits;
+use crate::text::{FontOrigin, FontRegistry, RunCache, TextContext};
+
+static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/fonts");
+    let mut fonts = FontRegistry::default();
+    for file in ["NotoSans-Regular.ttf", "NotoSans-Bold.ttf"] {
+        let data = std::fs::read(directory.join(file)).expect("bundled font");
+        fonts.register(data, FontOrigin::User).expect("valid font");
+    }
+    fonts
+});
+
+fn convert_with(markup: &str, limits: &Limits) -> Result<Converted, Error> {
+    let (runs, cancel) = (RunCache::new(0), CancelToken::new());
+    let text = TextContext {
+        fonts: &FONTS,
+        runs: &runs,
+        limits,
+        cancel: &cancel,
+    };
+    convert(markup.as_bytes(), text, limits.max_total_image_pixels)
+}
+
+fn svg(body: &str) -> String {
+    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">{body}</svg>"#)
+}
+
+fn draw(body: &str) -> Converted {
+    convert_with(&svg(body), &Limits::default()).expect("converts")
+}
+
+fn paths(converted: &Converted) -> Vec<&PathItem> {
+    converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::Path(item) => Some(item),
+            _ => None,
+        })
+        .collect()
+}
+
+fn texts(converted: &Converted) -> Vec<&TextItem> {
+    converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::Text(item) => Some(item),
+            _ => None,
+        })
+        .collect()
+}
+
+fn path_of(data: &str) -> VectorPath {
+    let mut builder = PathBuilder::new(usize::MAX);
+    parse_path_data(data, &mut builder).expect("within budget");
+    builder.finish().unwrap_or_default()
+}
+
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1e-3
+}
+
+#[test]
+fn numbers_follow_the_svg_grammar() {
+    assert_eq!(parse_numbers("1.5.5-2e1,3"), [1.5, 0.5, -20.0, 3.0]);
+    assert_eq!(parse_numbers("10. 20"), [10.0, 20.0]);
+    assert_eq!(parse_numbers("1e400 2"), Vec::<f64>::new());
+    let mut scanner = Scanner::new("2em");
+    assert_eq!(scanner.length().map(|length| length.unit), Some(Unit::Em));
+    assert_eq!(parse_length(" 50% ").map(|length| length.value), Some(50.0));
+    assert_eq!(parse_length("."), None);
+    assert_eq!(
+        parse_length("12pt").map(|length| length.unit),
+        Some(Unit::Pt)
+    );
+}
+
+#[test]
+fn colors_cover_css_notations() {
+    let rgba = |text: &str| match parse_color(text) {
+        Some(Color::Rgba(rgb, alpha)) => (rgb.map(|value| (value * 255.0).round() as u8), alpha),
+        other => panic!("{text}: {other:?}"),
+    };
+    assert_eq!(rgba("#2563eb"), ([0x25, 0x63, 0xEB], 1.0));
+    assert_eq!(rgba("#f0c"), ([0xFF, 0x00, 0xCC], 1.0));
+    assert_eq!(rgba("#ff000080").0, [255, 0, 0]);
+    assert_eq!(rgba("rgb(100%, 0%, 50%)").0, [255, 0, 128]);
+    assert_eq!(rgba("rgba(0 128 255 / 50%)"), ([0, 128, 255], 0.5));
+    assert_eq!(rgba("hsl(120, 100%, 50%)").0, [0, 255, 0]);
+    assert_eq!(rgba("RebeccaPurple").0, [102, 51, 153]);
+    assert_eq!(rgba("transparent").1, 0.0);
+    assert_eq!(parse_color("currentColor"), Some(Color::Current));
+    assert_eq!(parse_color("nocolor"), None);
+    assert_eq!(parse_color("#12345"), None);
+}
+
+#[test]
+fn trigonometry_is_exact_at_right_angles() {
+    for (degrees, expected) in [
+        (0.0, (0.0, 1.0)),
+        (90.0, (1.0, 0.0)),
+        (180.0, (0.0, -1.0)),
+        (270.0, (-1.0, 0.0)),
+        (-90.0, (-1.0, 0.0)),
+        (450.0, (1.0, 0.0)),
+    ] {
+        assert_eq!(sin_cos_degrees(degrees), expected, "{degrees}°");
+    }
+    let (sin, cos) = sin_cos_degrees(30.0);
+    assert!((sin - 0.5).abs() < 1e-15 && (cos - 0.75_f64.sqrt()).abs() < 1e-15);
+    let (sin, cos) = sin_cos_degrees(-137.25);
+    assert!((sin * sin + cos * cos - 1.0).abs() < 1e-15);
+}
+
+#[test]
+fn transforms_compose_in_order() {
+    let matrix = parse_transform("translate(10) scale(2, 3)").expect("valid");
+    assert_eq!(matrix.apply(1.0, 1.0), (12.0, 3.0));
+    let rotation = parse_transform("rotate(90, 10, 10)").expect("valid");
+    let (x, y) = rotation.apply(20.0, 10.0);
+    assert!((x - 10.0).abs() < 1e-12 && (y - 20.0).abs() < 1e-12);
+    assert_eq!(
+        parse_transform("matrix(1 0 0 1 5 6)"),
+        Some(Matrix::translate(5.0, 6.0))
+    );
+    assert_eq!(parse_transform("rotate(1 2)"), None);
+    assert_eq!(parse_transform("skewX(90)"), None);
+    assert_eq!(parse_transform("translate(1"), None);
+}
+
+#[test]
+fn path_data_reads_every_command() {
+    let path = path_of("M10 10 h10 v10 H5 V5 l1 1 L0 0 z m5 5 c1 1 2 2 3 3 s4 4 5 5 q1 1 2 2 t3 3");
+    let kinds: String = path
+        .segments
+        .iter()
+        .map(|segment| match segment {
+            Segment::MoveTo(..) => 'M',
+            Segment::LineTo(..) => 'L',
+            Segment::QuadTo(..) => 'Q',
+            Segment::CubicTo(..) => 'C',
+            Segment::Close => 'Z',
+        })
+        .collect();
+    assert_eq!(kinds, "MLLLLLLZMCCQQ");
+    // `m` after `z` starts at the closed subpath's start.
+    assert_eq!(path.segments[8], Segment::MoveTo(15.0, 15.0));
+    // `s` reflects the last control point, `t` the last quadratic one.
+    assert_eq!(
+        path.segments[10],
+        Segment::CubicTo(19.0, 19.0, 22.0, 22.0, 23.0, 23.0)
+    );
+    assert_eq!(path.segments[12], Segment::QuadTo(26.0, 26.0, 28.0, 28.0));
+    // Implicit lines after a move; an error keeps what came before.
+    assert_eq!(path_of("M0 0 10 10 20 0 L x 5").segments.len(), 3);
+    assert!(
+        path_of("L10 10").segments.is_empty(),
+        "must start with a move"
+    );
+    // Runs of `Z` close once.
+    assert_eq!(path_of("M0 0 L1 1 ZZZZ").segments.len(), 3);
+}
+
+#[test]
+fn arcs_are_at_most_four_curves_on_the_ellipse() {
+    // Flags need no separators.
+    let compact = path_of("M0 0 a1 1 0 00 1 1");
+    assert_eq!(compact.segments.len(), 2);
+    for data in [
+        "M0 50 A50 50 0 0 1 100 50",
+        "M0 50 A50 50 0 1 1 100 50.01",
+        "M50 0 A50 50 0 1 0 49.99 0",
+        "M0 50 A10 10 0 0 0 100 50",
+        "M0 50 A50 25 30 1 1 90 60",
+    ] {
+        let path = path_of(data);
+        let curves = path
+            .segments
+            .iter()
+            .filter(|segment| matches!(segment, Segment::CubicTo(..)))
+            .count();
+        assert!((1..=4).contains(&curves), "{data}: {curves}");
+        let Some(Segment::CubicTo(.., x, y)) = path.segments.last() else {
+            panic!("{data}: ends with a curve");
+        };
+        let end: Vec<f32> = data
+            .split_whitespace()
+            .rev()
+            .take(2)
+            .map(|value| value.parse().unwrap())
+            .collect();
+        assert!(
+            close(*x, end[1]) && close(*y, end[0]),
+            "{data}: ends at the end point"
+        );
+    }
+    // A semicircle's curves stay on the circle (cubic error below 0.03 %).
+    let path = path_of("M0 50 A50 50 0 0 1 100 50");
+    let mut start = (0.0_f32, 50.0_f32);
+    for segment in &path.segments[1..] {
+        let Segment::CubicTo(x1, y1, x2, y2, x, y) = *segment else {
+            panic!("curves only");
+        };
+        let mid_x = 0.125 * start.0 + 0.375 * x1 + 0.375 * x2 + 0.125 * x;
+        let mid_y = 0.125 * start.1 + 0.375 * y1 + 0.375 * y2 + 0.125 * y;
+        let radius = ((mid_x - 50.0).powi(2) + (mid_y - 50.0).powi(2)).sqrt();
+        assert!((radius - 50.0).abs() < 0.02, "radius {radius}");
+        assert!(mid_y < 50.0, "the positive sweep goes through the top");
+        start = (x, y);
+    }
+    // Zero radii draw a line; huge ones stay finite or drop the path.
+    assert_eq!(
+        path_of("M0 0 A0 5 0 0 1 10 0").segments[1],
+        Segment::LineTo(10.0, 0.0)
+    );
+    assert!(path_of("M0 0 A1 1 0 1 0 1e60 0").segments.len() <= 1);
+}
+
+#[test]
+fn bounds_include_curve_extrema() {
+    let mut builder = PathBuilder::new(usize::MAX);
+    super::path::ellipse(&mut builder, (50.0, 40.0), (30.0, 20.0)).unwrap();
+    let (x, y, width, height) = bounds(&builder.finish().unwrap()).unwrap();
+    assert!((x - 20.0).abs() < 1e-4 && (y - 20.0).abs() < 1e-4);
+    assert!((width - 60.0).abs() < 1e-4 && (height - 40.0).abs() < 1e-4);
+    // A curve whose control points stick out.
+    let (_, y, _, height) = bounds(&path_of("M0 0 C0 -40 100 -40 100 0")).unwrap();
+    assert!((y + 30.0).abs() < 1e-4 && (height - 30.0).abs() < 1e-4);
+}
+
+#[test]
+fn the_cascade_orders_attributes_sheets_and_style() {
+    let converted = draw(
+        r##"<style>
+            rect { fill: red }
+            .a { fill: green }
+            #b { fill: blue }
+            g > .c { fill: yellow }
+            g .d { fill: purple !important }
+            @media print { rect { fill: black } }
+            rect:hover, .e { fill: orange }
+        </style>
+        <rect width="1" height="1" fill="black"/>
+        <rect class="a" width="1" height="1"/>
+        <rect class="a" id="b" width="1" height="1"/>
+        <g><g><rect class="c" width="1" height="1"/></g></g>
+        <g><rect class="d" width="1" height="1" style="fill: black"/></g>
+        <rect class="a" width="1" height="1" style="fill:#000"/>
+        <rect class="e" width="1" height="1"/>"##,
+    );
+    let colors: Vec<[u8; 3]> = paths(&converted)
+        .iter()
+        .map(|item| match &item.fill.as_ref().expect("filled").paint {
+            Paint::Color(rgb) => rgb.map(|value| (value * 255.0).round() as u8),
+            Paint::Gradient(_) => panic!("solid"),
+        })
+        .collect();
+    assert_eq!(
+        colors,
+        [
+            [255, 0, 0],
+            [0, 128, 0],
+            [0, 0, 255],
+            [255, 255, 0],
+            [128, 0, 128],
+            [0, 0, 0],
+            [255, 165, 0],
+        ]
+    );
+    assert!(
+        converted
+            .warnings
+            .iter()
+            .any(|message| message.contains("CSS")),
+        "{:?}",
+        converted.warnings
+    );
+}
+
+#[test]
+fn inheritance_and_relative_units() {
+    let converted = draw(
+        r#"<g fill="none" stroke="blue" stroke-width="2" font-size="20">
+            <rect width="10" height="10" stroke-width="0.5em"/>
+            <rect width="10" height="10" fill="inherit" stroke="inherit" style="stroke-width: 50%"/>
+            <rect width="10" height="10" color="red" fill="currentColor"/>
+        </g>"#,
+    );
+    let items = paths(&converted);
+    assert!(items[0].fill.is_none());
+    assert_eq!(
+        items[0].stroke.as_ref().map(|stroke| stroke.width),
+        Some(10.0)
+    );
+    // 50 % of the normalized diagonal of a 100 × 100 viewport.
+    assert_eq!(
+        items[1].stroke.as_ref().map(|stroke| stroke.width),
+        Some(50.0)
+    );
+    assert_eq!(
+        items[2].fill.as_ref().map(|fill| fill.paint.clone()),
+        Some(Paint::Color([1.0, 0.0, 0.0]))
+    );
+}
+
+#[test]
+fn use_and_symbol_establish_viewports() {
+    let converted = draw(
+        r##"<defs>
+            <symbol id="s" viewBox="0 0 10 10"><rect width="10" height="10"/></symbol>
+            <rect id="r" width="4" height="4"/>
+        </defs>
+        <use href="#s" x="20" y="30" width="50" height="50"/>
+        <use xlink:href="#r" x="1" xmlns:xlink="http://www.w3.org/1999/xlink"/>
+        <symbol id="unused"><rect width="1" height="1"/></symbol>"##,
+    );
+    assert_eq!(
+        paths(&converted).len(),
+        2,
+        "the unused symbol draws nothing"
+    );
+    let transforms: Vec<[f32; 6]> = converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::PushTransform(affine) => Some(affine.0),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        transforms,
+        [
+            [1.0, 0.0, 0.0, 1.0, 20.0, 30.0],
+            [5.0, 0.0, 0.0, 5.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+        ]
+    );
+    let pushes = converted
+        .drawing
+        .ops
+        .iter()
+        .filter(|op| {
+            !matches!(
+                op,
+                VectorOp::Pop | VectorOp::Path(_) | VectorOp::Text(_) | VectorOp::Image(_)
+            )
+        })
+        .count();
+    let pops = converted
+        .drawing
+        .ops
+        .iter()
+        .filter(|op| matches!(op, VectorOp::Pop))
+        .count();
+    assert_eq!(pushes, pops, "balanced");
+}
+
+#[test]
+fn dash_arrays_repeat_and_negative_offsets_wrap_into_the_cycle() {
+    let converted = draw(
+        r#"<path d="M1 1L12 12" stroke="black" stroke-dasharray="2 3 4" stroke-dashoffset="-2"/>"#,
+    );
+    let items = paths(&converted);
+    let dash = items[0]
+        .stroke
+        .as_ref()
+        .and_then(|stroke| stroke.dash.as_ref());
+    assert_eq!(dash, Some(&(vec![2.0, 3.0, 4.0, 2.0, 3.0, 4.0], 16.0)));
+}
+
+#[test]
+fn root_transform_wraps_the_view_box_mapping() {
+    let markup = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"
+                         viewBox="0 0 20 20" transform="translate(2 3)">
+                         <rect width="1" height="1"/></svg>"#;
+    let converted = convert_with(markup, &Limits::default()).expect("SVG");
+    let transforms: Vec<_> = converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::PushTransform(affine) => Some(affine.0),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        transforms,
+        [
+            [1.0, 0.0, 0.0, 1.0, 2.0, 3.0],
+            [5.0, 0.0, 0.0, 5.0, 0.0, 0.0],
+        ]
+    );
+}
+
+#[test]
+fn gradients_resolve_units_and_references() {
+    let converted = draw(
+        r##"<defs>
+            <linearGradient id="base" x2="0" y2="1"><stop offset="0" stop-color="red"/><stop offset="50%" stop-color="blue" stop-opacity="0.5"/></linearGradient>
+            <linearGradient id="user" href="#base" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0" spreadMethod="reflect"/>
+            <radialGradient id="radial"><stop offset="0.2"/><stop offset="0.1" stop-color="white"/></radialGradient>
+            <linearGradient id="single"><stop stop-color="lime"/></linearGradient>
+        </defs>
+        <rect x="10" y="20" width="30" height="40" fill="url(#base)"/>
+        <rect width="10" height="10" fill="url(#user)"/>
+        <circle cx="50" cy="50" r="10" fill="url(#radial)"/>
+        <rect width="10" height="10" fill="url(#single)"/>
+        <rect width="10" height="10" fill="url(#missing) green"/>
+        <line x2="10" stroke="url(#base)"/>"##,
+    );
+    let items = paths(&converted);
+    let gradient = |index: usize| match &items[index].fill.as_ref().expect("filled").paint {
+        Paint::Gradient(gradient) => gradient.clone(),
+        Paint::Color(_) => panic!("gradient"),
+    };
+    let base = gradient(0);
+    assert_eq!(base.transform.0, [30.0, 0.0, 0.0, 40.0, 10.0, 20.0]);
+    assert_eq!(
+        base.kind,
+        GradientKind::Linear {
+            x1: 0.0,
+            y1: 0.0,
+            x2: 0.0,
+            y2: 1.0
+        }
+    );
+    assert_eq!(base.stops[1].opacity, 0.5);
+    let user = gradient(1);
+    assert_eq!(user.transform.0, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    assert_eq!(user.stops.len(), 2, "stops from the referenced gradient");
+    assert_eq!(user.spread, crate::display::Spread::Reflect);
+    let radial = gradient(2);
+    assert!(matches!(radial.kind, GradientKind::Radial { r, .. } if r == 0.5));
+    assert_eq!(radial.stops[1].offset, 0.2, "offsets never decrease");
+    assert_eq!(
+        items[3].fill.as_ref().map(|fill| fill.paint.clone()),
+        Some(Paint::Color([0.0, 1.0, 0.0]))
+    );
+    assert_eq!(
+        items[4].fill.as_ref().map(|fill| fill.paint.clone()),
+        Some(Paint::Color([0.0, 128.0 / 255.0, 0.0])),
+        "the fallback color"
+    );
+    // A horizontal line has no height: an `objectBoundingBox` gradient
+    // paints nothing.
+    assert!(items[5].stroke.is_none());
+}
+
+#[test]
+fn clip_paths_are_pdf_clips_or_masks() {
+    let converted = draw(
+        r##"<defs>
+            <clipPath id="simple"><rect width="50" height="50"/></clipPath>
+            <clipPath id="evenodd"><rect width="50" height="50" clip-rule="evenodd"/><rect x="25" width="50" height="50" clip-rule="evenodd"/></clipPath>
+            <clipPath id="box" clipPathUnits="objectBoundingBox"><rect width="0.5" height="1"/></clipPath>
+        </defs>
+        <rect width="100" height="100" clip-path="url(#simple)"/>
+        <rect width="100" height="100" clip-path="url(#evenodd)"/>
+        <rect x="10" width="80" height="100" clip-path="url(#box)"/>
+        <line x2="100" stroke="black" clip-path="url(#box)"/>
+        <rect width="10" height="10" clip-path="url(#nothing)"/>"##,
+    );
+    let clips: Vec<&VectorClip> = converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::PushClip(clip) => Some(clip),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(clips.len(), 3);
+    assert!(
+        matches!(clips[0], VectorClip::Path(path, FillRule::NonZero) if path.segments.len() == 5)
+    );
+    assert!(matches!(clips[1], VectorClip::Mask(_)));
+    let VectorClip::Path(path, _) = clips[2] else {
+        panic!("a rectangle");
+    };
+    assert_eq!(
+        path.segments[1],
+        Segment::LineTo(50.0, 0.0),
+        "half of the box"
+    );
+    // The line has no area to clip against, so it is hidden; the missing
+    // clip path is ignored.
+    assert_eq!(paths(&converted).len(), 4);
+}
+
+#[test]
+fn clip_regions_union_the_silhouettes_and_use_the_instanced_bounds() {
+    let converted = draw(
+        r##"<defs>
+            <clipPath id="union"><rect width="10" height="10"/>
+                <rect width="10" height="10" transform="translate(10 0) scale(-1 1)"/>
+            </clipPath>
+            <clipPath id="box" clipPathUnits="objectBoundingBox" transform="translate(.1 0)">
+                <rect width="50%" height="100%"/>
+            </clipPath>
+            <rect id="tile" x="10%" width="25%" height="20"/>
+        </defs>
+        <rect width="20" height="20" clip-path="url(#union)"/>
+        <g clip-path="url(#box)"><use href="#tile" x="10"/><rect x="50%" width="25%" height="20"/></g>"##,
+    );
+    let clips: Vec<&VectorClip> = converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::PushClip(clip) => Some(clip),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        matches!(clips[0], VectorClip::Mask(drawing) if drawing.ops.iter().filter(|op| matches!(op, VectorOp::Path(_))).count() == 2)
+    );
+    let VectorClip::Path(path, _) = clips[1] else {
+        panic!("box clip")
+    };
+    assert_eq!(path.segments[0], Segment::MoveTo(25.5, 0.0));
+    assert_eq!(path.segments[1], Segment::LineTo(53.0, 0.0));
+    assert_eq!(paths(&converted).len(), 3);
+}
+
+#[test]
+fn text_is_shaped_and_anchored() {
+    let converted = draw(
+        r#"<text x="50" y="20" font-size="10">Ab<tspan font-weight="bold"> cd </tspan>e</text>
+        <text x="50" y="40" font-size="10" text-anchor="middle">Ab cd e</text>
+        <text x="50" y="60" font-size="10" text-anchor="end">Ab cd e</text>
+        <text x="0" y="80">
+            spaced     out
+        </text>"#,
+    );
+    let items = texts(&converted);
+    let line = |baseline: f32| -> Vec<&TextItem> {
+        items
+            .iter()
+            .copied()
+            .filter(|item| item.baseline == baseline)
+            .collect()
+    };
+    let start = line(20.0);
+    let text: String = start.iter().map(|item| item.text.as_str()).collect();
+    assert_eq!(text, "Ab cd e");
+    assert!(start[0].x == 50.0 && start[1].x > start[0].x && start[2].x > start[1].x);
+    let width = |runs: &[&TextItem]| {
+        let last = runs.last().expect("runs");
+        let advance: f32 = last.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * last.size;
+        last.x + advance - runs[0].x
+    };
+    let middle = line(40.0);
+    let end = line(60.0);
+    assert!(close(middle[0].x, 50.0 - width(&middle) / 2.0));
+    assert!(close(end[0].x + width(&end), 50.0));
+    // White space collapses and is trimmed.
+    assert_eq!(line(80.0)[0].text, "spaced out");
+}
+
+#[test]
+fn span_opacity_groups_follow_the_text_tree() {
+    let converted = draw(
+        r#"<text x="10" y="20">A<tspan opacity=".5">B<tspan opacity=".25">C</tspan>D</tspan><tspan x="90"/>E</text>"#,
+    );
+    let ops: Vec<_> = converted
+        .drawing
+        .ops
+        .iter()
+        .map(|op| match op {
+            VectorOp::Text(text) => text.text.as_str(),
+            VectorOp::PushOpacity(value) if *value == 0.5 => "half",
+            VectorOp::PushOpacity(value) if *value == 0.25 => "quarter",
+            VectorOp::Pop => "end",
+            _ => panic!("unexpected operation"),
+        })
+        .collect();
+    assert_eq!(
+        ops,
+        ["A", "half", "B", "quarter", "C", "end", "D", "end", "E"]
+    );
+    assert!(texts(&converted).last().unwrap().x < 90.0);
+}
+
+#[test]
+fn unsupported_features_warn_once_each() {
+    let converted = draw(
+        r##"<defs><filter id="f"/><mask id="m"/><pattern id="p"/></defs>
+        <rect width="1" height="1" filter="url(#f)"/>
+        <rect width="1" height="1" filter="url(#f)"/>
+        <rect width="1" height="1" mask="url(#m)" fill="url(#p) red"/>
+        <foreignObject width="10" height="10"/>
+        <animate attributeName="x"/>
+        <image href="https://example.com/a.png" width="1" height="1"/>
+        <text><textPath href="#x">on a path</textPath></text>"##,
+    );
+    assert_eq!(converted.warnings.len(), 7, "{:#?}", converted.warnings);
+    // The pattern's fallback paints.
+    assert_eq!(paths(&converted).len(), 3);
+}
+
+#[test]
+fn limits_bound_segments_text_and_sizes() {
+    let limits = Limits {
+        max_svg_elements: 10,
+        ..Limits::default()
+    };
+    let long_path = format!(r#"<path d="M0 0{}"/>"#, " L1 1".repeat(400));
+    let error = convert_with(&svg(&long_path), &limits).expect_err("segments");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    let limits = Limits {
+        max_text_bytes: 8,
+        ..Limits::default()
+    };
+    let error = convert_with(&svg("<text>123456789</text>"), &limits).expect_err("text");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    // The natural size: from `width` and the `viewBox`'s aspect ratio.
+    let converted = convert_with(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="1in" viewBox="0 0 40 20"/>"#,
+        &Limits::default(),
+    )
+    .expect("size");
+    assert_eq!((converted.width, converted.height), (96.0, 48.0));
+}
+
+#[test]
+fn fixed_path_budget_also_charges_reused_geometry() {
+    let path = " L1 1".repeat(1024);
+    let copies = r##"<use href="#path"/>"##.repeat(super::MAX_PATH_SEGMENTS / 1024 + 1);
+    let markup = svg(&format!(
+        r#"<defs><path id="path" d="M0 0{path}"/></defs>{copies}"#
+    ));
+    let error = convert_with(&markup, &Limits::unlimited()).expect_err("fixed path budget");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(error.message().contains("path segments"));
+}
+
+#[test]
+fn stylesheet_budget_charges_cascaded_declarations() {
+    let declarations = "fill: red;".repeat(1024);
+    let shapes = r#"<rect width="1" height="1"/>"#.repeat(2048);
+    let markup = svg(&format!("<style>rect {{{declarations}}}</style>{shapes}"));
+    let error = convert_with(&markup, &Limits::unlimited()).expect_err("cascade work budget");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(error.message().contains("CSS selectors or declarations"));
+}

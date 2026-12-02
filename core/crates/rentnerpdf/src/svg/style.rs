@@ -1,0 +1,521 @@
+//! Presentation properties: the cascade of presentation attributes,
+//! `<style>` rules and `style` attributes, and inheritance.
+//!
+//! The cascade order is the one of SVG 2 and CSS: presentation attributes,
+//! then sheet rules by specificity and source order, then the `style`
+//! attribute, then `!important` sheet rules and `!important` style
+//! declarations. Invalid values are ignored, so an earlier valid value
+//! stays; `inherit` takes the parent's value.
+
+use std::sync::Arc;
+
+use super::color::{Color, parse_color};
+use super::css::Declaration;
+use super::number::{Length, Unit, absolute_factor, parse_fraction, parse_length, parse_lengths};
+use crate::display::{FillRule, LineCap, LineJoin};
+use crate::text::FontStyle;
+
+/// The font size without any declaration, in user units: the default of
+/// usvg, which drew SVGs before Phase 7, so text keeps its size.
+pub(super) const DEFAULT_FONT_SIZE: f64 = 12.0;
+
+/// What a `fill` or `stroke` paints with.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum PaintSpec {
+    None,
+    Color(Color),
+    /// A paint server URL with an optional fallback color.
+    Url(Arc<str>, Option<Color>),
+    /// `context-fill`, `context-stroke` (markers only; not supported).
+    Context,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TextAnchor {
+    Start,
+    Middle,
+    End,
+}
+
+/// The computed properties of one element instance.
+#[derive(Debug, Clone)]
+pub(super) struct Style {
+    // Inherited.
+    pub(super) fill: PaintSpec,
+    pub(super) fill_opacity: f64,
+    pub(super) fill_rule: FillRule,
+    pub(super) stroke: PaintSpec,
+    pub(super) stroke_width: Length,
+    pub(super) stroke_opacity: f64,
+    pub(super) line_cap: LineCap,
+    pub(super) line_join: LineJoin,
+    pub(super) miter_limit: f64,
+    /// `None` for `none`.
+    pub(super) dash_array: Option<Arc<[Length]>>,
+    pub(super) dash_offset: Length,
+    pub(super) color: Color,
+    pub(super) visible: bool,
+    pub(super) clip_rule: FillRule,
+    pub(super) font_family: Arc<[String]>,
+    /// In user units.
+    pub(super) font_size: f64,
+    pub(super) font_weight: u16,
+    pub(super) font_style: FontStyle,
+    pub(super) text_anchor: TextAnchor,
+    pub(super) letter_spacing: f64,
+    pub(super) markers: bool,
+    pub(super) preserve_space: bool,
+    // Not inherited.
+    pub(super) opacity: f64,
+    pub(super) displayed: bool,
+    pub(super) clip_path: Option<Arc<str>>,
+    pub(super) mask: bool,
+    pub(super) filter: bool,
+    pub(super) stop_color: Color,
+    pub(super) stop_opacity: f64,
+    pub(super) overflow_visible: bool,
+    /// Properties that change drawing but are not supported, by name.
+    pub(super) unsupported: Vec<&'static str>,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            fill: PaintSpec::Color(Color::BLACK),
+            fill_opacity: 1.0,
+            fill_rule: FillRule::NonZero,
+            stroke: PaintSpec::None,
+            stroke_width: Length::user(1.0),
+            stroke_opacity: 1.0,
+            line_cap: LineCap::Butt,
+            line_join: LineJoin::Miter,
+            miter_limit: 4.0,
+            dash_array: None,
+            dash_offset: Length::ZERO,
+            color: Color::BLACK,
+            visible: true,
+            clip_rule: FillRule::NonZero,
+            font_family: Arc::from(Vec::new()),
+            font_size: DEFAULT_FONT_SIZE,
+            font_weight: 400,
+            font_style: FontStyle::Normal,
+            text_anchor: TextAnchor::Start,
+            letter_spacing: 0.0,
+            markers: false,
+            preserve_space: false,
+            opacity: 1.0,
+            displayed: true,
+            clip_path: None,
+            mask: false,
+            filter: false,
+            stop_color: Color::BLACK,
+            stop_opacity: 1.0,
+            overflow_visible: false,
+            unsupported: Vec::new(),
+        }
+    }
+}
+
+impl Style {
+    /// The style a child starts from: inherited properties of `self`, the
+    /// others at their initial values.
+    pub(super) fn child(&self) -> Self {
+        let initial = Self::default();
+        Self {
+            opacity: initial.opacity,
+            displayed: initial.displayed,
+            clip_path: initial.clip_path,
+            mask: initial.mask,
+            filter: initial.filter,
+            stop_color: initial.stop_color,
+            stop_opacity: initial.stop_opacity,
+            overflow_visible: initial.overflow_visible,
+            unsupported: Vec::new(),
+            ..self.clone()
+        }
+    }
+
+    pub(super) fn apply(&mut self, parent: &Self, name: &str, value: &str) {
+        if value == "inherit" {
+            self.inherit(parent, name);
+            return;
+        }
+        match name {
+            "fill" => set(&mut self.fill, parse_paint(value)),
+            "fill-opacity" => set(&mut self.fill_opacity, parse_opacity(value)),
+            "fill-rule" => set(&mut self.fill_rule, parse_rule(value)),
+            "stroke" => set(&mut self.stroke, parse_paint(value)),
+            "stroke-width" => set(
+                &mut self.stroke_width,
+                parse_length(value).filter(|length| length.value >= 0.0),
+            ),
+            "stroke-opacity" => set(&mut self.stroke_opacity, parse_opacity(value)),
+            "stroke-linecap" => set(
+                &mut self.line_cap,
+                match value {
+                    "butt" => Some(LineCap::Butt),
+                    "round" => Some(LineCap::Round),
+                    "square" => Some(LineCap::Square),
+                    _ => None,
+                },
+            ),
+            "stroke-linejoin" => set(
+                &mut self.line_join,
+                match value {
+                    "miter" | "miter-clip" | "arcs" => Some(LineJoin::Miter),
+                    "round" => Some(LineJoin::Round),
+                    "bevel" => Some(LineJoin::Bevel),
+                    _ => None,
+                },
+            ),
+            "stroke-miterlimit" => set(
+                &mut self.miter_limit,
+                super::number::parse_number(value).filter(|limit| *limit >= 1.0),
+            ),
+            "stroke-dasharray" => {
+                if value == "none" {
+                    self.dash_array = None;
+                } else if let Some(lengths) = parse_lengths(value)
+                    && lengths.iter().all(|length| length.value >= 0.0)
+                {
+                    self.dash_array = Some(Arc::from(lengths));
+                }
+            }
+            "stroke-dashoffset" => set(&mut self.dash_offset, parse_length(value)),
+            "color" => {
+                if let Some(color) = parse_color(value) {
+                    // `color: currentColor` keeps the inherited color.
+                    if color != Color::Current {
+                        self.color = color;
+                    }
+                }
+            }
+            "visibility" => set(
+                &mut self.visible,
+                match value {
+                    "visible" => Some(true),
+                    "hidden" | "collapse" => Some(false),
+                    _ => None,
+                },
+            ),
+            "clip-rule" => set(&mut self.clip_rule, parse_rule(value)),
+            "font-family" => {
+                let families: Vec<String> = value
+                    .split(',')
+                    .map(|family| family.trim().trim_matches(['"', '\'']).trim().to_owned())
+                    .filter(|family| !family.is_empty())
+                    .collect();
+                if !families.is_empty() {
+                    self.font_family = Arc::from(families);
+                }
+            }
+            "font-size" => set(&mut self.font_size, font_size(value, parent.font_size)),
+            "font-weight" => set(
+                &mut self.font_weight,
+                font_weight(value, parent.font_weight),
+            ),
+            "font-style" => set(
+                &mut self.font_style,
+                match value {
+                    "normal" => Some(FontStyle::Normal),
+                    "italic" => Some(FontStyle::Italic),
+                    _ if value.starts_with("oblique") => Some(FontStyle::Oblique),
+                    _ => None,
+                },
+            ),
+            "text-anchor" => set(
+                &mut self.text_anchor,
+                match value {
+                    "start" => Some(TextAnchor::Start),
+                    "middle" => Some(TextAnchor::Middle),
+                    "end" => Some(TextAnchor::End),
+                    _ => None,
+                },
+            ),
+            "letter-spacing" => {
+                if value == "normal" {
+                    self.letter_spacing = 0.0;
+                } else if let Some(length) = parse_length(value) {
+                    let factor = match length.unit {
+                        Unit::Em => Some(self.font_size),
+                        Unit::Ex => Some(self.font_size / 2.0),
+                        unit => absolute_factor(unit),
+                    };
+                    if let Some(factor) = factor {
+                        self.letter_spacing = length.value * factor;
+                    }
+                }
+            }
+            "marker" | "marker-start" | "marker-mid" | "marker-end" => {
+                self.markers = value != "none";
+            }
+            "white-space" => {
+                self.preserve_space = matches!(value, "pre" | "pre-wrap" | "break-spaces");
+            }
+            "opacity" => set(&mut self.opacity, parse_opacity(value)),
+            "display" => self.displayed = value != "none",
+            "clip-path" => {
+                if value == "none" {
+                    self.clip_path = None;
+                } else if let Some((target, _)) = url(value) {
+                    self.clip_path = Some(Arc::from(target));
+                }
+            }
+            "mask" | "filter" => {
+                if name == "mask" {
+                    self.mask = value != "none";
+                } else {
+                    self.filter = value != "none";
+                }
+                if url(value).is_some_and(|(target, _)| super::tree::local_id(target).is_none()) {
+                    self.unsupported.push("external references");
+                }
+            }
+            "animation" | "animation-name" if value != "none" => {
+                self.unsupported.push("animation");
+            }
+            "stop-color" => set(&mut self.stop_color, parse_color(value)),
+            "stop-opacity" => set(&mut self.stop_opacity, parse_opacity(value)),
+            "overflow" => self.overflow_visible = matches!(value, "visible" | "auto"),
+            "dominant-baseline" | "alignment-baseline" | "baseline-shift" => {
+                if !matches!(value, "auto" | "baseline" | "alphabetic") {
+                    self.unsupported.push("baseline alignment");
+                }
+            }
+            "mix-blend-mode" => {
+                if value != "normal" {
+                    self.unsupported.push("blend modes");
+                }
+            }
+            "vector-effect" => {
+                if value != "none" {
+                    self.unsupported.push("vector-effect");
+                }
+            }
+            "paint-order" => {
+                if value != "normal" && !value.starts_with("fill") {
+                    self.unsupported.push("paint-order");
+                }
+            }
+            "writing-mode" => {
+                if !matches!(value, "horizontal-tb" | "lr" | "lr-tb" | "rl" | "rl-tb") {
+                    self.unsupported.push("vertical text");
+                }
+            }
+            "text-decoration" if value != "none" => self.unsupported.push("text-decoration"),
+            _ => {}
+        }
+    }
+
+    fn inherit(&mut self, parent: &Self, name: &str) {
+        match name {
+            "fill" => self.fill = parent.fill.clone(),
+            "fill-opacity" => self.fill_opacity = parent.fill_opacity,
+            "fill-rule" => self.fill_rule = parent.fill_rule,
+            "stroke" => self.stroke = parent.stroke.clone(),
+            "stroke-width" => self.stroke_width = parent.stroke_width,
+            "stroke-opacity" => self.stroke_opacity = parent.stroke_opacity,
+            "stroke-linecap" => self.line_cap = parent.line_cap,
+            "stroke-linejoin" => self.line_join = parent.line_join,
+            "stroke-miterlimit" => self.miter_limit = parent.miter_limit,
+            "stroke-dasharray" => self.dash_array.clone_from(&parent.dash_array),
+            "stroke-dashoffset" => self.dash_offset = parent.dash_offset,
+            "color" => self.color = parent.color,
+            "visibility" => self.visible = parent.visible,
+            "clip-rule" => self.clip_rule = parent.clip_rule,
+            "font-family" => self.font_family = Arc::clone(&parent.font_family),
+            "font-size" => self.font_size = parent.font_size,
+            "font-weight" => self.font_weight = parent.font_weight,
+            "font-style" => self.font_style = parent.font_style,
+            "text-anchor" => self.text_anchor = parent.text_anchor,
+            "opacity" => self.opacity = parent.opacity,
+            "display" => self.displayed = parent.displayed,
+            "clip-path" => self.clip_path.clone_from(&parent.clip_path),
+            "stop-color" => self.stop_color = parent.stop_color,
+            "stop-opacity" => self.stop_opacity = parent.stop_opacity,
+            "overflow" => self.overflow_visible = parent.overflow_visible,
+            _ => {}
+        }
+    }
+
+    /// `color` with `currentColor` resolved.
+    pub(super) fn resolve_color(&self, color: Color) -> ([f32; 3], f32) {
+        match color {
+            Color::Rgba(rgb, alpha) => (rgb, alpha),
+            Color::Current => match self.color {
+                Color::Rgba(rgb, alpha) => (rgb, alpha),
+                Color::Current => ([0.0; 3], 1.0),
+            },
+        }
+    }
+}
+
+fn set<T>(field: &mut T, value: Option<T>) {
+    if let Some(value) = value {
+        *field = value;
+    }
+}
+
+fn parse_opacity(value: &str) -> Option<f64> {
+    parse_fraction(value).map(|opacity| opacity.clamp(0.0, 1.0))
+}
+
+fn parse_rule(value: &str) -> Option<FillRule> {
+    match value {
+        "nonzero" => Some(FillRule::NonZero),
+        "evenodd" => Some(FillRule::EvenOdd),
+        _ => None,
+    }
+}
+
+/// The target of `url(...)` and anything after it. The caller decides
+/// which kinds of references are allowed.
+fn url(value: &str) -> Option<(&str, &str)> {
+    let inner = value.trim().strip_prefix("url(")?;
+    let close = inner.find(')')?;
+    let target = inner.get(..close)?.trim().trim_matches(['"', '\'']).trim();
+    let remaining = inner.get(close + 1..)?.trim();
+    (!target.is_empty()).then_some((target, remaining))
+}
+
+/// `fill` and `stroke`: `none`, a color, `url(#id) fallback`.
+pub(super) fn parse_paint(value: &str) -> Option<PaintSpec> {
+    let value = value.trim();
+    match value {
+        "none" => return Some(PaintSpec::None),
+        "context-fill" | "context-stroke" => return Some(PaintSpec::Context),
+        _ => {}
+    }
+    if value.starts_with("url(") {
+        let (target, fallback) = url(value)?;
+        let fallback = match fallback {
+            "" | "none" => None,
+            other => Some(parse_color(other)?),
+        };
+        return Some(PaintSpec::Url(Arc::from(target), fallback));
+    }
+    parse_color(value).map(PaintSpec::Color)
+}
+
+/// A computed font size in user units.
+fn font_size(value: &str, parent: f64) -> Option<f64> {
+    // CSS absolute size keywords, from `medium` = 12 user units.
+    let keyword = match value {
+        "xx-small" => Some(3.0 / 5.0),
+        "x-small" => Some(3.0 / 4.0),
+        "small" => Some(8.0 / 9.0),
+        "medium" => Some(1.0),
+        "large" => Some(6.0 / 5.0),
+        "x-large" => Some(3.0 / 2.0),
+        "xx-large" => Some(2.0),
+        _ => None,
+    };
+    if let Some(factor) = keyword {
+        return Some(DEFAULT_FONT_SIZE * factor);
+    }
+    match value {
+        "larger" => return Some(parent * 1.2),
+        "smaller" => return Some(parent / 1.2),
+        _ => {}
+    }
+    let length = parse_length(value).filter(|length| length.value >= 0.0)?;
+    let size = match length.unit {
+        Unit::Em => length.value * parent,
+        Unit::Ex => length.value * parent / 2.0,
+        Unit::Percent => length.value * parent / 100.0,
+        unit => length.value * absolute_factor(unit)?,
+    };
+    size.is_finite().then_some(size)
+}
+
+fn font_weight(value: &str, parent: u16) -> Option<u16> {
+    match value {
+        "normal" => Some(400),
+        "bold" => Some(700),
+        // CSS Fonts 4, §2.2 (relative weights).
+        "bolder" => Some(match parent {
+            0..350 => 400,
+            350..550 => 700,
+            _ => 900,
+        }),
+        "lighter" => Some(match parent {
+            0..550 => 100,
+            550..750 => 400,
+            _ => 700,
+        }),
+        _ => {
+            let weight = super::number::parse_number(value)?;
+            (1.0..=1000.0)
+                .contains(&weight)
+                .then(|| weight.round() as u16)
+        }
+    }
+}
+
+/// The declarations of an element in cascade order: presentation
+/// attributes, sheet rules, `style`, then the important ones.
+pub(super) fn ordered<'a>(
+    attributes: impl Iterator<Item = (&'a str, &'a str)>,
+    sheet: &[Declaration<'a>],
+    inline: &[Declaration<'a>],
+) -> Vec<(&'a str, &'a str)> {
+    let mut list: Vec<(&str, &str)> = attributes.collect();
+    let normal = |declaration: &&Declaration<'a>| !declaration.important;
+    let important = |declaration: &&Declaration<'a>| declaration.important;
+    let pair = |declaration: &Declaration<'a>| (declaration.name, declaration.value);
+    list.extend(sheet.iter().filter(normal).map(pair));
+    list.extend(inline.iter().filter(normal).map(pair));
+    list.extend(sheet.iter().filter(important).map(pair));
+    list.extend(inline.iter().filter(important).map(pair));
+    list
+}
+
+/// Presentation attributes: the properties SVG lets attributes set.
+pub(super) fn is_presentation_attribute(name: &str) -> bool {
+    matches!(
+        name,
+        "fill"
+            | "fill-opacity"
+            | "fill-rule"
+            | "stroke"
+            | "stroke-width"
+            | "stroke-opacity"
+            | "stroke-linecap"
+            | "stroke-linejoin"
+            | "stroke-miterlimit"
+            | "stroke-dasharray"
+            | "stroke-dashoffset"
+            | "color"
+            | "visibility"
+            | "clip-rule"
+            | "font-family"
+            | "font-size"
+            | "font-weight"
+            | "font-style"
+            | "text-anchor"
+            | "letter-spacing"
+            | "marker"
+            | "marker-start"
+            | "marker-mid"
+            | "marker-end"
+            | "opacity"
+            | "display"
+            | "clip-path"
+            | "mask"
+            | "filter"
+            | "animation"
+            | "animation-name"
+            | "stop-color"
+            | "stop-opacity"
+            | "overflow"
+            | "dominant-baseline"
+            | "alignment-baseline"
+            | "baseline-shift"
+            | "mix-blend-mode"
+            | "vector-effect"
+            | "paint-order"
+            | "writing-mode"
+            | "text-decoration"
+            | "white-space"
+    )
+}
