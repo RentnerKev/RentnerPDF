@@ -195,21 +195,31 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
                 RegionKind::Header => "header",
                 RegionKind::Footer => "footer",
             };
-            let (variant, dot) = slot.variant.map_or(("", ""), |variant| (variant.name(), "."));
+            let (variant, dot) = slot
+                .variant
+                .map_or(("", ""), |variant| (variant.name(), "."));
             let region_path = &format_args!("{path}.{variant}{dot}{field}");
             count_node(region_path, 1, &mut nodes, limits)?;
             check_node(node, region_path, 1, &mut nodes, &region_bounds)?;
         }
     }
     for (index, attachment) in document.attachments.iter().enumerate() {
-        check_asset(attachment.asset, &format_args!("attachments[{index}]"), &bounds)?;
+        check_asset(
+            attachment.asset,
+            &format_args!("attachments[{index}]"),
+            &bounds,
+        )?;
     }
     Ok(())
 }
 
 /// Class strings beyond the limits are errors, not warnings: they are never
 /// written by hand and would cost parse time and cache memory.
-fn check_class_name(class_name: Option<&str>, path: &dyn Display, limits: &Limits) -> Result<(), Error> {
+fn check_class_name(
+    class_name: Option<&str>,
+    path: &dyn Display,
+    limits: &Limits,
+) -> Result<(), Error> {
     check_classes(class_name, || format!("{path}.className"), limits)
 }
 

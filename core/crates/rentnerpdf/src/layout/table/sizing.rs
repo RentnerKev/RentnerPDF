@@ -704,12 +704,7 @@ struct CellLayout {
 }
 
 /// Lays out a cell at its final size and records where its content sits.
-fn place_cell(
-    tree: &mut BoxTree,
-    id: BoxId,
-    parent_size: Size<Option<f32>>,
-    cell: CellLayout,
-) {
+fn place_cell(tree: &mut BoxTree, id: BoxId, parent_size: Size<Option<f32>>, cell: CellLayout) {
     let CellLayout {
         position: Point { x, y },
         size,

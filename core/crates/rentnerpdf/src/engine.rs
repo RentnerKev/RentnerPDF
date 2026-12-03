@@ -643,7 +643,10 @@ fn check_font_size(data: &[u8], count: usize, limit: usize) -> Result<(), Error>
     if data.len() > limit {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
-            format!("font {count} has {} bytes, the limit is {limit}", data.len()),
+            format!(
+                "font {count} has {} bytes, the limit is {limit}",
+                data.len()
+            ),
         ));
     }
     Ok(())
