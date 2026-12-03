@@ -19,7 +19,6 @@ import type { RenderInput } from '../engine/Types/engine.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
 import { connectWorker } from './connection.ts'
-import { transferable } from './protocol.ts'
 import type { WorkerConnection } from './Types/connection.ts'
 import type { WorkerReply } from './Types/protocol.ts'
 import type {
@@ -64,11 +63,11 @@ async function renderInWorker<T>(
     const { document, locate } = await prepareInput(input)
     throwIfAborted(signal)
     try {
-        const { ir, assets } = encodeDocument(document)
-        const owned = transferable(ir)
+        const transfer: ArrayBuffer[] = []
+        const encoded = encodeDocument(document, transfer)
         const reply = await connection.request(
-            { type: 'render', detailed, document: { ir: owned, assets } },
-            [owned.buffer],
+            { type: 'render', detailed, document: encoded },
+            transfer,
             signal,
         )
         return read(reply, locate)

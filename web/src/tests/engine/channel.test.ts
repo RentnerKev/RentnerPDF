@@ -69,6 +69,21 @@ const encodePage = (...nodes: NodeInput[]) =>
     encodeDocument(document({}, [page({}, nodes)]))
 
 describe('the columnar channel', () => {
+    test('mixed UTF-8 keeps exactly the bytes it can transfer', () => {
+        const label = `€äü ${'a'.repeat(10_000)}`
+        const { assets } = encodePage(
+            table({ data: [{ name: label, qty: 1, cents: 100 }], columns }),
+        )
+        const [textBytes, ends, values] = assets
+        expect(new TextDecoder().decode(textBytes)).toBe(`${label}1`)
+        expect(u32(ends)).toEqual([label.length, label.length + 1])
+        expect(f64(values)).toEqual([100])
+        for (const asset of assets) {
+            expect(asset.byteOffset).toBe(0)
+            expect(asset.buffer.byteLength).toBe(asset.byteLength)
+        }
+    })
+
     test('moves data table cells into three buffers next to the JSON', () => {
         const { ir, assets } = encodePage(
             table({ data: items, columns, rowClassName: 'odd:bg-gray-50' }),
@@ -158,12 +173,17 @@ describe('the columnar channel', () => {
 
     test('repairs lone surrogates so cells never merge across a boundary', () => {
         const channel = new ColumnarChannel()
-        const rows = [{ s: 'a\uD83D' }, { s: '\uDE00b' }, { s: 'ok' }]
+        const rows = [
+            { s: 'a\uD83D' },
+            { s: '' },
+            { s: '\uDE00b' },
+            { s: 'o\uD800k😀' },
+        ]
         channel.text(rows, 's', 'pages[0].children[0]')
         const buffers: Uint8Array[] = []
         channel.finish((buffer) => buffers.push(buffer) - 1)
-        expect(new TextDecoder().decode(buffers[0])).toBe('a��bok')
-        expect(u32(buffers[1])).toEqual([2, 4, 6])
+        expect(new TextDecoder().decode(buffers[0])).toBe('a��bo�k😀')
+        expect(u32(buffers[1])).toEqual([2, 2, 4, 9])
     })
 
     test('writes numbers and bigints as text, empty values as empty cells', () => {

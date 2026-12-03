@@ -1,6 +1,6 @@
 // The columnar channel (D-06): the cells of data-driven tables travel as
 // three buffers next to the IR JSON instead of inside it. Text cells are
-// joined and written with one `encodeInto`, with their UTF-16 end offsets
+// joined and UTF-8 encoded, with their UTF-16 end offsets
 // in a `Uint32Array`; number cells (integer minor units) go into a
 // `Float64Array`, NaN for empty cells. Columns reference their cells as
 // `{ at, len }`. Rust validates everything again; the checks here give
@@ -11,10 +11,10 @@ import type { TableColumnInput } from '../ir/Types/input.ts'
 export type ChannelRange = NonNullable<TableColumn['text']>
 export type DataChannel = NonNullable<Document['channel']>
 
-const utf8 = new TextEncoder()
+let utf8: TextEncoder | undefined
 
 /** Typed arrays use the platform's byte order; the engine reads little-endian. */
-const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1
+let littleEndian: boolean | undefined
 
 const invalid = (message: string, path: string): Error =>
     // The engine's error format, so the JSX source is added.
@@ -33,10 +33,12 @@ const describe = (value: unknown): string =>
 
 /** The bytes of a typed array, little-endian on every platform. */
 const bytesOf = (
-    array: Uint32Array | Float64Array,
+    array: Uint32Array<ArrayBuffer> | Float64Array<ArrayBuffer>,
     write: (view: DataView, offset: number, value: number) => void,
-): Uint8Array => {
-    if (littleEndian) {
+): Uint8Array<ArrayBuffer> => {
+    if (
+        (littleEndian ??= new Uint8Array(new Uint32Array([1]).buffer)[0] === 1)
+    ) {
         return new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
     }
     const bytes = new Uint8Array(array.byteLength)
@@ -94,27 +96,33 @@ export function encodeDataTable(
 export class ColumnarChannel implements ChannelCells {
     readonly #texts: string[] = []
     readonly #ends: number[] = []
-    #end = 0
     readonly #values: number[] = []
 
     /** Whether any column added cells (or an empty column was added). */
     #used = false
 
     /**
-     * Adds the `key` cells of `rows` as text: strings (malformed UTF-16
-     * repaired), numbers and bigints with `String()`, `null` and
-     * `undefined` as empty cells.
+     * Adds the `key` cells as text. Numbers and bigints use `String()`.
+     * Null and undefined produce empty cells.
      */
     text(rows: readonly object[], key: string, path: string): ChannelRange {
         this.#used = true
-        const at = this.#ends.length
+        const ends = this.#ends
+        const texts = this.#texts
+        const at = ends.length
+        let end = ends[at - 1] ?? 0
         for (let index = 0; index < rows.length; index++) {
             const value = (rows[index] as Record<string, unknown>)[key]
             let text: string
             if (typeof value === 'string') {
-                // A lone surrogate would merge with its neighbour cell's when
-                // the cells are joined; U+FFFD keeps the cell's length.
-                text = value.isWellFormed() ? value : value.toWellFormed()
+                // Repair a trailing high surrogate before joining cells so it
+                // cannot pair with the next cell's low surrogate. UTF-8 encoding
+                // repairs the remaining lone surrogates.
+                const last = value.charCodeAt(value.length - 1)
+                text =
+                    last >= 0xd800 && last <= 0xdbff
+                        ? value.toWellFormed()
+                        : value
             } else if (typeof value === 'number' || typeof value === 'bigint') {
                 text = String(value)
             } else if (value === null || value === undefined) {
@@ -125,9 +133,9 @@ export class ColumnarChannel implements ChannelCells {
                     `${path}.data[${index}].${key}`,
                 )
             }
-            this.#texts.push(text)
-            this.#end += text.length
-            this.#ends.push(this.#end)
+            texts.push(text)
+            end += text.length
+            ends.push(end)
         }
         return { at, len: rows.length }
     }
@@ -138,11 +146,12 @@ export class ColumnarChannel implements ChannelCells {
      */
     values(rows: readonly object[], key: string, path: string): ChannelRange {
         this.#used = true
-        const at = this.#values.length
+        const values = this.#values
+        const at = values.length
         for (let index = 0; index < rows.length; index++) {
             const value = (rows[index] as Record<string, unknown>)[key]
             if (value === null || value === undefined) {
-                this.#values.push(Number.NaN)
+                values.push(Number.NaN)
                 continue
             }
             const number = typeof value === 'bigint' ? Number(value) : value
@@ -156,7 +165,7 @@ export class ColumnarChannel implements ChannelCells {
                     `${path}.data[${index}].${key}`,
                 )
             }
-            this.#values.push(number)
+            values.push(number)
         }
         return { at, len: rows.length }
     }
@@ -165,34 +174,21 @@ export class ColumnarChannel implements ChannelCells {
      * Encodes the buffers and adds them with `add`, which returns their
      * asset index; `undefined` if no data table added a column.
      */
-    finish(add: (buffer: Uint8Array) => number): DataChannel | undefined {
+    finish(
+        add: (buffer: Uint8Array<ArrayBuffer>) => number,
+    ): DataChannel | undefined {
         if (!this.#used) return undefined
-        const joined = this.#texts.join('')
-        // One byte per code unit is exact for ASCII; grow once otherwise.
-        let text = new Uint8Array(joined.length)
-        const first = utf8.encodeInto(joined, text)
-        let { written } = first
-        if (first.read < joined.length) {
-            const grown = new Uint8Array(
-                written + (joined.length - first.read) * 3,
-            )
-            grown.set(text.subarray(0, written))
-            written += utf8.encodeInto(
-                joined.slice(first.read),
-                grown.subarray(written),
-            ).written
-            text = grown
-        }
+        const text = (utf8 ??= new TextEncoder()).encode(this.#texts.join(''))
         const ends = bytesOf(
-            Uint32Array.from(this.#ends),
+            new Uint32Array(this.#ends),
             (view, offset, value) => view.setUint32(offset, value, true),
         )
         const values = bytesOf(
-            Float64Array.from(this.#values),
+            new Float64Array(this.#values),
             (view, offset, value) => view.setFloat64(offset, value, true),
         )
         return {
-            text: add(text.subarray(0, written)),
+            text: add(text),
             ends: add(ends),
             values: add(values),
         }

@@ -1,18 +1,20 @@
-import { type UsePdfState, usePdf } from '@rentnerkev/pdf/react'
-import { playgroundRenderer, renderTime } from '../../../lib/document/engine.ts'
+import { type PdfStatus, usePdf } from '@rentnerkev/pdf/react'
+import { useMemo } from 'react'
+import { rendererForSource, renderTime } from '../../../lib/document/engine.ts'
 import { errorProblem, resultProblems } from '../../../lib/document/problems.ts'
 import type {
     DocumentModuleState,
+    DocumentRenderHandler,
     DocumentRenderState,
     RenderStatus,
 } from '../Types/playground.ts'
 import { useDocumentModule } from './useDocumentModule.ts'
 
 const statusOf = (
-    module: DocumentModuleState,
-    pdf: UsePdfState,
+    moduleStatus: DocumentModuleState['status'],
+    pdfStatus: PdfStatus,
 ): RenderStatus => {
-    switch (module.status) {
+    switch (moduleStatus) {
         case 'idle':
             return 'loading'
         case 'loading':
@@ -20,8 +22,8 @@ const statusOf = (
         case 'failed':
             return 'failed'
         case 'ready':
-            return pdf.status === 'done' || pdf.status === 'failed'
-                ? pdf.status
+            return pdfStatus === 'done' || pdfStatus === 'failed'
+                ? pdfStatus
                 : 'rendering'
     }
 }
@@ -31,34 +33,51 @@ const statusOf = (
  * Worker with `usePdf`, so the editor stays responsive. The latest PDF
  * stays visible while newer input fails.
  */
-export function useDocumentRender(source: string): DocumentRenderState {
-    const module = useDocumentModule(source)
-    // The source is debounced already; render each new document at once.
+export function useDocumentRender(): {
+    state: DocumentRenderState
+    handler: DocumentRenderHandler
+} {
+    const {
+        state: module,
+        handler: { handleCancel, handleSchedule },
+    } = useDocumentModule()
+    const { signal } = module
+    const engine = useMemo(() => rendererForSource(signal), [signal])
+    // The editor schedules transpilation; render each new document at once.
     const { state: pdf } = usePdf(module.document, {
-        engine: playgroundRenderer,
+        engine,
         debounceMs: 0,
     })
-    const status = statusOf(module, pdf)
-    const problems =
-        module.status === 'failed'
-            ? module.problems
-            : pdf.status === 'failed'
-              ? [errorProblem(pdf.error)]
-              : resultProblems(pdf)
+    const { diagnostics, error, warnings } = pdf
+    const pdfStatus =
+        pdf.status === 'failed' && signal?.aborted && error === signal.reason
+            ? 'rendering'
+            : pdf.status
+    const pdfProblems = useMemo(
+        () => resultProblems({ diagnostics, warnings }),
+        [diagnostics, warnings],
+    )
+    const problems = useMemo(
+        () => (pdfStatus === 'failed' ? [errorProblem(error)] : pdfProblems),
+        [error, pdfProblems, pdfStatus],
+    )
 
     return {
-        status,
-        problems,
-        ...(pdf.pdf === undefined
-            ? {}
-            : {
-                  stats: {
-                      pageCount: pdf.pageCount ?? 0,
-                      bytes: pdf.pdf.byteLength,
-                      milliseconds: renderTime(pdf.pdf),
-                      backend: 'wasm',
-                  },
-              }),
-        ...(pdf.url === undefined ? {} : { pdfUrl: pdf.url }),
+        state: {
+            status: statusOf(module.status, pdfStatus),
+            problems: module.status === 'failed' ? module.problems : problems,
+            ...(pdf.pdf === undefined
+                ? {}
+                : {
+                      stats: {
+                          pageCount: pdf.pageCount ?? 0,
+                          bytes: pdf.pdf.byteLength,
+                          milliseconds: renderTime(pdf.pdf),
+                          backend: 'wasm',
+                      },
+                  }),
+            ...(pdf.url === undefined ? {} : { pdfUrl: pdf.url }),
+        },
+        handler: { handleCancel, handleSchedule },
     }
 }

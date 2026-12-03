@@ -2,7 +2,7 @@ import type { BackendName, RenderInput } from '@rentnerkev/pdf'
 import type { ChangeEvent, KeyboardEvent } from 'react'
 import type {
     Problem,
-    ProblemView,
+    KeyedProblemView,
 } from '../../../lib/document/Types/problems.ts'
 
 /** An example document the playground can load into the editor. */
@@ -36,6 +36,8 @@ export interface DocumentModuleState {
     readonly status: 'idle' | 'loading' | 'ready' | 'failed'
     /** The latest document; it stays while newer input fails. */
     readonly document?: RenderInput
+    /** Cancels rendering when newer input supersedes this document. */
+    readonly signal?: AbortSignal
     /** Syntax errors or the error thrown while loading the latest source. */
     readonly problems: readonly Problem[]
 }
@@ -49,6 +51,11 @@ export interface DocumentRenderState {
     readonly pdfUrl?: string
 }
 
+export interface DocumentRenderHandler {
+    readonly handleCancel: () => void
+    readonly handleSchedule: (source: string, debounceMs?: number) => void
+}
+
 export interface PlaygroundLogicResult {
     state: {
         examples: readonly PlaygroundExample[]
@@ -59,7 +66,7 @@ export interface PlaygroundLogicResult {
         render: DocumentRenderState
         renderSummary: string
         /** The render's problems as the panel shows them. */
-        problems: readonly ProblemView[]
+        problems: readonly KeyedProblemView[]
         downloadName: string
     }
     handler: {
@@ -88,7 +95,7 @@ export interface EditorProps {
 }
 
 export interface ProblemsPanelProps {
-    readonly problems: readonly ProblemView[]
+    readonly problems: readonly KeyedProblemView[]
 }
 
 export interface PreviewProps {

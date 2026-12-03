@@ -1,6 +1,6 @@
 // The render lifecycle behind `usePdf`: debounce, cancellation of stale
-// renders through the signal, the kept PDF on failure and object URLs.
-import { afterEach, describe, expect, test } from 'bun:test'
+// renders through the signal, and the kept PDF on failure.
+import { describe, expect, test } from 'bun:test'
 import { RentnerPdfError } from '../../engine/errors.ts'
 import type { RenderOptions } from '../../engine/Types/render-options.ts'
 import type { RenderResult } from '../../engine/Types/render-result.ts'
@@ -11,12 +11,6 @@ import {
     schedulePdfRender,
 } from '../../react/pdf-render.ts'
 import type { PdfRenderer, UsePdfState } from '../../react/Types/preview.ts'
-
-const urls: string[] = []
-
-afterEach(() => {
-    for (const url of urls.splice(0)) URL.revokeObjectURL(url)
-})
 
 const doc = (label: string) => document({}, [page({}, [text(label)])])
 
@@ -56,9 +50,6 @@ function stateHolder() {
     let state: UsePdfState = initialPdfState
     const update = (change: (current: UsePdfState) => UsePdfState) => {
         state = change(state)
-        if (state.url !== undefined && !urls.includes(state.url)) {
-            urls.push(state.url)
-        }
     }
     return { update, current: () => state }
 }
@@ -67,7 +58,7 @@ const tick = (ms = 0): Promise<void> =>
     new Promise((resolve) => setTimeout(resolve, ms))
 
 describe('schedulePdfRender', () => {
-    test('renders after the debounce and reports the PDF with an object URL', async () => {
+    test('renders after the debounce and reports the PDF', async () => {
         const { renderer, calls } = manualRenderer()
         const holder = stateHolder()
         schedulePdfRender({
@@ -86,7 +77,6 @@ describe('schedulePdfRender', () => {
         const state = holder.current()
         expect(state).toMatchObject({ status: 'done', pageCount: 1 })
         expect(state.warnings).toHaveLength(1)
-        expect(state.url).toStartWith('blob:')
         expect(new TextDecoder().decode(state.pdf)).toBe('%PDF-a')
     })
 
@@ -162,7 +152,7 @@ describe('schedulePdfRender', () => {
         })
         expect(holder.current()).toMatchObject({
             status: 'rendering',
-            url: done.url,
+            pdf: done.pdf,
         })
         await tick()
         const error = new RentnerPdfError('INVALID_DOCUMENT', 'broken')
@@ -171,7 +161,6 @@ describe('schedulePdfRender', () => {
         expect(holder.current()).toMatchObject({
             status: 'failed',
             error,
-            url: done.url,
             pdf: done.pdf,
         })
         schedulePdfRender({

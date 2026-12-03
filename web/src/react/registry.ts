@@ -112,7 +112,7 @@ export class RenderRegistry {
         this.#open()
         this.#finished = true
         const channel = this.#channel.finish((buffer) =>
-            this.#assets.push(buffer),
+            this.#assets.pushOwned(buffer),
         )
         return channel === undefined
             ? { assets: this.#assets.buffers }
@@ -147,5 +147,8 @@ export class RenderRegistry {
 }
 
 /** The registry of the render in progress; `null` outside `renderToPdf()`. */
-export const RegistryContext = createContext<RenderRegistry | null>(null)
-RegistryContext.displayName = 'RentnerPdfRegistry'
+export const RegistryContext = /*#__PURE__*/ (() => {
+    const context = createContext<RenderRegistry | null>(null)
+    context.displayName = 'RentnerPdfRegistry'
+    return context
+})()

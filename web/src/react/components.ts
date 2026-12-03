@@ -191,7 +191,7 @@ const documentFields = (
 }
 
 /** The root of every document: metadata and `Page` children. */
-export const Document = component<DocumentProps<ReactNode>>(
+export const Document = /*#__PURE__*/ component<DocumentProps<ReactNode>>(
     'Document',
     ({ children, ...attributes }, registry) =>
         element(
@@ -208,7 +208,7 @@ export const Document = component<DocumentProps<ReactNode>>(
  * `even` and `last` variants, and `numbering`. Content that does not fit
  * continues on further pages of the template.
  */
-export const Page = component<PageProps<ReactNode>>(
+export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
     'Page',
     (props, registry) => {
         const {
@@ -264,7 +264,7 @@ export const Page = component<PageProps<ReactNode>>(
 )
 
 /** A generic box: block, flex or grid container. */
-export const View = component<ViewProps<ReactNode>>(
+export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
     'View',
     ({ children, ...attributes }, registry) =>
         element(registry, 'rpdf-view', view(attributes), children),
@@ -275,7 +275,7 @@ export const View = component<ViewProps<ReactNode>>(
  * and `PageNumber`, `TotalPages` and `Marker` placeholders are filled in
  * per page.
  */
-export const Text = component<TextProps<ReactNode>>(
+export const Text = /*#__PURE__*/ component<TextProps<ReactNode>>(
     'Text',
     ({ children, ...attributes }, registry) => {
         const { text: _content, ...fields } = text(attributes)
@@ -287,54 +287,63 @@ export const Text = component<TextProps<ReactNode>>(
  * A raster image from bytes (PNG, JPEG, GIF, WebP), sized like an HTML
  * `<img>` with Tailwind's preflight.
  */
-export const Image = component<ImageProps>('Image', (props, registry) => {
-    noChildren('Image', props)
-    const { src, ...fields } = image(props)
-    if (!isImageSource(src)) {
-        throw invalid(
-            'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
-        )
-    }
-    return element(registry, 'rpdf-image', {
-        ...fields,
-        asset: registry.asset(src),
-    })
-})
+export const Image = /*#__PURE__*/ component<ImageProps>(
+    'Image',
+    (props, registry) => {
+        noChildren('Image', props)
+        const { src, ...fields } = image(props)
+        if (!isImageSource(src)) {
+            throw invalid(
+                'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
+            )
+        }
+        return element(registry, 'rpdf-image', {
+            ...fields,
+            asset: registry.asset(src),
+        })
+    },
+)
 
 /** An SVG drawn as vectors, from markup or `.svg` bytes; it sizes like an image. */
-export const Svg = component<SvgProps>('Svg', (props, registry) => {
-    noChildren('Svg', props)
-    const { src, ...fields } = svg(props)
-    if (typeof src !== 'string' && !isImageSource(src)) {
-        throw invalid(
-            'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
-        )
-    }
-    return element(registry, 'rpdf-svg', {
-        ...fields,
-        asset: registry.asset(src),
-    })
-})
+export const Svg = /*#__PURE__*/ component<SvgProps>(
+    'Svg',
+    (props, registry) => {
+        noChildren('Svg', props)
+        const { src, ...fields } = svg(props)
+        if (typeof src !== 'string' && !isImageSource(src)) {
+            throw invalid(
+                'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
+            )
+        }
+        return element(registry, 'rpdf-svg', {
+            ...fields,
+            asset: registry.asset(src),
+        })
+    },
+)
 
 /**
  * A clickable box around its children (a `View` with `href`): `#id` jumps
  * to the node with that `id`; `https:`, `http:`, `mailto:` and `tel:` URIs
  * open in the viewer's application.
  */
-export const Link = component<LinkProps<ReactNode>>(
+export const Link = /*#__PURE__*/ component<LinkProps<ReactNode>>(
     'Link',
     ({ children, ...attributes }, registry) =>
         element(registry, 'rpdf-view', link(attributes), children),
 )
 
 /** An invisible link target: `<Anchor id="terms" />` is where `<Link href="#terms">` jumps. */
-export const Anchor = component<AnchorProps>('Anchor', (props, registry) => {
-    noChildren('Anchor', props)
-    return element(registry, 'rpdf-view', anchor(props))
-})
+export const Anchor = /*#__PURE__*/ component<AnchorProps>(
+    'Anchor',
+    (props, registry) => {
+        noChildren('Anchor', props)
+        return element(registry, 'rpdf-view', anchor(props))
+    },
+)
 
 /** Starts the content that follows it on a new page (`break-after-page`). */
-export const PageBreak = component<PageBreakProps>(
+export const PageBreak = /*#__PURE__*/ component<PageBreakProps>(
     'PageBreak',
     (props, registry) => {
         noChildren('PageBreak', props)
@@ -346,7 +355,7 @@ export const PageBreak = component<PageBreakProps>(
  * Keeps its children together on one page when they fit on one: a box with
  * `break-inside-avoid`, plus `break-after-avoid` with `withNext`.
  */
-export const Keep = component<KeepProps<ReactNode>>(
+export const Keep = /*#__PURE__*/ component<KeepProps<ReactNode>>(
     'Keep',
     ({ children, ...attributes }, registry) =>
         element(registry, 'rpdf-view', keep(attributes), children),
@@ -356,32 +365,31 @@ export const Keep = component<KeepProps<ReactNode>>(
  * A table of `Row`s, or with `data` and `columns` a data-driven table: one
  * row per item, cells rendered natively from compact column data.
  */
-export const Table = component<TableProps<ReactNode> | DataTableProps<object>>(
-    'Table',
-    (props, registry) => {
-        const { children, ...attributes } = props
-        if (attributes.data === undefined) {
-            return element(registry, 'rpdf-table', table(attributes), children)
-        }
-        const {
-            data,
-            columns = [],
-            ...fields
-        } = table(attributes as DataTableAttributes<object>)
-        // A data table has no children; the engine rejects them.
-        return element(
-            registry,
-            'rpdf-table',
-            { ...fields, ...registry.dataTable(data, columns) },
-            children,
-        )
-    },
-) as <Row extends object>(
+export const Table = /*#__PURE__*/ component<
+    TableProps<ReactNode> | DataTableProps<object>
+>('Table', (props, registry) => {
+    const { children, ...attributes } = props
+    if (attributes.data === undefined) {
+        return element(registry, 'rpdf-table', table(attributes), children)
+    }
+    const {
+        data,
+        columns = [],
+        ...fields
+    } = table(attributes as DataTableAttributes<object>)
+    // A data table has no children; the engine rejects them.
+    return element(
+        registry,
+        'rpdf-table',
+        { ...fields, ...registry.dataTable(data, columns) },
+        children,
+    )
+}) as <Row extends object>(
     props: TableProps<ReactNode> | DataTableProps<Row>,
 ) => ReactElement
 
 /** A table row; `header` and `footer` rows repeat on every page. */
-export const Row = component<RowProps<ReactNode>>(
+export const Row = /*#__PURE__*/ component<RowProps<ReactNode>>(
     'Row',
     ({ children, ...attributes }, registry) =>
         element(registry, 'rpdf-row', row(attributes), children),
@@ -391,14 +399,14 @@ export const Row = component<RowProps<ReactNode>>(
  * A table cell spanning `colSpan` columns and `rowSpan` rows. Strings and
  * numbers become its text; `value` cells show a number in minor units.
  */
-export const Cell = component<CellProps<ReactNode>>(
+export const Cell = /*#__PURE__*/ component<CellProps<ReactNode>>(
     'Cell',
     ({ children, ...attributes }, registry) =>
         element(registry, 'rpdf-cell', cell(attributes), children),
 )
 
 /** The number of the page the text is on, inside a `Text`. */
-export const PageNumber = component<PageNumberProps>(
+export const PageNumber = /*#__PURE__*/ component<PageNumberProps>(
     'PageNumber',
     (props, registry) => {
         noChildren('PageNumber', props)
@@ -407,7 +415,7 @@ export const PageNumber = component<PageNumberProps>(
 )
 
 /** The number of pages of the document (or of the page template with `scope="section"`). */
-export const TotalPages = component<TotalPagesProps>(
+export const TotalPages = /*#__PURE__*/ component<TotalPagesProps>(
     'TotalPages',
     (props, registry) => {
         noChildren('TotalPages', props)
@@ -416,7 +424,10 @@ export const TotalPages = component<TotalPagesProps>(
 )
 
 /** The value of a running marker on the page, inside a `Text`. */
-export const Marker = component<MarkerProps>('Marker', (props, registry) => {
-    noChildren('Marker', props)
-    return element(registry, 'rpdf-marker', marker(props))
-})
+export const Marker = /*#__PURE__*/ component<MarkerProps>(
+    'Marker',
+    (props, registry) => {
+        noChildren('Marker', props)
+        return element(registry, 'rpdf-marker', marker(props))
+    },
+)

@@ -28,15 +28,19 @@ import { Assets, isAttachmentSource, isImageSource } from './assets.ts'
 import { ColumnarChannel, encodeDataTable } from './channel.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
-const utf8 = new TextEncoder()
+let utf8: TextEncoder | undefined
 
 class DocumentEncoder {
-    readonly assets = new Assets()
+    readonly assets: Assets
     readonly channel = new ColumnarChannel()
     /** IR path of the page, header or footer being encoded. */
     #root = 'pages[0]'
     /** Child indices of the node being encoded below `#root`. */
     #path: number[] = []
+
+    constructor(transfer?: ArrayBuffer[]) {
+        this.assets = new Assets(transfer)
+    }
 
     pages(pages: readonly PageInput[]): Page[] {
         const mapped: Page[] = []
@@ -242,13 +246,17 @@ class DocumentEncoder {
 /**
  * Encodes `document` for a backend: IR JSON with `asset` indices and the
  * image bytes and SVG markup in index order. A buffer or SVG string used by
- * several nodes is sent once.
+ * several nodes is sent once. A worker can collect the encoder-owned
+ * buffers in `transfer`; bytes supplied by the caller are left out.
  */
-export function encodeDocument(document: DocumentInput): EncodedDocument {
-    const encoder = new DocumentEncoder()
+export function encodeDocument(
+    document: DocumentInput,
+    transfer?: ArrayBuffer[],
+): EncodedDocument {
+    const encoder = new DocumentEncoder(transfer)
     const pages = encoder.pages(document.pages)
     const channel = encoder.channel.finish((buffer) =>
-        encoder.assets.push(buffer),
+        encoder.assets.pushOwned(buffer),
     )
     const encoded: Record<string, unknown> = {
         ...document,
@@ -259,6 +267,7 @@ export function encodeDocument(document: DocumentInput): EncodedDocument {
     if (document.attachments !== undefined) {
         encoded.attachments = encoder.attachments(document.attachments)
     }
-    const json = JSON.stringify(encoded)
-    return { ir: utf8.encode(json), assets: encoder.assets.buffers }
+    const ir = (utf8 ??= new TextEncoder()).encode(JSON.stringify(encoded))
+    transfer?.push(ir.buffer)
+    return { ir, assets: encoder.assets.buffers }
 }

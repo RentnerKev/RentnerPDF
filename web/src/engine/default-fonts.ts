@@ -10,51 +10,60 @@ export const defaultFontFiles = [
     'NotoSans-BoldItalic.ttf',
 ] as const
 
-// One literal URL per file, so file tracers (Next.js output tracing, Nitro,
-// Vercel) copy the fonts along with the package.
-const fontUrls: Readonly<Record<(typeof defaultFontFiles)[number], URL>> = {
-    'NotoSans-Regular.ttf': new URL(
-        '../fonts/NotoSans-Regular.ttf',
-        import.meta.url,
-    ),
-    'NotoSans-Bold.ttf': new URL('../fonts/NotoSans-Bold.ttf', import.meta.url),
-    'NotoSans-Italic.ttf': new URL(
-        '../fonts/NotoSans-Italic.ttf',
-        import.meta.url,
-    ),
-    'NotoSans-BoldItalic.ttf': new URL(
-        '../fonts/NotoSans-BoldItalic.ttf',
-        import.meta.url,
-    ),
-}
-
 let loading: Promise<Uint8Array[]> | undefined
 
-// Files are read from disk in Node.js and Bun; elsewhere they are fetched
-// next to the compiled code. Both backends register them as bytes.
-const readFont = async (
-    name: (typeof defaultFontFiles)[number],
-): Promise<Uint8Array> => {
-    const url = fontUrls[name]
-    if (url.protocol === 'file:') {
-        const { readFile } = await import('node:fs/promises')
-        return new Uint8Array(await readFile(url))
-    }
+const fetchFont = async (url: URL): Promise<Uint8Array> => {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url.href}`)
     return new Uint8Array(await response.arrayBuffer())
 }
 
+const readBundledFonts = async (): Promise<Uint8Array[]> => {
+    // Keep literal URLs so file tracers include the fonts with the package.
+    const urls = {
+        'NotoSans-Regular.ttf': new URL(
+            '../fonts/NotoSans-Regular.ttf',
+            import.meta.url,
+        ),
+        'NotoSans-Bold.ttf': new URL(
+            '../fonts/NotoSans-Bold.ttf',
+            import.meta.url,
+        ),
+        'NotoSans-Italic.ttf': new URL(
+            '../fonts/NotoSans-Italic.ttf',
+            import.meta.url,
+        ),
+        'NotoSans-BoldItalic.ttf': new URL(
+            '../fonts/NotoSans-BoldItalic.ttf',
+            import.meta.url,
+        ),
+    }
+    const files = defaultFontFiles.map((name) => urls[name])
+    // Load the reader once and keep each file's original bytes.
+    if (files[0]?.protocol === 'file:') {
+        const { readFile } = await import('node:fs/promises')
+        return Promise.all(
+            files.map(async (url) => {
+                const bytes = await readFile(url)
+                return new Uint8Array(
+                    bytes.buffer,
+                    bytes.byteOffset,
+                    bytes.byteLength,
+                )
+            }),
+        )
+    }
+    return Promise.all(files.map(fetchFont))
+}
+
 /** Reads the bundled fonts once per process; a failed read is retried later. */
 export function loadDefaultFonts(): Promise<Uint8Array[]> {
-    loading ??= Promise.all(defaultFontFiles.map(readFont)).catch(
-        (error: unknown) => {
-            loading = undefined
-            throw new Error(
-                'Cannot read the default fonts bundled with @rentnerkev/pdf. Reinstall the package, or pass createEngine({ defaultFont: false }) with your own fonts.',
-                { cause: error },
-            )
-        },
-    )
+    loading ??= readBundledFonts().catch((error: unknown) => {
+        loading = undefined
+        throw new Error(
+            'Cannot read the default fonts bundled with @rentnerkev/pdf. Reinstall the package, or pass createEngine({ defaultFont: false }) with your own fonts.',
+            { cause: error },
+        )
+    })
     return loading
 }

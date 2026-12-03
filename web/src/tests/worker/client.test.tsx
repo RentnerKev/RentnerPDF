@@ -3,12 +3,12 @@
 // transferred while the caller's bytes are copied, errors come back with
 // code, IR path and JSX source, signals and close() cancel, and fonts
 // registered later take their turn with the renders.
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { Document, Page, Text } from '../../components/components.ts'
 import { RentnerPdfError } from '../../engine/errors.ts'
-import { document, image, page, text } from '../../ir/factories.ts'
+import { document, image, page, svg, table, text } from '../../ir/factories.ts'
 import { createWorkerEngine } from '../../worker/client.ts'
-import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
+import { isWorkerRequest, WORKER_PROTOCOL } from '../../worker/protocol.ts'
 import {
     pdfOf,
     recordingPort,
@@ -180,6 +180,91 @@ describe('createWorkerEngine', () => {
             [137, 80, 78, 71],
             [137, 80, 78, 71],
         ])
+    })
+
+    test('transfers exactly the IR and assets created by the encoder', async () => {
+        const worker = serve()
+        const post = spyOn(worker.port, 'postMessage')
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const backing = new Uint8Array([0, 1, 2, 3])
+        const logo = backing.subarray(1, 3)
+        const providedBytes = new TextEncoder().encode('<svg />')
+        const svgSource = '<svg width="20" height="10" />'
+        const attachment = 'Price €'
+        try {
+            await engine.render(
+                document(
+                    {
+                        attachments: [
+                            { name: 'notes.txt', src: attachment },
+                            { name: 'raw.bin', src: backing.buffer },
+                        ],
+                    },
+                    [
+                        page({}, [
+                            image({ src: logo }),
+                            svg({ src: svgSource }),
+                            svg({ src: svgSource }),
+                            svg({ src: providedBytes.buffer }),
+                            table({
+                                data: [{ label: 'Käse', amount: 125 }],
+                                columns: [
+                                    { key: 'label' },
+                                    { key: 'amount', sum: true },
+                                ],
+                            }),
+                        ]),
+                    ],
+                ),
+            )
+            const [sent, transfer] = post.mock.calls[1] ?? []
+            if (
+                !isWorkerRequest(sent) ||
+                sent.type !== 'render' ||
+                !Array.isArray(transfer)
+            ) {
+                throw new Error('Expected a render and its transfer list')
+            }
+            const { ir, assets } = sent.document
+            expect(transfer).toHaveLength(6)
+            expect(transfer.includes(ir.buffer)).toBe(true)
+            expect(
+                assets.map((asset) => transfer.includes(asset.buffer)),
+            ).toEqual([false, true, false, true, true, true, true, false])
+            expect(ir.byteLength).toBe(0)
+            expect(assets.map((asset) => asset.byteLength === 0)).toEqual([
+                false,
+                true,
+                false,
+                true,
+                true,
+                true,
+                true,
+                false,
+            ])
+            expect(Array.from(backing)).toEqual([0, 1, 2, 3])
+            expect(Array.from(logo)).toEqual([1, 2])
+            expect(new TextDecoder().decode(providedBytes)).toBe('<svg />')
+
+            const received = worker.log.documents[0]
+            expect(received?.assets.map((asset) => asset.byteLength)).toEqual([
+                2,
+                svgSource.length,
+                providedBytes.length,
+                5,
+                4,
+                8,
+                9,
+                4,
+            ])
+            expect(new TextDecoder().decode(received?.assets[3])).toBe('Käse')
+            expect(new TextDecoder().decode(received?.assets[6])).toBe(
+                attachment,
+            )
+        } finally {
+            post.mockRestore()
+            await engine.close()
+        }
     })
 
     test('renderDetailed maps warnings and diagnostics with their JSX source', async () => {

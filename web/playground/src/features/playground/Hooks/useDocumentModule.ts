@@ -1,36 +1,67 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { compileSource } from '../../../lib/document/compile.ts'
-import type { DocumentModuleState } from '../Types/playground.ts'
+import type {
+    DocumentModuleState,
+    DocumentRenderHandler,
+} from '../Types/playground.ts'
 
 const idle: DocumentModuleState = { status: 'idle', problems: [] }
 
 /**
- * Transpiles and loads `source` whenever it changes. Results of an older
- * source that finish late are dropped; the last document stays while new
- * input fails, so its PDF stays visible. Empty source clears the document.
+ * Schedules transpilation and module loading. The last document stays while
+ * new input fails, so its PDF stays visible. Empty source clears the document.
  */
-export function useDocumentModule(source: string): DocumentModuleState {
+export function useDocumentModule(): {
+    state: DocumentModuleState
+    handler: DocumentRenderHandler
+} {
     const [module, setModule] = useState(idle)
-    if (source === '' && module !== idle) setModule(idle)
+    const request = useRef<AbortController | undefined>(undefined)
+    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-    useEffect(() => {
-        if (source === '') return
-        let current = true
-        setModule((previous) => ({ ...previous, status: 'loading' }))
-        const load = async () => {
-            const { document, problems } = await compileSource(source)
-            if (!current) return
-            setModule((previous) =>
-                document === undefined
-                    ? { ...previous, status: 'failed', problems }
-                    : { status: 'ready', document, problems },
-            )
-        }
-        void load()
-        return () => {
-            current = false
-        }
-    }, [source])
+    const handleCancel = useCallback(() => {
+        clearTimeout(timer.current)
+        timer.current = undefined
+        request.current?.abort()
+        request.current = undefined
+    }, [])
+    useEffect(() => handleCancel, [handleCancel])
 
-    return module
+    const handleSchedule = useCallback(
+        (source: string, debounceMs = 0) => {
+            handleCancel()
+            const controller = new AbortController()
+            const { signal } = controller
+            request.current = controller
+            const load = async () => {
+                timer.current = undefined
+                if (source === '') {
+                    setModule(idle)
+                    return
+                }
+                setModule((previous) => ({ ...previous, status: 'loading' }))
+                const compiled = await compileSource(source, signal)
+                if (compiled === undefined || signal.aborted) return
+                const { document, problems } = compiled
+                setModule((previous) =>
+                    document === undefined
+                        ? { ...previous, status: 'failed', problems }
+                        : { status: 'ready', document, problems, signal },
+                )
+            }
+
+            if (debounceMs === 0) void load()
+            else {
+                timer.current = setTimeout(() => {
+                    void load()
+                }, debounceMs)
+            }
+        },
+        [handleCancel],
+    )
+
+    return {
+        state: module,
+        handler: { handleCancel, handleSchedule },
+    }
 }

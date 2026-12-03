@@ -25,19 +25,19 @@ const reason = (error: unknown): string =>
     error instanceof Error ? error.message : String(error)
 
 /**
- * Creates the engine of the chosen backend. `auto` uses the native addon
+ * Loads the chosen backend before constructing its engine. `auto` uses the native addon
  * when it loads and otherwise falls back to WebAssembly, with a one-time
  * console hint. Errors of the engine itself (such as an unsupported font)
  * never cause a fallback.
  */
-export async function createBackend(
+export async function loadBackend(
     choice: BackendChoice,
-    options: BackendOptions,
     wasmModule?: WasmModuleSource,
     loaders: BackendLoaders = defaultLoaders,
-): Promise<Backend> {
+): Promise<(options: BackendOptions) => Backend> {
     if (choice === 'wasm') {
-        return createWasmBackend(await loaders.wasm(wasmModule), options)
+        const wasm = await loaders.wasm(wasmModule)
+        return (options) => createWasmBackend(wasm, options)
     }
     let native: NativeBinding
     try {
@@ -54,13 +54,15 @@ export async function createBackend(
                 { cause: wasmError },
             )
         }
-        if (!fallbackReported) {
-            fallbackReported = true
-            console.warn(
-                `RentnerPDF falls back to its WebAssembly engine, which renders on the calling thread: ${reason(nativeError)}`,
-            )
+        return (options) => {
+            if (!fallbackReported) {
+                fallbackReported = true
+                console.warn(
+                    `RentnerPDF falls back to its WebAssembly engine, which renders on the calling thread: ${reason(nativeError)}`,
+                )
+            }
+            return createWasmBackend(wasm, options)
         }
-        return createWasmBackend(wasm, options)
     }
-    return createNativeBackend(native, options)
+    return (options) => createNativeBackend(native, options)
 }

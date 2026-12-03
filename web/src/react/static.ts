@@ -28,8 +28,6 @@ type PrerenderToNodeStream = (
     options: PrerenderOptions,
 ) => Promise<PrerenderResult<AsyncIterable<Uint8Array | string>>>
 
-const utf8 = new TextEncoder()
-
 /** Joins the prelude's chunks into one buffer for the engine. */
 const concat = (chunks: readonly Uint8Array[]): Uint8Array => {
     if (chunks.length === 1 && chunks[0] !== undefined) return chunks[0]
@@ -54,23 +52,30 @@ const isAsyncIterable = (
     typeof Reflect.get(stream, Symbol.asyncIterator) === 'function'
 
 /** Reads the prelude; Web streams without async iteration (Safari) through a reader. */
-const readStream = async (stream: PreludeStream): Promise<Uint8Array> => {
+export async function readStream(stream: PreludeStream): Promise<Uint8Array> {
     const chunks: Uint8Array[] = []
-    const add = (chunk: Uint8Array | string): void => {
-        chunks.push(typeof chunk === 'string' ? utf8.encode(chunk) : chunk)
-    }
     if (isAsyncIterable(stream)) {
-        for await (const chunk of stream) add(chunk)
+        let utf8: TextEncoder | undefined
+        for await (const chunk of stream) {
+            chunks.push(
+                typeof chunk === 'string'
+                    ? (utf8 ??= new TextEncoder()).encode(chunk)
+                    : chunk,
+            )
+        }
         return concat(chunks)
     }
     const reader = (stream as ReadableStream<Uint8Array>).getReader()
-    const pump = async (): Promise<void> => {
-        const { done, value } = await reader.read()
-        if (done) return
-        add(value)
-        return pump()
+    try {
+        for (;;) {
+            // oxlint-disable-next-line no-await-in-loop -- the reader delivers chunks in order
+            const { done, value } = await reader.read()
+            if (done) break
+            chunks.push(value)
+        }
+    } finally {
+        reader.releaseLock()
     }
-    await pump()
     return concat(chunks)
 }
 
