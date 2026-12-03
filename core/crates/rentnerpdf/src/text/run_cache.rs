@@ -104,6 +104,8 @@ impl RunKey<'_> {
             && self.ligatures == stored.ligatures
             && self.script == stored.script
             && self.language == stored.language.as_ref()
+            && self.pre.len() == stored.pre_len
+            && self.post.len() == stored.post_len
             && stored.text.len() == self.pre.len() + self.text.len() + self.post.len()
             && stored.text.get(..self.pre.len()) == Some(self.pre)
             && stored
@@ -125,6 +127,8 @@ impl RunKey<'_> {
             ligatures: self.ligatures,
             script: self.script,
             language: self.language.cloned(),
+            pre_len: self.pre.len(),
+            post_len: self.post.len(),
             text: text.into_boxed_str(),
         }
     }
@@ -138,6 +142,8 @@ struct StoredKey {
     ligatures: bool,
     script: ScriptTag,
     language: Option<Language>,
+    pre_len: usize,
+    post_len: usize,
     /// Context before, run, context after.
     text: Box<str>,
 }

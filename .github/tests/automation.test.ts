@@ -16,7 +16,12 @@ import { validPrTitle } from '../scripts/ci/validate-pr-title.ts'
 import type { Provenance } from '../scripts/security/Types/dependabot.types.ts'
 
 const head = 'a'.repeat(40)
-function provenance(): Provenance {
+type ProvenanceFixture = Provenance & {
+    artifacts: [Provenance['artifacts'][number]]
+    commits: [Provenance['commits'][number]]
+}
+
+function provenance(): ProvenanceFixture {
     return {
         repository: 'RentnerKev/RentnerPDF',
         runId: 42,

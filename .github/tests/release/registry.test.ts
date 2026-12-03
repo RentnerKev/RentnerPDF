@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from 'bun:test'
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
     assertChannelProgression,
@@ -172,6 +173,15 @@ test('accepts the exact visible artifact and channel without waiting', async () 
     expect(pauses).toBe(0)
 })
 
+function readSnapshot(
+    snapshots: readonly RegistrySnapshot[],
+    index: number,
+): RegistrySnapshot {
+    const snapshot = snapshots[index]
+    assert.ok(snapshot, 'Unexpected registry read after the last snapshot')
+    return snapshot
+}
+
 test('waits for version visibility and then channel propagation', async () => {
     const snapshots: RegistrySnapshot[] = [
         { published: undefined, latest: '1.2.2' },
@@ -182,7 +192,7 @@ test('waits for version visibility and then channel propagation', async () => {
     const pauses: number[] = []
     await waitForPublication(
         expected,
-        async () => snapshots[reads++],
+        async () => readSnapshot(snapshots, reads++),
         async (milliseconds) => {
             pauses.push(milliseconds)
         },
@@ -276,7 +286,7 @@ test('publishes once and waits for the exact artifact and channel', async () => 
             () => {
                 publishes++
             },
-            async () => snapshots[reads++],
+            async () => readSnapshot(snapshots, reads++),
             async () => {},
         )
         expect(publishes).toBe(1)
@@ -306,7 +316,7 @@ test('accepts an earlier upload that npm shows only after a failed rerun publish
                 publishes++
                 throw new Error('npm command failed: token=secret')
             },
-            async () => snapshots[reads++],
+            async () => readSnapshot(snapshots, reads++),
             async (milliseconds) => {
                 pauses.push(milliseconds)
             },

@@ -125,7 +125,7 @@ describe('cancellation', () => {
             createElement(
                 ReactPage,
                 null,
-                createElement(ReactTable, {
+                createElement(ReactTable<(typeof rows)[number]>, {
                     data: rows,
                     columns: [
                         { key: 'item', header: 'Item' },

@@ -36,6 +36,15 @@ const resolveRenderer = async (
 const pdfUrl = (pdf: RenderResult['pdf']): string =>
     URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }))
 
+/** Releases superseded URLs in the order the renders produced them. */
+export function releasePdfUrls(urls: Set<string>, retained?: string): void {
+    for (const url of urls) {
+        if (url === retained) break
+        URL.revokeObjectURL(url)
+        urls.delete(url)
+    }
+}
+
 /** `status` changes; everything else stays (React skips the update). */
 export const withStatus =
     (status: UsePdfState['status']) =>
@@ -66,6 +75,7 @@ export function schedulePdfRender({
     engine,
     debounceMs,
     update,
+    onUrlCreated,
 }: PdfRenderSchedule): () => void {
     const controller = new AbortController()
     const { signal } = controller
@@ -73,9 +83,12 @@ export function schedulePdfRender({
     const run = async (): Promise<void> => {
         try {
             const renderer = await resolveRenderer(engine)
+            if (signal.aborted) return
             const result = await renderer.renderDetailed(document, { signal })
             if (signal.aborted) return
-            update(rendered(result, pdfUrl(result.pdf)))
+            const url = pdfUrl(result.pdf)
+            onUrlCreated?.(url)
+            update(rendered(result, url))
         } catch (error) {
             if (!signal.aborted) update(failed(error))
         }

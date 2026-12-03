@@ -5,13 +5,14 @@ import { describe, expect, test } from 'bun:test'
 import { RentnerPdfError } from '../../engine/errors.ts'
 import { connectWorker } from '../../worker/connection.ts'
 import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
+import type { WorkerRequestBody } from '../../worker/Types/protocol.ts'
 import { recordingPort } from './fakes.ts'
 
-const render = {
+const render: WorkerRequestBody = {
     type: 'render',
     detailed: false,
     document: { ir: new Uint8Array(), assets: [] },
-} as const
+}
 
 const answer = (id: number, text: string) => ({
     protocol: WORKER_PROTOCOL,

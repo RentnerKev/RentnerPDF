@@ -36,8 +36,13 @@ function verify(): AutoMergeIdentity | undefined {
         isMetadataRun,
     )
     if (current.run_attempt !== event.run_attempt) return undefined
-    const prNumber = event.pull_requests[0].number
-    if (!Number.isSafeInteger(prNumber) || prNumber <= 0) return undefined
+    const prNumber = event.pull_requests[0]?.number
+    if (
+        prNumber === undefined ||
+        !Number.isSafeInteger(prNumber) ||
+        prNumber <= 0
+    )
+        return undefined
     const pr = api(`repos/${repository}/pulls/${prNumber}`, isPullRequest)
     const workflow = api(
         `repos/${repository}/actions/workflows/dependabot-metadata.yml`,

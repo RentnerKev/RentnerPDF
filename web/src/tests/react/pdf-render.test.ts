@@ -124,6 +124,23 @@ describe('schedulePdfRender', () => {
         expect(holder.current().pdf).toBeUndefined()
     })
 
+    test('cancelling while the renderer loads prevents stale work', async () => {
+        const { renderer, calls } = manualRenderer()
+        const holder = stateHolder()
+        const { promise, resolve } = Promise.withResolvers<PdfRenderer>()
+        const cancel = schedulePdfRender({
+            document: doc('a'),
+            engine: promise,
+            debounceMs: 0,
+            update: holder.update,
+        })
+        await tick()
+        cancel()
+        resolve(renderer)
+        await tick()
+        expect(calls).toHaveLength(0)
+    })
+
     test('a failed document keeps the previous PDF and reports the error', async () => {
         const { renderer, calls } = manualRenderer()
         const holder = stateHolder()

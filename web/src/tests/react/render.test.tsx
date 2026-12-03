@@ -114,7 +114,7 @@ describe('renderToPdf', () => {
 
     test('only engines from createEngine are accepted', async () => {
         await expect(
-            renderToPdf(<OnePage />, { engine: {} as Engine }),
+            renderToPdf(<OnePage>{null}</OnePage>, { engine: {} as Engine }),
         ).rejects.toThrow(
             'options.engine must be an engine created with createEngine()',
         )
@@ -240,7 +240,6 @@ describe('use() and Suspense', () => {
     test('async function components render (information only; documented: use())', async () => {
         const pdf = await renderToPdf(
             <OnePage>
-                {/* @ts-expect-error React types do not allow async components on the server path */}
                 <Async />
             </OnePage>,
             { engine },
@@ -363,7 +362,7 @@ describe('failures', () => {
 
     test('timeoutMs must be a non-negative number', async () => {
         await expect(
-            renderToPdf(<OnePage />, { engine, timeoutMs: -1 }),
+            renderToPdf(<OnePage>{null}</OnePage>, { engine, timeoutMs: -1 }),
         ).rejects.toThrow(RangeError)
     })
 

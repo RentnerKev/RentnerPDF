@@ -124,7 +124,7 @@ function component<P extends object>(
     name: HostName,
     render: (props: P, registry: RenderRegistry) => ReactElement,
 ): (props: P) => ReactElement {
-    const host = (props: P): ReactElement => {
+    function Host(props: P): ReactElement {
         const registry = React.useContext(RegistryContext)
         if (registry === null) {
             throw invalid(
@@ -133,9 +133,9 @@ function component<P extends object>(
         }
         return render(props, registry)
     }
-    Object.defineProperty(host, 'name', { value: name })
-    Object.defineProperty(host, REACT_COMPONENT, { value: name })
-    return host
+    Object.defineProperty(Host, 'name', { value: name })
+    Object.defineProperty(Host, REACT_COMPONENT, { value: name })
+    return Host
 }
 
 const letterheadFields = (

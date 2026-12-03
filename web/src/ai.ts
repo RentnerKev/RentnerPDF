@@ -101,16 +101,17 @@ export function getPackageApi(
             : { [options.subpath]: subpaths[options.subpath]! }
     const declarations = new Map<string, PackageDocument>()
     const publicNames = new Set<string>()
+    const distRoot = new URL('dist/', packageRoot)
+    const distPath = realpathSync(distRoot)
     function readDeclaration(path: string): string {
         const url = new URL(path, packageRoot)
-        const distRoot = new URL('dist/', packageRoot).href
-        if (!url.href.startsWith(distRoot) || !url.pathname.endsWith('.d.ts')) {
+        if (
+            !url.href.startsWith(distRoot.href) ||
+            !url.pathname.endsWith('.d.ts')
+        ) {
             throw new Error('Declaration must remain inside packaged dist')
         }
-        const location = relative(
-            realpathSync(new URL('dist/', packageRoot)),
-            realpathSync(fileURLToPath(url)),
-        )
+        const location = relative(distPath, realpathSync(fileURLToPath(url)))
         if (
             isAbsolute(location) ||
             location === '..' ||
@@ -155,6 +156,11 @@ export function getPackageApi(
                     .at(-1)
                 if (name) publicNames.add(name.trim())
             }
+        }
+        for (const match of content.matchAll(
+            /export\s+(?:type\s+)?\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s*['"]/g,
+        )) {
+            publicNames.add(match[1]!)
         }
         for (const match of content.matchAll(
             /export\s+(?:type\s+)?\*\s+from\s*(['"])(\.[^'"]+)\1/g,

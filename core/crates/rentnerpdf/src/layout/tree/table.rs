@@ -46,6 +46,10 @@ impl Builder<'_> {
             BoxKind::Container,
         )?;
         let lang = table.lang.as_deref().or(lang);
+        let repeat_header = table
+            .repeat_header
+            .or(style.computed.repeat_header)
+            .unwrap_or(true);
         if table.rows.is_some() {
             let columns: Box<[ColumnWidth]> = match &style.table {
                 Some(table_style) if table_style.columns.len() == table.columns.len() => {
@@ -53,7 +57,7 @@ impl Builder<'_> {
                 }
                 _ => vec![ColumnWidth::Auto; table.columns.len()].into_boxed_slice(),
             };
-            self.data_table(id, table, columns, styles, lang)?;
+            self.data_table(id, table, columns, repeat_header, styles, lang)?;
             return Ok(id);
         }
         let grid = TableGrid::new(table);
@@ -145,7 +149,7 @@ impl Builder<'_> {
             columns,
             rows: rows.into_boxed_slice(),
             cells: all_cells.into_boxed_slice(),
-            repeat_header: table.repeat_header != Some(false),
+            repeat_header,
             repeat_footer: table.repeat_footer != Some(false),
             totals,
             row_gap: 0.0,
@@ -281,6 +285,7 @@ impl Builder<'_> {
         id: BoxId,
         table: &TableNode,
         columns: Box<[ColumnWidth]>,
+        repeat_header: bool,
         styles: &mut impl Iterator<Item = &'s NodeStyle>,
         lang: Option<&str>,
     ) -> Result<(), Error> {
@@ -350,7 +355,7 @@ impl Builder<'_> {
             columns,
             rows: built.rows.into_boxed_slice(),
             cells: built.cells.into_boxed_slice(),
-            repeat_header: table.repeat_header != Some(false),
+            repeat_header,
             // The totals row holds the grand totals: once, unless asked.
             repeat_footer: table.repeat_footer == Some(true),
             totals,

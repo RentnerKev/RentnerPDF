@@ -48,11 +48,11 @@ bun run build:wasm       # WebAssembly engine, including on macOS
 bun run pack:packages    # TypeScript build and one tarball with the built engines
 ```
 
-Install the tarball from `packages/tarballs/` in your project.
+Install the tarball from `packages/tarballs/` in your project. Use the version shown in the filename.
 
 ```sh
-bun add <clone>/packages/tarballs/rentnerkev-pdf-1.0.1.tgz
-npm install <clone>/packages/tarballs/rentnerkev-pdf-1.0.1.tgz
+bun add <clone>/packages/tarballs/rentnerkev-pdf-<version>.tgz
+npm install <clone>/packages/tarballs/rentnerkev-pdf-<version>.tgz
 ```
 
 The release matrix supplies all six native builds and WebAssembly. A local tarball only includes the engines built from that checkout. `createEngine()` checks that the selected engine can read the IR version the TypeScript API writes.

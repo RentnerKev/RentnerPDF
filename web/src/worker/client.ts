@@ -100,7 +100,7 @@ export async function createWorkerEngine({
     wasmModule,
     ...options
 }: WorkerEngineOptions): Promise<WorkerEngine> {
-    let connection: WorkerConnection
+    let connection: WorkerConnection | undefined
     let version: string
     let themeWarnings: WorkerEngine['themeWarnings']
     try {
@@ -131,16 +131,18 @@ export async function createWorkerEngine({
             reply.themeWarnings,
         )
     } catch (error) {
+        connection?.close(error)
         stop(worker)
         throw toRentnerPdfError(error)
     }
+    const connected = connection
 
     // Requests are not tracked: closing cancels them (their signals) and
     // stops the worker at once instead of waiting for its answer.
     const lifecycle = new EngineLifecycle()
     const close = (): Promise<void> =>
         lifecycle.close(() => {
-            connection.close(
+            connected.close(
                 new RentnerPdfError('ENGINE_CLOSED', 'the engine was closed'),
             )
             stop(worker)
@@ -152,18 +154,18 @@ export async function createWorkerEngine({
         themeWarnings,
         render: (input, renderOptions) =>
             lifecycle.run(renderOptions?.signal, (signal) =>
-                renderInWorker(connection, input, signal, false, readPdf),
+                renderInWorker(connected, input, signal, false, readPdf),
             ),
         renderDetailed: (input, renderOptions) =>
             lifecycle.run(renderOptions?.signal, (signal) =>
-                renderInWorker(connection, input, signal, true, readResult),
+                renderInWorker(connected, input, signal, true, readResult),
             ),
         // Queued before it returns, so it takes its turn before every
         // render called after it.
         registerFont: (font) =>
             lifecycle.run(undefined, async (signal) => {
                 try {
-                    const reply = await connection.request(
+                    const reply = await connected.request(
                         { type: 'registerFont', font: fontBytes(font, 'font') },
                         [],
                         signal,

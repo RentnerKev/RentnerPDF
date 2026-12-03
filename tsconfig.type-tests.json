@@ -3,14 +3,9 @@
     "compilerOptions": {
         "noEmit": true,
         "rootDir": ".",
+        "jsx": "react-jsxdev",
         "types": ["bun", "node"]
     },
     "include": ["web/src", "scripts"],
-    "exclude": [
-        "dist",
-        "node_modules",
-        "web/src/wasm/pkg",
-        "web/src/tests/**/*.test.ts",
-        "web/src/tests/**/*.test.tsx"
-    ]
+    "exclude": ["dist", "node_modules", "web/src/wasm/pkg"]
 }

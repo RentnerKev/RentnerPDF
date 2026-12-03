@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.2
+
+- Honor the table header repeat style and keep shaping cache entries distinct when their context boundaries differ.
+- Reject invalid limits in both engine bindings and catch native engine initialization panics.
+- Clear the React and playground previews when their document is removed, and avoid re-rendering equivalent dates.
+- Fix worker initialization cleanup, the `ir` declaration lookup in `/ai`, and the Vite client guard for `/ai`.
+- Package the WebAssembly engine in clean verification builds and count each engine once in local benchmark sizes.
+
 ## v1.0.1
 
 `@rentnerkev/pdf/ai` gives local Node.js and Bun tools and AI agents read-only access to the installed package: its README, the usage guide, selected manifest fields and the public TypeScript declarations, as in the other Rentner packages. The npm package now ships `docs/usage.md` for this entry. The README links the read-only MCP server of the RentnerPackages website.

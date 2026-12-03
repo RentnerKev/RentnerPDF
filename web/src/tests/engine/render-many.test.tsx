@@ -6,7 +6,6 @@ import {
     createEngine,
     Document,
     type DocumentInput,
-    type Engine,
     Page,
     type RenderInput,
     RentnerPdfError,
@@ -246,7 +245,7 @@ describe('renderMany', () => {
     })
 
     test('WebAssembly renders a batch one document at a time to the same bytes', async () => {
-        const [native, wasm]: Engine[] = await Promise.all([
+        const [native, wasm] = await Promise.all([
             createEngine({ backend: 'native' }),
             createEngine({ backend: 'wasm' }),
         ])

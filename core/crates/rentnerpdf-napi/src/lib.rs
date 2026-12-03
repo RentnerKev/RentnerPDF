@@ -32,10 +32,9 @@ fn closed() -> Error {
     )
 }
 
-/// Runs `render` and turns a panic into an `INTERNAL` error, so a bug in
-/// the engine never takes the host process down.
-fn guarded<T>(render: impl FnOnce() -> std::result::Result<T, rentnerpdf::Error>) -> Result<T> {
-    match catch_unwind(AssertUnwindSafe(render)) {
+/// Turns an unwinding engine panic into an `INTERNAL` error at the host boundary.
+fn guarded<T>(operation: impl FnOnce() -> std::result::Result<T, rentnerpdf::Error>) -> Result<T> {
+    match catch_unwind(AssertUnwindSafe(operation)) {
         Ok(result) => result.map_err(|error| to_napi(&error)),
         Err(payload) => {
             let message = payload
@@ -207,55 +206,61 @@ pub struct NativeLimits {
     pub max_font_bytes: Option<f64>,
 }
 
-/// A limit from JavaScript: a non-negative integer, or `Infinity` (the
-/// TypeScript layer validates it).
-fn limit_usize(value: Option<f64>, default: usize) -> usize {
+fn invalid_limit() -> Error {
+    Error::new(
+        Status::GenericFailure,
+        "INVALID_DOCUMENT: a resource limit must be non-negative or Infinity",
+    )
+}
+
+/// Finite values truncate and saturate below the unlimited sentinel.
+fn limit_usize(value: Option<f64>, default: usize) -> Result<usize> {
     match value {
-        Some(value) if value.is_finite() && value >= 0.0 && value < usize::MAX as f64 => {
-            value as usize
-        }
-        Some(_) => usize::MAX,
-        None => default,
+        Some(f64::INFINITY) => Ok(usize::MAX),
+        Some(value) if value >= 0.0 => Ok((value as usize).min(usize::MAX - 1)),
+        Some(_) => Err(invalid_limit()),
+        None => Ok(default),
     }
 }
 
-fn limit_u64(value: Option<f64>, default: u64) -> u64 {
+fn limit_u64(value: Option<f64>, default: u64) -> Result<u64> {
     match value {
-        Some(value) if value.is_finite() && value >= 0.0 && value < u64::MAX as f64 => value as u64,
-        Some(_) => u64::MAX,
-        None => default,
+        Some(f64::INFINITY) => Ok(u64::MAX),
+        Some(value) if value >= 0.0 => Ok((value as u64).min(u64::MAX - 1)),
+        Some(_) => Err(invalid_limit()),
+        None => Ok(default),
     }
 }
 
-fn limits(limits: Option<NativeLimits>) -> rentnerpdf::Limits {
+fn limits(limits: Option<&NativeLimits>) -> Result<rentnerpdf::Limits> {
     let defaults = rentnerpdf::Limits::default();
     let Some(limits) = limits else {
-        return defaults;
+        return Ok(defaults);
     };
-    rentnerpdf::Limits {
-        max_input_bytes: limit_usize(limits.max_input_bytes, defaults.max_input_bytes),
-        max_pages: limit_usize(limits.max_pages, defaults.max_pages),
-        max_nodes: limit_usize(limits.max_nodes, defaults.max_nodes),
-        max_depth: limit_usize(limits.max_depth, defaults.max_depth),
+    Ok(rentnerpdf::Limits {
+        max_input_bytes: limit_usize(limits.max_input_bytes, defaults.max_input_bytes)?,
+        max_pages: limit_usize(limits.max_pages, defaults.max_pages)?,
+        max_nodes: limit_usize(limits.max_nodes, defaults.max_nodes)?,
+        max_depth: limit_usize(limits.max_depth, defaults.max_depth)?,
         max_class_name_bytes: limit_usize(
             limits.max_class_name_bytes,
             defaults.max_class_name_bytes,
-        ),
-        max_classes: limit_usize(limits.max_classes, defaults.max_classes),
-        max_asset_bytes: limit_usize(limits.max_asset_bytes, defaults.max_asset_bytes),
-        max_image_pixels: limit_u64(limits.max_image_pixels, defaults.max_image_pixels),
+        )?,
+        max_classes: limit_usize(limits.max_classes, defaults.max_classes)?,
+        max_asset_bytes: limit_usize(limits.max_asset_bytes, defaults.max_asset_bytes)?,
+        max_image_pixels: limit_u64(limits.max_image_pixels, defaults.max_image_pixels)?,
         max_total_image_pixels: limit_u64(
             limits.max_total_image_pixels,
             defaults.max_total_image_pixels,
-        ),
+        )?,
         max_letterhead_parse_bytes: limit_u64(
             limits.max_letterhead_parse_bytes,
             defaults.max_letterhead_parse_bytes,
-        ),
-        max_svg_elements: limit_usize(limits.max_svg_elements, defaults.max_svg_elements),
-        max_text_bytes: limit_usize(limits.max_text_bytes, defaults.max_text_bytes),
-        max_font_bytes: limit_usize(limits.max_font_bytes, defaults.max_font_bytes),
-    }
+        )?,
+        max_svg_elements: limit_usize(limits.max_svg_elements, defaults.max_svg_elements)?,
+        max_text_bytes: limit_usize(limits.max_text_bytes, defaults.max_text_bytes)?,
+        max_font_bytes: limit_usize(limits.max_font_bytes, defaults.max_font_bytes)?,
+    })
 }
 
 /// Options for a native engine besides its fonts.
@@ -462,44 +467,43 @@ impl NativeEngine {
         default_fonts: Option<Vec<Uint8Array>>,
         options: Option<NativeEngineOptions>,
     ) -> Result<Self> {
-        let copy = |fonts: &[Uint8Array]| fonts.iter().map(|font| font.to_vec()).collect();
-        let mut cache = rentnerpdf::CacheOptions::default();
-        let mut threads = rentnerpdf::Threads::Auto;
-        let mut strict = false;
-        let mut theme = None;
-        let mut engine_limits = rentnerpdf::Limits::default();
-        if let Some(options) = options {
-            if let Some(bytes) = options.image_cache_bytes {
-                cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
+        let engine_limits = limits(options.as_ref().and_then(|options| options.limits.as_ref()))?;
+        guarded(|| {
+            let copy = |fonts: &[Uint8Array]| fonts.iter().map(|font| font.to_vec()).collect();
+            let mut cache = rentnerpdf::CacheOptions::default();
+            let mut threads = rentnerpdf::Threads::Auto;
+            let mut strict = false;
+            let mut theme = None;
+            if let Some(options) = options {
+                if let Some(bytes) = options.image_cache_bytes {
+                    cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
+                }
+                if let Some(runs) = options.shaped_runs_max {
+                    cache.max_shaped_runs = usize::try_from(runs).unwrap_or(usize::MAX);
+                }
+                if let Some(count) = options
+                    .threads
+                    .and_then(|count| usize::try_from(count).ok())
+                    .and_then(std::num::NonZeroUsize::new)
+                {
+                    threads = rentnerpdf::Threads::Count(count);
+                }
+                strict = options.strict.unwrap_or(false);
+                theme = options.theme;
             }
-            if let Some(runs) = options.shaped_runs_max {
-                cache.max_shaped_runs = usize::try_from(runs).unwrap_or(usize::MAX);
-            }
-            if let Some(count) = options
-                .threads
-                .and_then(|count| usize::try_from(count).ok())
-                .and_then(std::num::NonZeroUsize::new)
-            {
-                threads = rentnerpdf::Threads::Count(count);
-            }
-            strict = options.strict.unwrap_or(false);
-            theme = options.theme;
-            engine_limits = limits(options.limits);
-        }
-        let options = rentnerpdf::EngineOptions {
-            fonts: copy(&fonts),
-            default_fonts: default_fonts.as_deref().map(copy).unwrap_or_default(),
-            strict,
-            cache,
-            theme: theme_options(theme),
-            threads,
-            limits: engine_limits,
-        };
-        rentnerpdf::Engine::new(options)
-            .map(|engine| Self {
+            let engine = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
+                fonts: copy(&fonts),
+                default_fonts: default_fonts.as_deref().map(copy).unwrap_or_default(),
+                strict,
+                cache,
+                theme: theme_options(theme),
+                threads,
+                limits: engine_limits,
+            })?;
+            Ok(Self {
                 inner: Some(Arc::new(engine)),
             })
-            .map_err(|error| to_napi(&error))
+        })
     }
 
     /// Registers another font for the renders called from now on; renders
@@ -696,5 +700,39 @@ impl NativeEngine {
             Err(error) => deferred.reject(error),
         });
         Ok(promise)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{limit_u64, limit_usize, limits};
+
+    #[test]
+    fn invalid_resource_limits_are_rejected() {
+        for value in [-1.0, f64::NEG_INFINITY, f64::NAN] {
+            assert!(
+                limit_usize(Some(value), 7)
+                    .is_err_and(|error| error.reason.starts_with("INVALID_DOCUMENT:"))
+            );
+            assert!(
+                limit_u64(Some(value), 7)
+                    .is_err_and(|error| error.reason.starts_with("INVALID_DOCUMENT:"))
+            );
+        }
+    }
+
+    #[test]
+    fn valid_resource_limits_keep_their_existing_values() {
+        assert!(limits(None).is_ok_and(|limits| limits == rentnerpdf::Limits::default()));
+        assert_eq!(limit_usize(None, 7).ok(), Some(7));
+        assert_eq!(limit_u64(None, 7).ok(), Some(7));
+        for (value, expected) in [(0.0, 0), (-0.0, 0), (12.0, 12), (12.5, 12)] {
+            assert_eq!(limit_usize(Some(value), 7).ok(), Some(expected));
+            assert_eq!(limit_u64(Some(value), 7).ok(), Some(expected as u64));
+        }
+        assert_eq!(limit_usize(Some(f64::MAX), 7).ok(), Some(usize::MAX - 1));
+        assert_eq!(limit_u64(Some(f64::MAX), 7).ok(), Some(u64::MAX - 1));
+        assert_eq!(limit_usize(Some(f64::INFINITY), 7).ok(), Some(usize::MAX));
+        assert_eq!(limit_u64(Some(f64::INFINITY), 7).ok(), Some(u64::MAX));
     }
 }

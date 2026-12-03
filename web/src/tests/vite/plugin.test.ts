@@ -108,7 +108,7 @@ describe('client guard', () => {
         )
     })
 
-    test("client: 'allow' lets the engine into client builds, never /node", () => {
+    test("client: 'allow' lets the engine into client builds", () => {
         for (const source of ['@rentnerkev/pdf', '@rentnerkev/pdf/react'])
             expect(
                 resolve('build', 'client', source, undefined, 'allow'),
@@ -122,6 +122,17 @@ describe('client guard', () => {
                 'allow',
             ),
         ).toContain('into a client bundle')
+    })
+
+    test('the AI entry is available to server builds only', () => {
+        const source = '@rentnerkev/pdf/ai'
+        const message = resolve('build', 'client', source)
+        expect(message).toContain(`imports ${source} into a client bundle`)
+        expect(message).not.toContain("client: 'allow'")
+        expect(resolve('build', 'client', source, undefined, 'allow')).toBe(
+            message,
+        )
+        expect(resolve('build', 'server', source)).toBeNull()
     })
 
     test('allows server builds, the dev server and browser-safe entries', () => {

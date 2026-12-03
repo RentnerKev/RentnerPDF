@@ -22,14 +22,15 @@ if (isMain(import.meta.url)) {
     const assets = latest.assets.filter(
         (asset) => asset.name === 'release-banner.png',
     )
+    const [existingBanner] = assets
     if (
         assets.length > 1 ||
-        (assets.length === 1 && assets[0].digest !== bannerHash)
+        (existingBanner && existingBanner.digest !== bannerHash)
     )
         throw new Error(
             'Existing banner has a different or unverifiable digest; refusing overwrite',
         )
-    if (!assets.length) {
+    if (!existingBanner) {
         const uploadPath = join(
             requiredEnv('RUNNER_TEMP'),
             'release-banner.png',

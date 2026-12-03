@@ -185,6 +185,18 @@ describe('AI entry', () => {
         ).toThrow('Unknown public symbol')
     })
 
+    test('exposes a type-only namespace alias through its public name', async () => {
+        const { ai, write } = await fixture()
+        write('dist/index.d.ts', "export type * as ir from './types.js'")
+        const api = ai.getPackageApi({ subpath: '.', symbol: 'ir' })
+        expect(api.declarations.map(({ path }) => path)).toContain(
+            'dist/types.d.ts',
+        )
+        expect(() =>
+            ai.getPackageApi({ subpath: '.', symbol: 'RenderOptions' }),
+        ).toThrow('Unknown public symbol')
+    })
+
     test('rejects declaration imports and manifest entries escaping packaged dist', async () => {
         const { ai, write, root } = await fixture()
         write('private.d.ts', 'export declare const privateValue: string')
@@ -297,6 +309,7 @@ describe('AI entry in the compiled package', () => {
         for (const [subpath, symbol] of [
             ['.', 'createEngine'],
             ['.', 'Document'],
+            ['.', 'ir'],
             ['./react', 'renderToPdf'],
             ['./worker', 'createWorkerEngine'],
         ] as const)

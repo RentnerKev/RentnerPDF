@@ -27,7 +27,8 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
 /**
  * Whether two render inputs describe the same document: elements with the
  * same component types and equal props, IR nodes with equal fields, bytes
- * (images, fonts) with equal content. Functions, promises and other
+ * (images, fonts) with equal content, and dates with equal timestamps.
+ * Functions, promises and other
  * objects compare by identity.
  */
 export function sameDocument(a: unknown, b: unknown): boolean {
@@ -39,6 +40,11 @@ export function sameDocument(a: unknown, b: unknown): boolean {
         b === null
     ) {
         return false
+    }
+    if (a instanceof Date && b instanceof Date) {
+        return Number.isNaN(a.getTime())
+            ? Number.isNaN(b.getTime())
+            : a.getTime() === b.getTime()
     }
     const bytes = bytesOf(a)
     if (bytes !== undefined) {

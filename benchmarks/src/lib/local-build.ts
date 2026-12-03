@@ -1,15 +1,16 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { lstat, readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { InstallSize } from './install-size.ts'
 
-// RentnerPDF is not published yet (publication gate), so the harness loads
-// the package built in this repository: `bun run build` writes dist/ and the
-// release native binary into web/src/native, `bun run build:wasm` the
-// WebAssembly engine into web/src/wasm/pkg.
+// The harness benchmarks the current checkout. `bun run build` writes dist/
+// and the native binary in web/src/native. `bun run build:wasm` writes the
+// WebAssembly engine in web/src/wasm/pkg.
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const distDir = join(repositoryRoot, 'dist')
+const distNativeDir = join(distDir, 'native')
+const distWasmDir = join(distDir, 'wasm', 'pkg')
 const nativeDir = join(repositoryRoot, 'web', 'src', 'native')
 const wasmDir = join(repositoryRoot, 'web', 'src', 'wasm', 'pkg')
 
@@ -65,13 +66,17 @@ export const missingBuildMessage =
 export const missingWasmBuildMessage =
     'The RentnerPDF WebAssembly engine is not built; run `bun run build` and `bun run build:wasm` in the repository root first'
 
-const directorySize = async (dir: string): Promise<number> => {
+const directorySize = async (
+    dir: string,
+    include: (path: string) => boolean = () => true,
+): Promise<number> => {
     const entries = await readdir(dir, { withFileTypes: true })
     const sizes = await Promise.all(
         entries.map(async (entry) => {
             const path = join(dir, entry.name)
+            if (!include(path)) return 0
             return entry.isDirectory()
-                ? directorySize(path)
+                ? directorySize(path, include)
                 : (await lstat(path)).size
         }),
     )
@@ -79,9 +84,8 @@ const directorySize = async (dir: string): Promise<number> => {
 }
 
 /**
- * Size of what an install would contain: the compiled package plus the native
- * bundled binary for its platform, or plus the
- * WebAssembly package (glue and module). No dependencies.
+ * Size of the local distribution with one selected engine. Native and WASM
+ * builds bundle their engine in the same package as the TypeScript output.
  */
 export const localInstallSize = async (
     backend: 'native' | 'wasm' = 'native',
@@ -101,17 +105,21 @@ export const localInstallSize = async (
         typeof manifest.version === 'string'
             ? manifest.version
             : 'unknown'
-    const binaries =
-        backend === 'wasm' && build.wasm !== undefined
-            ? [build.wasm.glue, build.wasm.module]
-            : [build.native]
-    const [dist, ...files] = await Promise.all([
-        directorySize(distDir),
-        ...binaries.map(async (path) => (await lstat(path)).size),
+    // build:ts may already have copied one or both engines into dist.
+    const [dist, engine] = await Promise.all([
+        directorySize(
+            distDir,
+            (path) =>
+                path !== distWasmDir &&
+                !(path.endsWith('.node') && dirname(path) === distNativeDir),
+        ),
+        backend === 'wasm'
+            ? directorySize(wasmDir)
+            : lstat(build.native).then((file) => file.size),
     ])
     return {
-        bytes: files.reduce((sum, size) => sum + size, dist),
-        packages: 2,
+        bytes: dist + engine,
+        packages: 1,
         version: `${version} (local build)`,
     }
 }

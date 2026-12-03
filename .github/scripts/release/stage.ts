@@ -98,13 +98,11 @@ export async function stagePackage(
             stage.packageName === artifact.name &&
             stage.version === artifact.version,
     )
-    if (
-        pending.length > 1 ||
-        (pending.length === 1 && pending[0].tag !== 'latest')
-    )
+    const [existing] = pending
+    if (pending.length > 1 || (existing && existing.tag !== 'latest'))
         throw new Error('An ambiguous or conflicting npm stage already exists')
 
-    let id = pending[0]?.id
+    let id = existing?.id
     if (!id) {
         console.log(`Staging ${artifact.name}@${artifact.version} on npm`)
         const response = parseJson(

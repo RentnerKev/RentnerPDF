@@ -22,7 +22,12 @@ import {
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import packageJson from '../../../../package.json' with { type: 'json' }
-import type { DocumentInput, Engine, RenderResult } from '../../index.ts'
+import type {
+    DocumentInput,
+    Engine,
+    PdfBytes,
+    RenderResult,
+} from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { pageCount } from '../fixtures.ts'
@@ -167,7 +172,7 @@ describe('usage snippets', () => {
             'download',
         )
         const body = new Uint8Array(await download().arrayBuffer())
-        expect(body).toEqual(exported<Uint8Array>('usage/engine.tsx', 'pdf'))
+        expect(body).toEqual(exported<PdfBytes>('usage/engine.tsx', 'pdf'))
     })
 
     test('React route handler returns a PDF response', async () => {
@@ -295,7 +300,7 @@ describe('browser preview snippets', () => {
 describe('migration snippets', () => {
     test('the mapping examples render, write and wrap the PDF', async () => {
         const module = 'migration/mapping.tsx'
-        const pdf = exported<Uint8Array>(module, 'pdf')
+        const pdf = exported<PdfBytes>(module, 'pdf')
         expect(isPdf(pdf)).toBe(true)
         expect(pageCount(pdf)).toBeGreaterThanOrEqual(3)
         const response = exported<Response>(module, 'response')
@@ -335,7 +340,7 @@ describe('pdfmake migration snippets', () => {
             expect(result.warnings).toEqual([])
         }
         expect(exported<number>(module, 'pages')).toBe(3)
-        const pdf = exported<Uint8Array>(module, 'pdf')
+        const pdf = exported<PdfBytes>(module, 'pdf')
         expect(readFileSync(join(workspace, 'order-confirmation.pdf'))).toEqual(
             Buffer.from(pdf),
         )

@@ -73,9 +73,9 @@ jobs:
               # Bun fmt formats TypeScript, JSON, TOML and Markdown; rustfmt formats Rust.
               run: |
                   git ls-files -z -- \
-                    web/src scripts docs fixtures \
+                    web/src web/playground scripts docs fixtures \
                     benchmarks/src benchmarks/package.json benchmarks/budgets.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md \
-                    README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json \
+                    README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json tsconfig.playground.json \
                     .oxlintrc.json bunfig.toml cliff.toml \
                     ':(glob,exclude)**/dist/**' ':(glob,exclude)**/node_modules/**' \
                     ':(glob,exclude)**/target/**' ':(glob,exclude)**/.env*' \
