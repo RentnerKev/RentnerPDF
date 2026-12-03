@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test'
-import { act, createElement, useLayoutEffect } from 'react'
+import * as React from 'react'
 import { useDocumentRender } from '../../../playground/src/features/playground/Hooks/useDocumentRender.ts'
 import type { BackendRenderResult } from '../../engine/Types/backend.ts'
 import { withReactRoot } from '../react/client-root.ts'
@@ -10,6 +10,7 @@ const compiledDocument = 'export default { pages: [{ children: [] }] }'
 test.skipIf(process.env.NODE_ENV === 'production')(
     'the playground cancels the superseded source and renders equivalent replacement IR',
     async () => {
+        const { act, createElement, useLayoutEffect } = React
         const firstStarted = Promise.withResolvers<void>()
         const firstResult = Promise.withResolvers<BackendRenderResult>()
         const replacement = Promise.withResolvers<Response>()

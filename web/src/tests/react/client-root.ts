@@ -1,4 +1,4 @@
-import { act } from 'react'
+import * as React from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 class HostDocument extends EventTarget {
@@ -71,7 +71,7 @@ export async function withReactRoot(
         await run(root, container)
     } finally {
         try {
-            await act(() => root?.unmount())
+            await React.act(() => root?.unmount())
         } finally {
             for (const { name, descriptor } of previous) {
                 if (descriptor === undefined)
