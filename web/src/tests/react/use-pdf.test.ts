@@ -72,7 +72,9 @@ const pdf: RenderResult = {
 }
 
 // React exposes act() in its development build.
-const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
+const production = process.env.NODE_ENV === 'production'
+const clientTest = test.skipIf(production)
+const activityTest = test.skipIf(production || Activity === undefined)
 
 clientTest(
     'usePdf clears completed and failed state, revokes URLs and ignores late work',
@@ -104,7 +106,15 @@ clientTest(
         }
         await withReactRoot(async (root) => {
             const show = (input: RenderInput | null | undefined) =>
-                act(() => root.render(createElement(Probe, { input })))
+                act(() =>
+                    root.render(
+                        createElement(
+                            StrictMode,
+                            null,
+                            createElement(Probe, { input }),
+                        ),
+                    ),
+                )
             const idle: UsePdfState = {
                 status: 'idle',
                 warnings: [],
@@ -223,7 +233,7 @@ clientTest(
     },
 )
 
-clientTest(
+activityTest(
     'usePdf recreates committed URLs when a Strict Mode Activity is revealed',
     async () => {
         const completion = Promise.withResolvers<RenderResult>()
