@@ -155,3 +155,21 @@ fn screen_units_have_no_meaning_on_paper() {
         WarningCode::UnsupportedClass
     );
 }
+
+#[test]
+fn calc_preserves_unary_sign_parity_and_grid_rejects_nested_repeat() {
+    let context = UnitContext::default();
+    use crate::style::values::{Quantity, eval_quantity};
+    assert_eq!(
+        eval_quantity("calc(- - 2)", &context),
+        Some(Quantity::Number(2.0))
+    );
+    assert_eq!(
+        eval_quantity("calc(- - - 2)", &context),
+        Some(Quantity::Number(-2.0))
+    );
+    assert_eq!(
+        issue(&system(), "grid-cols-[repeat(2,repeat(2,1fr))]").code,
+        WarningCode::InvalidValue
+    );
+}

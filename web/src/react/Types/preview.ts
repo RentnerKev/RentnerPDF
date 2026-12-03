@@ -90,6 +90,7 @@ export interface PdfRenderSchedule {
     readonly engine: PdfRendererSource
     readonly debounceMs: number
     readonly update: PdfStateUpdate
+    readonly onRendered?: () => void
 }
 
 export interface PdfPreviewProps

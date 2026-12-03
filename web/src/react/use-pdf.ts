@@ -10,7 +10,12 @@ import {
     withStatus,
 } from './pdf-render.ts'
 import { sameDocument } from './same-document.ts'
-import type { PdfStatus, UsePdfOptions, UsePdfResult } from './Types/preview.ts'
+import type {
+    PdfRendererSource,
+    PdfStatus,
+    UsePdfOptions,
+    UsePdfResult,
+} from './Types/preview.ts'
 
 /** The status while `document` waits for its render, or has none. */
 const statusFor = (document: RenderInput | null | undefined): PdfStatus =>
@@ -50,6 +55,12 @@ export function usePdf(
         revision: symbol
         url: string
     }>()
+    const ownedUrls = useRef(new Set<string>())
+    const completedRequest = useRef<{
+        document: RenderInput
+        engine: PdfRendererSource | undefined
+        delay: number
+    }>(undefined)
     const latestEngine = useRef(engine)
     const engineValue = typeof engine === 'function' ? undefined : engine
     const missing = document === null || document === undefined
@@ -69,6 +80,17 @@ export function usePdf(
     }, [engine])
 
     useEffect(() => {
+        // Hidden Activities disconnect effects while retaining the last result.
+        const last = completedRequest.current
+        if (
+            last !== undefined &&
+            last.document === current &&
+            last.engine === engineValue &&
+            last.delay === delay
+        ) {
+            return undefined
+        }
+        completedRequest.current = undefined
         if (current === null || current === undefined) return undefined
         return schedulePdfRender({
             document: current,
@@ -79,6 +101,13 @@ export function usePdf(
                     return typeof source === 'function' ? source() : source
                 }),
             debounceMs: delay,
+            onRendered: () => {
+                completedRequest.current = {
+                    document: current,
+                    engine: engineValue,
+                    delay,
+                }
+            },
             update: (change) =>
                 setRenderState((previous) =>
                     previous.status === 'idle' ? previous : change(previous),
@@ -86,32 +115,50 @@ export function usePdf(
         })
     }, [current, engineValue, delay])
 
+    useLayoutEffect(() => {
+        const urls = ownedUrls.current
+        return () => {
+            for (const url of urls) URL.revokeObjectURL(url)
+            urls.clear()
+            // A hidden Activity retains state after its URLs have been revoked.
+            setObjectUrl(undefined)
+        }
+    }, [])
+
     const { pdf, revision } = renderState
     useLayoutEffect(() => {
-        if (pdf === undefined || revision === undefined) return undefined
-        // Tie each URL to the committed PDF. Strict Mode or a revealed
-        // Activity can run this again with the same PDF after cleanup.
+        if (pdf === undefined || revision === undefined) {
+            setObjectUrl(undefined)
+            return
+        }
         const url = URL.createObjectURL(
             new Blob([pdf], { type: 'application/pdf' }),
         )
+        ownedUrls.current.add(url)
         setObjectUrl({ revision, url })
-        return () => {
-            URL.revokeObjectURL(url)
-            // A hidden Activity keeps its state when it disconnects effects.
-            setObjectUrl((currentUrl) =>
-                currentUrl?.url === url ? undefined : currentUrl,
-            )
-        }
     }, [pdf, revision])
+
+    useLayoutEffect(() => {
+        // The iframe can keep using the old URL until its replacement commits.
+        if (objectUrl?.revision !== revision) return
+        const urls = ownedUrls.current
+        for (const url of urls) {
+            if (url !== objectUrl?.url) {
+                URL.revokeObjectURL(url)
+                urls.delete(url)
+            }
+        }
+    }, [objectUrl, revision])
 
     const state = useMemo(() => {
         const { revision: completed, ...snapshot } = renderState
-        if (objectUrl !== undefined && objectUrl.revision === completed) {
-            return { ...snapshot, url: objectUrl.url }
-        }
-        return snapshot.status === 'done'
-            ? withStatus('rendering')(snapshot)
-            : snapshot
+        const visible =
+            snapshot.status === 'done' && objectUrl?.revision !== completed
+                ? withStatus('rendering')(snapshot)
+                : snapshot
+        return visible.status === 'idle' || objectUrl === undefined
+            ? visible
+            : { ...visible, url: objectUrl.url }
     }, [objectUrl, renderState])
 
     return { state }

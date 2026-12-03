@@ -701,3 +701,25 @@ fn stylesheet_budget_charges_cascaded_declarations() {
     assert_eq!(error.code(), ErrorCode::LimitExceeded);
     assert!(error.message().contains("CSS selectors or declarations"));
 }
+
+#[test]
+fn xml_reservations_are_bounded_and_dtds_are_disabled() {
+    let limits = Limits {
+        max_svg_elements: 4,
+        ..Limits::default()
+    };
+    convert_with(&svg("<!-- <!DOCTYPE svg> --> <text>A = B</text>"), &limits)
+        .expect("ordinary comment and text");
+    let reserve = svg(&format!("<!-- {} -->", "=".repeat(256)));
+    assert_eq!(
+        convert_with(&reserve, &limits)
+            .expect_err("reservation")
+            .code(),
+        ErrorCode::LimitExceeded
+    );
+    let dtd = format!("<!DOCTYPE svg>{}", svg(""));
+    assert_eq!(
+        convert_with(&dtd, &limits).expect_err("DTD").code(),
+        ErrorCode::UnsupportedImage
+    );
+}

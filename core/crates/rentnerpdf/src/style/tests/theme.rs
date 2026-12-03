@@ -459,3 +459,27 @@ fn real_tailwind_projects_and_sibling_tokens() {
     let system = from_css(&[RENTNER_TABLE_THEME_CSS, dark]);
     assert_eq!(background(&system, "bg-rentner-surface"), "#ffffff");
 }
+
+#[test]
+fn resolved_variable_cache_preserves_depth_and_fallbacks() {
+    use crate::style::values::{VarCache, VarError, substitute_vars};
+    let lookup = |name: &str| match name {
+        "--a" => Some("var(--b)"),
+        "--b" => Some("var(--missing, 1px)"),
+        "--reset" => Some("initial"),
+        _ => None,
+    };
+    let mut cache = VarCache::default();
+    assert_eq!(
+        substitute_vars("var(--a)", &lookup, 3, Some(&mut cache)).as_deref(),
+        Ok("1px")
+    );
+    assert_eq!(
+        substitute_vars("var(--a)", &lookup, 2, Some(&mut cache)),
+        Err(VarError::TooDeep)
+    );
+    assert_eq!(
+        substitute_vars("var(--reset, 2px)", &lookup, 1, Some(&mut cache)).as_deref(),
+        Ok("2px")
+    );
+}

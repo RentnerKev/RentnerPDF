@@ -57,7 +57,10 @@ fn equal_bytes_are_read_once() {
     let other = load(&cache, fixture("rgba.png"), &reads).expect("read");
     assert_eq!(reads.get(), 2);
     assert!(!same(&first, &other));
-    assert_eq!(cache.bytes(), first.cost() + other.cost());
+    assert_eq!(
+        cache.bytes(),
+        first.cost() + other.cost() + 2 * super::ENTRY_OVERHEAD
+    );
 }
 
 #[test]
@@ -77,6 +80,7 @@ fn the_least_recently_used_entry_goes_first() {
         load(&AssetCache::new(0), fixture(path), &reads)
             .expect("read")
             .cost()
+            + super::ENTRY_OVERHEAD
     };
     let (rgb, rgba, webp) = (cost("rgb.png"), cost("rgba.png"), cost("lossless.webp"));
     // Room for two of the three images.
@@ -152,7 +156,7 @@ fn svgs_are_kept_per_font_generation() {
 
     // A registration drops the SVGs parsed with the old fonts, not images.
     cache.fonts_changed(1);
-    assert_eq!(cache.bytes(), raster.cost());
+    assert_eq!(cache.bytes(), raster.cost() + super::ENTRY_OVERHEAD);
     assert!(same(
         &load(&cache, fixture("rgb.png"), &reads).expect("hit"),
         &raster
@@ -167,4 +171,26 @@ fn svgs_are_kept_per_font_generation() {
     svg(1);
     svg(1);
     assert_eq!(reads.get(), 5);
+}
+
+#[test]
+fn empty_entries_use_budget_and_hash_collisions_keep_their_own_bytes() {
+    use super::{ENTRY_OVERHEAD, Key};
+    let cache = AssetCache::new(ENTRY_OVERHEAD + 1);
+    let insert = |key, bytes: Vec<u8>| {
+        let source = Arc::new(bytes);
+        cache.insert(key, Arc::clone(&source), Asset::File(source))
+    };
+    let key = Key::new(Kind::File, 0, 1);
+    insert(key, vec![]);
+    assert_eq!(cache.bytes(), ENTRY_OVERHEAD);
+    let Asset::File(other) = insert(key, vec![1]) else {
+        panic!("attachment")
+    };
+    assert_eq!(other.as_slice(), &[1]);
+    assert!(cache.state().find(key, &[]).is_some());
+    assert!(cache.state().find(key, &[1]).is_none());
+    insert(Key::new(Kind::File, 0, 2), vec![2]);
+    assert!(cache.state().find(key, &[]).is_none());
+    assert_eq!(cache.bytes(), ENTRY_OVERHEAD + 1);
 }

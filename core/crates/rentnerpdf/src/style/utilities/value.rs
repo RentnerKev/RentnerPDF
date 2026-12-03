@@ -655,12 +655,19 @@ pub(crate) fn parse_track_list(
             let (count, inner) = arguments.split_once(',')?;
             let count = positive_integer(count.trim())?;
             let mut repeated = Vec::new();
-            parse_track_list(inner, units, &mut repeated)?;
-            for _ in 0..count {
-                tracks.extend_from_slice(&repeated);
-                if tracks.len() > MAX_GRID_TRACKS {
+            for track in split_whitespace_top_level(inner) {
+                repeated.push(parse_track(track, units)?);
+                if repeated.len() > MAX_GRID_TRACKS {
                     return None;
                 }
+            }
+            if repeated.is_empty()
+                || count as usize > MAX_GRID_TRACKS.saturating_sub(tracks.len()) / repeated.len()
+            {
+                return None;
+            }
+            for _ in 0..count {
+                tracks.extend_from_slice(&repeated);
             }
             continue;
         }

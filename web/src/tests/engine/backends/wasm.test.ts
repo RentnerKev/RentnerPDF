@@ -40,7 +40,9 @@ function fakeBinding({ reset = true } = {}) {
         readonly instance = state.instance
         readonly maxInputBytes: number
         readonly maxAssetBytes: number
+        readonly maxFontBytes: number
         constructor(options: EngineOptions) {
+            this.maxFontBytes = options.limits.get('maxFontBytes') ?? 1000
             this.maxInputBytes = options.limits.get('maxInputBytes') ?? 1000
             this.maxAssetBytes = options.limits.get('maxAssetBytes') ?? 1000
             log.push(`${this.id}.new(${options.variables.join()})`)
@@ -127,6 +129,36 @@ const document = (first: number, bytes = 1, assets: number[] = []) => ({
 const created = ['e1.new(--color-brand=#0f766e)', 'e1.registerFont(1)']
 
 describe('WebAssembly backend: limits before the copy', () => {
+    test('oversized fonts never reach WebAssembly memory', () => {
+        for (const kind of ['fonts', 'defaultFonts'] as const) {
+            const { binding, log } = fakeBinding()
+            expect(() =>
+                createWasmBackend(
+                    binding,
+                    options({
+                        [kind]: [new Uint8Array(11)],
+                        limits: { maxFontBytes: 10 },
+                    }),
+                ),
+            ).toThrow('LIMIT_EXCEEDED: font has 11 bytes, the limit is 10')
+            expect(log).not.toContain('e1.registerFont(0)')
+            expect(log).not.toContain('e1.registerDefaultFont(0)')
+        }
+
+        const { binding, log } = fakeBinding()
+        const backend = createWasmBackend(
+            binding,
+            options({ limits: { maxFontBytes: 10 } }),
+        )
+        log.length = 0
+        expect(() => backend.registerFont(new Uint8Array(11))).toThrow(
+            'LIMIT_EXCEEDED: font has 11 bytes, the limit is 10',
+        )
+        expect(log).toEqual([])
+        backend.registerFont(new Uint8Array(10))
+        expect(log).toEqual(['e1.registerFont(0)'])
+    })
+
     test('oversized documents never reach WebAssembly memory', async () => {
         const { binding, log } = fakeBinding()
         const backend = createWasmBackend(

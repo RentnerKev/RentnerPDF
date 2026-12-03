@@ -93,7 +93,16 @@ impl FieldPaint<'_> {
         page: usize,
     ) -> Option<TextLeaf> {
         let fields = leaf.fields.as_ref()?;
-        let text = self.facts.resolve(&fields.segments, page);
+        let text = match self
+            .facts
+            .resolve(&fields.segments, page, tree.max_text_bytes)
+        {
+            Ok(text) => text,
+            Err(error) => {
+                self.error.get_or_insert_with(|| error.at(tree.path(id)));
+                return None;
+            }
+        };
         if text == fields.current {
             return None;
         }

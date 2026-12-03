@@ -50,6 +50,20 @@ fn guarded<T>(operation: impl FnOnce() -> std::result::Result<T, rentnerpdf::Err
     }
 }
 
+fn check_input(
+    engine: &rentnerpdf::Engine,
+    input: &[u8],
+    assets: Option<&[Uint8Array]>,
+) -> Result<()> {
+    engine
+        .limits()
+        .check_input_sizes(
+            input.len(),
+            assets.unwrap_or_default().iter().map(|asset| asset.len()),
+        )
+        .map_err(|error| to_napi(&error))
+}
+
 /// Copies the asset buffers: the engine owns them while it writes the PDF,
 /// and borrowed JavaScript memory is only valid during a call.
 fn copy_assets(assets: Option<&[Uint8Array]>) -> Vec<Vec<u8>> {
@@ -97,15 +111,18 @@ pub struct NativeDebugPath {
 /// traced back to components. Invalid markup gives the paths read before
 /// the problem.
 #[napi]
-#[must_use]
-pub fn markup_debug_paths(markup: Uint8Array) -> Vec<NativeDebugPath> {
-    rentnerpdf::markup::debug_paths(&markup, &rentnerpdf::Limits::default())
-        .into_iter()
-        .map(|entry| NativeDebugPath {
-            path: entry.path,
-            debug: entry.debug,
-        })
-        .collect()
+pub fn markup_debug_paths(markup: Uint8Array) -> Result<Vec<NativeDebugPath>> {
+    guarded(|| {
+        Ok(
+            rentnerpdf::markup::debug_paths(&markup, &rentnerpdf::Limits::default())
+                .into_iter()
+                .map(|entry| NativeDebugPath {
+                    path: entry.path,
+                    debug: entry.debug,
+                })
+                .collect(),
+        )
+    })
 }
 
 /// What a render renders: IR JSON, or markup with its channel.
@@ -434,14 +451,18 @@ impl Job {
         assets: Option<&[Uint8Array]>,
         format: Format,
         cancel: Option<&ClassInstance<'_, NativeCancelToken>>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self> {
+        if let Some(cancel) = cancel {
+            cancel.token.check().map_err(|error| to_napi(&error))?;
+        }
+        check_input(engine, input, assets)?;
+        Ok(Self {
             input: input.to_vec(),
             assets: copy_assets(assets),
             format,
             cancel: cancel.map(|cancel| cancel.token.clone()),
             fonts: engine.fonts(),
-        }
+        })
     }
 
     fn render(self, engine: &rentnerpdf::Engine) -> Result<rentnerpdf::RenderOutput> {
@@ -469,6 +490,13 @@ impl NativeEngine {
     ) -> Result<Self> {
         let engine_limits = limits(options.as_ref().and_then(|options| options.limits.as_ref()))?;
         guarded(|| {
+            for (index, font) in fonts
+                .iter()
+                .chain(default_fonts.iter().flatten())
+                .enumerate()
+            {
+                engine_limits.check_font_size(font.len(), index)?;
+            }
             let copy = |fonts: &[Uint8Array]| fonts.iter().map(|font| font.to_vec()).collect();
             let mut cache = rentnerpdf::CacheOptions::default();
             let mut threads = rentnerpdf::Threads::Auto;
@@ -512,7 +540,12 @@ impl NativeEngine {
     #[napi]
     pub fn register_font(&self, font: Uint8Array) -> Result<()> {
         let engine = self.engine()?;
-        guarded(|| engine.register_font(font.to_vec()))
+        guarded(|| {
+            engine
+                .limits()
+                .check_font_size(font.len(), engine.fonts().faces().len())?;
+            engine.register_font(font.to_vec())
+        })
     }
 
     /// Drops this handle to the engine: later calls fail with
@@ -571,6 +604,7 @@ impl NativeEngine {
         assets: Option<Vec<Uint8Array>>,
     ) -> Result<Buffer> {
         let engine = self.engine()?;
+        check_input(engine, &input, assets.as_deref())?;
         let input = Format::Json.input(&input, copy_assets(assets.as_deref()), None);
         guarded(|| engine.render(input)).map(Buffer::from)
     }
@@ -585,6 +619,7 @@ impl NativeEngine {
         channel: Option<NativeDataChannel>,
     ) -> Result<Buffer> {
         let engine = self.engine()?;
+        check_input(engine, &markup, assets.as_deref())?;
         let input = Format::markup(channel).input(&markup, copy_assets(assets.as_deref()), None);
         guarded(|| engine.render(input)).map(Buffer::from)
     }
@@ -680,10 +715,10 @@ impl NativeEngine {
     }
 
     /// Renders `job` on a render thread; the promise resolves with the PDF.
-    fn spawn_pdf<'env>(&self, env: &'env Env, job: Job) -> Result<Object<'env>> {
+    fn spawn_pdf<'env>(&self, env: &'env Env, job: Result<Job>) -> Result<Object<'env>> {
         let engine = self.engine()?;
         let (deferred, promise) = env.create_deferred()?;
-        engine.spawn(move |engine| match job.render(engine) {
+        engine.spawn(move |engine| match job.and_then(|job| job.render(engine)) {
             Ok(output) => deferred.resolve(move |_| Ok(Buffer::from(output.pdf))),
             Err(error) => deferred.reject(error),
         });
@@ -692,10 +727,10 @@ impl NativeEngine {
 
     /// Renders `job` on a render thread; the promise resolves with the
     /// detailed result.
-    fn spawn_detailed<'env>(&self, env: &'env Env, job: Job) -> Result<Object<'env>> {
+    fn spawn_detailed<'env>(&self, env: &'env Env, job: Result<Job>) -> Result<Object<'env>> {
         let engine = self.engine()?;
         let (deferred, promise) = env.create_deferred()?;
-        engine.spawn(move |engine| match job.render(engine) {
+        engine.spawn(move |engine| match job.and_then(|job| job.render(engine)) {
             Ok(output) => deferred.resolve(move |_| Ok(render_result(output))),
             Err(error) => deferred.reject(error),
         });

@@ -77,33 +77,33 @@ export class Engine {
      * Registers a default font (such as the bundled Noto Sans family); it
      * serves its family only while no `registerFont` font defines it.
      */
-    registerDefaultFont(data: Uint8Array | number[]): void;
+    registerDefaultFont(data: Uint8Array): void;
     /**
      * Registers a TrueType or OpenType font, also after renders: later
      * renders use it. The family of the engine's first font is the
      * default family; later fonts never change it.
      */
-    registerFont(data: Uint8Array | number[]): void;
+    registerFont(data: Uint8Array): void;
     /**
      * Renders like `render` and also returns the page count, warnings and
      * wrap diagnostics as a plain object.
      */
-    renderDetailed(input: Uint8Array | number[], assets?: Uint8Array[] | null): RenderResult;
+    renderDetailed(input: Uint8Array, assets?: Uint8Array[] | null): RenderResult;
     /**
      * Renders markup like `renderMarkup` and returns the result like
      * `renderDetailed`.
      */
-    renderMarkupDetailed(markup: Uint8Array | number[], assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): RenderResult;
+    renderMarkupDetailed(markup: Uint8Array, assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): RenderResult;
     /**
      * Renders the markup of the React path (`@rentnerkev/pdf/react`) to PDF
      * bytes; `channel` says which assets hold the columnar channel.
      */
-    renderMarkup(markup: Uint8Array | number[], assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): Uint8Array;
+    renderMarkup(markup: Uint8Array, assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): Uint8Array;
     /**
      * Renders UTF-8 IR JSON to PDF bytes; `assets` are the buffers image
      * nodes reference by index.
      */
-    render(input: Uint8Array | number[], assets?: Uint8Array[] | null): Uint8Array;
+    render(input: Uint8Array, assets?: Uint8Array[] | null): Uint8Array;
     /**
      * Cache sizes and hit counts as a plain object, like the Node-API
      * binding's `stats()`; nothing is queued on WebAssembly.
@@ -119,6 +119,10 @@ export class Engine {
      * buffers of a render may have together.
      */
     readonly maxAssetBytes: number;
+    /**
+     * The largest font file this engine accepts, in bytes.
+     */
+    readonly maxFontBytes: number;
     /**
      * `limits.maxInputBytes` of this engine: the most bytes of IR JSON or
      * markup a render accepts.
@@ -191,7 +195,7 @@ export function irVersion(): number;
  * traced back to components. Invalid markup gives the paths read before
  * the problem.
  */
-export function markupDebugPaths(markup: Uint8Array | number[]): DebugPath[];
+export function markupDebugPaths(markup: Uint8Array): DebugPath[];
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -201,14 +205,15 @@ export interface InitOutput {
     readonly __wbg_engineoptions_free: (a: number, b: number) => void;
     readonly engineVersion: () => [number, number];
     readonly engine_maxAssetBytes: (a: number) => number;
+    readonly engine_maxFontBytes: (a: number) => number;
     readonly engine_maxInputBytes: (a: number) => number;
     readonly engine_new: (a: number) => [number, number, number];
-    readonly engine_registerDefaultFont: (a: number, b: number, c: number) => [number, number];
-    readonly engine_registerFont: (a: number, b: number, c: number) => [number, number];
-    readonly engine_render: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
-    readonly engine_renderDetailed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly engine_renderMarkup: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number, number];
-    readonly engine_renderMarkupDetailed: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
+    readonly engine_registerDefaultFont: (a: number, b: any) => [number, number];
+    readonly engine_registerFont: (a: number, b: any) => [number, number];
+    readonly engine_render: (a: number, b: any, c: number, d: number) => [number, number, number, number];
+    readonly engine_renderDetailed: (a: number, b: any, c: number, d: number) => [number, number, number];
+    readonly engine_renderMarkup: (a: number, b: any, c: number, d: number, e: any) => [number, number, number, number];
+    readonly engine_renderMarkupDetailed: (a: number, b: any, c: number, d: number, e: any) => [number, number, number];
     readonly engine_stats: (a: number) => [number, number, number];
     readonly engine_themeWarnings: (a: number) => [number, number, number];
     readonly engineoptions_addThemeStylesheet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
@@ -224,7 +229,7 @@ export interface InitOutput {
     readonly engineoptions_shapedRunsMax: (a: number) => number;
     readonly engineoptions_strict: (a: number) => number;
     readonly irVersion: () => number;
-    readonly markupDebugPaths: (a: number, b: number) => [number, number, number];
+    readonly markupDebugPaths: (a: any) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

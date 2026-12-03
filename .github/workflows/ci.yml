@@ -53,7 +53,7 @@ jobs:
               shell: bash
               run: |
                   base="$(git rev-parse HEAD^1)"
-                  changes="$(git diff --name-only "$base" HEAD -- core/Cargo.toml core/Cargo.lock)"
+                  changes="$(git diff --name-only "$base" HEAD -- core/Cargo.toml core/Cargo.lock ':(glob)core/crates/**/Cargo.toml')"
                   if [[ -n "$changes" || "$DEPENDABOT_CARGO" == true ]]; then
                     printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
                   fi
@@ -311,12 +311,12 @@ jobs:
               run: bun run build
 
             - name: Test the React path (development build)
-              run: bun test web/src/tests/react
+              run: bun test --tsconfig-override tsconfig.type-tests.json web/src/tests/react
 
             - name: Test the React path (production build)
               env:
                   NODE_ENV: production
-              run: bun test web/src/tests/react
+              run: bun test --tsconfig-override tsconfig.type-tests.json web/src/tests/react
 
             - name: Smoke-test the built package on Node.js (development build)
               run: node .github/scripts/ci/react-smoke.ts

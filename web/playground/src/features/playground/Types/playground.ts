@@ -26,7 +26,7 @@ export interface RenderStats {
 }
 
 /** Where the current source is in the transpile and render pipeline. */
-export type RenderStatus = 'loading' | 'rendering' | 'done' | 'failed'
+export type RenderStatus = 'idle' | 'loading' | 'rendering' | 'done' | 'failed'
 
 /**
  * The editor's module: `idle` before the first source, `loading` while it
@@ -36,7 +36,7 @@ export interface DocumentModuleState {
     readonly status: 'idle' | 'loading' | 'ready' | 'failed'
     /** The latest document; it stays while newer input fails. */
     readonly document?: RenderInput
-    /** Cancels rendering when newer input supersedes this document. */
+    /** The source request responsible for this document and its render. */
     readonly signal?: AbortSignal
     /** Syntax errors or the error thrown while loading the latest source. */
     readonly problems: readonly Problem[]

@@ -1,6 +1,8 @@
 //! Small CSS value helpers: top-level splitting, `var()` substitution and a
 //! linear `calc()` evaluator. No general CSS engine.
 
+use std::collections::HashMap;
+
 use super::units::{Dimension, Length, Unit, UnitContext, parse_unit, split_number};
 
 /// Maximum nesting of parentheses inside one value.
@@ -134,63 +136,164 @@ pub(crate) enum VarError {
     Undefined(String),
     /// Reference chain is cyclic or deeper than the limit.
     TooDeep,
+    /// An input, expanded value or substitution chain exceeds its work budget.
+    Budget,
     /// Unbalanced parentheses.
     Malformed,
 }
 
-/// Replaces `var(--name, fallback)` and Tailwind's `--theme(--name, fallback)`
-/// with resolved values. `lookup` returns the raw (unresolved) value of a variable.
-pub(crate) fn substitute_vars<'a>(
-    text: &str,
-    lookup: &dyn Fn(&str) -> Option<&'a str>,
-    max_depth: usize,
-) -> Result<String, VarError> {
-    substitute_vars_at(text, lookup, max_depth, &mut Vec::new())
+/// Maximum bytes read or produced for a single CSS value.
+pub(crate) const MAX_VALUE_BYTES: usize = 16 * 1024;
+const MAX_VAR_STEPS: usize = 1024;
+
+/// Successful values retain the depth and work their reference chains require
+/// so memoization cannot make a limit depend on declaration order.
+#[derive(Default)]
+pub(crate) struct VarCache {
+    values: HashMap<Box<str>, (Box<str>, usize, usize)>,
+    bytes: usize,
 }
 
-fn substitute_vars_at<'a>(
+impl VarCache {
+    pub(crate) fn resolve<'a>(
+        &mut self,
+        name: &str,
+        raw: &str,
+        lookup: &dyn Fn(&str) -> Option<&'a str>,
+        depth: usize,
+    ) -> Result<(), VarError> {
+        if self.values.contains_key(name) {
+            return Ok(());
+        }
+        let mut resolver = Substitution {
+            lookup,
+            cache: Some(self),
+            steps: MAX_VAR_STEPS,
+            stack: Vec::new(),
+        };
+        resolver.variable(name, raw, depth, &mut String::new())?;
+        Ok(())
+    }
+
+    pub(crate) fn into_values(self) -> HashMap<Box<str>, Box<str>> {
+        self.values
+            .into_iter()
+            .map(|(name, (value, _, _))| (name, value))
+            .collect()
+    }
+}
+
+/// Resolves one value, optionally retaining successful variables for theme construction.
+pub(crate) fn substitute_vars<'a, 'b>(
     text: &str,
-    lookup: &dyn Fn(&str) -> Option<&'a str>,
-    remaining_depth: usize,
-    stack: &mut Vec<String>,
+    lookup: &'b dyn Fn(&str) -> Option<&'a str>,
+    max_depth: usize,
+    cache: Option<&'b mut VarCache>,
 ) -> Result<String, VarError> {
-    if !text.contains("var(") && !text.contains("--theme(") {
-        return Ok(text.to_owned());
-    }
-    let mut output = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some((before, name_len)) = find_var_call(rest) {
-        output.push_str(before.0);
-        let after_name = rest.get(before.1 + name_len..).ok_or(VarError::Malformed)?;
-        let close = matching_paren(after_name).ok_or(VarError::Malformed)?;
-        let arguments = after_name.get(..close).ok_or(VarError::Malformed)?;
-        let (name, fallback) = match arguments.split_once(',') {
-            Some((name, fallback)) => (name.trim(), Some(fallback.trim())),
-            None => (arguments.trim(), None),
-        };
-        let resolved = match lookup(name) {
-            Some(raw) if raw.trim() != "initial" => {
-                if stack.iter().any(|entry| entry == name) || remaining_depth == 0 {
-                    return Err(VarError::TooDeep);
-                }
-                stack.push(name.to_owned());
-                let value = substitute_vars_at(raw, lookup, remaining_depth - 1, stack);
-                stack.pop();
-                value?
-            }
-            _ => match fallback {
-                Some(fallback) if remaining_depth > 0 => {
-                    substitute_vars_at(fallback, lookup, remaining_depth - 1, stack)?
-                }
-                Some(_) => return Err(VarError::TooDeep),
-                None => return Err(VarError::Undefined(name.to_owned())),
-            },
-        };
-        output.push_str(&resolved);
-        rest = after_name.get(close + 1..).ok_or(VarError::Malformed)?;
-    }
-    output.push_str(rest);
+    let mut output = String::new();
+    let mut resolver = Substitution {
+        lookup,
+        cache,
+        steps: MAX_VAR_STEPS,
+        stack: Vec::new(),
+    };
+    resolver.expand(text, max_depth, &mut output)?;
     Ok(output)
+}
+
+struct Substitution<'a, 'b> {
+    lookup: &'b dyn Fn(&str) -> Option<&'a str>,
+    cache: Option<&'b mut VarCache>,
+    steps: usize,
+    stack: Vec<String>,
+}
+
+fn append_value(output: &mut String, text: &str) -> Result<(), VarError> {
+    if text.len() > MAX_VALUE_BYTES - output.len() {
+        return Err(VarError::Budget);
+    }
+    output.push_str(text);
+    Ok(())
+}
+
+impl Substitution<'_, '_> {
+    fn expand(&mut self, text: &str, depth: usize, output: &mut String) -> Result<usize, VarError> {
+        if text.len() > MAX_VALUE_BYTES {
+            return Err(VarError::Budget);
+        }
+        let mut used_depth = 0;
+        let mut rest = text;
+        while let Some((before, name_len)) = find_var_call(rest) {
+            self.steps = self.steps.checked_sub(1).ok_or(VarError::Budget)?;
+            append_value(output, before.0)?;
+            let after_name = rest.get(before.1 + name_len..).ok_or(VarError::Malformed)?;
+            let close = matching_paren(after_name).ok_or(VarError::Malformed)?;
+            let arguments = after_name.get(..close).ok_or(VarError::Malformed)?;
+            let (name, fallback) = match arguments.split_once(',') {
+                Some((name, fallback)) => (name.trim(), Some(fallback.trim())),
+                None => (arguments.trim(), None),
+            };
+            let nested = match (self.lookup)(name) {
+                Some(raw) if raw.trim() != "initial" => {
+                    let depth = depth.checked_sub(1).ok_or(VarError::TooDeep)?;
+                    self.variable(name, raw, depth, output)?
+                }
+                _ => {
+                    let fallback = fallback.ok_or_else(|| VarError::Undefined(name.to_owned()))?;
+                    self.expand(
+                        fallback,
+                        depth.checked_sub(1).ok_or(VarError::TooDeep)?,
+                        output,
+                    )?
+                }
+            };
+            used_depth = used_depth.max(1 + nested);
+            rest = after_name.get(close + 1..).ok_or(VarError::Malformed)?;
+        }
+        append_value(output, rest)?;
+        Ok(used_depth)
+    }
+
+    fn variable(
+        &mut self,
+        name: &str,
+        raw: &str,
+        depth: usize,
+        output: &mut String,
+    ) -> Result<usize, VarError> {
+        if let Some((value, nested, steps)) =
+            self.cache.as_ref().and_then(|cache| cache.values.get(name))
+        {
+            if *nested > depth {
+                return Err(VarError::TooDeep);
+            }
+            self.steps = self.steps.checked_sub(*steps).ok_or(VarError::Budget)?;
+            append_value(output, value)?;
+            return Ok(*nested);
+        }
+        if self.stack.iter().any(|entry| entry == name) {
+            return Err(VarError::TooDeep);
+        }
+        let start = output.len();
+        let steps = self.steps;
+        self.stack.push(name.to_owned());
+        let nested = self.expand(raw, depth, output);
+        self.stack.pop();
+        let nested = nested?;
+        if let Some(cache) = &mut self.cache {
+            let resolved = &output[start..];
+            let cost = name.len() + resolved.len() + 64;
+            const MAX_THEME_BYTES: usize = 16 * 1024 * 1024;
+            if cost > MAX_THEME_BYTES - cache.bytes {
+                return Err(VarError::Budget);
+            }
+            cache.bytes += cost;
+            cache
+                .values
+                .insert(name.into(), (resolved.into(), nested, steps - self.steps));
+        }
+        Ok(nested)
+    }
 }
 
 /// Finds the next `var(` or `--theme(` call; returns the text before it, its
@@ -390,11 +493,13 @@ impl<'a> ExpressionParser<'_, 'a> {
     }
 
     fn unary(&mut self) -> Option<Quantity> {
-        if self.peek() == Some(Token::Minus) {
+        let mut negative = false;
+        while self.peek() == Some(Token::Minus) {
             self.position += 1;
-            return self.unary().map(negate);
+            negative = !negative;
         }
-        self.primary()
+        let value = self.primary()?;
+        Some(if negative { negate(value) } else { value })
     }
 
     fn primary(&mut self) -> Option<Quantity> {
@@ -476,5 +581,31 @@ fn fold_absolute(values: &[Quantity], combine: fn(f32, f32) -> f32) -> Option<Qu
             .reduce(combine)
             .map(|pt| Quantity::Length(Length::pt(pt))),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_VALUE_BYTES, Substitution, VarError, append_value};
+
+    #[test]
+    fn substitution_stops_at_the_work_and_output_bounds() {
+        let mut resolver = Substitution {
+            lookup: &|_| Some("x"),
+            cache: None,
+            steps: 1,
+            stack: Vec::new(),
+        };
+        let mut out = String::new();
+        assert_eq!(
+            resolver.expand("var(--a)var(--b)", 2, &mut out),
+            Err(VarError::Budget)
+        );
+        assert_eq!(out, "x");
+
+        let mut out = "x".repeat(MAX_VALUE_BYTES - 1);
+        assert!(append_value(&mut out, "y").is_ok());
+        assert_eq!(append_value(&mut out, "z"), Err(VarError::Budget));
+        assert_eq!(out.len(), MAX_VALUE_BYTES);
     }
 }

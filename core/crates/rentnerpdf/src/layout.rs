@@ -231,8 +231,20 @@ fn run(
         text.cancel.check()?;
         tree.compute_flows();
         let pagination = paginate(&tree, &reserved, text.limits, text.cancel)?;
+        // Each page holds one set of running values per distinct marker name.
+        if tree
+            .marker_names
+            .len()
+            .checked_mul(pagination.pages.len())
+            .is_none_or(|slots| slots > text.limits.max_nodes)
+        {
+            return Err(Error::new(
+                crate::ErrorCode::LimitExceeded,
+                "page marker entries exceed the document node limit",
+            ));
+        }
         let facts = fields::collect(&tree, &pagination);
-        let pending = tree.pending_body_fields(&facts);
+        let pending = tree.pending_body_fields(&facts)?;
         let regions = paint_regions(
             &mut tree,
             &pagination,

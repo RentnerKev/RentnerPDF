@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-
 /** Exports of the native Node-API module, typed by the generated declarations. */
 export type NativeBinding = typeof import('./binding.generated.js')
 
@@ -22,31 +19,44 @@ const supportedTargets = new Set([
     'linux-arm64-musl',
 ])
 
-/**
- * The loader is created on demand because browser builds stub `node:module`.
- * Literal paths keep the bundled binaries visible to Next.js and Nitro.
- */
-function createBinaryLoader() {
-    const require = createRequire(import.meta.url)
-    return (source: 'file' | 'bundled', id: string): NativeBinding => {
-        if (source === 'file') return require(id) as NativeBinding
-        switch (id) {
-            case 'win32-x64-msvc':
-                return require('./rentnerpdf.win32-x64-msvc.node') as NativeBinding
-            case 'win32-arm64-msvc':
-                return require('./rentnerpdf.win32-arm64-msvc.node') as NativeBinding
-            case 'linux-x64-gnu':
-                return require('./rentnerpdf.linux-x64-gnu.node') as NativeBinding
-            case 'linux-x64-musl':
-                return require('./rentnerpdf.linux-x64-musl.node') as NativeBinding
-            case 'linux-arm64-gnu':
-                return require('./rentnerpdf.linux-arm64-gnu.node') as NativeBinding
-            case 'linux-arm64-musl':
-                return require('./rentnerpdf.linux-arm64-musl.node') as NativeBinding
-            default:
-                throw new Error(`No bundled native binary for ${id}`)
-        }
+/** Literal URLs keep each bundled binary visible to server file tracers. */
+function bundledBinary(id: string): URL {
+    switch (id) {
+        case 'win32-x64-msvc':
+            return new URL('./rentnerpdf.win32-x64-msvc.node', import.meta.url)
+        case 'win32-arm64-msvc':
+            return new URL(
+                './rentnerpdf.win32-arm64-msvc.node',
+                import.meta.url,
+            )
+        case 'linux-x64-gnu':
+            return new URL('./rentnerpdf.linux-x64-gnu.node', import.meta.url)
+        case 'linux-x64-musl':
+            return new URL('./rentnerpdf.linux-x64-musl.node', import.meta.url)
+        case 'linux-arm64-gnu':
+            return new URL('./rentnerpdf.linux-arm64-gnu.node', import.meta.url)
+        case 'linux-arm64-musl':
+            return new URL(
+                './rentnerpdf.linux-arm64-musl.node',
+                import.meta.url,
+            )
+        default:
+            throw new Error(`No bundled native binary for ${id}`)
     }
+}
+
+/** Gets the native loader only on the host. */
+function createBinaryLoader() {
+    const modules = globalThis.process?.getBuiltinModule?.('module')
+    const urls = globalThis.process?.getBuiltinModule?.('url')
+    if (modules === undefined || urls === undefined) {
+        throw new Error('The native RentnerPDF binding requires Node.js or Bun')
+    }
+    const require = modules.createRequire(import.meta.url)
+    return (source: 'file' | 'bundled', id: string): NativeBinding =>
+        require(
+            source === 'file' ? id : urls.fileURLToPath(bundledBinary(id)),
+        ) as NativeBinding
 }
 
 let binaryLoader: ReturnType<typeof createBinaryLoader> | undefined
@@ -73,7 +83,8 @@ export function nativeTargetName(
 function isMusl(): boolean {
     if (process.platform !== 'linux') return false
     try {
-        return readFileSync('/usr/bin/ldd', 'utf8').includes('musl')
+        const files = process.getBuiltinModule('fs')
+        return files.readFileSync('/usr/bin/ldd', 'utf8').includes('musl')
     } catch {
         const report = process.report?.getReport() as
             { header?: { glibcVersionRuntime?: string } } | undefined
@@ -88,6 +99,9 @@ function isMusl(): boolean {
 export function loadNativeBinding(
     options: NativeLoadOptions = {},
 ): NativeBinding {
+    if (typeof globalThis.process?.getBuiltinModule !== 'function') {
+        throw new Error('The native RentnerPDF binding requires Node.js or Bun')
+    }
     const libraryPath =
         options.libraryPath ?? process.env.RENTNERPDF_NATIVE_LIBRARY_PATH
     const target =

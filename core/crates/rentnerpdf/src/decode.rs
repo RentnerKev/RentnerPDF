@@ -75,30 +75,7 @@ pub(crate) fn decode_markup(
 }
 
 fn check_sizes(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
-    let asset_bytes = assets
-        .iter()
-        .map(Vec::len)
-        .fold(0_usize, usize::saturating_add);
-    if asset_bytes > limits.max_asset_bytes {
-        return Err(Error::new(
-            ErrorCode::LimitExceeded,
-            format!(
-                "assets have {asset_bytes} bytes, the limit is {}",
-                limits.max_asset_bytes
-            ),
-        ));
-    }
-    if input.len() > limits.max_input_bytes {
-        return Err(Error::new(
-            ErrorCode::LimitExceeded,
-            format!(
-                "input has {} bytes, the limit is {}",
-                input.len(),
-                limits.max_input_bytes
-            ),
-        ));
-    }
-    Ok(())
+    limits.check_input_sizes(input.len(), assets.iter().map(Vec::len))
 }
 
 /// The checks both input formats share once they are a document.
@@ -146,7 +123,9 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
         .at("pages"));
     }
     let channel = match &document.channel {
-        Some(channel) => check_channel(channel, assets)?,
+        Some(channel) => check_channel(channel, assets.len(), |index| {
+            assets.get(index).map(Vec::len)
+        })?,
         None => ChannelSizes::default(),
     };
     let bounds = Bounds {
@@ -175,6 +154,7 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
             .at(format!("{path}.size")));
         }
         check_class_name(page.class_name.as_deref(), path, limits)?;
+        check_style(page.style.as_ref(), path, limits)?;
         for (letterhead_path, letterhead) in page.letterheads(index) {
             check_asset(letterhead.asset, &letterhead_path, &bounds)?;
         }
@@ -257,6 +237,29 @@ fn check_classes(
     Ok(())
 }
 
+/// Validates CSS strings before inline parsing and warning construction.
+fn check_style(
+    style: Option<&crate::ir::Style>,
+    path: &dyn Display,
+    limits: &Limits,
+) -> Result<(), Error> {
+    let Some(style) = style else { return Ok(()) };
+    let oversized = style
+        .css_values()
+        .any(|value| value.len() > limits.max_class_name_bytes);
+    if oversized {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "an inline CSS value exceeds {} bytes",
+                limits.max_class_name_bytes
+            ),
+        )
+        .at(format!("{path}.style")));
+    }
+    Ok(())
+}
+
 /// Counts one node against the node and depth limits.
 fn count_node(
     path: &dyn Display,
@@ -310,20 +313,24 @@ fn check_node(
     match node {
         Node::View(view) => {
             check_class_name(view.class_name.as_deref(), path, limits)?;
-            check_markers(&view.markers, false, path, bounds)?;
+            check_style(view.style.as_ref(), path, limits)?;
+            check_markers(&view.markers, false, path, bounds, nodes)?;
             count_nodes(&view.children, path, depth + 1, nodes, bounds)?;
         }
         Node::Text(text) => {
             check_class_name(text.class_name.as_deref(), path, limits)?;
-            check_markers(&text.markers, true, path, bounds)?;
-            check_placeholders(&text.text, path)?;
+            check_style(text.style.as_ref(), path, limits)?;
+            check_markers(&text.markers, true, path, bounds, nodes)?;
+            check_placeholders(&text.text, path, limits, nodes)?;
         }
         Node::Image(image) => {
             check_class_name(image.class_name.as_deref(), path, limits)?;
+            check_style(image.style.as_ref(), path, limits)?;
             check_asset(image.asset, path, bounds)?;
         }
         Node::Svg(svg) => {
             check_class_name(svg.class_name.as_deref(), path, limits)?;
+            check_style(svg.style.as_ref(), path, limits)?;
             check_asset(svg.asset, path, bounds)?;
         }
         Node::Table(table) => check_table(table, path, depth, nodes, bounds)?,
@@ -338,6 +345,7 @@ fn check_markers(
     is_text: bool,
     path: &dyn Display,
     bounds: &Bounds<'_>,
+    nodes: &mut usize,
 ) -> Result<(), Error> {
     if markers.is_empty() {
         return Ok(());
@@ -348,7 +356,26 @@ fn check_markers(
             format!("{path}.markers"),
         ));
     }
+    count_parts(markers.len(), nodes, path, bounds.limits)?;
     for (index, marker) in markers.iter().enumerate() {
+        if marker.name.len() > bounds.limits.max_class_name_bytes {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                "marker name exceeds the name byte limit",
+            )
+            .at(format!("{path}.markers[{index}].name")));
+        }
+        if marker
+            .value
+            .as_ref()
+            .is_some_and(|value| value.len() > bounds.limits.max_text_bytes)
+        {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                "marker value exceeds the text byte limit",
+            )
+            .at(format!("{path}.markers[{index}].value")));
+        }
         if marker.name.is_empty() {
             return Err(invalid(
                 "a marker needs a name",
@@ -366,11 +393,36 @@ fn check_markers(
 }
 
 /// `marker` placeholders need a name.
-fn check_placeholders(text: &TextContent, path: &dyn Display) -> Result<(), Error> {
+fn check_placeholders(
+    text: &TextContent,
+    path: &dyn Display,
+    limits: &Limits,
+    nodes: &mut usize,
+) -> Result<(), Error> {
     let TextContent::Parts(parts) = text else {
+        if let TextContent::Plain(text) = text {
+            crate::text::check_text_bytes(text.len(), limits.max_text_bytes)
+                .map_err(|error| error.at(path.to_string()))?;
+        }
         return Ok(());
     };
+    count_parts(parts.len(), nodes, path, limits)?;
+    let mut bytes = 0_usize;
     for (index, part) in parts.iter().enumerate() {
+        if let TextPart::Text(text) = part {
+            bytes = bytes.saturating_add(text.len());
+            crate::text::check_text_bytes(bytes, limits.max_text_bytes)
+                .map_err(|error| error.at(path.to_string()))?;
+        }
+        if let TextPart::Field(Placeholder::Marker(marker)) = part
+            && marker.name.len() > limits.max_class_name_bytes
+        {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                "marker name exceeds the name byte limit",
+            )
+            .at(format!("{path}.text[{index}].name")));
+        }
         if let TextPart::Field(Placeholder::Marker(marker)) = part
             && marker.name.is_empty()
         {
@@ -379,6 +431,26 @@ fn check_placeholders(text: &TextContent, path: &dyn Display) -> Result<(), Erro
                 format!("{path}.text[{index}].name"),
             ));
         }
+    }
+    Ok(())
+}
+
+fn count_parts(
+    count: usize,
+    nodes: &mut usize,
+    path: &dyn Display,
+    limits: &Limits,
+) -> Result<(), Error> {
+    *nodes = nodes.saturating_add(count);
+    if *nodes > limits.max_nodes {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "document has more than {} nodes including markers and text parts",
+                limits.max_nodes
+            ),
+        )
+        .at(path.to_string()));
     }
     Ok(())
 }
@@ -407,22 +479,41 @@ fn invalid(message: impl Into<String>, path: String) -> Error {
     Error::new(ErrorCode::InvalidDocument, message).at(path)
 }
 
+impl DataChannel {
+    /// Validates channel indices and buffer lengths before copying assets.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InvalidDocument` for missing, repeated or misaligned buffers.
+    pub fn check_buffers(
+        &self,
+        count: usize,
+        length: impl Fn(usize) -> Option<usize>,
+    ) -> Result<(), Error> {
+        check_channel(self, count, length).map(|_| ())
+    }
+}
+
 /// Checks the channel's asset indices and buffer sizes; its contents are
 /// validated when the render takes its buffers (`channel`).
-fn check_channel(channel: &DataChannel, assets: &[Vec<u8>]) -> Result<ChannelSizes, Error> {
+fn check_channel(
+    channel: &DataChannel,
+    count: usize,
+    length: impl Fn(usize) -> Option<usize>,
+) -> Result<ChannelSizes, Error> {
     let buffer = |index: Option<u32>, field: &str| -> Result<Option<usize>, Error> {
         let Some(index) = index else {
             return Ok(None);
         };
         usize::try_from(index)
             .ok()
-            .and_then(|slot| assets.get(slot))
-            .map(|bytes| Some(bytes.len()))
+            .and_then(&length)
+            .map(Some)
             .ok_or_else(|| {
                 invalid(
                     format!(
                         "asset {index} does not exist; the render has {} asset buffers",
-                        assets.len()
+                        count
                     ),
                     format!("channel.{field}"),
                 )
@@ -476,6 +567,7 @@ fn check_table(
 ) -> Result<(), Error> {
     let limits = bounds.limits;
     check_class_name(table.class_name.as_deref(), path, limits)?;
+    check_style(table.style.as_ref(), path, limits)?;
     check_classes(
         table.cell_class_name.as_deref(),
         || format!("{path}.cellClassName"),
@@ -492,6 +584,32 @@ fn check_table(
         .at(format!("{path}.columns")));
     }
     for (index, column) in table.columns.iter().enumerate() {
+        if let Some(crate::ir::StyleLength::Css(width)) = &column.width
+            && width.len() > limits.max_class_name_bytes
+        {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                "column width exceeds the CSS value byte limit",
+            )
+            .at(format!("{path}.columns[{index}].width")));
+        }
+        if let Some(format) = &column.format {
+            let max = limits.max_text_bytes.min(256);
+            for (name, value) in [
+                ("decimal", &format.decimal),
+                ("group", &format.group),
+                ("prefix", &format.prefix),
+                ("suffix", &format.suffix),
+            ] {
+                if value.as_ref().is_some_and(|value| value.len() > max) {
+                    return Err(Error::new(
+                        ErrorCode::LimitExceeded,
+                        format!("number format {name} exceeds {max} bytes"),
+                    )
+                    .at(format!("{path}.columns[{index}].format.{name}")));
+                }
+            }
+        }
         if let Some(minor_units) = column.format.as_ref().and_then(|format| format.minor_units)
             && minor_units > MAX_MINOR_UNITS
         {
@@ -527,6 +645,7 @@ fn check_table(
         let row_path = &format_args!("{path}.children[{row_index}]");
         count_node(row_path, depth + 1, nodes, limits)?;
         check_class_name(row.class_name.as_deref(), row_path, limits)?;
+        check_style(row.style.as_ref(), row_path, limits)?;
         if row.header == Some(true) && row.footer == Some(true) {
             return Err(invalid(
                 "a row is a header or a footer row, not both",
@@ -538,6 +657,7 @@ fn check_table(
             let cell_path = &format_args!("{row_path}.children[{cell_index}]");
             count_node(cell_path, depth + 2, nodes, limits)?;
             check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
+            check_style(cell.style.as_ref(), cell_path, limits)?;
             if let Some(span) = cell.col_span
                 && !(1..=MAX_COL_SPAN).contains(&span)
             {

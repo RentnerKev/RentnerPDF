@@ -24,6 +24,10 @@ pub(crate) enum ThemeIssue {
         name: String,
         origin: Origin,
     },
+    VariableBudget {
+        name: String,
+        origin: Origin,
+    },
     /// A token in a known namespace has a value of the wrong type.
     InvalidToken {
         name: String,
@@ -67,6 +71,7 @@ impl ThemeIssue {
             Self::Css { origin, .. }
             | Self::UndefinedVariable { origin, .. }
             | Self::CyclicVariable { origin, .. }
+            | Self::VariableBudget { origin, .. }
             | Self::InvalidToken { origin, .. }
             | Self::InvalidScope { origin, .. } => Some(*origin),
             Self::InvalidVariable { .. } => Some(Origin::Variables),
@@ -79,6 +84,9 @@ impl ThemeIssue {
             Self::Css { issue, .. } => css_message(issue),
             Self::UndefinedVariable { name, missing, .. } => {
                 format!("`{name}` uses `{missing}`, which is not defined and has no fallback")
+            }
+            Self::VariableBudget { name, .. } => {
+                format!("`{name}` exceeds the CSS value size or substitution limit")
             }
             Self::CyclicVariable { name, .. } => {
                 format!("`{name}` has a cyclic or too deep chain of `var()` references")
@@ -120,6 +128,7 @@ fn css_message(issue: &CssIssue) -> String {
             "the stylesheet has {bytes} bytes; only the first {} MiB are read",
             MAX_CSS_BYTES / (1024 * 1024)
         ),
+        CssIssue::ValueTooLarge { name } => format!("`{name}` exceeds the CSS value size limit"),
         CssIssue::TooManyDeclarations => format!(
             "the stylesheet declares more than {MAX_DECLARATIONS} custom properties; the rest are ignored"
         ),

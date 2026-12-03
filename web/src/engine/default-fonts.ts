@@ -41,10 +41,15 @@ const readBundledFonts = async (): Promise<Uint8Array[]> => {
     const files = defaultFontFiles.map((name) => urls[name])
     // Load the reader once and keep each file's original bytes.
     if (files[0]?.protocol === 'file:') {
-        const { readFile } = await import('node:fs/promises')
+        const filesystem = globalThis.process?.getBuiltinModule?.('fs')
+        if (filesystem === undefined) {
+            throw new Error(
+                'Loading fonts from file URLs requires Node.js or Bun',
+            )
+        }
         return Promise.all(
             files.map(async (url) => {
-                const bytes = await readFile(url)
+                const bytes = await filesystem.promises.readFile(url)
                 return new Uint8Array(
                     bytes.buffer,
                     bytes.byteOffset,

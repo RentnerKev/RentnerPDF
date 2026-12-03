@@ -164,3 +164,92 @@ fn limits_apply_to_each_document_on_its_own() {
         }
     });
 }
+
+#[test]
+fn inline_styles_markers_and_number_formats_use_byte_limits() {
+    let engine = limited(Limits {
+        max_text_bytes: 4,
+        max_class_name_bytes: 4,
+        ..Limits::default()
+    });
+    let render =
+        |child: &str| engine.render(&format!(r#"{{"v":1,"pages":[{{"children":[{child}]}}]}}"#));
+    let good = r#"{"t":"text","style":{"width":"12pt"},"markers":[{"name":"head","value":"abcd"}],"text":"one"}"#;
+    assert!(render(good).is_ok());
+    for (child, path) in [
+        (good.replace("12pt", "123pt"), "style"),
+        (good.replace("head", "title"), "markers[0].name"),
+        (good.replace("abcd", "abcde"), "markers[0].value"),
+        (
+            r#"{"t":"table","columns":[{"format":{"prefix":"abcde"}}]}"#.to_owned(),
+            "columns[0].format.prefix",
+        ),
+    ] {
+        let error = render(&child).expect_err("over configured byte limit");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+        assert!(
+            error.path().is_some_and(|actual| actual.ends_with(path)),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn text_parts_and_marker_assignments_count_toward_max_nodes() {
+    let engine = limited(Limits {
+        max_nodes: 3,
+        ..Limits::default()
+    });
+    let render = |parts: &str| {
+        engine.render(&format!(r#"{{"v":1,"pages":[{{"children":[{{"t":"text","markers":[{{"name":"x"}}],"text":[{parts}]}}]}}]}}"#))
+    };
+    assert!(render(r#""a""#).is_ok());
+    assert_eq!(
+        render(r#""a","b""#).expect_err("four nodes").code(),
+        ErrorCode::LimitExceeded
+    );
+}
+
+#[test]
+fn repeated_marker_fields_are_checked_on_estimate_and_resolution() {
+    let engine = limited(Limits {
+        max_text_bytes: 5,
+        ..Limits::default()
+    });
+    let render = |first: &str, second: &str| {
+        engine.render(&format!(r#"{{"v":1,"pages":[{{"children":[
+        {{"t":"text","text":"A","markers":[{{"name":"x","value":"{first}"}}]}},
+        {{"t":"text","text":"A"}},
+        {{"t":"text","text":"B","markers":[{{"name":"x","value":"{second}"}}]}},
+        {{"t":"text","text":[{{"t":"marker","name":"x","select":"last"}},{{"t":"marker","name":"x","select":"last"}}]}}
+    ]}}]}}"#))
+    };
+    assert!(render("a", "ab").is_ok());
+    for (first, second) in [("abc", "ab"), ("a", "abc")] {
+        let error = render(first, second).expect_err("expanded text is six bytes");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+        assert_eq!(error.path(), Some("pages[0].children[3]"));
+    }
+}
+
+#[test]
+fn binding_size_checks_accept_the_boundary_before_copying() {
+    let limits = Limits {
+        max_input_bytes: 3,
+        max_asset_bytes: 4,
+        max_font_bytes: 2,
+        ..Limits::default()
+    };
+    assert!(limits.check_input_sizes(3, [1, 3].into_iter()).is_ok());
+    assert!(limits.check_font_size(2, 0).is_ok());
+    for result in [
+        limits.check_input_sizes(4, [].into_iter()),
+        limits.check_input_sizes(0, [2, 3].into_iter()),
+        limits.check_font_size(3, 0),
+    ] {
+        assert_eq!(
+            result.expect_err("over configured byte limit").code(),
+            ErrorCode::LimitExceeded
+        );
+    }
+}

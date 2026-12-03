@@ -46,8 +46,12 @@ impl CancelToken {
         self.0.load(Ordering::Relaxed)
     }
 
-    /// `Err(ABORTED)` once the token is cancelled.
-    pub(crate) fn check(&self) -> Result<(), Error> {
+    /// Checks whether work using this token should stop.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorCode::Aborted`] once the token is cancelled.
+    pub fn check(&self) -> Result<(), Error> {
         if self.is_cancelled() {
             Err(Error::new(ErrorCode::Aborted, "the render was aborted"))
         } else {

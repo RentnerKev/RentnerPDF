@@ -2,8 +2,7 @@
 //! the display list (D-20), drawn by the PDF writer as PDF paths, shadings,
 //! clip paths, images and real text.
 //!
-//! - **Parsing:** roxmltree reads the XML (DTD entities are limited by
-//!   roxmltree; nothing is loaded from outside the markup). Path data,
+//! - **Parsing:** roxmltree reads the XML with DTDs disabled. Path data,
 //!   transforms, lengths, colors, paints and the CSS subset (`style`
 //!   attributes and `<style>` sheets with type, class, id and universal
 //!   selectors and the descendant and child combinators) have own parsers.
@@ -182,12 +181,29 @@ pub(crate) fn convert(
     // XML nodes include the text and white space between elements.
     let budget = limits.max_svg_elements.min(MAX_ELEMENTS) as u64;
     let nodes_limit = (budget * 4) as u32;
+    // roxmltree reserves from literal '<' and '=' counts, even inside text or
+    // comments. Allow ordinary SVG attributes and punctuation, but bound both
+    // reservations before the XML parser allocates its document.
+    let reserve_limit = (nodes_limit as usize)
+        .saturating_mul(2)
+        .clamp(256, MAX_ELEMENTS);
+    if source
+        .iter()
+        .filter(|&&byte| matches!(byte, b'<' | b'='))
+        .nth(reserve_limit)
+        .is_some()
+    {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "the SVG XML parser would reserve more than {reserve_limit} node and attribute entries"
+            ),
+        ));
+    }
     let document = Document::parse_with_options(
         markup,
         ParsingOptions {
-            // Editors write DTDs with entities; roxmltree limits their
-            // expansion.
-            allow_dtd: true,
+            allow_dtd: false,
             nodes_limit,
             ..ParsingOptions::default()
         },

@@ -236,6 +236,61 @@ pub struct Style {
     pub vertical_align: Option<VerticalAlign>,
 }
 
+impl Style {
+    /// All CSS strings accepted by the inline style parser.
+    pub(crate) fn css_values(&self) -> impl Iterator<Item = &str> {
+        let lengths = [
+            &self.width,
+            &self.height,
+            &self.min_width,
+            &self.min_height,
+            &self.max_width,
+            &self.max_height,
+            &self.padding,
+            &self.padding_top,
+            &self.padding_right,
+            &self.padding_bottom,
+            &self.padding_left,
+            &self.margin,
+            &self.margin_top,
+            &self.margin_right,
+            &self.margin_bottom,
+            &self.margin_left,
+            &self.flex_basis,
+            &self.gap,
+            &self.row_gap,
+            &self.column_gap,
+            &self.border_width,
+            &self.border_radius,
+            &self.font_size,
+            &self.letter_spacing,
+        ]
+        .into_iter()
+        .filter_map(|value| match value {
+            Some(StyleLength::Css(css)) => Some(css.as_str()),
+            _ => None,
+        });
+        let strings = [
+            self.grid_template_columns.as_deref(),
+            self.grid_template_rows.as_deref(),
+            self.background_color.as_deref(),
+            self.border_color.as_deref(),
+            self.color.as_deref(),
+            self.font_family.as_deref(),
+            self.font_variation_settings.as_deref(),
+            match &self.line_height {
+                Some(LineHeight::Css(css)) => Some(css.as_str()),
+                _ => None,
+            },
+            match &self.font_stretch {
+                Some(FontStretch::Css(css)) => Some(css.as_str()),
+                _ => None,
+            },
+        ];
+        lengths.chain(strings.into_iter().flatten())
+    }
+}
+
 /// `object-fit` of an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]

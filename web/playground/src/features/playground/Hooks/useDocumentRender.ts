@@ -1,6 +1,6 @@
 import { type PdfStatus, usePdf } from '@rentnerkev/pdf/react'
 import { useMemo } from 'react'
-import { rendererForSource, renderTime } from '../../../lib/document/engine.ts'
+import { playgroundRenderer, renderTime } from '../../../lib/document/engine.ts'
 import { errorProblem, resultProblems } from '../../../lib/document/problems.ts'
 import type {
     DocumentModuleState,
@@ -16,11 +16,9 @@ const statusOf = (
 ): RenderStatus => {
     switch (moduleStatus) {
         case 'idle':
-            return 'loading'
         case 'loading':
-            return 'rendering'
         case 'failed':
-            return 'failed'
+            return moduleStatus
         case 'ready':
             return pdfStatus === 'done' || pdfStatus === 'failed'
                 ? pdfStatus
@@ -41,14 +39,14 @@ export function useDocumentRender(): {
         state: module,
         handler: { handleCancel, handleSchedule },
     } = useDocumentModule()
-    const { signal } = module
-    const engine = useMemo(() => rendererForSource(signal), [signal])
-    // The editor schedules transpilation; render each new document at once.
+    // Keep the worker renderer stable. The input's signal covers edits
+    // during compilation and usePdf covers replacement and unmounting.
     const { state: pdf } = usePdf(module.document, {
-        engine,
+        engine: playgroundRenderer,
         debounceMs: 0,
     })
     const { diagnostics, error, warnings } = pdf
+    const { signal } = module
     const pdfStatus =
         pdf.status === 'failed' && signal?.aborted && error === signal.reason
             ? 'rendering'

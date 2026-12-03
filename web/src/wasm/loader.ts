@@ -32,10 +32,19 @@ const environmentPath = (): string | undefined =>
 
 async function candidates(): Promise<string[]> {
     const path = environmentPath()
+    // A configured filesystem override belongs to the host, so leave its
+    // loader out of the browser's static dependency graph.
+    const hostLoader = new URL('./node-path.js', import.meta.url)
     const fromEnvironment =
         path === undefined
             ? []
-            : [(await import('node:url')).pathToFileURL(path).href]
+            : [
+                  (
+                      (await import(
+                          hostLoader.href
+                      )) as typeof import('./node-path.ts')
+                  ).wasmGlueUrl(path),
+              ]
     return [
         ...fromEnvironment,
         new URL('./pkg/rentnerpdf_wasm.js', import.meta.url).href,
@@ -72,9 +81,16 @@ async function instantiate(
         await binding.default({ module_or_path: module })
     } else if (url.startsWith('file:')) {
         // Node.js cannot fetch() file URLs; read the module next to the glue.
-        const { readFile } = await import('node:fs/promises')
+        const files = globalThis.process?.getBuiltinModule?.('fs')
+        if (files === undefined) {
+            throw new Error(
+                'Loading WebAssembly from a file URL requires Node.js or Bun',
+            )
+        }
         await binding.default({
-            module_or_path: await readFile(new URL(moduleFile, url)),
+            module_or_path: await files.promises.readFile(
+                new URL(moduleFile, url),
+            ),
         })
     } else {
         // Browsers and bundlers: the glue fetches the module next to itself.
