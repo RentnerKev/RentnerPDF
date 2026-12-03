@@ -12,7 +12,7 @@ import {
     type SourceFile,
     type StringLiteral,
 } from 'typescript/unstable/ast'
-import { API } from 'typescript/unstable/sync'
+import { API } from 'typescript/unstable/async'
 
 /** Gets the literal from an import, re-export, import type or augmentation. */
 function moduleSpecifier(node: Node): Node | undefined {
@@ -79,26 +79,39 @@ export function rewriteDeclaration(source: SourceFile): string {
 
 const declarationExtension = /\.d\.[cm]?ts$/
 
-export function rewriteDeclarations(dir: string): void {
+export async function rewriteDeclarations(dir: string): Promise<void> {
     const files = readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter(
             (entry) => entry.isFile() && declarationExtension.test(entry.name),
         )
         .map((entry) => join(entry.parentPath, entry.name))
-    const api = new API({ cwd: dirname(dir) })
+    await forEachDeclaration(dirname(dir), files, (source) => {
+        const rewritten = rewriteDeclaration(source)
+        if (rewritten !== source.text) writeFileSync(source.fileName, rewritten)
+    })
+}
+
+/** Reads declarations through the compiler's portable stream-based API. */
+export async function forEachDeclaration(
+    cwd: string,
+    files: string[],
+    visit: (source: SourceFile) => void,
+): Promise<void> {
+    const api = new API({ cwd })
     try {
-        using snapshot = api.updateSnapshot({ openFiles: files })
-        for (const file of files) {
-            const source = snapshot
-                .getDefaultProjectForFile(file)
-                ?.program.getSourceFile(file)
-            if (source === undefined)
-                throw new Error(`Cannot parse declaration: ${file}`)
-            const rewritten = rewriteDeclaration(source)
-            if (rewritten !== source.text) writeFileSync(file, rewritten)
-        }
+        const snapshot = await api.updateSnapshot({ openFiles: files })
+        const sources = await Promise.all(
+            files.map(async (file) => {
+                const project = await snapshot.getDefaultProjectForFile(file)
+                const source = await project?.program.getSourceFile(file)
+                if (source === undefined)
+                    throw new Error(`Cannot parse declaration: ${file}`)
+                return source
+            }),
+        )
+        for (const source of sources) visit(source)
     } finally {
-        api.close()
+        await api.close()
     }
 }
 

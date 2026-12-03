@@ -32,7 +32,7 @@ const { error, status } = spawnSync(process.execPath, [compiler], {
 if (error !== undefined) throw error
 if (status !== 0) process.exit(status ?? 1)
 
-rewriteDeclarations(output)
+await rewriteDeclarations(output)
 
 // Copy locally built bindings and declarations next to the compiled loaders.
 // The release assembler supplies the full engine matrix.

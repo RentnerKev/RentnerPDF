@@ -8,9 +8,9 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { API } from 'typescript/unstable/sync'
 import {
     assertDeclarationTargets,
+    forEachDeclaration,
     rewriteDeclaration,
 } from '../../../scripts/rewrite-declarations.ts'
 import packageJson from '../../../package.json' with { type: 'json' }
@@ -18,7 +18,7 @@ import packageJson from '../../../package.json' with { type: 'json' }
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const dist = join(root, 'dist')
 
-test('rewrites only TypeScript module specifiers in declarations', () => {
+test('rewrites only TypeScript module specifiers in declarations', async () => {
     const dir = mkdtempSync(join(root, '.declaration-test-'))
     const file = join(dir, 'index.d.ts')
     const original = [
@@ -45,42 +45,23 @@ test('rewrites only TypeScript module specifiers in declarations', () => {
         .replace('./nested.ts', './nested.js')
         .replace('./augmented.ts', './augmented.js')
     writeFileSync(file, original)
-    const api = new API({ cwd: root })
     try {
-        using snapshot = api.updateSnapshot({ openFiles: [file] })
-        const source = snapshot
-            .getDefaultProjectForFile(file)
-            ?.program.getSourceFile(file)
-        if (source === undefined)
-            throw new Error('Cannot open test declaration')
-        expect(rewriteDeclaration(source)).toBe(expected)
+        await forEachDeclaration(root, [file], (source) => {
+            expect(rewriteDeclaration(source)).toBe(expected)
+        })
     } finally {
-        api.close()
         rmSync(file)
         rmdirSync(dir)
     }
 }, 45_000)
 
-test('the emitted declarations have no unresolved relative module paths', () => {
+test('the emitted declarations have no unresolved relative module paths', async () => {
     if (!existsSync(dist)) throw new Error('Run bun run build:ts first')
     const files = [...new Bun.Glob('**/*.d.{ts,mts,cts}').scanSync(dist)].map(
         (file) => join(dist, file),
     )
     expect(files.length).toBeGreaterThan(10)
-    const api = new API({ cwd: root })
-    try {
-        using snapshot = api.updateSnapshot({ openFiles: files })
-        for (const file of files) {
-            const source = snapshot
-                .getDefaultProjectForFile(file)
-                ?.program.getSourceFile(file)
-            if (source === undefined)
-                throw new Error(`Cannot open declaration: ${file}`)
-            assertDeclarationTargets(source)
-        }
-    } finally {
-        api.close()
-    }
+    await forEachDeclaration(root, files, assertDeclarationTargets)
 }, 45_000)
 
 test('TypeScript 5.7 consumes the emitted declarations in NodeNext and Bundler', async () => {
