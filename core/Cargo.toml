@@ -62,7 +62,7 @@ miniz_oxide = "0.9.1"
 # The SVG converter's XML parser allows DTD entities with an expansion limit.
 roxmltree = "0.21.2"
 # Base64 `data:` URLs of images inside SVGs.
-base64 = "0.22"
+base64 = "0.23"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 
