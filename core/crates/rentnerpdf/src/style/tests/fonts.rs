@@ -8,6 +8,13 @@ use crate::style::inline;
 use crate::warning::WarningCode;
 
 #[test]
+fn font_family_lists_preserve_quoted_commas_and_discard_empty_entries() {
+    let families = crate::style::theme::parse_font_family(r#" "Noto, Sans", '', serif "#);
+    let names: Vec<&str> = families.iter().map(AsRef::as_ref).collect();
+    assert_eq!(names, ["Noto, Sans", "serif"]);
+}
+
+#[test]
 fn font_stretch_utilities_take_keywords_percentages_and_arbitrary_values() {
     let system = system();
     for (class, percent) in [

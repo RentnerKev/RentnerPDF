@@ -19,22 +19,21 @@ use super::style::{ParagraphStyle, TextAlign, TextWrapStyle};
 /// `font_size`, `line_height`, `text_align` and `text_wrap_style` of `style`
 /// matter here; the rest went into shaping.
 pub(crate) fn lay_out(text: &ShapedText, style: &ParagraphStyle, max_width: f32) -> LineLayout {
+    let measure = Measure::new(&text.paragraph);
+    lay_out_measured(text, style, max_width, &measure)
+}
+
+fn lay_out_measured(
+    text: &ShapedText,
+    style: &ParagraphStyle,
+    max_width: f32,
+    measure: &Measure,
+) -> LineLayout {
     let shaped = &text.paragraph;
-    let measure = Measure::new(shaped);
     let line_height = style.line_height.resolve(style.font_size);
-    let strut = half_leading_box(
-        text.strut_ascent * style.font_size,
-        text.strut_descent * style.font_size,
-        line_height,
-    );
+    let strut = strut_box(text, style, line_height);
     let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
-    let ranges = match style.text_wrap_style {
-        TextWrapStyle::Auto => break_lines(shaped, &measure, max_width),
-        TextWrapStyle::Balance => break_balanced(shaped, &measure, max_width),
-        TextWrapStyle::Pretty => {
-            optimal::break_lines(shaped, &measure, max_width, &optimal::Options { justify })
-        }
-    };
+    let ranges = line_ranges(shaped, style.text_wrap_style, measure, max_width, justify);
     let count = ranges.len();
     let mut lines: Vec<Line> = ranges
         .into_iter()
@@ -48,11 +47,11 @@ pub(crate) fn lay_out(text: &ShapedText, style: &ParagraphStyle, max_width: f32)
                     .checked_sub(1)
                     .is_some_and(|end| shaped.clusters[end].hard_break);
             let spacing = if justify && !last {
-                justify::word_spacing(shaped, &measure, &clusters, max_width)
+                justify::word_spacing(shaped, measure, &clusters, max_width)
             } else {
                 0.0
             };
-            assemble(shaped, &measure, clusters, strut, line_height, spacing)
+            assemble(shaped, measure, clusters, strut, line_height, spacing)
         })
         .collect();
 
@@ -76,6 +75,61 @@ pub(crate) fn lay_out(text: &ShapedText, style: &ParagraphStyle, max_width: f32)
     }
 }
 
+/// Intrinsic widths and max-content height computed with the same advances.
+pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
+    let shaped = &text.paragraph;
+    let measure = Measure::new(shaped);
+    // At zero width the widest line is the widest unbreakable segment.
+    let min = break_lines(shaped, &measure, 0.0)
+        .into_iter()
+        .map(|clusters| measure.line_width(clusters.start, clusters.end))
+        .fold(0.0, f32::max);
+    // The lines sum their fragment widths in visual order. Keep that sum
+    // for the max-content width so its rounding matches the painted lines.
+    let max = lay_out_measured(text, style, f32::INFINITY, &measure);
+    (min, max.width, max.height)
+}
+
+/// Height with the same line breaks and visible font metrics as `lay_out`.
+pub(super) fn height_at(text: &ShapedText, style: &ParagraphStyle, max_width: f32) -> f32 {
+    let shaped = &text.paragraph;
+    let measure = Measure::new(shaped);
+    let line_height = style.line_height.resolve(style.font_size);
+    let strut = strut_box(text, style, line_height);
+    let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
+    let mut height = 0.0;
+    for clusters in line_ranges(shaped, style.text_wrap_style, &measure, max_width, justify) {
+        let visible_end = measure.visible_end(clusters.start, clusters.end);
+        let (mut above, mut below) = strut;
+        let mut index = clusters.start;
+        while index < visible_end {
+            let run = &shaped.runs[shaped.clusters[index].run];
+            let (run_above, run_below) = half_leading_box(run.ascent, run.descent, line_height);
+            above = above.max(run_above);
+            below = below.max(run_below);
+            index = run.clusters.end.min(visible_end);
+        }
+        height += above + below;
+    }
+    height
+}
+
+fn line_ranges(
+    paragraph: &ShapedParagraph,
+    wrap: TextWrapStyle,
+    measure: &Measure,
+    max_width: f32,
+    justify: bool,
+) -> Vec<Range<usize>> {
+    match wrap {
+        TextWrapStyle::Auto => break_lines(paragraph, measure, max_width),
+        TextWrapStyle::Balance => break_balanced(paragraph, measure, max_width),
+        TextWrapStyle::Pretty => {
+            optimal::break_lines(paragraph, measure, max_width, &optimal::Options { justify })
+        }
+    }
+}
+
 /// All of `text` as one line, trailing spaces included, at `x = 0`: SVG
 /// text, which positions its pieces itself and keeps the spaces between
 /// them.
@@ -83,13 +137,17 @@ pub(crate) fn unbroken(text: &ShapedText, style: &ParagraphStyle) -> Line {
     let shaped = &text.paragraph;
     let measure = Measure::new(shaped);
     let line_height = style.line_height.resolve(style.font_size);
-    let strut = half_leading_box(
+    let strut = strut_box(text, style, line_height);
+    let end = shaped.clusters.len();
+    assemble_until(shaped, &measure, 0..end, end, strut, line_height, 0.0)
+}
+
+fn strut_box(text: &ShapedText, style: &ParagraphStyle, line_height: f32) -> (f32, f32) {
+    half_leading_box(
         text.strut_ascent * style.font_size,
         text.strut_descent * style.font_size,
         line_height,
-    );
-    let end = shaped.clusters.len();
-    assemble_until(shaped, &measure, 0..end, end, strut, line_height, 0.0)
+    )
 }
 
 /// Space above and below the baseline that a font occupies on a line.
@@ -153,18 +211,24 @@ fn assemble_until(
         });
         index = end;
     }
-    let levels: Vec<u8> = fragments
-        .iter()
-        .map(|fragment| paragraph.runs[fragment.run].level)
-        .collect();
-    let mut x = 0.0;
-    let mut visual = Vec::with_capacity(fragments.len());
-    for index in visual_order(&levels) {
-        let mut fragment = fragments[index].clone();
-        fragment.x = x;
-        x += fragment.width;
-        visual.push(fragment);
-    }
+    let (visual, width) = if fragments.len() < 2 {
+        let width = 0.0 + fragments.first().map_or(0.0, |fragment| fragment.width);
+        (fragments, width)
+    } else {
+        let levels: Vec<u8> = fragments
+            .iter()
+            .map(|fragment| paragraph.runs[fragment.run].level)
+            .collect();
+        let mut x = 0.0;
+        let mut visual = Vec::with_capacity(fragments.len());
+        for index in visual_order(&levels) {
+            let mut fragment = fragments[index].clone();
+            fragment.x = x;
+            x += fragment.width;
+            visual.push(fragment);
+        }
+        (visual, x)
+    };
 
     let (mut above, mut below) = strut;
     for fragment in &visual {
@@ -191,7 +255,7 @@ fn assemble_until(
         clusters,
         text: text_start..text_end,
         x: 0.0,
-        width: x,
+        width,
         top: 0.0,
         height: above + below,
         baseline: above,
@@ -221,15 +285,87 @@ fn align(align: TextAlign, rtl: bool, box_width: f32, width: f32) -> f32 {
     }
 }
 
-/// Width of the widest line when breaking at `max_width`, without
-/// assembling the lines: `0.0` gives the min-content width (the widest
-/// unbreakable segment, hyphenated where possible), infinity the
-/// max-content width. Every breaker gives the same lines at these widths.
-pub(crate) fn widest_line(text: &ShapedText, max_width: f32) -> f32 {
-    let shaped = &text.paragraph;
-    let measure = Measure::new(shaped);
-    break_lines(shaped, &measure, max_width)
-        .into_iter()
-        .map(|clusters| measure.line_width(clusters.start, clusters.end))
-        .fold(0.0, f32::max)
+impl LineLayout {
+    /// Aligns a single line after its box width changes. The caller has
+    /// already established that the line still contains the same clusters.
+    pub(crate) fn realign_single_line(&mut self, style: &ParagraphStyle, max_width: f32) {
+        if let [line] = self.lines.as_mut_slice() {
+            let box_width = if max_width.is_finite() {
+                max_width
+            } else {
+                self.width
+            };
+            line.x = align(style.text_align, line.rtl, box_width, line.width);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cancel::CancelToken;
+    use crate::limits::Limits;
+    use crate::text::{
+        DEFAULT_MAX_RUNS, FontOrigin, FontRegistry, RunCache, TextContext, Typesetter,
+    };
+
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        reason = "bundled font fixtures and test inputs are valid"
+    )]
+    fn measured_height_matches_layout() {
+        let mut fonts = FontRegistry::default();
+        fonts
+            .register(
+                include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").to_vec(),
+                FontOrigin::Default,
+            )
+            .unwrap();
+        fonts
+            .register(
+                include_bytes!("../../../../../fixtures/fonts/NotoNaskhArabic-Regular.ttf")
+                    .to_vec(),
+                FontOrigin::User,
+            )
+            .unwrap();
+        let limits = Limits::default();
+        let cancel = CancelToken::new();
+        let runs = RunCache::new(DEFAULT_MAX_RUNS);
+        let mut typesetter = Typesetter::new(TextContext {
+            fonts: &fonts,
+            runs: &runs,
+            limits: &limits,
+            cancel: &cancel,
+        });
+        for wrap in [
+            TextWrapStyle::Auto,
+            TextWrapStyle::Balance,
+            TextWrapStyle::Pretty,
+        ] {
+            let style = ParagraphStyle {
+                text_align: TextAlign::Justify,
+                text_wrap_style: wrap,
+                ..ParagraphStyle::default()
+            };
+            for input in [
+                "",
+                "\n\n",
+                "word مرحبا hy\u{AD}phen\n\nمرحبا space tail  \n",
+            ] {
+                let shaped = typesetter.shape(input, &style).unwrap();
+                for width in [0.0, 25.0, 50.0, 100.0, f32::INFINITY] {
+                    let layout = shaped.lines_at(&style, width);
+                    assert_eq!(
+                        shaped.height_at(&style, width).to_bits(),
+                        layout.height.to_bits()
+                    );
+                }
+                let (_, width, height) = shaped.intrinsic_sizes(&style);
+                let layout = shaped.lines_at(&style, f32::INFINITY);
+                assert_eq!(width.to_bits(), layout.width.to_bits());
+                assert_eq!(height.to_bits(), layout.height.to_bits());
+            }
+        }
+    }
 }

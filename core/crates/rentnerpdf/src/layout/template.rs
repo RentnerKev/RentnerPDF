@@ -24,6 +24,8 @@ pub(super) struct Region {
     pub(super) kind: RegionKind,
     /// IR path of the region's node, for example `pages[0].first.footer`.
     pub(super) path: String,
+    /// The region already has a layout for the text it currently holds.
+    pub(super) laid_out: bool,
     /// Whether texts in the region have placeholders, so the region is laid
     /// out again for every page.
     pub(super) dynamic: bool,

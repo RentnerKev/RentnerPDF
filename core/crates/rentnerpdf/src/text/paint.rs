@@ -49,10 +49,22 @@ impl ShapedText {
         fill: Fill,
     ) -> Vec<GlyphRun> {
         let shaped = &self.paragraph;
-        let mut fragments: Vec<&LineFragment> = line.fragments.iter().collect();
-        fragments.sort_by_key(|fragment| fragment.clusters.start);
+        let mut sorted: Vec<&LineFragment>;
+        let single;
+        let fragments = match line.fragments.as_slice() {
+            [] => return Vec::new(),
+            [fragment] => {
+                single = [fragment];
+                &single[..]
+            }
+            fragments => {
+                sorted = fragments.iter().collect();
+                sorted.sort_by_key(|fragment| fragment.clusters.start);
+                &sorted
+            }
+        };
         let mut runs = Vec::with_capacity(fragments.len());
-        for fragment in fragments {
+        for &fragment in fragments {
             let Some(run) = shaped.runs.get(fragment.run) else {
                 continue;
             };
@@ -150,7 +162,8 @@ impl Paint<'_> {
         let mut text = shaped.text[first.text.start..last.text.end].to_owned();
         let rtl = self.run.is_rtl();
         let spacing = self.word_spacing / self.run.size;
-        let mut glyphs = Vec::new();
+        let glyph_count = last.glyphs.end - first.glyphs.start;
+        let mut glyphs = Vec::with_capacity(glyph_count + usize::from(hyphen.is_some()));
         let mut push_cluster = |cluster: &Cluster| {
             let range = cluster.text.start - first.text.start..cluster.text.end - first.text.start;
             let start = glyphs.len();

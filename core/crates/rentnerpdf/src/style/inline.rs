@@ -25,7 +25,7 @@ pub(crate) struct InlineIssue {
 /// properties that were ignored.
 pub(crate) fn declarations(style: &ir::Style, theme: &Theme) -> (Vec<Decl>, Vec<InlineIssue>) {
     let mut builder = Builder {
-        theme,
+        parser: Parser { theme },
         decls: Vec::new(),
         issues: Vec::new(),
     };
@@ -40,9 +40,13 @@ pub(crate) fn declarations(style: &ir::Style, theme: &Theme) -> (Vec<Decl>, Vec<
 }
 
 struct Builder<'t> {
-    theme: &'t Theme,
+    parser: Parser<'t>,
     decls: Vec<Decl>,
     issues: Vec<InlineIssue>,
+}
+
+struct Parser<'t> {
+    theme: &'t Theme,
 }
 
 type Parsed<T> = Result<T, String>;
@@ -56,23 +60,7 @@ type SizeProperty<'s> = (
 /// A grid template property: IR name, value and declaration.
 type TemplateProperty<'s> = (&'static str, Option<&'s str>, fn(GridTemplate) -> Decl);
 
-impl Builder<'_> {
-    /// Adds the declarations for one property, or an issue for a bad value.
-    fn property<T>(
-        &mut self,
-        property: &'static str,
-        value: Option<T>,
-        decls: impl FnOnce(&Self, T) -> Parsed<Vec<Decl>>,
-    ) {
-        let Some(value) = value else {
-            return;
-        };
-        match decls(self, value) {
-            Ok(mut decls) => self.decls.append(&mut decls),
-            Err(message) => self.issues.push(InlineIssue { property, message }),
-        }
-    }
-
+impl Parser<'_> {
     fn css(&self, text: &str) -> Parsed<String> {
         self.theme
             .substitute(text)
@@ -116,10 +104,41 @@ impl Builder<'_> {
         let resolved = self.css(text)?;
         parse_color(&resolved).map_err(|_| format!("`{text}` is not a supported color"))
     }
+}
+
+impl Builder<'_> {
+    /// Adds the declarations for one property, or an issue for a bad value.
+    fn property<T>(
+        &mut self,
+        property: &'static str,
+        value: Option<T>,
+        append: impl FnOnce(&Parser<'_>, T, &mut Vec<Decl>) -> Parsed<()>,
+    ) {
+        let Some(value) = value else {
+            return;
+        };
+        let start = self.decls.len();
+        if let Err(message) = append(&self.parser, value, &mut self.decls) {
+            self.decls.truncate(start);
+            self.issues.push(InlineIssue { property, message });
+        }
+    }
+
+    fn single_property<T>(
+        &mut self,
+        property: &'static str,
+        value: Option<T>,
+        parse: impl FnOnce(&Parser<'_>, T) -> Parsed<Decl>,
+    ) {
+        self.property(property, value, |parser, value, decls| {
+            decls.push(parse(parser, value)?);
+            Ok(())
+        });
+    }
 
     fn boxes(&mut self, style: &ir::Style) {
-        self.property("display", style.display, |_, display| {
-            Ok(vec![Decl::Display(match display {
+        self.single_property("display", style.display, |_, display| {
+            Ok(Decl::Display(match display {
                 ir::Display::Block => Display::Block,
                 ir::Display::Inline => Display::Inline,
                 ir::Display::InlineBlock => Display::InlineBlock,
@@ -128,7 +147,7 @@ impl Builder<'_> {
                 ir::Display::Grid => Display::Grid,
                 ir::Display::InlineGrid => Display::InlineGrid,
                 ir::Display::None => Display::None,
-            })])
+            }))
         });
         let sizes: [SizeProperty<'_>; 6] = [
             ("width", style.width.as_ref(), Decl::Width, false),
@@ -149,8 +168,8 @@ impl Builder<'_> {
             ),
         ];
         for (property, value, decl, maximum) in sizes {
-            self.property(property, value, |builder, value| {
-                Ok(vec![decl(builder.size(value, maximum)?)])
+            self.single_property(property, value, |parser, value| {
+                Ok(decl(parser.size(value, maximum)?))
             });
         }
         let paddings: [(&'static str, &Option<ir::StyleLength>, &[Side]); 5] = [
@@ -161,12 +180,10 @@ impl Builder<'_> {
             ("paddingLeft", &style.padding_left, &[Side::Left]),
         ];
         for (property, value, sides) in paddings {
-            self.property(property, value.as_ref(), |builder, value| {
-                let length = builder.length(value)?;
-                Ok(sides
-                    .iter()
-                    .map(|side| Decl::Padding(*side, length))
-                    .collect())
+            self.property(property, value.as_ref(), |parser, value, decls| {
+                let length = parser.length(value)?;
+                decls.extend(sides.iter().map(|side| Decl::Padding(*side, length)));
+                Ok(())
             });
         }
         let margins: [(&'static str, &Option<ir::StyleLength>, &[Side]); 5] = [
@@ -177,62 +194,60 @@ impl Builder<'_> {
             ("marginLeft", &style.margin_left, &[Side::Left]),
         ];
         for (property, value, sides) in margins {
-            self.property(property, value.as_ref(), |builder, value| {
-                let margin = builder.length_or_auto(value)?;
-                Ok(sides
-                    .iter()
-                    .map(|side| Decl::Margin(*side, margin))
-                    .collect())
+            self.property(property, value.as_ref(), |parser, value, decls| {
+                let margin = parser.length_or_auto(value)?;
+                decls.extend(sides.iter().map(|side| Decl::Margin(*side, margin)));
+                Ok(())
             });
         }
     }
 
     fn flex_and_grid(&mut self, style: &ir::Style) {
-        self.property("flexDirection", style.flex_direction, |_, direction| {
-            Ok(vec![Decl::FlexDirection(match direction {
+        self.single_property("flexDirection", style.flex_direction, |_, direction| {
+            Ok(Decl::FlexDirection(match direction {
                 ir::FlexDirection::Row => FlexDirection::Row,
                 ir::FlexDirection::RowReverse => FlexDirection::RowReverse,
                 ir::FlexDirection::Column => FlexDirection::Column,
                 ir::FlexDirection::ColumnReverse => FlexDirection::ColumnReverse,
-            })])
+            }))
         });
-        self.property("flexWrap", style.flex_wrap, |_, wrap| {
-            Ok(vec![Decl::FlexWrap(match wrap {
+        self.single_property("flexWrap", style.flex_wrap, |_, wrap| {
+            Ok(Decl::FlexWrap(match wrap {
                 ir::FlexWrap::Nowrap => FlexWrap::NoWrap,
                 ir::FlexWrap::Wrap => FlexWrap::Wrap,
                 ir::FlexWrap::WrapReverse => FlexWrap::WrapReverse,
-            })])
+            }))
         });
-        self.property("flexGrow", style.flex_grow, |_, grow| {
-            non_negative(grow).map(|grow| vec![Decl::FlexGrow(grow)])
+        self.single_property("flexGrow", style.flex_grow, |_, grow| {
+            non_negative(grow).map(Decl::FlexGrow)
         });
-        self.property("flexShrink", style.flex_shrink, |_, shrink| {
-            non_negative(shrink).map(|shrink| vec![Decl::FlexShrink(shrink)])
+        self.single_property("flexShrink", style.flex_shrink, |_, shrink| {
+            non_negative(shrink).map(Decl::FlexShrink)
         });
-        self.property("flexBasis", style.flex_basis.as_ref(), |builder, basis| {
-            Ok(vec![Decl::FlexBasis(builder.size(basis, false)?)])
+        self.single_property("flexBasis", style.flex_basis.as_ref(), |parser, basis| {
+            Ok(Decl::FlexBasis(parser.size(basis, false)?))
         });
-        self.property("alignItems", style.align_items, |_, align| {
-            Ok(vec![Decl::AlignItems(match align {
+        self.single_property("alignItems", style.align_items, |_, align| {
+            Ok(Decl::AlignItems(match align {
                 ir::AlignItems::Start | ir::AlignItems::FlexStart => Align::Start,
                 ir::AlignItems::End | ir::AlignItems::FlexEnd => Align::End,
                 ir::AlignItems::Center => Align::Center,
                 ir::AlignItems::Baseline => Align::Baseline,
                 ir::AlignItems::Stretch => Align::Stretch,
-            })])
+            }))
         });
-        self.property("alignSelf", style.align_self, |_, align| {
-            Ok(vec![Decl::AlignSelf(match align {
+        self.single_property("alignSelf", style.align_self, |_, align| {
+            Ok(Decl::AlignSelf(match align {
                 ir::AlignSelf::Auto => Align::Auto,
                 ir::AlignSelf::Start | ir::AlignSelf::FlexStart => Align::Start,
                 ir::AlignSelf::End | ir::AlignSelf::FlexEnd => Align::End,
                 ir::AlignSelf::Center => Align::Center,
                 ir::AlignSelf::Baseline => Align::Baseline,
                 ir::AlignSelf::Stretch => Align::Stretch,
-            })])
+            }))
         });
-        self.property("justifyContent", style.justify_content, |_, justify| {
-            Ok(vec![Decl::JustifyContent(match justify {
+        self.single_property("justifyContent", style.justify_content, |_, justify| {
+            Ok(Decl::JustifyContent(match justify {
                 ir::JustifyContent::Normal => Distribute::Normal,
                 ir::JustifyContent::Start | ir::JustifyContent::FlexStart => Distribute::Start,
                 ir::JustifyContent::End | ir::JustifyContent::FlexEnd => Distribute::End,
@@ -241,17 +256,18 @@ impl Builder<'_> {
                 ir::JustifyContent::SpaceAround => Distribute::SpaceAround,
                 ir::JustifyContent::SpaceEvenly => Distribute::SpaceEvenly,
                 ir::JustifyContent::Stretch => Distribute::Stretch,
-            })])
+            }))
         });
-        self.property("gap", style.gap.as_ref(), |builder, gap| {
-            let gap = builder.length(gap)?;
-            Ok(vec![Decl::RowGap(gap), Decl::ColumnGap(gap)])
+        self.property("gap", style.gap.as_ref(), |parser, gap, decls| {
+            let gap = parser.length(gap)?;
+            decls.extend([Decl::RowGap(gap), Decl::ColumnGap(gap)]);
+            Ok(())
         });
-        self.property("rowGap", style.row_gap.as_ref(), |builder, gap| {
-            Ok(vec![Decl::RowGap(builder.length(gap)?)])
+        self.single_property("rowGap", style.row_gap.as_ref(), |parser, gap| {
+            Ok(Decl::RowGap(parser.length(gap)?))
         });
-        self.property("columnGap", style.column_gap.as_ref(), |builder, gap| {
-            Ok(vec![Decl::ColumnGap(builder.length(gap)?)])
+        self.single_property("columnGap", style.column_gap.as_ref(), |parser, gap| {
+            Ok(Decl::ColumnGap(parser.length(gap)?))
         });
         let templates: [TemplateProperty<'_>; 2] = [
             (
@@ -266,71 +282,69 @@ impl Builder<'_> {
             ),
         ];
         for (property, value, decl) in templates {
-            self.property(property, value, |builder, text| {
+            self.single_property(property, value, |parser, text| {
                 if text.trim() == "none" {
-                    return Ok(vec![decl(GridTemplate::None)]);
+                    return Ok(decl(GridTemplate::None));
                 }
-                let resolved = builder.css(text)?;
+                let resolved = parser.css(text)?;
                 let mut tracks = Vec::new();
-                parse_track_list(&resolved, builder.theme.units(), &mut tracks)
+                parse_track_list(&resolved, parser.theme.units(), &mut tracks)
                     .ok_or_else(|| format!("`{text}` is not a track list"))?;
-                Ok(vec![decl(GridTemplate::Tracks(tracks.into()))])
+                Ok(decl(GridTemplate::Tracks(tracks.into())))
             });
         }
     }
 
     fn paint(&mut self, style: &ir::Style) {
-        self.property(
+        self.single_property(
             "backgroundColor",
             style.background_color.as_deref(),
-            |builder, text| Ok(vec![Decl::BackgroundColor(builder.color(text)?)]),
+            |parser, text| Ok(Decl::BackgroundColor(parser.color(text)?)),
         );
         self.property(
             "borderWidth",
             style.border_width.as_ref(),
-            |builder, width| {
-                let width = builder.length(width)?;
-                Ok(Side::ALL
-                    .iter()
-                    .map(|side| Decl::BorderWidth(*side, width))
-                    .collect())
+            |parser, width, decls| {
+                let width = parser.length(width)?;
+                decls.extend(Side::ALL.iter().map(|side| Decl::BorderWidth(*side, width)));
+                Ok(())
             },
         );
         self.property(
             "borderColor",
             style.border_color.as_deref(),
-            |builder, text| {
-                let color = builder.color(text)?;
-                Ok(Side::ALL
-                    .iter()
-                    .map(|side| Decl::BorderColor(*side, color))
-                    .collect())
+            |parser, text, decls| {
+                let color = parser.color(text)?;
+                decls.extend(Side::ALL.iter().map(|side| Decl::BorderColor(*side, color)));
+                Ok(())
             },
         );
-        self.property("borderStyle", style.border_style, |_, border| {
-            Ok(vec![Decl::BorderStyle(match border {
+        self.single_property("borderStyle", style.border_style, |_, border| {
+            Ok(Decl::BorderStyle(match border {
                 ir::BorderStyle::Solid => BorderStyle::Solid,
                 ir::BorderStyle::Dashed => BorderStyle::Dashed,
                 ir::BorderStyle::Dotted => BorderStyle::Dotted,
                 ir::BorderStyle::Double => BorderStyle::Double,
                 ir::BorderStyle::Hidden => BorderStyle::Hidden,
                 ir::BorderStyle::None => BorderStyle::None,
-            })])
+            }))
         });
         self.property(
             "borderRadius",
             style.border_radius.as_ref(),
-            |builder, radius| {
-                let radius = builder.length(radius)?;
-                Ok(Corner::ALL
-                    .iter()
-                    .map(|corner| Decl::Radius(*corner, radius))
-                    .collect())
+            |parser, radius, decls| {
+                let radius = parser.length(radius)?;
+                decls.extend(
+                    Corner::ALL
+                        .iter()
+                        .map(|corner| Decl::Radius(*corner, radius)),
+                );
+                Ok(())
             },
         );
-        self.property("opacity", style.opacity, |_, opacity| {
+        self.single_property("opacity", style.opacity, |_, opacity| {
             if (0.0..=1.0).contains(&opacity) {
-                Ok(vec![Decl::Opacity(opacity)])
+                Ok(Decl::Opacity(opacity))
             } else {
                 Err(format!("opacity `{opacity}` is outside 0 to 1"))
             }
@@ -338,127 +352,121 @@ impl Builder<'_> {
     }
 
     fn text(&mut self, style: &ir::Style) {
-        self.property("color", style.color.as_deref(), |builder, text| {
-            Ok(vec![Decl::Color(builder.color(text)?)])
+        self.single_property("color", style.color.as_deref(), |parser, text| {
+            Ok(Decl::Color(parser.color(text)?))
         });
-        self.property(
+        self.single_property(
             "fontFamily",
             style.font_family.as_deref(),
-            |builder, text| {
-                let families = parse_font_family(&builder.css(text)?);
+            |parser, text| {
+                let families = parse_font_family(&parser.css(text)?);
                 if families.is_empty() {
                     return Err("a font family is required".into());
                 }
-                Ok(vec![Decl::FontFamily(families)])
+                Ok(Decl::FontFamily(families))
             },
         );
-        self.property("fontSize", style.font_size.as_ref(), |builder, size| {
-            Ok(vec![Decl::FontSize(builder.length(size)?)])
+        self.single_property("fontSize", style.font_size.as_ref(), |parser, size| {
+            Ok(Decl::FontSize(parser.length(size)?))
         });
-        self.property("fontWeight", style.font_weight, |_, weight| {
+        self.single_property("fontWeight", style.font_weight, |_, weight| {
             if (1..=1000).contains(&weight) {
-                Ok(vec![Decl::FontWeight(weight)])
+                Ok(Decl::FontWeight(weight))
             } else {
                 Err(format!("font weight `{weight}` is outside 1 to 1000"))
             }
         });
-        self.property("fontStyle", style.font_style, |_, font_style| {
-            Ok(vec![Decl::FontStyle(match font_style {
+        self.single_property("fontStyle", style.font_style, |_, font_style| {
+            Ok(Decl::FontStyle(match font_style {
                 ir::FontStyle::Normal => FontStyle::Normal,
                 ir::FontStyle::Italic => FontStyle::Italic,
-            })])
+            }))
         });
-        self.property(
+        self.single_property(
             "fontStretch",
             style.font_stretch.as_ref(),
-            |builder, stretch| {
+            |parser, stretch| {
                 let percent = match stretch {
                     ir::FontStretch::Percent(percent) => {
                         Some(*percent).filter(|percent| (50.0..=200.0).contains(percent))
                     }
-                    ir::FontStretch::Css(text) => parse_font_stretch(&builder.css(text)?),
+                    ir::FontStretch::Css(text) => parse_font_stretch(&parser.css(text)?),
                 };
-                percent
-                    .map(|percent| vec![Decl::FontStretch(percent)])
-                    .ok_or_else(|| {
-                        "not a font-stretch keyword or a percentage from 50 to 200".into()
-                    })
+                percent.map(Decl::FontStretch).ok_or_else(|| {
+                    "not a font-stretch keyword or a percentage from 50 to 200".into()
+                })
             },
         );
-        self.property(
+        self.single_property(
             "fontVariationSettings",
             style.font_variation_settings.as_deref(),
-            |builder, text| {
-                parse_font_variation_settings(&builder.css(text)?)
-                    .map(|settings| vec![Decl::FontVariationSettings(settings)])
+            |parser, text| {
+                parse_font_variation_settings(&parser.css(text)?)
+                    .map(Decl::FontVariationSettings)
                     .ok_or_else(|| format!("`{text}` is not a font-variation-settings value"))
             },
         );
-        self.property(
-            "lineHeight",
-            style.line_height.as_ref(),
-            |builder, value| {
-                let line_height = match value {
-                    ir::LineHeight::Multiplier(multiplier)
-                        if multiplier.is_finite() && *multiplier >= 0.0 =>
-                    {
-                        LineHeight::Multiplier(*multiplier)
-                    }
-                    ir::LineHeight::Multiplier(multiplier) => {
-                        return Err(format!("`{multiplier}` is not a line height"));
-                    }
-                    ir::LineHeight::Css(text) => {
-                        parse_line_height(&builder.css(text)?, builder.theme.units())
-                            .ok_or_else(|| format!("`{text}` is not a line height"))?
-                    }
-                };
-                Ok(vec![Decl::LineHeight(line_height)])
-            },
-        );
-        self.property(
+        self.single_property("lineHeight", style.line_height.as_ref(), |parser, value| {
+            let line_height = match value {
+                ir::LineHeight::Multiplier(multiplier)
+                    if multiplier.is_finite() && *multiplier >= 0.0 =>
+                {
+                    LineHeight::Multiplier(*multiplier)
+                }
+                ir::LineHeight::Multiplier(multiplier) => {
+                    return Err(format!("`{multiplier}` is not a line height"));
+                }
+                ir::LineHeight::Css(text) => {
+                    parse_line_height(&parser.css(text)?, parser.theme.units())
+                        .ok_or_else(|| format!("`{text}` is not a line height"))?
+                }
+            };
+            Ok(Decl::LineHeight(line_height))
+        });
+        self.single_property(
             "letterSpacing",
             style.letter_spacing.as_ref(),
-            |builder, spacing| Ok(vec![Decl::LetterSpacing(builder.length(spacing)?)]),
+            |parser, spacing| Ok(Decl::LetterSpacing(parser.length(spacing)?)),
         );
-        self.property("textAlign", style.text_align, |_, align| {
-            Ok(vec![Decl::TextAlign(match align {
+        self.single_property("textAlign", style.text_align, |_, align| {
+            Ok(Decl::TextAlign(match align {
                 ir::TextAlign::Left => TextAlign::Left,
                 ir::TextAlign::Center => TextAlign::Center,
                 ir::TextAlign::Right => TextAlign::Right,
                 ir::TextAlign::Justify => TextAlign::Justify,
                 ir::TextAlign::Start => TextAlign::Start,
                 ir::TextAlign::End => TextAlign::End,
-            })])
+            }))
         });
-        self.property("textDecoration", style.text_decoration, |_, line| {
-            Ok(vec![Decl::TextDecorationLine(match line {
+        self.single_property("textDecoration", style.text_decoration, |_, line| {
+            Ok(Decl::TextDecorationLine(match line {
                 ir::TextDecoration::None => TextDecorationLine::None,
                 ir::TextDecoration::Underline => TextDecorationLine::Underline,
                 ir::TextDecoration::Overline => TextDecorationLine::Overline,
                 ir::TextDecoration::LineThrough => TextDecorationLine::LineThrough,
-            })])
+            }))
         });
-        self.property("textTransform", style.text_transform, |_, transform| {
-            Ok(vec![Decl::TextTransform(match transform {
+        self.single_property("textTransform", style.text_transform, |_, transform| {
+            Ok(Decl::TextTransform(match transform {
                 ir::TextTransform::None => TextTransform::None,
                 ir::TextTransform::Uppercase => TextTransform::Uppercase,
                 ir::TextTransform::Lowercase => TextTransform::Lowercase,
                 ir::TextTransform::Capitalize => TextTransform::Capitalize,
-            })])
+            }))
         });
-        self.property("hyphens", style.hyphens, |_, hyphens| {
-            Ok(vec![Decl::Hyphens(match hyphens {
+        self.single_property("hyphens", style.hyphens, |_, hyphens| {
+            Ok(Decl::Hyphens(match hyphens {
                 ir::Hyphens::None => Hyphens::None,
                 ir::Hyphens::Manual => Hyphens::Manual,
                 ir::Hyphens::Auto => Hyphens::Auto,
-            })])
+            }))
         });
-        self.property("textWrapStyle", style.text_wrap_style, |_, wrap| {
-            Ok(vec![Decl::TextWrapStyle(match wrap {
+        self.single_property("textWrapStyle", style.text_wrap_style, |_, wrap| {
+            Ok(Decl::TextWrapStyle(match wrap {
                 ir::TextWrapStyle::Auto => TextWrapStyle::Auto,
                 ir::TextWrapStyle::Balance => TextWrapStyle::Balance,
                 ir::TextWrapStyle::Pretty => TextWrapStyle::Pretty,
-            })])
+            }))
         });
     }
 
@@ -473,39 +481,39 @@ impl Builder<'_> {
             ir::BreakBetween::Column => BreakBetween::Column,
             ir::BreakBetween::All => BreakBetween::All,
         };
-        self.property("breakBefore", style.break_before, |_, value| {
-            Ok(vec![Decl::BreakBefore(between(value))])
+        self.single_property("breakBefore", style.break_before, |_, value| {
+            Ok(Decl::BreakBefore(between(value)))
         });
-        self.property("breakAfter", style.break_after, |_, value| {
-            Ok(vec![Decl::BreakAfter(between(value))])
+        self.single_property("breakAfter", style.break_after, |_, value| {
+            Ok(Decl::BreakAfter(between(value)))
         });
-        self.property("breakInside", style.break_inside, |_, value| {
-            Ok(vec![Decl::BreakInside(match value {
+        self.single_property("breakInside", style.break_inside, |_, value| {
+            Ok(Decl::BreakInside(match value {
                 ir::BreakInside::Auto => BreakInside::Auto,
                 ir::BreakInside::Avoid => BreakInside::Avoid,
                 ir::BreakInside::AvoidPage => BreakInside::AvoidPage,
                 ir::BreakInside::AvoidColumn => BreakInside::AvoidColumn,
-            })])
+            }))
         });
-        self.property("widows", style.widows, |_, lines| {
-            line_count(lines).map(|lines| vec![Decl::Widows(lines)])
+        self.single_property("widows", style.widows, |_, lines| {
+            line_count(lines).map(Decl::Widows)
         });
-        self.property("orphans", style.orphans, |_, lines| {
-            line_count(lines).map(|lines| vec![Decl::Orphans(lines)])
+        self.single_property("orphans", style.orphans, |_, lines| {
+            line_count(lines).map(Decl::Orphans)
         });
     }
 
     fn images(&mut self, style: &ir::Style) {
-        self.property("objectFit", style.object_fit, |_, fit| {
-            Ok(vec![Decl::ObjectFit(match fit {
+        self.single_property("objectFit", style.object_fit, |_, fit| {
+            Ok(Decl::ObjectFit(match fit {
                 ir::ObjectFit::Fill => ObjectFit::Fill,
                 ir::ObjectFit::Contain => ObjectFit::Contain,
                 ir::ObjectFit::Cover => ObjectFit::Cover,
                 ir::ObjectFit::None => ObjectFit::None,
                 ir::ObjectFit::ScaleDown => ObjectFit::ScaleDown,
-            })])
+            }))
         });
-        self.property("objectPosition", style.object_position, |_, position| {
+        self.single_property("objectPosition", style.object_position, |_, position| {
             let (x, y) = match position {
                 ir::ObjectPosition::Center => (0.5, 0.5),
                 ir::ObjectPosition::Top => (0.5, 0.0),
@@ -517,13 +525,13 @@ impl Builder<'_> {
                 ir::ObjectPosition::BottomLeft => (0.0, 1.0),
                 ir::ObjectPosition::BottomRight => (1.0, 1.0),
             };
-            Ok(vec![Decl::ObjectPosition(ObjectPosition { x, y })])
+            Ok(Decl::ObjectPosition(ObjectPosition { x, y }))
         });
     }
 
     fn tables(&mut self, style: &ir::Style) {
-        self.property("verticalAlign", style.vertical_align, |_, align| {
-            Ok(vec![Decl::VerticalAlign(match align {
+        self.single_property("verticalAlign", style.vertical_align, |_, align| {
+            Ok(Decl::VerticalAlign(match align {
                 ir::VerticalAlign::Baseline => VerticalAlign::Baseline,
                 ir::VerticalAlign::Top => VerticalAlign::Top,
                 ir::VerticalAlign::Middle => VerticalAlign::Middle,
@@ -532,7 +540,7 @@ impl Builder<'_> {
                 ir::VerticalAlign::TextBottom => VerticalAlign::TextBottom,
                 ir::VerticalAlign::Sub => VerticalAlign::Sub,
                 ir::VerticalAlign::Super => VerticalAlign::Super,
-            })])
+            }))
         });
     }
 }

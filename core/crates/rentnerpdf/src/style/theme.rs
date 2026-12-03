@@ -14,7 +14,10 @@ use std::sync::{Arc, LazyLock};
 use super::color::{Color, parse_color};
 use super::decl::LineHeight;
 use super::units::{Length, UnitContext};
-use super::values::{Quantity, VarError, eval_quantity, split_top_level, substitute_vars};
+use super::values::{
+    CssValueSyntax, Quantity, VarError, eval_quantity, font_families, split_top_level_with,
+    substitute_vars,
+};
 use css::read_theme_css;
 pub(crate) use issue::ThemeIssue;
 pub use options::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
@@ -449,10 +452,7 @@ pub(crate) fn parse_line_height(value: &str, units: &UnitContext) -> Option<Line
 }
 
 pub(crate) fn parse_font_family(value: &str) -> Arc<[Box<str>]> {
-    split_top_level(value, ',')
-        .into_iter()
-        .map(|family| family.trim().trim_matches(['"', '\'']).trim())
-        .filter(|family| !family.is_empty())
+    font_families(split_top_level_with(value, ',', CssValueSyntax::Tailwind))
         .map(Box::from)
         .collect()
 }

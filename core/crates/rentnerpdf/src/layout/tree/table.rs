@@ -8,6 +8,10 @@
 //! IR paths address body rows like element rows (`children[row]`), the
 //! header row as `.columns` and the totals row as `.totals`.
 
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use super::{BoxId, BoxKind, Builder, NodeRole, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{RunningTotals, TableChild, TableColumn, TableNode};
@@ -15,12 +19,15 @@ use crate::layout::structure::BoxTag;
 use crate::layout::table::{
     GeneratedCell, GeneratedRow, TableBox, TableCell, TableRow, Totals, align_factor,
 };
-use crate::layout::text::TextLeaf;
-use crate::style::{ColumnWidth, NodeStyle};
+use crate::layout::text::{TextLeaf, paragraph_style};
+use crate::style::{ColumnWidth, NodeStyle, TextStyle};
 use crate::table::{
     CellPlace, Section, TableGrid, TotalsContent, TotalsRow, data_sums, format_value, row_cells,
     totals_cells, value_text, widest_sums,
 };
+use crate::text::ParagraphStyle;
+
+type ParagraphStyles = HashMap<*const TextStyle, Arc<ParagraphStyle>>;
 
 fn out_of_step() -> Error {
     Error::new(ErrorCode::Internal, "styles and IR nodes are out of step")
@@ -60,7 +67,10 @@ impl Builder<'_> {
             self.data_table(id, table, columns, repeat_header, styles, lang)?;
             return Ok(id);
         }
-        let grid = TableGrid::new(table);
+        let grid = match style.table.as_deref().and_then(|style| style.grid.as_ref()) {
+            Some(grid) => Cow::Borrowed(grid),
+            None => Cow::Owned(TableGrid::new(table)),
+        };
         let columns: Box<[ColumnWidth]> = match &style.table {
             Some(table_style) if table_style.columns.len() == grid.columns => {
                 table_style.columns.clone()
@@ -99,7 +109,7 @@ impl Builder<'_> {
                     .and_then(|column| column.format.as_ref());
                 if let Some(text) = value_text(cell, format) {
                     let text_style = styles.next().ok_or_else(out_of_step)?;
-                    let text_id = self.text_box(cell_id, &text, text_style, cell_lang)?;
+                    let text_id = self.text_box(cell_id, &text, text_style, cell_lang, None)?;
                     self.tree.node_mut(text_id).generated = Some(".value");
                     self.tree.node_mut(cell_id).children = vec![text_id];
                 } else {
@@ -203,7 +213,7 @@ impl Builder<'_> {
                         .unwrap_or(""),
                     TotalsContent::Empty => "",
                 };
-                let text_id = self.text_box(cell_id, text, text_style, lang)?;
+                let text_id = self.text_box(cell_id, text, text_style, lang, None)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
                 let align = cell_style
                     .computed
@@ -246,6 +256,7 @@ impl Builder<'_> {
         text: &str,
         style: &NodeStyle,
         lang: Option<&str>,
+        paragraphs: Option<&mut ParagraphStyles>,
     ) -> Result<BoxId, Error> {
         let Some(text_style) = &style.text else {
             return Err(
@@ -253,7 +264,15 @@ impl Builder<'_> {
                     .at(self.tree.path(parent)),
             );
         };
-        let leaf = TextLeaf::unshaped(self.fonts, text_style, lang);
+        let leaf = match paragraphs {
+            Some(paragraphs) => {
+                let paragraph = paragraphs
+                    .entry(Arc::as_ptr(text_style))
+                    .or_insert_with(|| Arc::new(paragraph_style(text_style, lang, self.fonts)));
+                TextLeaf::unshaped_with_paragraph(text_style, Arc::clone(paragraph))
+            }
+            None => TextLeaf::unshaped(self.fonts, text_style, lang),
+        };
         let id = self.push(
             style,
             NodeRole::Text,
@@ -270,9 +289,13 @@ impl Builder<'_> {
     }
 }
 
-/// The rows and cells of a data table's box, in visual order.
-#[derive(Default)]
-struct DataRows {
+/// Builds the rows and cells of a data table in visual order, taking
+/// their styles as the nodes are added.
+struct DataRows<'a, Styles> {
+    table_id: BoxId,
+    styles: &'a mut Styles,
+    lang: Option<&'a str>,
+    paragraphs: ParagraphStyles,
     rows: Vec<TableRow>,
     cells: Vec<TableCell>,
 }
@@ -297,6 +320,10 @@ impl Builder<'_> {
             .and_then(|rows| usize::try_from(rows).ok())
             .unwrap_or(0);
         let mut built = DataRows {
+            table_id: id,
+            styles,
+            lang,
+            paragraphs: HashMap::new(),
             rows: Vec::with_capacity(body.saturating_add(2)),
             cells: Vec::with_capacity(body.saturating_add(2).saturating_mul(count)),
         };
@@ -305,7 +332,7 @@ impl Builder<'_> {
                 .columns
                 .iter()
                 .map(|column| std::borrow::Cow::Borrowed(column.header.as_deref().unwrap_or("")));
-            let row = self.data_row(id, 0, Section::Header, headers, &mut built, styles, lang)?;
+            let row = self.data_row(0, Section::Header, headers, &mut built)?;
             self.tree.node_mut(row).generated = Some(".columns");
         }
         for row in 0..body {
@@ -313,7 +340,7 @@ impl Builder<'_> {
                 .columns
                 .iter()
                 .map(|column| cell_text(column, row, channel));
-            self.data_row(id, row, Section::Body, texts, &mut built, styles, lang)?;
+            self.data_row(row, Section::Body, texts, &mut built)?;
             // The values of `sum` columns feed the running totals.
             let cells = built.rows.last().map_or(0..0, |last| last.cells.clone());
             for (cell, column) in built
@@ -328,15 +355,7 @@ impl Builder<'_> {
         }
         let sums = data_sums(table, channel);
         if let Some(totals) = &table.totals {
-            self.data_totals(
-                id,
-                table,
-                totals.label.as_deref(),
-                &sums.totals,
-                &mut built,
-                styles,
-                lang,
-            )?;
+            self.data_totals(table, totals.label.as_deref(), &sums.totals, &mut built)?;
         }
         let totals = match &table.running_totals {
             Some(totals) => Some(Box::new(self.totals(
@@ -344,8 +363,8 @@ impl Builder<'_> {
                 table,
                 totals,
                 &sums.widest,
-                styles,
-                lang,
+                built.styles,
+                built.lang,
             )?)),
             None => None,
         };
@@ -366,30 +385,26 @@ impl Builder<'_> {
 
     /// One row of a data table with a cell per column showing `texts`;
     /// `index` is its IR child index (the body row).
-    #[allow(clippy::too_many_arguments, reason = "the row's place and its parts")]
     fn data_row<'s, 't>(
         &mut self,
-        table_id: BoxId,
         index: usize,
         section: Section,
         texts: impl Iterator<Item = std::borrow::Cow<'t, str>>,
-        built: &mut DataRows,
-        styles: &mut impl Iterator<Item = &'s NodeStyle>,
-        lang: Option<&str>,
+        built: &mut DataRows<'_, impl Iterator<Item = &'s NodeStyle>>,
     ) -> Result<BoxId, Error> {
-        let row_style = styles.next().ok_or_else(out_of_step)?;
+        let row_style = built.styles.next().ok_or_else(out_of_step)?;
         let row_id = self.push(
             row_style,
             NodeRole::TablePart,
-            Some(table_id),
+            Some(built.table_id),
             index,
             BoxKind::Container,
         )?;
         let visual = built.rows.len();
         let start = built.cells.len();
         for (col, text) in texts.enumerate() {
-            let cell_style = styles.next().ok_or_else(out_of_step)?;
-            let text_style = styles.next().ok_or_else(out_of_step)?;
+            let cell_style = built.styles.next().ok_or_else(out_of_step)?;
+            let text_style = built.styles.next().ok_or_else(out_of_step)?;
             let cell_id = self.push(
                 cell_style,
                 NodeRole::TablePart,
@@ -399,7 +414,13 @@ impl Builder<'_> {
             )?;
             // Empty cells have no line box, like an empty HTML cell.
             if !text.is_empty() {
-                let text_id = self.text_box(cell_id, &text, text_style, lang)?;
+                let text_id = self.text_box(
+                    cell_id,
+                    &text,
+                    text_style,
+                    built.lang,
+                    Some(&mut built.paragraphs),
+                )?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
             }
             let align = cell_style
@@ -437,23 +458,19 @@ impl Builder<'_> {
     /// The totals row, in the footer section: the label over the columns
     /// before the first `sum` column, then the grand total of each `sum`
     /// column.
-    #[allow(clippy::too_many_arguments, reason = "the totals row's parts")]
     fn data_totals<'s>(
         &mut self,
-        table_id: BoxId,
         table: &TableNode,
         label: Option<&str>,
         totals: &[i128],
-        built: &mut DataRows,
-        styles: &mut impl Iterator<Item = &'s NodeStyle>,
-        lang: Option<&str>,
+        built: &mut DataRows<'_, impl Iterator<Item = &'s NodeStyle>>,
     ) -> Result<(), Error> {
         let plan = totals_cells(table, table.columns.len());
-        let row_style = styles.next().ok_or_else(out_of_step)?;
+        let row_style = built.styles.next().ok_or_else(out_of_step)?;
         let row_id = self.push(
             row_style,
             NodeRole::TablePart,
-            Some(table_id),
+            Some(built.table_id),
             0,
             BoxKind::Container,
         )?;
@@ -461,8 +478,8 @@ impl Builder<'_> {
         let visual = built.rows.len();
         let start = built.cells.len();
         for (index, cell) in plan.iter().enumerate() {
-            let cell_style = styles.next().ok_or_else(out_of_step)?;
-            let text_style = styles.next().ok_or_else(out_of_step)?;
+            let cell_style = built.styles.next().ok_or_else(out_of_step)?;
+            let text_style = built.styles.next().ok_or_else(out_of_step)?;
             let cell_id = self.push(
                 cell_style,
                 NodeRole::TablePart,
@@ -482,7 +499,7 @@ impl Builder<'_> {
                 TotalsContent::Empty => String::new(),
             };
             if !text.is_empty() {
-                let text_id = self.text_box(cell_id, &text, text_style, lang)?;
+                let text_id = self.text_box(cell_id, &text, text_style, built.lang, None)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
             }
             let align = cell_style

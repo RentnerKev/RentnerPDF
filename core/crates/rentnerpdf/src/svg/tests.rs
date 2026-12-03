@@ -111,15 +111,18 @@ fn colors_cover_css_notations() {
     };
     assert_eq!(rgba("#2563eb"), ([0x25, 0x63, 0xEB], 1.0));
     assert_eq!(rgba("#f0c"), ([0xFF, 0x00, 0xCC], 1.0));
+    assert_eq!(rgba("#F0c8"), ([0xFF, 0x00, 0xCC], 136.0 / 255.0));
     assert_eq!(rgba("#ff000080").0, [255, 0, 0]);
     assert_eq!(rgba("rgb(100%, 0%, 50%)").0, [255, 0, 128]);
     assert_eq!(rgba("rgba(0 128 255 / 50%)"), ([0, 128, 255], 0.5));
+    assert_eq!(rgba("rgb (0 128 255)"), ([0, 128, 255], 1.0));
     assert_eq!(rgba("hsl(120, 100%, 50%)").0, [0, 255, 0]);
     assert_eq!(rgba("RebeccaPurple").0, [102, 51, 153]);
     assert_eq!(rgba("transparent").1, 0.0);
     assert_eq!(parse_color("currentColor"), Some(Color::Current));
     assert_eq!(parse_color("nocolor"), None);
     assert_eq!(parse_color("#12345"), None);
+    assert_eq!(parse_color("hsl(0.5turn 100% 50%)"), None);
 }
 
 #[test]
@@ -152,6 +155,7 @@ fn transforms_compose_in_order() {
         Some(Matrix::translate(5.0, 6.0))
     );
     assert_eq!(parse_transform("rotate(1 2)"), None);
+    assert_eq!(parse_transform("matrix(1 0 0 1 5 6 7)"), None);
     assert_eq!(parse_transform("skewX(90)"), None);
     assert_eq!(parse_transform("translate(1"), None);
 }
@@ -267,6 +271,7 @@ fn the_cascade_orders_attributes_sheets_and_style() {
             g .d { fill: purple !important }
             @media print { rect { fill: black } }
             rect:hover, .e { fill: orange }
+            .a.e { fill: cyan }
         </style>
         <rect width="1" height="1" fill="black"/>
         <rect class="a" width="1" height="1"/>
@@ -274,7 +279,9 @@ fn the_cascade_orders_attributes_sheets_and_style() {
         <g><g><rect class="c" width="1" height="1"/></g></g>
         <g><rect class="d" width="1" height="1" style="fill: black"/></g>
         <rect class="a" width="1" height="1" style="fill:#000"/>
-        <rect class="e" width="1" height="1"/>"##,
+        <rect class="e" width="1" height="1"/>
+        <rect class="a&#x9;e a" width="1" height="1"/>
+        <rect class="a" width="1" height="1"/>"##,
     );
     let colors: Vec<[u8; 3]> = paths(&converted)
         .iter()
@@ -293,6 +300,8 @@ fn the_cascade_orders_attributes_sheets_and_style() {
             [128, 0, 128],
             [0, 0, 0],
             [255, 165, 0],
+            [0, 255, 255],
+            [0, 128, 0],
         ]
     );
     assert!(
@@ -302,6 +311,26 @@ fn the_cascade_orders_attributes_sheets_and_style() {
             .any(|message| message.contains("CSS")),
         "{:?}",
         converted.warnings
+    );
+}
+
+#[test]
+fn declarations_preserve_svg_delimiters() {
+    let declarations = super::css::declarations(
+        r#"font-family: "A\";B"; fill: [x; stroke: cyan; color: rgb(1;2)"#,
+    );
+    let pairs: Vec<_> = declarations
+        .iter()
+        .map(|decl| (decl.name, decl.value))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            ("font-family", r#""A\";B""#),
+            ("fill", "[x"),
+            ("stroke", "cyan"),
+            ("color", "rgb(1;2)"),
+        ],
     );
 }
 

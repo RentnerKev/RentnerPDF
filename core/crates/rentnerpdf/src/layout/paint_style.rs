@@ -14,8 +14,6 @@ pub(super) fn fill(color: Rgba) -> Fill {
 }
 
 /// Background and per-side border colors; `None` paints nothing.
-/// Borders are drawn solid and corners square until the display list has
-/// strokes and paths (`border-dashed`, `rounded-*`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(super) struct Decoration {
     pub(super) background: Option<Fill>,

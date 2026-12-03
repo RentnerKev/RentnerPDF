@@ -1,6 +1,8 @@
 //! Text leaves: a text node's paragraph, shaped once while the tree is built
 //! and broken into lines for every width the layout algorithms ask about.
 
+use std::sync::Arc;
+
 use taffy::AvailableSpace;
 
 use super::fields::FieldText;
@@ -19,7 +21,7 @@ const WIDTH_TOLERANCE: f32 = 1e-3;
 
 pub(crate) struct TextLeaf {
     shaped: ShapedText,
-    style: ParagraphStyle,
+    style: Arc<ParagraphStyle>,
     transform: TextTransform,
     pub(super) fill: Fill,
     min_content: f32,
@@ -27,6 +29,7 @@ pub(crate) struct TextLeaf {
     max_content_height: f32,
     /// The lines at the final content width, set after sizing.
     pub(super) lines: LineLayout,
+    line_width: Option<f32>,
     /// Placeholders of the text and the text it is shaped with.
     pub(super) fields: Option<Box<FieldText>>,
 }
@@ -49,15 +52,26 @@ impl TextLeaf {
         text_style: &TextStyle,
         language: Option<&str>,
     ) -> Self {
+        Self::unshaped_with_paragraph(
+            text_style,
+            Arc::new(paragraph_style(text_style, language, fonts)),
+        )
+    }
+
+    pub(super) fn unshaped_with_paragraph(
+        text_style: &TextStyle,
+        style: Arc<ParagraphStyle>,
+    ) -> Self {
         Self {
             shaped: ShapedText::default(),
-            style: paragraph_style(text_style, language, fonts),
+            style,
             transform: text_style.text_transform,
             fill: fill(text_style.color),
             min_content: 0.0,
             max_content: 0.0,
             max_content_height: 0.0,
             lines: LineLayout::default(),
+            line_width: None,
             fields: None,
         }
     }
@@ -76,11 +90,11 @@ impl TextLeaf {
         } else {
             ShapedText::default()
         };
-        let max_content_layout = shaped.lines_at(&self.style, f32::INFINITY);
+        let (min_content, max_content, max_content_height) = shaped.intrinsic_sizes(&self.style);
         Ok(Shaped {
-            min_content: shaped.min_content_width(),
-            max_content: max_content_layout.width,
-            max_content_height: max_content_layout.height,
+            min_content,
+            max_content,
+            max_content_height,
             shaped,
         })
     }
@@ -93,6 +107,7 @@ impl TextLeaf {
         self.max_content = shaped.max_content;
         self.max_content_height = shaped.max_content_height;
         self.lines = LineLayout::default();
+        self.line_width = None;
     }
 
     /// Shapes `text` in place of the current text, with the same style;
@@ -121,13 +136,14 @@ impl TextLeaf {
         let shaped = self.shape(typesetter, text)?;
         let mut leaf = Self {
             shaped: ShapedText::default(),
-            style: self.style.clone(),
+            style: Arc::clone(&self.style),
             transform: self.transform,
             fill: self.fill,
             min_content: 0.0,
             max_content: 0.0,
             max_content_height: 0.0,
             lines: LineLayout::default(),
+            line_width: None,
             fields: None,
         };
         leaf.apply(shaped);
@@ -165,13 +181,32 @@ impl TextLeaf {
         if width + WIDTH_TOLERANCE >= self.max_content {
             self.max_content_height
         } else {
-            self.shaped.lines_at(&self.style, width).height
+            self.shaped.height_at(&self.style, width)
         }
     }
 
     /// Breaks the lines for the final content width.
     pub(super) fn set_width(&mut self, width: f32) {
-        self.lines = self.shaped.lines_at(&self.style, width.max(0.0));
+        let width = width.max(0.0);
+        if self
+            .line_width
+            .is_some_and(|previous| previous.to_bits() == width.to_bits())
+        {
+            return;
+        }
+        let clusters = &self.shaped.paragraph.clusters;
+        // Without an internal breakpoint, a single line can only change its
+        // alignment. Even a narrower box still holds the full line.
+        if self.lines.lines.len() == 1
+            && clusters
+                .windows(2)
+                .all(|pair| !pair[0].hard_break && !pair[1].break_before)
+        {
+            self.lines.realign_single_line(&self.style, width);
+        } else {
+            self.lines = self.shaped.lines_at(&self.style, width);
+        }
+        self.line_width = Some(width);
     }
 }
 
@@ -209,7 +244,7 @@ fn transform(text: &str, transform: TextTransform) -> Option<String> {
 /// The text pipeline's style for a text node: its class and typed styles plus
 /// the language. `line-height: normal` uses the ascent and descent of the
 /// paragraph's primary font, as browsers do.
-fn paragraph_style(
+pub(super) fn paragraph_style(
     text: &TextStyle,
     language: Option<&str>,
     fonts: &FontRegistry,

@@ -7,7 +7,7 @@
 //!    as forced break).
 //! 2. `analysis`: grapheme clusters and line break opportunities
 //!    (`icu_segmenter`), scripts (`icu_properties`) and bidi levels
-//!    (`unicode-bidi`).
+//!    (`bidi`, using ICU character data).
 //! 3. `shaping`: itemization into runs of one bidi level, script and font,
 //!    with the font of every grapheme from `fallback` (the paragraph's
 //!    fallback chain, emoji presentation, missing characters), shaped with
@@ -187,8 +187,13 @@ impl ShapedText {
         lines::lay_out(self, style, max_width)
     }
 
-    /// Width of the widest unbreakable segment: the CSS min-content width.
-    pub(crate) fn min_content_width(&self) -> f32 {
-        lines::widest_line(self, 0.0)
+    /// Min-content width, max-content width and max-content height.
+    pub(crate) fn intrinsic_sizes(&self, style: &ParagraphStyle) -> (f32, f32, f32) {
+        lines::intrinsic_sizes(self, style)
+    }
+
+    /// Height at `max_width`, with the same wrapping and line boxes as `lines_at`.
+    pub(crate) fn height_at(&self, style: &ParagraphStyle, max_width: f32) -> f32 {
+        lines::height_at(self, style, max_width)
     }
 }

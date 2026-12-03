@@ -14,6 +14,7 @@ use icu_properties::CodePointMapData;
 use icu_properties::props::BidiClass;
 
 use super::style::TextDirection;
+use algorithm::Class;
 
 /// The embedding level of every character of `chars` (one per character)
 /// and its bidi paragraphs, which end after each paragraph separator:
@@ -24,12 +25,19 @@ pub(crate) fn resolve_levels(
     direction: TextDirection,
     levels: &mut Vec<u8>,
 ) -> Vec<(Range<usize>, u8)> {
+    if direction != TextDirection::Rtl
+        && let Some(paragraphs) = left_to_right_paragraphs(chars)
+    {
+        levels.clear();
+        levels.resize(chars.len(), 0);
+        return paragraphs;
+    }
     let default = match direction {
         TextDirection::Auto => None,
         TextDirection::Ltr => Some(0),
         TextDirection::Rtl => Some(1),
     };
-    let classes: Vec<algorithm::Class> = chars.iter().map(|&c| data::class(c)).collect();
+    let classes: Vec<Class> = chars.iter().map(|&c| data::class(c)).collect();
     let mut paragraphs = Vec::new();
     algorithm::resolve(
         &classes,
@@ -42,6 +50,35 @@ pub(crate) fn resolve_levels(
         .into_iter()
         .map(|paragraph| (paragraph.chars, paragraph.level))
         .collect()
+}
+
+/// Paragraphs whose levels all resolve to zero under P1–I2.
+fn left_to_right_paragraphs(chars: &[char]) -> Option<Vec<(Range<usize>, u8)>> {
+    let mut paragraphs = Vec::new();
+    let mut start = 0;
+    for (index, &c) in chars.iter().enumerate() {
+        let class = match c {
+            '\n' | '\r' | '\u{001C}'..='\u{001E}' => Class::B,
+            // All other ASCII classes resolve to level zero here.
+            c if c.is_ascii() => continue,
+            // LRM has class L. Other Bidi_Control characters are rejected
+            // by their directional classes.
+            '\u{200E}' => return None,
+            c => data::class(c),
+        };
+        if !class.permits_level_zero() {
+            return None;
+        }
+        if class == Class::B {
+            let end = index + 1;
+            paragraphs.push((start..end, 0));
+            start = end;
+        }
+    }
+    if start < chars.len() {
+        paragraphs.push((start..chars.len(), 0));
+    }
+    Some(paragraphs)
 }
 
 /// The direction of the first strong character of `text` (UAX #9 P2/P3):

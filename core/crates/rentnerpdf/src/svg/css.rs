@@ -10,9 +10,11 @@
 //! with attribute, pseudo-class or sibling parts,
 //! at-rules and other CSS are skipped (and reported by the converter).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use roxmltree::{Document, Node, NodeId};
+
+use crate::style::{CssValueSyntax, split_top_level_with};
 
 /// Element × selector term steps the matching may take.
 pub(super) const MAX_SELECTOR_STEPS: u64 = 50_000_000;
@@ -45,7 +47,7 @@ pub(super) struct Declaration<'a> {
 /// declarations are skipped up to the next `;`.
 pub(super) fn declarations(text: &str) -> Vec<Declaration<'_>> {
     let mut list = Vec::new();
-    for item in split_top_level(text, b';') {
+    for item in split_top_level_with(text, ';', CssValueSyntax::Svg) {
         let Some((name, value)) = item.split_once(':') else {
             continue;
         };
@@ -73,27 +75,6 @@ pub(super) fn declarations(text: &str) -> Vec<Declaration<'_>> {
         });
     }
     list
-}
-
-/// Splits at `separator` outside quoted strings and parentheses.
-fn split_top_level(text: &str, separator: u8) -> impl Iterator<Item = &str> {
-    let (mut depth, mut quote, mut escaped) = (0_u32, None, false);
-    text.split(move |c| {
-        if std::mem::take(&mut escaped) {
-            return false;
-        }
-        match (quote, c) {
-            (Some(_), '\\') => escaped = true,
-            (Some(open), _) if c == open => quote = None,
-            (Some(_), _) => {}
-            (None, '"' | '\'') => quote = Some(c),
-            (None, '(') => depth = depth.saturating_add(1),
-            (None, ')') => depth = depth.saturating_sub(1),
-            (None, _) if c == char::from(separator) && depth == 0 => return true,
-            (None, _) => {}
-        }
-        false
-    })
 }
 
 /// Removes `/* comments */`; an unterminated comment runs to the end.
@@ -124,13 +105,10 @@ struct Compound {
 }
 
 impl Compound {
-    fn matches(&self, tag: &str, id: Option<&str>, classes: &HashSet<&str>) -> bool {
+    fn matches(&self, tag: &str, id: Option<&str>, has_class: impl Fn(&str) -> bool) -> bool {
         self.tag.as_deref().is_none_or(|name| name == tag)
             && self.id.as_deref().is_none_or(|name| Some(name) == id)
-            && self
-                .classes
-                .iter()
-                .all(|class| classes.contains(class.as_str()))
+            && self.classes.iter().all(|class| has_class(class))
     }
 }
 
@@ -257,7 +235,6 @@ pub(super) struct StyleSheet<'a> {
     rules: Vec<Vec<Declaration<'a>>>,
     rule_bytes: Vec<usize>,
     selector_cost: u64,
-    has_class_selectors: bool,
     /// Something was skipped: an at-rule or a selector outside the subset.
     pub(super) skipped: bool,
 }
@@ -320,7 +297,6 @@ impl<'a> StyleSheet<'a> {
                         {
                             return Err(TooComplex);
                         }
-                        self.has_class_selectors |= selector.specificity.1 != 0;
                         self.selectors.push(selector);
                         self.selector_rules.push(rule);
                         any = true;
@@ -372,6 +348,14 @@ impl<'a> StyleSheet<'a> {
         let mut levels: Vec<Vec<(u64, u64)>> = Vec::new();
         let mut path: Vec<NodeId> = Vec::new();
         let mut remaining = MAX_CASCADE_BYTES;
+        // Track the last element on which each queried class was seen.
+        let mut class_nodes: HashMap<&str, Option<NodeId>> = self
+            .selectors
+            .iter()
+            .flat_map(|selector| &selector.compounds)
+            .flat_map(|(_, compound)| &compound.classes)
+            .map(|class| (class.as_str(), None))
+            .collect();
         for node in document.root().descendants().filter(Node::is_element) {
             // Pop levels until the parent is on top.
             let parent = node
@@ -392,20 +376,25 @@ impl<'a> StyleSheet<'a> {
             let mut tracked_index = 0;
             let tag = node.tag_name().name();
             let id = node.attribute("id");
-            let classes = if self.has_class_selectors {
-                node.attribute("class")
+            let node_id = node.id();
+            if !class_nodes.is_empty() {
+                for class in node
+                    .attribute("class")
                     .unwrap_or_default()
                     .split_ascii_whitespace()
-                    .collect()
-            } else {
-                HashSet::new()
-            };
+                {
+                    if let Some(last_seen) = class_nodes.get_mut(class) {
+                        *last_seen = Some(node_id);
+                    }
+                }
+            }
+            let has_class = |class: &str| class_nodes.get(class) == Some(&Some(node_id));
             for (index, selector) in self.selectors.iter().enumerate() {
                 if selector.compounds.len() == 1 {
                     if selector
                         .compounds
                         .first()
-                        .is_some_and(|(_, compound)| compound.matches(tag, id, &classes))
+                        .is_some_and(|(_, compound)| compound.matches(tag, id, has_class))
                     {
                         hits.push((index, selector.specificity));
                     }
@@ -421,7 +410,7 @@ impl<'a> StyleSheet<'a> {
                         (_, Combinator::Descendant) => any & (1 << (position - 1)) != 0,
                         (_, Combinator::Child) => parent_matched & (1 << (position - 1)) != 0,
                     };
-                    if ready && compound.matches(tag, id, &classes) {
+                    if ready && compound.matches(tag, id, has_class) {
                         own |= 1 << position;
                     }
                 }

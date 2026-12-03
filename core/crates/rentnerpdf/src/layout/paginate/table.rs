@@ -50,7 +50,15 @@ impl Paginator<'_> {
         let flow = &node.flow;
         let (start, mut sums, fresh) = match cont {
             Some(Cont::Table { next, sums }) => (next, sums, false),
-            _ => (0, vec![0; structure.columns.len()].into_boxed_slice(), true),
+            _ => (
+                0,
+                if structure.totals.is_some() {
+                    vec![0; structure.columns.len()].into_boxed_slice()
+                } else {
+                    Box::default()
+                },
+                true,
+            ),
         };
         let gap = table.gap;
         let header = table
@@ -130,8 +138,10 @@ impl Paginator<'_> {
             if !fits {
                 let row = block_row(structure, block, id);
                 if let Some(target) = self.break_before(structure, table, &placed, index, row) {
-                    if let Some(restored) = placed.iter().find(|done| done.index == target) {
-                        sums = restored.sums.clone();
+                    if !sums.is_empty()
+                        && let Some(restored) = placed.into_iter().find(|done| done.index == target)
+                    {
+                        sums = restored.sums;
                     }
                     break Some(target);
                 }
@@ -141,11 +151,17 @@ impl Paginator<'_> {
             placed.push(Placed {
                 index,
                 checkpoint: self.checkpoint(),
-                sums: sums.clone(),
+                sums: if sums.is_empty() {
+                    Box::default()
+                } else {
+                    sums.clone()
+                },
             });
             self.y += gap_before;
             self.place_rows(structure, block, x, !fits);
-            add_sums(structure, block, &mut sums);
+            if !sums.is_empty() {
+                add_sums(structure, block, &mut sums);
+            }
             self.placed += 1;
             index += 1;
         };

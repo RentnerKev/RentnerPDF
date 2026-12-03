@@ -21,7 +21,6 @@ use krilla::paint::{
 };
 use krilla::surface::Surface;
 
-use super::PdfGlyph;
 use crate::assets::SvgImage;
 use crate::display::{
     Affine, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread, TextItem,
@@ -188,12 +187,11 @@ fn draw_text(
     fonts: &mut Fonts<'_>,
 ) -> Result<(), Error> {
     let font = fonts.get(&item.font)?;
-    let glyphs: Vec<PdfGlyph<'_>> = item.glyphs.iter().map(PdfGlyph).collect();
     surface.set_fill(item.fill.as_ref().map(pdf_fill));
     surface.set_stroke(item.stroke.as_ref().map(pdf_stroke));
     surface.draw_glyphs(
         Point::from_xy(item.x, item.baseline),
-        &glyphs,
+        &item.glyphs,
         font,
         &item.text,
         item.size,

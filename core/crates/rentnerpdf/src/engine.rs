@@ -340,15 +340,31 @@ impl Engine {
         let (styles, theme_warnings) = StyleSystem::from_options(&options.theme);
         let threads = options.threads.resolve();
         let id = NEXT_ENGINE.fetch_add(1, Ordering::Relaxed);
-        let engine = Self {
+        let mut registry = FontRegistry::default();
+        let mut generation = 0;
+        for (origin, fonts) in [
+            (FontOrigin::User, options.fonts),
+            (FontOrigin::Default, options.default_fonts),
+        ] {
+            for font in fonts {
+                check_font_size(&font, registry.infos().len(), options.limits.max_font_bytes)?;
+                registry.register(font, origin)?;
+                generation += 1;
+            }
+        }
+        let assets = AssetCache::new(options.cache.max_image_bytes);
+        if generation != 0 {
+            assets.fonts_changed(generation);
+        }
+        Ok(Self {
             id,
-            fonts: RwLock::new(FontSet::new(id, 0, FontRegistry::default())),
+            fonts: RwLock::new(FontSet::new(id, generation, registry)),
             registering: Mutex::new(()),
             limits: options.limits,
             strict: options.strict,
             styles,
             theme_warnings,
-            assets: AssetCache::new(options.cache.max_image_bytes),
+            assets,
             runs: RunCache::new(options.cache.max_shaped_runs),
             threads,
             #[cfg(not(target_arch = "wasm32"))]
@@ -356,14 +372,7 @@ impl Engine {
             #[cfg(not(target_arch = "wasm32"))]
             workers: Workers::new(threads),
             active: AtomicUsize::new(0),
-        };
-        for font in options.fonts {
-            engine.register_font(font)?;
-        }
-        for font in options.default_fonts {
-            engine.register_default_font(font)?;
-        }
-        Ok(engine)
+        })
     }
 
     /// Registers another font, also while renders run: renders that already
@@ -401,17 +410,7 @@ impl Engine {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let current = self.fonts();
-        let count = current.faces().len();
-        if data.len() > self.limits.max_font_bytes {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                format!(
-                    "font {count} has {} bytes, the limit is {}",
-                    data.len(),
-                    self.limits.max_font_bytes
-                ),
-            ));
-        }
+        check_font_size(&data, current.faces().len(), self.limits.max_font_bytes)?;
         let mut registry = current.registry().clone();
         registry.register(data, origin)?;
         let next = FontSet::new(self.id, current.generation() + 1, registry);
@@ -638,4 +637,17 @@ impl Engine {
             diagnostics: output.diagnostics,
         })
     }
+}
+
+fn check_font_size(data: &[u8], count: usize, limit: usize) -> Result<(), Error> {
+    if data.len() > limit {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!(
+                "font {count} has {} bytes, the limit is {limit}",
+                data.len()
+            ),
+        ));
+    }
+    Ok(())
 }

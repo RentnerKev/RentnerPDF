@@ -35,6 +35,9 @@ fn css_color_syntax() {
     assert_rgba("hsl(0.5turn, 100%, 50%)", [0.0, 1.0, 1.0, 1.0]);
     assert_rgba("transparent", [0.0, 0.0, 0.0, 0.0]);
     assert_rgba("navy", [0.0, 0.0, 128.0 / 255.0, 1.0]);
+    assert_eq!(rgba(" RebeccaPurple "), rgba("#663399"));
+    assert_eq!(rgba("DarkSlateGray"), rgba("darkslategrey"));
+    assert_eq!(rgba("PapayaWhip"), rgba("#ffefd5"));
     assert!(matches!(
         parse_color("currentColor"),
         Ok(Color::Current { alpha: 1.0 })
@@ -64,6 +67,10 @@ fn color_mix_interpolates_with_premultiplied_alpha() {
     assert_rgba(
         "color-mix(in srgb, #ff0000 25%, #0000ff)",
         [0.25, 0.0, 0.75, 1.0],
+    );
+    assert_eq!(
+        rgba("color-mix(in srgb, rebeccapurple, papayawhip)"),
+        rgba("color-mix(in srgb, #663399, #ffefd5)")
     );
     // Tailwind's opacity modifier: mixing with transparent keeps the hue.
     assert_rgba(

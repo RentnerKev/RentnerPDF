@@ -29,7 +29,7 @@ const MAX_PLANS: usize = 256;
 /// Variable font instances kept per render, like shape plans.
 const MAX_INSTANCES: usize = 256;
 
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(PartialEq, Eq, Hash)]
 struct PlanKey {
     font: FontInstance,
     rtl: bool,
@@ -376,10 +376,11 @@ fn shape_with_harfrust(
     let uncached_instance;
     let shaper: &harfrust::Font = if font.variation.is_default() {
         &face.shaper
+    } else if instances.len() < MAX_INSTANCES {
+        instances
+            .entry(font.clone())
+            .or_insert_with(|| font.variation.instance(&face.shaper))
     } else {
-        if !instances.contains_key(font) && instances.len() < MAX_INSTANCES {
-            instances.insert(font.clone(), font.variation.instance(&face.shaper));
-        }
         match instances.get(font) {
             Some(instance) => instance,
             None => {
@@ -401,36 +402,32 @@ fn shape_with_harfrust(
         language: context.language.clone(),
         ligatures: key.ligatures,
     };
-    let features: Vec<Feature> = if key.ligatures {
-        Vec::new()
-    } else {
-        OPTIONAL_LIGATURES
-            .iter()
-            .map(|tag| Feature::new(Tag::new(tag), 0, ..))
-            .collect()
-    };
-    if !plans.contains_key(&plan_key) && plans.len() < MAX_PLANS {
-        let plan = ShapePlan::new(
+    let make_plan = || {
+        let disabled;
+        let features = if key.ligatures {
+            &[][..]
+        } else {
+            disabled = OPTIONAL_LIGATURES.map(|tag| Feature::new(Tag::new(tag), 0, ..));
+            &disabled
+        };
+        ShapePlan::new(
             shaper,
             direction,
             script,
             context.language.as_ref(),
-            &features,
-        );
-        plans.insert(plan_key.clone(), plan);
-    }
+            features,
+        )
+    };
     let uncached;
-    let plan = match plans.get(&plan_key) {
-        Some(plan) => plan,
-        None => {
-            uncached = ShapePlan::new(
-                shaper,
-                direction,
-                script,
-                context.language.as_ref(),
-                &features,
-            );
-            &uncached
+    let plan = if plans.len() < MAX_PLANS {
+        plans.entry(plan_key).or_insert_with(make_plan)
+    } else {
+        match plans.get(&plan_key) {
+            Some(plan) => plan,
+            None => {
+                uncached = make_plan();
+                &uncached
+            }
         }
     };
 

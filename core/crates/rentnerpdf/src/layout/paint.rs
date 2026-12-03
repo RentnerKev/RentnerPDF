@@ -38,23 +38,22 @@ pub(super) struct PagePaint {
     pub(super) links: Vec<LinkArea>,
 }
 
-/// Paints box `id` with its subtree at `x`, `y` on page `page` into `out`;
-/// in tagged documents (`tags`) as an `artifact` of that kind.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the subtree, its place and its marks"
-)]
+/// The place and structure marks of a subtree painted as an artifact.
+pub(super) struct SubtreePlacement<'a> {
+    pub(super) position: Position,
+    pub(super) tags: Option<&'a Tagging>,
+    pub(super) artifact: ArtifactKind,
+}
+
+/// Paints box `id` with its subtree into `out`.
 pub(super) fn paint_subtree(
     tree: &BoxTree,
-    page: usize,
     id: BoxId,
-    x: f32,
-    y: f32,
+    placement: SubtreePlacement<'_>,
     positions: &mut BTreeMap<BoxId, Position>,
-    tags: Option<&Tagging>,
-    artifact: Option<ArtifactKind>,
     out: &mut PagePaint,
 ) {
+    let Position { page, x, y } = placement.position;
     let mut seen = HashSet::new();
     let mut painter = Painter {
         tree,
@@ -66,8 +65,8 @@ pub(super) fn paint_subtree(
         texts: &[],
         overrides: Vec::new(),
         fields: None,
-        tags,
-        artifact,
+        tags: placement.tags,
+        artifact: Some(placement.artifact),
         seen: &mut seen,
     };
     painter.subtree(id, x, y);
@@ -122,10 +121,6 @@ impl FieldPaint<'_> {
 /// # Errors
 ///
 /// Font errors of texts with placeholders, with their IR path.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the parts of a laid out document"
-)]
 pub(super) fn paint(
     tree: &BoxTree,
     pagination: &Pagination,

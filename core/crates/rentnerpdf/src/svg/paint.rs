@@ -45,29 +45,30 @@ fn resolve<'a, 'input>(
 ) -> Result<Source, Error> {
     let linear = node.tag_name().name() == "linearGradient";
     let names: &[&str] = if linear { &LINEAR } else { &RADIAL };
-    let mut chain = vec![node];
-    let mut seen = HashSet::from([node.id()]);
+    let mut references = Vec::new();
+    let mut seen = None;
     let mut current = node;
     while let Some(target) = href(current)
         .and_then(local_id)
         .and_then(|id| tree.element(id))
         .filter(|target| is_gradient(*target))
     {
+        let seen = seen.get_or_insert_with(|| HashSet::from([node.id()]));
         if !seen.insert(target.id()) {
             return Err(cycle(target.attribute("id").unwrap_or_default()));
         }
-        if chain.len() == MAX_DEPTH as usize {
+        if references.len() + 1 == MAX_DEPTH as usize {
             return Err(Error::new(
                 ErrorCode::LimitExceeded,
                 format!("the SVG nests gradient references deeper than {MAX_DEPTH} levels"),
             ));
         }
-        chain.push(target);
+        references.push(target);
         current = target;
     }
+    let chain = || std::iter::once(node).chain(references.iter().copied());
     let attribute = |name: &str, same_kind: bool| {
-        chain
-            .iter()
+        chain()
             .filter(|gradient| {
                 !same_kind || (gradient.tag_name().name() == "linearGradient") == linear
             })
@@ -87,7 +88,7 @@ fn resolve<'a, 'input>(
         _ => Spread::Pad,
     };
     let mut stops = Arc::default();
-    for gradient in chain {
+    for gradient in chain() {
         let candidate = gradients.stops(tree, gradient)?;
         if !candidate.is_empty() {
             stops = candidate;

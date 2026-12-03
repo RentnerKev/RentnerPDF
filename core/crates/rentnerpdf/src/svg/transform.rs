@@ -98,41 +98,29 @@ pub(super) fn parse_transform(text: &str) -> Option<Matrix> {
         for _ in 0..=open {
             scanner.advance();
         }
-        let mut values = Vec::with_capacity(6);
+        let mut values = [0.0; 6];
+        let mut len = 0;
         scanner.skip_spaces();
         while let Some(value) = scanner.number() {
-            values.push(value);
-            if values.len() > 6 {
-                return None;
-            }
+            *values.get_mut(len)? = value;
+            len += 1;
             scanner.skip_separator();
         }
         if !scanner.eat(b')') {
             return None;
         }
-        let value = |index: usize| values.get(index).copied();
-        let step = match (name, values.len()) {
-            ("matrix", 6) => Matrix::new(
-                value(0)?,
-                value(1)?,
-                value(2)?,
-                value(3)?,
-                value(4)?,
-                value(5)?,
-            ),
-            ("translate", 1) => Matrix::translate(value(0)?, 0.0),
-            ("translate", 2) => Matrix::translate(value(0)?, value(1)?),
-            ("scale", 1) => Matrix::scale(value(0)?, value(0)?),
-            ("scale", 2) => Matrix::scale(value(0)?, value(1)?),
-            ("rotate", 1) => Matrix::rotate(value(0)?),
-            ("rotate", 3) => {
-                let (x, y) = (value(1)?, value(2)?);
-                Matrix::translate(x, y)
-                    .then(Matrix::rotate(value(0)?))
-                    .then(Matrix::translate(-x, -y))
-            }
-            ("skewX", 1) => Matrix::new(1.0, 0.0, tan_degrees(value(0)?)?, 1.0, 0.0, 0.0),
-            ("skewY", 1) => Matrix::new(1.0, tan_degrees(value(0)?)?, 0.0, 1.0, 0.0, 0.0),
+        let step = match (name, values.get(..len)?) {
+            ("matrix", &[a, b, c, d, e, f]) => Matrix::new(a, b, c, d, e, f),
+            ("translate", &[x]) => Matrix::translate(x, 0.0),
+            ("translate", &[x, y]) => Matrix::translate(x, y),
+            ("scale", &[x]) => Matrix::scale(x, x),
+            ("scale", &[x, y]) => Matrix::scale(x, y),
+            ("rotate", &[angle]) => Matrix::rotate(angle),
+            ("rotate", &[angle, x, y]) => Matrix::translate(x, y)
+                .then(Matrix::rotate(angle))
+                .then(Matrix::translate(-x, -y)),
+            ("skewX", &[angle]) => Matrix::new(1.0, 0.0, tan_degrees(angle)?, 1.0, 0.0, 0.0),
+            ("skewY", &[angle]) => Matrix::new(1.0, tan_degrees(angle)?, 0.0, 1.0, 0.0, 0.0),
             _ => return None,
         };
         matrix = matrix.then(step);

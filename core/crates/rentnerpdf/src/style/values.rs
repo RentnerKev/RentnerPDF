@@ -15,30 +15,57 @@ pub(crate) enum Quantity {
 
 /// Splits `text` at `separator` outside of `()`, `[]` and quotes.
 pub(crate) fn split_top_level(text: &str, separator: char) -> Vec<&str> {
-    let mut parts = Vec::new();
-    let mut depth = 0usize;
-    let mut quote: Option<char> = None;
-    let mut start = 0;
-    for (index, character) in text.char_indices() {
+    split_top_level_with(text, separator, CssValueSyntax::Tailwind).collect()
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum CssValueSyntax {
+    /// Square brackets group arbitrary values.
+    Tailwind,
+    /// Backslashes escape characters inside quoted strings.
+    Svg,
+}
+
+/// Splits at a separator outside quotes and grouped values.
+pub(crate) fn split_top_level_with(
+    text: &str,
+    separator: char,
+    syntax: CssValueSyntax,
+) -> impl Iterator<Item = &str> {
+    let (mut depth, mut quote, mut escaped) = (0_usize, None, false);
+    let max_depth = match syntax {
+        CssValueSyntax::Tailwind => usize::MAX,
+        CssValueSyntax::Svg => u32::MAX as usize,
+    };
+    text.split(move |character| {
+        if std::mem::take(&mut escaped) {
+            return false;
+        }
         match (quote, character) {
+            (Some(_), '\\') if matches!(syntax, CssValueSyntax::Svg) => escaped = true,
             (Some(open), _) if character == open => quote = None,
             (Some(_), _) => {}
             (None, '"' | '\'') => quote = Some(character),
-            (None, '(' | '[') => depth += 1,
-            (None, ')' | ']') => depth = depth.saturating_sub(1),
-            (None, _) if depth == 0 && character == separator => {
-                if let Some(part) = text.get(start..index) {
-                    parts.push(part);
-                }
-                start = index + character.len_utf8();
+            (None, '(') => depth = depth.saturating_add(1).min(max_depth),
+            (None, ')') => depth = depth.saturating_sub(1),
+            (None, '[') if matches!(syntax, CssValueSyntax::Tailwind) => depth += 1,
+            (None, ']') if matches!(syntax, CssValueSyntax::Tailwind) => {
+                depth = depth.saturating_sub(1);
             }
+            (None, _) if depth == 0 && character == separator => return true,
             _ => {}
         }
-    }
-    if let Some(part) = text.get(start..) {
-        parts.push(part);
-    }
-    parts
+        false
+    })
+}
+
+/// Trims each font family and drops empty entries.
+pub(crate) fn font_families<'a>(
+    fields: impl Iterator<Item = &'a str>,
+) -> impl Iterator<Item = &'a str> {
+    fields
+        .map(|family| family.trim().trim_matches(['"', '\'']).trim())
+        .filter(|family| !family.is_empty())
 }
 
 /// Splits at whitespace outside of `()`, `[]` and quotes; drops empty parts.

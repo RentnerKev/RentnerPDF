@@ -159,7 +159,10 @@ impl FontRegistry {
                 format!("font {} is not a valid TrueType or OpenType font", id.0),
             )
         };
-        if let Some(units) = checks::units_per_em(&data)
+        let tables = checks::TableDirectory::new(&data);
+        if let Some(units) = tables
+            .as_ref()
+            .and_then(checks::TableDirectory::units_per_em)
             && !checks::UNITS_PER_EM.contains(&units)
         {
             return Err(Error::new(
@@ -170,7 +173,10 @@ impl FontRegistry {
                 ),
             ));
         }
-        if let Some(glyph) = checks::contourless_glyph_with_points(&data) {
+        if let Some(glyph) = tables
+            .as_ref()
+            .and_then(checks::contourless_glyph_with_points)
+        {
             return Err(Error::new(
                 ErrorCode::UnsupportedFont,
                 format!(
@@ -179,7 +185,10 @@ impl FontRegistry {
                 ),
             ));
         }
-        if let Some(problem) = checks::name_table_problem(&data) {
+        if let Some(problem) = tables
+            .as_ref()
+            .and_then(checks::TableDirectory::name_table_problem)
+        {
             return Err(Error::new(
                 ErrorCode::UnsupportedFont,
                 format!(
@@ -188,12 +197,13 @@ impl FontRegistry {
                 ),
             ));
         }
+        let color = tables.is_some_and(|tables| tables.has_color());
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
         let pdf = krilla::text::Font::new(krilla::Data::from(Arc::clone(&data)), 0)
             .ok_or_else(invalid)?;
-        let face = Face::new(shaper, pdf, data);
+        let face = Face::new(shaper, pdf, data, color);
         let key = face.info.family.to_ascii_lowercase();
         match self
             .families
@@ -242,7 +252,7 @@ impl FontRegistry {
 }
 
 impl Face {
-    fn new(shaper: Font, pdf: krilla::text::Font, data: Arc<Vec<u8>>) -> Self {
+    fn new(shaper: Font, pdf: krilla::text::Font, data: Arc<Vec<u8>>, color: bool) -> Self {
         let metrics = shaper.metrics();
         let line = if metrics.use_typo_metrics {
             metrics.typo_line.or(metrics.hhea_line)
@@ -278,7 +288,7 @@ impl Face {
             style,
             stretch,
             variable: !axes.is_empty(),
-            color: has_any_table(&data, &[*b"COLR", *b"CBDT", *b"sbix", *b"SVG "]),
+            color,
         };
         Self {
             shaper,
@@ -310,36 +320,6 @@ impl Face {
     pub(crate) fn covers_char(&self, c: char) -> bool {
         self.shaper.charmap().map_unicode(c).is_some()
     }
-}
-
-/// Whether the first font in `data` (a font file or a collection) lists one
-/// of `tags` in its table directory.
-fn has_any_table(data: &[u8], tags: &[[u8; 4]]) -> bool {
-    let read_u32 = |at: usize| -> Option<usize> {
-        let bytes: [u8; 4] = data.get(at..at.checked_add(4)?)?.try_into().ok()?;
-        usize::try_from(u32::from_be_bytes(bytes)).ok()
-    };
-    let read_u16 = |at: usize| -> Option<usize> {
-        let bytes: [u8; 2] = data.get(at..at.checked_add(2)?)?.try_into().ok()?;
-        Some(usize::from(u16::from_be_bytes(bytes)))
-    };
-    let start = if data.starts_with(b"ttcf") {
-        // The offset table of the collection's first font.
-        match read_u32(12) {
-            Some(offset) => offset,
-            None => return false,
-        }
-    } else {
-        0
-    };
-    let Some(count) = start.checked_add(4).and_then(read_u16) else {
-        return false;
-    };
-    (0..count).any(|index| {
-        let record = start + 12 + index * 16;
-        data.get(record..record + 4)
-            .is_some_and(|tag| tags.iter().any(|wanted| wanted == tag))
-    })
 }
 
 fn family_name(font: &Font) -> String {
