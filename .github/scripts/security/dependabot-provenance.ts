@@ -40,7 +40,7 @@ export function eligibleDependabot(provenance: Provenance): boolean {
         run.head_sha !== head ||
         !run.head_branch.startsWith('dependabot/') ||
         run.pull_requests.length !== 1 ||
-        run.pull_requests[0].number !== prNumber
+        run.pull_requests[0]?.number !== prNumber
     )
         return false
     if (
@@ -71,11 +71,13 @@ export function eligibleDependabot(provenance: Provenance): boolean {
             (artifact.name === `${prefix}patch` ||
                 artifact.name === `${prefix}minor`),
     )
+    const [marker] = markers
     if (
         markers.length !== 1 ||
-        markers[0].workflow_run.id !== runId ||
-        markers[0].workflow_run.head_sha !== head ||
-        !/^sha256:[a-f0-9]{64}$/.test(markers[0].digest)
+        !marker ||
+        marker.workflow_run.id !== runId ||
+        marker.workflow_run.head_sha !== head ||
+        !/^sha256:[a-f0-9]{64}$/.test(marker.digest)
     )
         return false
     return verifiedDependabotCommits(provenance.commits)

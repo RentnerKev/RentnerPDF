@@ -8,7 +8,13 @@ import { Document, Page, Text } from '../../components/components.ts'
 import { RentnerPdfError } from '../../engine/errors.ts'
 import { document, image, page, text } from '../../ir/factories.ts'
 import { createWorkerEngine } from '../../worker/client.ts'
-import { pdfOf, servedWorker, type ServedWorker } from './fakes.ts'
+import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
+import {
+    pdfOf,
+    recordingPort,
+    servedWorker,
+    type ServedWorker,
+} from './fakes.ts'
 
 const served: ServedWorker[] = []
 
@@ -75,6 +81,40 @@ describe('createWorkerEngine', () => {
         )
         expect(error).toBeInstanceOf(RangeError)
         expect(worker.log.inits).toHaveLength(0)
+    })
+
+    test('removes all port listeners before stopping a worker that fails to initialize', async () => {
+        const port = recordingPort()
+        const attached = new Set<string>()
+        let stopped = false
+        const creation = settle(
+            createWorkerEngine({
+                worker: {
+                    ...port,
+                    addEventListener(type, listener) {
+                        attached.add(type)
+                        port.addEventListener(type, listener)
+                    },
+                    removeEventListener(type, listener) {
+                        attached.delete(type)
+                        port.removeEventListener(type, listener)
+                    },
+                    terminate() {
+                        expect(attached.size).toBe(0)
+                        stopped = true
+                    },
+                },
+            }),
+        )
+        expect(attached).toEqual(new Set(['message', 'messageerror', 'error']))
+        port.deliver({
+            protocol: WORKER_PROTOCOL,
+            type: 'failed',
+            id: 1,
+            error: { name: 'TypeError', message: 'invalid module' },
+        })
+        expect(await creation).toMatchObject({ message: 'invalid module' })
+        expect(stopped).toBe(true)
     })
 
     test('reports the theme warnings of the worker engine', async () => {

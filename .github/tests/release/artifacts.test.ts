@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import assert from 'node:assert/strict'
 import {
     mkdtempSync,
     mkdirSync,
@@ -71,9 +72,11 @@ test('requires every bundled engine in the single tarball and rejects changes af
             join(directory, 'verification.json'),
             JSON.stringify(receipt),
         )
-        const verified = verifyReleaseArtifacts(directory, commit, manifest)
-        expect(verified).toHaveLength(1)
-        expect(verified[0].name).toBe('@rentnerkev/pdf')
+        const artifacts = verifyReleaseArtifacts(directory, commit, manifest)
+        const [verified] = artifacts
+        expect(artifacts).toHaveLength(1)
+        assert.ok(verified)
+        expect(verified.name).toBe('@rentnerkev/pdf')
         expect(() =>
             verifyReleaseArtifacts(directory, 'b'.repeat(40), manifest),
         ).toThrow('integrity')
@@ -84,7 +87,7 @@ test('requires every bundled engine in the single tarball and rejects changes af
         ).toThrow('integrity')
         writeFileSync(indexPath, JSON.stringify(index))
 
-        const tarball = verified[0].tarball
+        const tarball = verified.tarball
         // A trailing gzip member changes the content hash without changing the manifest.
         const trailingData = await new Bun.Archive(
             {},

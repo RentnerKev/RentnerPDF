@@ -55,7 +55,8 @@ export interface UsePdfState {
     readonly pdf?: PdfBytes
     /**
      * An object URL of `pdf` for an `<iframe>` or a download link, revoked
-     * when a newer PDF replaces it and on unmount.
+     * when a newer PDF replaces it, when the document is cleared and on
+     * unmount.
      */
     readonly url?: string
     readonly pageCount?: number
@@ -85,14 +86,15 @@ export interface PdfRenderSchedule {
     readonly engine: PdfRendererSource
     readonly debounceMs: number
     readonly update: PdfStateUpdate
+    readonly onUrlCreated?: (url: string) => void
 }
 
 export interface PdfPreviewProps
     extends
         UsePdfOptions,
         Omit<IframeHTMLAttributes<HTMLIFrameElement>, 'src' | 'children'> {
-    /** The document to show; `null` shows `fallback`. */
+    /** The document to show; a missing document shows `fallback`. */
     readonly document: RenderInput | null | undefined
-    /** Shown until the first PDF is ready. Defaults to nothing. */
+    /** Shown when no PDF is available. Defaults to nothing. */
     readonly fallback?: ReactNode
 }

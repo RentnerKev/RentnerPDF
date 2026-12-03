@@ -31,7 +31,11 @@
     },
     "overrides": [
         {
-            "files": ["web/playground/src/**"],
+            "files": [
+                "web/playground/src/**",
+                "web/src/react/**",
+                "web/src/react.ts"
+            ],
             "plugins": [
                 "typescript",
                 "import",

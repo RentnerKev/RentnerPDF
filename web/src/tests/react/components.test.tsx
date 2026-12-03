@@ -279,6 +279,7 @@ describe('React components', () => {
             renderToMarkup(
                 <Document>
                     <Page>
+                        {/* @ts-expect-error This verifies the runtime error for an invalid child. */}
                         <Image src={logo}>
                             <Text>caption</Text>
                         </Image>

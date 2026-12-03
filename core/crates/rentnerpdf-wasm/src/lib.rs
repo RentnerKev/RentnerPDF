@@ -106,21 +106,22 @@ pub struct EngineOptions {
     theme: rentnerpdf::ThemeOptions,
 }
 
-/// A limit from JavaScript: a non-negative integer, or `Infinity` (the
-/// TypeScript layer validates it).
-fn limit_usize(value: f64) -> usize {
-    if value.is_finite() && value >= 0.0 && value < usize::MAX as f64 {
-        value as usize
-    } else {
-        usize::MAX
+const INVALID_LIMIT: &str = "INVALID_DOCUMENT: a resource limit must be non-negative or Infinity";
+
+/// Finite values truncate and saturate below the unlimited sentinel.
+fn limit_usize(value: f64) -> Result<usize, &'static str> {
+    match value {
+        f64::INFINITY => Ok(usize::MAX),
+        value if value >= 0.0 => Ok((value as usize).min(usize::MAX - 1)),
+        _ => Err(INVALID_LIMIT),
     }
 }
 
-fn limit_u64(value: f64) -> u64 {
-    if value.is_finite() && value >= 0.0 && value < u64::MAX as f64 {
-        value as u64
-    } else {
-        u64::MAX
+fn limit_u64(value: f64) -> Result<u64, &'static str> {
+    match value {
+        f64::INFINITY => Ok(u64::MAX),
+        value if value >= 0.0 => Ok((value as u64).min(u64::MAX - 1)),
+        _ => Err(INVALID_LIMIT),
     }
 }
 
@@ -188,15 +189,15 @@ impl EngineOptions {
             "maxTextBytes" => &mut limits.max_text_bytes,
             "maxFontBytes" => &mut limits.max_font_bytes,
             "maxImagePixels" => {
-                limits.max_image_pixels = limit_u64(value);
+                limits.max_image_pixels = limit_u64(value).map_err(JsError::new)?;
                 return Ok(());
             }
             "maxTotalImagePixels" => {
-                limits.max_total_image_pixels = limit_u64(value);
+                limits.max_total_image_pixels = limit_u64(value).map_err(JsError::new)?;
                 return Ok(());
             }
             "maxLetterheadParseBytes" => {
-                limits.max_letterhead_parse_bytes = limit_u64(value);
+                limits.max_letterhead_parse_bytes = limit_u64(value).map_err(JsError::new)?;
                 return Ok(());
             }
             _ => {
@@ -205,7 +206,7 @@ impl EngineOptions {
                 )));
             }
         };
-        *target = limit_usize(value);
+        *target = limit_usize(value).map_err(JsError::new)?;
         Ok(())
     }
 
@@ -515,3 +516,36 @@ export interface RenderWarning {
     suggestion?: string;
 }
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::{EngineOptions, limit_u64, limit_usize};
+
+    #[test]
+    fn invalid_resource_limits_are_rejected() {
+        for value in [-1.0, f64::NEG_INFINITY, f64::NAN] {
+            assert!(limit_usize(value).is_err_and(|error| error.starts_with("INVALID_DOCUMENT:")));
+            assert!(limit_u64(value).is_err_and(|error| error.starts_with("INVALID_DOCUMENT:")));
+        }
+    }
+
+    #[test]
+    fn valid_resource_limits_keep_their_existing_values() {
+        let mut options = EngineOptions::new();
+        assert_eq!(options.limits, rentnerpdf::Limits::default());
+        for (value, expected) in [(0.0, 0), (-0.0, 0), (12.0, 12), (12.5, 12)] {
+            assert!(options.set_limit("maxPages", value).is_ok());
+            assert_eq!(options.limits.max_pages, expected);
+            assert!(options.set_limit("maxImagePixels", value).is_ok());
+            assert_eq!(options.limits.max_image_pixels, expected as u64);
+        }
+        assert!(options.set_limit("maxPages", f64::MAX).is_ok());
+        assert_eq!(options.limits.max_pages, usize::MAX - 1);
+        assert!(options.set_limit("maxImagePixels", f64::MAX).is_ok());
+        assert_eq!(options.limits.max_image_pixels, u64::MAX - 1);
+        assert!(options.set_limit("maxPages", f64::INFINITY).is_ok());
+        assert_eq!(options.limits.max_pages, usize::MAX);
+        assert!(options.set_limit("maxImagePixels", f64::INFINITY).is_ok());
+        assert_eq!(options.limits.max_image_pixels, u64::MAX);
+    }
+}

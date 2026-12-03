@@ -34,12 +34,11 @@ function fixture() {
         },
         auto_merge: { merge_method: 'squash' },
     }
-    const commits: BotCommit[] = [
-        {
-            author: { login: 'dependabot[bot]' },
-            commit: { verification: { verified: true } },
-        },
-    ]
+    const commit: BotCommit = {
+        author: { login: 'dependabot[bot]' },
+        commit: { verification: { verified: true } },
+    }
+    const commits = [commit]
     const comments: RebaseComment[] = []
     const requests: { number: number; body: string }[] = []
     const operations: RebaseOperations = {
@@ -54,7 +53,7 @@ function fixture() {
             requests.push({ number, body: commentBody })
         },
     }
-    return { pr, commits, comments, requests, operations }
+    return { pr, commit, commits, comments, requests, operations }
 }
 
 function previousComment(minutes: number): RebaseComment {
@@ -104,7 +103,7 @@ describe('Dependabot rebase queue', () => {
         input.operations.mainHead = () => 'c'.repeat(40)
         rebaseDependabot(repository, input.operations, now)
         expect(input.requests).toHaveLength(2)
-        expect(input.requests[1].body).toContain('c'.repeat(40))
+        expect(input.requests[1]?.body).toContain('c'.repeat(40))
         input.operations.comparison = () => ({ behind_by: 0 })
         rebaseDependabot(repository, input.operations, now)
         expect(input.requests).toHaveLength(2)
@@ -150,15 +149,12 @@ describe('Dependabot rebase queue', () => {
     test('leaves human, unsigned, empty and truncated commit histories untouched', () => {
         for (const kind of ['human', 'unsigned', 'empty', 'truncated']) {
             const input = fixture()
-            if (kind === 'human')
-                input.commits[0].author = { login: 'maintainer' }
+            if (kind === 'human') input.commit.author = { login: 'maintainer' }
             if (kind === 'unsigned')
-                input.commits[0].commit.verification.verified = false
+                input.commit.commit.verification.verified = false
             if (kind === 'empty') input.commits.length = 0
             if (kind === 'truncated')
-                input.commits.push(
-                    ...Array<BotCommit>(99).fill(input.commits[0]),
-                )
+                input.commits.push(...Array<BotCommit>(99).fill(input.commit))
             rebaseDependabot(repository, input.operations, now)
             expect(input.requests).toEqual([])
         }

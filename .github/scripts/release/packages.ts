@@ -203,19 +203,21 @@ export function checkedPackedArtifact(
     packs: PackedArtifact[],
     expected: PackageIdentity,
 ): PackedArtifact {
+    const [pack] = packs
     if (
         packs.length !== 1 ||
-        packs[0].name !== expected.name ||
-        packs[0].version !== expected.version ||
-        basename(packs[0].filename) !== packs[0].filename ||
-        !packs[0].filename.endsWith('.tgz')
+        !pack ||
+        pack.name !== expected.name ||
+        pack.version !== expected.version ||
+        basename(pack.filename) !== pack.filename ||
+        !pack.filename.endsWith('.tgz')
     )
         throw new Error('Invalid packed artifact')
     if (
-        packs[0].files.some((file) =>
+        pack.files.some((file) =>
             /^(src|test|tests|playground|\.github)\//.test(file.path),
         )
     )
         throw new Error('Package contains private source/test files')
-    return packs[0]
+    return pack
 }

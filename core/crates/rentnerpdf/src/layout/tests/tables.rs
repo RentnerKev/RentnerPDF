@@ -2,12 +2,18 @@
 //! the box layouts; repeated header and footer rows, running totals, keep
 //! rules and forced rows read from the page fragments.
 
+use std::sync::Arc;
+
 use serde_json::{Value, json};
 
 use super::super::paginate::{FragmentKind, WrapReason};
 use super::super::table::shape_totals;
-use super::super::tree::BoxId;
-use super::{Laid, assert_close, lay_out};
+use super::super::tree::{BoxId, BoxKind, BoxTree};
+use super::{FONTS, Laid, STYLES, assert_close, lay_out, load_assets, text_context};
+use crate::decode::decode;
+use crate::limits::Limits;
+use crate::parallel::Parallel;
+use crate::style::style_document;
 use crate::table::format_value;
 
 fn text_cell(text: &str) -> Value {
@@ -230,6 +236,56 @@ fn header_and_footer_rows_can_appear_once() {
     let footer = laid.node("pages[0].children[0].children[21]");
     assert_eq!(laid.fragment_pages(header), vec![0]);
     assert_eq!(laid.fragment_pages(footer), vec![laid.page_count() - 1]);
+}
+
+#[test]
+fn header_repetition_uses_ir_then_computed_style_then_default() {
+    let limits = Limits::default();
+    for data_rows in [None, Some(0)] {
+        for (explicit, computed, expected) in [
+            (None, None, true),
+            (None, Some(false), false),
+            (Some(true), Some(false), true),
+            (Some(false), Some(true), false),
+        ] {
+            let mut table = json!({ "t": "table" });
+            if let Some(rows) = data_rows {
+                table["rows"] = json!(rows);
+                table["columns"] = json!([{ "header": "Item" }]);
+            } else {
+                let mut header = row(vec![text_cell("Item")]);
+                header["header"] = json!(true);
+                table["children"] = json!([header]);
+            }
+            if let Some(explicit) = explicit {
+                table["repeatHeader"] = json!(explicit);
+            }
+            let json = document(200.0, 120.0, vec![table]);
+            let document = decode(json.as_bytes(), &[], &limits).expect("document");
+            let assets = load_assets(&document, Vec::new(), &FONTS, &limits).expect("assets");
+            let (mut styles, _) = style_document(&document, &STYLES, false).expect("styles");
+            // The public utility only produces true. Set false directly
+            // where the table builder reads its computed style.
+            Arc::make_mut(&mut styles.pages[0].nodes[0].computed).repeat_header = computed;
+            let tree = BoxTree::build(
+                &document,
+                &styles,
+                text_context(FONTS.registry(), &limits),
+                Parallel::default(),
+                &assets,
+            )
+            .expect("box tree");
+            let repeat_header = tree.nodes.iter().find_map(|node| match &node.kind {
+                BoxKind::Table(table) => Some(table.repeat_header),
+                _ => None,
+            });
+            assert_eq!(
+                repeat_header,
+                Some(expected),
+                "rows {data_rows:?}, IR {explicit:?}, style {computed:?}"
+            );
+        }
+    }
 }
 
 #[test]

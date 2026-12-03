@@ -6,7 +6,8 @@ import { usePdf } from './use-pdf.ts'
  * Shows a document in the browser's PDF viewer: `usePdf` and an `<iframe>`
  * of its object URL. The previous PDF stays visible while a newer document
  * renders; each PDF gets a fresh frame, so the frame's history stays
- * empty. Other props go to the `<iframe>`.
+ * empty. A missing document shows the fallback. Other props go to the
+ * `<iframe>`.
  *
  * ```tsx
  * <PdfPreview document={<Invoice invoice={invoice} />} engine={engine} className="h-full w-full" />

@@ -74,9 +74,16 @@ const readLimited = async (
             refused: `the file has ${size}; themes read at most ${MAX_THEME_FILE_BYTES} bytes per file and ${MAX_THEME_BYTES} in all, so it is skipped`,
         })
         if (stats.size > limit) return tooLarge(`${stats.size} bytes`)
-        const buffer = Buffer.allocUnsafe(limit + 1)
+        let buffer = Buffer.allocUnsafe(stats.size + 1)
         let read = 0
-        while (read < buffer.length) {
+        while (read <= limit) {
+            if (read === buffer.length) {
+                const next = Buffer.allocUnsafe(
+                    Math.min(limit + 1, Math.max(4096, buffer.length * 2)),
+                )
+                buffer.copy(next)
+                buffer = next
+            }
             // oxlint-disable-next-line no-await-in-loop -- each read continues where the previous one stopped
             const { bytesRead } = await handle.read(
                 buffer,

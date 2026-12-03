@@ -94,6 +94,7 @@ describe('Image, PageBreak and Keep', () => {
         const ir = renderToIrSync(
             <Document>
                 <Page>
+                    {/* @ts-expect-error Untyped callers can supply whitespace children. */}
                     <Image src={logo}> </Image>
                 </Page>
             </Document>,

@@ -140,6 +140,7 @@ describe('Table with data and columns', () => {
             renderToIrSync(
                 <Document>
                     <Page>
+                        {/* @ts-expect-error This verifies the runtime error for an invalid data table. */}
                         <Table data={bookings} columns={columns}>
                             <Row />
                         </Table>

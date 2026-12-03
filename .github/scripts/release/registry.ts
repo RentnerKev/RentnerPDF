@@ -99,12 +99,15 @@ export function assertChannelProgression(
     const target = stableVersion(`v${candidate}`).split('.').map(BigInt)
     if (latest === undefined) return
     const current = stableVersion(`v${latest}`).split('.').map(BigInt)
-    for (let index = 0; index < 3; index++) {
-        if (current[index] > target[index])
+    for (const [index, currentPart] of current.entries()) {
+        const targetPart = target[index]
+        if (targetPart === undefined)
+            throw new Error('Invalid candidate version')
+        if (currentPart > targetPart)
             throw new Error(
                 'Refusing to move the latest channel to an older version',
             )
-        if (current[index] < target[index]) return
+        if (currentPart < targetPart) return
     }
 }
 
@@ -136,10 +139,10 @@ export async function waitForPublication(
     pause: (milliseconds: number) => Promise<void> = pauseRegistry,
     publishFailure?: unknown,
 ): Promise<void> {
-    const delays = registryPollDelays()
+    const delays = [...registryPollDelays(), undefined]
     let visible = false
     /* eslint-disable no-await-in-loop -- Retry order and delay depend on the preceding registry response. */
-    for (let attempt = 0; attempt <= delays.length; attempt++) {
+    for (const delay of delays) {
         const snapshot = await read()
         // Only missing visibility/channel propagation is retried. A conflicting
         // immutable artifact always fails immediately, including on a retry.
@@ -149,7 +152,7 @@ export async function waitForPublication(
         }
         assertChannelProgression(snapshot.latest, expected.version)
         if (snapshot.published && snapshot.latest === expected.version) return
-        if (attempt < delays.length) await pause(delays[attempt])
+        if (delay !== undefined) await pause(delay)
     }
     /* eslint-enable no-await-in-loop */
     // Without the verified artifact on npm, the failed publish remains the cause.

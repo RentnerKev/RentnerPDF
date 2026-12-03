@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -15,7 +15,7 @@ repository = "https://github.com/RentnerKev/RentnerPDF"
 authors = ["RentnerKev"]
 
 [workspace.dependencies]
-rentnerpdf = { path = "crates/rentnerpdf", version = "1.0.1" }
+rentnerpdf = { path = "crates/rentnerpdf", version = "1.0.2" }
 napi = "3.16.3"
 napi-derive = "3.7.2"
 napi-build = "2.7.0"
@@ -62,7 +62,7 @@ miniz_oxide = "0.9.1"
 # The SVG converter's XML parser allows DTD entities with an expansion limit.
 roxmltree = "0.21.2"
 # Base64 `data:` URLs of images inside SVGs.
-base64 = "0.23.1"
+base64 = "0.22"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 
@@ -87,6 +87,9 @@ unused_must_use = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
 
 # Lean binaries (06 – Performance, principle 5; measured in 04 – Architecture,
 # "Size, Phase 4"): one optimization unit for the whole graph makes the

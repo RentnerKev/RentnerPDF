@@ -4,10 +4,8 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export function isMain(url: string): boolean {
-    return (
-        Boolean(process.argv[1]) &&
-        resolve(process.argv[1]) === fileURLToPath(url)
-    )
+    const entry = process.argv[1]
+    return !!entry && resolve(entry) === fileURLToPath(url)
 }
 
 export function requiredEnv(name: string): string {

@@ -11,7 +11,7 @@ import type {
 const engineEntries = new Set(['@rentnerkev/pdf', '@rentnerkev/pdf/react'])
 
 /** Entry points that read files; never part of a client bundle. */
-const serverEntries = new Set(['@rentnerkev/pdf/node'])
+const serverEntries = new Set(['@rentnerkev/pdf/node', '@rentnerkev/pdf/ai'])
 
 /**
  * Packages Nitro must keep out of its server bundle and copy to
@@ -63,7 +63,8 @@ export const clientImportMessage = (
  * with Vite) it keeps `@rentnerkev/pdf`, `react` and `react-dom` external
  * and traced into the server output; in client builds it turns an engine
  * import into a build error (`client: 'allow'` permits WebAssembly
- * rendering in the browser; `@rentnerkev/pdf/node` always fails).
+ * rendering in the browser; `@rentnerkev/pdf/node` and `@rentnerkev/pdf/ai`
+ * always fail in client builds).
  *
  * ```ts
  * import { rentnerPdf } from '@rentnerkev/pdf/vite'

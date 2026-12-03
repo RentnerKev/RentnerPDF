@@ -81,7 +81,7 @@ async function Loader() {
     return <Text>late</Text>
 }
 
-async function Fails(): Promise<PdfNode> {
+async function Fails(): Promise<never> {
     await delay(undefined)
     throw new Error('lookup failed')
 }
@@ -94,7 +94,7 @@ function Section() {
     )
 }
 
-async function Late(): Promise<PdfNode> {
+async function Late(): Promise<never> {
     await delay(undefined, 5)
     throw new Error('late failure')
 }

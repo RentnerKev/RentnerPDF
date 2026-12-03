@@ -118,6 +118,35 @@ fn a_run_is_found_by_every_input_of_shaping() {
 }
 
 #[test]
+fn stored_key_matches_only_the_original_context_boundaries() {
+    let original = RunKey {
+        pre: "ä",
+        post: "é",
+        ..key("run", None)
+    };
+    let stored = original.to_stored();
+    assert!(original.matches(&stored));
+    // Both alternatives concatenate to the same bytes. Compare within
+    // a hash bucket to exercise the equality check independently of hashing.
+    let variants = [
+        RunKey {
+            pre: "",
+            text: "ärun",
+            ..original
+        },
+        RunKey {
+            text: "runé",
+            post: "",
+            ..original
+        },
+    ];
+    for variant in variants {
+        assert_eq!(variant.to_stored().text, stored.text);
+        assert!(!variant.matches(&stored));
+    }
+}
+
+#[test]
 fn the_cache_holds_at_most_its_bound() {
     for max in [1, 2, 3, 31, 32, 100, 1_000] {
         let cache = RunCache::new(max);

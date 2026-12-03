@@ -8,6 +8,7 @@ import {
     Image,
     Page,
     page,
+    type PdfNode,
     RentnerPdfError,
     renderToIrSync,
     Row,
@@ -70,7 +71,7 @@ function Invoice({ items }: { items: readonly [string, number][] }) {
 }
 
 /** The message of the `INVALID_DOCUMENT` error that rendering `node` on a page throws. */
-function invalidMessage(node: unknown): string {
+function invalidMessage(node: PdfNode): string {
     try {
         renderToIrSync(
             <Document>
