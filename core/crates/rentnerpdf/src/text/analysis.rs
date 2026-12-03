@@ -9,13 +9,22 @@
 //! dictionaries add about 1.8 MB to a build).
 
 use std::ops::Range;
+#[cfg(feature = "line-break-dictionaries")]
+use std::sync::LazyLock;
 
 use super::bidi::resolve_levels;
 use super::style::TextDirection;
 use icu_properties::props::{DefaultIgnorableCodePoint, Script};
 use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesShortBorrowed};
+#[cfg(feature = "line-break-dictionaries")]
+use icu_segmenter::LineSegmenterBorrowed;
 use icu_segmenter::options::LineBreakOptions;
 use icu_segmenter::{GraphemeClusterSegmenter, LineSegmenter};
+
+// The compiled-data segmenter borrows static ICU tables and is Send + Sync.
+#[cfg(feature = "line-break-dictionaries")]
+static DICTIONARY_LINE_SEGMENTER: LazyLock<LineSegmenterBorrowed<'static>> =
+    LazyLock::new(|| LineSegmenter::new_dictionary(LineBreakOptions::default()));
 
 /// ISO 15924 tag of a script, for example `Latn`.
 pub(crate) type ScriptTag = [u8; 4];
@@ -105,34 +114,44 @@ impl Analysis {
 
     fn analyze_boundaries(&mut self, text: &str) {
         let count = self.chars.len();
+        let offsets = &self.offsets[..count];
         self.grapheme_start.clear();
         self.grapheme_start.resize(count, false);
-        for boundary in GraphemeClusterSegmenter::new().segment_str(text) {
-            if let Some(index) = self.char_at(boundary) {
-                self.grapheme_start[index] = true;
-            }
+        for index in boundary_chars(offsets, GraphemeClusterSegmenter::new().segment_str(text)) {
+            self.grapheme_start[index] = true;
         }
         self.break_before.clear();
         self.break_before.resize(count, false);
         // Only soft wrap opportunities: the boundary after a forced break is
         // mandatory and handled by the forced break itself.
         #[cfg(feature = "line-break-dictionaries")]
-        let segmenter = LineSegmenter::new_dictionary(LineBreakOptions::default());
+        let segmenter = *DICTIONARY_LINE_SEGMENTER;
         #[cfg(not(feature = "line-break-dictionaries"))]
         let segmenter = LineSegmenter::new_for_non_complex_scripts(LineBreakOptions::default());
-        for boundary in segmenter.segment_str(text) {
-            if let Some(index) = self.char_at(boundary)
-                && index > 0
-                && self.chars[index - 1] != '\n'
-            {
+        for index in boundary_chars(offsets, segmenter.segment_str(text)) {
+            if index > 0 && self.chars[index - 1] != '\n' {
                 self.break_before[index] = true;
             }
         }
     }
 }
 
+/// Matches ICU's ascending byte offsets to character indices in one pass.
+fn boundary_chars(
+    offsets: &[usize],
+    boundaries: impl Iterator<Item = usize>,
+) -> impl Iterator<Item = usize> {
+    let mut index = 0;
+    boundaries.filter_map(move |boundary| {
+        while offsets.get(index).is_some_and(|&offset| offset < boundary) {
+            index += 1;
+        }
+        (offsets.get(index) == Some(&boundary)).then_some(index)
+    })
+}
+
 /// Default-ignorable characters (joiners, variation selectors, soft hyphen,
 /// bidi controls, tags) never decide which font covers a grapheme.
 pub(crate) fn is_default_ignorable(c: char) -> bool {
-    CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(c)
+    !c.is_ascii() && CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(c)
 }

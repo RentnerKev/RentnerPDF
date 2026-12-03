@@ -8,11 +8,13 @@
 //! know; within a version, unknown fields and node kinds are errors, never
 //! silently dropped.
 
+use std::fmt::Display;
+
 use crate::channel::{END_BYTES, VALUE_BYTES};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
     ChannelRange, DataChannel, Document, IR_VERSION, MAX_NUMBERING_START, MarkerSet, Node,
-    PageSize, Placeholder, TableChild, TableNode, TextContent, TextPart,
+    PageSize, Placeholder, RegionKind, TableChild, TableNode, TextContent, TextPart,
 };
 use crate::limits::Limits;
 use crate::table::{MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, TableGrid, row_cells};
@@ -159,7 +161,7 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
     };
     let mut nodes = 0;
     for (index, page) in document.pages.iter().enumerate() {
-        let path = format!("pages[{index}]");
+        let path = &format_args!("pages[{index}]");
         if let PageSize::Custom(custom) = page.size
             && !(PAGE_EDGE.contains(&custom.width) && PAGE_EDGE.contains(&custom.height))
         {
@@ -172,7 +174,7 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
             )
             .at(format!("{path}.size")));
         }
-        check_class_name(page.class_name.as_deref(), &path, limits)?;
+        check_class_name(page.class_name.as_deref(), path, limits)?;
         for (letterhead_path, letterhead) in page.letterheads(index) {
             check_asset(letterhead.asset, &letterhead_path, &bounds)?;
         }
@@ -187,22 +189,27 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
                 format!("{path}.numbering.start"),
             ));
         }
-        count_nodes(&page.children, &path, 1, &mut nodes, &bounds)?;
+        count_nodes(&page.children, path, 1, &mut nodes, &bounds)?;
         for (slot, node) in page.regions() {
-            let region_path = slot.path(index);
-            count_node(|| region_path.clone(), 1, &mut nodes, limits)?;
-            check_node(node, &region_path, 1, &mut nodes, &region_bounds)?;
+            let field = match slot.kind {
+                RegionKind::Header => "header",
+                RegionKind::Footer => "footer",
+            };
+            let (variant, dot) = slot.variant.map_or(("", ""), |variant| (variant.name(), "."));
+            let region_path = &format_args!("{path}.{variant}{dot}{field}");
+            count_node(region_path, 1, &mut nodes, limits)?;
+            check_node(node, region_path, 1, &mut nodes, &region_bounds)?;
         }
     }
     for (index, attachment) in document.attachments.iter().enumerate() {
-        check_asset(attachment.asset, &format!("attachments[{index}]"), &bounds)?;
+        check_asset(attachment.asset, &format_args!("attachments[{index}]"), &bounds)?;
     }
     Ok(())
 }
 
 /// Class strings beyond the limits are errors, not warnings: they are never
 /// written by hand and would cost parse time and cache memory.
-fn check_class_name(class_name: Option<&str>, path: &str, limits: &Limits) -> Result<(), Error> {
+fn check_class_name(class_name: Option<&str>, path: &dyn Display, limits: &Limits) -> Result<(), Error> {
     check_classes(class_name, || format!("{path}.className"), limits)
 }
 
@@ -242,7 +249,7 @@ fn check_classes(
 
 /// Counts one node against the node and depth limits.
 fn count_node(
-    path: impl Fn() -> String,
+    path: &dyn Display,
     depth: usize,
     nodes: &mut usize,
     limits: &Limits,
@@ -254,29 +261,29 @@ fn count_node(
             ErrorCode::LimitExceeded,
             format!("document has more than {} nodes", limits.max_nodes),
         )
-        .at(path()));
+        .at(path.to_string()));
     }
     if depth > limits.max_depth {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
             format!("nodes are nested deeper than {} levels", limits.max_depth),
         )
-        .at(path()));
+        .at(path.to_string()));
     }
     Ok(())
 }
 
 fn count_nodes(
     children: &[Node],
-    parent: &str,
+    parent: &dyn Display,
     depth: usize,
     nodes: &mut usize,
     bounds: &Bounds<'_>,
 ) -> Result<(), Error> {
     for (index, node) in children.iter().enumerate() {
-        let path = || format!("{parent}.children[{index}]");
+        let path = &format_args!("{parent}.children[{index}]");
         count_node(path, depth, nodes, bounds.limits)?;
-        check_node(node, &path(), depth, nodes, bounds)?;
+        check_node(node, path, depth, nodes, bounds)?;
     }
     Ok(())
 }
@@ -284,7 +291,7 @@ fn count_nodes(
 /// Checks one node, counted already, and its subtree.
 fn check_node(
     node: &Node,
-    path: &str,
+    path: &dyn Display,
     depth: usize,
     nodes: &mut usize,
     bounds: &Bounds<'_>,
@@ -319,7 +326,7 @@ fn check_node(
 fn check_markers(
     markers: &[MarkerSet],
     is_text: bool,
-    path: &str,
+    path: &dyn Display,
     bounds: &Bounds<'_>,
 ) -> Result<(), Error> {
     if markers.is_empty() {
@@ -349,7 +356,7 @@ fn check_markers(
 }
 
 /// `marker` placeholders need a name.
-fn check_placeholders(text: &TextContent, path: &str) -> Result<(), Error> {
+fn check_placeholders(text: &TextContent, path: &dyn Display) -> Result<(), Error> {
     let TextContent::Parts(parts) = text else {
         return Ok(());
     };
@@ -366,7 +373,7 @@ fn check_placeholders(text: &TextContent, path: &str) -> Result<(), Error> {
     Ok(())
 }
 
-fn check_asset(asset: u32, path: &str, bounds: &Bounds<'_>) -> Result<(), Error> {
+fn check_asset(asset: u32, path: &dyn Display, bounds: &Bounds<'_>) -> Result<(), Error> {
     if bounds.channel.indices.contains(&Some(asset)) {
         return Err(invalid(
             format!("asset {asset} holds the columnar channel's table cells"),
@@ -452,7 +459,7 @@ fn check_channel(channel: &DataChannel, assets: &[Vec<u8>]) -> Result<ChannelSiz
 /// spans and values in range, and the column count.
 fn check_table(
     table: &TableNode,
-    path: &str,
+    path: &dyn Display,
     depth: usize,
     nodes: &mut usize,
     bounds: &Bounds<'_>,
@@ -487,40 +494,40 @@ fn check_table(
     check_data_fields(table, path, depth, nodes, bounds)?;
     let has_sum = table.columns.iter().any(|column| column.sum == Some(true));
     if let Some(totals) = &table.running_totals {
-        let totals_path = format!("{path}.runningTotals");
-        check_class_name(totals.class_name.as_deref(), &totals_path, limits)?;
+        let totals_path = &format_args!("{path}.runningTotals");
+        check_class_name(totals.class_name.as_deref(), totals_path, limits)?;
         if !has_sum {
             return Err(invalid(
                 "running totals need a column with `sum: true`",
-                totals_path,
+                totals_path.to_string(),
             ));
         }
     }
     if let Some(totals) = &table.totals {
-        let totals_path = format!("{path}.totals");
-        check_class_name(totals.class_name.as_deref(), &totals_path, limits)?;
+        let totals_path = &format_args!("{path}.totals");
+        check_class_name(totals.class_name.as_deref(), totals_path, limits)?;
         if !has_sum {
             return Err(invalid(
                 "a totals row needs a column with `sum: true`",
-                totals_path,
+                totals_path.to_string(),
             ));
         }
     }
     for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
-        let row_path = format!("{path}.children[{row_index}]");
-        count_node(|| row_path.clone(), depth + 1, nodes, limits)?;
-        check_class_name(row.class_name.as_deref(), &row_path, limits)?;
+        let row_path = &format_args!("{path}.children[{row_index}]");
+        count_node(row_path, depth + 1, nodes, limits)?;
+        check_class_name(row.class_name.as_deref(), row_path, limits)?;
         if row.header == Some(true) && row.footer == Some(true) {
             return Err(invalid(
                 "a row is a header or a footer row, not both",
-                row_path,
+                row_path.to_string(),
             ));
         }
         let mut row_columns = 0_usize;
         for (cell_index, cell) in row_cells(row).enumerate() {
-            let cell_path = format!("{row_path}.children[{cell_index}]");
-            count_node(|| cell_path.clone(), depth + 2, nodes, limits)?;
-            check_class_name(cell.class_name.as_deref(), &cell_path, limits)?;
+            let cell_path = &format_args!("{row_path}.children[{cell_index}]");
+            count_node(cell_path, depth + 2, nodes, limits)?;
+            check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
             if let Some(span) = cell.col_span
                 && !(1..=MAX_COL_SPAN).contains(&span)
             {
@@ -553,9 +560,9 @@ fn check_table(
                     ErrorCode::LimitExceeded,
                     format!("the row spans more than {MAX_TABLE_COLUMNS} columns"),
                 )
-                .at(row_path));
+                .at(row_path.to_string()));
             }
-            count_nodes(&cell.children, &cell_path, depth + 3, nodes, bounds)?;
+            count_nodes(&cell.children, cell_path, depth + 3, nodes, bounds)?;
         }
     }
     let columns = TableGrid::new(table).columns;
@@ -564,7 +571,7 @@ fn check_table(
             ErrorCode::LimitExceeded,
             format!("table has {columns} columns, the limit is {MAX_TABLE_COLUMNS}"),
         )
-        .at(path.to_owned()));
+        .at(path.to_string()));
     }
     Ok(())
 }
@@ -575,7 +582,7 @@ fn check_table(
 /// fields.
 fn check_data_fields(
     table: &TableNode,
-    path: &str,
+    path: &dyn Display,
     depth: usize,
     nodes: &mut usize,
     bounds: &Bounds<'_>,
@@ -602,13 +609,13 @@ fn check_data_fields(
         limits,
     )?;
     for (index, column) in table.columns.iter().enumerate() {
-        let column_path = format!("{path}.columns[{index}]");
-        check_class_name(column.class_name.as_deref(), &column_path, limits)?;
+        let column_path = &format_args!("{path}.columns[{index}]");
+        check_class_name(column.class_name.as_deref(), column_path, limits)?;
         match (column.text, column.values) {
             (Some(_), Some(_)) => {
                 return Err(invalid(
                     "a column holds `text` or `values` cells, not both",
-                    column_path,
+                    column_path.to_string(),
                 ));
             }
             (Some(range), None) => {
@@ -623,7 +630,7 @@ fn check_data_fields(
                     available: bounds.channel.text,
                     buffer: "ends",
                 };
-                cells.check(range, &format!("{column_path}.text"))?;
+                cells.check(range, &format_args!("{column_path}.text"))?;
             }
             (None, Some(range)) => {
                 let cells = Cells {
@@ -631,7 +638,7 @@ fn check_data_fields(
                     available: bounds.channel.values,
                     buffer: "values",
                 };
-                cells.check(range, &format!("{column_path}.values"))?;
+                cells.check(range, &format_args!("{column_path}.values"))?;
             }
             (None, None) => {
                 if column.sum == Some(true) {
@@ -667,7 +674,7 @@ fn check_data_fields(
             ErrorCode::LimitExceeded,
             format!("nodes are nested deeper than {} levels", limits.max_depth),
         )
-        .at(path.to_owned()));
+        .at(path.to_string()));
     }
     Ok(())
 }
@@ -684,7 +691,7 @@ fn number_field(column: &crate::ir::TableColumn) -> Option<&'static str> {
 }
 
 /// Element tables must not use the fields of data-driven tables.
-fn check_element_fields(table: &TableNode, path: &str) -> Result<(), Error> {
+fn check_element_fields(table: &TableNode, path: &dyn Display) -> Result<(), Error> {
     let field = [
         ("rowClassName", table.row_class_name.is_some()),
         ("headerClassName", table.header_class_name.is_some()),
@@ -727,7 +734,7 @@ struct Cells {
 
 impl Cells {
     /// One cell per row, within the channel buffer.
-    fn check(&self, range: ChannelRange, field_path: &str) -> Result<(), Error> {
+    fn check(&self, range: ChannelRange, field_path: &dyn Display) -> Result<(), Error> {
         let len = usize::try_from(range.len).unwrap_or(usize::MAX);
         if len != self.rows {
             return Err(invalid(
@@ -735,13 +742,13 @@ impl Cells {
                     "the column has {len} cells, the table has {} rows",
                     self.rows
                 ),
-                field_path.to_owned(),
+                field_path.to_string(),
             ));
         }
         let Some(available) = self.available else {
             return Err(invalid(
                 format!("the document's channel has no `{}` buffer", self.buffer),
-                field_path.to_owned(),
+                field_path.to_string(),
             ));
         };
         let end = usize::try_from(range.at)
@@ -753,7 +760,7 @@ impl Cells {
                     "cells {} to {end} are outside the channel's `{}`, which has {available}",
                     range.at, self.buffer
                 ),
-                field_path.to_owned(),
+                field_path.to_string(),
             ));
         }
         Ok(())

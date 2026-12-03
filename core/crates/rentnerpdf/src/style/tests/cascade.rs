@@ -151,6 +151,25 @@ fn typed_style_sits_between_normal_and_important_classes() {
 }
 
 #[test]
+fn typed_styles_without_classes_leave_the_class_cache_empty() {
+    let system = system();
+    let document = serde_json::from_str(
+        r#"{"v":1,"pages":[{"style":{"padding":4,"paddingTop":8,"color":"red"},
+            "children":[{"t":"text","text":"Sample","style":{"fontSize":18}}]}]}"#,
+    )
+    .expect("document");
+    let (styles, warnings) =
+        crate::style::style_document(&document, &system, true).expect("valid styles");
+    assert!(warnings.is_empty());
+    let page = &styles.pages[0];
+    assert_eq!(page.padding.top, 8.0);
+    assert_eq!(page.padding.left, 4.0);
+    assert_eq!(page.nodes[0].font_size, 18.0);
+    assert_eq!(page.nodes[0].color.to_hex(), "#ff0000");
+    assert!(system.cache.read().expect("class cache").is_empty());
+}
+
+#[test]
 fn typed_line_height_does_not_act_like_a_leading_class() {
     // A typed `lineHeight` is the plain property: an important font size's
     // paired line height still wins, as in CSS.

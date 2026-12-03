@@ -188,7 +188,7 @@ pub(super) fn measure(
         meter.charge_bytes(input.len(), 1)?;
         let before = meter.used();
         let mut stage = stage(filter, params);
-        let mut emit = |output: &[u8]| Ok(meter.charge_bytes(output.len(), 1)?);
+        let mut emit = |bytes| Ok(meter.charge_bytes(bytes, 1)?);
         let measured = input
             .chunks(CHUNK)
             .try_for_each(|piece| stage.push(piece, &mut emit))
@@ -268,51 +268,47 @@ impl From<Exceeded> for Stop {
     }
 }
 
-type Emit<'e> = dyn FnMut(&[u8]) -> Result<(), Stop> + 'e;
+type Emit<'e> = dyn FnMut(usize) -> Result<(), Stop> + 'e;
 
 /// One filter of a pipeline.
 trait Stage {
-    /// Decodes the next piece of input; output goes to `emit` in pieces of
-    /// at most [`CHUNK`] bytes.
+    /// Decodes the next piece of input and passes decoded byte counts to `emit`.
     fn push(&mut self, input: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop>;
     /// The input has ended.
     fn finish(&mut self, emit: &mut Emit<'_>) -> Result<(), Stop>;
 }
 
-/// Collects output and hands it on in [`CHUNK`]s.
+/// Batches charges at the boundaries of the measured output chunks.
+#[derive(Default)]
 struct Out {
-    buffer: Vec<u8>,
+    bytes: usize,
 }
 
 impl Out {
-    fn new() -> Self {
-        Self {
-            buffer: Vec::with_capacity(CHUNK),
-        }
-    }
-
-    fn push(&mut self, byte: u8, emit: &mut Emit<'_>) -> Result<(), Stop> {
-        self.buffer.push(byte);
-        if self.buffer.len() >= CHUNK {
+    fn extend(&mut self, bytes: usize, emit: &mut Emit<'_>) -> Result<(), Stop> {
+        self.bytes += bytes;
+        if self.bytes >= CHUNK {
             self.flush(emit)?;
         }
         Ok(())
     }
 
-    fn extend(&mut self, bytes: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop> {
-        for piece in bytes.chunks(CHUNK) {
-            self.buffer.extend_from_slice(piece);
-            if self.buffer.len() >= CHUNK {
-                self.flush(emit)?;
-            }
+    /// Counts a repeated-byte run of at most 128 bytes, splitting at the
+    /// chunk boundary as if each byte were emitted individually.
+    fn repeat(&mut self, bytes: usize, emit: &mut Emit<'_>) -> Result<(), Stop> {
+        let until_flush = CHUNK - self.bytes;
+        if bytes < until_flush {
+            self.bytes += bytes;
+        } else {
+            emit(CHUNK)?;
+            self.bytes = bytes - until_flush;
         }
         Ok(())
     }
 
     fn flush(&mut self, emit: &mut Emit<'_>) -> Result<(), Stop> {
-        if !self.buffer.is_empty() {
-            emit(&self.buffer)?;
-            self.buffer.clear();
+        if self.bytes != 0 {
+            emit(std::mem::take(&mut self.bytes))?;
         }
         Ok(())
     }
@@ -335,28 +331,27 @@ impl Stage for Ended {
 /// characters fail.
 #[derive(Default)]
 struct AsciiHex {
-    high: Option<u8>,
+    pending: bool,
     done: bool,
 }
 
 impl Stage for AsciiHex {
     fn push(&mut self, input: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop> {
-        let mut out = Out::new();
+        let mut out = Out::default();
         for &byte in input {
             if self.done {
                 break;
             }
             if byte == b'>' {
                 self.done = true;
-                if let Some(high) = self.high.take() {
-                    out.push(high << 4, emit)?;
+                if self.pending {
+                    out.extend(1, emit)?;
                 }
-            } else if let Some(digit) = char::from(byte).to_digit(16) {
-                let digit = u8::try_from(digit).unwrap_or_default();
-                match self.high.take() {
-                    Some(high) => out.push((high << 4) | digit, emit)?,
-                    None => self.high = Some(digit),
+            } else if byte.is_ascii_hexdigit() {
+                if self.pending {
+                    out.extend(1, emit)?;
                 }
+                self.pending = !self.pending;
             } else if !super::lexer::is_white(byte) {
                 self.done = true;
             }
@@ -365,10 +360,8 @@ impl Stage for AsciiHex {
     }
 
     fn finish(&mut self, emit: &mut Emit<'_>) -> Result<(), Stop> {
-        if !self.done
-            && let Some(high) = self.high.take()
-        {
-            emit(&[high << 4])?;
+        if !self.done && std::mem::take(&mut self.pending) {
+            emit(1)?;
         }
         Ok(())
     }
@@ -378,40 +371,37 @@ impl Stage for AsciiHex {
 /// other characters fail.
 #[derive(Default)]
 struct Ascii85 {
-    group: Vec<u8>,
+    value: u64,
+    length: usize,
     done: bool,
 }
 
 impl Ascii85 {
     /// Decodes a complete or final group; `false` where hayro-syntax fails.
     fn flush(&mut self, out: &mut Out, emit: &mut Emit<'_>) -> Result<bool, Stop> {
-        let length = self.group.len();
+        let length = self.length;
         if length == 0 {
             return Ok(true);
         }
         if length == 1 {
             return Ok(false);
         }
-        let mut value = 0_u64;
-        for index in 0..5 {
-            let digit = self.group.get(index).copied().unwrap_or(b'u') - b'!';
-            value = value * 85 + u64::from(digit);
+        let mut value = std::mem::take(&mut self.value);
+        self.length = 0;
+        for _ in length..5 {
+            value = value * 85 + 84;
         }
-        self.group.clear();
-        let Ok(value) = u32::try_from(value) else {
+        if u32::try_from(value).is_err() {
             return Ok(false);
-        };
-        out.extend(
-            value.to_be_bytes().get(..length - 1).unwrap_or_default(),
-            emit,
-        )?;
+        }
+        out.extend(length - 1, emit)?;
         Ok(true)
     }
 }
 
 impl Stage for Ascii85 {
     fn push(&mut self, input: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop> {
-        let mut out = Out::new();
+        let mut out = Out::default();
         for &byte in input {
             if self.done {
                 break;
@@ -419,14 +409,15 @@ impl Stage for Ascii85 {
             match byte {
                 _ if super::lexer::is_white(byte) => {}
                 b'!'..=b'u' => {
-                    self.group.push(byte);
-                    if self.group.len() == 5 && !self.flush(&mut out, emit)? {
+                    self.value = self.value * 85 + u64::from(byte - b'!');
+                    self.length += 1;
+                    if self.length == 5 && !self.flush(&mut out, emit)? {
                         self.done = true;
                     }
                 }
                 b'z' => {
                     if self.flush(&mut out, emit)? {
-                        out.extend(&[0; 4], emit)?;
+                        out.extend(4, emit)?;
                     } else {
                         self.done = true;
                     }
@@ -443,7 +434,7 @@ impl Stage for Ascii85 {
 
     fn finish(&mut self, emit: &mut Emit<'_>) -> Result<(), Stop> {
         if !self.done {
-            let mut out = Out::new();
+            let mut out = Out::default();
             self.flush(&mut out, emit)?;
             out.flush(emit)?;
             self.done = true;
@@ -469,7 +460,7 @@ enum Run {
 
 impl Stage for RunLength {
     fn push(&mut self, input: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop> {
-        let mut out = Out::new();
+        let mut out = Out::default();
         let mut rest = input;
         while let Some((&byte, tail)) = rest.split_first() {
             match self.state {
@@ -484,7 +475,7 @@ impl Stage for RunLength {
                 }
                 Run::Literal(count) => {
                     let taken = count.min(rest.len());
-                    out.extend(rest.get(..taken).unwrap_or_default(), emit)?;
+                    out.extend(taken, emit)?;
                     rest = rest.get(taken..).unwrap_or_default();
                     self.state = if taken == count {
                         Run::Length
@@ -494,9 +485,7 @@ impl Stage for RunLength {
                 }
                 Run::Repeat(count) => {
                     rest = tail;
-                    for _ in 0..count {
-                        out.push(byte, emit)?;
-                    }
+                    out.repeat(count, emit)?;
                     self.state = Run::Length;
                 }
             }
@@ -611,7 +600,7 @@ impl Lzw {
                         return Ok(false);
                     }
                     let first = self.scratch.first().copied().unwrap_or_default();
-                    out.extend(&self.scratch, emit)?;
+                    out.extend(self.scratch.len(), emit)?;
                     if let Some(previous) = self.previous {
                         self.register(previous, first);
                     }
@@ -625,7 +614,7 @@ impl Lzw {
                     if !self.register(previous, first) || !self.expand(code) {
                         return Ok(false);
                     }
-                    out.extend(&self.scratch, emit)?;
+                    out.extend(self.scratch.len(), emit)?;
                 } else {
                     return Ok(false);
                 }
@@ -638,7 +627,7 @@ impl Lzw {
 
 impl Stage for Lzw {
     fn push(&mut self, input: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop> {
-        let mut out = Out::new();
+        let mut out = Out::default();
         for &byte in input {
             if self.done {
                 break;
@@ -676,6 +665,7 @@ struct Flate {
     state: Option<Box<InflateState>>,
     /// The first bytes, until the header can be recognized.
     head: Vec<u8>,
+    output: Vec<u8>,
     done: bool,
 }
 
@@ -684,13 +674,13 @@ impl Flate {
         let Some(state) = self.state.as_mut() else {
             return Ok(());
         };
-        let mut output = vec![0_u8; CHUNK];
+        self.output.resize(CHUNK, 0);
         let flush = if last { MZFlush::Finish } else { MZFlush::None };
         loop {
-            let result = inflate(state, input, &mut output, flush);
+            let result = inflate(state, input, &mut self.output, flush);
             input = input.get(result.bytes_consumed..).unwrap_or_default();
             if result.bytes_written > 0 {
-                emit(output.get(..result.bytes_written).unwrap_or_default())?;
+                emit(result.bytes_written)?;
             }
             match result.status {
                 Ok(MZStatus::StreamEnd) => {

@@ -27,7 +27,7 @@ mod variant;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
-pub(crate) use color::{Color, Rgba};
+pub(crate) use color::{Color, ColorKeyword, Rgba, parse_hex, parse_keyword};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Direction, Display, Distribute, FlexDirection,
@@ -39,6 +39,7 @@ pub(crate) use document::{
 };
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use units::Length;
+pub(crate) use values::{CssValueSyntax, font_families, split_top_level_with};
 
 use class_list::{ClassList, parse_class_list};
 use theme::Theme;

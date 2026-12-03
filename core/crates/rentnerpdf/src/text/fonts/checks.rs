@@ -20,34 +20,60 @@ use std::collections::HashSet;
 /// The units per em OpenType allows.
 pub(super) const UNITS_PER_EM: std::ops::RangeInclusive<usize> = 16..=16_384;
 
-/// The `unitsPerEm` of the first face's `head` table; `None` if the font
-/// has no readable `head` table (other parsers report that).
-pub(super) fn units_per_em(data: &[u8]) -> Option<usize> {
-    let tables = tables(data)?;
-    let (_, offset, length) = tables.iter().find(|(tag, ..)| tag == b"head")?;
-    let head = data.get(*offset..offset.checked_add(*length)?)?;
-    read_u16(head, 18)
+/// A checked view of the first face's OpenType table directory.
+pub(super) struct TableDirectory<'a> {
+    data: &'a [u8],
+    records: &'a [[u8; 16]],
 }
 
-/// The first face's table directory: `(tag, offset, length)` per table.
-fn tables(data: &[u8]) -> Option<Vec<([u8; 4], usize, usize)>> {
-    let start = if data.starts_with(b"ttcf") {
-        read_u32(data, 12)?
-    } else {
-        0
-    };
-    let count = read_u16(data, start.checked_add(4)?)?;
-    (0..count)
-        .map(|index| {
-            let record = start.checked_add(12)?.checked_add(index.checked_mul(16)?)?;
-            let tag: [u8; 4] = data.get(record..record.checked_add(4)?)?.try_into().ok()?;
-            Some((
-                tag,
-                read_u32(data, record.checked_add(8)?)?,
-                read_u32(data, record.checked_add(12)?)?,
-            ))
-        })
-        .collect()
+impl<'a> TableDirectory<'a> {
+    pub(super) fn new(data: &'a [u8]) -> Option<Self> {
+        let start = if data.starts_with(b"ttcf") {
+            read_u32(data, 12)?
+        } else {
+            0
+        };
+        let count = read_u16(data, start.checked_add(4)?)?;
+        let start = start.checked_add(12)?;
+        let end = start.checked_add(count.checked_mul(16)?)?;
+        let (records, _) = data.get(start..end)?.as_chunks();
+        Some(Self { data, records })
+    }
+
+    fn record_data(&self, record: &[u8; 16]) -> Option<&'a [u8]> {
+        let offset = read_u32(record, 8)?;
+        let length = read_u32(record, 12)?;
+        self.data.get(offset..offset.checked_add(length)?)
+    }
+
+    fn table(&self, tag: &[u8; 4]) -> Option<&'a [u8]> {
+        let record = self.records.iter().find(|record| &record[..4] == tag)?;
+        self.record_data(record)
+    }
+
+    pub(super) fn has_color(&self) -> bool {
+        self.records
+            .iter()
+            .any(|record| matches!(&record[..4], b"COLR" | b"CBDT" | b"sbix" | b"SVG "))
+    }
+
+    /// The `unitsPerEm` of the first face's `head` table, if readable.
+    pub(super) fn units_per_em(&self) -> Option<usize> {
+        read_u16(self.table(b"head")?, 18)
+    }
+
+    /// What subsetter 0.2.6 cannot subset in the first face's `name` table;
+    /// `None` if nothing or the font has no readable `name` table (subsetter
+    /// then skips it too).
+    pub(super) fn name_table_problem(&self) -> Option<&'static str> {
+        // Subsetter looks the table up by binary search, which can land on any
+        // `name` record of a directory that is unsorted or lists it twice.
+        self.records
+            .iter()
+            .filter(|record| &record[..4] == b"name")
+            .filter_map(|record| self.record_data(record))
+            .find_map(name_problem)
+    }
 }
 
 fn read_u16(data: &[u8], at: usize) -> Option<usize> {
@@ -63,17 +89,12 @@ fn read_u32(data: &[u8], at: usize) -> Option<usize> {
 /// The id of the first simple glyph without contours that has point data
 /// after its instructions; `None` if there is none or the font has no
 /// readable `glyf` table (other parsers report those problems).
-pub(super) fn contourless_glyph_with_points(data: &[u8]) -> Option<usize> {
-    let tables = tables(data)?;
-    let table = |wanted: &[u8; 4]| {
-        let (_, offset, length) = tables.iter().find(|(tag, ..)| tag == wanted)?;
-        data.get(*offset..offset.checked_add(*length)?)
-    };
+pub(super) fn contourless_glyph_with_points(tables: &TableDirectory<'_>) -> Option<usize> {
     let (head, maxp, loca, glyf) = (
-        table(b"head")?,
-        table(b"maxp")?,
-        table(b"loca")?,
-        table(b"glyf")?,
+        tables.table(b"head")?,
+        tables.table(b"maxp")?,
+        tables.table(b"loca")?,
+        tables.table(b"glyf")?,
     );
     let long_offsets = read_u16(head, 50)? == 1;
     let glyphs = read_u16(maxp, 4)?;
@@ -110,20 +131,6 @@ const KEPT_NAME_IDS: [usize; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14
 /// offset (a 6-byte header and 12 bytes per record) in 16 bits.
 const MAX_KEPT_NAMES: usize = (0xFFFF - 6) / 12;
 const _: () = assert!(MAX_KEPT_NAMES == 5_460, "the message below names it");
-
-/// What subsetter 0.2.6 cannot subset in the first face's `name` table;
-/// `None` if nothing or the font has no readable `name` table (subsetter
-/// then skips it too).
-pub(super) fn name_table_problem(data: &[u8]) -> Option<&'static str> {
-    let tables = tables(data)?;
-    // subsetter looks the table up by binary search, which can land on any
-    // `name` record of a directory that is unsorted or lists it twice.
-    tables
-        .iter()
-        .filter(|(tag, ..)| tag == b"name")
-        .filter_map(|(_, offset, length)| data.get(*offset..offset.checked_add(*length)?))
-        .find_map(name_problem)
-}
 
 fn name_problem(table: &[u8]) -> Option<&'static str> {
     let Some(version) = read_u16(table, 0) else {

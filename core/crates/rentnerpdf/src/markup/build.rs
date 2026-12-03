@@ -576,10 +576,10 @@ impl<'a> Builder<'a> {
     /// A slot with one node holds that node itself (`pages[0].header`), not
     /// a wrapper view; its debug paths lose the `.children[0]`.
     fn unwrap_debug_paths(&mut self, slot: &Segment, from: usize) {
-        let prefix = format!("{}.children[0]", Self::path_of(&self.frames, Some(*slot)));
-        let Some(paths) = self.debug.as_mut() else {
+        let Some(paths) = self.debug.as_mut().filter(|paths| paths.len() > from) else {
             return;
         };
+        let prefix = format!("{}.children[0]", Self::path_of(&self.frames, Some(*slot)));
         for entry in paths.iter_mut().skip(from) {
             if let Some(rest) = entry.path.strip_prefix(&prefix) {
                 entry.path = format!("{}{rest}", prefix.trim_end_matches(".children[0]"));

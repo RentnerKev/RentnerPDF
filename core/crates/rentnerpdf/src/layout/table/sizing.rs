@@ -25,7 +25,7 @@
 
 use taffy::{
     AvailableSpace, LayoutInput, LayoutOutput, LayoutPartialTree, Line, MaybeMath, MaybeResolve,
-    NodeId, RequestedAxis, ResolveOrZero, RunMode, Size, SizingMode,
+    NodeId, Point, RequestedAxis, ResolveOrZero, RunMode, Size, SizingMode,
 };
 
 use super::TableBox;
@@ -312,12 +312,16 @@ impl Layout {
             place_cell(
                 tree,
                 cell.id,
-                x,
-                row_top_inset[place.row],
-                cell_size,
                 parent_size,
-                natural[index],
-                cell.align,
+                CellLayout {
+                    position: Point {
+                        x,
+                        y: row_top_inset[place.row],
+                    },
+                    size: cell_size,
+                    natural_height: natural[index],
+                    align: cell.align,
+                },
             );
         }
         if let Some(totals) = &table.totals {
@@ -355,12 +359,13 @@ impl Layout {
                     place_cell(
                         tree,
                         cell.id,
-                        x,
-                        top_inset,
-                        cell_size,
                         parent_size,
-                        natural,
-                        cell.align,
+                        CellLayout {
+                            position: Point { x, y: top_inset },
+                            size: cell_size,
+                            natural_height: natural,
+                            align: cell.align,
+                        },
                     );
                 }
             }
@@ -691,18 +696,26 @@ fn set_layout(tree: &mut BoxTree, id: BoxId, x: f32, y: f32, size: Size<f32>, ba
     tree.set_unrounded_layout(id.into(), &layout);
 }
 
+struct CellLayout {
+    position: Point<f32>,
+    size: Size<f32>,
+    natural_height: f32,
+    align: f32,
+}
+
 /// Lays out a cell at its final size and records where its content sits.
-#[allow(clippy::too_many_arguments, reason = "one call site per cell kind")]
 fn place_cell(
     tree: &mut BoxTree,
     id: BoxId,
-    x: f32,
-    y: f32,
-    size: Size<f32>,
     parent_size: Size<Option<f32>>,
-    natural: f32,
-    align: f32,
+    cell: CellLayout,
 ) {
+    let CellLayout {
+        position: Point { x, y },
+        size,
+        natural_height,
+        align,
+    } = cell;
     child_layout(
         tree,
         id,
@@ -720,7 +733,7 @@ fn place_cell(
         taffy::Display::Flex | taffy::Display::Grid
     );
     node.content_offset = if block {
-        ((size.height - natural) * align).max(0.0)
+        ((size.height - natural_height) * align).max(0.0)
     } else {
         0.0
     };

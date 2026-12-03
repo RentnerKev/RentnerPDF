@@ -50,7 +50,7 @@ impl FontRegistry {
             {
                 push(default);
             } else {
-                push(self.family(name));
+                push(self.family(&name.to_ascii_lowercase()));
             }
         }
         push(default);
@@ -60,10 +60,9 @@ impl FontRegistry {
         chain
     }
 
-    /// The family a name selects: a user family wins over a default family
-    /// with the same name.
-    fn family(&self, name: &str) -> Option<&Family> {
-        let key = name.to_ascii_lowercase();
+    /// The family for an ASCII-lowercased key. A user family wins over a
+    /// default family with the same key.
+    fn family(&self, key: &str) -> Option<&Family> {
         let mut candidates = self.families.iter().filter(|family| family.key == key);
         let first = candidates.next()?;
         if first.origin == FontOrigin::User {

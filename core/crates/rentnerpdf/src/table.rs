@@ -167,45 +167,61 @@ pub(crate) fn value_text(cell: &CellNode, format: Option<&NumberFormat>) -> Opti
 /// values, then the prefix, the grouped integer part, the decimal
 /// separator with `minorUnits` digits, and the suffix.
 pub(crate) fn format_value(value: i128, format: Option<&NumberFormat>) -> String {
-    let minor_units = format
-        .and_then(|format| format.minor_units)
-        .unwrap_or(0)
-        .min(MAX_MINOR_UNITS);
-    let digits = value.unsigned_abs().to_string();
-    let minor = usize::from(minor_units);
-    let padded = if digits.len() <= minor {
-        format!("{digits:0>width$}", width = minor + 1)
-    } else {
-        digits
-    };
-    let (integer, fraction) = padded.split_at(padded.len() - minor);
+    let minor = usize::from(
+        format
+            .and_then(|format| format.minor_units)
+            .unwrap_or(0)
+            .min(MAX_MINOR_UNITS),
+    );
+    // An unsigned i128 magnitude takes at most 39 decimal digits.
+    let mut digits = [b'0'; 39];
+    let mut magnitude = value.unsigned_abs();
+    let mut first = digits.len();
+    while magnitude != 0 {
+        first -= 1;
+        digits[first] += (magnitude % 10) as u8;
+        magnitude /= 10;
+    }
+    let integer_end = digits.len() - minor;
+    first = first.min(integer_end - 1);
+    let integer = &digits[first..integer_end];
     let group = format
         .and_then(|format| format.group.as_deref())
         .unwrap_or("");
-    let mut out = String::new();
+    let decimal = format
+        .and_then(|format| format.decimal.as_deref())
+        .unwrap_or(".");
+    let prefix = format
+        .and_then(|format| format.prefix.as_deref())
+        .unwrap_or("");
+    let suffix = format
+        .and_then(|format| format.suffix.as_deref())
+        .unwrap_or("");
+    let groups = (integer.len() - 1) / 3;
+    let mut out = String::with_capacity(
+        usize::from(value < 0)
+            + prefix.len()
+            + integer.len()
+            + groups * group.len()
+            + usize::from(minor > 0) * decimal.len()
+            + minor
+            + suffix.len(),
+    );
     if value < 0 {
         out.push('-');
     }
-    if let Some(prefix) = format.and_then(|format| format.prefix.as_deref()) {
-        out.push_str(prefix);
-    }
-    for (index, digit) in integer.chars().enumerate() {
+    out.push_str(prefix);
+    for (index, &digit) in integer.iter().enumerate() {
         if index > 0 && (integer.len() - index) % 3 == 0 {
             out.push_str(group);
         }
-        out.push(digit);
+        out.push(char::from(digit));
     }
     if minor > 0 {
-        out.push_str(
-            format
-                .and_then(|format| format.decimal.as_deref())
-                .unwrap_or("."),
-        );
-        out.push_str(fraction);
+        out.push_str(decimal);
+        out.extend(digits[integer_end..].iter().copied().map(char::from));
     }
-    if let Some(suffix) = format.and_then(|format| format.suffix.as_deref()) {
-        out.push_str(suffix);
-    }
+    out.push_str(suffix);
     out
 }
 

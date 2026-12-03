@@ -13,6 +13,7 @@ use super::color::{Color, parse_color};
 use super::css::Declaration;
 use super::number::{Length, Unit, absolute_factor, parse_fraction, parse_length, parse_lengths};
 use crate::display::{FillRule, LineCap, LineJoin};
+use crate::style::font_families;
 use crate::text::FontStyle;
 
 /// The font size without any declaration, in user units: the default of
@@ -200,11 +201,8 @@ impl Style {
             ),
             "clip-rule" => set(&mut self.clip_rule, parse_rule(value)),
             "font-family" => {
-                let families: Vec<String> = value
-                    .split(',')
-                    .map(|family| family.trim().trim_matches(['"', '\'']).trim().to_owned())
-                    .filter(|family| !family.is_empty())
-                    .collect();
+                let families: Vec<String> =
+                    font_families(value.split(',')).map(str::to_owned).collect();
                 if !families.is_empty() {
                     self.font_family = Arc::from(families);
                 }

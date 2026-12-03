@@ -28,18 +28,52 @@ pub(super) struct TooManySegments;
 
 /// Builds a path in `f64`, counting its segments against a budget.
 pub(super) struct PathBuilder {
-    segments: Vec<[f64; 7]>,
+    segments: Vec<PathSegment>,
     budget: usize,
     /// Start of the current subpath, where `Z` returns to.
     start: (f64, f64),
     current: (f64, f64),
 }
 
-const MOVE: f64 = 0.0;
-const LINE: f64 = 1.0;
-const QUAD: f64 = 2.0;
-const CUBIC: f64 = 3.0;
-const CLOSE: f64 = 4.0;
+enum PathSegment {
+    MoveTo([f64; 2]),
+    LineTo([f64; 2]),
+    QuadTo([f64; 4]),
+    CubicTo([f64; 6]),
+    Close,
+}
+
+impl PathSegment {
+    fn into_display_segment(self) -> Option<Segment> {
+        Some(match self {
+            Self::MoveTo(coords) => {
+                let [x, y] = display_coords(coords)?;
+                Segment::MoveTo(x, y)
+            }
+            Self::LineTo(coords) => {
+                let [x, y] = display_coords(coords)?;
+                Segment::LineTo(x, y)
+            }
+            Self::QuadTo(coords) => {
+                let [x1, y1, x, y] = display_coords(coords)?;
+                Segment::QuadTo(x1, y1, x, y)
+            }
+            Self::CubicTo(coords) => {
+                let [x1, y1, x2, y2, x, y] = display_coords(coords)?;
+                Segment::CubicTo(x1, y1, x2, y2, x, y)
+            }
+            Self::Close => Segment::Close,
+        })
+    }
+}
+
+fn display_coords<const N: usize>(coords: [f64; N]) -> Option<[f32; N]> {
+    let coords = coords.map(|value| value as f32);
+    coords
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(coords)
+}
 
 impl PathBuilder {
     pub(super) fn new(budget: usize) -> Self {
@@ -55,7 +89,7 @@ impl PathBuilder {
         self.segments.len()
     }
 
-    fn push(&mut self, segment: [f64; 7]) -> Result<(), TooManySegments> {
+    fn push(&mut self, segment: PathSegment) -> Result<(), TooManySegments> {
         if self.segments.len() >= self.budget {
             return Err(TooManySegments);
         }
@@ -65,17 +99,17 @@ impl PathBuilder {
 
     pub(super) fn move_to(&mut self, x: f64, y: f64) -> Result<(), TooManySegments> {
         // Consecutive moves keep the last one.
-        if self.segments.last().is_some_and(|last| last[0] == MOVE) {
+        if matches!(self.segments.last(), Some(PathSegment::MoveTo(_))) {
             self.segments.pop();
         }
         self.start = (x, y);
         self.current = (x, y);
-        self.push([MOVE, x, y, 0.0, 0.0, 0.0, 0.0])
+        self.push(PathSegment::MoveTo([x, y]))
     }
 
     pub(super) fn line_to(&mut self, x: f64, y: f64) -> Result<(), TooManySegments> {
         self.current = (x, y);
-        self.push([LINE, x, y, 0.0, 0.0, 0.0, 0.0])
+        self.push(PathSegment::LineTo([x, y]))
     }
 
     pub(super) fn quad_to(
@@ -86,7 +120,7 @@ impl PathBuilder {
         y: f64,
     ) -> Result<(), TooManySegments> {
         self.current = (x, y);
-        self.push([QUAD, x1, y1, x, y, 0.0, 0.0])
+        self.push(PathSegment::QuadTo([x1, y1, x, y]))
     }
 
     pub(super) fn cubic_to(
@@ -99,20 +133,19 @@ impl PathBuilder {
         y: f64,
     ) -> Result<(), TooManySegments> {
         self.current = (x, y);
-        self.push([CUBIC, x1, y1, x2, y2, x, y])
+        self.push(PathSegment::CubicTo([x1, y1, x2, y2, x, y]))
     }
 
     pub(super) fn close(&mut self) -> Result<(), TooManySegments> {
         // A close right after a close or a move adds nothing.
-        if self
-            .segments
-            .last()
-            .is_none_or(|last| last[0] == CLOSE || last[0] == MOVE)
-        {
+        if matches!(
+            self.segments.last(),
+            None | Some(PathSegment::Close | PathSegment::MoveTo(_))
+        ) {
             return Ok(());
         }
         self.current = self.start;
-        self.push([CLOSE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        self.push(PathSegment::Close)
     }
 
     /// An elliptical arc from the current point (SVG 1.1, F.6.5).
@@ -203,10 +236,10 @@ impl PathBuilder {
         let quarter = half / (1.0 + (1.0 + half * half).sqrt());
         if quarter > 1e-9 || quarters == 0 {
             self.unit_arc(from, v, 4.0 / 3.0 * quarter, turn, map, Some((x2, y2)))?;
-        } else if let Some(last) = self.segments.last_mut() {
+        } else if let Some(PathSegment::CubicTo([_, _, _, _, x, y])) = self.segments.last_mut() {
             // Snap the last quarter's end onto the exact end point.
-            last[5] = x2;
-            last[6] = y2;
+            *x = x2;
+            *y = y2;
             self.current = (x2, y2);
         }
         Ok(())
@@ -234,19 +267,8 @@ impl PathBuilder {
     /// not fit `f32`.
     pub(super) fn finish(self) -> Option<VectorPath> {
         let mut segments = Vec::with_capacity(self.segments.len());
-        for raw in &self.segments {
-            let [kind, a, b, c, d, e, f] = raw.map(|value| value as f32);
-            let segment = match f64::from(kind) {
-                MOVE => Segment::MoveTo(a, b),
-                LINE => Segment::LineTo(a, b),
-                QUAD => Segment::QuadTo(a, b, c, d),
-                CUBIC => Segment::CubicTo(a, b, c, d, e, f),
-                _ => Segment::Close,
-            };
-            if ![a, b, c, d, e, f].iter().all(|value| value.is_finite()) {
-                return None;
-            }
-            segments.push(segment);
+        for segment in self.segments {
+            segments.push(segment.into_display_segment()?);
         }
         // A trailing move draws nothing.
         while matches!(segments.last(), Some(Segment::MoveTo(..))) {

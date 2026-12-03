@@ -43,23 +43,21 @@ use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
 use crate::text::{FontRegistry, ShapedGlyph};
 
-struct PdfGlyph<'a>(&'a ShapedGlyph);
-
-impl krilla::text::Glyph for PdfGlyph<'_> {
+impl krilla::text::Glyph for ShapedGlyph {
     fn glyph_id(&self) -> GlyphId {
-        GlyphId::new(self.0.id)
+        GlyphId::new(self.id)
     }
     fn text_range(&self) -> Range<usize> {
-        self.0.text.clone()
+        self.text.clone()
     }
     fn x_advance(&self, size: f32) -> f32 {
-        self.0.advance * size
+        self.advance * size
     }
     fn x_offset(&self, size: f32) -> f32 {
-        self.0.x_offset * size
+        self.x_offset * size
     }
     fn y_offset(&self, size: f32) -> f32 {
-        self.0.y_offset * size
+        self.y_offset * size
     }
     fn y_advance(&self, _size: f32) -> f32 {
         0.0
@@ -152,11 +150,10 @@ pub(crate) fn write(
                 DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
                 DisplayItem::Glyphs(run) => {
                     let font = pdf_fonts.get(&run.font)?;
-                    let glyphs: Vec<PdfGlyph<'_>> = run.glyphs.iter().map(PdfGlyph).collect();
                     surface.set_fill(Some(pdf_fill(run.fill)));
                     surface.draw_glyphs(
                         Point::from_xy(run.x, run.baseline),
-                        &glyphs,
+                        &run.glyphs,
                         font,
                         &run.text,
                         run.size,

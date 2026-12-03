@@ -5,7 +5,7 @@ use super::convert::{
     srgb_to_linear, srgb_to_oklab,
 };
 use super::gamut::oklab_to_srgb_mapped;
-use super::{Color, Rgba};
+use super::{Color, ColorKeyword, Rgba, parse_hex, parse_keyword};
 use crate::style::units::split_number;
 use crate::style::values::{function_arguments, split_top_level, split_whitespace_top_level};
 
@@ -72,13 +72,16 @@ fn invalid(text: &str) -> ColorError {
 fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
     let text = text.trim();
     if let Some(hex) = text.strip_prefix('#') {
-        return parse_hex(hex).ok_or_else(|| invalid(text));
+        let (rgb, alpha) = parse_hex(hex).ok_or_else(|| invalid(text))?;
+        return Ok(Parsed::Srgb {
+            rgb: rgb.map(channel_from_byte),
+            alpha: channel_from_byte(alpha),
+        });
     }
-    let lower = text.to_ascii_lowercase();
-    if let Some(open) = lower.find('(') {
-        let name = lower.get(..open).unwrap_or_default();
-        let arguments = function_arguments(text, name).ok_or_else(|| invalid(text))?;
-        return match name {
+    if let Some(open) = text.find('(') {
+        let name = text.get(..open).unwrap_or_default().to_ascii_lowercase();
+        let arguments = function_arguments(text, &name).ok_or_else(|| invalid(text))?;
+        return match name.as_str() {
             "rgb" | "rgba" => parse_rgb(arguments).ok_or_else(|| invalid(text)),
             "hsl" | "hsla" => parse_hsl(arguments).ok_or_else(|| invalid(text)),
             "oklch" => parse_oklch(arguments).ok_or_else(|| invalid(text)),
@@ -93,31 +96,21 @@ fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
             _ => Err(invalid(text)),
         };
     }
-    named(&lower).ok_or_else(|| invalid(text))
+    Ok(match parse_keyword(text).ok_or_else(|| invalid(text))? {
+        ColorKeyword::Rgb(rgb) => Parsed::Srgb {
+            rgb: rgb.map(channel_from_byte),
+            alpha: 1.0,
+        },
+        ColorKeyword::Transparent => Parsed::Srgb {
+            rgb: [0.0; 3],
+            alpha: 0.0,
+        },
+        ColorKeyword::Current => Parsed::Current { alpha: 1.0 },
+    })
 }
 
-fn parse_hex(hex: &str) -> Option<Parsed> {
-    if !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return None;
-    }
-    let digit = |index: usize| -> Option<f64> {
-        let character = hex.as_bytes().get(index).copied()?;
-        (character as char).to_digit(16).map(f64::from)
-    };
-    let (rgb, alpha) = match hex.len() {
-        3 | 4 => {
-            let short = |index| digit(index).map(|value| value * 17.0 / 255.0);
-            let alpha = if hex.len() == 4 { short(3)? } else { 1.0 };
-            ([short(0)?, short(1)?, short(2)?], alpha)
-        }
-        6 | 8 => {
-            let pair = |index| Some((digit(index)? * 16.0 + digit(index + 1)?) / 255.0);
-            let alpha = if hex.len() == 8 { pair(6)? } else { 1.0 };
-            ([pair(0)?, pair(2)?, pair(4)?], alpha)
-        }
-        _ => return None,
-    };
-    Some(Parsed::Srgb { rgb, alpha })
+fn channel_from_byte(value: u8) -> f64 {
+    f64::from(value) / 255.0
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -407,39 +400,4 @@ fn mix_weights(first: Option<f64>, second: Option<f64>) -> Option<(f64, f64, f64
         return None;
     }
     Some((first / sum, second / sum, sum.min(100.0) / 100.0))
-}
-
-fn named(name: &str) -> Option<Parsed> {
-    if name == "currentcolor" {
-        return Some(Parsed::Current { alpha: 1.0 });
-    }
-    if name == "transparent" {
-        return Some(Parsed::Srgb {
-            rgb: [0.0; 3],
-            alpha: 0.0,
-        });
-    }
-    // CSS Level 1 keywords plus `orange` and `gray`/`grey`; the full CSS
-    // named-color table (148 entries) is data-only work for Phase 1.
-    let hex = match name {
-        "black" => "000000",
-        "white" => "ffffff",
-        "red" => "ff0000",
-        "green" => "008000",
-        "lime" => "00ff00",
-        "blue" => "0000ff",
-        "yellow" => "ffff00",
-        "aqua" | "cyan" => "00ffff",
-        "fuchsia" | "magenta" => "ff00ff",
-        "silver" => "c0c0c0",
-        "gray" | "grey" => "808080",
-        "maroon" => "800000",
-        "olive" => "808000",
-        "purple" => "800080",
-        "teal" => "008080",
-        "navy" => "000080",
-        "orange" => "ffa500",
-        _ => return None,
-    };
-    parse_hex(hex)
 }

@@ -53,6 +53,16 @@ pub(crate) enum Class {
     PDI,
 }
 
+impl Class {
+    /// With an automatic or LTR base direction, these classes leave the
+    /// explicit level at zero. W7 resolves EN to L because the last strong
+    /// type (or sos) is L, and N0–N2 resolve all neutrals to L. I1 therefore
+    /// leaves every level at zero, including the inherited levels of BN.
+    pub(super) fn permits_level_zero(self) -> bool {
+        matches!(self, L | EN | ES | ET | CS | NSM | BN | B | S | WS | ON)
+    }
+}
+
 /// A paired bracket (BD14, BD15): the opening bracket of its pair,
 /// canonically decomposed, and whether this one opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

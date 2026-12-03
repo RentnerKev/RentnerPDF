@@ -48,29 +48,30 @@ impl<'a> Fallback<'a> {
         current: Option<usize>,
         missing: &mut Vec<char>,
     ) -> usize {
-        if grapheme.iter().all(|&c| is_default_ignorable(c)) {
+        let Some(base_index) = grapheme.iter().position(|&c| !is_default_ignorable(c)) else {
             return current.unwrap_or(0);
-        }
+        };
+        let base = grapheme[base_index];
+        let rest = &grapheme[base_index + 1..];
         let emoji = is_emoji_presentation(grapheme);
-        let covering = |color: Option<bool>| {
+        let covering = |color: bool| {
             self.chain.iter().position(|instance| {
                 self.fonts.face(instance.id).is_some_and(|face| {
-                    color.is_none_or(|color| face.is_color() == color) && face.covers(grapheme)
+                    face.is_color() == color && face.covers_char(base) && face.covers(rest)
                 })
             })
         };
-        if let Some(index) = covering(Some(emoji)).or_else(|| covering(None)) {
+        if let Some(index) = covering(emoji).or_else(|| covering(!emoji)) {
             return index;
         }
         // No font covers the whole grapheme: the base character decides.
-        let base = grapheme.iter().copied().find(|&c| !is_default_ignorable(c));
-        let index = base
-            .and_then(|base| {
-                self.chain.iter().position(|instance| {
-                    self.fonts
-                        .face(instance.id)
-                        .is_some_and(|face| face.covers_char(base))
-                })
+        let index = self
+            .chain
+            .iter()
+            .position(|instance| {
+                self.fonts
+                    .face(instance.id)
+                    .is_some_and(|face| face.covers_char(base))
             })
             .unwrap_or(0);
         if let Some(face) = self
@@ -78,9 +79,11 @@ impl<'a> Fallback<'a> {
             .get(index)
             .and_then(|instance| self.fonts.face(instance.id))
         {
+            if !face.covers_char(base) {
+                missing.push(base);
+            }
             missing.extend(
-                grapheme
-                    .iter()
+                rest.iter()
                     .copied()
                     .filter(|&c| !is_default_ignorable(c) && !face.covers_char(c)),
             );
@@ -94,7 +97,7 @@ impl<'a> Fallback<'a> {
 /// modifier, tags and joined emoji force emoji, otherwise the first
 /// character's `Emoji_Presentation` property decides.
 fn is_emoji_presentation(grapheme: &[char]) -> bool {
-    if grapheme.contains(&TEXT_PRESENTATION) {
+    if grapheme.iter().all(char::is_ascii) || grapheme.contains(&TEXT_PRESENTATION) {
         return false;
     }
     let modifiers = CodePointSetData::new::<EmojiModifier>();

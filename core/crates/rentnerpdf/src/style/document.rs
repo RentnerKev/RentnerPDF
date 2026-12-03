@@ -13,7 +13,7 @@ use std::sync::{Arc, LazyLock};
 
 use super::StyleSystem;
 use super::color::Rgba;
-use super::computed::ComputedStyle;
+use super::computed::{Cascade, ComputedStyle, Origin};
 use super::decl::{
     Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens,
     LineHeight as SpecifiedLineHeight, TextAlign as SpecifiedTextAlign, TextTransform,
@@ -85,7 +85,7 @@ pub(crate) struct NodeStyle {
     /// block alignment run right to left for `Rtl`.
     pub(crate) direction: Direction,
     /// Inherited text properties of a text node; `None` for views and pages.
-    pub(crate) text: Option<TextStyle>,
+    pub(crate) text: Option<Arc<TextStyle>>,
     /// Column widths of a table node; `None` for other nodes.
     pub(crate) table: Option<Box<TableStyle>>,
 }
@@ -276,7 +276,7 @@ impl Inherited {
             widows: self.widows,
             orphans: self.orphans,
             direction: self.layout_direction(),
-            text,
+            text: text.map(Arc::new),
             table: None,
         }
     }
@@ -646,7 +646,13 @@ impl Styler<'_> {
         Ok(match (class_list, inline.is_empty()) {
             (Some(class_list), true) => class_list.resolve(context),
             (Some(class_list), false) => Arc::new(class_list.compute(context, &inline)),
-            (None, false) => Arc::new(self.system.class_list("").compute(context, &inline)),
+            (None, false) => {
+                let mut cascade = Cascade::default();
+                for decl in &inline {
+                    cascade.apply(decl, Origin::Inline, context.direction);
+                }
+                Arc::new(cascade.finish())
+            }
             (None, true) => Arc::clone(&UNSTYLED),
         })
     }

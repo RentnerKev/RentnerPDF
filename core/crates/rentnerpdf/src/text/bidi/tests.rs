@@ -57,6 +57,36 @@ fn paragraphs_end_after_their_separator() {
     assert!(levels.is_empty());
 }
 
+#[test]
+fn simple_left_to_right_levels_match_full_resolution() {
+    let ascii: Vec<char> = (0_u8..=127).map(char::from).collect();
+    let unicode: Vec<char> = "é (e\u{301})\u{AD} +\u{A0}12\u{85}\u{2029}\u{4E00} あ "
+        .chars()
+        .collect();
+    for chars in [&[][..], &ascii, &unicode] {
+        let classes: Vec<Class> = chars.iter().copied().map(data::class).collect();
+        for (direction, default) in [(TextDirection::Auto, None), (TextDirection::Ltr, Some(0))] {
+            let mut expected = Vec::new();
+            let mut expected_levels = Vec::new();
+            algorithm::resolve(
+                &classes,
+                &|index| data::bracket(chars[index]),
+                default,
+                &mut expected_levels,
+                &mut expected,
+            );
+            let expected: Vec<_> = expected.into_iter().map(|p| (p.chars, p.level)).collect();
+            assert_eq!(left_to_right_paragraphs(chars), Some(expected.clone()));
+            let mut levels = vec![1; chars.len() + 1];
+            assert_eq!(resolve_levels(chars, direction, &mut levels), expected);
+            assert_eq!(levels, expected_levels);
+        }
+    }
+    for c in "אش١\u{061C}\u{200E}\u{200F}\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}".chars() {
+        assert!(left_to_right_paragraphs(&['a', c, '0']).is_none(), "{c:?}");
+    }
+}
+
 /// Every check of `resolve_levels` on one text: no panic, one level per
 /// character within the depth limit, paragraphs that tile the text.
 fn check(chars: &[char], direction: TextDirection) {

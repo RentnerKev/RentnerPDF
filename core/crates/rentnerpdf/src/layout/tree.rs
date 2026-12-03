@@ -201,6 +201,8 @@ impl BoxNode {
 /// this size as it needs.
 pub(super) struct PageTemplate {
     pub(super) root: BoxId,
+    /// One past the last content node, before any header or footer nodes.
+    pub(super) content_end: usize,
     pub(super) width: f32,
     pub(super) height: f32,
     /// Top and bottom of the page's content box (inside the page padding);
@@ -431,6 +433,7 @@ impl Builder<'_> {
         )?;
         let mut styles = style.nodes.iter();
         self.children(root, &page.children, &mut styles, lang)?;
+        let content_end = self.tree.nodes.len();
 
         let mut variants = Variants {
             base: Slots {
@@ -476,6 +479,7 @@ impl Builder<'_> {
                 end: 0,
                 kind: slot.kind,
                 path: slot.path(index),
+                laid_out: false,
                 dynamic: false,
             });
             self.region = Some(region);
@@ -509,6 +513,7 @@ impl Builder<'_> {
         let numbering = page.numbering.as_ref();
         self.tree.templates.push(PageTemplate {
             root,
+            content_end,
             width,
             height,
             content_top,

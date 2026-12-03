@@ -2,9 +2,11 @@
 //! mapping (own implementation, no color crate in shipped code; D-22).
 
 mod convert;
+mod css;
 mod gamut;
 mod parse;
 
+pub(crate) use css::{ColorKeyword, parse_hex, parse_keyword};
 pub(crate) use parse::parse_color;
 
 /// A gamma-encoded sRGB color with straight alpha, channels in `0.0..=1.0`.

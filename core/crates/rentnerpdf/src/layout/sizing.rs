@@ -39,10 +39,12 @@ impl BoxTree {
         &mut self.nodes[usize::from(node)]
     }
 
-    /// Lays out every header and footer at its page's width.
+    /// Lays out every header and footer that still needs its first layout.
     pub(super) fn compute_region_sizes(&mut self) {
         for index in 0..self.regions.len() {
-            self.layout_region(index);
+            if !self.regions[index].laid_out {
+                self.layout_region(index);
+            }
         }
     }
 
@@ -71,6 +73,7 @@ impl BoxTree {
         );
         self.set_text_widths(range.clone());
         self.compute_flows_in(range);
+        self.regions[index].laid_out = true;
     }
 
     /// Lays out every page template's content at its content width; the
@@ -78,7 +81,7 @@ impl BoxTree {
     pub(super) fn compute_page_sizes(&mut self, min_heights: &[f32]) {
         for index in 0..self.templates.len() {
             let template = &self.templates[index];
-            let (root, width) = (template.root, template.width);
+            let (root, end, width) = (template.root, template.content_end, template.width);
             if let Some(&height) = min_heights.get(index) {
                 // Page roots never share their style.
                 Rc::make_mut(&mut self.node_mut(root).style).min_size.height =
@@ -92,8 +95,8 @@ impl BoxTree {
                     height: AvailableSpace::MaxContent,
                 },
             );
+            self.set_text_widths(root.index()..end);
         }
-        self.set_text_widths(0..self.nodes.len());
     }
 
     /// Forgets every cached measurement, for another layout pass.

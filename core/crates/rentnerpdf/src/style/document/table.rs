@@ -32,6 +32,8 @@ use crate::warning::{Warning, WarningCode};
 pub(crate) struct TableStyle {
     /// One width per column of the table's grid.
     pub(crate) columns: Box<[ColumnWidth]>,
+    /// The grid already built for an element table.
+    pub(crate) grid: Option<TableGrid>,
 }
 
 /// The specified width of a table column.
@@ -47,6 +49,12 @@ pub(crate) enum ColumnWidth {
     Length(Length),
     /// A share of the free space, at least the min-content width.
     Fr(f32),
+}
+
+struct RowStyle<'a> {
+    class_name: Option<&'a str>,
+    context: &'a NodeContext,
+    path: &'a str,
 }
 
 impl Styler<'_> {
@@ -130,6 +138,7 @@ impl Styler<'_> {
         self.running_totals(table, grid.columns, path, inherited, nodes)?;
         Ok(TableStyle {
             columns: columns.into_boxed_slice(),
+            grid: Some(grid),
         })
     }
 
@@ -150,9 +159,11 @@ impl Styler<'_> {
             self.generated_row(
                 table,
                 columns,
-                totals.class_name.as_deref(),
-                &NodeContext::default().with_direction(inherited.layout_direction()),
-                &totals_path,
+                RowStyle {
+                    class_name: totals.class_name.as_deref(),
+                    context: &NodeContext::default().with_direction(inherited.layout_direction()),
+                    path: &totals_path,
+                },
                 &format!("{path}.cellClassName"),
                 inherited,
                 nodes,
@@ -163,20 +174,17 @@ impl Styler<'_> {
 
     /// Styles a generated row with the label and sum cells of
     /// `totals_cells`: the row, then a cell and a text style per cell.
-    #[allow(clippy::too_many_arguments, reason = "paths for warnings")]
     fn generated_row(
         &mut self,
         table: &TableNode,
         columns: usize,
-        class_name: Option<&str>,
-        context: &NodeContext,
-        row_path: &str,
+        row: RowStyle<'_>,
         cell_path: &str,
         inherited: &Inherited,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<(), Error> {
         let cells = totals_cells(table, columns);
-        let style = self.node(class_name, None, context, row_path)?;
+        let style = self.node(row.class_name, None, row.context, row.path)?;
         let row_inherited = inherited.child(&style);
         nodes.push(row_inherited.node_style(style, None));
         for (index, cell) in cells.iter().enumerate() {
@@ -213,9 +221,11 @@ impl Styler<'_> {
             let row_path = format!("{path}.headerClassName");
             let header = self.data_row(
                 table,
-                table.header_class_name.as_deref(),
-                &NodeContext::new(0, 1, inherited.layout_direction()),
-                &row_path,
+                RowStyle {
+                    class_name: table.header_class_name.as_deref(),
+                    context: &NodeContext::new(0, 1, inherited.layout_direction()),
+                    path: &row_path,
+                },
                 path,
                 inherited,
                 false,
@@ -236,9 +246,11 @@ impl Styler<'_> {
                 None => {
                     let styles = self.data_row(
                         table,
-                        table.row_class_name.as_deref(),
-                        &context,
-                        &row_path,
+                        RowStyle {
+                            class_name: table.row_class_name.as_deref(),
+                            context: &context,
+                            path: &row_path,
+                        },
                         path,
                         inherited,
                         true,
@@ -255,10 +267,12 @@ impl Styler<'_> {
             self.generated_row(
                 table,
                 count,
-                totals.class_name.as_deref(),
-                // The only row of the footer section, like an element row.
-                &NodeContext::new(0, 1, inherited.layout_direction()),
-                &format!("{path}.totals"),
+                RowStyle {
+                    class_name: totals.class_name.as_deref(),
+                    // The only row of the footer section, like an element row.
+                    context: &NodeContext::new(0, 1, inherited.layout_direction()),
+                    path: &format!("{path}.totals"),
+                },
                 &format!("{path}.cellClassName"),
                 inherited,
                 nodes,
@@ -267,26 +281,24 @@ impl Styler<'_> {
         self.running_totals(table, count, path, inherited, nodes)?;
         Ok(TableStyle {
             columns: columns.into_boxed_slice(),
+            grid: None,
         })
     }
 
     /// The styles of one row of a data table: the row, then a cell and a
     /// text style per column. Body cells take their column's classes after
     /// the table's `cellClassName`; header cells only the latter.
-    #[allow(clippy::too_many_arguments, reason = "one call site per row kind")]
     fn data_row(
         &mut self,
         table: &TableNode,
-        class_name: Option<&str>,
-        context: &NodeContext,
-        row_path: &str,
+        row: RowStyle<'_>,
         path: &str,
         inherited: &Inherited,
         body: bool,
     ) -> Result<Vec<NodeStyle>, Error> {
         let count = table.columns.len();
         let mut styles = Vec::with_capacity(2 * count + 1);
-        let style = self.node(class_name, None, context, row_path)?;
+        let style = self.node(row.class_name, None, row.context, row.path)?;
         let row_inherited = inherited.child(&style);
         styles.push(row_inherited.node_style(style, None));
         for (col, column) in table.columns.iter().enumerate() {

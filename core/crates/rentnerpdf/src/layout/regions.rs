@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use super::fields::Facts;
 use super::paginate::Pagination;
-use super::paint::{PagePaint, paint_subtree};
+use super::paint::{PagePaint, SubtreePlacement, paint_subtree};
 use super::structure::Tagging;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{ArtifactKind, Position};
@@ -64,13 +64,17 @@ pub(super) fn paint_regions(
             };
             paint_subtree(
                 tree,
-                index,
                 entry.root,
-                0.0,
-                y,
+                SubtreePlacement {
+                    position: Position {
+                        page: index,
+                        x: 0.0,
+                        y,
+                    },
+                    tags,
+                    artifact,
+                },
                 &mut positions,
-                tags,
-                Some(artifact),
                 &mut paint,
             );
         }
