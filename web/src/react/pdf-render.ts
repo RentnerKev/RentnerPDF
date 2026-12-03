@@ -5,13 +5,13 @@
 import type { RenderResult } from '../engine/Types/render-result.ts'
 import type {
     PdfRenderSchedule,
+    PdfRenderState,
     PdfRenderer,
     PdfRendererSource,
-    UsePdfState,
 } from './Types/preview.ts'
 
 /** The state before the first document. */
-export const initialPdfState: UsePdfState = Object.freeze({
+export const initialPdfState: PdfRenderState = Object.freeze({
     status: 'idle',
     warnings: [],
     diagnostics: [],
@@ -32,37 +32,31 @@ const resolveRenderer = async (
     engine: PdfRendererSource,
 ): Promise<PdfRenderer> => (typeof engine === 'function' ? engine() : engine)
 
-/** An object URL for the PDF; the hook revokes it. */
-const pdfUrl = (pdf: RenderResult['pdf']): string =>
-    URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }))
-
-/** Releases superseded URLs in the order the renders produced them. */
-export function releasePdfUrls(urls: Set<string>, retained?: string): void {
-    for (const url of urls) {
-        if (url === retained) break
-        URL.revokeObjectURL(url)
-        urls.delete(url)
-    }
-}
-
 /** `status` changes; everything else stays (React skips the update). */
 export const withStatus =
-    (status: UsePdfState['status']) =>
-    (state: UsePdfState): UsePdfState =>
+    (status: PdfRenderState['status']) =>
+    (state: PdfRenderState): PdfRenderState =>
         state.status === status ? state : { ...state, status }
 
-const rendered = (result: RenderResult, url: string) => (): UsePdfState => ({
-    status: 'done',
-    pdf: result.pdf,
-    url,
-    pageCount: result.pageCount,
-    warnings: result.warnings,
-    diagnostics: result.diagnostics,
-})
+const rendered = (result: RenderResult) => {
+    const state: PdfRenderState = {
+        status: 'done',
+        revision: Symbol(),
+        pdf: result.pdf,
+        pageCount: result.pageCount,
+        warnings: result.warnings,
+        diagnostics: result.diagnostics,
+    }
+    return () => state
+}
 
 const failed =
     (error: unknown) =>
-    (state: UsePdfState): UsePdfState => ({ ...state, status: 'failed', error })
+    (state: PdfRenderState): PdfRenderState => ({
+        ...state,
+        status: 'failed',
+        error,
+    })
 
 /**
  * Renders `document` once it has stayed unchanged for `debounceMs` and
@@ -75,7 +69,6 @@ export function schedulePdfRender({
     engine,
     debounceMs,
     update,
-    onUrlCreated,
 }: PdfRenderSchedule): () => void {
     const controller = new AbortController()
     const { signal } = controller
@@ -86,9 +79,7 @@ export function schedulePdfRender({
             if (signal.aborted) return
             const result = await renderer.renderDetailed(document, { signal })
             if (signal.aborted) return
-            const url = pdfUrl(result.pdf)
-            onUrlCreated?.(url)
-            update(rendered(result, url))
+            update(rendered(result))
         } catch (error) {
             if (!signal.aborted) update(failed(error))
         }

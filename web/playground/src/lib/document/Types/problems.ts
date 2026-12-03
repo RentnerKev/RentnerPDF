@@ -50,3 +50,7 @@ export interface ProblemView {
     /** Component stack of an error, innermost first. */
     readonly stack?: string
 }
+
+export interface KeyedProblemView extends ProblemView {
+    readonly key: string
+}

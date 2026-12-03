@@ -23,8 +23,8 @@ export function ProblemsPanel({ problems }: ProblemsPanelProps) {
                 </p>
             ) : (
                 <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {problems.map((view, index) => (
-                        <li key={index} className="flex gap-3 px-4 py-2">
+                    {problems.map((view) => (
+                        <li key={view.key} className="flex gap-3 px-4 py-2">
                             <span
                                 className={`h-fit shrink-0 rounded px-1.5 py-0.5 font-mono text-xs ${toneClass[view.tone]}`}
                             >

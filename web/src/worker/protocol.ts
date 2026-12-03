@@ -1,7 +1,7 @@
 // The messages between the page and a render worker (`@rentnerkev/pdf/worker`):
 // requests carry an id that the answer repeats, and only plain data crosses.
-// Buffers this package created (the IR JSON, the PDF) are transferred;
-// the caller's image and font bytes are copied, so they stay usable.
+// Buffers the encoder creates and the PDF are transferred. The caller's
+// buffers are copied, so they stay usable.
 import type { RenderWorkerPort } from './Types/worker-engine.ts'
 import type {
     WorkerError,

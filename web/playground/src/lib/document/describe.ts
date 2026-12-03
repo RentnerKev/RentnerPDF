@@ -1,4 +1,8 @@
-import type { Problem, ProblemView } from './Types/problems.ts'
+import type {
+    KeyedProblemView,
+    Problem,
+    ProblemView,
+} from './Types/problems.ts'
 
 const defined = (lines: readonly (string | undefined)[]): string[] =>
     lines.filter((line): line is string => line !== undefined)
@@ -53,4 +57,18 @@ export function describeProblem(problem: Problem): ProblemView {
                 details: [`page ${problem.pageIndex + 1}, at ${problem.path}`],
             }
     }
+}
+
+/** Repeated identical rows keep separate identities within their group. */
+export function describeProblems(
+    problems: readonly Problem[],
+): KeyedProblemView[] {
+    const occurrences = new Map<string, number>()
+    return problems.map((problem) => {
+        const view = describeProblem(problem)
+        const identity = JSON.stringify(view)
+        const occurrence = (occurrences.get(identity) ?? 0) + 1
+        occurrences.set(identity, occurrence)
+        return { ...view, key: `${identity}:${occurrence}` }
+    })
 }

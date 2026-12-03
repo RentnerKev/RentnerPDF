@@ -1,19 +1,24 @@
 import {
     type ChangeEvent,
     type KeyboardEvent,
+    useCallback,
     useEffect,
+    useMemo,
     useRef,
     useState,
 } from 'react'
 import { playgroundExamples } from '../../../config/examples.ts'
-import { describeProblem } from '../../../lib/document/describe.ts'
+import { describeProblems } from '../../../lib/document/describe.ts'
 import type {
     DocumentRenderState,
+    PlaygroundExample,
     PlaygroundLogicResult,
 } from '../Types/playground.ts'
 import { useDocumentRender } from './useDocumentRender.ts'
 
 const indent = '    '
+const editorDebounceMs = 400
+const initialExample = playgroundExamples[0]
 
 const statusLabel = {
     loading: 'Loading…',
@@ -43,8 +48,11 @@ function renderSummary({ status, stats }: DocumentRenderState): string {
     return `${label} · ${stats.pageCount} ${pages} · ${formatBytes(stats.bytes)} · ${formatDuration(stats.milliseconds)} · ${stats.backend}`
 }
 
-async function fetchExample(file: string): Promise<string> {
-    const response = await fetch(`/examples/${file}`)
+async function fetchExample(
+    file: string,
+    signal: AbortSignal,
+): Promise<string> {
+    const response = await fetch(`/examples/${file}`, { signal })
     if (!response.ok) {
         throw new Error(
             `Cannot load the example ${file} (HTTP ${response.status}).`,
@@ -54,47 +62,87 @@ async function fetchExample(file: string): Promise<string> {
 }
 
 export function usePlaygroundLogic(): PlaygroundLogicResult {
-    const [exampleId, setExampleId] = useState(playgroundExamples[0]?.id ?? '')
+    const [exampleId, setExampleId] = useState(initialExample?.id ?? '')
     const [exampleSource, setExampleSource] = useState('')
     const [source, setSource] = useState('')
-    const [debouncedSource, setDebouncedSource] = useState(source)
     // Tab indents; Escape then Tab leaves the editor (keyboard users).
     const escapePressed = useRef(false)
-    useEffect(() => {
-        const timer = setTimeout(() => setDebouncedSource(source), 400)
-        return () => clearTimeout(timer)
-    }, [source])
-    const render = useDocumentRender(debouncedSource)
-    const example = playgroundExamples.find((entry) => entry.id === exampleId)
+    const caretFrame = useRef<number | undefined>(undefined)
+    const exampleRequest = useRef<AbortController | undefined>(undefined)
+    const editedWhileLoading = useRef(false)
+    const {
+        state: render,
+        handler: { handleCancel, handleSchedule },
+    } = useDocumentRender()
+    const { problems: renderProblems } = render
+    const problems = useMemo(
+        () => describeProblems(renderProblems),
+        [renderProblems],
+    )
+
+    const cancelCaret = useCallback(() => {
+        if (caretFrame.current !== undefined) {
+            cancelAnimationFrame(caretFrame.current)
+            caretFrame.current = undefined
+        }
+    }, [])
+
+    const handleLoadExample = useCallback(
+        (example: PlaygroundExample) => {
+            cancelCaret()
+            handleCancel()
+            exampleRequest.current?.abort()
+            const controller = new AbortController()
+            const { signal } = controller
+            exampleRequest.current = controller
+            editedWhileLoading.current = false
+            setExampleSource('')
+
+            const load = async () => {
+                let text: string
+                try {
+                    text = await fetchExample(example.file, signal)
+                } catch (error) {
+                    const message =
+                        error instanceof Error ? error.message : String(error)
+                    text = `// ${message}\n`
+                }
+                if (signal.aborted) return
+                setExampleSource(text)
+                if (editedWhileLoading.current) return
+                setSource(text)
+                handleSchedule(text)
+            }
+            void load()
+        },
+        [cancelCaret, handleCancel, handleSchedule],
+    )
 
     useEffect(() => {
-        if (example === undefined) return
-        let current = true
-        const load = async () => {
-            let text: string
-            try {
-                text = await fetchExample(example.file)
-            } catch (error) {
-                const message =
-                    error instanceof Error ? error.message : String(error)
-                text = `// ${message}\n`
-            }
-            if (!current) return
-            setExampleSource(text)
-            setSource(text)
-        }
-        void load()
+        if (initialExample !== undefined) handleLoadExample(initialExample)
         return () => {
-            current = false
+            exampleRequest.current?.abort()
+            cancelCaret()
         }
-    }, [example])
+    }, [cancelCaret, handleLoadExample])
 
     const handleSelectExample = (event: ChangeEvent<HTMLSelectElement>) => {
-        setExampleId(event.target.value)
+        const id = event.target.value
+        const example = playgroundExamples.find((entry) => entry.id === id)
+        if (example === undefined || id === exampleId) return
+        setExampleId(id)
+        handleLoadExample(example)
+    }
+
+    const handleEdit = (nextSource: string) => {
+        cancelCaret()
+        editedWhileLoading.current = true
+        setSource(nextSource)
+        handleSchedule(nextSource, editorDebounceMs)
     }
 
     const handleSourceChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-        setSource(event.target.value)
+        handleEdit(event.target.value)
     }
 
     const handleEditorKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -110,14 +158,19 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         const editor = event.currentTarget
         const { selectionStart, selectionEnd, value } = editor
         const caret = selectionStart + indent.length
-        setSource(
+        handleEdit(
             value.slice(0, selectionStart) + indent + value.slice(selectionEnd),
         )
-        requestAnimationFrame(() => editor.setSelectionRange(caret, caret))
+        caretFrame.current = requestAnimationFrame(() => {
+            caretFrame.current = undefined
+            editor.setSelectionRange(caret, caret)
+        })
     }
 
     const handleReset = () => {
+        cancelCaret()
         setSource(exampleSource)
+        handleSchedule(exampleSource)
     }
 
     return {
@@ -128,7 +181,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
             isEdited: exampleSource !== '' && source !== exampleSource,
             render,
             renderSummary: renderSummary(render),
-            problems: render.problems.map(describeProblem),
+            problems,
             downloadName: `${exampleId || 'document'}.pdf`,
         },
         handler: {

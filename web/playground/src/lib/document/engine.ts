@@ -32,5 +32,33 @@ export const playgroundRenderer: PdfRenderer = {
     },
 }
 
+/** Cancels renders as soon as the editor supersedes their source. */
+export function rendererForSource(
+    sourceSignal: AbortSignal | undefined,
+): PdfRenderer {
+    if (sourceSignal === undefined) return playgroundRenderer
+    return {
+        async renderDetailed(input, options) {
+            const signal =
+                options?.signal === undefined
+                    ? sourceSignal
+                    : AbortSignal.any([sourceSignal, options.signal])
+            signal.throwIfAborted()
+            try {
+                const result = await playgroundRenderer.renderDetailed(input, {
+                    ...options,
+                    signal,
+                })
+                signal.throwIfAborted()
+                return result
+            } catch (error) {
+                // Normalize worker abort errors to the source signal's reason.
+                signal.throwIfAborted()
+                throw error
+            }
+        },
+    }
+}
+
 /** How long the PDF took from the request; 0 when unknown. */
 export const renderTime = (pdf: Uint8Array): number => renderTimes.get(pdf) ?? 0

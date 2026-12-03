@@ -9,10 +9,15 @@ import type { RenderResult } from '../../engine/Types/render-result.ts'
 import { document } from '../../ir/factories.ts'
 import { createElement as pdfElement } from '../../jsx/element.ts'
 import { PdfPreview } from '../../react/pdf-preview.ts'
-import type { PdfRenderer, UsePdfState } from '../../react/Types/preview.ts'
+import type {
+    PdfRenderer,
+    PdfRendererSource,
+    UsePdfState,
+} from '../../react/Types/preview.ts'
 import { usePdf } from '../../react/use-pdf.ts'
 
-const { act, createElement, useEffect } = React
+const { Activity, StrictMode, act, createElement, useEffect, useLayoutEffect } =
+    React
 
 // The probe returns null, so ReactDOM only needs an event target container.
 async function withReactRoot(
@@ -67,7 +72,9 @@ const pdf: RenderResult = {
 }
 
 // React exposes act() in its development build.
-const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
+const production = process.env.NODE_ENV === 'production'
+const clientTest = test.skipIf(production)
+const activityTest = test.skipIf(production || Activity === undefined)
 
 clientTest(
     'usePdf clears completed and failed state, revokes URLs and ignores late work',
@@ -99,7 +106,15 @@ clientTest(
         }
         await withReactRoot(async (root) => {
             const show = (input: RenderInput | null | undefined) =>
-                act(() => root.render(createElement(Probe, { input })))
+                act(() =>
+                    root.render(
+                        createElement(
+                            StrictMode,
+                            null,
+                            createElement(Probe, { input }),
+                        ),
+                    ),
+                )
             const idle: UsePdfState = {
                 status: 'idle',
                 warnings: [],
@@ -157,7 +172,7 @@ clientTest(
 )
 
 clientTest(
-    'usePdf releases a completed URL when the input clears before the commit',
+    'usePdf allocates no URL when a completed render clears before commit',
     async () => {
         const objectUrl = spyOn(URL, 'createObjectURL')
         const completion = Promise.withResolvers<RenderResult>()
@@ -177,10 +192,7 @@ clientTest(
                     await completion.promise
                     show(null)
                 })
-                const url = objectUrl.mock.results[0]?.value
-                if (typeof url !== 'string')
-                    throw new Error('Expected a PDF URL')
-                expect(resolveObjectURL(url)).toBeUndefined()
+                expect(objectUrl).not.toHaveBeenCalled()
             })
         } finally {
             for (const { value } of objectUrl.mock.results) {
@@ -188,6 +200,188 @@ clientTest(
             }
             objectUrl.mockRestore()
         }
+    },
+)
+
+clientTest(
+    'usePdf allocates no URL when a completed render unmounts before commit',
+    async () => {
+        const objectUrl = spyOn(URL, 'createObjectURL')
+        const completion = Promise.withResolvers<RenderResult>()
+        const engine: PdfRenderer = { renderDetailed: () => completion.promise }
+        function Probe() {
+            usePdf(document({ title: 'Pending' }), { engine, debounceMs: 0 })
+            return null
+        }
+        try {
+            await withReactRoot(async (root) => {
+                await act(() => root.render(createElement(Probe)))
+                await act(() => Bun.sleep(5))
+                await act(async () => {
+                    completion.resolve(pdf)
+                    await completion.promise
+                    root.render(null)
+                })
+                expect(objectUrl).not.toHaveBeenCalled()
+            })
+        } finally {
+            for (const { value } of objectUrl.mock.results) {
+                if (typeof value === 'string') URL.revokeObjectURL(value)
+            }
+            objectUrl.mockRestore()
+        }
+    },
+)
+
+activityTest(
+    'usePdf recreates committed URLs when a Strict Mode Activity is revealed',
+    async () => {
+        const completion = Promise.withResolvers<RenderResult>()
+        const engine: PdfRenderer = { renderDetailed: () => completion.promise }
+        let visibleUrl: string | undefined
+        const expiredUrls: string[] = []
+        function Probe() {
+            const { state } = usePdf(document({ title: 'Activity' }), {
+                engine,
+                debounceMs: 0,
+            })
+            useLayoutEffect(() => {
+                visibleUrl = state.url
+                if (
+                    state.url !== undefined &&
+                    resolveObjectURL(state.url) === undefined
+                ) {
+                    expiredUrls.push(state.url)
+                }
+            }, [state.url])
+            return null
+        }
+        await withReactRoot(async (root) => {
+            const show = (mode: 'visible' | 'hidden') =>
+                act(() =>
+                    root.render(
+                        createElement(
+                            StrictMode,
+                            null,
+                            createElement(Activity, {
+                                mode,
+                                children: createElement(Probe),
+                            }),
+                        ),
+                    ),
+                )
+            await show('visible')
+            await act(() => Bun.sleep(5))
+            await act(async () => {
+                completion.resolve(pdf)
+                await completion.promise
+            })
+            const firstUrl = visibleUrl
+            expect(resolveObjectURL(firstUrl ?? '')).toBeInstanceOf(Blob)
+
+            await show('hidden')
+            expect(resolveObjectURL(firstUrl ?? '')).toBeUndefined()
+
+            await show('visible')
+            expect(visibleUrl).not.toBe(firstUrl)
+            expect(resolveObjectURL(visibleUrl ?? '')).toBeInstanceOf(Blob)
+        })
+        expect(resolveObjectURL(visibleUrl ?? '')).toBeUndefined()
+        expect(expiredUrls).toEqual([])
+    },
+)
+
+clientTest(
+    'usePdf keeps rendering across inline factory changes and uses the latest factory next time',
+    async () => {
+        const pending = Promise.withResolvers<RenderResult>()
+        let firstSignal: AbortSignal | undefined
+        const first: PdfRenderer = {
+            renderDetailed: (_input, options) => {
+                firstSignal = options?.signal
+                return pending.promise
+            },
+        }
+        const second: PdfRenderer = { renderDetailed: async () => pdf }
+        const factories: PdfRenderer[] = []
+        function Probe({
+            title,
+            renderer,
+        }: {
+            title: string
+            renderer: PdfRenderer
+        }) {
+            usePdf(document({ title }), {
+                engine: () => {
+                    factories.push(renderer)
+                    return renderer
+                },
+                debounceMs: 0,
+            })
+            return null
+        }
+        await withReactRoot(async (root) => {
+            const show = (title: string, renderer: PdfRenderer) =>
+                act(() =>
+                    root.render(createElement(Probe, { title, renderer })),
+                )
+            await show('Initial', first)
+            await act(() => Bun.sleep(5))
+            expect(factories).toEqual([first])
+
+            await show('Initial', second)
+            await act(() => Bun.sleep(5))
+            expect(firstSignal?.aborted).toBe(false)
+            expect(factories).toEqual([first])
+
+            await act(async () => {
+                pending.resolve(pdf)
+                await pending.promise
+            })
+            await show('Next', second)
+            await act(() => Bun.sleep(5))
+            expect(factories).toEqual([first, second])
+        })
+    },
+)
+
+clientTest(
+    'usePdf restarts when a renderer value or promise changes',
+    async () => {
+        const firstEngine: PdfRenderer = { renderDetailed: async () => pdf }
+        const secondEngine: PdfRenderer = {
+            renderDetailed: async () => ({ ...pdf, pageCount: 3 }),
+        }
+        let actual: UsePdfState | undefined
+        function Probe({ engine }: { engine: PdfRendererSource }) {
+            const { state } = usePdf(document({ title: 'Same' }), {
+                engine,
+                debounceMs: 0,
+            })
+            useEffect(() => {
+                actual = state
+            }, [state])
+            return null
+        }
+        await withReactRoot(async (root) => {
+            await act(() =>
+                root.render(createElement(Probe, { engine: firstEngine })),
+            )
+            await act(() => Bun.sleep(5))
+            const firstUrl = actual?.url
+            expect(actual).toMatchObject({ status: 'done', pageCount: 2 })
+            expect(resolveObjectURL(firstUrl ?? '')).toBeInstanceOf(Blob)
+
+            const second = Promise.resolve(secondEngine)
+            await act(() =>
+                root.render(createElement(Probe, { engine: second })),
+            )
+            await act(() => Bun.sleep(5))
+            expect(actual).toMatchObject({ status: 'done', pageCount: 3 })
+            expect(actual?.url).not.toBe(firstUrl)
+            expect(resolveObjectURL(actual?.url ?? '')).toBeInstanceOf(Blob)
+            expect(resolveObjectURL(firstUrl ?? '')).toBeUndefined()
+        })
     },
 )
 

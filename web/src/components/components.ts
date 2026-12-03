@@ -21,7 +21,7 @@ import type {
 } from './Types/props.ts'
 
 /** The root of every document: metadata and `Page` children. */
-export const Document = host<DocumentProps<PdfNode>>('Document')
+export const Document = /*#__PURE__*/ host<DocumentProps<PdfNode>>('Document')
 
 /**
  * A page template: size, orientation, page box styling (`p-page` for
@@ -29,17 +29,17 @@ export const Document = host<DocumentProps<PdfNode>>('Document')
  * `even` and `last` variants, and `numbering`. Content that does not fit
  * continues on further pages of the template.
  */
-export const Page = host<PageProps<PdfNode>>('Page')
+export const Page = /*#__PURE__*/ host<PageProps<PdfNode>>('Page')
 
 /** A generic box: block, flex or grid container. */
-export const View = host<ViewProps<PdfNode>>('View')
+export const View = /*#__PURE__*/ host<ViewProps<PdfNode>>('View')
 
 /**
  * A paragraph of text; its string and number children are concatenated,
  * and `PageNumber`, `TotalPages` and `Marker` placeholders are filled in
  * per page.
  */
-export const Text = host<TextProps<PdfNode>>('Text')
+export const Text = /*#__PURE__*/ host<TextProps<PdfNode>>('Text')
 
 /**
  * A raster image from bytes (PNG, JPEG, GIF, WebP), sized like an HTML
@@ -47,7 +47,7 @@ export const Text = host<TextProps<PdfNode>>('Text')
  * width, aspect ratio kept; `object-contain`/`object-cover` fit it into a
  * box with both sizes set.
  */
-export const Image = host<ImageProps>('Image')
+export const Image = /*#__PURE__*/ host<ImageProps>('Image')
 
 /**
  * An SVG drawn as vectors, from markup or `.svg` bytes. It sizes like an
@@ -55,33 +55,33 @@ export const Image = host<ImageProps>('Image')
  * container's width, aspect ratio kept. In a box of another aspect ratio it
  * follows its `preserveAspectRatio` unless `object-*` classes say otherwise.
  */
-export const Svg = host<SvgProps>('Svg')
+export const Svg = /*#__PURE__*/ host<SvgProps>('Svg')
 
 /**
  * A clickable box around its children (a `View` with `href`): `#id` jumps
  * to the node with that `id`, `https:`, `http:`, `mailto:` and `tel:` URIs
  * open in the viewer's application. Every page fragment is clickable.
  */
-export const Link = host<LinkProps<PdfNode>>('Link')
+export const Link = /*#__PURE__*/ host<LinkProps<PdfNode>>('Link')
 
 /**
  * An invisible link target: `<Anchor id="terms" />` is where
  * `<Link href="#terms">` jumps. Any `View`, `Text`, `Image` or `Svg` can be
  * a target through its own `id` too.
  */
-export const Anchor = host<AnchorProps>('Anchor')
+export const Anchor = /*#__PURE__*/ host<AnchorProps>('Anchor')
 
 /**
  * Starts the content that follows it on a new page: an empty box with
  * `break-after-page`. At the end of the content it adds no page.
  */
-export const PageBreak = host<PageBreakProps>('PageBreak')
+export const PageBreak = /*#__PURE__*/ host<PageBreakProps>('PageBreak')
 
 /**
  * Keeps its children together on one page when they fit on one: a box with
  * `break-inside-avoid`, plus `break-after-avoid` with `withNext`.
  */
-export const Keep = host<KeepProps<PdfNode>>('Keep')
+export const Keep = /*#__PURE__*/ host<KeepProps<PdfNode>>('Keep')
 
 /**
  * A table of `Row`s: columns sized from `columns` (`auto`, `fr`, lengths,
@@ -91,9 +91,9 @@ export const Keep = host<KeepProps<PdfNode>>('Keep')
  * With `data` and `columns` it is a data-driven table: one row per item,
  * cells rendered natively from compact column data (large tables).
  */
-export const Table = host<TableProps<PdfNode> | DataTableProps<object>>(
-    'Table',
-) as <Row extends object>(
+export const Table = /*#__PURE__*/ host<
+    TableProps<PdfNode> | DataTableProps<object>
+>('Table') as <Row extends object>(
     props: TableProps<PdfNode> | DataTableProps<Row>,
 ) => PdfElement
 
@@ -101,25 +101,25 @@ export const Table = host<TableProps<PdfNode> | DataTableProps<object>>(
  * The number of the page the text is on, inside a `Text`: counted from 1
  * over the document unless a `Page` sets `numbering`.
  */
-export const PageNumber = host<PageNumberProps>('PageNumber')
+export const PageNumber = /*#__PURE__*/ host<PageNumberProps>('PageNumber')
 
 /**
  * The number of pages of the document (or of the page template with
  * `scope="section"`), inside a `Text`: `Page <PageNumber /> of <TotalPages />`.
  */
-export const TotalPages = host<TotalPagesProps>('TotalPages')
+export const TotalPages = /*#__PURE__*/ host<TotalPagesProps>('TotalPages')
 
 /**
  * The value of a running marker on the page, inside a `Text`, for example
  * the current chapter in a header: nodes set it with their `marker` prop.
  */
-export const Marker = host<MarkerProps>('Marker')
+export const Marker = /*#__PURE__*/ host<MarkerProps>('Marker')
 
 /** A table row; `header` and `footer` rows repeat on every page. */
-export const Row = host<RowProps<PdfNode>>('Row')
+export const Row = /*#__PURE__*/ host<RowProps<PdfNode>>('Row')
 
 /**
  * A table cell spanning `colSpan` columns and `rowSpan` rows. Strings and
  * numbers become its text; `value` cells show a number in minor units.
  */
-export const Cell = host<CellProps<PdfNode>>('Cell')
+export const Cell = /*#__PURE__*/ host<CellProps<PdfNode>>('Cell')

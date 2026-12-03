@@ -1,5 +1,5 @@
 import { raceAbort, throwIfAborted } from './abort.ts'
-import { createBackend } from './backend.ts'
+import { loadBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { encodeDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
@@ -38,15 +38,21 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
-    const defaultFonts = prepared.defaultFont ? await loadDefaultFonts() : []
+    const loadingBackend = loadBackend(
+        options.backend ?? 'auto',
+        options.wasmModule,
+    )
+    const loadingFonts = prepared.defaultFont ? loadDefaultFonts() : []
     let backend: Backend
     try {
-        backend = await createBackend(
-            options.backend ?? 'auto',
-            { ...prepared.settings, defaultFonts },
-            options.wasmModule,
-        )
+        const [defaultFonts, createBackend] = await Promise.all([
+            loadingFonts,
+            loadingBackend,
+        ])
+        backend = createBackend({ ...prepared.settings, defaultFonts })
     } catch (error) {
+        // Font read errors take precedence even when the binding fails first.
+        await loadingFonts
         return rethrow(error)
     }
     const themeWarnings = engineThemeWarnings(

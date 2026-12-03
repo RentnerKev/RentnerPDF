@@ -8,7 +8,7 @@ import type {
     SvgSource,
 } from '../ir/Types/input.ts'
 
-const utf8 = new TextEncoder()
+let utf8: TextEncoder | undefined
 
 /** Whether `value` is file bytes: a `Uint8Array` (or `Buffer`) or an `ArrayBuffer`. */
 export const isImageSource = (value: unknown): value is ImageSource =>
@@ -18,13 +18,6 @@ export const isImageSource = (value: unknown): value is ImageSource =>
 export const isAttachmentSource = (value: unknown): value is AttachmentSource =>
     typeof value === 'string' || isImageSource(value)
 
-const bytesOf = (source: SvgSource): Uint8Array =>
-    typeof source === 'string'
-        ? utf8.encode(source)
-        : source instanceof Uint8Array
-          ? source
-          : new Uint8Array(source)
-
 /**
  * Collects asset buffers; the same buffer object, or the same SVG string,
  * gets one index.
@@ -32,20 +25,37 @@ const bytesOf = (source: SvgSource): Uint8Array =>
 export class Assets {
     readonly buffers: Uint8Array[] = []
     readonly #indices = new Map<SvgSource, number>()
+    readonly #transfer?: ArrayBuffer[]
+
+    constructor(transfer?: ArrayBuffer[]) {
+        this.#transfer = transfer
+    }
 
     index(source: SvgSource): number {
         let index = this.#indices.get(source)
         if (index === undefined) {
-            index = this.buffers.length
-            this.buffers.push(bytesOf(source))
+            index = this.#pushSource(source)
             this.#indices.set(source, index)
         }
         return index
     }
 
-    /** Adds a buffer that no other node shares; returns its index. */
-    push(buffer: Uint8Array): number {
+    /** Adds a fresh encoder buffer that can be transferred to a worker. */
+    pushOwned(buffer: Uint8Array<ArrayBuffer>): number {
+        this.#transfer?.push(buffer.buffer)
         this.buffers.push(buffer)
+        return this.buffers.length - 1
+    }
+
+    #pushSource(source: SvgSource): number {
+        if (typeof source === 'string') {
+            return this.pushOwned((utf8 ??= new TextEncoder()).encode(source))
+        }
+        // Keep caller-owned bytes out of the transfer list, including views
+        // that cover the entire buffer.
+        this.buffers.push(
+            source instanceof Uint8Array ? source : new Uint8Array(source),
+        )
         return this.buffers.length - 1
     }
 
@@ -54,6 +64,6 @@ export class Assets {
      * embeds it as it is, even when a node shows the same bytes.
      */
     attachment(source: AttachmentSource): number {
-        return this.push(bytesOf(source))
+        return this.#pushSource(source)
     }
 }

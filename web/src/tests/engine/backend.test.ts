@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test'
-import { createBackend } from '../../engine/backend.ts'
+import { type BackendLoaders, loadBackend } from '../../engine/backend.ts'
+import type { BackendChoice } from '../../engine/Types/backend.ts'
 import { createEngine } from '../../index.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
 import { notoSans } from '../fixtures.ts'
@@ -10,6 +11,9 @@ const options = {
     strict: false,
     imageCacheBytes: undefined,
 }
+
+const createBackend = async (choice: BackendChoice, loaders: BackendLoaders) =>
+    (await loadBackend(choice, undefined, loaders))(options)
 
 const missingAddon = () => {
     throw new Error('no native binding for test-os')
@@ -35,18 +39,8 @@ describe('backend selection', () => {
         const warn = spyOn(console, 'warn').mockImplementation(() => {})
         try {
             const loaders = { native: missingAddon, wasm: loadWasmBinding }
-            const first = await createBackend(
-                'auto',
-                options,
-                undefined,
-                loaders,
-            )
-            const second = await createBackend(
-                'auto',
-                options,
-                undefined,
-                loaders,
-            )
+            const first = await createBackend('auto', loaders)
+            const second = await createBackend('auto', loaders)
             expect(first.name).toBe('wasm')
             expect(second.name).toBe('wasm')
             expect(warn).toHaveBeenCalledTimes(1)
@@ -60,13 +54,13 @@ describe('backend selection', () => {
 
     test('native never falls back', async () => {
         const loaders = { native: missingAddon, wasm: loadWasmBinding }
-        await expect(
-            createBackend('native', options, undefined, loaders),
-        ).rejects.toThrow('no native binding for test-os')
+        await expect(createBackend('native', loaders)).rejects.toThrow(
+            'no native binding for test-os',
+        )
     })
 
     test('without any engine the error keeps both causes', async () => {
-        const error = await createBackend('auto', options, undefined, {
+        const error = await createBackend('auto', {
             native: missingAddon,
             wasm: () => Promise.reject(new Error('no wasm engine')),
         }).catch((caught: unknown) => caught)
@@ -86,9 +80,7 @@ describe('backend selection', () => {
         }
         for (const backend of ['native', 'wasm'] as const) {
             // oxlint-disable-next-line no-await-in-loop -- one backend at a time
-            await expect(
-                createBackend(backend, options, undefined, loaders),
-            ).rejects.toThrow(
+            await expect(createBackend(backend, loaders)).rejects.toThrow(
                 'reads IR version 7, but this package writes version 1',
             )
         }

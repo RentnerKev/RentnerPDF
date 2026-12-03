@@ -22,10 +22,9 @@ export interface PdfRenderer {
 
 /**
  * `UsePdfOptions.engine`: a renderer, a promise of one, or a function that
- * returns either. A function is called only when a render starts, so
- * server rendering never creates a worker. Keep its identity across
- * renders (a module-level value or function): a new engine starts a new
- * render.
+ * returns either. The latest function is called when a render starts,
+ * so server rendering never creates a worker. Changing just the function
+ * does not restart a render. Changing a renderer or promise starts a new one.
  */
 export type PdfRendererSource =
     | PdfRenderer
@@ -75,9 +74,14 @@ export interface UsePdfResult {
     readonly state: UsePdfState
 }
 
+/** Identifies each completed render, even when the renderer reuses its bytes. */
+export interface PdfRenderState extends UsePdfState {
+    readonly revision?: symbol
+}
+
 /** Applies a change to the state, like React's functional `setState`. */
 export type PdfStateUpdate = (
-    change: (state: UsePdfState) => UsePdfState,
+    change: (state: PdfRenderState) => PdfRenderState,
 ) => void
 
 /** What `schedulePdfRender` needs for one document. */
@@ -86,7 +90,6 @@ export interface PdfRenderSchedule {
     readonly engine: PdfRendererSource
     readonly debounceMs: number
     readonly update: PdfStateUpdate
-    readonly onUrlCreated?: (url: string) => void
 }
 
 export interface PdfPreviewProps
