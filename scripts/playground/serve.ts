@@ -6,8 +6,6 @@ import type { ServeOptions } from './Types/playground.ts'
 const MAX_SOURCE_BYTES = 1024 * 1024
 const hostname = '127.0.0.1'
 const localHostHeader = /^(127\.0\.0\.1|localhost)(:[0-9]+)?$/i
-const sourceMediaType =
-    /^text\/plain(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 
 const sourceTypes: Readonly<Record<string, string>> = {
     '.ts': 'text/plain; charset=utf-8',
@@ -65,10 +63,6 @@ function requestOrigin(request: Request, port: number): string | undefined {
 }
 
 async function handleTranspile(request: Request): Promise<Response> {
-    const type = request.headers.get('content-type')
-    if (type === null || !sourceMediaType.test(type)) {
-        return json({ error: 'Use text/plain with UTF-8 source.' }, 415)
-    }
     const length = request.headers.get('content-length')
     if (length !== null && !/^\d+$/.test(length)) {
         return json({ error: 'Invalid content length.' }, 400)

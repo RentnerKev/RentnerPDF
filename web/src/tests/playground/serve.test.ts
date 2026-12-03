@@ -50,10 +50,7 @@ const send = (body: string | Uint8Array<ArrayBuffer>, type: string) =>
         body,
     })
 
-test('validates media type, UTF-8 encoding and request length', async () => {
-    const json = await send('{}', 'application/json')
-    expect(json.status).toBe(415)
-    await json.text()
+test('validates UTF-8 encoding and request length', async () => {
     const invalidUtf8 = await send(Uint8Array.of(0xff), 'text/plain')
     expect(invalidUtf8.status).toBe(400)
     await invalidUtf8.text()
