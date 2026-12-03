@@ -31,21 +31,52 @@ const describe = (value: unknown): string =>
               ? 'a function'
               : `a ${typeof value}`
 
-/** The bytes of a typed array, little-endian on every platform. */
+type NumericCells = Uint32Array<ArrayBuffer> | Float64Array<ArrayBuffer>
+
+/** Reserve a complete column while keeping growth amortized across tables. */
+function reserve<T extends NumericCells>(
+    array: T,
+    length: number,
+    allocate: (length: number) => T,
+): T {
+    if (array.length >= length) return array
+    const next = allocate(Math.max(length, array.length * 2))
+    next.set(array)
+    return next
+}
+
+const endOffsets = (length: number): Uint32Array<ArrayBuffer> =>
+    new Uint32Array(length)
+const minorUnits = (length: number): Float64Array<ArrayBuffer> =>
+    new Float64Array(length)
+
+/** The exact bytes of a typed array, little-endian on every platform. */
 const bytesOf = (
-    array: Uint32Array<ArrayBuffer> | Float64Array<ArrayBuffer>,
+    array: NumericCells,
+    length: number,
     write: (view: DataView, offset: number, value: number) => void,
 ): Uint8Array<ArrayBuffer> => {
     if (
         (littleEndian ??= new Uint8Array(new Uint32Array([1]).buffer)[0] === 1)
     ) {
-        return new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
+        const exact = array.length === length ? array : array.slice(0, length)
+        return new Uint8Array(exact.buffer)
     }
-    const bytes = new Uint8Array(array.byteLength)
+    const bytes = new Uint8Array(length * array.BYTES_PER_ELEMENT)
     const view = new DataView(bytes.buffer)
-    for (const [index, value] of array.entries()) {
+    for (const [index, value] of array.subarray(0, length).entries()) {
         write(view, index * array.BYTES_PER_ELEMENT, value)
     }
+    return bytes
+}
+
+function encodeText(text: string): Uint8Array<ArrayBuffer> {
+    const encoder = (utf8 ??= new TextEncoder())
+    if (/\P{ASCII}/u.test(text)) return encoder.encode(text)
+    // An ASCII code unit takes exactly one byte. Encode directly into the
+    // buffer the worker will transfer.
+    const bytes = new Uint8Array(text.length)
+    encoder.encodeInto(text, bytes)
     return bytes
 }
 
@@ -95,8 +126,10 @@ export function encodeDataTable(
 /** Collects the cells of a document's data tables. */
 export class ColumnarChannel implements ChannelCells {
     readonly #texts: string[] = []
-    readonly #ends: number[] = []
-    readonly #values: number[] = []
+    #ends = endOffsets(0)
+    #values = minorUnits(0)
+    #textCells = 0
+    #numberCells = 0
 
     /** Whether any column added cells (or an empty column was added). */
     #used = false
@@ -107,11 +140,12 @@ export class ColumnarChannel implements ChannelCells {
      */
     text(rows: readonly object[], key: string, path: string): ChannelRange {
         this.#used = true
-        const ends = this.#ends
+        const at = this.#textCells
+        const length = rows.length
+        const ends = (this.#ends = reserve(this.#ends, at + length, endOffsets))
         const texts = this.#texts
-        const at = ends.length
         let end = ends[at - 1] ?? 0
-        for (let index = 0; index < rows.length; index++) {
+        for (let index = 0; index < length; index++) {
             const value = (rows[index] as Record<string, unknown>)[key]
             let text: string
             if (typeof value === 'string') {
@@ -133,11 +167,13 @@ export class ColumnarChannel implements ChannelCells {
                     `${path}.data[${index}].${key}`,
                 )
             }
-            texts.push(text)
+            texts[at + index] = text
             end += text.length
-            ends.push(end)
+            ends[at + index] = end
         }
-        return { at, len: rows.length }
+        this.#textCells += length
+        texts.length = this.#textCells
+        return { at, len: length }
     }
 
     /**
@@ -146,12 +182,17 @@ export class ColumnarChannel implements ChannelCells {
      */
     values(rows: readonly object[], key: string, path: string): ChannelRange {
         this.#used = true
-        const values = this.#values
-        const at = values.length
-        for (let index = 0; index < rows.length; index++) {
+        const at = this.#numberCells
+        const length = rows.length
+        const values = (this.#values = reserve(
+            this.#values,
+            at + length,
+            minorUnits,
+        ))
+        for (let index = 0; index < length; index++) {
             const value = (rows[index] as Record<string, unknown>)[key]
             if (value === null || value === undefined) {
-                values.push(Number.NaN)
+                values[at + index] = Number.NaN
                 continue
             }
             const number = typeof value === 'bigint' ? Number(value) : value
@@ -165,9 +206,10 @@ export class ColumnarChannel implements ChannelCells {
                     `${path}.data[${index}].${key}`,
                 )
             }
-            values.push(number)
+            values[at + index] = number
         }
-        return { at, len: rows.length }
+        this.#numberCells += length
+        return { at, len: length }
     }
 
     /**
@@ -178,13 +220,21 @@ export class ColumnarChannel implements ChannelCells {
         add: (buffer: Uint8Array<ArrayBuffer>) => number,
     ): DataChannel | undefined {
         if (!this.#used) return undefined
-        const text = (utf8 ??= new TextEncoder()).encode(this.#texts.join(''))
+        const texts = this.#texts
+        const text = encodeText(
+            (texts.length === this.#textCells
+                ? texts
+                : texts.slice(0, this.#textCells)
+            ).join(''),
+        )
         const ends = bytesOf(
-            new Uint32Array(this.#ends),
+            this.#ends,
+            this.#textCells,
             (view, offset, value) => view.setUint32(offset, value, true),
         )
         const values = bytesOf(
-            new Float64Array(this.#values),
+            this.#values,
+            this.#numberCells,
             (view, offset, value) => view.setFloat64(offset, value, true),
         )
         return {

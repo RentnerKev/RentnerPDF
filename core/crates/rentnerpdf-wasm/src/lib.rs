@@ -33,28 +33,10 @@ fn to_js(error: &rentnerpdf::Error) -> JsError {
     JsError::new(&error.to_string())
 }
 
-fn copy_assets(assets: Option<Vec<Uint8Array>>) -> Vec<Vec<u8>> {
-    assets
-        .unwrap_or_default()
-        .iter()
-        .map(Uint8Array::to_vec)
-        .collect()
-}
-
-fn render_input(ir: &[u8], assets: Option<Vec<Uint8Array>>) -> rentnerpdf::RenderInput<'_> {
-    rentnerpdf::RenderInput::new(ir).with_assets(copy_assets(assets))
-}
-
-/// The input of a markup render: `channel` is `undefined` or an object
-/// `{ text?, ends?, values? }` of asset indices.
-fn markup_input<'a>(
-    markup: &'a [u8],
-    assets: Option<Vec<Uint8Array>>,
-    channel: &JsValue,
-) -> Result<rentnerpdf::RenderInput<'a>, JsError> {
-    let input = rentnerpdf::RenderInput::markup(markup).with_assets(copy_assets(assets));
+/// Reads the channel's metadata before copying any render buffer.
+fn markup_channel(channel: &JsValue) -> Result<Option<rentnerpdf::ir::DataChannel>, JsError> {
     if channel.is_undefined() || channel.is_null() {
-        return Ok(input);
+        return Ok(None);
     }
     let index = |key: &str| -> Result<Option<u32>, JsError> {
         let value = Reflect::get(channel, &key.into())
@@ -72,7 +54,7 @@ fn markup_input<'a>(
                 ))
             })
     };
-    Ok(input.with_channel(rentnerpdf::ir::DataChannel {
+    Ok(Some(rentnerpdf::ir::DataChannel {
         text: index("text")?,
         ends: index("ends")?,
         values: index("values")?,
@@ -84,9 +66,13 @@ fn markup_input<'a>(
 /// traced back to components. Invalid markup gives the paths read before
 /// the problem.
 #[wasm_bindgen(js_name = markupDebugPaths, unchecked_return_type = "DebugPath[]")]
-pub fn markup_debug_paths(markup: &[u8]) -> Result<JsValue, JsError> {
+pub fn markup_debug_paths(markup: Uint8Array) -> Result<JsValue, JsError> {
     let paths = Array::new();
-    for entry in rentnerpdf::markup::debug_paths(markup, &rentnerpdf::Limits::default()) {
+    let limits = rentnerpdf::Limits::default();
+    if markup.length() as usize > limits.max_input_bytes {
+        return Ok(paths.into());
+    }
+    for entry in rentnerpdf::markup::debug_paths(&markup.to_vec(), &limits) {
         let object = Object::new();
         set(&object, "path", &entry.path.into())?;
         set(&object, "debug", &entry.debug.into())?;
@@ -297,22 +283,35 @@ impl Engine {
         self.limits.max_asset_bytes as f64
     }
 
+    /// The largest font file this engine accepts, in bytes.
+    #[wasm_bindgen(getter, js_name = maxFontBytes)]
+    #[must_use]
+    pub fn max_font_bytes(&self) -> f64 {
+        self.limits.max_font_bytes as f64
+    }
+
     /// Registers a TrueType or OpenType font, also after renders: later
     /// renders use it. The family of the engine's first font is the
     /// default family; later fonts never change it.
     #[wasm_bindgen(js_name = registerFont)]
-    pub fn register_font(&self, data: Vec<u8>) -> Result<(), JsError> {
+    pub fn register_font(&self, data: Uint8Array) -> Result<(), JsError> {
+        self.limits
+            .check_font_size(data.length() as usize, self.inner.fonts().faces().len())
+            .map_err(|error| to_js(&error))?;
         self.inner
-            .register_font(data)
+            .register_font(data.to_vec())
             .map_err(|error| to_js(&error))
     }
 
     /// Registers a default font (such as the bundled Noto Sans family); it
     /// serves its family only while no `registerFont` font defines it.
     #[wasm_bindgen(js_name = registerDefaultFont)]
-    pub fn register_default_font(&self, data: Vec<u8>) -> Result<(), JsError> {
+    pub fn register_default_font(&self, data: Uint8Array) -> Result<(), JsError> {
+        self.limits
+            .check_font_size(data.length() as usize, self.inner.fonts().faces().len())
+            .map_err(|error| to_js(&error))?;
         self.inner
-            .register_default_font(data)
+            .register_default_font(data.to_vec())
             .map_err(|error| to_js(&error))
     }
 
@@ -320,12 +319,12 @@ impl Engine {
     /// nodes reference by index.
     pub fn render(
         &self,
-        input: &[u8],
+        input: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
     ) -> Result<Vec<u8>, JsError> {
-        self.inner
-            .render(render_input(input, assets))
-            .map_err(|error| to_js(&error))
+        let (bytes, assets) = self.copy_input(&input, assets, None)?;
+        let input = rentnerpdf::RenderInput::new(&bytes).with_assets(assets);
+        self.inner.render(input).map_err(|error| to_js(&error))
     }
 
     /// Cache sizes and hit counts as a plain object, like the Node-API
@@ -359,12 +358,14 @@ impl Engine {
     #[wasm_bindgen(js_name = renderDetailed, unchecked_return_type = "RenderResult")]
     pub fn render_detailed(
         &self,
-        input: &[u8],
+        input: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
     ) -> Result<JsValue, JsError> {
+        let (bytes, assets) = self.copy_input(&input, assets, None)?;
+        let input = rentnerpdf::RenderInput::new(&bytes).with_assets(assets);
         let output = self
             .inner
-            .render_detailed(render_input(input, assets))
+            .render_detailed(input)
             .map_err(|error| to_js(&error))?;
         render_result(&output)
     }
@@ -374,13 +375,19 @@ impl Engine {
     #[wasm_bindgen(js_name = renderMarkup)]
     pub fn render_markup(
         &self,
-        markup: &[u8],
+        markup: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
         #[wasm_bindgen(unchecked_param_type = "DataChannel | undefined")] channel: JsValue,
     ) -> Result<Vec<u8>, JsError> {
-        self.inner
-            .render(markup_input(markup, assets, &channel)?)
-            .map_err(|error| to_js(&error))
+        let channel = markup_channel(&channel)?;
+        let (bytes, assets) = self.copy_input(&markup, assets, channel.as_ref())?;
+        let input = rentnerpdf::RenderInput::markup(&bytes).with_assets(assets);
+        let input = if let Some(channel) = channel {
+            input.with_channel(channel)
+        } else {
+            input
+        };
+        self.inner.render(input).map_err(|error| to_js(&error))
     }
 
     /// Renders markup like `renderMarkup` and returns the result like
@@ -388,15 +395,49 @@ impl Engine {
     #[wasm_bindgen(js_name = renderMarkupDetailed, unchecked_return_type = "RenderResult")]
     pub fn render_markup_detailed(
         &self,
-        markup: &[u8],
+        markup: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
         #[wasm_bindgen(unchecked_param_type = "DataChannel | undefined")] channel: JsValue,
     ) -> Result<JsValue, JsError> {
+        let channel = markup_channel(&channel)?;
+        let (bytes, assets) = self.copy_input(&markup, assets, channel.as_ref())?;
+        let input = rentnerpdf::RenderInput::markup(&bytes).with_assets(assets);
+        let input = if let Some(channel) = channel {
+            input.with_channel(channel)
+        } else {
+            input
+        };
         let output = self
             .inner
-            .render_detailed(markup_input(markup, assets, &channel)?)
+            .render_detailed(input)
             .map_err(|error| to_js(&error))?;
         render_result(&output)
+    }
+}
+
+type InputBuffers = (Vec<u8>, Vec<Vec<u8>>);
+
+impl Engine {
+    fn copy_input(
+        &self,
+        input: &Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        channel: Option<&rentnerpdf::ir::DataChannel>,
+    ) -> Result<InputBuffers, JsError> {
+        let assets = assets.unwrap_or_default();
+        let length = |asset: &Uint8Array| asset.length() as usize;
+        self.limits
+            .check_input_sizes(length(input), assets.iter().map(length))
+            .map_err(|error| to_js(&error))?;
+        if let Some(channel) = channel {
+            channel
+                .check_buffers(assets.len(), |index| assets.get(index).map(length))
+                .map_err(|error| to_js(&error))?;
+        }
+        Ok((
+            input.to_vec(),
+            assets.iter().map(Uint8Array::to_vec).collect(),
+        ))
     }
 }
 

@@ -11,6 +11,8 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import typescript from 'typescript/package.json' with { type: 'json' }
 
+import { rewriteDeclarations } from './rewrite-declarations.ts'
+
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = resolve(root, 'dist')
 if (dirname(output) !== resolve(root)) {
@@ -29,6 +31,8 @@ const { error, status } = spawnSync(process.execPath, [compiler], {
 })
 if (error !== undefined) throw error
 if (status !== 0) process.exit(status ?? 1)
+
+rewriteDeclarations(output)
 
 // Copy locally built bindings and declarations next to the compiled loaders.
 // The release assembler supplies the full engine matrix.

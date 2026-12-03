@@ -9,7 +9,9 @@
 //! values; body text takes the values of the page it starts on, and a
 //! changed value lays the document out again (bounded, see `layout`).
 
+use crate::error::Error;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use super::paginate::{FragmentKind, Pagination};
 use super::tree::{BoxId, BoxKind, BoxTree};
@@ -51,11 +53,11 @@ pub(super) struct PageFacts {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct MarkerValues {
     /// In effect where the page starts: the last value set before it.
-    pub(super) entry: Option<String>,
-    pub(super) first: Option<String>,
-    pub(super) last: Option<String>,
+    pub(super) entry: Option<Arc<str>>,
+    pub(super) first: Option<Arc<str>>,
+    pub(super) last: Option<Arc<str>>,
     /// The first value, if it is set before any content of the page.
-    pub(super) start: Option<String>,
+    pub(super) start: Option<Arc<str>>,
 }
 
 impl MarkerValues {
@@ -69,7 +71,7 @@ impl MarkerValues {
                 None => self.entry.as_ref(),
             },
         };
-        value.map_or("", String::as_str)
+        value.map_or("", AsRef::as_ref)
     }
 }
 
@@ -87,63 +89,90 @@ impl Facts {
     }
 
     /// The text of `segments` on page `page`.
-    pub(super) fn resolve(&self, segments: &[Segment], page: usize) -> String {
+    pub(super) fn resolve(
+        &self,
+        segments: &[Segment],
+        page: usize,
+        limit: usize,
+    ) -> Result<String, Error> {
         let Some(facts) = self.pages.get(page) else {
-            return String::new();
+            return Ok(String::new());
         };
-        let mut text = String::new();
-        for segment in segments {
-            match segment {
-                Segment::Text(literal) => text.push_str(literal),
-                Segment::PageNumber(format) => {
-                    text.push_str(&format_number(facts.number, format.unwrap_or(facts.format)));
-                }
-                Segment::TotalPages(scope, format) => {
-                    let count = match scope {
-                        PageScope::Document => self.total(),
-                        PageScope::Section => facts.section_pages,
-                    };
-                    text.push_str(&format_number(count as u64, *format));
-                }
-                Segment::Marker(name, select) => {
-                    if let Some(values) = facts.markers.get(*name) {
-                        text.push_str(values.select(*select));
-                    }
-                }
-            }
-        }
-        text
+        fill_text(
+            segments,
+            limit,
+            facts.number,
+            facts.format,
+            |scope| match scope {
+                PageScope::Document => self.total(),
+                PageScope::Section => facts.section_pages,
+            },
+            |name, select| {
+                facts
+                    .markers
+                    .get(name)
+                    .map_or("", |values| values.select(select))
+            },
+        )
     }
 }
 
-/// Estimated values for shaping text before pagination: the template's
-/// first page number, the number of templates as page count and the first
-/// value each marker gets in the document.
-pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> String {
+/// Estimated values for shaping text before pagination.
+pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> Result<String, Error> {
     let numbering = tree
         .templates
         .get(field.template)
         .map(|template| template.numbering);
     let number = numbering.and_then(|numbering| numbering.start).unwrap_or(1);
     let format = numbering.map_or(PageNumberFormat::Decimal, |numbering| numbering.format);
+    fill_text(
+        &field.segments,
+        tree.max_text_bytes,
+        u64::from(number),
+        format,
+        |_| tree.templates.len().max(1),
+        |name, _| {
+            tree.marker_first_values
+                .get(name)
+                .and_then(Option::as_deref)
+                .unwrap_or("")
+        },
+    )
+}
+
+fn fill_text<'a>(
+    segments: &[Segment],
+    limit: usize,
+    number: u64,
+    format: PageNumberFormat,
+    count: impl Fn(PageScope) -> usize,
+    marker: impl Fn(usize, MarkerSelect) -> &'a str,
+) -> Result<String, Error> {
     let mut text = String::new();
-    for segment in &field.segments {
+    for segment in segments {
+        let mut push_number = |value, style| -> Result<(), Error> {
+            if matches!(
+                style,
+                PageNumberFormat::UpperAlpha | PageNumberFormat::LowerAlpha
+            ) {
+                crate::text::check_text_bytes(text.len().saturating_add(alpha_len(value)), limit)?;
+            }
+            push_field(&mut text, &format_number(value, style), limit)
+        };
         match segment {
-            Segment::Text(literal) => text.push_str(literal),
-            Segment::PageNumber(own) => {
-                text.push_str(&format_number(u64::from(number), own.unwrap_or(format)));
-            }
-            Segment::TotalPages(_, format) => {
-                text.push_str(&format_number(tree.templates.len().max(1) as u64, *format));
-            }
-            Segment::Marker(name, _) => {
-                if let Some(Some(value)) = tree.marker_first_values.get(*name) {
-                    text.push_str(value);
-                }
-            }
+            Segment::PageNumber(own) => push_number(number, own.unwrap_or(format))?,
+            Segment::TotalPages(scope, own) => push_number(count(*scope) as u64, *own)?,
+            Segment::Text(literal) => push_field(&mut text, literal, limit)?,
+            Segment::Marker(name, select) => push_field(&mut text, marker(*name, *select), limit)?,
         }
     }
-    text
+    Ok(text)
+}
+
+fn push_field(text: &mut String, part: &str, limit: usize) -> Result<(), Error> {
+    crate::text::check_text_bytes(text.len().saturating_add(part.len()), limit)?;
+    text.push_str(part);
+    Ok(())
 }
 
 /// A page number in `style`. Roman numerals cover 1–3,999 and fall back
@@ -197,16 +226,17 @@ fn alpha(value: u64, base: u8) -> String {
     };
     // 26 letters; the letter repeats once more every 26 pages.
     let letter = char::from(base + u8::try_from(index % 26).unwrap_or(0));
-    let count = usize::try_from(index / 26 + 1)
-        .unwrap_or(usize::MAX)
-        .min(1_000);
-    std::iter::repeat_n(letter, count).collect()
+    std::iter::repeat_n(letter, alpha_len(value)).collect()
+}
+
+fn alpha_len(value: u64) -> usize {
+    (value.saturating_sub(1) / 26 + 1).min(1_000) as usize
 }
 
 /// A marker set on a page, in document order.
 struct Assignment<'t> {
     name: usize,
-    value: &'t str,
+    value: &'t Arc<str>,
     /// Set before any line or atomic box of the page.
     at_start: bool,
 }
@@ -215,7 +245,7 @@ struct Assignment<'t> {
 pub(super) fn collect(tree: &BoxTree, pagination: &Pagination) -> Facts {
     let mut pages = Vec::with_capacity(pagination.pages.len());
     let mut first_pages = HashMap::new();
-    let mut current: Vec<Option<String>> = vec![None; tree.marker_names.len()];
+    let mut current: Vec<Option<Arc<str>>> = vec![None; tree.marker_names.len()];
     let mut number: u64 = 0;
     for (index, page) in pagination.pages.iter().enumerate() {
         let template = tree.templates.get(page.template);
@@ -242,28 +272,25 @@ pub(super) fn collect(tree: &BoxTree, pagination: &Pagination) -> Facts {
                 walker.fragment(fragment.node, &fragment.kind);
             }
         }
-        let mut markers = Vec::with_capacity(current.len());
-        for (name, entry) in current.iter_mut().enumerate() {
-            let mut values = MarkerValues {
+        let mut markers: Vec<_> = current
+            .iter()
+            .map(|entry| MarkerValues {
                 entry: entry.clone(),
                 ..MarkerValues::default()
+            })
+            .collect();
+        for assignment in assignments {
+            let Some(values) = markers.get_mut(assignment.name) else {
+                continue;
             };
-            for assignment in assignments
-                .iter()
-                .filter(|assignment| assignment.name == name)
-            {
-                if values.first.is_none() {
-                    values.first = Some(assignment.value.to_owned());
-                    if assignment.at_start {
-                        values.start = Some(assignment.value.to_owned());
-                    }
+            if values.first.is_none() {
+                values.first = Some(Arc::clone(assignment.value));
+                if assignment.at_start {
+                    values.start = Some(Arc::clone(assignment.value));
                 }
-                values.last = Some(assignment.value.to_owned());
             }
-            if let Some(last) = &values.last {
-                *entry = Some(last.clone());
-            }
-            markers.push(values);
+            values.last = Some(Arc::clone(assignment.value));
+            current[assignment.name] = Some(Arc::clone(assignment.value));
         }
         pages.push(PageFacts {
             number,
@@ -358,7 +385,7 @@ impl<'t> Walker<'t, '_> {
 impl BoxTree {
     /// Texts with placeholders in the content whose values on the page they
     /// start on differ from those they were laid out with.
-    pub(super) fn pending_body_fields(&self, facts: &Facts) -> Vec<(BoxId, String)> {
+    pub(super) fn pending_body_fields(&self, facts: &Facts) -> Result<Vec<(BoxId, String)>, Error> {
         let mut pending = Vec::new();
         for &id in &self.body_fields {
             let Some(&page) = facts.first_pages.get(&id) else {
@@ -367,13 +394,15 @@ impl BoxTree {
             if let BoxKind::Text(leaf) = &self.node(id).kind
                 && let Some(fields) = &leaf.fields
             {
-                let text = facts.resolve(&fields.segments, page);
+                let text = facts
+                    .resolve(&fields.segments, page, self.max_text_bytes)
+                    .map_err(|error| error.at(self.path(id)))?;
                 if text != fields.current {
                     pending.push((id, text));
                 }
             }
         }
-        pending
+        Ok(pending)
     }
 
     /// Shapes the pending texts for the next layout pass.

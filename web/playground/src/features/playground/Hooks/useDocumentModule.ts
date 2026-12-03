@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { compileSource } from '../../../lib/document/compile.ts'
+import { bindSource } from '../../../lib/document/engine.ts'
 import type {
     DocumentModuleState,
     DocumentRenderHandler,
@@ -35,7 +36,7 @@ export function useDocumentModule(): {
             request.current = controller
             const load = async () => {
                 timer.current = undefined
-                if (source === '') {
+                if (source.trim() === '') {
                     setModule(idle)
                     return
                 }
@@ -46,7 +47,12 @@ export function useDocumentModule(): {
                 setModule((previous) =>
                     document === undefined
                         ? { ...previous, status: 'failed', problems }
-                        : { status: 'ready', document, problems, signal },
+                        : {
+                              status: 'ready',
+                              document: bindSource(document, signal),
+                              problems,
+                              signal,
+                          },
                 )
             }
 

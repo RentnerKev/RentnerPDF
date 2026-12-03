@@ -31,16 +31,16 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Descr
 
 ## Performance
 
-From the [benchmark report](docs/benchmarks.md): GitHub-hosted Linux runners with 4 vCPUs, Node.js 24, 02.12.2026, against React-PDF 4.9.2 and pdfmake 0.3.15; every output passes the same correctness gate.
+From the [benchmark report](docs/benchmarks.md): GitHub-hosted Linux runners with 4 vCPUs, Node.js 24, 03.12.2026, against React-PDF 4.9.2 and pdfmake 0.3.15. The numbers shown passed the same correctness gate.
 
 | Focus area                                          | RentnerPDF           | pdfmake             | React-PDF           |
 | --------------------------------------------------- | -------------------- | ------------------- | ------------------- |
-| Mass generation: 10,000 invoices on 4 workers       | 697 docs/s, 199 MiB  | 54 docs/s, 1.25 GiB | 43 docs/s, 7.99 GiB |
-| Event loop while serving invoices: timer drift p99  | 3.2 ms at 961 PDFs/s | 224 ms at 37 PDFs/s | 306 ms at 29 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 1.38 s, 579 MiB      | not supported       | not supported       |
-| 100-page text report                                | 143 ms, 210 MiB      | 869 ms, 594 MiB     | 3.80 s, 1.37 GiB    |
+| Mass generation: 10,000 invoices on 4 workers       | 943 docs/s, 203 MiB  | 75 docs/s, 1.23 GiB | 60 docs/s, 7.59 GiB |
+| Event loop while serving invoices: timer drift p99  | 3.8 ms at 749 PDFs/s | 323 ms at 27 PDFs/s | 457 ms at 20 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 798 ms, 642 MiB      | not supported       | not supported       |
+| 100-page text report                                | 108 ms, 204 MiB      | 681 ms, 589 MiB     | 3.04 s, 1.69 GiB    |
 
-The report also covers the WebAssembly engine, every case where another library wins, a local run on Windows and how to reproduce each number.
+The report also covers the WebAssembly engine, cases where another library wins, and how to reproduce each number.
 
 ## Requirements
 

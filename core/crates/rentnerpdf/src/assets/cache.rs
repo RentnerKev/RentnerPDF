@@ -15,7 +15,7 @@
 //! stores its SVGs for later renders.
 
 use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::{Asset, Kind};
@@ -26,17 +26,17 @@ pub(crate) const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
 
 pub(crate) struct AssetCache {
     max_bytes: usize,
+    hashes: RandomState,
     state: Mutex<State>,
 }
 
 #[derive(Default)]
 struct State {
-    /// Entries by key; a bucket holds hash collisions.
-    entries: HashMap<Key, Vec<Entry>>,
+    entries: HashMap<Key, Entry>,
+    oldest: Option<Key>,
+    newest: Option<Key>,
     /// Sum of the entries' costs.
     bytes: usize,
-    /// Increases with every use, for least-recently-used eviction.
-    clock: u64,
     /// The newest font generation; SVGs of older ones are not stored.
     fonts: u64,
 }
@@ -52,11 +52,11 @@ struct Key {
 }
 
 impl Key {
-    fn new(kind: Kind, fonts: u64, bytes: &[u8]) -> Self {
+    fn new(kind: Kind, fonts: u64, hash: u64) -> Self {
         Self {
             kind,
             fonts: if kind.uses_fonts() { fonts } else { 0 },
-            hash: content_hash(bytes),
+            hash,
         }
     }
 }
@@ -65,8 +65,13 @@ struct Entry {
     source: Arc<Vec<u8>>,
     asset: Asset,
     cost: usize,
-    used: u64,
+    older: Option<Key>,
+    newer: Option<Key>,
 }
+
+// Include map capacity, the shared source allocation and the LRU links even
+// for empty files. The decoded asset already accounts for its source bytes.
+const ENTRY_OVERHEAD: usize = 2 * (size_of::<Key>() + size_of::<Entry>()) + 64;
 
 impl AssetCache {
     /// A cache that holds assets of about `max_bytes` in total; `0`
@@ -74,6 +79,7 @@ impl AssetCache {
     pub(crate) fn new(max_bytes: usize) -> Self {
         Self {
             max_bytes,
+            hashes: RandomState::new(),
             state: Mutex::new(State::default()),
         }
     }
@@ -85,16 +91,15 @@ impl AssetCache {
         let mut state = self.state();
         state.fonts = state.fonts.max(generation);
         let current = state.fonts;
-        let mut freed = 0;
-        state.entries.retain(|key, bucket| {
-            if key.kind.uses_fonts() && key.fonts < current {
-                freed += bucket.iter().map(|entry| entry.cost).sum::<usize>();
-                false
-            } else {
-                true
-            }
-        });
-        state.bytes = state.bytes.saturating_sub(freed);
+        let stale: Vec<Key> = state
+            .entries
+            .keys()
+            .copied()
+            .filter(|key| key.kind.uses_fonts() && key.fonts < current)
+            .collect();
+        for key in stale {
+            state.remove(key);
+        }
     }
 
     /// The cached asset with the same kind and bytes (and, for kinds that
@@ -114,7 +119,7 @@ impl AssetCache {
         if self.max_bytes == 0 {
             return read(Arc::new(bytes));
         }
-        let key = Key::new(kind, fonts, &bytes);
+        let key = Key::new(kind, fonts, self.hashes.hash_one(&bytes));
         if let Some(asset) = self.state().find(key, &bytes) {
             return Ok(asset);
         }
@@ -136,7 +141,10 @@ impl AssetCache {
     }
 
     fn insert(&self, key: Key, source: Arc<Vec<u8>>, asset: Asset) -> Asset {
-        let cost = asset.cost();
+        let cost = asset
+            .cost()
+            .saturating_add(source.capacity() - source.len())
+            .saturating_add(ENTRY_OVERHEAD);
         let mut state = self.state();
         // Another render may have read the same bytes meanwhile.
         if let Some(existing) = state.find(key, &source) {
@@ -144,67 +152,77 @@ impl AssetCache {
         }
         // Parsed with fonts that a registration has replaced since.
         let stale = key.kind.uses_fonts() && key.fonts < state.fonts;
-        if cost > self.max_bytes || stale {
+        // A different source with the same hash is decoded independently.
+        if cost > self.max_bytes || stale || state.entries.contains_key(&key) {
             return asset;
         }
-        state.clock += 1;
-        let used = state.clock;
-        state.bytes = state.bytes.saturating_add(cost);
-        state.entries.entry(key).or_default().push(Entry {
-            source,
-            asset: asset.clone(),
-            cost,
-            used,
-        });
-        while state.bytes > self.max_bytes && state.evict_oldest() {}
+        while state.bytes > self.max_bytes - cost {
+            let Some(oldest) = state.oldest else { break };
+            state.remove(oldest);
+        }
+        state.entries.insert(
+            key,
+            Entry {
+                source,
+                asset: asset.clone(),
+                cost,
+                older: None,
+                newer: None,
+            },
+        );
+        state.bytes += cost;
+        state.append(key);
         asset
     }
 }
 
 impl State {
     fn find(&mut self, key: Key, bytes: &[u8]) -> Option<Asset> {
-        self.clock += 1;
-        let clock = self.clock;
-        let entry = self
-            .entries
-            .get_mut(&key)?
-            .iter_mut()
-            .find(|entry| entry.source.as_slice() == bytes)?;
-        entry.used = clock;
-        Some(entry.asset.clone())
-    }
-
-    /// Removes the least recently used entry; `false` when there is none.
-    fn evict_oldest(&mut self) -> bool {
-        let Some((key, index)) = self
-            .entries
-            .iter()
-            .flat_map(|(key, bucket)| {
-                bucket
-                    .iter()
-                    .enumerate()
-                    .map(move |(index, entry)| (entry.used, *key, index))
-            })
-            .min_by_key(|(used, _, _)| *used)
-            .map(|(_, key, index)| (key, index))
-        else {
-            return false;
-        };
-        if let Some(bucket) = self.entries.get_mut(&key) {
-            let entry = bucket.swap_remove(index);
-            self.bytes = self.bytes.saturating_sub(entry.cost);
-            if bucket.is_empty() {
-                self.entries.remove(&key);
-            }
+        let entry = self.entries.get(&key)?;
+        if entry.source.as_slice() != bytes {
+            return None;
         }
-        true
+        let asset = entry.asset.clone();
+        if self.newest != Some(key) {
+            let (older, newer) = (entry.older, entry.newer);
+            self.unlink(older, newer);
+            self.append(key);
+        }
+        Some(asset)
     }
-}
 
-fn content_hash(bytes: &[u8]) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    hasher.finish()
+    fn remove(&mut self, key: Key) {
+        if let Some(entry) = self.entries.remove(&key) {
+            self.unlink(entry.older, entry.newer);
+            self.bytes -= entry.cost;
+        }
+    }
+
+    fn unlink(&mut self, older: Option<Key>, newer: Option<Key>) {
+        if let Some(entry) = older.and_then(|key| self.entries.get_mut(&key)) {
+            entry.newer = newer;
+        } else {
+            self.oldest = newer;
+        }
+        if let Some(entry) = newer.and_then(|key| self.entries.get_mut(&key)) {
+            entry.older = older;
+        } else {
+            self.newest = older;
+        }
+    }
+
+    fn append(&mut self, key: Key) {
+        if let Some(entry) = self.newest.and_then(|last| self.entries.get_mut(&last)) {
+            entry.newer = Some(key);
+        } else {
+            self.oldest = Some(key);
+        }
+        if let Some(entry) = self.entries.get_mut(&key) {
+            entry.older = self.newest;
+            entry.newer = None;
+        }
+        self.newest = Some(key);
+    }
 }
 
 #[cfg(test)]

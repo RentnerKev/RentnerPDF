@@ -288,7 +288,8 @@ fn markers_follow_the_content_with_first_last_start_and_first_except() {
         .map(|page| &page.markers[0])
         .collect();
     assert_eq!(markers.len(), 3);
-    let value = |value: &Option<String>| value.clone().unwrap_or_default();
+    let value =
+        |value: &Option<std::sync::Arc<str>>| value.as_deref().unwrap_or_default().to_owned();
     assert_eq!(
         (
             value(&markers[0].first),

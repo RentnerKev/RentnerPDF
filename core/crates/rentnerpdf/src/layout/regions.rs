@@ -106,7 +106,9 @@ impl BoxTree {
             let text = match self.nodes.get(node).map(|node| &node.kind) {
                 Some(BoxKind::Text(leaf)) => match &leaf.fields {
                     Some(fields) => {
-                        let text = facts.resolve(&fields.segments, page);
+                        let text = facts
+                            .resolve(&fields.segments, page, self.max_text_bytes)
+                            .map_err(|error| error.at(self.path(BoxId::from_index(node))))?;
                         if text == fields.current {
                             continue;
                         }

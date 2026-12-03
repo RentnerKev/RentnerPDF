@@ -138,16 +138,7 @@ impl<'a> Typesetter<'a> {
     ) -> Result<ShapedText, Error> {
         // Paragraph granularity of cancellation (concurrency model).
         self.context.cancel.check()?;
-        if text.len() > self.context.limits.max_text_bytes {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                format!(
-                    "the text has {} bytes, the limit is {}",
-                    text.len(),
-                    self.context.limits.max_text_bytes
-                ),
-            ));
-        }
+        check_text_bytes(text.len(), self.context.limits.max_text_bytes)?;
         style.validate()?;
         let text = white_space(text);
         let fonts = self.context.fonts;
@@ -196,4 +187,14 @@ impl ShapedText {
     pub(crate) fn height_at(&self, style: &ParagraphStyle, max_width: f32) -> f32 {
         lines::height_at(self, style, max_width)
     }
+}
+
+pub(crate) fn check_text_bytes(bytes: usize, limit: usize) -> Result<(), Error> {
+    if bytes > limit {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("the text has {bytes} bytes, the limit is {limit}"),
+        ));
+    }
+    Ok(())
 }

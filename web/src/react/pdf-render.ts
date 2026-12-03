@@ -69,6 +69,7 @@ export function schedulePdfRender({
     engine,
     debounceMs,
     update,
+    onRendered,
 }: PdfRenderSchedule): () => void {
     const controller = new AbortController()
     const { signal } = controller
@@ -80,6 +81,7 @@ export function schedulePdfRender({
             const result = await renderer.renderDetailed(document, { signal })
             if (signal.aborted) return
             update(rendered(result))
+            onRendered?.()
         } catch (error) {
             if (!signal.aborted) update(failed(error))
         }

@@ -15,8 +15,8 @@ use super::color::{Color, parse_color};
 use super::decl::LineHeight;
 use super::units::{Length, UnitContext};
 use super::values::{
-    CssValueSyntax, Quantity, VarError, eval_quantity, font_families, split_top_level_with,
-    substitute_vars,
+    CssValueSyntax, MAX_VALUE_BYTES, Quantity, VarCache, VarError, eval_quantity, font_families,
+    split_top_level_with, substitute_vars,
 };
 use css::read_theme_css;
 pub(crate) use issue::ThemeIssue;
@@ -143,6 +143,13 @@ impl Theme {
             issues.push(ThemeIssue::TooManyVariables);
         }
         for (name, value) in options.variables.iter().take(MAX_VARIABLES) {
+            if value.len() > MAX_VALUE_BYTES || name.len() > MAX_VALUE_BYTES {
+                issues.push(ThemeIssue::VariableBudget {
+                    name: name.chars().take(64).collect(),
+                    origin: Origin::Variables,
+                });
+                continue;
+            }
             let reset = name == "--*" || name.ends_with("-*");
             if reset && !value.trim().eq_ignore_ascii_case("initial") {
                 issues.push(ThemeIssue::Css {
@@ -179,18 +186,20 @@ impl Theme {
         let mut issues = Vec::new();
         let lookup = |name: &str| source.lookup(name).map(|entry| entry.value.as_str());
         let names = source.names();
-        let mut vars = HashMap::with_capacity(names.len());
+        let mut cache = VarCache::default();
         for name in names {
             let Some(entry) = source.lookup(name) else {
                 continue;
             };
-            match substitute_vars(&entry.value, &lookup, MAX_VAR_DEPTH) {
-                Ok(resolved) => {
-                    vars.insert(Box::from(name), resolved.into_boxed_str());
-                }
+            match cache.resolve(name, &entry.value, &lookup, MAX_VAR_DEPTH) {
+                Ok(()) => {}
                 Err(VarError::Undefined(missing)) => issues.push(ThemeIssue::UndefinedVariable {
                     name: name.to_owned(),
                     missing,
+                    origin: entry.origin,
+                }),
+                Err(VarError::Budget) => issues.push(ThemeIssue::VariableBudget {
+                    name: name.to_owned(),
                     origin: entry.origin,
                 }),
                 Err(VarError::TooDeep | VarError::Malformed) => {
@@ -203,7 +212,7 @@ impl Theme {
         }
         let mut theme = Self {
             units,
-            vars,
+            vars: cache.into_values(),
             colors: HashMap::new(),
             spacing: None,
             spacing_named: HashMap::new(),
@@ -358,7 +367,7 @@ impl Theme {
     /// Resolves `var()` references in an arbitrary value against this theme.
     pub(crate) fn substitute(&self, text: &str) -> Option<String> {
         let lookup = |name: &str| self.vars.get(name).map(AsRef::as_ref);
-        substitute_vars(text, &lookup, MAX_VAR_DEPTH).ok()
+        substitute_vars(text, &lookup, MAX_VAR_DEPTH, None).ok()
     }
 
     pub(crate) fn color(&self, key: &str) -> Option<Color> {

@@ -97,7 +97,7 @@
         "bench:publish": "bun run --cwd benchmarks publish-report",
         "rust:format": "cd core && cargo fmt --all",
         "rust:format:check": "cd core && cargo fmt --all --check",
-        "rust:lint": "cd core && cargo clippy --locked --workspace --all-targets --all-features",
+        "rust:lint": "cd core && cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
         "rust:test": "cd core && cargo test --locked --workspace",
         "rust:wasm": "cd core && cargo build --locked -p rentnerpdf-wasm --target wasm32-unknown-unknown",
         "ir:generate": "cd core && cargo run --locked -q -p rentnerpdf --features typescript --example generate-ir-types",

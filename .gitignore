@@ -11,6 +11,7 @@ coverage/
 Thumbs.db
 .idea/
 .vscode/
+/.claude/
 
 # Rust build output
 core/target/

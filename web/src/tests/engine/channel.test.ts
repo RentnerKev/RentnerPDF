@@ -69,6 +69,42 @@ const encodePage = (...nodes: NodeInput[]) =>
     encodeDocument(document({}, [page({}, nodes)]))
 
 describe('the columnar channel', () => {
+    test('transfers exactly the ASCII bytes and used typed array cells', () => {
+        const channel = new ColumnarChannel()
+        const rows = [
+            { name: 'invoice \n', cents: 100 },
+            { name: '\u0000\tUSD', cents: null },
+        ]
+        for (let index = 0; index < 3; index++) {
+            channel.text(rows, 'name', 'table')
+            channel.values(rows, 'cents', 'table')
+        }
+        const assets: Uint8Array<ArrayBuffer>[] = []
+        channel.finish((asset) => assets.push(asset) - 1)
+        const clone = structuredClone(assets, {
+            transfer: assets.map(({ buffer }) => buffer),
+        })
+        expect(assets.map(({ byteLength }) => byteLength)).toEqual([0, 0, 0])
+        expect(clone.map(({ byteLength }) => byteLength)).toEqual([42, 24, 48])
+        expect(
+            clone.every(
+                ({ buffer, byteLength }) => buffer.byteLength === byteLength,
+            ),
+        ).toBe(true)
+        expect(new TextDecoder().decode(clone[0])).toBe(
+            'invoice \n\u0000\tUSD'.repeat(3),
+        )
+        expect(u32(clone[1])).toEqual([9, 14, 23, 28, 37, 42])
+        expect(f64(clone[2])).toEqual([
+            100,
+            Number.NaN,
+            100,
+            Number.NaN,
+            100,
+            Number.NaN,
+        ])
+    })
+
     test('mixed UTF-8 keeps exactly the bytes it can transfer', () => {
         const label = `€äü ${'a'.repeat(10_000)}`
         const { assets } = encodePage(

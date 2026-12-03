@@ -347,7 +347,9 @@ impl Engine {
             (FontOrigin::Default, options.default_fonts),
         ] {
             for font in fonts {
-                check_font_size(&font, registry.infos().len(), options.limits.max_font_bytes)?;
+                options
+                    .limits
+                    .check_font_size(font.len(), registry.infos().len())?;
                 registry.register(font, origin)?;
                 generation += 1;
             }
@@ -410,7 +412,8 @@ impl Engine {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let current = self.fonts();
-        check_font_size(&data, current.faces().len(), self.limits.max_font_bytes)?;
+        self.limits
+            .check_font_size(data.len(), current.faces().len())?;
         let mut registry = current.registry().clone();
         registry.register(data, origin)?;
         let next = FontSet::new(self.id, current.generation() + 1, registry);
@@ -419,6 +422,12 @@ impl Engine {
         *self.fonts.write().unwrap_or_else(PoisonError::into_inner) = next;
         self.assets.fonts_changed(generation);
         Ok(())
+    }
+
+    /// The resource limits used by this engine.
+    #[must_use]
+    pub fn limits(&self) -> &Limits {
+        &self.limits
     }
 
     /// The engine's current fonts: what renders that start now use.
@@ -637,17 +646,4 @@ impl Engine {
             diagnostics: output.diagnostics,
         })
     }
-}
-
-fn check_font_size(data: &[u8], count: usize, limit: usize) -> Result<(), Error> {
-    if data.len() > limit {
-        return Err(Error::new(
-            ErrorCode::LimitExceeded,
-            format!(
-                "font {count} has {} bytes, the limit is {limit}",
-                data.len()
-            ),
-        ));
-    }
-    Ok(())
 }

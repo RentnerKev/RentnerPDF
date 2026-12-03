@@ -61,6 +61,15 @@ const stoppedError = (trap: Error): Error =>
         cause: trap,
     })
 
+/** Rejects an oversized font before passing its bytes through the binding. */
+function checkFontSize(font: Uint8Array, limit: number): void {
+    if (font.byteLength > limit) {
+        throw new Error(
+            `LIMIT_EXCEEDED: font has ${font.byteLength} bytes, the limit is ${limit}`,
+        )
+    }
+}
+
 /** Creates an engine with its options and registers `fonts` in order. */
 function createInstance(
     binding: WasmBinding,
@@ -86,6 +95,7 @@ function createInstance(
     const engine = new binding.Engine(options)
     try {
         for (const [bytes, kind] of fonts) {
+            checkFontSize(bytes, engine.maxFontBytes)
             if (kind === 'user') engine.registerFont(bytes)
             else engine.registerDefaultFont(bytes)
         }
@@ -133,7 +143,7 @@ export function createWasmBackend(
     }
     let generation = restartsOf(binding)
     // Engines created again get the same options, so the same limits.
-    const { maxInputBytes, maxAssetBytes } = engine
+    const { maxInputBytes, maxAssetBytes, maxFontBytes } = engine
     // Why the module could not be instantiated again; the engine refuses
     // every further call then.
     let stopped: unknown
@@ -227,11 +237,11 @@ export function createWasmBackend(
                 ? []
                 : guard(() => binding.markupDebugPaths(markup)),
         stats: () => guard((target) => target.stats()),
-        registerFont: (font) =>
-            guard((target) => {
-                target.registerFont(font)
-                fonts.push([font, 'user'])
-            }),
+        registerFont: (font) => {
+            checkFontSize(font, maxFontBytes)
+            guard((target) => target.registerFont(font))
+            fonts.push([font, 'user'])
+        },
         close: () => {
             // An engine of an earlier or trapped instance is left to the
             // collector: freeing it could free memory of the current one.

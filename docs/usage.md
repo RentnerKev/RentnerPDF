@@ -35,7 +35,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 
 ## Install
 
-Requirements: Node.js 22.14+ or Bun 1.4+; React 19 only for `@rentnerkev/pdf/react`. What is tested where: [Compatibility](#compatibility).
+Requirements: Node.js 22.14+ or Bun 1.4+. TypeScript consumers need [TypeScript 5.7 or later](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-7.html#typedarrays-are-now-generic) for typed-array generics such as `Uint8Array<ArrayBuffer>` in the public declarations. The `@rentnerkev/pdf/react` entry requires React 19. See [Compatibility](#compatibility) for the CI matrix.
 
 Install the published package with `npm install @rentnerkev/pdf` (or `bun add @rentnerkev/pdf`). It bundles the native engines for Windows and Linux on x64 and ARM64, including glibc and musl on Linux, and the WebAssembly engine. `backend: 'auto'` loads the matching native binary or falls back to WebAssembly, including on macOS.
 
@@ -63,13 +63,13 @@ What runs where and what the repository's CI checks for it, on every pull reques
 
 ### Runtimes
 
-| Runtime                           | Engine                                            | Status                                                                     | Checked in CI                                                                                                                                                                                                                                            |
-| --------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js 22.14+                    | Native; WebAssembly where no native package loads | Supported                                                                  | Node.js 24: installs of the packed packages on all six native targets and of the WebAssembly package, the React smoke test, the TanStack Start `node-server` output. Node.js 22 and 26 do not run in CI                                                  |
-| Bun 1.4+                          | Native; WebAssembly where no native package loads | Supported                                                                  | Bun 1.4.5: the whole test suite (Linux x64), installs on glibc Linux and Windows (x64, arm64), the TanStack Start `bun` output and `vite dev`. Not on musl                                                                                               |
-| Browsers                          | WebAssembly in a Web Worker                       | Preview helpers; the bundler setup is manual ([details](#browser-preview)) | No browser runs: the worker protocol is tested over a `MessageChannel` and in a Bun `Worker`, `@rentnerkev/pdf/worker` is bundled for browsers without React or the native addon, and the packed WebAssembly package renders through the worker protocol |
-| Deno                              | –                                                 | Not tested                                                                 | –                                                                                                                                                                                                                                                        |
-| Cloudflare Workers, edge runtimes | –                                                 | Not supported yet ([recipe](recipes/cloudflare-workers.md))                | –                                                                                                                                                                                                                                                        |
+| Runtime                           | Engine                                                 | Status                                                                     | Checked in CI                                                                                                                                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node.js 22.14+                    | Native; WebAssembly when the native binary cannot load | Supported                                                                  | Node.js 24: installs of the packed `@rentnerkev/pdf` on all six native targets, a separate WebAssembly render with the same package, the React smoke test, the TanStack Start `node-server` output. Node.js 22 and 26 do not run in CI                 |
+| Bun 1.4+                          | Native; WebAssembly when the native binary cannot load | Supported                                                                  | Bun 1.4.5: the whole test suite (Linux x64), installs on glibc Linux and Windows (x64, arm64), the TanStack Start `bun` output and `vite dev`. Not on musl                                                                                             |
+| Browsers                          | WebAssembly in a Web Worker                            | Preview helpers; the bundler setup is manual ([details](#browser-preview)) | No browser runs: the worker protocol is tested over a `MessageChannel` and in a Bun `Worker`, `@rentnerkev/pdf/worker` is bundled for browsers without React or the native addon, and the packed `@rentnerkev/pdf` renders through the worker protocol |
+| Deno                              | –                                                      | Not tested                                                                 | –                                                                                                                                                                                                                                                      |
+| Cloudflare Workers, edge runtimes | –                                                      | Not supported yet ([recipe](recipes/cloudflare-workers.md))                | –                                                                                                                                                                                                                                                      |
 
 ### Platforms
 
@@ -97,7 +97,7 @@ What runs where and what the repository's CI checks for it, on every pull reques
 | Other Vite and Nitro apps                                       | `rentnerPdf()`                                | The plugin's unit tests and the TanStack Start check                                                                                                                                                                                                                                                  |
 | Next.js 16                                                      | `serverExternalPackages: ['@rentnerkev/pdf']` | Locally: Next.js 16.4.6 on Windows ([recipe](recipes/nextjs.md))                                                                                                                                                                                                                                      |
 | `node:http`, Express 5, Fastify 5, Hono 4, `Bun.serve`          | None                                          | Locally: Windows, Node.js 25 and Bun 1.4.5 ([recipe](recipes/node-and-bun.md))                                                                                                                                                                                                                        |
-| Tailwind CSS 4, `clsx`, `tailwind-merge` 3                      | [Editor support](#editor-support)             | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.1 in the test suite                                                                                                                                                    |
+| Tailwind CSS 4, `clsx`, `tailwind-merge` 3                      | [Editor support](#editor-support)             | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.2 in the test suite                                                                                                                                                    |
 | Cloudflare Workers, Next.js' edge runtime, Nitro's edge presets | –                                             | Not supported yet                                                                                                                                                                                                                                                                                     |
 
 ## IR versioning
@@ -143,11 +143,11 @@ Text sizes, spacing and colors are Tailwind CSS v4 utilities; `p-page` is Rentne
 
 ## Authoring paths
 
-| Path                                                   | Use it for                                                     | Imports                                                |
-| ------------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------ |
-| Own JSX runtime (`jsxImportSource: '@rentnerkev/pdf'`) | Node.js/Bun services without React; fastest, zero dependencies | `@rentnerkev/pdf`                                      |
-| React (`@rentnerkev/pdf/react`)                        | React projects: hooks, context, `use()`, the app's JSX setup   | `@rentnerkev/pdf/react` + engine from the main package |
-| Factories (`document()`, `page()`, `view()`, …)        | Generated documents, tools, tests; what both JSX paths build   | `@rentnerkev/pdf`                                      |
+| Path                                                   | Use it for                                                     | Imports                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------- |
+| Own JSX runtime (`jsxImportSource: '@rentnerkev/pdf'`) | Node.js/Bun services without React; fastest, zero dependencies | `@rentnerkev/pdf`                                       |
+| React (`@rentnerkev/pdf/react`)                        | React projects: hooks, context, `use()`, the app's JSX setup   | `@rentnerkev/pdf/react` + engine from `@rentnerkev/pdf` |
+| Factories (`document()`, `page()`, `view()`, …)        | Generated documents, tools, tests; what both JSX paths build   | `@rentnerkev/pdf`                                       |
 
 Both JSX paths use the same component names and props and render byte-identical PDFs, so switching is an import change.
 
@@ -406,7 +406,7 @@ const { pageCount, warnings, diagnostics } = await engine.renderDetailed(letter)
 const sameBytes: Uint8Array = engine.renderSync(letter)
 ```
 
-`render(element)` from the main package creates a default engine (bundled fonts, default options) on first use and reuses it; use your own engine for fonts, themes or `strict`.
+`render(element)` from `@rentnerkev/pdf` creates a default engine (bundled fonts, default options) on first use and reuses it; use your own engine for fonts, themes or `strict`.
 
 **Backends.** Both render the same input to the same bytes. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works. If its module crashes, the call rejects with `INTERNAL` (a bug in RentnerPDF) and the engine starts the module again for the next call; it registers the same font buffers again, so leave them unchanged.
 
@@ -418,7 +418,7 @@ const backend = wasm.backend // 'wasm'; 'auto' gives 'native' where the addon lo
 const version = wasm.version // the engine's version, the same as the package's
 ```
 
-`engine.version` is the version of the engine that renders: the native addon's or the WebAssembly build's, the same as the package version when all `@rentnerkev/pdf*` packages match.
+`engine.version` is the version of the native or WebAssembly engine used to render. Both engines bundled in the npm release carry the version of `@rentnerkev/pdf`.
 
 ### Cancellation
 
@@ -1335,7 +1335,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 ```
 
 - `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
-- Components are evaluated on the page; the worker receives the encoded document and transfers the PDF back. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
+- Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied when sent to the worker so they stay usable on the page. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
 - `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`. The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
 - `<PdfPreview>` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
 
@@ -1476,21 +1476,21 @@ Reasons: `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL` (split anyw
 
 Document content, images, fonts, SVGs and letterheads may come from untrusted users. The engine configuration comes from you. Each render in `renderMany()` receives its own budget. A document that exceeds a budget fails with `LIMIT_EXCEEDED` and the path in the document.
 
-| Limit                                                                   | Option                    | Default       | Guards against                                          |
-| ----------------------------------------------------------------------- | ------------------------- | ------------- | ------------------------------------------------------- |
-| Encoded document (IR JSON or React markup)                              | `maxInputBytes`           | 256 MiB       | Oversized requests                                      |
-| Pages, including pages created by overflow                              | `maxPages`                | 100,000       | Runaway pagination                                      |
-| Content nodes (table rows and cells count)                              | `maxNodes`                | 10,000,000    | Huge trees                                              |
-| Nesting depth below a page                                              | `maxDepth`                | 60            | Deep recursion                                          |
-| Bytes of one `className`                                                | `maxClassNameBytes`       | 16 KiB        | Expensive class parsing                                 |
-| Classes in one `className`                                              | `maxClasses`              | 512           | Expensive class parsing                                 |
-| Asset bytes of one render (images, SVGs, PDFs, attachments, table data) | `maxAssetBytes`           | 256 MiB       | Memory                                                  |
-| Pixels of one image, read from its header before decoding               | `maxImagePixels`          | 100,000,000   | Decompression bombs                                     |
-| Combined raster pixels of one render                                    | `maxTotalImagePixels`     | 1,000,000,000 | Cumulative image decoding and memory                    |
-| Estimated work of parsing and embedding letterheads                     | `maxLetterheadParseBytes` | 256 MiB       | Expensive object traversal and stream expansion         |
-| Elements of one SVG as it will be drawn¹                                | `maxSvgElements`          | 200,000       | SVG bombs                                               |
-| UTF-8 bytes of one paragraph or table cell                              | `maxTextBytes`            | 4 MiB         | Shaping memory (about 20 bytes per byte of text)        |
-| Bytes of one font file, checked when the engine registers it            | `maxFontBytes`            | 64 MiB        | Font memory; `createEngine()` or `registerFont()` fails |
+| Limit                                                                         | Option                    | Default       | Guards against                                          |
+| ----------------------------------------------------------------------------- | ------------------------- | ------------- | ------------------------------------------------------- |
+| Encoded document (IR JSON or React markup)                                    | `maxInputBytes`           | 256 MiB       | Oversized requests                                      |
+| Pages, including pages created by overflow                                    | `maxPages`                | 100,000       | Runaway pagination                                      |
+| Content nodes, including table rows, cells, text parts and marker assignments | `maxNodes`                | 10,000,000    | Huge trees and page marker state                        |
+| Nesting depth below a page                                                    | `maxDepth`                | 60            | Deep recursion                                          |
+| Bytes of one `className`, inline CSS value or marker name                     | `maxClassNameBytes`       | 16 KiB        | Expensive style parsing and marker names                |
+| Classes in one `className`                                                    | `maxClasses`              | 512           | Expensive class parsing                                 |
+| Asset bytes of one render (images, SVGs, PDFs, attachments, table data)       | `maxAssetBytes`           | 256 MiB       | Memory                                                  |
+| Pixels of one image, read from its header before decoding                     | `maxImagePixels`          | 100,000,000   | Decompression bombs                                     |
+| Combined raster pixels of one render                                          | `maxTotalImagePixels`     | 1,000,000,000 | Cumulative image decoding and memory                    |
+| Estimated work of parsing and embedding letterheads                           | `maxLetterheadParseBytes` | 256 MiB       | Expensive object traversal and stream expansion         |
+| Elements of one SVG as it will be drawn¹                                      | `maxSvgElements`          | 200,000       | SVG bombs                                               |
+| UTF-8 bytes of one paragraph, table cell, or marker value                     | `maxTextBytes`            | 4 MiB         | Shaping memory, including resolved placeholders         |
+| Bytes of one font file, checked when the engine registers it                  | `maxFontBytes`            | 64 MiB        | Font memory; `createEngine()` or `registerFont()` fails |
 
 ¹ The converter counts each expanded element instance, including `<use>` copies and referenced clip geometry. It also charges each style rule, each group of up to 32 path segments or dash entries and each group of up to 32 gradient stops per painted element. All text processed for one SVG shares `maxTextBytes`.
 
@@ -1502,19 +1502,21 @@ The total pixel budget counts each referenced asset buffer once, including raste
 
 These fixed bounds also apply with `limits: 'unlimited'`.
 
-| Bound                                        | Value                                                                                                               | Result                                                             |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| JSON nesting                                 | 128 values                                                                                                          | `INVALID_DOCUMENT`                                                 |
-| React markup nesting, attributes per element | `maxDepth` + 4 levels (at most 256), 32 attributes                                                                  | `LIMIT_EXCEEDED`                                                   |
-| Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                                      | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`                         |
-| SVG structure                                | 256 levels of elements, `<use>` copies and gradient references, 16 levels of clip paths, and no reference cycles    | Cycles use `UNSUPPORTED_IMAGE`. Other bounds use `LIMIT_EXCEEDED`. |
-| SVG expansion                                | 1,000,000 expanded elements and 1,000,000 path segments and dash entries. An arc emits at most four cubic segments. | `LIMIT_EXCEEDED`                                                   |
-| SVG CSS                                      | 4 MiB of stylesheet text and fixed budgets for selector work and cascaded declarations                              | `LIMIT_EXCEEDED`                                                   |
-| Letterhead PDF structure                     | 128 object levels, 32 filters per decoded stream and 64 MiB per predictor row                                       | `LIMIT_EXCEEDED`                                                   |
-| Attachment names                             | 255 bytes; no `/`, `\`, `:`, control or bidirectional control characters; not `.` or `..`                           | `INVALID_DOCUMENT`                                                 |
-| Metadata                                     | `meta.lang` a BCP 47 tag; no control characters in text fields                                                      | `INVALID_DOCUMENT`                                                 |
-| Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides          | `INVALID_THEME` warnings; the rest is ignored                      |
-| Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                       | `INVALID_THEME` warnings; a missing entry file throws              |
+| Bound                                        | Value                                                                                                                            | Result                                                                      |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| JSON nesting                                 | 128 values                                                                                                                       | `INVALID_DOCUMENT`                                                          |
+| React markup nesting, attributes per element | `maxDepth` + 4 levels (at most 256), 32 attributes                                                                               | `LIMIT_EXCEEDED`                                                            |
+| Table columns, cell spans                    | 1,000 columns per table; `colSpan` 1–1,000, `rowSpan` 1–65,534                                                                   | `LIMIT_EXCEEDED`; spans `INVALID_DOCUMENT`                                  |
+| SVG structure                                | 256 levels of elements, `<use>` copies and gradient references, 16 levels of clip paths. DTDs and reference cycles are rejected. | DTDs and cycles use `UNSUPPORTED_IMAGE`. Depth bounds use `LIMIT_EXCEEDED`. |
+| SVG expansion                                | 1,000,000 expanded elements and 1,000,000 path segments and dash entries. An arc emits at most four cubic segments.              | `LIMIT_EXCEEDED`                                                            |
+| SVG CSS                                      | 4 MiB of stylesheet text and fixed budgets for selector work and cascaded declarations                                           | `LIMIT_EXCEEDED`                                                            |
+| Letterhead PDF structure                     | 128 object levels, 32 filters per decoded stream and 64 MiB per predictor row                                                    | `LIMIT_EXCEEDED`                                                            |
+| Attachment names                             | 255 bytes; no `/`, `\`, `:`, control or bidirectional control characters; not `.` or `..`                                        | `INVALID_DOCUMENT`                                                          |
+| Metadata                                     | `meta.lang` a BCP 47 tag; no control characters in text fields                                                                   | `INVALID_DOCUMENT`                                                          |
+| Theme CSS (`themeFromCss()`, `theme`)        | 4 MiB and 50,000 custom properties per stylesheet, 16 nesting levels, 256 stylesheets, 10,000 JS overrides                       | `INVALID_THEME` warnings; the rest is ignored                               |
+| Resolved theme variables                     | 16 KiB per value, 1,024 substitutions per value, and 16 MiB across retained variable names and values                            | `INVALID_THEME` warnings                                                    |
+| Table number formats                         | 256 bytes per prefix, suffix, decimal separator, or group separator                                                              | `LIMIT_EXCEEDED`                                                            |
+| Theme files (`themeFromCssFile()`)           | 64 files, 16 import levels, 256 imports per file, 4 MiB per file, 16 MiB in all; 100 warnings                                    | `INVALID_THEME` warnings; a missing entry file throws                       |
 
 The letterhead preflight checks object nesting, cross-reference data, stream expansion and page tree work before opening the PDF. The engine checks each selected page's content before embedding it. It rejects encrypted and unreadable PDFs with `UNSUPPORTED_IMAGE`. Structural limits also apply when the preflight cannot bound an ambiguous object stream, such as a filter defined through an indirect reference.
 

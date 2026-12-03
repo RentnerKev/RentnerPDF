@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { isBuiltin } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
 const engineModules = [
@@ -37,15 +38,21 @@ const selections = [
     {
         entry: 'worker',
         symbol: 'serveRenderWorker',
-        budget: 20 * 1024,
+        budget: 8 * 1024,
         excluded: ['jsx/evaluate', 'engine/encode', 'worker/client'],
+    },
+    {
+        entry: 'index',
+        symbol: 'createEngine',
+        budget: 40 * 1024,
+        excluded: ['wasm/node-path'],
     },
 ]
 
 for (const { entry, symbol, budget, excluded } of selections) {
     test(`bundles only the browser code needed for ${symbol}`, async () => {
         const entryPath = fileURLToPath(
-            new URL(`../${entry}.ts`, import.meta.url),
+            new URL(`../../../dist/${entry}.js`, import.meta.url),
         )
         const build = await Bun.build({
             entrypoints: ['selection.ts'],
@@ -88,6 +95,9 @@ for (const { entry, symbol, budget, excluded } of selections) {
         const inputs = new Set<string>()
         for (const output of Object.values(metadata.outputs)) {
             expect(output.exports).toEqual([symbol])
+            expect(
+                output.imports.filter(({ path }) => isBuiltin(path)),
+            ).toEqual([])
             for (const [file, { bytesInOutput }] of Object.entries(
                 output.inputs,
             )) {
@@ -95,14 +105,17 @@ for (const { entry, symbol, budget, excluded } of selections) {
             }
         }
         const bundled = [...inputs].filter((input) =>
-            excluded.some((module) => input.includes(`web/src/${module}`)),
+            excluded.some((module) => input.includes(`dist/${module}`)),
         )
         expect(bundled).toEqual([])
 
         const code = await entryOutput.text()
         expect(code).not.toContain('react-dom/static')
-        expect(code).not.toContain('rentnerpdf.linux-x64-gnu.node')
-        if (symbol === 'serveRenderWorker') {
+        expect(code).not.toMatch(/node:(?:url|fs|module)|pathToFileURL/)
+        if (symbol !== 'createEngine') {
+            expect(code).not.toContain('rentnerpdf.linux-x64-gnu.node')
+        }
+        if (symbol === 'serveRenderWorker' || symbol === 'createEngine') {
             expect(code).toContain('rentnerpdf_wasm_bg.wasm')
             expect(code).toMatch(defaultFontAsset)
         } else {

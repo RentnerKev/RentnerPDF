@@ -21,6 +21,10 @@ pub(crate) enum CssIssue {
     TooLarge {
         bytes: usize,
     },
+    /// An individual CSS property or value exceeds the value byte limit.
+    ValueTooLarge {
+        name: String,
+    },
     /// More than [`MAX_DECLARATIONS`] custom properties; the rest is ignored.
     TooManyDeclarations,
     /// `@layer`/`@media` blocks nested deeper than [`MAX_NESTING`].
@@ -356,6 +360,12 @@ impl<'a> Reader<'a, '_> {
             if self.declarations == MAX_DECLARATIONS + 1 {
                 self.output.issues.push(CssIssue::TooManyDeclarations);
             }
+            return;
+        }
+        if value.len() > super::MAX_VALUE_BYTES || name.len() > super::MAX_VALUE_BYTES {
+            self.output.issues.push(CssIssue::ValueTooLarge {
+                name: truncated(name),
+            });
             return;
         }
         let value = value

@@ -1,14 +1,12 @@
 # TanStack Start
 
-A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. Verified with TanStack Start 1.169.7, React 19.3.1, Vite 8.3.8, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5: in CI on Linux and Windows with the fixture in [`.github/fixtures/tanstack-start`](../../.github/fixtures/tanstack-start) (Nitro `node-server` and `bun` presets, each output run away from the project, and `vite dev`), and locally in a copy of the TanstackDummy reference app (`bun` preset and `vite dev`).
+A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. Verified with TanStack Start 1.169.7, React 19.3.1, Vite 8.3.8, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5: in CI on Linux and Windows with the fixture in [`.github/fixtures/tanstack-start`](../../.github/fixtures/tanstack-start) (Nitro `node-server` and `bun` presets, each output run away from the project, and `vite dev`).
 
 ## Install
 
 ```sh
 bun add @rentnerkev/pdf clsx tailwind-merge
 ```
-
-Before the first npm release, add the packed tarballs instead of `@rentnerkev/pdf` ([install from source](../usage.md#install)).
 
 ## Configuration
 
@@ -33,7 +31,7 @@ export default defineConfig({
 })
 ```
 
-**The pitfall it fixes:** Nitro bundles the server's dependencies into `.output/server` and copies only packages it knows to need their files (such as `sharp`). Without the plugin it bundles `@rentnerkev/pdf` as well: `vite build` succeeds and `vite dev` works, but the built server answers with "Cannot read the default fonts bundled with @rentnerkev/pdf", and the native addon resolves only while `.output` sits inside the project. `rentnerPdf()` adds `@rentnerkev/pdf`, `react` and `react-dom` to Nitro's `traceDeps`, so they stay external and land with the fonts and the platform binary in `.output/server/node_modules`. React belongs in the list: with only RentnerPDF external, the app's components and `react-dom/static` use two copies of React, and the first hook fails with `Cannot read properties of null (reading 'use')`. Without the plugin, configure the same yourself: `nitro({ traceDeps: ['@rentnerkev/pdf', 'react', 'react-dom'] })`.
+**The pitfall it fixes:** Nitro bundles the server's dependencies into `.output/server` and copies only packages it knows to need their files (such as `sharp`). Without the plugin it bundles `@rentnerkev/pdf` as well: `vite build` succeeds and `vite dev` works, but the built server answers with "Cannot read the default fonts bundled with @rentnerkev/pdf", and the native addon resolves only while `.output` sits inside the project. `rentnerPdf()` adds `@rentnerkev/pdf`, `react` and `react-dom` to Nitro's `traceDeps`, so they stay external and land with the fonts and native binaries in `.output/server/node_modules`. React belongs in the list: with only RentnerPDF external, the app's components and `react-dom/static` use two copies of React, and the first hook fails with `Cannot read properties of null (reading 'use')`. Without the plugin, configure the same yourself: `nitro({ traceDeps: ['@rentnerkev/pdf', 'react', 'react-dom'] })`.
 
 The plugin also turns an engine import in browser code into a build error (`… imports @rentnerkev/pdf/react into a client bundle`) instead of a crash in the browser. Server routes and server functions are safe: TanStack Start removes them and their imports from the client bundle. `@rentnerkev/pdf/tailwind-merge` and type-only imports stay allowed. A client component that previews PDFs in the browser on purpose needs `rentnerPdf({ client: 'allow' })` ([browser preview](../usage.md#browser-preview)); `@rentnerkev/pdf/node` stays blocked.
 
@@ -236,7 +234,8 @@ export const getInvoicePdf = createServerFn({ method: 'GET' })
 
 ## Deployment
 
-- `vite build` with the preset you deploy (`node-server`, `bun`, or `NITRO_PRESET=…`) on the platform you run on: Nitro copies the platform binary installed in the build environment. `NITRO_PRESET` applies only when the config sets no `preset`.
+- Run `vite build` with the preset you deploy (`node-server`, `bun`, or `NITRO_PRESET=…`) on the deployment platform. `NITRO_PRESET` applies only when the config sets no `preset`.
+- RentnerPDF's loader refers to all bundled `.node` binaries. Nitro's file tracing can therefore include binaries for other platforms. For a single-target serverless deployment, you can exclude those unused `.node` files from the deployment artifact. Keep the binary that matches the deployment OS, CPU architecture and, on Linux, libc, along with the bundled fonts and WebAssembly fallback.
 - Run each output with its own runtime: `node-server` with Node.js, `bun` with Bun. The plugin keeps `react-dom` external, and Bun resolves `react-dom/server` to `server.bun.js`, which the `node-server` output does not contain (`Cannot find package 'react-dom'`).
 - Cloudflare and other edge presets are not supported yet (see [Cloudflare Workers](cloudflare-workers.md)).
 - Run the server with `NODE_ENV=production`: React's development build renders several times slower.

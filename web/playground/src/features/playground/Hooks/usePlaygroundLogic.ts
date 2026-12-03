@@ -21,7 +21,8 @@ const editorDebounceMs = 400
 const initialExample = playgroundExamples[0]
 
 const statusLabel = {
-    loading: 'Loading…',
+    idle: 'Ready to render',
+    loading: 'Compiling…',
     rendering: 'Rendering…',
     done: 'Rendered',
     failed: 'Failed',

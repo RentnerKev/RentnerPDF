@@ -32,6 +32,8 @@ use crate::style::{
 };
 use crate::text::{FontRegistry, TextContext, Typesetter};
 
+type MarkerAssignment = (usize, Arc<str>);
+
 /// Index of a node in the [`BoxTree`] arena.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct BoxId(u32);
@@ -164,7 +166,7 @@ pub(super) struct BoxNode {
     pub(super) nav: Option<Box<Navigation>>,
     /// Running markers the box sets where it starts: marker name (an index
     /// into [`BoxTree::marker_names`]) and value.
-    pub(super) markers: Option<Box<[(usize, String)]>>,
+    pub(super) markers: Option<Box<[MarkerAssignment]>>,
     /// Whether the box or a descendant sets markers or has text with
     /// placeholders, so the walk after pagination visits it.
     pub(super) dynamic: bool,
@@ -226,7 +228,8 @@ pub(super) struct BoxTree {
     pub(super) marker_names: Vec<String>,
     /// The first value set for each marker in document order: the estimate
     /// placeholders are measured with before pagination.
-    pub(super) marker_first_values: Vec<Option<String>>,
+    pub(super) marker_first_values: Vec<Option<Arc<str>>>,
+    pub(super) max_text_bytes: usize,
     /// Texts with placeholders in the content (not in headers or footers).
     pub(super) body_fields: Vec<BoxId>,
     /// Whether the content sets markers or has texts with placeholders.
@@ -273,6 +276,7 @@ impl BoxTree {
                 calc: CalcTable::default(),
                 marker_names: Vec::new(),
                 marker_first_values: Vec::new(),
+                max_text_bytes: text.limits.max_text_bytes,
                 body_fields: Vec::new(),
                 has_dynamic_content: false,
                 caches: Vec::new(),
@@ -576,12 +580,13 @@ impl Builder<'_> {
             return;
         }
         let mut set = Vec::with_capacity(markers.len());
+        let mut literal = None;
         for marker in markers {
-            let Some(value) = marker
-                .value
-                .clone()
-                .or_else(|| text.map(TextContent::literal))
-            else {
+            let Some(value) = marker.value.as_deref().map(Arc::<str>::from).or_else(|| {
+                text.map(|text| {
+                    Arc::clone(literal.get_or_insert_with(|| Arc::from(text.literal())))
+                })
+            }) else {
                 continue;
             };
             let name = self.marker_name(&marker.name);
@@ -679,7 +684,9 @@ impl Builder<'_> {
         for id in std::mem::take(&mut self.fields) {
             let text = match &self.tree.node(id).kind {
                 BoxKind::Text(leaf) => match &leaf.fields {
-                    Some(field) => estimate(&self.tree, field),
+                    Some(field) => {
+                        estimate(&self.tree, field).map_err(|error| error.at(self.tree.path(id)))?
+                    }
                     None => continue,
                 },
                 BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => continue,

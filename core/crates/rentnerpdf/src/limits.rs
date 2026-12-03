@@ -11,11 +11,11 @@ pub struct Limits {
     pub max_input_bytes: usize,
     /// Pages in the output, including pages created by overflow.
     pub max_pages: usize,
-    /// Content nodes in the input.
+    /// Content nodes, including marker assignments and text parts. Also bounds page marker entries.
     pub max_nodes: usize,
     /// Nesting depth of content nodes below a page.
     pub max_depth: usize,
-    /// Bytes of one `className` string.
+    /// Bytes of one `className`, inline CSS value or marker name.
     pub max_class_name_bytes: usize,
     /// Classes in one `className` string.
     pub max_classes: usize,
@@ -40,10 +40,13 @@ pub struct Limits {
     /// Fixed bounds also apply with `unlimited`: one million expanded
     /// elements, one million path segments and dash entries, four cubics
     /// per arc, 256 element or gradient reference levels and 16 clip path
-    /// levels. Reference cycles are refused with any setting.
+    /// levels. The XML parser reservation for literal `<` and `=` bytes is
+    /// also bounded, at eight times the element budget (256 to one million).
+    /// Reference cycles are refused with any setting.
     pub max_svg_elements: usize,
     /// UTF-8 bytes of one paragraph: a text node, a table cell's text or a
-    /// placeholder's text. SVG text shares this budget across the asset.
+    /// placeholder's text. Marker values also use this limit. Individual number format
+    /// separators and affixes additionally have a fixed 256-byte cap. SVG text shares this budget across the asset.
     /// Shaping needs about 20 bytes of memory per byte
     /// of text, so one huge text node cannot exhaust memory.
     pub max_text_bytes: usize,
@@ -52,6 +55,56 @@ pub struct Limits {
 }
 
 impl Limits {
+    /// Checks render buffer lengths before the bindings copy host-owned memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns `LimitExceeded` if the request or the combined assets exceed their limits.
+    pub fn check_input_sizes(
+        &self,
+        input: usize,
+        assets: impl Iterator<Item = usize>,
+    ) -> Result<(), crate::Error> {
+        let asset_bytes = assets.fold(0_u64, |sum, len| sum.saturating_add(len as u64));
+        if asset_bytes > self.max_asset_bytes as u64 {
+            return Err(crate::Error::new(
+                crate::ErrorCode::LimitExceeded,
+                format!(
+                    "assets have {asset_bytes} bytes, the limit is {}",
+                    self.max_asset_bytes
+                ),
+            ));
+        }
+        if input > self.max_input_bytes {
+            return Err(crate::Error::new(
+                crate::ErrorCode::LimitExceeded,
+                format!(
+                    "input has {input} bytes, the limit is {}",
+                    self.max_input_bytes
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Checks one font before a binding takes ownership of its bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns `LimitExceeded` when a font exceeds the configured byte limit.
+    pub fn check_font_size(&self, bytes: usize, index: usize) -> Result<(), crate::Error> {
+        if bytes > self.max_font_bytes {
+            return Err(crate::Error::new(
+                crate::ErrorCode::LimitExceeded,
+                format!(
+                    "font {index} has {bytes} bytes, the limit is {}",
+                    self.max_font_bytes
+                ),
+            ));
+        }
+        Ok(())
+    }
+
     /// No configurable limit: for trusted batch jobs only.
     ///
     /// ```

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-RentnerPDF is in early development and has no published release yet. Once releases exist, security fixes target the latest stable version of @rentnerkev/pdf published on npm. Older releases and prereleases are not maintained for security fixes. The version on the default branch may be unreleased.
+Security fixes target the latest stable version of `@rentnerkev/pdf` published on npm. Older releases and prereleases are not maintained for security fixes. The version on the default branch may be unreleased.
 
 ## Reporting a vulnerability
 

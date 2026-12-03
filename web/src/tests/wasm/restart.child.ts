@@ -1,6 +1,5 @@
-// Run by restart.test.ts in a process of its own: a real trap in the
-// WebAssembly module, which every WASM engine of the realm shares, and the
-// renders after it. Prints the outcome as JSON.
+// Run by restart.test.ts in a process of its own. Inject a real WebAssembly
+// trap and check every engine after the shared binding is replaced.
 import { createWasmBackend } from '../../engine/backends/wasm.ts'
 import type {
     Backend,
@@ -11,19 +10,58 @@ import { loadWasmBinding } from '../../wasm/loader.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 
 const binding = await loadWasmBinding()
-// The raw exports of the instance: a slice outside its memory makes the
-// module trap for real ("memory access out of bounds").
 const exports = await binding.default()
+// A standalone module with one exported function whose body is `unreachable`.
+const trapModule = new WebAssembly.Module(
+    new Uint8Array([
+        0x00,
+        0x61,
+        0x73,
+        0x6d,
+        0x01,
+        0x00,
+        0x00,
+        0x00, // WASM header
+        0x01,
+        0x04,
+        0x01,
+        0x60,
+        0x00,
+        0x00, // type: () -> ()
+        0x03,
+        0x02,
+        0x01,
+        0x00, // one function
+        0x07,
+        0x08,
+        0x01,
+        0x04,
+        0x74,
+        0x72,
+        0x61,
+        0x70,
+        0x00,
+        0x00, // export: trap
+        0x0a,
+        0x05,
+        0x01,
+        0x03,
+        0x00,
+        0x00,
+        0x0b, // function body
+    ]),
+)
+const trap = new WebAssembly.Instance(trapModule).exports.trap as () => never
 let trapNext = false
 
 class TrappingEngine extends binding.Engine {
     override render(
-        input: Uint8Array | number[],
+        input: Uint8Array,
         assets?: Uint8Array[] | null,
     ): Uint8Array {
         if (trapNext) {
             trapNext = false
-            exports.markupDebugPaths(0xffff_0000, 16)
+            trap()
         }
         return super.render(input, assets)
     }
