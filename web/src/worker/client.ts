@@ -9,13 +9,12 @@ import { throwIfAborted } from '../engine/abort.ts'
 import { encodeDocument } from '../engine/encode.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
-import { pdfBytes } from '../engine/pdf-bytes.ts'
 import {
     engineThemeWarnings,
     prepareEngineOptions,
     prepareInput,
 } from '../engine/prepare.ts'
-import { toRenderResult } from '../engine/render-result.ts'
+import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'

@@ -25,11 +25,9 @@ export const NITRO_TRACE_DEPS = Object.freeze([
     'react-dom',
 ])
 
-const installed = (rootDir: string, name: string): boolean => {
+const installed = (require: NodeJS.Require, name: string): boolean => {
     try {
-        createRequire(join(rootDir, 'package.json')).resolve(
-            `${name}/package.json`,
-        )
+        require.resolve(`${name}/package.json`)
         return true
     } catch {
         return false
@@ -37,13 +35,21 @@ const installed = (rootDir: string, name: string): boolean => {
 }
 
 /** Adds the server packages to Nitro's `traceDeps`, once each. */
-export function addNitroTraceDeps({ options }: NitroLike): void {
+function addNitroTraceDeps({ options }: NitroLike): void {
     const rootDir = options.rootDir ?? process.cwd()
+    // Resolve against the application that owns the Nitro build.
+    let require: NodeJS.Require | undefined
+    try {
+        require = createRequire(join(rootDir, 'package.json'))
+    } catch {
+        // A root without a valid absolute path cannot resolve React.
+    }
     const traceDeps = options.traceDeps ?? []
     const additions = NITRO_TRACE_DEPS.filter(
         (name) =>
             !traceDeps.includes(name) &&
-            (name === '@rentnerkev/pdf' || installed(rootDir, name)),
+            (name === '@rentnerkev/pdf' ||
+                (require !== undefined && installed(require, name))),
     )
     options.traceDeps = [...traceDeps, ...additions]
 }
@@ -52,7 +58,7 @@ const allowHint =
     "; to render on WebAssembly in the browser on purpose, use rentnerPdf({ client: 'allow' })."
 
 /** The build error for an engine import in a client bundle. */
-export const clientImportMessage = (
+const clientImportMessage = (
     source: string,
     importer: string | undefined,
 ): string =>

@@ -30,6 +30,7 @@ import type {
 } from '../components/Types/props.ts'
 import { isAttachmentSource, isImageSource } from '../engine/assets.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
+import { pageVariantNames } from '../ir/page-variants.ts'
 import {
     anchor,
     cell,
@@ -151,8 +152,6 @@ const letterheadFields = (
     return index === undefined ? { asset } : { asset, page: index }
 }
 
-const variantNames = ['first', 'odd', 'even', 'last'] as const
-
 /**
  * The document's fields as markup attributes: the metadata, standards,
  * `tagged` and Factur-X descriptor, and attachments with their content in
@@ -243,7 +242,7 @@ export const Page = component<PageProps<ReactNode>>(
             even,
             last,
         }
-        for (const key of variantNames) {
+        for (const key of pageVariantNames) {
             const variant = variants[key]
             if (typeof variant !== 'object' || variant === null) continue
             const value: Record<string, unknown> = {}

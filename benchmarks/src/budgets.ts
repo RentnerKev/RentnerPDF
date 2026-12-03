@@ -25,6 +25,7 @@ import type {
     Measurements,
 } from './budgets/Types/budget.ts'
 import { environment, runtimeVersions } from './lib/environment.ts'
+import { isRecord } from './lib/record.ts'
 
 const usage = `Usage: bun run bench:budgets [options]
 
@@ -71,9 +72,6 @@ const options = (args: readonly string[]) => {
         update: args.includes('--update'),
     }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const readJson = async (path: string): Promise<unknown> =>
     JSON.parse(await readFile(path, 'utf8'))

@@ -14,12 +14,13 @@ import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import type { ExpectedArtifact } from './Types/registry.types.ts'
 import {
     binaryFileName,
+    documentationFiles,
     legalFiles,
     nativeTarget,
     releasePackageManifest,
     validPackageIndex,
     validRootManifest,
-    wasmBindingFiles,
+    wasmFiles,
 } from './packages.ts'
 
 interface ReleaseArtifact extends ExpectedArtifact {
@@ -28,6 +29,18 @@ interface ReleaseArtifact extends ExpectedArtifact {
 
 const receiptName = 'verification.json'
 const maxTarballBytes = 64 * 1024 * 1024
+const fontFiles = [
+    'NotoSans-Regular.ttf',
+    'NotoSans-Italic.ttf',
+    'NotoSans-Bold.ttf',
+    'NotoSans-BoldItalic.ttf',
+    'OFL.txt',
+    'sources.json',
+]
+const bindingFiles = [
+    'dist/native/binding.generated.d.ts',
+    'dist/wasm/binding.generated.d.ts',
+]
 
 function readArtifact(path: string, maxBytes: number): Buffer {
     const limits = { minBytes: 1, maxBytes }
@@ -51,8 +64,25 @@ function readArtifact(path: string, maxBytes: number): Buffer {
     }
 }
 
-export function artifactIntegrity(bytes: Buffer): string {
+function artifactIntegrity(bytes: Buffer): string {
     return `sha512-${createHash('sha512').update(bytes).digest('base64')}`
+}
+
+function exportFiles(value: unknown): string[] {
+    if (typeof value === 'string') {
+        if (
+            !/^\.\/(?:dist\/[\w./-]+|package\.json)$/.test(value) ||
+            value
+                .slice(2)
+                .split('/')
+                .some((part) => !part || part === '.' || part === '..')
+        )
+            throw new Error('Invalid npm export file path')
+        return [value.slice(2)]
+    }
+    if (isRecord(value) && Object.keys(value).length > 0)
+        return Object.values(value).flatMap(exportFiles)
+    throw new Error('Expected explicit file targets in npm package exports')
 }
 
 function verifyTarball(
@@ -65,7 +95,12 @@ function verifyTarball(
     const details = command('tar', ['-tzvf', tarball]).split(/\r?\n/)
     const files = manifest.files
     if (!isFileList(files)) throw new Error('Invalid npm manifest file list')
-    const allowed = ['package.json', ...legalFiles, ...files]
+    const allowed = [
+        'package.json',
+        ...legalFiles,
+        ...documentationFiles,
+        ...files,
+    ]
     if (
         paths.length !== details.length ||
         new Set(paths).size !== paths.length ||
@@ -90,11 +125,17 @@ function verifyTarball(
         })
     )
         throw new Error('Unexpected files in npm tarball')
-    for (const file of [...allowed, ...engineFiles]) {
-        const required = file === 'dist' ? 'dist/index.js' : file
-        if (!paths.includes(`package/${required}`))
-            throw new Error(`Missing release package file ${required}`)
-    }
+    const requiredFiles = new Set([
+        ...allowed.filter((file) => file !== 'dist'),
+        ...exportFiles(manifest.exports),
+        ...fontFiles.map((file) => `dist/fonts/${file}`),
+        ...bindingFiles,
+        ...engineFiles,
+    ])
+    const packagedPaths = new Set(paths)
+    for (const file of requiredFiles)
+        if (!packagedPaths.has(`package/${file}`))
+            throw new Error(`Missing release package file ${file}`)
     const packed = parseJson(
         command('tar', ['-xOzf', tarball, 'package/package.json']),
         isRecord,
@@ -148,7 +189,7 @@ export function inspectReleaseArtifacts(
             (triple) =>
                 `dist/native/${binaryFileName(manifest, nativeTarget(triple))}`,
         ),
-        ...wasmBindingFiles().map((wasmFile) => `dist/wasm/pkg/${wasmFile}`),
+        ...wasmFiles.map((wasmFile) => `dist/wasm/pkg/${wasmFile}`),
     ]
     const tarball = resolve(tarballs, file)
     const integrity = artifactIntegrity(readArtifact(tarball, maxTarballBytes))

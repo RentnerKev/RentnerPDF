@@ -1,19 +1,20 @@
 // Verifies Tailwind CSS IntelliSense with `@rentnerkev/pdf/tailwind.css`
 // by driving the extension's language server over LSP in (a) a Bun-only
-// service and (b) a temporary copy of the TanstackDummy reference app:
+// service and (b) a temporary copy of the TanStack Start fixture:
 //
 //     bun run intellisense:check [bun|tanstack|all] [--tanstack-source <path>] [--keep]
 //
 // Needs network access for `bun install` in the temporary projects, which
-// are deleted afterwards unless `--keep` is given. The TanstackDummy
-// repository is only read through a shallow clone of its committed files.
+// are deleted afterwards unless `--keep` is given. TANSTACK_DUMMY or
+// `--tanstack-source` can select an alternate source directory.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
     createBunServiceProject,
     createPdfPackage,
-    createTanstackDummyProject,
+    createTanstackProject,
     installLanguageServer,
     LANGUAGE_SERVER_VERSION,
 } from './intellisense/projects.ts'
@@ -27,10 +28,13 @@ const args = process.argv.slice(2)
 const which = args.find((arg) => !arg.startsWith('--')) ?? 'all'
 const keep = args.includes('--keep')
 const sourceIndex = args.indexOf('--tanstack-source')
+const fixture = fileURLToPath(
+    new URL('../../.github/fixtures/tanstack-start/', import.meta.url),
+)
 const tanstackSource =
     sourceIndex >= 0
         ? (args[sourceIndex + 1] ?? '')
-        : (process.env.TANSTACK_DUMMY ?? 'C:/Repository/TanstackDummy')
+        : (process.env.TANSTACK_DUMMY ?? fixture)
 
 const tempRoot = await mkdtemp(join(tmpdir(), 'rentnerpdf-intellisense-'))
 const reports: ScenarioReport[] = []
@@ -53,9 +57,7 @@ try {
         await scenario(() => createBunServiceProject(tempRoot))
     }
     if (which === 'tanstack' || which === 'all') {
-        await scenario(() =>
-            createTanstackDummyProject(tempRoot, tanstackSource),
-        )
+        await scenario(() => createTanstackProject(tempRoot, tanstackSource))
     }
 } finally {
     if (keep) console.log(`Kept ${tempRoot}`)

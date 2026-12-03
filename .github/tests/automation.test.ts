@@ -7,11 +7,6 @@ import {
 import { eligibleDependabot } from '../scripts/security/dependabot-provenance.ts'
 import { updateLevel } from '../scripts/security/classify-update.ts'
 import { stableVersion, validRelease } from '../scripts/release/identity.ts'
-import {
-    releaseBody,
-    startMarker,
-    endMarker,
-} from '../scripts/release/notes.ts'
 import { validPrTitle } from '../scripts/ci/validate-pr-title.ts'
 import type { Provenance } from '../scripts/security/Types/dependabot.types.ts'
 
@@ -82,8 +77,6 @@ const release: ReleaseMetadata = {
     draft: false,
     prerelease: false,
     published_at: '2026-10-07T10:00:00Z',
-    body: null,
-    assets: [],
 }
 
 describe('privileged automation provenance', () => {
@@ -229,55 +222,6 @@ describe('release and metadata policy', () => {
         expect(
             validRelease({ ...release, published_at: 'invalid' }, 'v2.0.7'),
         ).toBe(false)
-    })
-    test('preserves authored notes outside the managed section and reruns idempotently', () => {
-        const existing =
-            '## Maintainer highlights\nMeasured improvements, with limits.'
-        const body = releaseBody(
-            existing,
-            '## Changelog\n- fix: example',
-            release,
-            'RentnerKev/RentnerPDF',
-            'https://github.com',
-        )
-        expect(body).toContain(existing)
-        expect(body.startsWith('![RentnerPDF release banner]')).toBe(true)
-        expect(body).not.toContain('Production-ready')
-        expect(
-            releaseBody(
-                body,
-                '## Changelog\n- fix: example',
-                release,
-                'RentnerKev/RentnerPDF',
-                'https://github.com',
-            ),
-        ).toBe(body)
-        const changed = releaseBody(
-            body + '\nAuthor footnote',
-            'New generated notes',
-            release,
-            'RentnerKev/RentnerPDF',
-            'https://github.com',
-        )
-        expect(changed).toContain('Author footnote')
-        expect(changed).not.toContain('fix: example')
-    })
-    test('refuses ambiguous markers rather than overwriting human notes', () => {
-        for (const body of [
-            startMarker,
-            endMarker,
-            `${endMarker}${startMarker}`,
-            `${startMarker}${startMarker}${endMarker}`,
-        ])
-            expect(() =>
-                releaseBody(
-                    body,
-                    'notes',
-                    release,
-                    'RentnerKev/RentnerPDF',
-                    'https://github.com',
-                ),
-            ).toThrow()
     })
     test('accepts established commit types and rejects controls and empty descriptions', () => {
         for (const title of [

@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { isLibraryId } from '../adapters/index.ts'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
+import { isRecord } from '../lib/record.ts'
 import type {
     BenchmarkResults,
     RunRecord,
@@ -20,9 +21,6 @@ import type {
     RecordField,
     RecordMetric,
 } from './Types/budget.ts'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isNumber = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value)

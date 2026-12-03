@@ -35,6 +35,7 @@ import type {
     TextPart,
     TotalPagesField,
 } from './ir.generated.ts'
+import { pageVariantNames } from './page-variants.ts'
 import type {
     AttachmentInput,
     CellNodeInput,
@@ -164,7 +165,10 @@ const textContent = (input: TextInput): string | TextPart[] => {
         if (typeof last === 'string') parts[parts.length - 1] = last + value
         else if (value !== '') parts.push(value)
     }
-    if (parts.every((part) => typeof part === 'string')) return parts.join('')
+    // Adjacent strings were merged, so plain text has at most one part.
+    const [first] = parts
+    if (first === undefined) return ''
+    if (parts.length === 1 && typeof first === 'string') return first
     return parts
 }
 
@@ -244,7 +248,7 @@ export function page(
     }
     if (attributes.header !== undefined) result.header = attributes.header
     if (attributes.footer !== undefined) result.footer = attributes.footer
-    for (const key of ['first', 'odd', 'even', 'last'] as const) {
+    for (const key of pageVariantNames) {
         const variant = attributes[key]
         if (variant !== undefined) result[key] = variantOf(variant)
     }

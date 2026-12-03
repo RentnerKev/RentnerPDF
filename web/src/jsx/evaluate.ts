@@ -44,13 +44,8 @@ import {
     view,
 } from '../ir/factories.ts'
 import type { Placeholder } from '../ir/ir.generated.ts'
-import type {
-    CellNodeInput,
-    DocumentInput,
-    NodeInput,
-    PageInput,
-    RowNodeInput,
-} from '../ir/Types/input.ts'
+import { pageVariantNames } from '../ir/page-variants.ts'
+import type { DocumentInput, NodeInput } from '../ir/Types/input.ts'
 import { isContext, runInScope } from './context.ts'
 import { Fragment, isElement } from './element.ts'
 import { formatSource, hasSource, sourceOf } from './source.ts'
@@ -339,8 +334,6 @@ function buildHost(
     return build(name, element, children, evaluation, regions)
 }
 
-const variantNames = ['first', 'odd', 'even', 'last'] as const
-
 /**
  * Evaluates a page's `header` and `footer` props and those of its
  * variants, which are elements like children.
@@ -382,7 +375,7 @@ function evaluateRegions(
     if (footer !== undefined && footer !== null) {
         evaluateProp(footer, (items) => (result.footer = items))
     }
-    for (const key of variantNames) {
+    for (const key of pageVariantNames) {
         const variant: unknown = Reflect.get(element.props, key)
         if (typeof variant !== 'object' || variant === null) continue
         const evaluated: { header?: Item[] | null; footer?: Item[] | null } = {}
@@ -408,7 +401,7 @@ const regionNode = (
     items: readonly Item[],
     parent: PdfElement,
 ): NodeInput | undefined => {
-    const nodes = nodesOf(items, parent)
+    const nodes = collectChildren('node', items, parent)
     if (nodes.length <= 1) return nodes[0]
     return view({}, nodes)
 }
@@ -421,7 +414,7 @@ const pageRegions = (
 ): Parameters<typeof page>[0] => {
     if (regions === undefined) return props
     const attributes: Record<string, unknown> = { ...props }
-    for (const key of ['header', 'footer', ...variantNames]) {
+    for (const key of ['header', 'footer', ...pageVariantNames]) {
         Reflect.deleteProperty(attributes, key)
     }
     if (regions.header !== undefined) {
@@ -430,7 +423,7 @@ const pageRegions = (
     if (regions.footer !== undefined) {
         attributes.footer = regionNode(regions.footer, parent)
     }
-    for (const key of variantNames) {
+    for (const key of pageVariantNames) {
         const evaluated = regions.variants[key]
         if (evaluated === undefined) continue
         const source = Reflect.get(props, key) as PageVariantProps<unknown>
@@ -470,7 +463,7 @@ function build(
                 kind: 'document',
                 value: document(
                     props as DocumentAttributes,
-                    pagesOf(items, element),
+                    collectChildren('page', items, element),
                 ),
                 element,
             }
@@ -480,7 +473,7 @@ function build(
                 kind: 'page',
                 value: page(
                     pageRegions(props as PageAttributes, regions, element),
-                    nodesOf(items, element),
+                    collectChildren('node', items, element),
                 ),
                 element,
             }
@@ -488,7 +481,10 @@ function build(
         case 'View':
             item = {
                 kind: 'node',
-                value: view(props as ViewAttributes, nodesOf(items, element)),
+                value: view(
+                    props as ViewAttributes,
+                    collectChildren('node', items, element),
+                ),
                 element,
             }
             break
@@ -518,7 +514,10 @@ function build(
         case 'Link':
             item = {
                 kind: 'node',
-                value: link(props as LinkAttributes, nodesOf(items, element)),
+                value: link(
+                    props as LinkAttributes,
+                    collectChildren('node', items, element),
+                ),
                 element,
             }
             break
@@ -537,7 +536,10 @@ function build(
         case 'Keep':
             item = {
                 kind: 'node',
-                value: keep(props as KeepAttributes, nodesOf(items, element)),
+                value: keep(
+                    props as KeepAttributes,
+                    collectChildren('node', items, element),
+                ),
                 element,
             }
             break
@@ -554,14 +556,20 @@ function build(
             }
             item = {
                 kind: 'node',
-                value: table(props as TableAttributes, rowsOf(items, element)),
+                value: table(
+                    props as TableAttributes,
+                    collectChildren('row', items, element),
+                ),
                 element,
             }
             break
         case 'Row':
             item = {
                 kind: 'row',
-                value: row(props as RowAttributes, cellsOf(items, element)),
+                value: row(
+                    props as RowAttributes,
+                    collectChildren('cell', items, element),
+                ),
                 element,
             }
             break
@@ -658,54 +666,25 @@ const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
     }
 }
 
-const pagesOf = (items: readonly Item[], parent: PdfElement): PageInput[] => {
-    const pages: PageInput[] = []
-    for (const item of items) {
-        if (item.kind === 'page') pages.push(item.value)
-        else if (item.kind !== 'text' || !isBlank(item.value)) {
-            throw misplaced(item, parent)
-        }
-    }
-    return pages
+type ChildKind = 'page' | 'node' | 'row' | 'cell'
+type ChildValue = {
+    [Child in Item as Child['kind']]: Child['value']
 }
 
-const nodesOf = (items: readonly Item[], parent: PdfElement): NodeInput[] => {
-    const nodes: NodeInput[] = []
-    for (const item of items) {
-        if (item.kind === 'node') nodes.push(item.value)
-        else if (item.kind !== 'text' || !isBlank(item.value)) {
-            throw misplaced(item, parent)
-        }
-    }
-    return nodes
-}
-
-const rowsOf = (
+/** Collects children of one kind and ignores blank JSX text between them. */
+function collectChildren<Kind extends ChildKind>(
+    kind: Kind,
     items: readonly Item[],
     parent: PdfElement,
-): ({ t: 'row' } & RowNodeInput)[] => {
-    const rows: ({ t: 'row' } & RowNodeInput)[] = []
+): ChildValue[Kind][] {
+    const children: ChildValue[Kind][] = []
     for (const item of items) {
-        if (item.kind === 'row') rows.push(item.value)
+        if (item.kind === kind) children.push(item.value as ChildValue[Kind])
         else if (item.kind !== 'text' || !isBlank(item.value)) {
             throw misplaced(item, parent)
         }
     }
-    return rows
-}
-
-const cellsOf = (
-    items: readonly Item[],
-    parent: PdfElement,
-): ({ t: 'cell' } & CellNodeInput)[] => {
-    const cells: ({ t: 'cell' } & CellNodeInput)[] = []
-    for (const item of items) {
-        if (item.kind === 'cell') cells.push(item.value)
-        else if (item.kind !== 'text' || !isBlank(item.value)) {
-            throw misplaced(item, parent)
-        }
-    }
-    return cells
+    return children
 }
 
 /**
@@ -725,7 +704,7 @@ const cellContentOf = (
     ) {
         return textOf(items, parent)
     }
-    return nodesOf(items, parent)
+    return collectChildren('node', items, parent)
 }
 
 /** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */

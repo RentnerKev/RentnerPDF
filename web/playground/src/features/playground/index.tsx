@@ -14,7 +14,8 @@ export function Playground() {
                 examples={state.examples}
                 exampleId={state.exampleId}
                 isEdited={state.isEdited}
-                render={state.render}
+                renderSummary={state.renderSummary}
+                pdfUrl={state.render.pdfUrl}
                 downloadName={state.downloadName}
                 onSelectExample={handler.handleSelectExample}
                 onReset={handler.handleReset}

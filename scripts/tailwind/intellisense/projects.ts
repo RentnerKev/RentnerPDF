@@ -1,17 +1,18 @@
 // Throwaway projects for the IntelliSense check, all inside a temporary
 // directory that the caller deletes: a stand-in for the published package,
-// the language server, a Bun-only service and a copy of TanstackDummy.
+// the language server, a Bun-only service and a TanStack Start fixture.
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { $ } from 'bun'
+import manifest from '../../../package.json' with { type: 'json' }
 import { tailwindCssPath } from '../design-system.ts'
 import type { ScenarioProject } from './Types/intellisense.ts'
 
 /** The language server inside the Tailwind CSS IntelliSense extension. */
 export const LANGUAGE_SERVER_VERSION = '0.16.0'
 /** The Tailwind version the engine embeds. */
-const TAILWIND_VERSION = '4.3.5'
+const TAILWIND_VERSION = manifest.devDependencies.tailwindcss
 
 const writeJson = (path: string, value: unknown) =>
     writeFile(path, `${JSON.stringify(value, null, 4)}\n`)
@@ -137,31 +138,46 @@ export async function createBunServiceProject(
     }
 }
 
-/** (b) A copy of the TanstackDummy reference app with one added `@import`. */
-export async function createTanstackDummyProject(
+/** (b) The TanStack Start fixture, or a clone of the reference app. */
+export async function createTanstackProject(
     tempRoot: string,
     source: string,
 ): Promise<ScenarioProject> {
-    const root = join(tempRoot, 'tanstack-dummy')
-    // Committed files only: a shallow clone never touches the original
-    // working tree or its node_modules.
-    await $`git clone --quiet --depth 1 --no-local ${pathToFileURL(source).href} ${root}`.quiet()
+    const root = join(tempRoot, 'tanstack-start')
+    const fixture = await Bun.file(join(source, 'src/styles.css')).exists()
+    if (fixture) {
+        await mkdir(root, { recursive: true })
+        await cp(join(source, 'src'), join(root, 'src'), { recursive: true })
+        await cp(join(source, 'package.json'), join(root, 'package.json'))
+    } else {
+        // A shallow clone uses committed files from TanstackDummy.
+        await $`git clone --quiet --depth 1 --no-local ${pathToFileURL(source).href} ${root}`.quiet()
+    }
     await $`bun add --ignore-scripts @rentnerkev/pdf@file:../pdf-package`
         .cwd(root)
         .quiet()
-    const stylesPath = join(root, 'web/src/styles.css')
-    const styles = await Bun.file(stylesPath).text()
-    const anchor = "@import 'tailwindcss';\n"
-    const at = styles.indexOf(anchor)
-    if (at < 0) throw new Error('web/src/styles.css has no tailwindcss import')
-    await Bun.write(
-        stylesPath,
-        `${styles.slice(0, at + anchor.length)}@import '@rentnerkev/pdf/tailwind.css';\n${styles.slice(at + anchor.length)}`,
-    )
-    return {
-        name: 'TanstackDummy copy',
+    const stylesPath = join(
         root,
-        probePath: 'web/src/features/Pdf/IntellisenseProbe.tsx',
+        fixture ? 'src/styles.css' : 'web/src/styles.css',
+    )
+    const styles = await Bun.file(stylesPath).text()
+    const pdfImport = "@import '@rentnerkev/pdf/tailwind.css';"
+    if (!styles.includes(pdfImport)) {
+        const anchor = /@import 'tailwindcss';\r?\n/.exec(styles)
+        if (anchor === null)
+            throw new Error(`${stylesPath} has no tailwindcss import`)
+        const at = anchor.index + anchor[0].length
+        await Bun.write(
+            stylesPath,
+            `${styles.slice(0, at)}${pdfImport}\n${styles.slice(at)}`,
+        )
+    }
+    return {
+        name: fixture ? 'TanStack Start fixture' : 'TanstackDummy copy',
+        root,
+        probePath: fixture
+            ? 'src/pdf/IntellisenseProbe.tsx'
+            : 'web/src/features/Pdf/IntellisenseProbe.tsx',
         probeTemplate: probe(
             `import { Document, Page, Table, Text, View } from '@rentnerkev/pdf/react'`,
         ),

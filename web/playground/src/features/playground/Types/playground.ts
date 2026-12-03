@@ -1,11 +1,29 @@
-import type { RenderInput } from '@rentnerkev/pdf'
+import type { BackendName, RenderInput } from '@rentnerkev/pdf'
 import type { ChangeEvent, KeyboardEvent } from 'react'
 import type {
     Problem,
     ProblemView,
 } from '../../../lib/document/Types/problems.ts'
-import type { RenderStats } from '../../../lib/document/Types/render.ts'
-import type { PlaygroundExample } from './examples.ts'
+
+/** An example document the playground can load into the editor. */
+export interface PlaygroundExample {
+    readonly id: string
+    readonly title: string
+    /** File name below `/examples/` (`web/playground/examples`). */
+    readonly file: string
+}
+
+/** Figures of a successful render. */
+export interface RenderStats {
+    readonly pageCount: number
+    readonly bytes: number
+    /**
+     * Milliseconds from handing the document to the engine until its PDF:
+     * evaluation, waiting for the worker and rendering.
+     */
+    readonly milliseconds: number
+    readonly backend: BackendName
+}
 
 /** Where the current source is in the transpile and render pipeline. */
 export type RenderStatus = 'loading' | 'rendering' | 'done' | 'failed'
@@ -39,6 +57,7 @@ export interface PlaygroundLogicResult {
         /** The example's source differs from the editor's. */
         isEdited: boolean
         render: DocumentRenderState
+        renderSummary: string
         /** The render's problems as the panel shows them. */
         problems: readonly ProblemView[]
         downloadName: string
@@ -55,7 +74,8 @@ export interface ToolbarProps {
     readonly examples: readonly PlaygroundExample[]
     readonly exampleId: string
     readonly isEdited: boolean
-    readonly render: DocumentRenderState
+    readonly renderSummary: string
+    readonly pdfUrl?: string
     readonly downloadName: string
     readonly onSelectExample: PlaygroundLogicResult['handler']['handleSelectExample']
     readonly onReset: () => void

@@ -62,10 +62,6 @@ jobs:
                   CARGO_MERGE_BASE: ${{ steps.cargo.outputs.base }}
               run: bun --no-env-file "$RUNNER_TEMP/cargo-lock-automation/.github/scripts/ci/cargo-lockfiles.ts" "$CARGO_MERGE_BASE"
 
-            - name: Install locked dependencies without lifecycle scripts
-              if: steps.cargo.outputs.head == ''
-              run: bun --no-env-file install --frozen-lockfile --ignore-scripts
-
             - name: Format maintained source, configuration, and documentation
               if: steps.cargo.outputs.head == ''
               shell: bash

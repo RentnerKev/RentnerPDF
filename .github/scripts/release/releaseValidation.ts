@@ -13,31 +13,12 @@ export function isReleaseMetadata(value: unknown): value is ReleaseMetadata {
         typeof value.tag_name === 'string' &&
         typeof value.draft === 'boolean' &&
         typeof value.prerelease === 'boolean' &&
-        typeof value.published_at === 'string' &&
-        (value.body === null || typeof value.body === 'string') &&
-        Array.isArray(value.assets) &&
-        value.assets.every(
-            (asset: unknown) =>
-                isRecord(asset) &&
-                positiveInteger(asset.id) &&
-                typeof asset.name === 'string' &&
-                typeof asset.size === 'number' &&
-                Number.isSafeInteger(asset.size) &&
-                asset.size >= 0 &&
-                (asset.digest === null || typeof asset.digest === 'string'),
-        )
+        typeof value.published_at === 'string'
     )
 }
 
 export function isReleaseEvent(value: unknown): value is ReleaseEvent {
-    return (
-        isRecord(value) &&
-        (value.release === undefined || isReleaseMetadata(value.release)) &&
-        (value.inputs === undefined ||
-            (isRecord(value.inputs) &&
-                (value.inputs.tag === undefined ||
-                    typeof value.inputs.tag === 'string')))
-    )
+    return isRecord(value) && isReleaseMetadata(value.release)
 }
 
 export function isPackageIdentity(value: unknown): value is PackageIdentity {

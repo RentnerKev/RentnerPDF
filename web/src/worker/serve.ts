@@ -28,7 +28,7 @@ import type {
 export type OpenBackend = (init: WorkerEngineInit) => Promise<Backend>
 
 /** The WebAssembly engine with the bundled fonts, loaded in this realm. */
-export const openWasmBackend: OpenBackend = async ({
+const openWasmBackend: OpenBackend = async ({
     settings,
     defaultFont,
     wasmModule,

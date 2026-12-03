@@ -12,13 +12,6 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
-// `createRequire` is only called inside functions: browser bundles of the
-// main entry replace `node:module` with an empty module, so nothing may call
-// it while loading.
-let nodeRequire: NodeJS.Require | undefined
-const requireFile = (id: string): NativeBinding =>
-    (nodeRequire ??= createRequire(import.meta.url))(id) as NativeBinding
-
 // macOS uses the bundled WebAssembly engine.
 const supportedTargets = new Set([
     'win32-x64-msvc',
@@ -30,28 +23,33 @@ const supportedTargets = new Set([
 ])
 
 /**
- * Loads the selected addon. Literal paths keep the binaries visible to file
- * tracers such as Next.js and Nitro.
+ * The loader is created on demand because browser builds stub `node:module`.
+ * Literal paths keep the bundled binaries visible to Next.js and Nitro.
  */
-function requireBundledBinary(target: string): NativeBinding {
+function createBinaryLoader() {
     const require = createRequire(import.meta.url)
-    switch (target) {
-        case 'win32-x64-msvc':
-            return require('./rentnerpdf.win32-x64-msvc.node') as NativeBinding
-        case 'win32-arm64-msvc':
-            return require('./rentnerpdf.win32-arm64-msvc.node') as NativeBinding
-        case 'linux-x64-gnu':
-            return require('./rentnerpdf.linux-x64-gnu.node') as NativeBinding
-        case 'linux-x64-musl':
-            return require('./rentnerpdf.linux-x64-musl.node') as NativeBinding
-        case 'linux-arm64-gnu':
-            return require('./rentnerpdf.linux-arm64-gnu.node') as NativeBinding
-        case 'linux-arm64-musl':
-            return require('./rentnerpdf.linux-arm64-musl.node') as NativeBinding
-        default:
-            throw new Error(`No bundled native binary for ${target}`)
+    return (source: 'file' | 'bundled', id: string): NativeBinding => {
+        if (source === 'file') return require(id) as NativeBinding
+        switch (id) {
+            case 'win32-x64-msvc':
+                return require('./rentnerpdf.win32-x64-msvc.node') as NativeBinding
+            case 'win32-arm64-msvc':
+                return require('./rentnerpdf.win32-arm64-msvc.node') as NativeBinding
+            case 'linux-x64-gnu':
+                return require('./rentnerpdf.linux-x64-gnu.node') as NativeBinding
+            case 'linux-x64-musl':
+                return require('./rentnerpdf.linux-x64-musl.node') as NativeBinding
+            case 'linux-arm64-gnu':
+                return require('./rentnerpdf.linux-arm64-gnu.node') as NativeBinding
+            case 'linux-arm64-musl':
+                return require('./rentnerpdf.linux-arm64-musl.node') as NativeBinding
+            default:
+                throw new Error(`No bundled native binary for ${id}`)
+        }
     }
 }
+
+let binaryLoader: ReturnType<typeof createBinaryLoader> | undefined
 
 let cachedBinding: NativeBinding | undefined
 
@@ -68,7 +66,7 @@ export function nativeTargetName(
     if (platform === 'win32') name = `win32-${arch}-msvc`
     else if (platform === 'linux')
         name = `linux-${arch}-${musl ? 'musl' : 'gnu'}`
-    else name = `${platform}-${arch}`
+    else return undefined
     return supportedTargets.has(name) ? name : undefined
 }
 
@@ -95,14 +93,15 @@ export function loadNativeBinding(
     const target =
         options.target ??
         nativeTargetName(process.platform, process.arch, isMusl())
-    const candidates: (() => NativeBinding)[] = [
-        ...(libraryPath ? [() => requireFile(libraryPath)] : []),
-        ...(target ? [() => requireBundledBinary(target)] : []),
-    ]
+    const candidates = [
+        ['file', libraryPath],
+        ['bundled', target],
+    ] as const
     const failures: unknown[] = []
-    for (const load of candidates) {
+    for (const [source, id] of candidates) {
+        if (!id) continue
         try {
-            return load()
+            return (binaryLoader ??= createBinaryLoader())(source, id)
         } catch (error) {
             failures.push(error)
         }

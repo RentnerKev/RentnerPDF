@@ -15,7 +15,7 @@ import {
 } from '../../scripts/release/artifacts.ts'
 import { releasePackageManifest } from '../../scripts/release/packages.ts'
 
-test('requires every bundled engine in the single tarball and rejects changes after testing', async () => {
+test('requires public exports, fonts, bindings and every bundled engine and rejects changes after testing', async () => {
     const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as Record<
         string,
         unknown
@@ -32,13 +32,38 @@ test('requires every bundled engine in the single tarball and rejects changes af
         const file = `rentnerkev-pdf-${version}.tgz`
         const index = [{ name, version, file, manifest: expected }]
         const bundle = join(tarballs, file)
-        const wasm = 'package/dist/wasm/pkg/rentnerpdf_wasm_bg.wasm'
         const files = [
             'README.md',
             'docs/usage.md',
             'LICENSE',
             'THIRD_PARTY_NOTICES.md',
             'dist/index.js',
+            'dist/index.d.ts',
+            'dist/jsx-runtime.js',
+            'dist/jsx-runtime.d.ts',
+            'dist/jsx-dev-runtime.js',
+            'dist/jsx-dev-runtime.d.ts',
+            'dist/react.js',
+            'dist/react.d.ts',
+            'dist/node.js',
+            'dist/node.d.ts',
+            'dist/tailwind-merge.js',
+            'dist/tailwind-merge.d.ts',
+            'dist/tailwind.css',
+            'dist/vite.js',
+            'dist/vite.d.ts',
+            'dist/worker.js',
+            'dist/worker.d.ts',
+            'dist/ai.js',
+            'dist/ai.d.ts',
+            'dist/fonts/NotoSans-Regular.ttf',
+            'dist/fonts/NotoSans-Italic.ttf',
+            'dist/fonts/NotoSans-Bold.ttf',
+            'dist/fonts/NotoSans-BoldItalic.ttf',
+            'dist/fonts/OFL.txt',
+            'dist/fonts/sources.json',
+            'dist/native/binding.generated.d.ts',
+            'dist/wasm/binding.generated.d.ts',
             'dist/native/rentnerpdf.win32-x64-msvc.node',
             'dist/native/rentnerpdf.win32-arm64-msvc.node',
             'dist/native/rentnerpdf.linux-x64-gnu.node',
@@ -47,6 +72,7 @@ test('requires every bundled engine in the single tarball and rejects changes af
             'dist/native/rentnerpdf.linux-arm64-musl.node',
             'dist/wasm/pkg/rentnerpdf_wasm.js',
             'dist/wasm/pkg/rentnerpdf_wasm.d.ts',
+            'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm.d.ts',
         ]
         const contents = Object.fromEntries(
@@ -54,19 +80,25 @@ test('requires every bundled engine in the single tarball and rejects changes af
         )
         contents['package/package.json'] = JSON.stringify(expected)
         writeFileSync(indexPath, JSON.stringify(index))
+        for (const missing of [
+            'dist/jsx-runtime.js',
+            'dist/react.d.ts',
+            'dist/tailwind.css',
+            'dist/fonts/NotoSans-BoldItalic.ttf',
+            'dist/native/binding.generated.d.ts',
+            'dist/wasm/binding.generated.d.ts',
+            'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+            'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm.d.ts',
+            'dist/native/rentnerpdf.linux-arm64-musl.node',
+        ]) {
+            const { [`package/${missing}`]: _missing, ...incomplete } = contents
+            // oxlint-disable-next-line no-await-in-loop -- test each incomplete version of the same bundle
+            await Bun.Archive.write(bundle, incomplete, { compress: 'gzip' })
+            expect(() =>
+                inspectReleaseArtifacts(directory, commit, manifest),
+            ).toThrow(`Missing release package file ${missing}`)
+        }
         await Bun.Archive.write(bundle, contents, { compress: 'gzip' })
-        expect(() =>
-            inspectReleaseArtifacts(directory, commit, manifest),
-        ).toThrow(
-            'Missing release package file dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
-        )
-        await Bun.Archive.write(
-            bundle,
-            { ...contents, [wasm]: 'fixture' },
-            {
-                compress: 'gzip',
-            },
-        )
         const { receipt } = inspectReleaseArtifacts(directory, commit, manifest)
         writeFileSync(
             join(directory, 'verification.json'),

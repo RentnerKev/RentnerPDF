@@ -54,7 +54,7 @@ export interface ChannelCells {
 }
 
 /** Whether a data table column holds numbers in minor units (`format` or `sum: true`). */
-export const isNumberColumn = (column: TableColumnInput): boolean =>
+const isNumberColumn = (column: TableColumnInput): boolean =>
     column.format !== undefined || column.sum === true
 
 /**

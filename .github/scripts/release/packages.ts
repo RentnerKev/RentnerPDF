@@ -50,7 +50,8 @@ const nativeTargets: readonly NativeTarget[] = [
     },
 ]
 
-const wasmFiles = [
+/** Bundled files produced by `wasm-bindgen --target web`. */
+export const wasmFiles = [
     'rentnerpdf_wasm.js',
     'rentnerpdf_wasm.d.ts',
     'rentnerpdf_wasm_bg.wasm',
@@ -71,11 +72,6 @@ export const legalFiles = ['LICENSE', 'THIRD_PARTY_NOTICES.md'] as const
  * the installed package.
  */
 export const documentationFiles = ['README.md', 'docs/usage.md'] as const
-
-/** Bundled files produced by `wasm-bindgen --target web`. */
-export function wasmBindingFiles(): readonly string[] {
-    return wasmFiles
-}
 
 export function nativeTarget(triple: string): NativeTarget {
     const target = nativeTargets.find((entry) => entry.triple === triple)

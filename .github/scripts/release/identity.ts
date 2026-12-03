@@ -3,21 +3,18 @@ import type {
     SelectedRelease,
     VerifiedSourceRelease,
 } from './Types/release.types.ts'
-import { isDeepStrictEqual } from 'node:util'
 import { repositoryPolicy } from '../lib/repository.ts'
 import {
     isPackageIdentity,
     isReleaseEvent,
     isReleaseMetadata,
 } from './releaseValidation.ts'
-import { readFileSync } from 'node:fs'
 import {
     containsControlCharacters,
     api,
     command,
     eventData,
     isMain,
-    output,
     parseJson,
     requiredEnv,
 } from '../lib/runtime.ts'
@@ -44,33 +41,28 @@ export function validRelease(release: ReleaseMetadata, tag: string): boolean {
     )
 }
 
-export function selectedRelease(): SelectedRelease {
+function selectedRelease(): SelectedRelease {
     const { repository } = repositoryPolicy()
     const event = eventData(isReleaseEvent)
-    const tag = event.release?.tag_name ?? event.inputs?.tag
-    if (typeof tag !== 'string') throw new Error('Missing release identity')
+    const tag = event.release.tag_name
     const version = stableVersion(tag)
     const release = api(
         `repos/${repository}/releases/tags/${tag}`,
         isReleaseMetadata,
     )
-    if (
-        !validRelease(release, tag) ||
-        (event.release && release.id !== event.release.id)
-    )
+    if (!validRelease(release, tag) || release.id !== event.release.id)
         throw new Error('Release identity/channel mismatch')
     return { release, tag, version, repository }
 }
 
-export const checkoutOperations: ReleaseCheckoutOperations = {
+const checkoutOperations: ReleaseCheckoutOperations = {
     select: selectedRelease,
     packageName: () => repositoryPolicy().packageName,
     command,
-    readManifest: () => readFileSync('package.json', 'utf8'),
 }
 
-export function verifySourceCheckout(
-    operations: ReleaseCheckoutOperations = checkoutOperations,
+function verifySourceCheckout(
+    operations: ReleaseCheckoutOperations,
 ): VerifiedSourceRelease {
     const selected = operations.select()
     if (
@@ -122,29 +114,6 @@ export function verifySourceCheckout(
     return { ...selected, commit, manifest: { ...manifest } }
 }
 
-export function preparedManifest(source: VerifiedSourceRelease) {
-    return { ...source.manifest, version: source.version }
-}
-
-export function verifyPreparedCheckout(
-    operations: ReleaseCheckoutOperations = checkoutOperations,
-): VerifiedSourceRelease {
-    const source = verifySourceCheckout(operations)
-    const manifest = parseJson(operations.readManifest(), isPackageIdentity)
-    if (!isDeepStrictEqual(manifest, preparedManifest(source)))
-        throw new Error(
-            'Prepared manifest must change only the release version',
-        )
-    return source
-}
-
-export function npmReleaseMode(version: string): 'stage' | 'oidc' {
-    const stable = stableVersion(`v${version}`)
-    if (stable === '0.1.1') return 'stage'
-    if (!stable.startsWith('0.')) return 'oidc'
-    throw new Error('Only v0.1.1 bootstraps the npm package')
-}
-
 export function verifyNpmRelease(
     eventCommit: string,
     operations: ReleaseCheckoutOperations = checkoutOperations,
@@ -159,23 +128,9 @@ export function verifyNpmRelease(
         throw new Error(
             'Tag must match the committed private source manifest version',
         )
-    npmReleaseMode(source.version)
+    if (source.version.startsWith('0.'))
+        throw new Error('npm Trusted Publishing requires v1.0.0 or later')
     return source
 }
 
-if (isMain(import.meta.url)) {
-    if (process.argv.includes('--npm-release')) {
-        const source = verifyNpmRelease(requiredEnv('GITHUB_SHA'))
-        output('mode', npmReleaseMode(source.version))
-    } else {
-        // Older release workflows also load trusted automation from main.
-        const sourceCheckout =
-            process.argv.includes('--source-checkout') ||
-            process.argv.includes('--checkout')
-        const selected = sourceCheckout
-            ? verifySourceCheckout()
-            : selectedRelease()
-        output('tag', selected.tag)
-        output('version', selected.version)
-    }
-}
+if (isMain(import.meta.url)) verifyNpmRelease(requiredEnv('GITHUB_SHA'))

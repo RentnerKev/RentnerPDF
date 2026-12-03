@@ -20,8 +20,6 @@ jobs:
         if: github.repository == 'RentnerKev/RentnerPDF' && github.actor == 'RentnerKev'
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        outputs:
-            mode: ${{ steps.release.outputs.mode }}
         steps:
             - name: Checkout the release event commit
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,10 +35,9 @@ jobs:
                   no-cache: true
 
             - name: Require a published stable tag on main with matching versions
-              id: release
               env:
                   GH_TOKEN: ${{ github.token }}
-              run: bun --no-env-file .github/scripts/release/identity.ts --npm-release
+              run: bun --no-env-file .github/scripts/release/identity.ts
 
     platforms:
         name: Build and test the release package
@@ -51,56 +48,9 @@ jobs:
         with:
             commit: ${{ github.sha }}
 
-    stage:
-        name: Stage npm 0.1.1 package
-        needs: [source, platforms]
-        if: needs.source.outputs.mode == 'stage'
-        runs-on: ubuntu-latest
-        timeout-minutes: 60
-        environment: npm-publish
-        steps:
-            - name: Checkout the verified release commit
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  ref: ${{ github.sha }}
-                  fetch-depth: 0
-                  persist-credentials: false
-
-            - name: Download the tested packages
-              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              with:
-                  artifact-ids: ${{ needs.platforms.outputs.artifact-id }}
-                  merge-multiple: true
-                  digest-mismatch: error
-                  path: packages
-
-            - name: Set up Bun
-              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-              with:
-                  bun-version: ${{ env.BUN_VERSION }}
-                  no-cache: true
-
-            - name: Set up Node.js with npm registry configuration
-              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-              with:
-                  node-version: ${{ env.NODE_VERSION }}
-                  registry-url: https://registry.npmjs.org
-                  package-manager-cache: false
-
-            - name: Install the checksum-verified npm CLI
-              shell: bash
-              run: bash .github/scripts/release/install-npm.sh
-
-            - name: Stage the verified packages for maintainer approval
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
-              run: bun --no-env-file .github/scripts/release/publish.ts stage
-
     publish:
         name: Publish with npm Trusted Publishing
         needs: [source, platforms]
-        if: needs.source.outputs.mode == 'oidc'
         runs-on: ubuntu-latest
         timeout-minutes: 60
         environment: npm-publish
@@ -142,7 +92,7 @@ jobs:
             - name: Publish the verified packages with provenance
               env:
                   GH_TOKEN: ${{ github.token }}
-              run: bun --no-env-file .github/scripts/release/publish.ts oidc
+              run: bun --no-env-file .github/scripts/release/publish.ts
 
     smoke:
         name: npm consumer smoke (${{ matrix.runner }})

@@ -6,13 +6,13 @@
 import { createElement, Fragment as ReactFragment, type ReactNode } from 'react'
 import { hostName } from '../../components/host.ts'
 import type { HostName } from '../../components/Types/host.ts'
+import { pageVariantNames } from '../../ir/page-variants.ts'
 import { Fragment, isElement } from '../../jsx/element.ts'
 import * as components from '../../react/components.ts'
 
 const reactHosts: Record<HostName, (props: never) => ReactNode> = components
 
 const regionNames = ['header', 'footer'] as const
-const variantNames = ['first', 'odd', 'even', 'last'] as const
 
 /** A page's props with its element-valued props converted as well. */
 const pageProps = (props: Record<string, unknown>): Record<string, unknown> => {
@@ -22,7 +22,7 @@ const pageProps = (props: Record<string, unknown>): Record<string, unknown> => {
             converted[region] = toReact(props[region])
         }
     }
-    for (const name of variantNames) {
+    for (const name of pageVariantNames) {
         const variant = props[name]
         if (typeof variant !== 'object' || variant === null) continue
         const result: Record<string, unknown> = { ...variant }

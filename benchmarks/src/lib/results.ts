@@ -1,3 +1,4 @@
+import { isRecord } from './record.ts'
 import type {
     BenchmarkResults,
     ConcurrencyPoint,
@@ -6,9 +7,6 @@ import type {
     ServerMeasurement,
     WarmResult,
 } from '../measure/Types/result.ts'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isNumber = (value: unknown): value is number => typeof value === 'number'
 

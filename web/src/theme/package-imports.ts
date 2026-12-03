@@ -1,6 +1,7 @@
 import { readFile, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { dirname, join, relative, isAbsolute } from 'node:path'
+import { dirname, join } from 'node:path'
+import { isInside } from './paths.ts'
 import type { PackageImport, ResolvedImport } from './Types/css-imports.ts'
 
 /** `@rentnerkev/<name>/<path>`; the name as npm allows it. */
@@ -12,26 +13,13 @@ const MAX_PACKAGE_LEVELS = 8
 /** Bytes of a `package.json` that are read to check its name. */
 const MAX_MANIFEST_BYTES = 256 * 1024
 
-const isInside = (directory: string, path: string): boolean => {
-    const local = relative(directory, path)
-    return (
-        local === '' ||
-        (local !== '..' &&
-            !local.startsWith('..\\') &&
-            !local.startsWith('../') &&
-            !isAbsolute(local))
-    )
-}
-
 /**
  * The package and file of an `@rentnerkev/*` import; `undefined` for
  * specifiers with empty, `.` or `..` segments or backslashes, which could
  * leave the package (Node's resolver normalizes them against
  * `node_modules`).
  */
-export function parsePackageImport(
-    specifier: string,
-): PackageImport | undefined {
+function parsePackageImport(specifier: string): PackageImport | undefined {
     const match = PACKAGE_SPECIFIER.exec(specifier)
     const name = match?.[1]
     const path = match?.[2]
@@ -91,7 +79,7 @@ export async function resolvePackageImport(
         // oxlint-disable-next-line no-await-in-loop -- each level is checked only when the one below has no matching package.json
         const name = await manifestName(directory)
         if (name !== undefined) {
-            return name === parsed.name && isInside(directory, file)
+            return name === parsed.name && isInside(directory, file, 'portable')
                 ? { file, root: directory }
                 : `it resolves outside the package ${parsed.name}`
         }

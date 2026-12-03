@@ -40,8 +40,6 @@ const release = {
     draft: false,
     prerelease: false,
     published_at: '2026-10-07T10:00:00Z',
-    body: null,
-    assets: [{ id: 1, name: 'release-banner.png', size: 100, digest: null }],
 }
 
 function workflow(step: string): string {
@@ -118,27 +116,20 @@ test('requires matching suite repository and package identities', () => {
         expect(validRepositoryPolicy(value)).toBe(false)
 })
 
-test('rejects malformed release events and banner metadata before publication', () => {
+test('requires a valid release event before publication', () => {
     expect(isReleaseMetadata(release)).toBe(true)
     expect(isReleaseEvent({ release })).toBe(true)
-    expect(isReleaseEvent({ inputs: { tag: 'v2.0.7' } })).toBe(true)
     for (const value of [
         null,
         [],
         {},
         { ...release, id: 0 },
-        { ...release, body: {} },
-        {
-            ...release,
-            assets: [{ id: 1, name: 'banner', size: -1, digest: null }],
-        },
-        {
-            ...release,
-            assets: [{ id: 1, name: 'banner', size: 100, digest: {} }],
-        },
+        { ...release, tag_name: 1 },
+        { ...release, prerelease: 'false' },
+        { ...release, published_at: null },
     ])
         expect(isReleaseMetadata(value)).toBe(false)
-    expect(isReleaseEvent({ inputs: { tag: 1 } })).toBe(false)
+    expect(isReleaseEvent({ inputs: { tag: 'v2.0.7' } })).toBe(false)
     expect(isReleaseEvent({ release: {} })).toBe(false)
 })
 
