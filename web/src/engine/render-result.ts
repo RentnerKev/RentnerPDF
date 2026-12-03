@@ -1,4 +1,3 @@
-import { pdfBytes } from './pdf-bytes.ts'
 import type {
     BackendRenderResult,
     BackendWarning,
@@ -6,12 +5,23 @@ import type {
 } from './Types/backend.ts'
 import type { SourceLocator } from './Types/errors.ts'
 import type {
+    PdfBytes,
     RenderResult,
     RenderWarning,
     RentnerPdfWarningCode,
     WrapDiagnostic,
     WrapReason,
 } from './Types/render-result.ts'
+
+/**
+ * The bindings return fresh buffers backed by an `ArrayBuffer` (a Node.js
+ * `Buffer` or a copy out of WebAssembly memory); this states it for the
+ * types and copies anything else.
+ */
+export const pdfBytes = (bytes: Uint8Array): PdfBytes =>
+    bytes.buffer instanceof ArrayBuffer
+        ? (bytes as PdfBytes)
+        : new Uint8Array(bytes)
 
 const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
     'UNKNOWN_CLASS',

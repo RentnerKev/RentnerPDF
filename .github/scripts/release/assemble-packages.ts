@@ -19,7 +19,7 @@ import {
     nativeTarget,
     releasePackageManifest,
     validRootManifest,
-    wasmBindingFiles,
+    wasmFiles,
 } from './packages.ts'
 import type { PackageIndexEntry } from './Types/packages.types.ts'
 import type { PackageIdentity } from './Types/release.types.ts'
@@ -131,10 +131,10 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
     const wasmDirectory = options.wasmDirectory
     if (!wasmDirectory && options.requireAll)
         throw new Error('Missing --wasm output')
-    const wasmFiles = wasmDirectory ? findFiles(wasmDirectory, /./) : []
+    const wasmOutputs = wasmDirectory ? findFiles(wasmDirectory, /./) : []
     const bundledWasm = wasmDirectory
-        ? wasmBindingFiles().map((file) => {
-              const matches = wasmFiles.filter(
+        ? wasmFiles.map((file) => {
+              const matches = wasmOutputs.filter(
                   (path) => basename(path) === file,
               )
               if (matches.length !== 1)
@@ -148,6 +148,15 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
         throw new Error(
             'Build a native or WebAssembly engine before assembling the package',
         )
+    if (bundledWasm.length === 0) {
+        if (!isRecord(manifest.exports))
+            throw new Error('Expected a package export map')
+        const { './wasm-binary': _wasmBinary, ...exports } = manifest.exports
+        manifest.exports = exports
+        console.warn(
+            'Omitting ./wasm-binary from the local native-only tarball',
+        )
+    }
 
     rmSync(options.outDirectory, { recursive: true, force: true })
     const tarballs = join(options.outDirectory, 'tarballs')

@@ -3,6 +3,7 @@
 // serialization, slots for element props, and the per-render registry for
 // bytes and table data. The engine side is tested in render.test.tsx.
 import { describe, expect, test } from 'bun:test'
+import { Suspense, use } from 'react'
 import { renderToString } from 'react-dom/server'
 import type { TableColumn } from '../../index.ts'
 import {
@@ -287,6 +288,29 @@ describe('React components', () => {
                 </Document>,
             ),
         ).rejects.toThrow('<Image> has no children; found <Text>')
+    })
+
+    test('a markup deadline aborts a pending Suspense boundary', async () => {
+        const pending = new Promise<string>(() => undefined)
+        function Waiting() {
+            return <Text>{use(pending)}</Text>
+        }
+
+        await expect(
+            renderToMarkup(
+                <Document>
+                    <Page>
+                        <Suspense fallback={<Text>Loading…</Text>}>
+                            <Waiting />
+                        </Suspense>
+                    </Page>
+                </Document>,
+                { timeoutMs: 1 },
+            ),
+        ).rejects.toMatchObject({
+            code: 'ABORTED',
+            message: 'the React render did not finish within 1 ms (timeoutMs)',
+        })
     })
 
     test('src must be bytes', async () => {

@@ -1,5 +1,5 @@
 import type { RenderWarning } from '../engine/Types/render-result.ts'
-import type { ThemeWarningList } from './Types/warnings.ts'
+import type { ThemeWarningList } from './Types/theme.ts'
 
 /**
  * Warnings one theme collects at most; the rest are summed up in a last
@@ -9,7 +9,7 @@ import type { ThemeWarningList } from './Types/warnings.ts'
 export const MAX_THEME_WARNINGS = 100
 
 /** An `INVALID_THEME` warning, optionally at a stylesheet. */
-export const themeWarning = (
+const themeWarning = (
     message: string,
     path: string | undefined,
 ): RenderWarning =>

@@ -7,6 +7,7 @@ import type { Subprocess } from 'bun'
 import type { RequestHandler, RpcMessage } from './Types/lsp.ts'
 
 interface Pending {
+    readonly timer: ReturnType<typeof setTimeout>
     readonly resolve: (value: unknown) => void
     readonly reject: (reason: Error) => void
 }
@@ -64,14 +65,14 @@ export class LspClient {
     ): Promise<T> {
         const id = this.nextId++
         const response = new Promise<unknown>((resolve, reject) => {
-            this.pending.set(id, { resolve, reject })
-            setTimeout(() => {
+            const timer = setTimeout(() => {
                 if (this.pending.delete(id)) {
                     reject(
                         new Error(`${method} timed out after ${timeoutMs} ms`),
                     )
                 }
             }, timeoutMs)
+            this.pending.set(id, { timer, resolve, reject })
         })
         this.send({ jsonrpc: '2.0', id, method, params })
         return response as Promise<T>
@@ -162,11 +163,13 @@ export class LspClient {
             return
         }
         const pending = this.pending.get(message.id)
+        if (pending === undefined) return
         this.pending.delete(message.id)
+        clearTimeout(pending.timer)
         if (message.error) {
-            pending?.reject(new Error(message.error.message))
+            pending.reject(new Error(message.error.message))
         } else {
-            pending?.resolve(message.result)
+            pending.resolve(message.result)
         }
     }
 }

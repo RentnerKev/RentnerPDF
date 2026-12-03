@@ -8,14 +8,13 @@ import {
     readRegularDescriptor,
     readRegularFile,
 } from '../../scripts/lib/regularFile.ts'
-import { readNotes, startMarker } from '../../scripts/release/notes.ts'
 
 const directories: string[] = []
 const supportsNoFollow =
     typeof fs.constants.O_NOFOLLOW === 'number' && fs.constants.O_NOFOLLOW !== 0
 const posixTest = supportsNoFollow ? test : test.skip
 
-function fixture(contents: string | Buffer = 'release notes') {
+function fixture(contents: string | Buffer = 'release artifact') {
     const directory = fs.mkdtempSync(join(tmpdir(), 'rentner-regular-file-'))
     directories.push(directory)
     const path = join(directory, 'artifact')
@@ -71,7 +70,7 @@ describe('descriptor-bound regular file reads', () => {
         }
     })
 
-    test('accepts the exact notes limit and rejects empty/oversized notes', () => {
+    test('accepts the exact byte limit and rejects empty or oversized files', () => {
         for (const size of [0, 1_000_000, 1_000_001]) {
             const { path } = fixture(Buffer.alloc(size, 65))
             const descriptor = fs.openSync(path, fs.constants.O_RDONLY)
@@ -200,18 +199,4 @@ describe('descriptor-bound regular file reads', () => {
             close.mockRestore()
         }
     })
-
-    posixTest(
-        'preserves UTF8 notes and rejects NUL and managed markers',
-        () => {
-            const { path } = fixture('Gude – Änderung\n')
-            expect(readNotes(path)).toBe('Gude – Änderung\n')
-            for (const contents of ['bad\0notes', startMarker]) {
-                fs.writeFileSync(path, contents)
-                expect(() => readNotes(path)).toThrow(
-                    'Invalid release notes contents',
-                )
-            }
-        },
-    )
 })

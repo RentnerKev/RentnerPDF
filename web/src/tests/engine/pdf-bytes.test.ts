@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { createEngine } from '../../index.ts'
-import { pdfBytes } from '../../engine/pdf-bytes.ts'
+import { pdfBytes } from '../../engine/render-result.ts'
 
 const hello = { pages: [{ children: [{ t: 'text' as const, text: 'Hallo' }] }] }
 

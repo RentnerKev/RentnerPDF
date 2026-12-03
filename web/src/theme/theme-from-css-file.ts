@@ -2,18 +2,19 @@ import { open, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { appliesToPrint, cssImports, importKind } from './css-imports.ts'
 import { resolvePackageImport } from './package-imports.ts'
+import { isInside } from './paths.ts'
 import { themeScopes, themeStylesheet } from './theme-from-css.ts'
-import type { CssImport, ResolvedImport } from './Types/css-imports.ts'
+import type { ImportKind, ResolvedImport } from './Types/css-imports.ts'
 import type {
     Theme,
     ThemeFromCssFileOptions,
     ThemeStylesheet,
+    ThemeWarningList,
 } from './Types/theme.ts'
-import type { ThemeWarningList } from './Types/warnings.ts'
 import { themeWarningList } from './warnings.ts'
 
 /** Files one theme reads, the entry included (07 – Security). */
-export const MAX_THEME_FILES = 64
+const MAX_THEME_FILES = 64
 /** Nesting of `@import`s below the entry file. */
 export const MAX_IMPORT_DEPTH = 16
 /** Bytes of one file; the engine reads at most 4 MiB of a stylesheet anyway. */
@@ -42,14 +43,6 @@ const display = (path: string): string => {
             ? local
             : path
     return shown.split(sep).join('/')
-}
-
-const isInside = (directory: string, path: string): boolean => {
-    const local = relative(directory, path)
-    return (
-        local === '' ||
-        (local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local))
-    )
 }
 
 /** A file's text and byte count, or why it is not read. */
@@ -112,14 +105,14 @@ const errorCode = (error: unknown): string => {
 
 /** Resolves an import to a real file and the root its imports must stay in. */
 const resolveImport = async (
-    cssImport: CssImport,
+    specifier: string,
+    kind: Exclude<ImportKind, 'built-in' | 'skipped'>,
     importer: string,
     root: string,
-): Promise<ResolvedImport | string | undefined> => {
-    const { specifier } = cssImport
+): Promise<ResolvedImport | string> => {
     const refused = (reason: string) =>
         `\`@import '${specifier}'\` is not followed: ${reason}`
-    switch (importKind(cssImport)) {
+    switch (kind) {
         case 'relative': {
             const target = specifier.split(/[?#]/, 1)[0] ?? specifier
             if (!target.toLowerCase().endsWith('.css')) {
@@ -148,9 +141,6 @@ const resolveImport = async (
             return refused(
                 'absolute paths and file: URLs are never read; use a relative path',
             )
-        case 'built-in':
-        case 'skipped':
-            return undefined
     }
 }
 
@@ -195,8 +185,9 @@ async function readFile(
     let followed = 0
     for (const cssImport of cssImports(css)) {
         if (!appliesToPrint(cssImport.media)) continue
-        if (importKind(cssImport) === 'built-in') continue
-        if (importKind(cssImport) === 'skipped') continue
+        const kind = importKind(cssImport)
+        if (kind === 'built-in' || kind === 'skipped') continue
+        const { specifier } = cssImport
         followed += 1
         if (followed > MAX_IMPORTS_PER_FILE) {
             reader.warnings.add(
@@ -207,7 +198,7 @@ async function readFile(
         }
         const notFollowed = (reason: string) =>
             reader.warnings.add(
-                `\`@import '${cssImport.specifier}'\` is not followed: ${reason}`,
+                `\`@import '${specifier}'\` is not followed: ${reason}`,
                 path,
             )
         // The limits are checked before an import is resolved, so a file
@@ -221,8 +212,7 @@ async function readFile(
             continue
         }
         // oxlint-disable-next-line no-await-in-loop -- imports are read one after another in CSS order
-        const resolved = await resolveImport(cssImport, file, root)
-        if (resolved === undefined) continue
+        const resolved = await resolveImport(specifier, kind, file, root)
         if (typeof resolved === 'string') {
             reader.warnings.add(resolved, path)
             continue

@@ -57,6 +57,7 @@ export interface Deadline {
 export function deadline(
     signal: AbortSignal | undefined,
     timeoutMs: number | undefined,
+    subject = 'the render',
 ): Deadline {
     const controller = new AbortController()
     const abort = (reason: unknown): void => {
@@ -72,7 +73,7 @@ export function deadline(
                   abort(
                       new RentnerPdfError(
                           'ABORTED',
-                          `the render did not finish within ${timeoutMs} ms (timeoutMs)`,
+                          `${subject} did not finish within ${timeoutMs} ms (timeoutMs)`,
                       ),
                   )
               }, timeoutMs)

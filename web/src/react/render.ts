@@ -4,17 +4,16 @@
 // including errors that plain server rendering would hide behind a Suspense
 // fallback, so no PDF with a "Loading…" text ever ships.
 import { createElement, type ErrorInfo, type ReactNode } from 'react'
-import { abortedError, deadline, raceAbort } from '../engine/abort.ts'
+import { deadline, raceAbort, throwIfAborted } from '../engine/abort.ts'
 import { toRentnerPdfError, RentnerPdfError } from '../engine/errors.ts'
 import { type EngineInternals, internalsOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
-import { toRenderResult } from '../engine/render-result.ts'
+import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
 import type {
     Backend,
     BackendDebugPath,
     EncodedMarkup,
 } from '../engine/Types/backend.ts'
-import { pdfBytes } from '../engine/pdf-bytes.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
 import { RegistryContext, RenderRegistry } from './registry.ts'
 import { type Prerendered, prerenderMarkup } from './static.ts'
@@ -61,8 +60,6 @@ const toError = (error: unknown, stack?: string): unknown => {
     )
 }
 
-const aborted = abortedError
-
 const checkTimeout = (timeoutMs: number | undefined): void => {
     if (
         timeoutMs !== undefined &&
@@ -85,69 +82,56 @@ export async function renderToMarkup(
     { signal, timeoutMs }: RenderToPdfOptions = {},
 ): Promise<RenderedMarkup> {
     checkTimeout(timeoutMs)
-    if (signal?.aborted === true) throw aborted(signal.reason)
-    const controller = new AbortController()
-    const abort = (reason: unknown): void => {
-        if (!controller.signal.aborted) controller.abort(reason)
+    throwIfAborted(signal)
+    const limit = deadline(signal, timeoutMs, 'the React render')
+    try {
+        return await renderMarkup(element, limit.signal)
+    } finally {
+        limit.clear()
     }
-    const onAbort = (): void => abort(signal?.reason)
-    signal?.addEventListener('abort', onAbort, { once: true })
-    // A ref'd timer: data that never arrives must fail the render instead of
-    // letting Node.js exit with an unsettled promise.
-    const timer =
-        timeoutMs === undefined
-            ? undefined
-            : setTimeout(() => {
-                  abort(
-                      new RentnerPdfError(
-                          'ABORTED',
-                          `the React render did not finish within ${timeoutMs} ms (timeoutMs)`,
-                      ),
-                  )
-              }, timeoutMs)
+}
+
+async function renderMarkup(
+    element: ReactNode,
+    signal: AbortSignal,
+): Promise<RenderedMarkup> {
+    throwIfAborted(signal)
     const registry = new RenderRegistry()
     let failure: { readonly error: unknown } | undefined
     const fail = (error: unknown, info?: ErrorInfo): void => {
         failure ??= { error: toError(error, info?.componentStack ?? undefined) }
     }
+    let prerendered: Prerendered
     try {
-        let prerendered: Prerendered
-        try {
-            prerendered = await prerenderMarkup(
-                createElement(
-                    RegistryContext.Provider,
-                    { value: registry },
-                    element,
-                ),
-                {
-                    signal: controller.signal,
-                    onError: (error, info) => {
-                        fail(error, info)
-                    },
-                    // React 19.3's `browser()` leaves a fallback for the browser.
-                    onBrowserBailout: fail,
+        prerendered = await prerenderMarkup(
+            createElement(
+                RegistryContext.Provider,
+                { value: registry },
+                element,
+            ),
+            {
+                signal,
+                onError: (error, info) => {
+                    fail(error, info)
                 },
-            )
-        } catch (error) {
-            // React 19.0 rejects an aborted render; later versions resolve.
-            if (controller.signal.aborted) {
-                throw aborted(controller.signal.reason)
-            }
-            throw failure?.error ?? toError(error)
-        }
-        if (controller.signal.aborted) throw aborted(controller.signal.reason)
-        if (failure !== undefined) throw failure.error
-        if (prerendered.postponed) {
-            throw new RentnerPdfError(
-                'INCOMPLETE_RENDER',
-                'React postponed parts of the document; a PDF needs the complete render',
-            )
-        }
-        return { markup: prerendered.markup, ...registry.finish(), registry }
-    } finally {
-        if (timer !== undefined) clearTimeout(timer)
-        signal?.removeEventListener('abort', onAbort)
+                // React 19.3's `browser()` leaves a fallback for the browser.
+                onBrowserBailout: fail,
+            },
+        )
+    } catch (error) {
+        // React 19.0 rejects an aborted render; later versions resolve.
+        throwIfAborted(signal)
+        throw failure?.error ?? toError(error)
     }
+    throwIfAborted(signal)
+    if (failure !== undefined) throw failure.error
+    if (prerendered.postponed) {
+        throw new RentnerPdfError(
+            'INCOMPLETE_RENDER',
+            'React postponed parts of the document; a PDF needs the complete render',
+        )
+    }
+    return { markup: prerendered.markup, ...registry.finish(), registry }
 }
 
 /** Whether `path` lies within the subtree at `prefix`. */
@@ -207,7 +191,7 @@ const withEngine = async <T>(
     run: (engine: EngineInternals, signal: AbortSignal) => Promise<T>,
 ): Promise<T> => {
     checkTimeout(options.timeoutMs)
-    if (options.signal?.aborted === true) throw aborted(options.signal.reason)
+    throwIfAborted(options.signal)
     const engine = internalsOf(options.engine ?? (await getDefaultEngine()))
     const limit = deadline(options.signal, options.timeoutMs)
     try {
@@ -237,7 +221,7 @@ export async function renderToPdf(
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
     return withEngine(options, async ({ backend, lifecycle }, signal) => {
-        const rendered = await renderToMarkup(element, { signal })
+        const rendered = await renderMarkup(element, signal)
         try {
             const pdf = lifecycle.track(backend.renderMarkup(rendered, signal))
             return pdfBytes(await raceAbort(pdf, signal))
@@ -256,7 +240,7 @@ export async function renderToPdfDetailed(
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
     return withEngine(options, async ({ backend, lifecycle }, signal) => {
-        const rendered = await renderToMarkup(element, { signal })
+        const rendered = await renderMarkup(element, signal)
         try {
             const result = lifecycle.track(
                 backend.renderMarkupDetailed(rendered, signal),

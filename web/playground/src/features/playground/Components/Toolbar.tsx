@@ -1,24 +1,16 @@
 /** @jsxImportSource react */
-import { formatBytes, formatDuration } from '../../../lib/format.ts'
 import type { ToolbarProps } from '../Types/playground.ts'
-
-const statusLabel = {
-    loading: 'Loading…',
-    rendering: 'Rendering…',
-    done: 'Rendered',
-    failed: 'Failed',
-} as const
 
 export function Toolbar({
     examples,
     exampleId,
     isEdited,
-    render,
+    renderSummary,
+    pdfUrl,
     downloadName,
     onSelectExample,
     onReset,
 }: ToolbarProps) {
-    const { stats } = render
     return (
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-200 px-4 py-2 dark:border-gray-800">
             <h1 className="text-base font-semibold">
@@ -55,14 +47,11 @@ export function Toolbar({
                 className="ml-auto text-sm text-gray-600 dark:text-gray-400"
                 aria-live="polite"
             >
-                {statusLabel[render.status]}
-                {stats === undefined
-                    ? ''
-                    : ` · ${stats.pageCount} ${stats.pageCount === 1 ? 'page' : 'pages'} · ${formatBytes(stats.bytes)} · ${formatDuration(stats.milliseconds)} · ${stats.backend}`}
+                {renderSummary}
             </p>
-            {render.pdfUrl === undefined ? null : (
+            {pdfUrl === undefined ? null : (
                 <a
-                    href={render.pdfUrl}
+                    href={pdfUrl}
                     download={downloadName}
                     className="rounded bg-teal-700 px-3 py-1 text-sm font-medium text-white hover:bg-teal-800"
                 >

@@ -338,20 +338,42 @@ async function prepareProject(
     const project = realpathSync.native(
         mkdtempSync(join(tmpdir(), 'rentnerpdf-tanstack-')),
     )
-    cpSync(fixture, project, { recursive: true })
-    const manifest: unknown = JSON.parse(
-        readFileSync(join(project, 'package.json'), 'utf8'),
-    )
-    if (!isRecord(manifest) || !isRecord(manifest.dependencies))
-        throw new Error('Unexpected fixture package.json')
-    manifest.dependencies['@rentnerkev/pdf'] = version
-    writeFileSync(
-        join(project, 'package.json'),
-        `${JSON.stringify(manifest, null, 4)}\n`,
-    )
-    bunfig(project)
-    await run('bun', ['install'], project, env)
-    return { project, temporary: true, restore: keep }
+    try {
+        const generated = new Set([
+            'node_modules',
+            '.output',
+            '.nitro',
+            '.tanstack',
+            join('src', 'routeTree.gen.ts'),
+        ])
+        cpSync(fixture, project, {
+            recursive: true,
+            filter: (source) => !generated.has(relative(fixture, source)),
+        })
+        await run(
+            'bun',
+            ['install', '--frozen-lockfile', '--ignore-scripts'],
+            project,
+            env,
+        )
+        bunfig(project)
+        // Only the staged package is resolved dynamically in this copy.
+        await run(
+            'bun',
+            [
+                'add',
+                '--exact',
+                '--ignore-scripts',
+                `@rentnerkev/pdf@${version}`,
+            ],
+            project,
+            env,
+        )
+        return { project, temporary: true, restore: keep }
+    } catch (error) {
+        rmSync(project, { recursive: true, force: true })
+        throw error
+    }
 }
 
 export async function frameworkSmoke(

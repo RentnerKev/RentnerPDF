@@ -4,6 +4,7 @@ import type {
 } from './Types/dependabot.types.ts'
 import { api, isMain } from '../lib/runtime.ts'
 import { repositoryPolicy } from '../lib/repository.ts'
+import { verifiedDependabotCommits } from './dependabot-provenance.ts'
 import {
     isBotCommits,
     isCommitComparison,
@@ -52,17 +53,7 @@ export function rebaseDependabot(
             continue
         const base = operations.mainHead()
         if (operations.comparison(base, pr.head.sha).behind_by === 0) continue
-        const commits = operations.commits(pr.number)
-        if (
-            commits.length === 0 ||
-            commits.length >= 100 ||
-            !commits.every(
-                (commit) =>
-                    commit.author?.login === 'dependabot[bot]' &&
-                    commit.commit.verification.verified,
-            )
-        )
-            continue
+        if (!verifiedDependabotCommits(operations.commits(pr.number))) continue
 
         // Let Dependabot update its own commits and trigger fresh PR checks.
         const body = `@dependabot rebase\n\n<!-- dependabot-rebase:${pr.head.sha}:${base} -->`

@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs'
-import { lstat, readdir, readFile } from 'node:fs/promises'
+import { lstat, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { directorySize } from './directory-size.ts'
 import type { InstallSize } from './install-size.ts'
 
 // The harness benchmarks the current checkout. `bun run build` writes dist/
@@ -65,23 +66,6 @@ export const missingBuildMessage =
 
 export const missingWasmBuildMessage =
     'The RentnerPDF WebAssembly engine is not built; run `bun run build` and `bun run build:wasm` in the repository root first'
-
-const directorySize = async (
-    dir: string,
-    include: (path: string) => boolean = () => true,
-): Promise<number> => {
-    const entries = await readdir(dir, { withFileTypes: true })
-    const sizes = await Promise.all(
-        entries.map(async (entry) => {
-            const path = join(dir, entry.name)
-            if (!include(path)) return 0
-            return entry.isDirectory()
-                ? directorySize(path, include)
-                : (await lstat(path)).size
-        }),
-    )
-    return sizes.reduce((sum, size) => sum + size, 0)
-}
 
 /**
  * Size of the local distribution with one selected engine. Native and WASM

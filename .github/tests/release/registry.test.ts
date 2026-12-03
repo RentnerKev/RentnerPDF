@@ -12,11 +12,6 @@ import {
     waitForPublication,
 } from '../../scripts/release/registry.ts'
 import type { RegistrySnapshot } from '../../scripts/release/Types/registry.types.ts'
-import { artifactIntegrity } from '../../scripts/release/artifacts.ts'
-import {
-    publishedStageId,
-    verifyStagedTarball,
-} from '../../scripts/release/stage.ts'
 
 const expected = {
     name: '@rentnerkev/example',
@@ -30,62 +25,6 @@ const sum = (values: number[]) =>
 const failPublish = () => {
     throw new Error('npm command failed')
 }
-
-test('only accepts an npm stage ID paired with the verified tarball', () => {
-    const stage = {
-        ...expected,
-        stageId: '01234567-89ab-cdef-0123-456789abcdef',
-    }
-    expect(publishedStageId(stage, expected)).toBe(stage.stageId)
-    expect(publishedStageId({ [expected.name]: stage }, expected)).toBe(
-        stage.stageId,
-    )
-    expect(() =>
-        publishedStageId({ ...stage, integrity: 'sha512-different' }, expected),
-    ).toThrow('verified tarball')
-})
-
-test('waits for a staged tarball and checks its SHA-512 once available', async () => {
-    const tarball = Buffer.from('tested tarball')
-    const integrity = artifactIntegrity(tarball)
-    let reads = 0
-    const delays: number[] = []
-    const wait = async (milliseconds: number) => {
-        delays.push(milliseconds)
-    }
-    await verifyStagedTarball(
-        integrity,
-        async () =>
-            ++reads === 1
-                ? new Response('Not ready', { status: 404 })
-                : new Response(tarball),
-        wait,
-    )
-    expect(delays).toEqual([5_000])
-    await expect(
-        verifyStagedTarball(
-            integrity,
-            async () => new Response('different bytes'),
-            wait,
-        ),
-    ).rejects.toThrow('differs from the verified tarball')
-    expect(delays).toHaveLength(1)
-})
-
-test('reports the HTTP status when staged bytes remain unavailable', async () => {
-    let reads = 0
-    await expect(
-        verifyStagedTarball(
-            expected.integrity,
-            async () => {
-                reads++
-                return new Response(null, { status: 403 })
-            },
-            async () => {},
-        ),
-    ).rejects.toThrow('HTTP 403')
-    expect(reads).toBe(37)
-})
 
 test('limits registry requests to public suite identities and canonical stable versions', () => {
     expect(registryPackagePath('@rentnerkev/pdf')).toBe('@rentnerkev%2Fpdf')
@@ -113,21 +52,17 @@ test('limits registry requests to public suite identities and canonical stable v
     }
 })
 
-test('reads public package metadata for absent, staged, and published scoped packages', async () => {
+test('reads public package metadata for absent and published scoped packages', async () => {
     const fetch = spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response(null, { status: 404 }))
         .mockResolvedValueOnce(
-            Response.json({ 'dist-tags': { latest: '0.0.0-stage' } }),
-        )
-        .mockResolvedValueOnce(
-            Response.json({ 'dist-tags': { latest: '0.1.0' } }),
+            Response.json({ 'dist-tags': { latest: '1.2.3' } }),
         )
         .mockResolvedValueOnce(new Response(null, { status: 401 }))
     const name = '@rentnerkev/pdf'
     try {
         expect(await lookupChannels(name)).toEqual({})
-        expect(await lookupChannels(name)).toEqual({ latest: '0.0.0-stage' })
-        expect(await lookupChannels(name)).toEqual({ latest: '0.1.0' })
+        expect(await lookupChannels(name)).toEqual({ latest: '1.2.3' })
         await expect(lookupChannels(name)).rejects.toThrow(
             'Registry channel lookup failed',
         )

@@ -15,10 +15,10 @@ Thumbs.db
 # Rust build output
 core/target/
 
-# Native binaries built locally; released binaries ship in platform packages.
+# Local engine builds. The release bundles all platform binaries in @rentnerkev/pdf.
 *.node
 *.wasm
-# wasm-bindgen output of `bun run build:wasm`; released in @rentnerkev/pdf-wasm.
+# wasm-bindgen output of `bun run build:wasm`; included in the same npm package.
 web/src/wasm/pkg/
 
 # Staged npm packages from pack:packages

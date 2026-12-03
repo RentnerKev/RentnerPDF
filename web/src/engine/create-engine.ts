@@ -6,7 +6,6 @@ import { toRentnerPdfError } from './errors.ts'
 import { fontBytes } from './fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
 import { registerBackend } from './markup.ts'
-import { pdfBytes } from './pdf-bytes.ts'
 import {
     engineThemeWarnings,
     prepareEngineOptions,
@@ -14,7 +13,7 @@ import {
     prepareInputSync as prepareSync,
 } from './prepare.ts'
 import { renderBatch } from './render-many.ts'
-import { toRenderResult } from './render-result.ts'
+import { pdfBytes, toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
 import type { Backend } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'

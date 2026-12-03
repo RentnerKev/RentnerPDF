@@ -13,6 +13,7 @@ import type {
     RowChild,
     TableChild,
 } from '../ir/ir.generated.ts'
+import { pageVariantNames } from '../ir/page-variants.ts'
 import type {
     AttachmentInput,
     DocumentInput,
@@ -28,8 +29,6 @@ import { ColumnarChannel, encodeDataTable } from './channel.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
 const utf8 = new TextEncoder()
-
-const variantNames = ['first', 'odd', 'even', 'last'] as const
 
 class DocumentEncoder {
     readonly assets = new Assets()
@@ -66,7 +65,7 @@ class DocumentEncoder {
                 )
             }
         }
-        for (const key of variantNames) {
+        for (const key of pageVariantNames) {
             const variant = page[key]
             if (variant !== undefined) {
                 result[key] = this.#variant(variant, `${root}.${key}`)

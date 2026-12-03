@@ -4,13 +4,10 @@ export interface ReleaseMetadata {
     draft: boolean
     prerelease: boolean
     published_at: string
-    body: string | null
-    assets: { id: number; name: string; size: number; digest: string | null }[]
 }
 
 export interface ReleaseEvent {
-    release?: ReleaseMetadata
-    inputs?: { tag?: string }
+    release: ReleaseMetadata
 }
 
 export interface SelectedRelease {
@@ -20,11 +17,8 @@ export interface SelectedRelease {
     repository: string
 }
 
-export interface VerifiedRelease extends SelectedRelease {
+export interface VerifiedSourceRelease extends SelectedRelease {
     commit: string
-}
-
-export interface VerifiedSourceRelease extends VerifiedRelease {
     manifest: PackageIdentity & Record<string, unknown>
 }
 
@@ -32,11 +26,6 @@ export interface ReleaseCheckoutOperations {
     select: () => SelectedRelease
     packageName: () => string
     command: (program: string, args: readonly string[]) => string
-    readManifest: () => string
-}
-
-export interface ReleasePreparationOperations extends ReleaseCheckoutOperations {
-    writeManifest: (text: string) => void
 }
 
 export interface PackageIdentity {

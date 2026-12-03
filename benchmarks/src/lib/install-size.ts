@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs'
-import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { directorySize } from './directory-size.ts'
+import { isRecord } from './record.ts'
 
 export interface InstallSize {
     readonly bytes: number
@@ -8,26 +10,24 @@ export interface InstallSize {
     readonly version: string
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-
 interface Manifest {
     readonly version: string
     readonly dependencies: readonly string[]
 }
+
+const dependencyNames = (field: unknown): string[] =>
+    isRecord(field) ? Object.keys(field) : []
 
 const readManifest = async (dir: string): Promise<Manifest> => {
     const json: unknown = JSON.parse(
         await readFile(join(dir, 'package.json'), 'utf8'),
     )
     if (!isRecord(json)) throw new Error(`invalid package.json in ${dir}`)
-    const names = (field: unknown): string[] =>
-        isRecord(field) ? Object.keys(field) : []
     return {
         version: typeof json.version === 'string' ? json.version : 'unknown',
         dependencies: [
-            ...names(json.dependencies),
-            ...names(json.optionalDependencies),
+            ...dependencyNames(json.dependencies),
+            ...dependencyNames(json.optionalDependencies),
         ],
     }
 }
@@ -53,24 +53,6 @@ export const resolvePackageDir = async (
     return found === undefined ? undefined : realpath(found)
 }
 
-const directorySize = async (dir: string): Promise<number> => {
-    const entries = await readdir(dir, { withFileTypes: true })
-    const sizes = await Promise.all(
-        entries
-            .filter(
-                (entry) =>
-                    entry.name !== 'node_modules' && !entry.isSymbolicLink(),
-            )
-            .map(async (entry) => {
-                const path = join(dir, entry.name)
-                return entry.isDirectory()
-                    ? directorySize(path)
-                    : (await lstat(path)).size
-            }),
-    )
-    return sizes.reduce((sum, size) => sum + size, 0)
-}
-
 /**
  * Installed size of a package and its production dependency closure, counted
  * once per real directory (works with hoisted and isolated linkers).
@@ -90,7 +72,12 @@ export const installSize = async (
         const visited = await Promise.all(
             current.map(async (dir) => {
                 const [size, manifest] = await Promise.all([
-                    directorySize(dir),
+                    directorySize(
+                        dir,
+                        (_, entry) =>
+                            entry.name !== 'node_modules' &&
+                            !entry.isSymbolicLink(),
+                    ),
                     readManifest(dir),
                 ])
                 const children = await Promise.all(

@@ -1,4 +1,5 @@
 import { isLibraryId } from '../adapters/index.ts'
+import { isRecord } from './record.ts'
 import type {
     ConcurrencyJob,
     MassJob,
@@ -7,9 +8,6 @@ import type {
 
 // Load children receive their job as one JSON argument (`--job <json>`)
 // and print `RESULT <json>` (or `READY <port>` for the S13 server).
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value >= 0

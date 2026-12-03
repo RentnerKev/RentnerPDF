@@ -64,8 +64,14 @@ jobs:
               working-directory: core
               run: rustup toolchain install
 
+            - name: Cache Cargo dependencies and build outputs
+              uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  workspaces: core
+                  cache-bin: false
+
             - name: Install dependencies
-              run: bun install --frozen-lockfile
+              run: bun install --frozen-lockfile --ignore-scripts
 
             - name: Set up Java
               # veraPDF and Mustang need Java 17 or later.

@@ -4,8 +4,6 @@
 // The React matrix in ci.yml runs it for every React version it installs.
 //
 //   bun run build && node .github/scripts/ci/react-smoke.ts
-import { readdirSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import * as React from 'react'
 import {
     createContext,
@@ -32,17 +30,6 @@ interface PdfReact {
         options?: { readonly timeoutMs?: number },
     ): Promise<Uint8Array>
 }
-
-// `bun run build` leaves the native binary in web/src/native; the loader's
-// documented development override points the built package at it.
-const nativeDir = new URL('../../../web/src/native/', import.meta.url)
-const binary = readdirSync(nativeDir).find(
-    (name) => name.startsWith('rentnerpdf.') && name.endsWith('.node'),
-)
-if (binary === undefined) throw new Error('run `bun run build` first')
-process.env.RENTNERPDF_NATIVE_LIBRARY_PATH ??= fileURLToPath(
-    new URL(binary, nativeDir),
-)
 
 // A variable specifier: the typecheck does not need a build in dist/.
 const specifier = '@rentnerkev/pdf/react'
