@@ -133,8 +133,10 @@ strip = "none"
 # stripped: without the target_features section that `strip = "symbols"`
 # removes, wasm-bindgen returns values through the stack and changes the
 # glue and its typings; wasm-bindgen drops the name section instead.
-# `opt-level` stays 3: "s" made the module 18 % smaller after gzip but warm
-# renders 13–21 % slower on V8 (Node.js, Chrome, Workers), "z" 30–40 %.
+# Level 2 keeps the download smaller with comparable warm render times.
+# The size-oriented levels "s" and "z" slowed warm renders on V8 by
+# 13–21 % and 30–40 %, respectively.
 [profile.wasm-release]
 inherits = "release"
+opt-level = 2
 strip = "debuginfo"
