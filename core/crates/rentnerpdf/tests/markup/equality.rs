@@ -73,40 +73,44 @@ fn markup_and_json_render_the_same_pdf() {
 fn a_document_with_every_node_kind_matches_its_json() {
     let markup = concat!(
         r#"<rpdf-document title="Invoice 2026-0815" author="A &amp; B" subject="S" keywords="[&quot;k&quot;]" lang="de-DE" creator="Billing" creation-date="2026-12-01T09:30:00Z">"#,
-        r#"<rpdf-page size="A5" orientation="landscape" class="p-page" style-json="{&quot;paddingTop&quot;:10}" letterhead="{&quot;asset&quot;:2}" numbering="{&quot;start&quot;:3,&quot;format&quot;:&quot;lower-roman&quot;}" last="{}">"#,
+        r#"<rpdf-page size="A5" orientation="landscape" class="p-page" style-json="{&quot;paddingTop&quot;:10}" letterhead="{&quot;asset&quot;:2}" numbering="{&quot;start&quot;:3,&quot;format&quot;:&quot;lower-roman&quot;}" last="{}" mirror-margins="">"#,
         r#"<rpdf-slot name="footer"><rpdf-text class="text-xs">Page <rpdf-page-number></rpdf-page-number> of <rpdf-total-pages></rpdf-total-pages></rpdf-text></rpdf-slot>"#,
         r#"<rpdf-slot name="last.header"><rpdf-text>Last</rpdf-text></rpdf-slot>"#,
         r#"<rpdf-view class="flex" role="section" lang="en" id="top" bookmark="{&quot;title&quot;:&quot;Top&quot;}" markers="[{&quot;name&quot;:&quot;customer&quot;,&quot;value&quot;:&quot;ACME&quot;}]">"#,
-        r#"<rpdf-image asset="0" alt="Logo" class="w-[40mm]" role="artifact" id="logo" bookmark="{&quot;title&quot;:&quot;Logo&quot;}"></rpdf-image>"#,
-        r#"<rpdf-svg asset="1" alt="Chart" class="w-48" style-json="{&quot;width&quot;:&quot;30mm&quot;}"></rpdf-svg>"#,
+        r#"<rpdf-image asset="0" alt="Logo" class="w-[40mm]" role="artifact" id="logo" bookmark="{&quot;title&quot;:&quot;Logo&quot;}" markers="[{&quot;name&quot;:&quot;figure&quot;,&quot;value&quot;:&quot;Logo&quot;}]"></rpdf-image>"#,
+        r#"<rpdf-svg asset="1" alt="Chart" class="w-48" style-json="{&quot;width&quot;:&quot;30mm&quot;}" markers="[{&quot;name&quot;:&quot;figure&quot;,&quot;value&quot;:&quot;Chart&quot;}]"></rpdf-svg>"#,
         "</rpdf-view>",
         r#"<rpdf-view href="https://example.com"><rpdf-text role="h1" marker="x" markers="[{&quot;name&quot;:&quot;chapter&quot;}]" alt="Alt" id="h" bookmark="false">Invoice</rpdf-text></rpdf-view>"#,
         r#"<rpdf-view class="break-after-page"></rpdf-view>"#,
-        r#"<rpdf-table columns="[{&quot;width&quot;:&quot;1fr&quot;},{&quot;width&quot;:&quot;30mm&quot;,&quot;align&quot;:&quot;right&quot;,&quot;sum&quot;:true,&quot;format&quot;:{&quot;minorUnits&quot;:2,&quot;decimal&quot;:&quot;,&quot;,&quot;suffix&quot;:&quot; €&quot;}}]" cell-class-name="px-2" repeat-header="" repeat-footer="false" running-totals="{&quot;carryForwardLabel&quot;:&quot;Carried&quot;,&quot;broughtForwardLabel&quot;:&quot;Brought&quot;}" class="text-sm" role="table" lang="de" id="items">"#,
+        r#"<rpdf-table columns="[{&quot;width&quot;:&quot;1fr&quot;},{&quot;width&quot;:&quot;30mm&quot;,&quot;align&quot;:&quot;right&quot;,&quot;sum&quot;:true,&quot;format&quot;:{&quot;minorUnits&quot;:2,&quot;decimal&quot;:&quot;,&quot;,&quot;suffix&quot;:&quot; €&quot;}}]" cell-class-name="px-2" repeat-header="" repeat-footer="false" running-totals="{&quot;carryForwardLabel&quot;:&quot;Carried&quot;,&quot;broughtForwardLabel&quot;:&quot;Brought&quot;}" class="text-sm" role="table" lang="de" id="items" split-rows="" markers="[{&quot;name&quot;:&quot;section&quot;,&quot;value&quot;:&quot;Items&quot;}]">"#,
         r#"<rpdf-row header="" class="font-bold"><rpdf-cell>Item</rpdf-cell><rpdf-cell>Amount</rpdf-cell></rpdf-row>"#,
         r#"<rpdf-row style-json="{&quot;minHeight&quot;:20}"><rpdf-cell row-span="1" role="td" lang="en"><rpdf-text>Coffee</rpdf-text></rpdf-cell><rpdf-cell value="-1234" class="text-right"></rpdf-cell></rpdf-row>"#,
         r#"<rpdf-row footer="true"><rpdf-cell col-span="2">Page <rpdf-marker name="customer" select="last"></rpdf-marker></rpdf-cell></rpdf-row>"#,
         "</rpdf-table>",
-        r#"<rpdf-table rows="2" row-class-name="odd:bg-gray-50" header-class-name="font-bold" totals="{&quot;label&quot;:&quot;Total&quot;}" columns="[{&quot;key&quot;:&quot;name&quot;,&quot;header&quot;:&quot;Item&quot;,&quot;text&quot;:{&quot;at&quot;:0,&quot;len&quot;:2}},{&quot;key&quot;:&quot;cents&quot;,&quot;sum&quot;:true,&quot;values&quot;:{&quot;at&quot;:0,&quot;len&quot;:2}}]"></rpdf-table>"#,
+        r#"<rpdf-table rows="2" row-class-name="odd:bg-gray-50" header-class-name="font-bold" totals="{&quot;label&quot;:&quot;Total&quot;}" columns="[{&quot;key&quot;:&quot;name&quot;,&quot;header&quot;:&quot;Item&quot;,&quot;text&quot;:{&quot;at&quot;:0,&quot;len&quot;:2}},{&quot;key&quot;:&quot;cents&quot;,&quot;sum&quot;:true,&quot;values&quot;:{&quot;at&quot;:0,&quot;len&quot;:2}}]">"#,
+        r#"<rpdf-row before="1"><rpdf-cell col-span="2">Sub</rpdf-cell></rpdf-row>"#,
+        r#"<rpdf-cell column="1" class="font-bold"></rpdf-cell><rpdf-cell column="1"><rpdf-text>B</rpdf-text></rpdf-cell>"#,
+        "</rpdf-table>",
         "</rpdf-page></rpdf-document>",
     );
     let expected = json(concat!(
         r#"{"v":1,"meta":{"title":"Invoice 2026-0815","author":"A & B","subject":"S","keywords":["k"],"lang":"de-DE","creator":"Billing","creationDate":"2026-12-01T09:30:00Z"},"#,
-        r#""pages":[{"size":"A5","orientation":"landscape","className":"p-page","style":{"paddingTop":10},"letterhead":{"asset":2},"numbering":{"start":3,"format":"lower-roman"},"#,
+        r#""pages":[{"size":"A5","orientation":"landscape","className":"p-page","style":{"paddingTop":10},"letterhead":{"asset":2},"numbering":{"start":3,"format":"lower-roman"},"mirrorMargins":true,"#,
         r#""footer":{"t":"text","className":"text-xs","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages"}]},"#,
         r#""last":{"header":{"t":"text","text":"Last"}},"#,
         r#""children":["#,
         r#"{"t":"view","className":"flex","role":"section","lang":"en","id":"top","bookmark":{"title":"Top"},"markers":[{"name":"customer","value":"ACME"}],"children":["#,
-        r#"{"t":"image","asset":0,"alt":"Logo","className":"w-[40mm]","role":"artifact","id":"logo","bookmark":{"title":"Logo"}},"#,
-        r#"{"t":"svg","asset":1,"alt":"Chart","className":"w-48","style":{"width":"30mm"}}]},"#,
+        r#"{"t":"image","asset":0,"alt":"Logo","className":"w-[40mm]","role":"artifact","id":"logo","bookmark":{"title":"Logo"},"markers":[{"name":"figure","value":"Logo"}]},"#,
+        r#"{"t":"svg","asset":1,"alt":"Chart","className":"w-48","style":{"width":"30mm"},"markers":[{"name":"figure","value":"Chart"}]}]},"#,
         r#"{"t":"view","href":"https://example.com","children":[{"t":"text","role":"h1","markers":[{"name":"chapter"}],"alt":"Alt","id":"h","bookmark":false,"text":"Invoice"}]},"#,
         r#"{"t":"view","className":"break-after-page"},"#,
-        r#"{"t":"table","columns":[{"width":"1fr"},{"width":"30mm","align":"right","sum":true,"format":{"minorUnits":2,"decimal":",","suffix":" €"}}],"cellClassName":"px-2","repeatHeader":true,"repeatFooter":false,"runningTotals":{"carryForwardLabel":"Carried","broughtForwardLabel":"Brought"},"className":"text-sm","role":"table","lang":"de","id":"items","children":["#,
+        r#"{"t":"table","columns":[{"width":"1fr"},{"width":"30mm","align":"right","sum":true,"format":{"minorUnits":2,"decimal":",","suffix":" €"}}],"cellClassName":"px-2","repeatHeader":true,"repeatFooter":false,"runningTotals":{"carryForwardLabel":"Carried","broughtForwardLabel":"Brought"},"className":"text-sm","role":"table","lang":"de","id":"items","splitRows":true,"markers":[{"name":"section","value":"Items"}],"children":["#,
         r#"{"t":"row","header":true,"className":"font-bold","children":[{"t":"cell","children":[{"t":"text","text":"Item"}]},{"t":"cell","children":[{"t":"text","text":"Amount"}]}]},"#,
         r#"{"t":"row","style":{"minHeight":20},"children":[{"t":"cell","rowSpan":1,"role":"td","lang":"en","children":[{"t":"text","text":"Coffee"}]},{"t":"cell","value":-1234,"className":"text-right"}]},"#,
         r#"{"t":"row","footer":true,"children":[{"t":"cell","colSpan":2,"children":[{"t":"text","text":["Page ",{"t":"marker","name":"customer","select":"last"}]}]}]}"#,
         "]},",
-        r#"{"t":"table","rows":2,"rowClassName":"odd:bg-gray-50","headerClassName":"font-bold","totals":{"label":"Total"},"columns":[{"key":"name","header":"Item","text":{"at":0,"len":2}},{"key":"cents","sum":true,"values":{"at":0,"len":2}}]}"#,
+        r#"{"t":"table","rows":2,"rowClassName":"odd:bg-gray-50","headerClassName":"font-bold","totals":{"label":"Total"},"columns":[{"key":"name","header":"Item","text":{"at":0,"len":2}},{"key":"cents","sum":true,"values":{"at":0,"len":2},"cells":[{"t":"cell","className":"font-bold"},{"t":"cell","children":[{"t":"text","text":"B"}]}]}],"#,
+        r#""children":[{"t":"row","before":1,"children":[{"t":"cell","colSpan":2,"children":[{"t":"text","text":"Sub"}]}]}]}"#,
         "]}]}",
     ));
     // `marker="x"` is not an attribute of rpdf-text: the components write
@@ -171,4 +175,45 @@ fn debug_paths_of_invalid_markup_stop_at_the_problem() {
     assert_eq!(found, ["pages[0].children[0]", "pages[0].children[1]"]);
     let error = decode(markup).expect_err("text in a view");
     assert_eq!(error.path(), Some("pages[0].children[1]"));
+}
+
+#[test]
+fn custom_cells_sit_directly_inside_data_tables() {
+    let data = concat!(
+        r#"<rpdf-document><rpdf-page><rpdf-table rows="1" columns="[{&quot;header&quot;:&quot;A&quot;}]">"#,
+        r#"<rpdf-cell column="0" debug="1"><rpdf-text debug="2">x</rpdf-text></rpdf-cell>"#,
+        "</rpdf-table></rpdf-page></rpdf-document>",
+    );
+    decode(data).expect("a custom cell");
+    let paths = rentnerpdf::markup::debug_paths(data.as_bytes(), &Limits::default());
+    let found: Vec<&str> = paths.iter().map(|entry| entry.path.as_str()).collect();
+    assert_eq!(
+        found,
+        [
+            "pages[0].children[0].columns[0].cells[0]",
+            "pages[0].children[0].columns[0].cells[0].children[0]"
+        ]
+    );
+    // A custom cell needs a column of the table; cells of rows have none.
+    let missing = data.replace(r#" column="0""#, "");
+    let error = decode(&missing).expect_err("no column");
+    assert!(error.message().contains("`column`"), "{error}");
+    let outside = data.replace(r#"column="0""#, r#"column="3""#);
+    let error = decode(&outside).expect_err("no such column");
+    assert!(error.message().contains("column 3"), "{error}");
+    let in_row = concat!(
+        r#"<rpdf-document><rpdf-page><rpdf-table><rpdf-row>"#,
+        r#"<rpdf-cell column="0"></rpdf-cell></rpdf-row></rpdf-table></rpdf-page></rpdf-document>"#,
+    );
+    let error = decode(in_row).expect_err("column in a row");
+    assert_eq!(
+        error.path(),
+        Some("pages[0].children[0].children[0].children[0]")
+    );
+    let in_element_table = concat!(
+        r#"<rpdf-document><rpdf-page><rpdf-table>"#,
+        r#"<rpdf-cell column="0"></rpdf-cell></rpdf-table></rpdf-page></rpdf-document>"#,
+    );
+    let error = decode(in_element_table).expect_err("cell in an element table");
+    assert!(error.message().contains("<Row>"), "{error}");
 }

@@ -26,6 +26,7 @@ import type {
     TableProps,
     TextProps,
     TotalPagesProps,
+    UntypedTableColumn,
     ViewProps,
 } from '../components/Types/props.ts'
 import { isAttachmentSource, isImageSource } from '../engine/assets.ts'
@@ -52,6 +53,7 @@ import {
 import type { Attachment } from '../ir/ir.generated.ts'
 import type { LetterheadInput } from '../ir/Types/input.ts'
 import { markupProps } from './attributes.ts'
+import { CellColumnContext } from './cell-column.ts'
 import { RegistryContext, type RenderRegistry } from './registry.ts'
 
 /** Marks the React components, so the own JSX runtime can name the mix-up. */
@@ -118,21 +120,26 @@ const noChildren = (name: HostName, props: object): void => {
 }
 
 /**
- * Creates a component: it reads the render's registry from context and
- * renders its markup element.
+ * Creates a component: it reads the render's registry and the column of a
+ * custom data table cell from context and renders its markup element.
  */
 function component<P extends object>(
     name: HostName,
-    render: (props: P, registry: RenderRegistry) => ReactElement,
+    render: (
+        props: P,
+        registry: RenderRegistry,
+        column: number | undefined,
+    ) => ReactElement,
 ): (props: P) => ReactElement {
     function Host(props: P): ReactElement {
         const registry = React.useContext(RegistryContext)
+        const column = React.useContext(CellColumnContext)
         if (registry === null) {
             throw invalid(
                 `<${name}> from @rentnerkev/pdf/react renders only inside renderToPdf()`,
             )
         }
-        return render(props, registry)
+        return render(props, registry, column)
     }
     Object.defineProperty(Host, 'name', { value: name })
     Object.defineProperty(Host, REACT_COMPONENT, { value: name })
@@ -362,47 +369,106 @@ export const Keep = /*#__PURE__*/ component<KeepProps<ReactNode>>(
 )
 
 /**
+ * The custom cells of a data table, row by row: what the `cell` of a
+ * column returns inside that column's context, or a plain `Cell` for
+ * nothing. The engine places them by their `column` attribute.
+ */
+function customCells(
+    data: unknown,
+    columns: readonly UntypedTableColumn<ReactNode>[],
+): ReactElement[] {
+    const renderers = columns.flatMap(({ cell: render }, column) =>
+        render === undefined ? [] : [{ column, render }],
+    )
+    if (renderers.length === 0 || !Array.isArray(data)) return []
+    const cells: ReactElement[] = []
+    for (const [index, item] of (data as readonly object[]).entries()) {
+        for (const { column, render } of renderers) {
+            const content = render(item, index)
+            cells.push(
+                React.createElement(
+                    CellColumnContext.Provider,
+                    { key: `${index}:${column}`, value: column },
+                    isEmpty(content) ? React.createElement(Cell) : content,
+                ),
+            )
+        }
+    }
+    return cells
+}
+
+/**
  * A table of `Row`s, or with `data` and `columns` a data-driven table: one
- * row per item, cells rendered natively from compact column data.
+ * row per item, cells rendered natively from compact column data. `Row`
+ * children mix into a data table's rows, and a column's `cell` renders its
+ * cells with content of their own.
  */
 export const Table = /*#__PURE__*/ component<
-    TableProps<ReactNode> | DataTableProps<object>
+    TableProps<ReactNode> | DataTableProps<object, ReactNode>
 >('Table', (props, registry) => {
     const { children, ...attributes } = props
     if (attributes.data === undefined) {
         return element(registry, 'rpdf-table', table(attributes), children)
     }
+    const input = ((attributes as DataTableAttributes<object, ReactNode>)
+        .columns ?? []) as readonly UntypedTableColumn<ReactNode>[]
+    // The renderers stay here: their cells render as children.
+    const columns = input.map(({ cell: _render, ...column }) => column)
     const {
         data,
-        columns = [],
+        columns: _columns,
         ...fields
-    } = table(attributes as DataTableAttributes<object>)
-    // A data table has no children; the engine rejects them.
+    } = table({
+        ...attributes,
+        columns,
+    } as unknown as DataTableAttributes<object>)
     return element(
         registry,
         'rpdf-table',
         { ...fields, ...registry.dataTable(data, columns) },
         children,
+        customCells(data, input),
     )
 }) as <Row extends object>(
-    props: TableProps<ReactNode> | DataTableProps<Row>,
+    props: TableProps<ReactNode> | DataTableProps<Row, ReactNode>,
 ) => ReactElement
 
-/** A table row; `header` and `footer` rows repeat on every page. */
+/**
+ * A table row; `header` and `footer` rows repeat on every page, and
+ * `before` places a body row among a data table's rows.
+ */
 export const Row = /*#__PURE__*/ component<RowProps<ReactNode>>(
     'Row',
     ({ children, ...attributes }, registry) =>
-        element(registry, 'rpdf-row', row(attributes), children),
+        element(
+            registry,
+            'rpdf-row',
+            row(attributes),
+            // Its cells are row cells, also inside a custom cell.
+            React.createElement(
+                CellColumnContext.Provider,
+                { value: undefined },
+                children,
+            ),
+        ),
 )
 
 /**
  * A table cell spanning `colSpan` columns and `rowSpan` rows. Strings and
  * numbers become its text; `value` cells show a number in minor units.
+ * Returned by a data table column's `cell`, it is that column's cell.
  */
 export const Cell = /*#__PURE__*/ component<CellProps<ReactNode>>(
     'Cell',
-    ({ children, ...attributes }, registry) =>
-        element(registry, 'rpdf-cell', cell(attributes), children),
+    ({ children, ...attributes }, registry, column) => {
+        const fields = cell(attributes)
+        return element(
+            registry,
+            'rpdf-cell',
+            column === undefined ? fields : { ...fields, column },
+            children,
+        )
+    },
 )
 
 /** The number of the page the text is on, inside a `Text`. */

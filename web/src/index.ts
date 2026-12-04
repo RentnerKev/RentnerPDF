@@ -53,6 +53,7 @@ export type {
     NumberTableColumn,
     TableAttributes,
     TableBaseAttributes,
+    TableCellInput,
     TableCellValue,
     TableColumn,
     TableColumnBase,

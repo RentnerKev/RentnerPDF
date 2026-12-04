@@ -117,7 +117,9 @@ impl BoxTree {
             offset: self.relative_offset(index),
             ..Flow::default()
         };
-        if node.is_hidden() || self.is_table_part(index) {
+        // Cells of rows that split across pages break like blocks.
+        let split_cell = self.is_split_cell(index);
+        if node.is_hidden() || (self.is_table_part(index) && !split_cell) {
             return flow;
         }
         let definite_height =
@@ -159,7 +161,17 @@ impl BoxTree {
                         !child.is_hidden() && !child.is_out_of_flow()
                     })
                     .collect();
-                if children.is_empty() || (definite_height && !is_root) {
+                if definite_height && !is_root {
+                    return flow;
+                }
+                if children.is_empty() {
+                    if !split_cell {
+                        return flow;
+                    }
+                    // An empty cell is only its edges, stretched to the row.
+                    flow.mode = Mode::Children(Box::default());
+                    flow.tail = layout.padding.bottom + layout.border.bottom;
+                    flow.height = head + flow.tail;
                     return flow;
                 }
                 let vertical_flow = match node.style.display {
@@ -196,7 +208,12 @@ impl BoxTree {
                 }
             }
         };
-        if !is_root {
+        if split_cell {
+            // The row stretches its cells; split, a cell ends below its
+            // content and the segment of the row stretches it instead.
+            flow.tail = layout.padding.bottom + layout.border.bottom;
+            flow.height = content_end + flow.tail;
+        } else if !is_root {
             flow.tail = (height - content_end).max(0.0);
         }
         flow
@@ -210,12 +227,28 @@ impl BoxTree {
         is_table(parent) || is_table(parent.and_then(|parent| self.node(parent).parent))
     }
 
+    /// Cells of tables whose body rows split across pages (`splitRows`).
+    fn is_split_cell(&self, index: usize) -> bool {
+        self.nodes[index]
+            .parent
+            .and_then(|row| self.node(row).parent)
+            .and_then(|table| self.node(table).table())
+            .is_some_and(|table| table.split_rows)
+    }
+
     /// Groups the items of a flex row or grid (in layout order) into bands
     /// of whole flex lines or grid rows, top to bottom; see the module docs.
     fn bands(&self, style: &taffy::Style, items: &[BoxId]) -> Vec<Band> {
         let is_flex = style.display == taffy::Display::Flex;
         let single_line = is_flex && style.flex_wrap == taffy::FlexWrap::NoWrap;
-        let reversed = is_flex && style.flex_direction == taffy::FlexDirection::RowReverse;
+        // Right to left, flex rows and grid columns run leftwards (and
+        // `row-reverse` rightwards).
+        let rtl = style.direction == taffy::Direction::Rtl;
+        let reversed = if is_flex {
+            (style.flex_direction == taffy::FlexDirection::RowReverse) != rtl
+        } else {
+            rtl
+        };
         // Lines and rows: runs of consecutive items.
         let mut runs: Vec<Run> = Vec::new();
         for (order, &id) in items.iter().enumerate() {
@@ -266,8 +299,8 @@ impl BoxTree {
 
     /// Whether `next` starts a new flex line or grid row after `previous`:
     /// items of a line follow each other along the main axis (leftwards
-    /// in a `row-reverse` flex row), so a margin box that starts before the
-    /// previous one ends has wrapped back. Vertical positions cannot tell:
+    /// in a `row-reverse` flex row and right to left), so a margin box that
+    /// starts before the previous one ends has wrapped back. Vertical positions cannot tell:
     /// an offset or empty item may sit below a later item of its line.
     fn wraps_back(&self, previous: BoxId, next: BoxId, reversed: bool) -> bool {
         let margin_box = |id: BoxId| {

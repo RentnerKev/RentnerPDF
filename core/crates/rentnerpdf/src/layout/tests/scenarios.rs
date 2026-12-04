@@ -438,6 +438,105 @@ fn bands_keep_document_order_when_margins_or_empty_items_offset_them() {
     }
 }
 
+/// A view with `dir` and children.
+fn directed_view(dir: &str, class: &str, children: &[String]) -> String {
+    format!(
+        r#"{{"t":"view","dir":"{dir}","className":"{class}","children":[{}]}}"#,
+        children.join(",")
+    )
+}
+
+#[test]
+fn right_to_left_bands_keep_lines_and_rows_whole() {
+    // Right to left, the second item of a line sits left of the first:
+    // that is no wrap, even when the items' boxes do not overlap
+    // vertically (asymmetric margins).
+    for dir in ["ltr", "rtl"] {
+        let wrap = document(
+            90.0,
+            "",
+            &[directed_view(
+                dir,
+                "flex flex-wrap items-start",
+                &[
+                    text(1, "mt-[20pt] w-[60pt]"),
+                    text(1, "w-[60pt]"),
+                    text(1, "w-[150pt]"),
+                ],
+            )],
+        );
+        assert_eq!(
+            band_items(&wrap, "pages[0].children[0]"),
+            [vec![0, 1], vec![2]],
+            "{dir}"
+        );
+        let reversed = document(
+            90.0,
+            "",
+            &[directed_view(
+                dir,
+                "flex flex-row-reverse flex-wrap items-start",
+                &[
+                    text(1, "mt-[20pt] w-[60pt]"),
+                    text(1, "w-[60pt]"),
+                    text(1, "w-[150pt]"),
+                ],
+            )],
+        );
+        assert_eq!(
+            band_items(&reversed, "pages[0].children[0]"),
+            [vec![0, 1], vec![2]],
+            "{dir} reversed"
+        );
+        let grid = document(
+            90.0,
+            "",
+            &[directed_view(
+                dir,
+                "grid grid-cols-2",
+                &[
+                    view("h-[0pt] mt-[18pt]", &[empty()]),
+                    text(1, ""),
+                    text(1, ""),
+                    text(1, ""),
+                ],
+            )],
+        );
+        assert_eq!(
+            band_items(&grid, "pages[0].children[0]"),
+            [vec![0, 1], vec![2, 3]],
+            "{dir} grid"
+        );
+        for laid in [&wrap, &reversed, &grid] {
+            invariants::check(laid).unwrap();
+        }
+    }
+    // A page break never falls inside a right-to-left flex line: the line
+    // of 38 pt moves to the next page whole.
+    let laid = document(
+        50.0,
+        "",
+        &[
+            text(1, ""),
+            directed_view(
+                "rtl",
+                "flex flex-wrap items-start",
+                &[text(1, "mt-[20pt] w-[60pt]"), text(1, "w-[60pt]")],
+            ),
+        ],
+    );
+    let first = laid.node("pages[0].children[1].children[0]");
+    let second = laid.node("pages[0].children[1].children[1]");
+    assert_eq!(laid.pages_of(first), [1]);
+    assert_eq!(laid.pages_of(second), [1]);
+    // Right to left, the first item is the right one.
+    let first_x = laid.units_of(first)[0].fragment.x;
+    let second_x = laid.units_of(second)[0].fragment.x;
+    assert_close(first_x, 140.0);
+    assert_close(second_x, 80.0);
+    invariants::check(&laid).unwrap();
+}
+
 #[test]
 fn flex_columns_fragment_between_and_inside_items() {
     let laid = document(

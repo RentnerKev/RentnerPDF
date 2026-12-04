@@ -35,6 +35,8 @@ pub(crate) struct TableBox {
     pub(super) repeat_header: bool,
     pub(super) repeat_footer: bool,
     pub(super) totals: Option<Box<Totals>>,
+    /// Whether a single body row may split across pages (`splitRows`).
+    pub(super) split_rows: bool,
     /// Space between rows, set by the table algorithm.
     pub(super) row_gap: f32,
 }
