@@ -123,6 +123,40 @@ fn mixed_direction_runs_keep_their_band_and_glyph_order_across_a_page_break() {
     assert_eq!(painted, "PDF 27 ابحرم םולש");
 }
 
+#[test]
+fn the_visible_rtl_soft_hyphen_is_at_the_left_of_the_line() {
+    let list = display(
+        r#""dir":"rtl""#,
+        r#"{"t":"text","className":"w-[26pt] text-[12pt]","text":"מח\u00adברת"}"#,
+    );
+    let runs = runs(&list);
+    let first_baseline = runs[0].baseline;
+    let mut positions = Vec::new();
+    for run in runs
+        .iter()
+        .filter(|run| (run.baseline - first_baseline).abs() < super::EPSILON)
+    {
+        let mut x = run.x;
+        for glyph in &run.glyphs {
+            positions.push((&run.text[glyph.text.clone()], glyph.id, x));
+            x += glyph.advance * run.size;
+        }
+    }
+    positions.sort_by(|left, right| left.2.total_cmp(&right.2));
+    assert_eq!(
+        positions
+            .iter()
+            .map(|(text, _, _)| *text)
+            .collect::<Vec<_>>(),
+        ["\u{AD}", "ח", "מ"],
+        "{positions:?}"
+    );
+    // Noto Sans Hebrew uses glyph 49 for the visible U+2010. Its logical
+    // mapping stays on the original U+00AD.
+    assert_eq!(positions[0].1, 49);
+    assert!(positions[0].2 < positions[1].2);
+}
+
 fn row(dir: &str) -> String {
     format!(
         r#"{{"t":"view","dir":"{dir}","className":"flex flex-row gap-4","children":[{{"t":"text","text":"Alpha"}},{{"t":"text","text":"Beta"}}]}}"#
