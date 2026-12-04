@@ -1,5 +1,5 @@
 {
-    "description": "Test fonts for bidi, complex scripts, font fallback, color emoji and variable fonts; never shipped. `files` are unmodified unhinted Noto files from the official Noto release repository at a pinned commit (license OFL.txt). `subsets` were cut from pinned upstream files with fontTools 4.60.1 (`pyftsubset <source> --layout-features=* --name-IDs=* --name-languages=* --notdef-outline --no-hinting --glyph-names` plus the listed `--text`/`--unicodes`), so only the characters of the S6 corpus and the tests remain; `licenses` are the upstream license files. All fonts are under the SIL Open Font License 1.1. Noto Sans itself is the bundled default font in web/src/fonts.",
+    "description": "Repository-only test fonts for bidi, complex scripts, font fallback, color emoji and variable fonts. `files` are unmodified unhinted Noto files from the official Noto release repository at a pinned commit (license OFL.txt). `subsets` were cut from pinned upstream files with fontTools 4.60.1 (`pyftsubset <source> --layout-features=* --name-IDs=* --name-languages=* --notdef-outline --no-hinting --glyph-names` plus the listed `--text`/`--unicodes`). The SVG subset also used lxml 6.0.2. Each subset records its upstream license. Noto Sans is the bundled default font in web/src/fonts.",
     "repository": "https://github.com/notofonts/notofonts.github.io",
     "commit": "7a35fe3411ec512a8a0ed9f9e7ace74a24ea3444",
     "files": [
@@ -25,6 +25,26 @@
         }
     ],
     "subsets": [
+        {
+            "name": "NotoSansCJKjp-Subset.otf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf",
+                "sha256": "68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5"
+            },
+            "unicodes": "U+0020,U+5B57,U+6F22,U+908A,U+9AA8,U+E0100,U+E0101",
+            "license": "OFL-NotoSansCJK.txt",
+            "sha256": "cc6022a109b2689c4ad1770beb871ad184b5d1bedb1f35dd2507310aa0fca6be"
+        },
+        {
+            "name": "NotoSansCJKsc-Subset.otf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf",
+                "sha256": "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
+            },
+            "unicodes": "U+0020,U+5B57,U+6F22,U+908A,U+9AA8,U+E0100,U+E0101",
+            "license": "OFL-NotoSansCJK.txt",
+            "sha256": "c47ada09df1b977d5fd44aec67df22ffd6491dea683890ec11e6e0d286f89bef"
+        },
         {
             "name": "NotoSansDevanagari-Subset.ttf",
             "source": {
@@ -68,6 +88,26 @@
             "sha256": "a648d67264581c40a3d6680bb7647932fc0ed5fd25252acae0bc2d4009251164"
         },
         {
+            "name": "NotoEmoji-sbix-Subset.ttf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/googlefonts/color-fonts/e830e042b0e93fd5b0197a7fe9f0398f6d87f467/fonts/noto-sbix.ttf",
+                "sha256": "fd68ec5f75e244db879b1f3aaf453627ed764453343a2dbaa8b17da8641d75b5"
+            },
+            "unicodes": "U+1F389,U+1F680",
+            "license": "Apache-2.0-color-fonts.txt",
+            "sha256": "8a2ab76e0a36db2565570cc575add90140945b384fc377b3ecd398f4b5c346d7"
+        },
+        {
+            "name": "NotoEmoji-SVG-Subset.ttf",
+            "source": {
+                "url": "https://raw.githubusercontent.com/googlefonts/color-fonts/e830e042b0e93fd5b0197a7fe9f0398f6d87f467/fonts/noto-picosvg.ttf",
+                "sha256": "51f4a7aef6b813f467b4966bfb8a80bc4963815ea25caaa7d26534a336bbcfce"
+            },
+            "unicodes": "U+1F389,U+1F680",
+            "license": "Apache-2.0-color-fonts.txt",
+            "sha256": "bec0ab829d2dbddd54b9bdbdbe57543abaa25af962c1bc1e60a43c00aecfdf06"
+        },
+        {
             "name": "OpenSans-Variable-Subset.ttf",
             "source": {
                 "url": "https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/opensans/OpenSans%5Bwdth,wght%5D.ttf",
@@ -80,6 +120,16 @@
         }
     ],
     "licenses": [
+        {
+            "name": "Apache-2.0-color-fonts.txt",
+            "url": "https://raw.githubusercontent.com/googlefonts/color-fonts/e830e042b0e93fd5b0197a7fe9f0398f6d87f467/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+            "name": "NOTICE-NotoEmoji-SVG.txt",
+            "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/b960563a023fbd1337227bf2a8a2d5a91889a333/svg/LICENSE",
+            "sha256": "611ceab36dae96644ca84e8ace6873821790192bf6f73b0d0624a21b24b4b332"
+        },
         {
             "name": "OFL-NotoSansCJK.txt",
             "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/LICENSE",

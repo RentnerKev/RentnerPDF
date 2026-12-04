@@ -12,13 +12,14 @@ use crate::parallel::Parallel;
 use crate::style::style_document;
 use crate::text::{FontOrigin, FontRegistry};
 
-/// Noto Sans and Noto Sans Hebrew.
+/// Noto Sans and the Arabic and Hebrew fallback faces.
 static FONTS: LazyLock<FontSet> = LazyLock::new(|| {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut fonts = FontRegistry::default();
     for path in [
         "web/src/fonts/NotoSans-Regular.ttf",
         "fixtures/fonts/NotoSansHebrew-Regular.ttf",
+        "fixtures/fonts/NotoNaskhArabic-Regular.ttf",
     ] {
         let data = std::fs::read(root.join(path)).expect("font");
         fonts.register(data, FontOrigin::User).expect("valid font");
@@ -32,6 +33,10 @@ fn display(meta: &str, children: &str) -> DisplayList {
     let json = format!(
         r#"{{"v":1,"meta":{{{meta}}},"pages":[{{"className":"p-10","children":[{children}]}}]}}"#
     );
+    display_document(&json)
+}
+
+fn display_document(json: &str) -> DisplayList {
     let limits = Limits::default();
     let ir = crate::decode::decode(json.as_bytes(), &[], &limits).expect("valid document");
     let assets = super::load_assets(&ir, Vec::new(), &FONTS, &limits).expect("assets");
@@ -43,15 +48,18 @@ fn display(meta: &str, children: &str) -> DisplayList {
         .display
 }
 
-fn runs(list: &DisplayList) -> Vec<&GlyphRun> {
-    list.pages[0]
+fn page_runs(list: &DisplayList, page: usize) -> impl Iterator<Item = &GlyphRun> {
+    list.pages[page]
         .items
         .iter()
         .filter_map(|item| match item {
             DisplayItem::Glyphs(run) => Some(run),
             _ => None,
         })
-        .collect()
+}
+
+fn runs(list: &DisplayList) -> Vec<&GlyphRun> {
+    page_runs(list, 0).collect()
 }
 
 /// Left edge of the first glyph run whose text is `text`.
@@ -61,6 +69,59 @@ fn x_of(list: &DisplayList, text: &str) -> f32 {
         .find(|run| run.text == text)
         .unwrap_or_else(|| panic!("no run {text:?}"))
         .x
+}
+
+#[test]
+fn mixed_direction_runs_keep_their_band_and_glyph_order_across_a_page_break() {
+    let list = display_document(include_str!("../../../../../../fixtures/text/bidi-bands.json"));
+    assert_eq!(list.pages.len(), 2);
+    // The occupied region and the first band leave room for the unshifted
+    // item alone. The following band must move whole to the mirrored page.
+    let occupied = page_runs(&list, 0).next().expect("occupied region");
+    super::assert_close(right_of(occupied), 208.0);
+    let run = |text: &str| {
+        page_runs(&list, 1)
+            .find(|run| run.text.trim() == text)
+            .unwrap_or_else(|| panic!("missing {text:?} on the continuation"))
+    };
+    let hebrew = run("שלום");
+    let latin = run("PDF 27");
+    let left = run("End");
+    super::assert_close(right_of(hebrew), 192.0);
+    super::assert_close(left.x, 12.0);
+    super::assert_close(hebrew.baseline - left.baseline, 22.0);
+    assert!(run("Final 39").baseline > hebrew.baseline);
+
+    // Cursive attachments can put parts of the same word in separate runs.
+    // Read glyphs left to right across the three scripts on the right item.
+    let mut right: Vec<_> = page_runs(&list, 1)
+        .filter(|run| (run.baseline - hebrew.baseline).abs() < super::EPSILON)
+        .collect();
+    right.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let mut painted = String::new();
+    for run in right {
+        let font = FONTS
+            .registry()
+            .infos()
+            .nth(run.font.id.index())
+            .expect("registered face");
+        let family = match run.text.chars().next().expect("run text") {
+            '\u{0590}'..='\u{05ff}' => "Noto Sans Hebrew",
+            '\u{0600}'..='\u{06ff}' => "Noto Naskh Arabic",
+            _ => "Noto Sans",
+        };
+        assert_eq!(font.family(), family);
+        let mut previous = None;
+        for glyph in &run.glyphs {
+            assert_ne!(glyph.id, 0, "{family}: missing glyph");
+            if previous != Some(&glyph.text) {
+                painted.push_str(&run.text[glyph.text.clone()]);
+                previous = Some(&glyph.text);
+            }
+        }
+    }
+    assert!(left.x < latin.x && right_of(latin) < hebrew.x);
+    assert_eq!(painted, "PDF 27 ابحرم םולש");
 }
 
 fn row(dir: &str) -> String {

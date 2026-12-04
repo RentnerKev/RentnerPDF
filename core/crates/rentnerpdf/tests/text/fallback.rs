@@ -4,7 +4,7 @@
 use rentnerpdf::Engine;
 use rentnerpdf::text::{FontStyle, FontVariation, Paragraph, ParagraphStyle};
 
-use crate::common::{engine_with, fixture, noto_sans};
+use crate::common::{cjk_engine, color_fallback_engine, engine_with, fixture, noto_sans};
 
 const COLR: &str = "fonts/NotoColorEmoji-COLRv1-Subset.ttf";
 const CBDT: &str = "fonts/NotoColorEmoji-CBDT-Subset.ttf";
@@ -111,6 +111,17 @@ fn emoji_inside_right_to_left_text_keep_their_place() {
 }
 
 #[test]
+fn sbix_can_fall_back_past_svg_only_color_fonts() {
+    let engine = color_fallback_engine();
+    assert!(engine.faces()[1].is_color());
+    assert!(engine.faces()[2].is_color());
+    let paragraph = layout(&engine, "Launch 🚀", &ParagraphStyle::default());
+    assert_eq!(font_at(&paragraph, 0), 0);
+    assert_eq!(font_at(&paragraph, "Launch ".len()), 2);
+    assert!(paragraph.missing_characters().is_empty());
+}
+
+#[test]
 fn characters_no_font_covers_are_reported() {
     let engine = engine_with(vec![noto_sans("NotoSans-Regular.ttf")], Vec::new());
     let paragraph = layout(&engine, "Hallo 日本 日", &ParagraphStyle::default());
@@ -120,6 +131,38 @@ fn characters_no_font_covers_are_reported() {
             .missing_characters()
             .is_empty()
     );
+}
+
+#[test]
+fn cjk_variation_sequences_prefer_a_font_with_the_requested_mapping() {
+    let engine = cjk_engine();
+    let style = ParagraphStyle::default();
+    for (selector, font) in [("", 0), ("\u{e0100}", 1), ("\u{e0101}", 1), ("\u{e01ef}", 0)] {
+        let text = format!("邊{selector}");
+        let paragraph = layout(&engine, &text, &style);
+        assert_eq!(font_at(&paragraph, 0), font, "{selector:?}");
+        assert_eq!(paragraph.clusters().len(), 1);
+        assert!(paragraph.missing_characters().is_empty());
+    }
+    let default = layout(&engine, "邊\u{e0100}", &style);
+    let alternate = layout(&engine, "邊\u{e0101}", &style);
+    assert_ne!(default.glyphs()[0].id(), alternate.glyphs()[0].id());
+}
+
+#[test]
+fn cjk_language_changes_glyphs_in_the_selected_font() {
+    let engine = engine_with(vec![fixture("fonts/NotoSansCJKsc-Subset.otf")], Vec::new());
+    let glyphs = |language: &str| {
+        let style = ParagraphStyle {
+            language: Some(language.to_owned()),
+            ..ParagraphStyle::default()
+        };
+        let paragraph = layout(&engine, "骨漢字", &style);
+        assert!(paragraph.missing_characters().is_empty());
+        assert_eq!(font_at(&paragraph, 0), 0);
+        paragraph.glyphs().iter().map(|glyph| glyph.id()).collect::<Vec<_>>()
+    };
+    assert_ne!(glyphs("zh-Hans"), glyphs("ja"));
 }
 
 /// The variable font alone.

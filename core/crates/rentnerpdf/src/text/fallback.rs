@@ -3,12 +3,15 @@
 //!
 //! - The first font in the chain that covers the whole grapheme wins, so
 //!   the result never depends on the text around it (deterministic).
+//! - For a text variation sequence, first try fonts whose Unicode cmap
+//!   supports the requested form. If none does, use the base character.
 //! - Emoji presentation (UTS #51): a grapheme that is an emoji by default
 //!   (`Emoji_Presentation`), or made one by U+FE0F, a keycap (U+20E3), a
 //!   skin tone modifier, a tag sequence or a zero width joiner sequence,
-//!   prefers color fonts (`COLR`, `CBDT`, `sbix`, `SVG `); every other
+//!   prefers color fonts (`COLR`, `CBDT`, `sbix`); every other
 //!   grapheme, including one with U+FE0E, prefers fonts without color
-//!   glyphs. Either falls back to the other kind before giving up.
+//!   glyphs. SVG-only color fonts come last. They can supply outlines,
+//!   but the PDF writer has no renderer for their SVG glyphs.
 //! - A grapheme of only default-ignorable characters (joiners, variation
 //!   selectors) stays in the current run.
 //! - A grapheme no font covers takes the font that covers its base
@@ -19,7 +22,7 @@ use icu_properties::CodePointSetData;
 use icu_properties::props::{EmojiModifier, EmojiPresentation, RegionalIndicator};
 
 use super::analysis::is_default_ignorable;
-use super::fonts::{FontInstance, FontRegistry};
+use super::fonts::{FontInstance, FontRegistry, GlyphColor};
 
 const ZERO_WIDTH_JOINER: char = '\u{200D}';
 const TEXT_PRESENTATION: char = '\u{FE0E}';
@@ -53,15 +56,32 @@ impl<'a> Fallback<'a> {
         };
         let base = grapheme[base_index];
         let rest = &grapheme[base_index + 1..];
-        let emoji = is_emoji_presentation(grapheme);
-        let covering = |color: bool| {
+        let colors = if is_emoji_presentation(grapheme) {
+            [GlyphColor::Supported, GlyphColor::None, GlyphColor::SvgOnly]
+        } else {
+            [GlyphColor::None, GlyphColor::Supported, GlyphColor::SvgOnly]
+        };
+        // VS15 and VS16 go through the emoji presentation policy instead.
+        let selector = rest.first().copied().filter(|c| {
+            matches!(c, '\u{FE00}'..='\u{FE0D}' | '\u{E0100}'..='\u{E01EF}')
+        });
+        let covering = |color: GlyphColor, selector: Option<char>| {
             self.chain.iter().position(|instance| {
                 self.fonts.face(instance.id).is_some_and(|face| {
-                    face.is_color() == color && face.covers_char(base) && face.covers(rest)
+                    face.color == color
+                        && match selector {
+                            Some(selector) => face.covers_variant(base, selector),
+                            None => face.covers_char(base),
+                        }
+                        && face.covers(rest)
                 })
             })
         };
-        if let Some(index) = covering(emoji).or_else(|| covering(!emoji)) {
+        let preferred = |selector| colors.into_iter().find_map(|color| covering(color, selector));
+        if let Some(index) = selector
+            .and_then(|selector| preferred(Some(selector)))
+            .or_else(|| preferred(None))
+        {
             return index;
         }
         // No font covers the whole grapheme: the base character decides.

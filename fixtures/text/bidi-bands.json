@@ -1,0 +1,37 @@
+{
+    "v": 1,
+    "meta": { "dir": "rtl" },
+    "pages": [
+        {
+            "size": { "width": 220, "height": 90 },
+            "className": "pl-[28pt] pr-[12pt] pt-[8pt] pb-[8pt] text-[12pt] leading-[16pt]",
+            "mirrorMargins": true,
+            "children": [
+                {
+                    "t": "view",
+                    "className": "w-[58pt] h-[30pt] bg-[#dbeafe]",
+                    "children": [{ "t": "text", "text": "Occupied" }]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-wrap items-start gap-[4pt]",
+                    "children": [
+                        { "t": "text", "className": "w-full", "text": "לפני Before 12" },
+                        {
+                            "t": "text",
+                            "className": "mt-[22pt] w-[104pt] bg-[#dcfce7]",
+                            "text": "שלום مرحبا PDF 27"
+                        },
+                        {
+                            "t": "text",
+                            "dir": "ltr",
+                            "className": "w-[72pt] bg-[#fef3c7]",
+                            "text": "End بعد"
+                        },
+                        { "t": "text", "className": "w-full", "text": "סוף Final 39" }
+                    ]
+                }
+            ]
+        }
+    ]
+}
