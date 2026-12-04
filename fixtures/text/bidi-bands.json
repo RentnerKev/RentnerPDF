@@ -16,7 +16,11 @@
                     "t": "view",
                     "className": "flex flex-wrap items-start gap-[4pt]",
                     "children": [
-                        { "t": "text", "className": "w-full", "text": "לפני Before 12" },
+                        {
+                            "t": "text",
+                            "className": "w-full",
+                            "text": "לפני Before 12"
+                        },
                         {
                             "t": "text",
                             "className": "mt-[22pt] w-[104pt] bg-[#dcfce7]",
@@ -28,7 +32,11 @@
                             "className": "w-[72pt] bg-[#fef3c7]",
                             "text": "End بعد"
                         },
-                        { "t": "text", "className": "w-full", "text": "סוף Final 39" }
+                        {
+                            "t": "text",
+                            "className": "w-full",
+                            "text": "סוף Final 39"
+                        }
                     ]
                 }
             ]

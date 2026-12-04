@@ -62,9 +62,10 @@ impl<'a> Fallback<'a> {
             [GlyphColor::None, GlyphColor::Supported, GlyphColor::SvgOnly]
         };
         // VS15 and VS16 go through the emoji presentation policy instead.
-        let selector = rest.first().copied().filter(|c| {
-            matches!(c, '\u{FE00}'..='\u{FE0D}' | '\u{E0100}'..='\u{E01EF}')
-        });
+        let selector = rest
+            .first()
+            .copied()
+            .filter(|c| matches!(c, '\u{FE00}'..='\u{FE0D}' | '\u{E0100}'..='\u{E01EF}'));
         let covering = |color: GlyphColor, selector: Option<char>| {
             self.chain.iter().position(|instance| {
                 self.fonts.face(instance.id).is_some_and(|face| {
@@ -77,7 +78,11 @@ impl<'a> Fallback<'a> {
                 })
             })
         };
-        let preferred = |selector| colors.into_iter().find_map(|color| covering(color, selector));
+        let preferred = |selector| {
+            colors
+                .into_iter()
+                .find_map(|color| covering(color, selector))
+        };
         if let Some(index) = selector
             .and_then(|selector| preferred(Some(selector)))
             .or_else(|| preferred(None))

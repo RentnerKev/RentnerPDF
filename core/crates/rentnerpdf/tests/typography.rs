@@ -169,7 +169,10 @@ fn cjk_locale_and_variation_forms_extract_as_the_written_characters() {
         .render_detailed(&common::fixture("text/cjk-variants.json"))
         .expect("render");
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
-    assert_eq!(lines(&output.pdf), ["骨漢字", "骨漢字", "邊\u{e0100}", "邊\u{e0101}", "邊"]);
+    assert_eq!(
+        lines(&output.pdf),
+        ["骨漢字", "骨漢字", "邊\u{e0100}", "邊\u{e0101}", "邊"]
+    );
 }
 
 #[test]

@@ -49,13 +49,10 @@ fn display_document(json: &str) -> DisplayList {
 }
 
 fn page_runs(list: &DisplayList, page: usize) -> impl Iterator<Item = &GlyphRun> {
-    list.pages[page]
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            DisplayItem::Glyphs(run) => Some(run),
-            _ => None,
-        })
+    list.pages[page].items.iter().filter_map(|item| match item {
+        DisplayItem::Glyphs(run) => Some(run),
+        _ => None,
+    })
 }
 
 fn runs(list: &DisplayList) -> Vec<&GlyphRun> {
@@ -73,7 +70,9 @@ fn x_of(list: &DisplayList, text: &str) -> f32 {
 
 #[test]
 fn mixed_direction_runs_keep_their_band_and_glyph_order_across_a_page_break() {
-    let list = display_document(include_str!("../../../../../../fixtures/text/bidi-bands.json"));
+    let list = display_document(include_str!(
+        "../../../../../../fixtures/text/bidi-bands.json"
+    ));
     assert_eq!(list.pages.len(), 2);
     // The occupied region and the first band leave room for the unshifted
     // item alone. The following band must move whole to the mirrored page.

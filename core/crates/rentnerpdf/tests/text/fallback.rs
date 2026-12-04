@@ -137,7 +137,12 @@ fn characters_no_font_covers_are_reported() {
 fn cjk_variation_sequences_prefer_a_font_with_the_requested_mapping() {
     let engine = cjk_engine();
     let style = ParagraphStyle::default();
-    for (selector, font) in [("", 0), ("\u{e0100}", 1), ("\u{e0101}", 1), ("\u{e01ef}", 0)] {
+    for (selector, font) in [
+        ("", 0),
+        ("\u{e0100}", 1),
+        ("\u{e0101}", 1),
+        ("\u{e01ef}", 0),
+    ] {
         let text = format!("邊{selector}");
         let paragraph = layout(&engine, &text, &style);
         assert_eq!(font_at(&paragraph, 0), font, "{selector:?}");
@@ -160,7 +165,11 @@ fn cjk_language_changes_glyphs_in_the_selected_font() {
         let paragraph = layout(&engine, "骨漢字", &style);
         assert!(paragraph.missing_characters().is_empty());
         assert_eq!(font_at(&paragraph, 0), 0);
-        paragraph.glyphs().iter().map(|glyph| glyph.id()).collect::<Vec<_>>()
+        paragraph
+            .glyphs()
+            .iter()
+            .map(|glyph| glyph.id())
+            .collect::<Vec<_>>()
     };
     assert_ne!(glyphs("zh-Hans"), glyphs("ja"));
 }

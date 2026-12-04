@@ -90,9 +90,9 @@ fn mixed_direction_bands_paint_in_the_mirrored_content_area() {
 
     // Each script has visible ink inside its expected part of the RTL line.
     for mut columns in [96..133, 138..161, 166..191] {
-        assert!(columns.any(|x| (32..47).any(|y| {
-            second.pixel(x, y).into_iter().all(|channel| channel < 64)
-        })));
+        assert!(columns.any(|x| {
+            (32..47).any(|y| second.pixel(x, y).into_iter().all(|channel| channel < 64))
+        }));
     }
 }
 
