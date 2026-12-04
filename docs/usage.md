@@ -1355,7 +1355,7 @@ Not in this release:
 
 - **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews use the own JSX runtime or the factories.
 - **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
-- In TanStack Start and other Nitro apps, the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) blocks engine imports in client code; `rentnerPdf({ client: 'allow' })` allows `@rentnerkev/pdf` and `@rentnerkev/pdf/react` there for previews.
+- **Rendering on the page by default** in TanStack Start and other Nitro apps: the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) fails client builds that keep `createEngine()`, `render()` or `renderToPdf()` after tree shaking, and `rentnerPdf({ client: 'allow' })` permits them. Components, factories, `usePdf()`, `<PdfPreview>` and `createWorkerEngine()` need no option ([recipe](recipes/tanstack-start.md#configuration)).
 
 ## Errors, warnings and diagnostics
 

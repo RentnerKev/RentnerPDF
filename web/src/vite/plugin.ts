@@ -1,14 +1,18 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import {
+    clientEngineMessage,
+    clientEngineUse,
+    displayId,
+} from './client-bundle.ts'
 import type {
+    BundleContextLike,
+    EnvironmentLike,
     NitroLike,
     RentnerPdfViteOptions,
     RentnerPdfVitePlugin,
     ResolveContextLike,
 } from './Types/plugin.ts'
-
-/** Entry points that load the engine (native on servers, WebAssembly in browsers). */
-const engineEntries = new Set(['@rentnerkev/pdf', '@rentnerkev/pdf/react'])
 
 /** Entry points that read files; never part of a client bundle. */
 const serverEntries = new Set(['@rentnerkev/pdf/node', '@rentnerkev/pdf/ai'])
@@ -54,23 +58,31 @@ function addNitroTraceDeps({ options }: NitroLike): void {
     options.traceDeps = [...traceDeps, ...additions]
 }
 
-const allowHint =
-    "; to render on WebAssembly in the browser on purpose, use rentnerPdf({ client: 'allow' })."
-
-/** The build error for an engine import in a client bundle. */
-const clientImportMessage = (
+/** The build error for a file-reading entry in a client bundle. */
+const serverEntryMessage = (
     source: string,
     importer: string | undefined,
 ): string =>
-    `${importer ?? 'A module'} imports ${source} into a client bundle. RentnerPDF renders on the server: import it from server functions, server routes or other server-only modules. Type-only imports (\`import type\`) are fine${serverEntries.has(source) ? '.' : allowHint}`
+    `${importer ?? 'A module'} imports ${source} into a client bundle. RentnerPDF renders on the server: import it from server functions, server routes or other server-only modules. Type-only imports (\`import type\`) are fine.`
+
+/** Whether a hook runs for the client: by environment, else by the build flag. */
+const isClient = (
+    environment: EnvironmentLike | undefined,
+    ssr: boolean,
+): boolean =>
+    environment === undefined ? !ssr : environment.config.consumer === 'client'
 
 /**
  * The optional Vite plugin (D-23). In Nitro builds (TanStack Start, Nitro
  * with Vite) it keeps `@rentnerkev/pdf`, `react` and `react-dom` external
- * and traced into the server output; in client builds it turns an engine
- * import into a build error (`client: 'allow'` permits WebAssembly
- * rendering in the browser; `@rentnerkev/pdf/node` and `@rentnerkev/pdf/ai`
- * always fail in client builds).
+ * and traced into the server output. In client builds it checks the
+ * generated bundle: engine code that survives tree shaking
+ * (`createEngine()`, `render()`, `renderToPdf()`) is a build error that
+ * names the importing modules, while components, factories, `usePdf()`,
+ * `<PdfPreview>` and `createWorkerEngine()` stay allowed, and so do worker
+ * bundles that call `serveRenderWorker()`. `client: 'allow'` permits
+ * WebAssembly rendering in the browser. `@rentnerkev/pdf/node` and
+ * `@rentnerkev/pdf/ai` always fail in client builds.
  *
  * ```ts
  * import { rentnerPdf } from '@rentnerkev/pdf/vite'
@@ -84,17 +96,19 @@ const clientImportMessage = (
 export function rentnerPdf(
     options: RentnerPdfViteOptions = {},
 ): RentnerPdfVitePlugin {
-    const guarded =
-        options.client === 'allow'
-            ? serverEntries
-            : new Set([...engineEntries, ...serverEntries])
     let build = false
+    let ssr = false
+    let worker = false
+    let root: string | undefined
     return {
         name: 'rentnerpdf',
         enforce: 'pre',
         nitro: { name: 'rentnerpdf', setup: addNitroTraceDeps },
         configResolved(config) {
             build = config.command === 'build'
+            ssr = Boolean(config.build?.ssr)
+            worker = config.isWorker === true
+            root = config.root
         },
         resolveId(
             this: ResolveContextLike,
@@ -104,13 +118,28 @@ export function rentnerPdf(
         ) {
             // Only builds: the dev server's dependency scan also visits
             // server-only files that the framework compiler strips later.
-            if (!build || !guarded.has(source)) return null
+            if (!build || !serverEntries.has(source)) return null
             const client =
                 this.environment === undefined
                     ? resolveOptions?.ssr !== true
                     : this.environment.config.consumer === 'client'
-            if (client) this.error(clientImportMessage(source, importer))
+            if (client) this.error(serverEntryMessage(source, importer))
             return null
+        },
+        generateBundle(this: BundleContextLike, _output, bundle) {
+            if (
+                !build ||
+                worker ||
+                options.client === 'allow' ||
+                !isClient(this.environment, ssr)
+            )
+                return
+            const use = clientEngineUse(bundle, (id) => this.getModuleInfo(id))
+            if (use === undefined) return
+            const importers = new Set(
+                use.importers.map((id) => displayId(id, root)),
+            )
+            this.error(clientEngineMessage([...importers]))
         },
     }
 }
