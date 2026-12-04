@@ -14,7 +14,7 @@ export const mergeCases: readonly MergeCase[] = [
     { name: 'background colors', input: 'bg-red-500 bg-brand/50' },
     { name: 'text colors', input: 'text-gray-900 text-brand' },
     { name: 'border colors', input: 'border-gray-200 border-red-500/30' },
-    // Plain tailwind-merge 3.7.2 drops the leading; the configured one keeps it.
+    // Plain tailwind-merge 3.7.2 and later drop the leading; the configured one keeps it.
     {
         name: 'leading before size',
         input: 'leading-6 text-sm',
