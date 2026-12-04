@@ -154,6 +154,8 @@ export interface CiRun {
     readonly runUrl: string
     /** Hosted runner image and version, such as `ubuntu24 20261124.1`. */
     readonly image?: string
+    readonly runner?: 'github-hosted' | 'self-hosted'
+    readonly attempt?: string
     /** The job that produced these results. */
     readonly job?: string
 }
@@ -165,6 +167,7 @@ export interface Environment {
     readonly arch: string
     readonly cpu: string
     readonly cores: number
+    readonly availableCores?: number
     readonly memoryBytes: number
     readonly runtimes: Partial<Record<Runtime, string>>
     readonly quick: boolean

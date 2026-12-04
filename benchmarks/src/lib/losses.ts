@@ -6,8 +6,10 @@ import { formatBytes, formatMs, formatRate, known } from './format.ts'
 // found automatically so the published report cannot leave one out.
 
 /** RentnerPDF's engines measured against the other libraries. */
-const ours: ReadonlySet<LibraryId> = new Set(['rentnerpdf', 'rentnerpdf-wasm'])
-const theirs: ReadonlySet<LibraryId> = new Set(['react-pdf', 'pdfmake'])
+const ours: ReadonlySet<LibraryId> = new Set([
+    'rentnerpdf', 'rentnerpdf-wasm', 'rentnerpdf-batch',
+])
+const theirs: ReadonlySet<LibraryId> = new Set(['react-pdf', 'pdfmake', 'pdfkit'])
 
 interface Comparison {
     readonly label: string
@@ -155,7 +157,9 @@ export const losses = (
             }
         }
     }
-    for (const own of libraries.filter((library) => ours.has(library.id))) {
+    for (const own of libraries.filter(
+        (library) => ours.has(library.id) && library.id !== 'rentnerpdf-batch',
+    )) {
         for (const rival of libraries.filter((library) =>
             theirs.has(library.id),
         )) {

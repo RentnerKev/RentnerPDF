@@ -33,7 +33,7 @@ const list = <T extends string>(
 
 export const usage = `Usage: bun run bench [options]
 
-  --scenario s1,s2,s4        scenarios to run (default: all: s1–s5, s8, s9,
+  --scenario s1,s2,s4        scenarios to run (default: all: s1–s9,
                              s11, s12, s13)
   --library react-pdf,pdfmake,rentnerpdf
                              libraries to run (default: all); rentnerpdf-wasm
@@ -44,7 +44,8 @@ export const usage = `Usage: bun run bench [options]
   --cold-runs <n>            fresh processes per cold-start measurement
                              (default: 10, quick: 3; 0 skips cold starts)
   --quick                    short measurement for smoke tests; numbers are not comparable
-  --s8-reference             only the fixed S8 batch of 1,000 invoices at four workers
+  --s8-reference             fixed S8 batch of 1,000 invoices at four workers
+                             (defaults to scenario s8)
   --out <file>               result file (default: results/<timestamp>.json)
 `
 
@@ -88,7 +89,7 @@ export const parseRunArgs = (
     return {
         scenarios: list(
             values.get('scenario'),
-            scenarioIds,
+            s8Reference ? ['s8'] : scenarioIds,
             isScenarioId,
             'scenario',
         ),

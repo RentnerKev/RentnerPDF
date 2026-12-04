@@ -21,6 +21,8 @@ const authoringOnly = (
         's1',
         's3',
         's5',
+        's6',
+        's7',
         's8',
         's9',
         's11',
@@ -37,13 +39,31 @@ export const libraries: Record<LibraryId, Library> = {
         id: 'react-pdf',
         packageName: '@react-pdf/renderer',
         load: async () => (await import('./react-pdf.ts')).reactPdfAdapter,
-        unsupported: { s12: runningTotals },
+        unsupported: {
+            s6: 'color emoji uses an image source; no equivalent COLRv1 font fallback',
+            s12: runningTotals,
+        },
     },
     pdfmake: {
         id: 'pdfmake',
         packageName: 'pdfmake',
         load: async () => (await import('./pdfmake.ts')).pdfmakeAdapter,
-        unsupported: { s12: runningTotals },
+        unsupported: {
+            s6: 'no equivalent automatic hyphenation and COLRv1 font fallback',
+            s12: runningTotals,
+        },
+    },
+    pdfkit: {
+        id: 'pdfkit',
+        packageName: 'pdfkit',
+        load: async () => (await import('./pdfkit.ts')).pdfkitAdapter,
+        unsupported: {
+            s3: 'the PDFKit adapter covers invoices, catalogs and charts',
+            s4: 'the PDFKit adapter covers invoices, catalogs and charts',
+            s6: 'no equivalent automatic hyphenation and COLRv1 font fallback',
+            s11: 'the PDFKit adapter covers invoices, catalogs and charts',
+            s12: 'the PDFKit adapter covers invoices, catalogs and charts',
+        },
     },
     rentnerpdf: {
         id: 'rentnerpdf',
@@ -111,6 +131,7 @@ export const libraries: Record<LibraryId, Library> = {
 export const libraryIds: readonly LibraryId[] = [
     'react-pdf',
     'pdfmake',
+    'pdfkit',
     'rentnerpdf',
     'rentnerpdf-batch',
     'rentnerpdf-wasm',

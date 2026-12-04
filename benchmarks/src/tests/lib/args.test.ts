@@ -12,6 +12,8 @@ describe('parseRunArgs', () => {
             's3',
             's4',
             's5',
+            's6',
+            's7',
             's8',
             's9',
             's11',
@@ -21,7 +23,9 @@ describe('parseRunArgs', () => {
         expect(args.libraries).toEqual([
             'react-pdf',
             'pdfmake',
+            'pdfkit',
             'rentnerpdf',
+            'rentnerpdf-batch',
             'rentnerpdf-wasm',
             'rentnerpdf-factories',
             'rentnerpdf-react',
@@ -54,7 +58,7 @@ describe('parseRunArgs', () => {
     })
 
     test('rejects unknown values and options', () => {
-        expect(() => parseRunArgs(['--scenario', 's6'], ['bun'])).toThrow(
+        expect(() => parseRunArgs(['--scenario', 's99'], ['bun'])).toThrow(
             'unknown scenario',
         )
         expect(() => parseRunArgs(['--fast', 'yes'], ['bun'])).toThrow(
@@ -64,6 +68,16 @@ describe('parseRunArgs', () => {
             'non-negative integer',
         )
         expect(() => parseRunArgs(['--out'], ['bun'])).toThrow('missing value')
+    })
+
+    test('selects the fixed batch independently of quick mode', () => {
+        expect(parseRunArgs(['--s8-reference'], ['bun'])).toMatchObject({
+            s8Reference: true,
+            scenarios: ['s8'],
+        })
+        expect(() => parseRunArgs(['--s8-reference', '--quick'], ['bun'])).toThrow(
+            'cannot be combined',
+        )
     })
 })
 

@@ -1,4 +1,4 @@
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runChild } from '../lib/child-process.ts'
@@ -43,9 +43,13 @@ export const measureBudgets = async (
                 budgetResultsDir,
                 `${repeat}-${run.scenario}-${run.runtime}.json`,
             )
-            log(
-                `repeat ${repeat}/${repeats}: ${run.scenario} ${run.runtime} ${run.libraries.join(',')}`,
-            )
+            const batch = run.scenario === 's8'
+            const libraries = batch && repeat % 2 === 0
+                ? run.libraries.toReversed()
+                : run.libraries
+            log(`repeat ${repeat}/${repeats}: ${run.scenario} ${run.runtime} ${libraries.join(',')}`)
+            // oxlint-disable-next-line no-await-in-loop -- clear last run's result before reusing its path
+            await rm(out, { force: true })
             // oxlint-disable-next-line no-await-in-loop -- measurements must never overlap
             const outcome = await runChild(
                 'bun',
@@ -54,11 +58,12 @@ export const measureBudgets = async (
                     '--scenario',
                     run.scenario,
                     '--library',
-                    run.libraries.join(','),
+                    libraries.join(','),
                     '--runtime',
                     run.runtime,
                     '--cold-runs',
                     '0',
+                    ...(batch ? ['--s8-reference'] : []),
                     '--out',
                     out,
                 ],

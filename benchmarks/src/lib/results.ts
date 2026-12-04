@@ -1,9 +1,11 @@
+import { referenceMassRun } from '../scenarios/load.ts'
 import { isRecord } from './record.ts'
 import type {
     BenchmarkResults,
     ConcurrencyPoint,
     LatencySummary,
     MassPoint,
+    RunRecord,
     ServerMeasurement,
     WarmResult,
 } from '../measure/Types/result.ts'
@@ -56,6 +58,13 @@ export const isMassPoint = (value: unknown): value is MassPoint =>
     isNumber(value.docsPerSecond) &&
     isNumber(value.cpuMsPerDocument) &&
     isNumber(value.maxRssBytes)
+
+export const referenceMassPoint = (record: RunRecord): MassPoint | undefined =>
+    record.mass?.find(
+        ({ documents, workers }) =>
+            documents === referenceMassRun.documents &&
+            workers === referenceMassRun.workers,
+    )
 
 export const isConcurrencyPoint = (value: unknown): value is ConcurrencyPoint =>
     isRecord(value) &&

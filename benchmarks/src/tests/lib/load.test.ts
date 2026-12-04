@@ -13,7 +13,12 @@ import {
 import { losses } from '../../lib/losses.ts'
 import { missingScenarios, publishedReport } from '../../lib/publish.ts'
 import { backendSection } from '../../lib/report-backends.ts'
-import { massSection, scaling, serverSection } from '../../lib/report-load.ts'
+import {
+    massSection,
+    referenceBatchComparison,
+    scaling,
+    serverSection,
+} from '../../lib/report-load.ts'
 import { latencySummary } from '../../lib/stats.ts'
 import type {
     BenchmarkResults,
@@ -116,6 +121,29 @@ describe('load report', () => {
         expect(section).toContain(
             '| pdfmake | node | pass | worker_threads | 4 | 1,000 | 300.0 | 3.00× (75 %) |',
         )
+    })
+
+    test('charts gated records at the fixed batch size for the same runtime', () => {
+        const base: RunRecord = {
+            library: 'rentnerpdf',
+            scenario: 's8',
+            runtime: 'node',
+            mass: [point(4, 500)],
+            gate: passed,
+        }
+        const section = referenceBatchComparison([
+            base,
+            { ...base, library: 'rentnerpdf-batch', mass: [{ ...point(4, 250), maxRssBytes: 2 * 1024 ** 2 }] },
+            { ...base, library: 'pdfkit', mass: [point(2, 100)] },
+            { ...base, library: 'pdfmake', gate: { passed: false, checks: [] } },
+            { ...base, library: 'react-pdf', runtime: 'bun' },
+        ])
+        expect(section).toContain('| rentnerpdf-batch | node | 250.0 | 0.50× | 2.0 MiB | 2.00× |')
+        expect(section).toContain('| react-pdf | bun | 500.0 | – |')
+        expect(section).toContain('bar [500.00, 250.00]')
+        expect(section).toContain('bar [1.00, 2.00]')
+        expect(section).not.toContain('pdfkit')
+        expect(section).not.toContain('pdfmake')
     })
 
     test('lists an error with its message', () => {
@@ -285,6 +313,8 @@ describe('published report', () => {
             'S3',
             'S4',
             'S5',
+            'S6',
+            'S7',
             'S8',
             'S9',
             'S11',
@@ -319,6 +349,7 @@ describe('published report', () => {
         expect(report).toContain('## How to reproduce')
         expect(report).toContain('bun run bench:publish <results.json>...')
         expect(report).toContain('## Caveats')
+        expect(report).toContain('**Machine measurements.**')
         expect(report).not.toContain('## Local run')
     })
 

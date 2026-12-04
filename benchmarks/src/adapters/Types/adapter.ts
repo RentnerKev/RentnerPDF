@@ -10,6 +10,7 @@ import type { Scenario, ScenarioId } from '../../scenarios/Types/scenario.ts'
  */
 export type LibraryId =
     | 'react-pdf'
+    | 'pdfkit'
     | 'pdfmake'
     | 'rentnerpdf'
     | 'rentnerpdf-batch'
@@ -25,6 +26,7 @@ export interface FontFile {
 /** Inputs shared by every adapter, so all libraries embed the same files. */
 export interface Assets {
     readonly fonts: { readonly regular: FontFile; readonly bold: FontFile }
+    readonly typographyFonts?: readonly Uint8Array[]
     readonly logo: {
         readonly png: Uint8Array
         readonly widthPt: number

@@ -1,8 +1,7 @@
 name: Performance
 
-# The budgets cover binary sizes, S2/S12 peak RSS and JS heap, the S13
-# event-loop bound and time
-# ratios that cancel machine speed, measured with the benchmark harness and
+# The budgets cover binary sizes, RSS and JS heap, the S13 event-loop bound
+# and same-runner time ratios, measured with the benchmark harness and
 # compared with benchmarks/budgets.json. A failing budget fails the job
 # unless a maintainer accepts it: the `performance-regression-accepted`
 # label plus one `Performance-Regression-Accepted: <budget>: <why>` line per
@@ -12,7 +11,9 @@ name: Performance
 # the `pull-request` budgets on Linux (binary sizes and the S2 invoice's
 # memory, a few minutes after the build, so PR wall time stays that of CI);
 # the weekly run and manual runs check every budget on Linux and Windows,
-# including S12, S13, S14 and the time ratios against pdfmake.
+# including S8, S12, S13, S14 and the time ratios against pdfmake.
+# The manual variance mode repeats S2 and one fixed S8 batch across five
+# Linux runners without building WASM or running the full report.
 
 on:
     pull_request:

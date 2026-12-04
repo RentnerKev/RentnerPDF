@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { extractText, getDocumentProxy } from 'unpdf'
+import { extractText, getDocumentProxy, getResolvedPDFJS } from 'unpdf'
 import type { GateCheck, GateResult } from '../measure/Types/result.ts'
 import type { Scenario } from '../scenarios/Types/scenario.ts'
 
@@ -24,7 +24,9 @@ export const fontInfo = (bytes: Uint8Array): FontInfo => {
     }
 }
 
-const compact = (value: string): string => value.replace(/\s+/g, '')
+// Text extraction can interleave control codes for shaped glyphs and
+// discretionary hyphens at line breaks. Neither is part of the wording.
+const compact = (value: string): string => value.replace(/[\s\p{Cc}\u00ad]+/gu, '')
 
 /** Strings from `expected` that the extracted text does not contain, ignoring whitespace. */
 export const missingStrings = (
@@ -85,6 +87,34 @@ const imageCheck = (bytes: Uint8Array, minimum: number): GateCheck => {
     )
 }
 
+const vectorCheck = async (
+    pdf: Awaited<ReturnType<typeof getDocumentProxy>>,
+    minimum: number,
+): Promise<GateCheck> => {
+    const { OPS } = await getResolvedPDFJS()
+    const paths = await Promise.all(
+        Array.from({ length: pdf.numPages }, async (_, index) => {
+            const page = await pdf.getPage(index + 1)
+            const { fnArray, argsArray } = await page.getOperatorList()
+            return fnArray.filter((op: number, entry: number) => {
+                const args: unknown = argsArray[entry]
+                return (
+                    op === OPS.stroke ||
+                    (op === OPS.constructPath &&
+                        Array.isArray(args) &&
+                        args[0] === OPS.stroke)
+                )
+            }).length
+        }),
+    )
+    const count = paths.reduce((total, page) => total + page, 0)
+    return check(
+        'vector paths',
+        count >= minimum,
+        `${count} stroked paths, at least ${minimum} expected`,
+    )
+}
+
 export const gateResult = (checks: readonly GateCheck[]): GateResult => ({
     passed: checks.every(
         (entry) => !entry.required || entry.status !== 'failed',
@@ -135,6 +165,9 @@ export const runGate = async (
     // pdf.js may detach the buffer it receives, so it gets a real copy
     // (`Buffer#slice` would share memory with the caller's bytes).
     const pdf = await getDocumentProxy(new Uint8Array(bytes))
+    const vectors = scenario.minPaths === undefined
+        ? []
+        : [await vectorCheck(pdf, scenario.minPaths)]
     const { totalPages, text } = await extractText(pdf, { mergePages: true })
     const missing = missingStrings(text, scenario.expectedText)
     const lost = scenario.textInOrder
@@ -167,6 +200,7 @@ export const runGate = async (
         ...(scenario.minImages === undefined
             ? []
             : [imageCheck(bytes, scenario.minImages)]),
+        ...vectors,
         check(
             'text-fidelity',
             lost.length === 0,
