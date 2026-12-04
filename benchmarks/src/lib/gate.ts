@@ -59,6 +59,29 @@ export const missingStringsInOrder = (
     return missing
 }
 
+const isReportPageLabel = (value: string): boolean =>
+    /^Page \d+ of \d+$/.test(value)
+
+/** A paragraph can cross a page even when its footer is extracted between the parts. */
+export const checkReportText = (
+    text: string,
+    expected: readonly string[],
+    allText: readonly string[],
+    inOrder = false,
+) => {
+    const body = text.replaceAll(/^Page \d+ of \d+$/gm, '')
+    const compare = (strings: readonly string[], ordered = false): string[] => {
+        const paragraphs = strings.filter((value) => !isReportPageLabel(value))
+        const labels = strings.filter(isReportPageLabel)
+        const findMissing = ordered ? missingStringsInOrder : missingStrings
+        return [
+            ...findMissing(body, paragraphs),
+            ...(labels.length === 0 ? [] : missingStrings(text, labels)),
+        ]
+    }
+    return { missing: compare(expected), lost: compare(allText, inOrder) }
+}
+
 const check = (
     name: string,
     passed: boolean,
@@ -171,10 +194,20 @@ export const runGate = async (
             ? []
             : [await vectorCheck(pdf, scenario.minPaths)]
     const { totalPages, text } = await extractText(pdf, { mergePages: true })
-    const missing = missingStrings(text, scenario.expectedText)
-    const lost = scenario.textInOrder
-        ? missingStringsInOrder(text, scenario.allText)
-        : missingStrings(text, scenario.allText)
+    const { missing, lost } =
+        scenario.kind === 'report'
+            ? checkReportText(
+                  text,
+                  scenario.expectedText,
+                  scenario.allText,
+                  scenario.textInOrder,
+              )
+            : {
+                  missing: missingStrings(text, scenario.expectedText),
+                  lost: scenario.textInOrder
+                      ? missingStringsInOrder(text, scenario.allText)
+                      : missingStrings(text, scenario.allText),
+              }
     const fonts = fontInfo(bytes)
     return gateResult([
         check(

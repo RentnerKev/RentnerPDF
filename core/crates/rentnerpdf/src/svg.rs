@@ -42,7 +42,8 @@ mod tests;
 
 use roxmltree::{Document, Node, ParsingOptions};
 
-use crate::display::Drawing;
+use crate::cancel::CancelToken;
+use crate::display::{Drawing, VectorOp};
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 use crate::text::TextContext;
@@ -84,6 +85,26 @@ pub(crate) struct Converted {
     /// Approximate decoded bytes for the asset cache.
     pub(crate) cost: usize,
     /// Embedded raster pixels counted against the render's budget.
+    pub(crate) pixels: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ConversionContext<'a> {
+    limits: &'a Limits,
+    cancel: &'a CancelToken,
+    text: Option<TextContext<'a>>,
+}
+
+/// A glyph's selector and initial viewport and color from the font renderer.
+pub(crate) struct Glyph {
+    pub(crate) id: u32,
+    pub(crate) em: (f32, f32),
+    pub(crate) color: [f32; 3],
+}
+
+/// Work remaining across all the OpenType SVG glyphs of a render.
+pub(crate) struct GlyphBudget {
+    pub(crate) elements: usize,
     pub(crate) pixels: u64,
 }
 
@@ -170,7 +191,38 @@ pub(crate) fn convert(
     text: TextContext<'_>,
     remaining_pixels: u64,
 ) -> Result<Converted, Error> {
-    let limits = text.limits;
+    let context = ConversionContext {
+        limits: text.limits,
+        cancel: text.cancel,
+        text: Some(text),
+    };
+    convert_svg(source, context, remaining_pixels, None)
+}
+
+/// Converts just the element named by the OpenType glyph ID. The caller has
+/// bounded and decoded the source before entering the SVG converter.
+pub(crate) fn convert_glyph(
+    source: &[u8],
+    glyph: Glyph,
+    limits: &Limits,
+    cancel: &CancelToken,
+    budget: &mut GlyphBudget,
+) -> Result<Drawing, Error> {
+    let context = ConversionContext {
+        limits,
+        cancel,
+        text: None,
+    };
+    Ok(convert_svg(source, context, budget.pixels, Some((glyph, budget)))?.drawing)
+}
+
+fn convert_svg(
+    source: &[u8],
+    context: ConversionContext<'_>,
+    remaining_pixels: u64,
+    mut glyph: Option<(Glyph, &mut GlyphBudget)>,
+) -> Result<Converted, Error> {
+    let limits = context.limits;
     if source.starts_with(&[0x1F, 0x8B]) {
         return Err(unsupported(
             "the SVG is gzip-compressed (SVGZ); pass the uncompressed markup",
@@ -179,7 +231,10 @@ pub(crate) fn convert(
     let markup =
         std::str::from_utf8(source).map_err(|_| unsupported("the SVG is not UTF-8 text"))?;
     // XML nodes include the text and white space between elements.
-    let budget = limits.max_svg_elements.min(MAX_ELEMENTS) as u64;
+    let mut budget = limits.max_svg_elements.min(MAX_ELEMENTS) as u64;
+    if let Some((_, remaining)) = &glyph {
+        budget = budget.min(remaining.elements as u64);
+    }
     let nodes_limit = (budget * 4) as u32;
     // roxmltree reserves from literal '<' and '=' counts, even inside text or
     // comments. Allow ordinary SVG attributes and punctuation, but bound both
@@ -256,15 +311,35 @@ pub(crate) fn convert(
     if elements.saturating_add(rules) > budget {
         return Err(too_complex(limits));
     }
+    if let Some((_, remaining)) = &mut glyph {
+        remaining.elements -= (elements + rules) as usize;
+    }
     let mut sheet = css::StyleSheet::default();
     for css in &sheets {
         sheet.add(css, elements)?;
     }
     let matches = sheet.match_all(&document, depth)?;
-    let tree = tree::Tree::new(&document, matches);
-    let (width, height, view_box, aspect) = root_size(root)?;
-    let mut converter =
-        convert::Converter::new(&tree, text, budget.saturating_sub(rules), remaining_pixels);
+    let color = glyph.as_ref().map_or(color::Color::BLACK, |(glyph, _)| {
+        color::Color::Rgba(glyph.color, 1.0)
+    });
+    let tree = tree::Tree::new(&document, matches, color);
+    let selected = glyph
+        .as_ref()
+        .map(|(glyph, _)| {
+            tree.element(&format!("glyph{}", glyph.id))
+                .filter(|node| tree::is_svg(*node))
+                .ok_or_else(|| unsupported("the OpenType SVG is missing its glyph element"))
+        })
+        .transpose()?;
+    let em = glyph.as_ref().map(|(glyph, _)| glyph.em);
+    let (width, height, view_box, aspect) = root_size(root, em)?;
+    let mut converter = convert::Converter::new(
+        &tree,
+        context,
+        budget.saturating_sub(rules),
+        remaining_pixels,
+        selected,
+    );
     if sheet.skipped {
         converter.warn("CSS beyond type, class, id and universal selectors with descendant and child combinators (at-rules, attribute selectors, pseudo-classes)");
     }
@@ -278,6 +353,11 @@ pub(crate) fn convert(
             continue;
         }
         let tag = node.tag_name().name();
+        if glyph.is_some() && tag == "text" {
+            return Err(unsupported(
+                "text elements are not supported inside OpenType SVG glyphs",
+            ));
+        }
         match tag {
             "animate" | "animateTransform" | "animateMotion" | "animateColor" | "set"
             | "discard" => {
@@ -294,8 +374,33 @@ pub(crate) fn convert(
             converter.warn(EXTERNAL_REFERENCE_WARNING);
         }
     }
-    let drawing = converter.root(root, width, height, view_box, aspect)?;
-    let (warnings, cost, pixels_left) = converter.finish();
+    let drawing = converter.root(root, width, height, view_box, aspect);
+    let (warnings, cost, pixels_left, instances) = converter.finish();
+    let is_glyph = glyph.is_some();
+    if let Some((_, remaining)) = glyph {
+        // The XML elements and stylesheet rules already counted. Charge any
+        // extra work from instantiated references and expanded geometry.
+        remaining.elements -= instances.saturating_sub(elements as usize);
+        remaining.pixels = pixels_left;
+    }
+    let drawing = drawing?;
+    if is_glyph {
+        if warnings
+            .iter()
+            .any(|message| message == EXTERNAL_REFERENCE_WARNING)
+        {
+            return Err(unsupported(EXTERNAL_REFERENCE_WARNING));
+        }
+        if !drawing
+            .ops
+            .iter()
+            .any(|op| matches!(op, VectorOp::Path(_) | VectorOp::Image(_)))
+        {
+            return Err(unsupported(
+                "the OpenType SVG glyph has no supported drawing",
+            ));
+        }
+    }
     Ok(Converted {
         drawing,
         width: width as f32,
@@ -331,6 +436,7 @@ fn shape(document: &Document<'_>) -> (u64, u32) {
 /// the `viewBox` where missing (100 × 100 without either), as before Phase 7.
 fn root_size(
     root: Node<'_, '_>,
+    em: Option<(f32, f32)>,
 ) -> Result<(f64, f64, Option<transform::ViewBox>, AspectRatio), Error> {
     let view_box = transform::parse_view_box(root.attribute("viewBox"));
     let aspect = transform::parse_aspect_ratio(root.attribute("preserveAspectRatio"));
@@ -343,14 +449,26 @@ fn root_size(
             unit => Some(length.value * number::absolute_factor(unit)?),
         }
     };
-    let width = dimension("width", view_box.map(|view_box| view_box.width));
-    let height = dimension("height", view_box.map(|view_box| view_box.height));
-    let (width, height) = match (width, height, view_box) {
-        (Some(width), Some(height), _) => (width, height),
-        (Some(width), None, Some(view_box)) => (width, width * view_box.height / view_box.width),
-        (None, Some(height), Some(view_box)) => (height * view_box.width / view_box.height, height),
-        (None, None, Some(view_box)) => (view_box.width, view_box.height),
-        (width, height, None) => (width.unwrap_or(100.0), height.unwrap_or(100.0)),
+    let (width, height) = if let Some((em_width, em_height)) = em {
+        let (em_width, em_height) = (f64::from(em_width), f64::from(em_height));
+        (
+            dimension("width", Some(em_width)).unwrap_or(em_width),
+            dimension("height", Some(em_height)).unwrap_or(em_height),
+        )
+    } else {
+        let width = dimension("width", view_box.map(|view_box| view_box.width));
+        let height = dimension("height", view_box.map(|view_box| view_box.height));
+        match (width, height, view_box) {
+            (Some(width), Some(height), _) => (width, height),
+            (Some(width), None, Some(view_box)) => {
+                (width, width * view_box.height / view_box.width)
+            }
+            (None, Some(height), Some(view_box)) => {
+                (height * view_box.width / view_box.height, height)
+            }
+            (None, None, Some(view_box)) => (view_box.width, view_box.height),
+            (width, height, None) => (width.unwrap_or(100.0), height.unwrap_or(100.0)),
+        }
     };
     let valid = |value: f64| value > 0.0 && (value as f32).is_normal();
     if !valid(width) || !valid(height) {

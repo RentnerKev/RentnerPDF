@@ -15,6 +15,7 @@ mod fallback_rules;
 mod matching;
 mod variation;
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use harfrust::Font;
@@ -121,7 +122,7 @@ pub(crate) enum FontOrigin {
 pub(super) enum GlyphColor {
     None,
     Supported,
-    /// The SVG glyph renderer is disabled. The face may still have outlines.
+    /// SVG without another color format, after existing color and outline faces.
     SvgOnly,
 }
 
@@ -140,6 +141,7 @@ pub(crate) struct Face {
     pub(crate) underline: Option<(f32, f32)>,
     pub(crate) strikeout: Option<(f32, f32)>,
     pub(super) color: GlyphColor,
+    svg_glyphs: bool,
     info: FaceInfo,
     /// Variation axes; empty for a static font.
     axes: Vec<Axis>,
@@ -226,7 +228,7 @@ impl FontRegistry {
                 ),
             ));
         }
-        let color = tables.map_or(GlyphColor::None, |tables| tables.glyph_color());
+        let color = tables.map_or((GlyphColor::None, false), |tables| tables.glyph_color());
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
@@ -258,6 +260,19 @@ impl FontRegistry {
         self.faces.iter().map(|face| &face.info)
     }
 
+    /// Byte addresses that identify eligible fonts in krilla's SVG callback,
+    /// which receives a slice of the same shared bytes but no font handle.
+    pub(crate) fn svg_glyph_sources(&self) -> Vec<Range<usize>> {
+        self.faces
+            .iter()
+            .filter(|face| face.svg_glyphs)
+            .map(|face| {
+                let bytes = face.data.as_ptr_range();
+                bytes.start.addr()..bytes.end.addr()
+            })
+            .collect()
+    }
+
     /// The PDF writer's font for an instance; a variable font at another
     /// position than its default gets a font of its own, which krilla
     /// instances when it subsets.
@@ -281,7 +296,13 @@ impl FontRegistry {
 }
 
 impl Face {
-    fn new(shaper: Font, pdf: krilla::text::Font, data: Arc<Vec<u8>>, color: GlyphColor) -> Self {
+    fn new(
+        shaper: Font,
+        pdf: krilla::text::Font,
+        data: Arc<Vec<u8>>,
+        color: (GlyphColor, bool),
+    ) -> Self {
+        let (color, svg_glyphs) = color;
         let metrics = shaper.metrics();
         let line = if metrics.use_typo_metrics {
             metrics.typo_line.or(metrics.hhea_line)
@@ -339,6 +360,7 @@ impl Face {
             underline,
             strikeout,
             color,
+            svg_glyphs,
             info,
             axes,
             capabilities,

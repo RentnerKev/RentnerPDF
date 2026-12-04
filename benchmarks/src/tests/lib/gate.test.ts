@@ -1,7 +1,24 @@
 import { describe, expect, test } from 'bun:test'
-import { fontInfo, gateResult, missingStrings } from '../../lib/gate.ts'
+import {
+    checkReportText,
+    fontInfo,
+    gateResult,
+    missingStrings,
+} from '../../lib/gate.ts'
 
 const pdf = (body: string): Uint8Array => new TextEncoder().encode(body)
+
+test('checks report paragraphs across page footers and still requires the page labels', () => {
+    const extracted =
+        'First half\nPage 1 of 2\nof a paragraph\nAfter the paragraph.\nPage 2 of 2'
+    const findings = checkReportText(
+        extracted,
+        ['First half of a paragraph', 'Page 1 of 2', 'Page 3 of 3'],
+        ['First half of a paragraph', 'After the paragraph.', 'Page 2 of 2'],
+        true,
+    )
+    expect(findings).toEqual({ missing: ['Page 3 of 3'], lost: [] })
+})
 
 describe('missingStrings', () => {
     test('ignores whitespace differences from text extraction', () => {

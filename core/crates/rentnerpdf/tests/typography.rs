@@ -230,6 +230,77 @@ fn one_text(text: &str, attributes: &str) -> String {
 }
 
 #[test]
+fn synthetic_rtl_fallback_stays_in_logical_order_in_tagged_text() {
+    let mut fonts = common::noto_sans_family();
+    fonts.push(common::fixture("fonts/NotoSansHebrew-Regular.ttf"));
+    let engine = common::engine_with(fonts, Vec::new());
+    let ir = r##"{
+        "v":1, "tagged":true, "meta":{"lang":"en", "title":"Faces"},
+        "pages":[{
+            "className":"font-bold italic",
+            "style":{"fontSynthesis":"weight style"},
+            "children":[
+                {"t":"text", "text":"Bold שלום"},
+                {"t":"text", "text":"Plain שלום", "style":{"fontSynthesis":"none"}},
+                {"t":"text", "text":"Alpha שלום", "style":{"color":"#0008"}}
+            ]
+        }]
+    }"##;
+    let output = engine.render_detailed(ir.as_bytes()).expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(
+        lines(&output.pdf),
+        ["Bold שלום", "Plain שלום", "Alpha שלום"]
+    );
+    assert!(common::contains(&output.pdf, "/StructTreeRoot"));
+    assert!(common::contains(&output.pdf, "NotoSans-BoldItalic"));
+    assert!(common::contains(&output.pdf, "NotoSansHebrew-Regular"));
+    let page = common::streams(&output.pdf)
+        .into_iter()
+        .find(|stream| stream.contains("/MCID 0"))
+        .expect("tagged page content");
+    assert_eq!(page.matches("/ReversedChars BMC 2 Tr").count(), 1);
+}
+
+#[test]
+fn synthetic_faces_preserve_each_available_static_or_variable_axis() {
+    let render = |engine: &rentnerpdf::Engine, class, synthesis| {
+        let attributes =
+            format!(r#", "className":"{class}", "style":{{"fontSynthesis":"{synthesis}"}}"#);
+        engine
+            .render(one_text("Hamburg", &attributes).as_bytes())
+            .expect("render")
+    };
+    let noto = |italic: bool| {
+        let face = if italic {
+            "NotoSans-Italic.ttf"
+        } else {
+            "NotoSans-Bold.ttf"
+        };
+        common::engine_with(
+            vec![
+                common::noto_sans("NotoSans-Regular.ttf"),
+                common::noto_sans(face),
+            ],
+            Vec::new(),
+        )
+    };
+    let open_sans = common::engine_with(
+        vec![common::fixture("fonts/OpenSans-Variable-Subset.ttf")],
+        Vec::new(),
+    );
+    for (engine, synthesized) in [
+        (noto(true), "weight"),
+        (noto(false), "style"),
+        (open_sans, "style"),
+    ] {
+        let both = render(&engine, "font-bold italic", "weight style");
+        assert_eq!(both, render(&engine, "font-bold italic", synthesized));
+        assert_ne!(both, render(&engine, "font-bold italic", "none"));
+    }
+}
+
+#[test]
 fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
     let engine = common::engine();
     let ir = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"日本 Hallo"},{"t":"text","text":"日"},{"t":"text","text":"ไทย"}]}]}"#;
@@ -287,12 +358,62 @@ fn bitmap_and_vector_color_emoji_render_and_extract() {
 
 #[test]
 fn sbix_fallback_emoji_extract_as_written() {
+    let document = common::fixture("text/emoji-color-fallback.json");
     let output = common::color_fallback_engine()
-        .render_detailed(&common::fixture("text/emoji-color-fallback.json"))
+        .render_detailed(&document)
         .expect("render");
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
     assert!(common::contains(&output.pdf, "/Type3"));
     assert_eq!(lines(&output.pdf), ["Launch 🚀", "Party 🎉"]);
+    let sbix = common::engine_with(
+        vec![
+            common::noto_sans("NotoSans-Regular.ttf"),
+            common::fixture("fonts/NotoEmoji-sbix-Subset.ttf"),
+        ],
+        Vec::new(),
+    )
+    .render(&document)
+    .expect("render with sbix only");
+    assert_eq!(
+        output.pdf, sbix,
+        "registering SVG first preserves sbix selection"
+    );
+}
+
+#[test]
+fn opentype_svg_glyphs_extract_as_the_written_emoji() {
+    let output = common::svg_glyph_engine()
+        .render_detailed(&common::fixture("text/emoji-color-fallback.json"))
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(lines(&output.pdf), ["Launch 🚀", "Party 🎉"]);
+    assert!(common::contains(&output.pdf, "/Type3"));
+    assert!(common::contains(&output.pdf, "/ShadingType"));
+}
+
+#[test]
+fn opentype_svg_byte_limit_is_propagated_out_of_the_writer() {
+    let engine = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
+        fonts: vec![
+            common::noto_sans("NotoSans-Regular.ttf"),
+            common::fixture("fonts/NotoEmoji-SVG-Subset.ttf"),
+        ],
+        limits: rentnerpdf::Limits {
+            max_asset_bytes: 1024,
+            ..rentnerpdf::Limits::default()
+        },
+        ..rentnerpdf::EngineOptions::default()
+    })
+    .expect("register fonts without converting glyphs");
+    let error = engine
+        .render(&common::fixture("text/emoji-color-fallback.json"))
+        .expect_err("glyph conversion exceeds the render byte budget");
+    assert_eq!(error.code(), rentnerpdf::ErrorCode::LimitExceeded);
+    assert!(error.message().contains("OpenType SVG glyphs"));
+    let text = engine
+        .render(one_text("Plain", "").as_bytes())
+        .expect("next render");
+    assert_eq!(lines(&text), ["Plain"]);
 }
 
 #[test]

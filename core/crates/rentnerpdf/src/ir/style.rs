@@ -171,6 +171,11 @@ pub struct Style {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_style: Option<FontStyle>,
+    /// Which missing outline font faces may be synthesized. Inherits from
+    /// the parent and defaults to `"none"`.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub font_synthesis: Option<FontSynthesis>,
     /// Width of the face: condensed or expanded faces, the `wdth` axis of
     /// variable fonts.
     #[serde(default, with = "crate::ir::present")]
@@ -421,6 +426,29 @@ pub enum BorderStyle {
 pub enum FontStyle {
     Normal,
     Italic,
+}
+
+/// Synthetic bold and oblique allowed for missing faces.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum FontSynthesis {
+    #[default]
+    None,
+    Weight,
+    Style,
+    #[serde(rename = "weight style")]
+    WeightStyle,
+}
+
+impl FontSynthesis {
+    pub(crate) fn weight(self) -> bool {
+        matches!(self, Self::Weight | Self::WeightStyle)
+    }
+
+    pub(crate) fn style(self) -> bool {
+        matches!(self, Self::Style | Self::WeightStyle)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

@@ -1,9 +1,11 @@
 //! CSS font matching (CSS Fonts 4, §5.2): family names, then
 //! `font-stretch`, `font-style` and `font-weight`. A variable font matches
 //! every value its axes cover and becomes an instance at those values.
-//! `unicode-range` and synthetic bold/italic are not supported.
+//! Synthetic bold and oblique for a missing face are applied when painting.
 
-use super::{Family, FontId, FontInstance, FontOrigin, FontRegistry, Variation};
+use super::variation::{ITALIC, SLANT, WEIGHT};
+use super::{Face, Family, FontId, FontInstance, FontOrigin, FontRegistry, GlyphColor, Variation};
+use crate::ir::FontSynthesis;
 use crate::text::analysis::ScriptTag;
 use crate::text::style::{FontStyle, ParagraphStyle};
 
@@ -34,6 +36,40 @@ pub(crate) struct FontChain {
 impl FontChain {
     pub(crate) fn primary(&self) -> Option<&FontInstance> {
         self.faces.first()
+    }
+}
+
+impl Face {
+    pub(in crate::text) fn synthesis(&self, style: &ParagraphStyle) -> FontSynthesis {
+        let allowed = style.font_synthesis;
+        if allowed == FontSynthesis::None || self.color != GlyphColor::None {
+            return FontSynthesis::None;
+        }
+
+        // Explicit settings still win when the face has those axes.
+        let axis_override = |tag| {
+            style
+                .font_variations
+                .iter()
+                .any(|setting| setting.tag == tag)
+                && self.axes.iter().any(|axis| axis.tag == tag)
+        };
+        let bold = allowed.weight()
+            && style.font_weight >= 600
+            && self.capabilities.weight.1 < 600.0
+            && !axis_override(WEIGHT);
+        let oblique = allowed.style()
+            && style.font_style != FontStyle::Normal
+            && !self.capabilities.italic
+            && !self.capabilities.oblique
+            && !axis_override(ITALIC)
+            && !axis_override(SLANT);
+        match (bold, oblique) {
+            (false, false) => FontSynthesis::None,
+            (true, false) => FontSynthesis::Weight,
+            (false, true) => FontSynthesis::Style,
+            (true, true) => FontSynthesis::WeightStyle,
+        }
     }
 }
 

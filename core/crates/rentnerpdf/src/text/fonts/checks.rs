@@ -53,16 +53,25 @@ impl<'a> TableDirectory<'a> {
         self.record_data(record)
     }
 
-    pub(super) fn glyph_color(&self) -> GlyphColor {
-        let mut color = GlyphColor::None;
+    /// Face preference plus eligibility for the SVG callback. Krilla tries
+    /// SVG before bitmaps, so preserve existing bitmap glyphs in mixed faces.
+    pub(super) fn glyph_color(&self) -> (GlyphColor, bool) {
+        let mut colr = false;
+        let mut svg = false;
         for record in self.records {
             match &record[..4] {
-                b"COLR" | b"CBDT" | b"sbix" => return GlyphColor::Supported,
-                b"SVG " => color = GlyphColor::SvgOnly,
+                b"CBDT" | b"sbix" => return (GlyphColor::Supported, false),
+                b"COLR" => colr = true,
+                b"SVG " => svg = true,
                 _ => {}
             }
         }
-        color
+        let color = match (colr, svg) {
+            (true, _) => GlyphColor::Supported,
+            (false, true) => GlyphColor::SvgOnly,
+            (false, false) => GlyphColor::None,
+        };
+        (color, svg)
     }
 
     /// The `unitsPerEm` of the first face's `head` table, if readable.

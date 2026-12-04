@@ -49,7 +49,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         let mut stack = Vec::new();
         self.children(&context, kind, |visit| stack.push(BoundsTask::Visit(visit)));
         while let Some(task) = stack.pop() {
-            self.typesetter.check_cancel()?;
+            self.cancel.check()?;
             let Visit {
                 node,
                 parent,

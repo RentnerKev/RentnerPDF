@@ -102,6 +102,16 @@ pub fn color_fallback_engine() -> Engine {
     )
 }
 
+pub fn svg_glyph_engine() -> Engine {
+    engine_with(
+        vec![
+            noto_sans("NotoSans-Regular.ttf"),
+            fixture("fonts/NotoEmoji-SVG-Subset.ttf"),
+        ],
+        Vec::new(),
+    )
+}
+
 /// An engine like the npm package's `createEngine()`: no user fonts and the
 /// bundled Noto Sans family as default fonts.
 pub fn default_engine() -> Engine {

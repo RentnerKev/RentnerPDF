@@ -17,6 +17,7 @@
 
 #[cfg(feature = "letterhead-redraw")]
 mod letterhead;
+mod svg_glyph;
 mod tags;
 mod vector;
 
@@ -37,16 +38,17 @@ use krilla::outline::{Outline, OutlineNode};
 use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 use krilla::paint::{Fill as PdfFill, FillRule, LineJoin, Stroke, StrokeDash};
 use krilla::surface::{Location, Surface};
-use krilla::text::GlyphId;
+use krilla::text::{Font, GlyphId};
 
 use crate::assets::Assets;
 use crate::cancel::CancelToken;
 use crate::display::{
-    DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
-    PageLabel, PdfPageItem, Position, StrokedPath,
+    DisplayItem, DisplayList, Fill, FilledRect, GlyphRun, ImageItem, LinkArea, LinkTarget,
+    OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
+use crate::limits::Limits;
 use crate::text::{FontRegistry, ShapedGlyph};
 
 impl krilla::text::Glyph for ShapedGlyph {
@@ -81,9 +83,15 @@ pub(crate) fn write(
     fonts: &FontRegistry,
     assets: &Assets,
     source: &Document,
+    limits: &Limits,
     cancel: &CancelToken,
 ) -> Result<Vec<u8>, Error> {
-    let mut document = PdfDocument::new_with(crate::standard::settings(&source.standards)?);
+    let mut settings = crate::standard::settings(&source.standards)?;
+    let svg_glyphs = svg_glyph::Scope::new(fonts, assets, limits, cancel);
+    if svg_glyphs.is_some() {
+        settings.render_svg_glyph_fn = svg_glyph::render;
+    }
+    let mut document = PdfDocument::new_with(settings);
     document.set_metadata(crate::metadata::metadata(
         &source.meta,
         source.factur_x.as_ref(),
@@ -186,16 +194,7 @@ pub(crate) fn write(
                     }
                 }
                 DisplayItem::Glyphs(run) => {
-                    let font = pdf_fonts.get(&run.font)?;
-                    surface.set_fill(Some(pdf_fill(run.fill)));
-                    surface.draw_glyphs(
-                        Point::from_xy(run.x, run.baseline),
-                        &run.glyphs,
-                        font,
-                        &run.text,
-                        run.size,
-                        false,
-                    );
+                    draw_glyph_run(&mut surface, run, pdf_fonts.get(&run.font)?);
                 }
                 DisplayItem::Image(image) => {
                     asset_paths.push(&image.path);
@@ -254,7 +253,7 @@ pub(crate) fn write(
     // Never `finish_relaxed`: it writes the PDF without the conformance
     // metadata of a failed standard. A requested standard is met, or the
     // render fails with the violation.
-    document.finish().map_err(|error| {
+    let result = document.finish().map_err(|error| {
         let at = |location: &Option<Location>| {
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
@@ -284,7 +283,11 @@ pub(crate) fn write(
             Some(path) => error.at(path),
             None => error,
         }
-    })
+    });
+    if let Some(svg_glyphs) = &svg_glyphs {
+        svg_glyphs.check()?;
+    }
+    result
 }
 
 /// 8-bit DeviceRGB, like the colors of a browser's PDF output.
@@ -294,6 +297,56 @@ fn pdf_fill(fill: Fill) -> PdfFill {
         paint: rgb::Color::new(channel(fill.r), channel(fill.g), channel(fill.b)).into(),
         opacity: NormalizedF32::new(fill.opacity.clamp(0.0, 1.0)).unwrap_or(NormalizedF32::ONE),
         rule: FillRule::NonZero,
+    }
+}
+
+fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRun, font: Font) {
+    let bold = run.synthesis.weight();
+    let oblique = run.synthesis.style();
+    let mut fill = pdf_fill(run.fill);
+    let grouped = bold && fill.opacity != NormalizedF32::ONE;
+    if grouped {
+        // Blend the fill and stroke as one shape at the text color's opacity.
+        surface.push_opacity(fill.opacity);
+        fill.opacity = NormalizedF32::ONE;
+    }
+    if oblique {
+        // tan(14°), with the tops shifting right and the baseline fixed.
+        const SHEAR: f32 = 0.249_328;
+        surface.push_transform(&Transform::from_row(
+            1.0,
+            0.0,
+            -SHEAR,
+            1.0,
+            SHEAR * run.baseline,
+            0.0,
+        ));
+    }
+    if bold {
+        surface.set_stroke(Some(Stroke {
+            paint: fill.paint.clone(),
+            width: run.size / 32.0,
+            line_join: LineJoin::Round,
+            ..Stroke::default()
+        }));
+    }
+    surface.set_fill(Some(fill));
+    surface.draw_glyphs(
+        Point::from_xy(run.x, run.baseline),
+        &run.glyphs,
+        font,
+        &run.text,
+        run.size,
+        false,
+    );
+    if bold {
+        surface.set_stroke(None);
+    }
+    if oblique {
+        surface.pop();
+    }
+    if grouped {
+        surface.pop();
     }
 }
 

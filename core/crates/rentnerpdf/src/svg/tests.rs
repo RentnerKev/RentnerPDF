@@ -18,7 +18,7 @@ use super::path::{PathBuilder, bounds, parse_path_data};
 use super::transform::{
     Matrix, TransformError, parse_origin, parse_transform, parse_transform_list,
 };
-use super::{Converted, convert};
+use super::{Converted, Glyph, GlyphBudget, convert, convert_glyph};
 use crate::cancel::CancelToken;
 use crate::display::{
     FillRule, GradientKind, Paint, PathItem, Segment, TextItem, VectorClip, VectorOp, VectorPath,
@@ -54,6 +54,68 @@ fn svg(body: &str) -> String {
 
 fn draw(body: &str) -> Converted {
     convert_with(&svg(body), &Limits::default()).expect("converts")
+}
+
+fn glyph_request() -> Glyph {
+    Glyph {
+        id: 2,
+        em: (100.0, 100.0),
+        color: [0.0, 0.0, 1.0],
+    }
+}
+
+#[test]
+fn opentype_svg_uses_only_the_named_glyph_element() {
+    let markup = svg(r#"
+        <g id="glyph1"><rect width="90" height="90" fill="red"/></g>
+        <defs><g id="glyph2"><rect y="-30" width="20" height="20" fill="currentColor"/></g></defs>
+    "#);
+    let mut budget = GlyphBudget {
+        elements: 40,
+        pixels: 0,
+    };
+    let result = convert_glyph(
+        markup.as_bytes(),
+        glyph_request(),
+        &Limits::default(),
+        &CancelToken::new(),
+        &mut budget,
+    )
+    .expect("convert selected glyph");
+    let ink: Vec<_> = result
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::Path(path) => path.fill.as_ref().map(|fill| &fill.paint),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ink, [&Paint::Color([0.0, 0.0, 1.0])]);
+    assert!(budget.elements < 40);
+}
+
+#[test]
+fn opentype_svg_refuses_file_and_remote_references() {
+    for url in [
+        "file:///glyph-art.svg",
+        "https://example.invalid/glyph-art.svg",
+    ] {
+        let markup = svg(&format!(r#"<g id="glyph2"><use href="{url}#shape"/></g>"#));
+        let mut budget = GlyphBudget {
+            elements: 40,
+            pixels: 0,
+        };
+        let error = convert_glyph(
+            markup.as_bytes(),
+            glyph_request(),
+            &Limits::default(),
+            &CancelToken::new(),
+            &mut budget,
+        )
+        .expect_err("external glyph reference");
+        assert_eq!(error.code(), ErrorCode::UnsupportedImage);
+        assert_eq!(error.message(), super::EXTERNAL_REFERENCE_WARNING);
+    }
 }
 
 fn paths(converted: &Converted) -> Vec<&PathItem> {

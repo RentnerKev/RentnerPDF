@@ -141,7 +141,13 @@ impl Converter<'_, '_, '_> {
                 direction: TextDirection::Auto,
                 ..ParagraphStyle::default()
             };
-            let (shaped, line) = self.typesetter.shape_line(&piece.text, &paragraph)?;
+            let (shaped, line) = self
+                .typesetter
+                .as_mut()
+                .ok_or_else(|| {
+                    super::unsupported("text elements are not supported inside OpenType SVG glyphs")
+                })?
+                .shape_line(&piece.text, &paragraph)?;
             let black = Fill {
                 r: 0.0,
                 g: 0.0,
@@ -256,7 +262,7 @@ impl Converter<'_, '_, '_> {
             .map(|child| TextTask::Visit(child, Rc::clone(&root), None))
             .collect();
         while let Some(task) = stack.pop() {
-            self.typesetter.check_cancel()?;
+            self.cancel.check()?;
             let (child, parent, group) = match task {
                 TextTask::Visit(child, parent, group) => (child, parent, group),
                 TextTask::Leave {

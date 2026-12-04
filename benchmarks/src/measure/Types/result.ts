@@ -144,6 +144,7 @@ export interface LibraryInfo {
     readonly id: LibraryId
     readonly packageName: string
     readonly version: string
+    readonly referenceEngine?: string
     readonly installBytes: number
     readonly installPackages: number
 }

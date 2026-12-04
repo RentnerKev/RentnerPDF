@@ -11,7 +11,7 @@ pub(crate) use vector::{
     VectorFill, VectorOp, VectorPath, VectorStroke,
 };
 
-use crate::ir::{HeaderScope, PageNumberFormat};
+use crate::ir::{FontSynthesis, HeaderScope, PageNumberFormat};
 use crate::tagging::StandardRole;
 use crate::text::{FontInstance, ShapedGlyph};
 
@@ -299,6 +299,7 @@ pub(crate) struct FilledRect {
 pub(crate) struct GlyphRun {
     /// The face, at its variable font instance.
     pub(crate) font: FontInstance,
+    pub(crate) synthesis: FontSynthesis,
     pub(crate) size: f32,
     pub(crate) x: f32,
     pub(crate) baseline: f32,

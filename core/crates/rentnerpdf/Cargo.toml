@@ -31,8 +31,7 @@ letterhead-redraw = ["dep:hayro-interpret"]
 
 [dependencies]
 base64.workspace = true
-# Not used directly: selects the zlib-rs backend krilla and hayro-write
-# compress with in both engines (core/Cargo.toml).
+# SVG glyph gzip decoding, and the backend used by krilla and hayro-write.
 flate2.workspace = true
 gif.workspace = true
 harfrust.workspace = true

@@ -762,6 +762,11 @@ fontFamily?: string, fontSize?: StyleLength,
  */
 fontWeight?: number, fontStyle?: FontStyle, 
 /**
+ * Which missing outline font faces may be synthesized. Inherits from
+ * the parent and defaults to `"none"`.
+ */
+fontSynthesis?: FontSynthesis, 
+/**
  * Width of the face: condensed or expanded faces, the `wdth` axis of
  * variable fonts.
  */
@@ -816,6 +821,8 @@ export type JustifyContent = "normal" | "start" | "end" | "flex-start" | "flex-e
 export type BorderStyle = "solid" | "dashed" | "dotted" | "double" | "hidden" | "none";
 
 export type FontStyle = "normal" | "italic";
+
+export type FontSynthesis = "none" | "weight" | "style" | "weight style";
 
 export type TextAlign = "left" | "center" | "right" | "justify" | "start" | "end";
 
