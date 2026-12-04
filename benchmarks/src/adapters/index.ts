@@ -97,9 +97,6 @@ export const libraries: Record<LibraryId, Library> = {
         // Embedded Typst version from the binding's v0.7.0 Cargo.lock.
         referenceEngine: 'Typst 0.14.2 typesetting engine',
         load: async () => (await import('./typst.ts')).typstAdapter,
-        unsupported: {
-            s11: 'the Typst report has been verified at 100 pages only',
-        },
     },
     rentnerpdf: {
         id: 'rentnerpdf',
