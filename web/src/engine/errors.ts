@@ -20,6 +20,7 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'ABORTED',
     'STANDARD_VIOLATION',
     'UNSUPPORTED_LETTERHEAD',
+    'INVOICE_INVALID',
     'INTERNAL',
     'ENGINE_CLOSED',
 ])
@@ -49,6 +50,8 @@ export class RentnerPdfError extends Error {
      * `INVALID_DOCUMENT` error, `MISSING_GLYPH` for a `FONT_NOT_FOUND` error.
      */
     declare readonly warning?: RentnerPdfWarningCode
+    /** Code-specific facts, such as the rule of an invalid e-invoice. */
+    declare readonly details?: Readonly<Record<string, string>>
     /**
      * Components that were rendering when the error occurred, innermost
      * first, like React's component stack. Errors thrown by your components
@@ -76,6 +79,9 @@ export class RentnerPdfError extends Error {
                 value: options.warning,
                 enumerable: true,
             })
+        }
+        if (options?.details !== undefined) {
+            this.details = Object.freeze({ ...options.details })
         }
     }
 }
@@ -150,7 +156,7 @@ export function readEngineError(value: unknown): EngineErrorData | undefined {
         code,
         message,
         ...(path === undefined ? {} : { path }),
-        ...(details === undefined ? {} : { details }),
+        details,
     }
 }
 
@@ -171,6 +177,7 @@ export function toRentnerPdfError(
     return new RentnerPdfError(code, message, path, {
         cause: error,
         ...(source === undefined ? {} : { source }),
+        ...(details === undefined ? {} : { details }),
         ...(warning !== undefined && isWarningCode(warning) ? { warning } : {}),
     })
 }

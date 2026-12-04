@@ -1,9 +1,8 @@
 // The validators of the standards checks, pinned with their SHA-256
-// checksums: veraPDF for PDF/A (and PDF/UA) and Mustang for ZUGFeRD /
-// Factur-X invoices. Both are Java command-line tools, published as
-// self-contained jars on Maven Central. `bun scripts/validate-pdf.ts
-// --install` and the Standards workflow download them into the tools
-// directory and verify each download before it is used.
+// checksums: veraPDF for PDF/A and PDF/UA, Mustang for ZUGFeRD / Factur-X,
+// and the KoSIT Validator with the official XRechnung scenarios.
+// `bun scripts/validate-pdf.ts --install` downloads them into the tools
+// directory and verifies each download before it is used.
 import { createHash } from 'node:crypto'
 import {
     existsSync,
@@ -43,7 +42,25 @@ export const mustang: Tool = {
     file: 'Mustang-CLI-2.26.0.jar',
 }
 
-export const tools: readonly Tool[] = [verapdf, mustang]
+/** The standalone KoSIT Validator (Apache-2.0). */
+export const kosit: Tool = {
+    name: 'KoSIT Validator',
+    version: '1.6.3',
+    url: 'https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar',
+    sha256: '799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9',
+    file: 'validator-1.6.3-standalone.jar',
+}
+
+/** The XRechnung 3.0.2 configuration released with KoSIT Validator 1.6.3. */
+export const xrechnung: Tool = {
+    name: 'KoSIT XRechnung configuration',
+    version: '3.0.2 (2026-08-31)',
+    url: 'https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip',
+    sha256: '2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8',
+    file: 'xrechnung-3.0.2-validator-configuration-2026-08-31.zip',
+}
+
+export const tools: readonly Tool[] = [verapdf, mustang, kosit, xrechnung]
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 

@@ -2,13 +2,16 @@
 // renders every corpus document (fixtures/documents) and a letterhead sample
 // with a standard and checks them with veraPDF; with `--zugferd` it also
 // renders the ZUGFeRD recipe (docs/recipes/zugferd.md) and checks it with
-// Mustang. CI runs it in the Standards workflow; locally it needs Java 17 or
-// later.
+// Mustang. `--e-invoices` uses Mustang for generated Factur-X PDFs and the
+// KoSIT Validator for XRechnung CII and UBL. CI runs these checks in the
+// Standards workflow. KoSIT's ZIP is extracted with tar on Windows and
+// unzip on other platforms.
 //
 //     bun scripts/validate-pdf.ts --install                  # download the validators once
 //     bun scripts/validate-pdf.ts --flavour 3b --zugferd     # PDF/A-3b corpus and ZUGFeRD sample
 //     bun scripts/validate-pdf.ts --flavour ua1              # PDF/UA-1 corpus
-//     bun scripts/validate-pdf.ts --all --zugferd            # every supported flavour
+//     bun scripts/validate-pdf.ts --e-invoices              # generated e-invoices
+//     bun scripts/validate-pdf.ts --all --zugferd --e-invoices  # every check
 //
 // `--flavour` takes veraPDF's flavour names; repeat it to check several.
 // Documents with a standard draw letterheads again, so the corpus keeps
@@ -41,11 +44,15 @@ import { fixtureDocument } from '../web/src/tests/fixtures.ts'
 import {
     defaultToolsDirectory,
     installTools,
+    kosit,
     mustang,
+    type Tool,
     tools,
     verapdf,
     verifiedTool,
+    xrechnung,
 } from './standards/tools.ts'
+import { validateFacturX } from './standards/validators.ts'
 
 /** veraPDF flavours and the standard the corpus is rendered with, in order. */
 const flavours: ReadonlyMap<string, Standard> = new Map([
@@ -95,6 +102,7 @@ const { values } = parseArgs({
         flavour: { type: 'string', multiple: true },
         all: { type: 'boolean', default: false },
         zugferd: { type: 'boolean', default: false },
+        'e-invoices': { type: 'boolean', default: false },
         out: { type: 'string' },
         tools: { type: 'string' },
         java: { type: 'string' },
@@ -106,7 +114,7 @@ const { values } = parseArgs({
 const toolsDirectory = resolve(values.tools ?? defaultToolsDirectory)
 const selected = values.all
     ? [...flavours.keys()]
-    : (values.flavour ?? (values.install ? [] : ['3b']))
+    : (values.flavour ?? (values.install || values['e-invoices'] ? [] : ['3b']))
 for (const flavour of selected) {
     if (!flavours.has(flavour)) {
         throw new Error(
@@ -118,7 +126,9 @@ for (const flavour of selected) {
 if (values.install) {
     await installTools(toolsDirectory)
     console.log(`Validators in ${toolsDirectory}`)
-    if (selected.length === 0 && !values.zugferd) process.exit(0)
+    if (selected.length === 0 && !values.zugferd && !values['e-invoices']) {
+        process.exit(0)
+    }
 }
 
 const java =
@@ -137,7 +147,7 @@ const missing = (problem: string): never => {
         .join('\n')
     console.error(`${problem}
 
-The standards check needs Java 17 or later and two validators:
+The standards check needs Java 17 or later (CI uses Temurin 21) and these validators:
 ${list}
 
 Install a JDK or JRE (for example Eclipse Temurin 21) and run
@@ -151,15 +161,14 @@ const javaVersion = spawnSync(java, ['-version'], { encoding: 'utf8' })
 if (javaVersion.error !== undefined || javaVersion.status !== 0) {
     missing(`Java was not found (${java}).`)
 }
-const verapdfJar =
-    verifiedTool(verapdf, toolsDirectory) ??
-    missing(`${verapdf.name} ${verapdf.version} is not in ${toolsDirectory}.`)
-const mustangJar = values.zugferd
-    ? (verifiedTool(mustang, toolsDirectory) ??
-      missing(
-          `${mustang.name} ${mustang.version} is not in ${toolsDirectory}.`,
-      ))
-    : undefined
+const requireTool = (tool: Tool): string =>
+    verifiedTool(tool, toolsDirectory) ??
+    missing(
+        `${tool.name} ${tool.version} is missing or has the wrong checksum in ${toolsDirectory}.`,
+    )
+const verapdfJar = requireTool(verapdf)
+const mustangJar =
+    values.zugferd || values['e-invoices'] ? requireTool(mustang) : undefined
 
 const out = resolve(
     values.out ?? mkdtempSync(join(tmpdir(), 'rentnerpdf-standards-')),
@@ -323,59 +332,44 @@ for (const flavour of selected) {
     }
 }
 
-if (mustangJar !== undefined) {
-    // Runs the recipe as the docs show it, in a directory with its XML and
-    // stationery.
+if (values.zugferd && mustangJar !== undefined) {
+    // Runs the recipe as the docs show it, in a directory with its stationery.
     const workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-zugferd-'))
-    copyFileSync(
-        resolve(root, 'fixtures/zugferd/factur-x.xml'),
-        join(workspace, 'factur-x.xml'),
-    )
-    copyFileSync(
-        resolve(root, 'fixtures/pdf/letterhead.pdf'),
-        join(workspace, 'letterhead.pdf'),
-    )
     const cwd = process.cwd()
-    process.chdir(workspace)
+    const file = join(out, 'zugferd-invoice.pdf')
     try {
+        copyFileSync(
+            resolve(root, 'fixtures/pdf/letterhead.pdf'),
+            join(workspace, 'letterhead.pdf'),
+        )
+        process.chdir(workspace)
         await import(
             new URL(
                 '../web/src/tests/docs/recipes/zugferd.tsx',
                 import.meta.url,
             ).href
         )
+        copyFileSync(join(workspace, 'RE-2026-0042.pdf'), file)
     } finally {
         process.chdir(cwd)
+        rmSync(workspace, { recursive: true, force: true })
     }
-    const file = join(out, 'zugferd-invoice.pdf')
-    writeFileSync(file, readFileSync(join(workspace, 'RE-2026-0042.pdf')))
-    rmSync(workspace, { recursive: true, force: true })
-    console.log(`Mustang ${mustang.version}: ${file}`)
-    const result = spawnSync(
-        java,
-        [
-            '-jar',
-            mustangJar,
-            '--no-notices',
-            '--action',
-            'validate',
-            '--source',
-            file,
-        ],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-    )
-    process.stdout.write(result.stdout)
-    process.stderr.write(result.stderr)
-    // The PDF part, the XML part and the whole file each have a summary.
-    const statuses = [...result.stdout.matchAll(/<summary status="(\w+)"/g)]
-    const valid =
-        statuses.length > 0 && statuses.every((status) => status[1] === 'valid')
-    if (result.status !== 0 || !valid) {
-        failed = true
-        console.error('Mustang: the ZUGFeRD sample is not valid')
-    }
+    if (!validateFacturX(java, mustangJar, file)) failed = true
 }
 
-console.log(`PDFs in ${out}`)
+if (values['e-invoices'] && mustangJar !== undefined) {
+    const { validateEInvoices } = await import('./standards/e-invoices.ts')
+    const valid = await validateEInvoices({
+        engine,
+        java,
+        mustangJar,
+        kositJar: requireTool(kosit),
+        configuration: requireTool(xrechnung),
+        out: join(out, 'e-invoices'),
+    })
+    if (!valid) failed = true
+}
+
+console.log(`Standards output in ${out}`)
 if (failed) process.exit(1)
 console.log('All documents are valid.')

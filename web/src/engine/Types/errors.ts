@@ -2,7 +2,7 @@ import type { SourceLocation } from '../../jsx/Types/element.ts'
 import type { RentnerPdfWarningCode } from './render-result.ts'
 
 /**
- * Stable error codes shared with the Rust engine (`rentnerpdf::ErrorCode`).
+ * Stable error codes for rendering and e-invoicing.
  * `ENGINE_CLOSED` is a call to an engine after its `close()`.
  * `UNSUPPORTED_LETTERHEAD` comes from the WebAssembly engine only: a
  * letterhead in a document with a `standard`, which only the native engine
@@ -19,6 +19,7 @@ export type RentnerPdfErrorCode =
     | 'ABORTED'
     | 'STANDARD_VIOLATION'
     | 'UNSUPPORTED_LETTERHEAD'
+    | 'INVOICE_INVALID'
     | 'INTERNAL'
     | 'ENGINE_CLOSED'
 
@@ -27,6 +28,8 @@ export interface RentnerPdfErrorOptions extends ErrorOptions {
     source?: SourceLocation
     /** `strict` mode: the code of the warning the error was made from. */
     warning?: RentnerPdfWarningCode
+    /** Code-specific facts, such as the rule of an invalid e-invoice. */
+    details?: Readonly<Record<string, string>>
 }
 
 /**

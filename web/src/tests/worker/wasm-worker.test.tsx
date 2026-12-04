@@ -10,6 +10,7 @@ import type { WorkerEngine } from '../../worker.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
 import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
 import { notoSans } from '../fixtures.ts'
+import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
 const engines: WorkerEngine[] = []
 
@@ -68,6 +69,19 @@ describe('worker engine on WebAssembly', () => {
         expect(fromWorker.warnings[0]?.source?.fileName).toContain(
             'wasm-worker.test.tsx',
         )
+    })
+
+    test('renders a generated electronic invoice through the worker', async () => {
+        const [sample] = eInvoiceSamples()
+        if (sample === undefined)
+            throw new Error('Expected an electronic invoice fixture')
+        const worker = await inChannel()
+        using page = await createEngine({ backend: 'wasm', fonts: [notoSans] })
+        const [fromWorker, onPage] = await Promise.all([
+            worker.render(sample.document),
+            page.render(sample.document),
+        ])
+        expect(fromWorker).toEqual(onPage)
     })
 
     test('engine errors keep their code and path', async () => {

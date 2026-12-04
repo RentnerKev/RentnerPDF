@@ -21,6 +21,7 @@ import { corpusDocuments } from '../corpus/documents.tsx'
 import { corpusFonts, corpusTheme } from '../corpus/theme.ts'
 import { fixture, fixtureDocument, notoSans, pageCount } from '../fixtures.ts'
 import { Invoice as ReactInvoice } from '../react/scenarios/invoice.react.tsx'
+import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
 const engines = async (
     options: Parameters<typeof createEngine>[0] = {},
@@ -115,6 +116,12 @@ const documents: [string, () => DocumentInput | typeof invoice][] = [
     ['contract fixture with images', () => fixtureDocument('contract')],
     ['JSX invoice with every image format', () => invoice],
     ['PDF/A-3b invoice with an attachment', () => archivedInvoice],
+    ...eInvoiceSamples().map(
+        ({ name, document }): [string, () => typeof invoice] => [
+            `generated e-invoice ${name}`,
+            () => document,
+        ],
+    ),
     // The output corpus (web/src/tests/corpus): native and WebAssembly bytes
     // must match for every document the Rust suites check.
     ...corpusDocuments.map(
