@@ -1,9 +1,16 @@
 import type { BackendName, RenderInput } from '@rentnerkev/pdf'
-import type { ChangeEvent, KeyboardEvent } from 'react'
+import type { ChangeEvent } from 'react'
+import type { AppFileSummary } from '../../../lib/dev/Types/dev-server.ts'
 import type {
-    Problem,
+    DocumentOrigin,
     KeyedProblemView,
+    LabeledLocation,
+    Problem,
 } from '../../../lib/document/Types/problems.ts'
+import type {
+    EditorDiagnostic,
+    EditorReveal,
+} from '../../../lib/editor/Types/editor.ts'
 
 /** An example document the playground can load into the editor. */
 export interface PlaygroundExample {
@@ -12,6 +19,24 @@ export interface PlaygroundExample {
     /** File name below `/examples/` (`web/playground/examples`). */
     readonly file: string
 }
+
+/**
+ * The document in the picker: an example in the editor, or an app file the
+ * development server builds from disk (`--file`).
+ */
+export type DocumentSelection =
+    | { readonly kind: 'example'; readonly id: string }
+    | { readonly kind: 'app'; readonly id: string }
+
+/** What the playground compiles: the editor's source or an app file's build. */
+export type DocumentRequest =
+    | {
+          readonly kind: 'source'
+          readonly source: string
+          /** The file name the source has, for example `invoice.tsx`. */
+          readonly file: string
+      }
+    | { readonly kind: 'app'; readonly id: string }
 
 /** Figures of a successful render. */
 export interface RenderStats {
@@ -29,7 +54,7 @@ export interface RenderStats {
 export type RenderStatus = 'idle' | 'loading' | 'rendering' | 'done' | 'failed'
 
 /**
- * The editor's module: `idle` before the first source, `loading` while it
+ * The document's module: `idle` before the first source, `loading` while it
  * is transpiled and imported, `ready` with its document or `failed`.
  */
 export interface DocumentModuleState {
@@ -38,6 +63,8 @@ export interface DocumentModuleState {
     readonly document?: RenderInput
     /** The source request responsible for this document and its render. */
     readonly signal?: AbortSignal
+    /** Where the latest document came from, to locate its render errors. */
+    readonly origin?: DocumentOrigin
     /** Syntax errors or the error thrown while loading the latest source. */
     readonly problems: readonly Problem[]
 }
@@ -53,49 +80,81 @@ export interface DocumentRenderState {
 
 export interface DocumentRenderHandler {
     readonly handleCancel: () => void
-    readonly handleSchedule: (source: string, debounceMs?: number) => void
+    readonly handleSchedule: (
+        request: DocumentRequest,
+        debounceMs?: number,
+    ) => void
+}
+
+/** A problem as the panel lists it. */
+export interface PanelProblem extends KeyedProblemView {
+    /** The location can be shown in the editor. */
+    readonly canReveal: boolean
+}
+
+/** What the development server's connection tells the page. */
+export interface DevServerState {
+    /** The app files the server previews; empty without `--file`. */
+    readonly appFiles: readonly AppFileSummary[]
+    /** The last failed rebuild of the playground, until dismissed. */
+    readonly notice?: string
+}
+
+export interface DevServerOptions {
+    /** An app file was rebuilt after a change on disk. */
+    readonly onAppFileChange: (id: string) => void
+    /** Called before the page reloads for a rebuilt playground. */
+    readonly onReload: () => void
 }
 
 export interface PlaygroundLogicResult {
     state: {
         examples: readonly PlaygroundExample[]
-        exampleId: string
+        appFiles: readonly AppFileSummary[]
+        /** The picker's value: `example:<id>` or `app:<id>`. */
+        documentValue: string
         source: string
+        /** The file the editor shows. */
+        file: string
+        readOnly: boolean
         /** The example's source differs from the editor's. */
         isEdited: boolean
         render: DocumentRenderState
         renderSummary: string
         /** The render's problems as the panel shows them. */
-        problems: readonly KeyedProblemView[]
+        problems: readonly PanelProblem[]
+        /** The problems located in the editor's file. */
+        diagnostics: readonly EditorDiagnostic[]
+        reveal?: EditorReveal
+        notice?: string
         downloadName: string
     }
     handler: {
-        handleSelectExample: (event: ChangeEvent<HTMLSelectElement>) => void
-        handleSourceChange: (event: ChangeEvent<HTMLTextAreaElement>) => void
-        handleEditorKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
+        handleSelectDocument: (event: ChangeEvent<HTMLSelectElement>) => void
+        handleSourceChange: (source: string) => void
         handleReset: () => void
+        handleReveal: (location: LabeledLocation) => void
+        handleDismissNotice: () => void
     }
 }
 
 export interface ToolbarProps {
     readonly examples: readonly PlaygroundExample[]
-    readonly exampleId: string
+    readonly appFiles: readonly AppFileSummary[]
+    readonly documentValue: string
     readonly isEdited: boolean
     readonly renderSummary: string
     readonly pdfUrl?: string
     readonly downloadName: string
-    readonly onSelectExample: PlaygroundLogicResult['handler']['handleSelectExample']
+    readonly onSelectDocument: PlaygroundLogicResult['handler']['handleSelectDocument']
     readonly onReset: () => void
 }
 
-export interface EditorProps {
-    readonly source: string
-    readonly onChange: PlaygroundLogicResult['handler']['handleSourceChange']
-    readonly onKeyDown: PlaygroundLogicResult['handler']['handleEditorKeyDown']
-}
-
 export interface ProblemsPanelProps {
-    readonly problems: readonly KeyedProblemView[]
+    readonly problems: readonly PanelProblem[]
+    readonly notice?: string
+    readonly onReveal: (location: LabeledLocation) => void
+    readonly onDismissNotice: () => void
 }
 
 export interface PreviewProps {

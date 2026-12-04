@@ -3,7 +3,7 @@
 // warnings, so the examples cannot rot.
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { transpileDocument } from '../../../../scripts/playground/transpile.ts'
+import { transpileDocument } from '../../../playground/src/lib/transpile/transpile.ts'
 import {
     createEngine,
     type Engine,
@@ -40,14 +40,18 @@ describe('playground examples', () => {
         )
     })
 
-    test.each(examples)('%s transpiles for the browser', (file) => {
-        const result = transpileDocument(
-            readFileSync(new URL(file, directory), 'utf8'),
-        )
+    test.each(examples)('%s transpiles for the browser', async (file) => {
+        const source = readFileSync(new URL(file, directory), 'utf8')
+        const result = await transpileDocument(source, file)
         if (!result.ok) throw new Error(JSON.stringify(result.errors))
-        expect(result.code).toContain('from "@rentnerkev/pdf"')
+        expect(result.code).toContain("from '@rentnerkev/pdf'")
+        // Lines stay where they were, so problems point at the editor's lines.
+        expect(result.code.split('\n')).toHaveLength(source.split('\n').length)
         if (file.endsWith('.tsx')) {
-            expect(result.code).toContain('from "@rentnerkev/pdf/jsx-runtime"')
+            expect(result.code).toContain(
+                'from "@rentnerkev/pdf/jsx-dev-runtime"',
+            )
+            expect(result.code).toContain(`const _jsxFileName = "${file}"`)
         }
     })
 
@@ -65,8 +69,11 @@ describe('playground examples', () => {
         expect(result.warnings).toEqual([])
     })
 
-    test('syntax errors come back with their position', () => {
-        const result = transpileDocument('const a = <View>;\nexport default a')
+    test('syntax errors come back with their position', async () => {
+        const result = await transpileDocument(
+            'const a = <View>;\nexport default a',
+            'document.tsx',
+        )
         expect(result.ok).toBe(false)
         if (result.ok) return
         expect(result.errors[0]?.line).toBe(1)

@@ -28,7 +28,9 @@ import type { PlaygroundBuildOptions } from './Types/playground.ts'
 // One build with code splitting: the app, the worker and the package
 // entries share their modules, so the app and the editor's documents
 // (which import @rentnerkev/pdf through the page's import map) use one
-// instance of the package, and React exists once.
+// instance of the package, and React exists once. Every URL in the build is
+// relative, so the directory can be hosted as static files below any path;
+// the editor's documents are transpiled in the browser.
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const playground = resolve(root, 'web/playground')
@@ -79,7 +81,7 @@ const sourceFiles = async (directory: string): Promise<string[]> => {
         .map((entry) => join(entry.parentPath, entry.name))
 }
 
-async function buildScripts(outDir: string): Promise<void> {
+async function buildScripts(outDir: string, dev: boolean): Promise<void> {
     const result = await Bun.build({
         entrypoints: [
             ...libraryEntries.map((file) => resolve(root, 'web/src', file)),
@@ -93,7 +95,11 @@ async function buildScripts(outDir: string): Promise<void> {
         splitting: true,
         minify: true,
         plugins: [packageSource],
-        define: { 'process.env.NODE_ENV': '"production"' },
+        define: {
+            'process.env.NODE_ENV': '"production"',
+            // The development server's code stays out of static builds.
+            'process.env.PLAYGROUND_DEV': dev ? '"true"' : '"false"',
+        },
         jsx: {
             runtime: 'automatic',
             importSource: 'react',
@@ -136,10 +142,12 @@ async function copyStatic(outDir: string): Promise<void> {
 /**
  * Builds the playground into `outDir` and returns the paths of the files
  * written, relative to it. Needs the WebAssembly engine from
- * `bun run build:wasm` (or `build:wasm:debug`).
+ * `bun run build:wasm` (or `build:wasm:debug`). `dev` builds for the
+ * development server (`bun run playground:dev`).
  */
 export async function buildPlayground({
     outDir,
+    dev = false,
 }: PlaygroundBuildOptions): Promise<string[]> {
     if (!wasmFiles.every((file) => existsSync(resolve(wasmPackage, file)))) {
         throw new Error(
@@ -149,7 +157,7 @@ export async function buildPlayground({
     const out = resolve(outDir)
     await rm(out, { recursive: true, force: true })
     await mkdir(out, { recursive: true })
-    await buildScripts(out)
+    await buildScripts(out, dev)
     const sources = await Promise.all(
         [
             ...(await sourceFiles(resolve(playground, 'src'))),

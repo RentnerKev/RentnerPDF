@@ -1,34 +1,70 @@
-import type { RenderInput } from '@rentnerkev/pdf'
-import { transpile } from '../transpile/client.ts'
-import { loadDocument } from './load.ts'
-import { errorProblem, syntaxProblems } from './problems.ts'
-import type { Problem } from './Types/problems.ts'
+import { fetchAppFileBuild } from '../dev/app-files.ts'
+import { transpileDocument } from '../transpile/transpile.ts'
+import { importDocument } from './load.ts'
+import { buildProblems, errorProblem, syntaxProblems } from './problems.ts'
+import type { CompiledDocument } from './Types/compile.ts'
+import type { DocumentOrigin } from './Types/problems.ts'
 
-/** The editor's source as a document, or why it is none. */
-interface CompiledDocument {
-    /** The default export; missing when transpiling or loading failed. */
-    readonly document?: RenderInput
-    readonly problems: readonly Problem[]
-}
-
-/**
- * Transpiles the editor's source and loads its module on the page; the
- * document it exports renders in the worker. Failures become problems and
- * cancellation discards the result.
- */
-export async function compileSource(
-    source: string,
+async function importCompiled(
+    url: string,
+    origin: DocumentOrigin,
     signal: AbortSignal,
 ): Promise<CompiledDocument | undefined> {
     try {
-        const transpiled = await transpile(source, signal)
-        if (signal.aborted) return undefined
-        if (!transpiled.ok) {
-            return { problems: syntaxProblems(transpiled.errors) }
-        }
-        const document = await loadDocument(transpiled.code)
-        return signal.aborted ? undefined : { document, problems: [] }
+        const document = await importDocument(url)
+        return signal.aborted ? undefined : { document, problems: [], origin }
     } catch (error) {
-        return signal.aborted ? undefined : { problems: [errorProblem(error)] }
+        return signal.aborted
+            ? undefined
+            : { problems: [errorProblem(error, origin)], origin }
+    }
+}
+
+/**
+ * Transpiles the editor's source, named `file`, and loads its module on the
+ * page; the document it exports renders in the worker. Failures become
+ * problems and cancellation discards the result.
+ */
+export async function compileSource(
+    source: string,
+    file: string,
+    signal: AbortSignal,
+): Promise<CompiledDocument | undefined> {
+    const transpiled = await transpileDocument(source, file)
+    if (signal.aborted) return undefined
+    if (!transpiled.ok) {
+        return {
+            problems: syntaxProblems(transpiled.errors, file),
+            origin: { file },
+        }
+    }
+    const url = URL.createObjectURL(
+        new Blob([transpiled.code], { type: 'text/javascript' }),
+    )
+    try {
+        return await importCompiled(url, { file, url }, signal)
+    } finally {
+        URL.revokeObjectURL(url)
+    }
+}
+
+/**
+ * Loads the development server's latest build of an app file. Its build
+ * errors become problems located in the app's files.
+ */
+export async function compileAppFile(
+    id: string,
+    signal: AbortSignal,
+): Promise<CompiledDocument | undefined> {
+    try {
+        const build = await fetchAppFileBuild(id, signal)
+        if (signal.aborted) return undefined
+        const origin = { file: build.file }
+        if (build.ok) return await importCompiled(build.module, origin, signal)
+        return { problems: buildProblems(build.errors, build.file), origin }
+    } catch (error) {
+        return signal.aborted
+            ? undefined
+            : { problems: [errorProblem(error)], origin: { file: id } }
     }
 }

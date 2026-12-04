@@ -5,10 +5,7 @@ export interface TranspileError {
     readonly column?: number
 }
 
-/**
- * The response of the local server's `POST /api/transpile`: the source as
- * an ES module with the own JSX runtime, or its syntax errors.
- */
+/** The editor's source as an ES module with the own JSX runtime, or its syntax errors. */
 export type TranspileResult =
     | { readonly ok: true; readonly code: string }
     | { readonly ok: false; readonly errors: readonly TranspileError[] }

@@ -1,9 +1,8 @@
 import { realpathSync, statSync } from 'node:fs'
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { transpileDocument } from './transpile.ts'
-import type { ServeOptions } from './Types/playground.ts'
+import type { Server } from 'bun'
+import type { AppFiles, ServeOptions } from './Types/playground.ts'
 
-const MAX_SOURCE_BYTES = 1024 * 1024
 const hostname = '127.0.0.1'
 const localHostHeader = /^(127\.0\.0\.1|localhost)(:[0-9]+)?$/i
 
@@ -12,8 +11,12 @@ const sourceTypes: Readonly<Record<string, string>> = {
     '.tsx': 'text/plain; charset=utf-8',
 }
 
+const noStore = { 'cache-control': 'no-store' }
+
 const json = (body: unknown, status = 200): Response =>
-    Response.json(body, { status })
+    Response.json(body, { status, headers: noStore })
+
+const notFound = (): Response => new Response('Not found', { status: 404 })
 
 const within = (dir: string, file: string): boolean => {
     const path = relative(dir, file)
@@ -51,93 +54,110 @@ function fileFor(dir: string, pathname: string): string | undefined {
     }
 }
 
-function requestOrigin(request: Request, port: number): string | undefined {
+function isLocalHost(request: Request, port: number): boolean {
     const host = request.headers.get('host')
-    if (host === null || !localHostHeader.test(host)) return undefined
+    if (host === null || !localHostHeader.test(host)) return false
     try {
-        const url = new URL(`http://${host}`)
-        return Number(url.port || 80) === port ? url.origin : undefined
+        return Number(new URL(`http://${host}`).port || 80) === port
     } catch {
-        return undefined
+        return false
     }
-}
-
-async function handleTranspile(request: Request): Promise<Response> {
-    const length = request.headers.get('content-length')
-    if (length !== null && !/^\d+$/.test(length)) {
-        return json({ error: 'Invalid content length.' }, 400)
-    }
-
-    const tooLarge = () =>
-        json({ error: 'The source is larger than 1 MiB.' }, 413)
-    if (Number(length) > MAX_SOURCE_BYTES) return tooLarge()
-    const reader = request.body?.getReader()
-    if (reader === undefined) return json(transpileDocument(''))
-    const decoder = new TextDecoder('utf-8', { fatal: true })
-    const parts: string[] = []
-    let bytes = 0
-    try {
-        while (true) {
-            // oxlint-disable-next-line no-await-in-loop -- count each streamed chunk before reading the next
-            const { done, value } = await reader.read()
-            if (done) break
-            bytes += value.byteLength
-            if (bytes > MAX_SOURCE_BYTES) {
-                void reader.cancel().catch(() => undefined)
-                return tooLarge()
-            }
-            parts.push(decoder.decode(value, { stream: true }))
-        }
-        parts.push(decoder.decode())
-    } catch {
-        void reader.cancel().catch(() => undefined)
-        return json({ error: 'The source must be valid UTF-8.' }, 400)
-    } finally {
-        reader.releaseLock()
-    }
-    return json(transpileDocument(parts.join('')))
 }
 
 /**
- * Serves the built playground on 127.0.0.1 only: its static files and
- * `POST /api/transpile`, which turns the editor's TSX into a module.
+ * The API answers the playground's own page only: browsers mark requests
+ * from other sites (`Sec-Fetch-Site`), which could otherwise load the app
+ * files as classic scripts or open the event stream.
  */
-export function servePlayground({ dir, port }: ServeOptions) {
+const fromOwnPage = (request: Request): boolean => {
+    const site = request.headers.get('sec-fetch-site')
+    return site === null || site === 'same-origin' || site === 'none'
+}
+
+// /api/app-files/<id>, /api/app-files/<id>/source, /api/app-files/<id>/<version>/<name>
+const appFileRoute =
+    /^\/api\/app-files\/([a-z0-9-]+)(?:\/(source)|\/(\d+)\/([\w.-]+))?$/
+
+async function handleAppFiles(
+    appFiles: AppFiles | undefined,
+    url: URL,
+): Promise<Response> {
+    if (url.pathname === '/api/app-files') return json(appFiles?.list() ?? [])
+    const match = appFileRoute.exec(url.pathname)
+    if (match === null || appFiles === undefined) return notFound()
+    const [, id = '', source, version, name] = match
+    if (source !== undefined) {
+        const path = await appFiles.sourcePath(
+            id,
+            url.searchParams.get('file') ?? '',
+        )
+        return path === undefined
+            ? notFound()
+            : new Response(Bun.file(path), {
+                  headers: {
+                      'content-type': 'text/plain; charset=utf-8',
+                      ...noStore,
+                  },
+              })
+    }
+    if (version !== undefined && name !== undefined) {
+        const artifact = await appFiles.artifact(id, Number(version), name)
+        return artifact === undefined
+            ? notFound()
+            : new Response(artifact, {
+                  headers: {
+                      'content-type': artifact.type,
+                      // A new build gets a new URL.
+                      'cache-control': 'private, max-age=31536000, immutable',
+                  },
+              })
+    }
+    const build = await appFiles.build(id)
+    return build === undefined ? notFound() : json(build)
+}
+
+/**
+ * Serves the built playground on 127.0.0.1 only. With `dev`, it also
+ * answers the development API: `GET /api/events` (server-sent events
+ * after rebuilds) and `GET /api/app-files…` (the previewed app files).
+ */
+export function servePlayground({
+    dir,
+    port,
+    dev,
+}: ServeOptions): Server<undefined> {
     const root = realpathSync(resolve(dir))
-    const server = Bun.serve({
+    const server: Server<undefined> = Bun.serve({
         hostname,
         port,
-        maxRequestBodySize: MAX_SOURCE_BYTES,
         fetch: async (request): Promise<Response> => {
-            const origin = requestOrigin(request, server.port ?? port)
-            if (origin === undefined) {
+            if (!isLocalHost(request, server.port ?? port)) {
                 return new Response('Host is not allowed', { status: 403 })
-            }
-            const { pathname } = new URL(request.url)
-            if (pathname === '/api/transpile') {
-                if (request.method !== 'POST') {
-                    return json({ error: 'Use POST.' }, 405)
-                }
-                const claimedOrigin = request.headers.get('origin')
-                if (claimedOrigin !== null && claimedOrigin !== origin) {
-                    return json(
-                        { error: 'Cross-origin requests are not allowed.' },
-                        403,
-                    )
-                }
-                return handleTranspile(request)
             }
             if (request.method !== 'GET' && request.method !== 'HEAD') {
                 return new Response('Method not allowed', { status: 405 })
             }
-            const path = fileFor(root, pathname)
-            if (path === undefined) {
-                return new Response('Not found', { status: 404 })
+            const url = new URL(request.url)
+            if (dev !== undefined && url.pathname.startsWith('/api/')) {
+                if (!fromOwnPage(request)) {
+                    return json(
+                        { error: 'Cross-site requests are not allowed.' },
+                        403,
+                    )
+                }
+                if (url.pathname === '/api/events') {
+                    // The stream stays open; Bun would close it when idle.
+                    server.timeout(request, 0)
+                    return dev.events.response(request.signal)
+                }
+                return handleAppFiles(dev.appFiles, url)
             }
+            const path = fileFor(root, url.pathname)
+            if (path === undefined) return notFound()
             const file = Bun.file(path)
             const type = sourceTypes[extname(path)] ?? file.type
             return new Response(file, {
-                headers: { 'content-type': type, 'cache-control': 'no-store' },
+                headers: { 'content-type': type, ...noStore },
             })
         },
     })

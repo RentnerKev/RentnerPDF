@@ -3,12 +3,13 @@ import type { ToolbarProps } from '../Types/playground.ts'
 
 export function Toolbar({
     examples,
-    exampleId,
+    appFiles,
+    documentValue,
     isEdited,
     renderSummary,
     pdfUrl,
     downloadName,
-    onSelectExample,
+    onSelectDocument,
     onReset,
 }: ToolbarProps) {
     return (
@@ -21,18 +22,35 @@ export function Toolbar({
             </h1>
             <label className="flex items-center gap-2 text-sm">
                 <span className="text-gray-600 dark:text-gray-400">
-                    Example
+                    Document
                 </span>
                 <select
-                    value={exampleId}
-                    onChange={onSelectExample}
-                    className="rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-900"
+                    value={documentValue}
+                    onChange={onSelectDocument}
+                    className="max-w-[22rem] rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-900"
                 >
-                    {examples.map((example) => (
-                        <option key={example.id} value={example.id}>
-                            {example.title}
-                        </option>
-                    ))}
+                    <optgroup label="Examples">
+                        {examples.map((example) => (
+                            <option
+                                key={example.id}
+                                value={`example:${example.id}`}
+                            >
+                                {example.title}
+                            </option>
+                        ))}
+                    </optgroup>
+                    {appFiles.length === 0 ? null : (
+                        <optgroup label="App files">
+                            {appFiles.map((entry) => (
+                                <option
+                                    key={entry.id}
+                                    value={`app:${entry.id}`}
+                                >
+                                    {entry.file}
+                                </option>
+                            ))}
+                        </optgroup>
+                    )}
                 </select>
             </label>
             <button
@@ -46,6 +64,7 @@ export function Toolbar({
             <p
                 className="ml-auto text-sm text-gray-600 dark:text-gray-400"
                 aria-live="polite"
+                data-testid="render-summary"
             >
                 {renderSummary}
             </p>

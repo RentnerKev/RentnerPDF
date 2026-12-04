@@ -1,11 +1,14 @@
-import { expect, spyOn, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import * as React from 'react'
 import { useDocumentRender } from '../../../playground/src/features/playground/Hooks/useDocumentRender.ts'
 import type { BackendRenderResult } from '../../engine/Types/backend.ts'
 import { withReactRoot } from '../react/client-root.ts'
 import { pdfOf, servedWorker } from '../worker/fakes.ts'
 
-const compiledDocument = 'export default { pages: [{ children: [] }] }'
+// Both sources export the same IR: the replacement must render again.
+const source = 'export default { pages: [{ children: [] }] }'
+const request = (text: string) =>
+    ({ kind: 'source', source: text, file: 'document.ts' }) as const
 
 test.skipIf(process.env.NODE_ENV === 'production')(
     'the playground cancels the superseded source and renders equivalent replacement IR',
@@ -13,7 +16,6 @@ test.skipIf(process.env.NODE_ENV === 'production')(
         const { act, createElement, useLayoutEffect } = React
         const firstStarted = Promise.withResolvers<void>()
         const firstResult = Promise.withResolvers<BackendRenderResult>()
-        const replacement = Promise.withResolvers<Response>()
         const secondStarted = Promise.withResolvers<void>()
         let renders = 0
         const worker = servedWorker({
@@ -42,21 +44,6 @@ test.skipIf(process.env.NODE_ENV === 'production')(
                 return worker.port
             },
         })
-        const signals: (AbortSignal | null | undefined)[] = []
-        const mockFetch = async (
-            _url: Parameters<typeof globalThis.fetch>[0],
-            init?: Parameters<typeof globalThis.fetch>[1],
-        ) => {
-            signals.push(init?.signal)
-            return signals.length === 1
-                ? Response.json({ ok: true, code: compiledDocument })
-                : replacement.promise
-        }
-        const fetch = spyOn(globalThis, 'fetch').mockImplementation(
-            Object.assign(mockFetch, {
-                preconnect: globalThis.fetch.preconnect,
-            }),
-        )
         try {
             let actual: ReturnType<typeof useDocumentRender> | undefined
             function Probe() {
@@ -69,15 +56,14 @@ test.skipIf(process.env.NODE_ENV === 'production')(
             await withReactRoot(async (root) => {
                 await act(() => root.render(createElement(Probe)))
                 expect(actual?.state.status).toBe('idle')
-                await act(() => actual?.handler.handleSchedule('first source'))
+                await act(() => actual?.handler.handleSchedule(request(source)))
                 await act(() => firstStarted.promise)
                 expect(actual?.state.status).toBe('rendering')
 
                 await act(() =>
-                    actual?.handler.handleSchedule('replacement source'),
+                    actual?.handler.handleSchedule(request(`${source}\n`)),
                 )
-                expect(signals[0]?.aborted).toBe(true)
-                expect(actual?.state.status).toBe('loading')
+                // The superseded render's late result is dropped.
                 await act(async () =>
                     firstResult.resolve({
                         pdf: pdfOf('early result'),
@@ -86,26 +72,20 @@ test.skipIf(process.env.NODE_ENV === 'production')(
                         diagnostics: [],
                     }),
                 )
-                expect(actual?.state.pdfUrl).toBeUndefined()
-
-                await act(async () =>
-                    replacement.resolve(
-                        Response.json({ ok: true, code: compiledDocument }),
-                    ),
-                )
                 await act(() => secondStarted.promise)
                 await act(() => Bun.sleep(5))
                 expect(renders).toBe(2)
                 expect(actual?.state.status).toBe('done')
                 expect(actual?.state.pdfUrl).toBeDefined()
+                expect(actual?.state.stats?.bytes).toBe(
+                    pdfOf('replacement').byteLength,
+                )
 
-                await act(() => actual?.handler.handleSchedule('   '))
-                expect(signals[1]?.aborted).toBe(true)
+                await act(() => actual?.handler.handleSchedule(request('   ')))
                 expect(actual?.state.status).toBe('idle')
                 expect(actual?.state.pdfUrl).toBeUndefined()
             })
         } finally {
-            fetch.mockRestore()
             if (workerDescriptor === undefined) {
                 Reflect.deleteProperty(globalThis, 'Worker')
             } else {
@@ -113,5 +93,39 @@ test.skipIf(process.env.NODE_ENV === 'production')(
             }
             worker.close()
         }
+    },
+)
+
+test.skipIf(process.env.NODE_ENV === 'production')(
+    'syntax errors are located in the editor file',
+    async () => {
+        const { act, createElement, useLayoutEffect } = React
+        let actual: ReturnType<typeof useDocumentRender> | undefined
+        function Probe() {
+            const render = useDocumentRender()
+            useLayoutEffect(() => {
+                actual = render
+            }, [render])
+            return null
+        }
+        await withReactRoot(async (root) => {
+            await act(() => root.render(createElement(Probe)))
+            await act(() =>
+                actual?.handler.handleSchedule({
+                    kind: 'source',
+                    source: 'const a = 1\nconst = 2\n',
+                    file: 'invoice.tsx',
+                }),
+            )
+            await act(() => Bun.sleep(5))
+            expect(actual?.state.status).toBe('failed')
+            expect(actual?.state.problems).toEqual([
+                {
+                    kind: 'syntax',
+                    message: 'Unexpected token',
+                    location: { file: 'invoice.tsx', line: 2, column: 7 },
+                },
+            ])
+        })
     },
 )

@@ -4,18 +4,21 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>RentnerPDF Playground</title>
-        <link rel="stylesheet" href="/app.css" />
-        <!-- The editor's document imports the app's @rentnerkev/pdf instance. -->
+        <link rel="stylesheet" href="./app.css" />
+        <!--
+            The editor's document imports the app's @rentnerkev/pdf instance.
+            Every path is relative, so the build works below any path.
+        -->
         <script type="importmap">
             {
                 "imports": {
-                    "@rentnerkev/pdf": "/lib/index.js",
-                    "@rentnerkev/pdf/jsx-runtime": "/lib/jsx-runtime.js",
-                    "@rentnerkev/pdf/jsx-dev-runtime": "/lib/jsx-dev-runtime.js"
+                    "@rentnerkev/pdf": "./lib/index.js",
+                    "@rentnerkev/pdf/jsx-runtime": "./lib/jsx-runtime.js",
+                    "@rentnerkev/pdf/jsx-dev-runtime": "./lib/jsx-dev-runtime.js"
                 }
             }
         </script>
-        <script type="module" src="/lib/main.js"></script>
+        <script type="module" src="./lib/main.js"></script>
     </head>
     <body
         class="bg-white text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100"

@@ -1,1 +1,78 @@
 @import 'tailwindcss';
+
+/*
+ * The code editor (CodeMirror) creates its DOM at runtime, so Tailwind
+ * classes cannot reach it: its theme (lib/editor/editor.ts) reads these
+ * variables, and the syntax tokens carry classHighlighter's tok-* classes.
+ */
+:root {
+    --editor-text: var(--color-gray-900);
+    --editor-muted: var(--color-gray-500);
+    --editor-background: var(--color-white);
+    --editor-gutter: var(--color-gray-50);
+    --editor-border: var(--color-gray-200);
+    --editor-active-line: --alpha(var(--color-sky-100) / 50%);
+    --editor-selection: var(--color-sky-200);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --editor-text: var(--color-gray-100);
+        --editor-muted: var(--color-gray-400);
+        --editor-background: var(--color-gray-950);
+        --editor-gutter: var(--color-gray-900);
+        --editor-border: var(--color-gray-800);
+        --editor-active-line: --alpha(var(--color-sky-900) / 30%);
+        --editor-selection: var(--color-sky-900);
+    }
+}
+
+.tok-keyword,
+.tok-modifier {
+    @apply text-purple-700 dark:text-purple-300;
+}
+
+.tok-typeName,
+.tok-className,
+.tok-namespace {
+    @apply text-teal-700 dark:text-teal-300;
+}
+
+.tok-string,
+.tok-string2 {
+    @apply text-green-700 dark:text-green-300;
+}
+
+.tok-number,
+.tok-bool,
+.tok-atom,
+.tok-literal {
+    @apply text-orange-700 dark:text-orange-300;
+}
+
+.tok-comment {
+    @apply text-gray-500 italic dark:text-gray-400;
+}
+
+.tok-variableName.tok-definition,
+.tok-propertyName.tok-definition {
+    @apply text-blue-700 dark:text-blue-300;
+}
+
+.tok-propertyName,
+.tok-attributeName {
+    @apply text-sky-800 dark:text-sky-300;
+}
+
+.tok-tagName {
+    @apply text-rose-700 dark:text-rose-300;
+}
+
+.tok-punctuation,
+.tok-operator {
+    @apply text-gray-600 dark:text-gray-400;
+}
+
+.tok-invalid {
+    @apply text-red-700 dark:text-red-400;
+}
