@@ -22,6 +22,7 @@ mod error;
 pub mod ir;
 mod layout;
 mod limits;
+mod math;
 pub mod markup;
 mod metadata;
 mod navigation;

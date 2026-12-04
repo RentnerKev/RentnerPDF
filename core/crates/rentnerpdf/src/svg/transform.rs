@@ -1,13 +1,11 @@
 //! Affine transforms: the `transform` property and attribute,
 //! `transform-origin`, viewBox mapping and the arithmetic the converter
-//! needs.
-//!
-//! Rotations and skews use [`sin_cos_degrees`], a polynomial of basic
-//! arithmetic instead of the platform's math library, so native and
-//! WebAssembly builds compute the same bits (the C libraries' `sin` and
-//! `cos` may differ in the last place).
+//! needs. Rotations and skews use the platform-independent trigonometry of
+//! [`crate::math`].
 
 use std::sync::Arc;
+
+use crate::math::{sin_cos_degrees, tan_degrees};
 
 use super::number::{Length, Scanner, Unit, absolute_factor, parse_length};
 use crate::display::Affine;
@@ -374,62 +372,6 @@ pub(super) fn parse_origin(text: &str) -> Option<(Length, Length)> {
         return Some((x(second)?, y(first)?));
     }
     None
-}
-
-fn tan_degrees(degrees: f64) -> Option<f64> {
-    let (sin, cos) = sin_cos_degrees(degrees);
-    // 90° and 270° have no tangent.
-    (cos.abs() > 1e-12).then(|| sin / cos)
-}
-
-/// Sine and cosine of an angle in degrees, exact at multiples of 90° and
-/// within a few units in the last place elsewhere, computed with basic
-/// arithmetic only (bit-identical on every IEEE 754 platform).
-pub(super) fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
-    if !degrees.is_finite() {
-        return (0.0, 1.0);
-    }
-    let turn = degrees.rem_euclid(360.0);
-    // The nearest multiple of 90° and the rest in `-45..=45`.
-    let quadrant = (turn / 90.0).round();
-    let rest = turn - quadrant * 90.0;
-    let x = rest * (std::f64::consts::PI / 180.0);
-    let (sin, cos) = if rest == 0.0 {
-        (0.0, 1.0)
-    } else {
-        (sin_series(x), cos_series(x))
-    };
-    match quadrant as u8 % 4 {
-        0 => (sin, cos),
-        1 => (cos, -sin),
-        2 => (-sin, -cos),
-        _ => (-cos, sin),
-    }
-}
-
-/// Taylor series for `|x| <= π/4`, to the term below `f64` precision.
-fn sin_series(x: f64) -> f64 {
-    let x2 = x * x;
-    let mut term = x;
-    let mut sum = x;
-    for n in 1..=10_u32 {
-        let k = f64::from(2 * n * (2 * n + 1));
-        term *= -x2 / k;
-        sum += term;
-    }
-    sum
-}
-
-fn cos_series(x: f64) -> f64 {
-    let x2 = x * x;
-    let mut term = 1.0;
-    let mut sum = 1.0;
-    for n in 1..=10_u32 {
-        let k = f64::from((2 * n - 1) * (2 * n));
-        term *= -x2 / k;
-        sum += term;
-    }
-    sum
 }
 
 /// `preserveAspectRatio`: how a viewBox fits a viewport.

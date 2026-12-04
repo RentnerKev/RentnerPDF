@@ -16,7 +16,7 @@ use super::color::{Color, parse_color};
 use super::number::{Length, Scanner, Unit, parse_length, parse_numbers};
 use super::path::{PathBuilder, bounds, parse_path_data};
 use super::transform::{
-    Matrix, TransformError, parse_origin, parse_transform, parse_transform_list, sin_cos_degrees,
+    Matrix, TransformError, parse_origin, parse_transform, parse_transform_list,
 };
 use super::{Converted, convert};
 use crate::cancel::CancelToken;
@@ -125,24 +125,6 @@ fn colors_cover_css_notations() {
     assert_eq!(parse_color("nocolor"), None);
     assert_eq!(parse_color("#12345"), None);
     assert_eq!(parse_color("hsl(0.5turn 100% 50%)"), None);
-}
-
-#[test]
-fn trigonometry_is_exact_at_right_angles() {
-    for (degrees, expected) in [
-        (0.0, (0.0, 1.0)),
-        (90.0, (1.0, 0.0)),
-        (180.0, (0.0, -1.0)),
-        (270.0, (-1.0, 0.0)),
-        (-90.0, (-1.0, 0.0)),
-        (450.0, (1.0, 0.0)),
-    ] {
-        assert_eq!(sin_cos_degrees(degrees), expected, "{degrees}°");
-    }
-    let (sin, cos) = sin_cos_degrees(30.0);
-    assert!((sin - 0.5).abs() < 1e-15 && (cos - 0.75_f64.sqrt()).abs() < 1e-15);
-    let (sin, cos) = sin_cos_degrees(-137.25);
-    assert!((sin * sin + cos * cos - 1.0).abs() < 1e-15);
 }
 
 #[test]

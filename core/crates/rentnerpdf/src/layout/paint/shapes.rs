@@ -17,11 +17,10 @@
 //!   from 3px; dots one width apart). `double` paints the outer and inner
 //!   third of each side; sides thinner than 3px stay solid.
 
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
-
 use crate::display::{
     DisplayItem, Fill, FillRule, FilledPath, FilledRect, LineCap, Segment, StrokedPath, VectorPath,
 };
+use crate::math::sin_cos_degrees;
 use crate::style::Length;
 
 /// Radii beyond this many points act like `calc(infinity * 1px)`.
@@ -203,28 +202,43 @@ fn corner_arc(segments: &mut Vec<Segment>, bounds: Bounds, corner: usize, radius
     let (dx, dy) = INWARD[corner];
     let center = (corner_x + dx * radius.0, corner_y + dy * radius.1);
     let start = corner_start(corner);
-    arc(segments, center, radius, start, start + FRAC_PI_2);
+    arc(segments, center, radius, start, start + 90.0);
 }
 
-/// The angle where `corner`'s quarter ellipse starts in clockwise order
-/// (`y` downwards): the left point for the top left corner.
+/// The angle in degrees where `corner`'s quarter ellipse starts in
+/// clockwise order (`y` downwards): the left point for the top left corner.
 fn corner_start(corner: usize) -> f32 {
-    PI + FRAC_PI_2 * corner as f32
+    180.0 + 90.0 * corner as f32
 }
 
-fn ellipse_point(center: (f32, f32), radius: (f32, f32), angle: f32) -> (f32, f32) {
-    let (sin, cos) = angle.sin_cos();
+/// Sine and cosine of `degrees`, the same on every platform
+/// ([`crate::math`]).
+fn sin_cos(degrees: f32) -> (f32, f32) {
+    let (sin, cos) = sin_cos_degrees(f64::from(degrees));
+    (sin as f32, cos as f32)
+}
+
+fn ellipse_point(center: (f32, f32), radius: (f32, f32), degrees: f32) -> (f32, f32) {
+    let (sin, cos) = sin_cos(degrees);
     (center.0 + radius.0 * cos, center.1 + radius.1 * sin)
 }
 
-/// A cubic Bézier along the ellipse from `from` to `to` (at most a
+/// The distance between two points (`hypot` of the platform's math library
+/// may differ in the last place).
+fn distance(from: (f32, f32), to: (f32, f32)) -> f32 {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// A cubic Bézier along the ellipse from `from` to `to` degrees (at most a
 /// quarter turn).
 fn arc(segments: &mut Vec<Segment>, center: (f32, f32), radius: (f32, f32), from: f32, to: f32) {
-    let handle = 4.0 / 3.0 * ((to - from) / 4.0).tan();
+    let (sin, cos) = sin_cos((to - from) / 4.0);
+    let handle = 4.0 / 3.0 * sin / cos;
     let start = ellipse_point(center, radius, from);
     let end = ellipse_point(center, radius, to);
-    let tangent = |angle: f32| {
-        let (sin, cos) = angle.sin_cos();
+    let tangent = |degrees: f32| {
+        let (sin, cos) = sin_cos(degrees);
         (-radius.0 * sin, radius.1 * cos)
     };
     let (start_tangent, end_tangent) = (tangent(from), tangent(to));
@@ -238,7 +252,7 @@ fn arc(segments: &mut Vec<Segment>, center: (f32, f32), radius: (f32, f32), from
     ));
 }
 
-/// The length of the ellipse from `from` to `to`, measured along a
+/// The length of the ellipse from `from` to `to` degrees, measured along a
 /// polyline.
 fn arc_length(radius: (f32, f32), from: f32, to: f32) -> f32 {
     const STEPS: u8 = 8;
@@ -247,7 +261,7 @@ fn arc_length(radius: (f32, f32), from: f32, to: f32) -> f32 {
     for step in 1..=STEPS {
         let angle = from + (to - from) * f32::from(step) / f32::from(STEPS);
         let point = ellipse_point((0.0, 0.0), radius, angle);
-        length += (point.0 - previous.0).hypot(point.1 - previous.1);
+        length += distance(previous, point);
         previous = point;
     }
     length
@@ -497,12 +511,12 @@ impl Borders {
         // The second half of the start corner's arc.
         let from = match middle(start) {
             Some((center, line)) => {
-                let angle = corner_start(start) + FRAC_PI_4;
+                let angle = corner_start(start) + 45.0;
                 let (x, y) = ellipse_point(center, line, angle);
                 segments.push(Segment::MoveTo(x, y));
-                arc(&mut segments, center, line, angle, angle + FRAC_PI_4);
-                length += arc_length(line, angle, angle + FRAC_PI_4);
-                ellipse_point(center, line, angle + FRAC_PI_4)
+                arc(&mut segments, center, line, angle, angle + 45.0);
+                length += arc_length(line, angle, angle + 45.0);
+                ellipse_point(center, line, angle + 45.0)
             }
             None => {
                 let (x, y) = square(start);
@@ -516,11 +530,11 @@ impl Borders {
             None => square(end),
         };
         segments.push(Segment::LineTo(to.0, to.1));
-        length += (to.0 - from.0).hypot(to.1 - from.1);
+        length += distance(from, to);
         if let Some((center, line)) = end_arc {
             let angle = corner_start(end);
-            arc(&mut segments, center, line, angle, angle + FRAC_PI_4);
-            length += arc_length(line, angle, angle + FRAC_PI_4);
+            arc(&mut segments, center, line, angle, angle + 45.0);
+            length += arc_length(line, angle, angle + 45.0);
         }
         let (cap, dash) = if dotted {
             (LineCap::Round, dots(width, length))
