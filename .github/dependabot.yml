@@ -83,6 +83,26 @@ updates:
           prefix: deps
 
     - package-ecosystem: bun
+      directory: /.github/fixtures/playground
+      schedule:
+          interval: daily
+          time: '03:00'
+          timezone: Europe/Berlin
+      cooldown:
+          default-days: 1
+      groups:
+          routine-updates:
+              applies-to: version-updates
+              patterns: ['*']
+              update-types: [minor, patch]
+      open-pull-requests-limit: 10
+      labels:
+          - dependencies
+          - bun
+      commit-message:
+          prefix: deps
+
+    - package-ecosystem: bun
       directory: /.github/fixtures/nextjs
       schedule:
           interval: daily

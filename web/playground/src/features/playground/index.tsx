@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Editor } from './Components/Editor.tsx'
+import { Editor } from './Components/Editor/Editor.tsx'
 import { Preview } from './Components/Preview.tsx'
 import { ProblemsPanel } from './Components/ProblemsPanel.tsx'
 import { Toolbar } from './Components/Toolbar.tsx'
@@ -12,22 +12,31 @@ export function Playground() {
         <div className="flex h-dvh flex-col">
             <Toolbar
                 examples={state.examples}
-                exampleId={state.exampleId}
+                appFiles={state.appFiles}
+                documentValue={state.documentValue}
                 isEdited={state.isEdited}
                 renderSummary={state.renderSummary}
                 pdfUrl={state.render.pdfUrl}
                 downloadName={state.downloadName}
-                onSelectExample={handler.handleSelectExample}
+                onSelectDocument={handler.handleSelectDocument}
                 onReset={handler.handleReset}
             />
             <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
                 <section className="flex min-h-[60vh] flex-col border-gray-200 lg:min-h-0 lg:border-r dark:border-gray-800">
                     <Editor
                         source={state.source}
+                        file={state.file}
+                        readOnly={state.readOnly}
+                        diagnostics={state.diagnostics}
+                        reveal={state.reveal}
                         onChange={handler.handleSourceChange}
-                        onKeyDown={handler.handleEditorKeyDown}
                     />
-                    <ProblemsPanel problems={state.problems} />
+                    <ProblemsPanel
+                        problems={state.problems}
+                        notice={state.notice}
+                        onReveal={handler.handleReveal}
+                        onDismissNotice={handler.handleDismissNotice}
+                    />
                 </section>
                 <Preview
                     status={state.render.status}

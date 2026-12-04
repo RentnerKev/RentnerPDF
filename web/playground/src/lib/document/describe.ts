@@ -1,3 +1,4 @@
+import { labelLocation } from './locations.ts'
 import type {
     KeyedProblemView,
     Problem,
@@ -7,19 +8,23 @@ import type {
 const defined = (lines: readonly (string | undefined)[]): string[] =>
     lines.filter((line): line is string => line !== undefined)
 
-/** The label, tone and detail lines of a problem. */
+const located = (problem: Problem): Pick<ProblemView, 'location'> =>
+    problem.location === undefined
+        ? {}
+        : { location: labelLocation(problem.location) }
+
+/** The label, tone, detail lines and location of a problem. */
 export function describeProblem(problem: Problem): ProblemView {
     switch (problem.kind) {
         case 'syntax':
+        case 'build':
             return {
-                label: 'Syntax error',
+                label:
+                    problem.kind === 'syntax' ? 'Syntax error' : 'Build error',
                 tone: 'error',
                 message: problem.message,
-                details: defined([
-                    problem.line === undefined
-                        ? undefined
-                        : `line ${problem.line}, column ${problem.column ?? 1}`,
-                ]),
+                details: [],
+                ...located(problem),
             }
         case 'error':
             return {
@@ -34,6 +39,7 @@ export function describeProblem(problem: Problem): ProblemView {
                 ...(problem.componentStack === undefined
                     ? {}
                     : { stack: problem.componentStack.trim() }),
+                ...located(problem),
             }
         case 'warning':
             return {
@@ -48,6 +54,7 @@ export function describeProblem(problem: Problem): ProblemView {
                         ? undefined
                         : `class ${problem.className}${problem.suggestion === undefined ? '' : `, did you mean ${problem.suggestion}?`}`,
                 ]),
+                ...located(problem),
             }
         case 'diagnostic':
             return {
@@ -55,6 +62,7 @@ export function describeProblem(problem: Problem): ProblemView {
                 tone: 'info',
                 message: problem.message,
                 details: [`page ${problem.pageIndex + 1}, at ${problem.path}`],
+                ...located(problem),
             }
     }
 }

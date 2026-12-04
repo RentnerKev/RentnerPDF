@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { compileSource } from '../../../lib/document/compile.ts'
+import { compileAppFile, compileSource } from '../../../lib/document/compile.ts'
 import { bindSource } from '../../../lib/document/engine.ts'
 import type {
     DocumentModuleState,
     DocumentRenderHandler,
+    DocumentRequest,
 } from '../Types/playground.ts'
 
 const idle: DocumentModuleState = { status: 'idle', problems: [] }
+
+const compile = (request: DocumentRequest, signal: AbortSignal) =>
+    request.kind === 'source'
+        ? compileSource(request.source, request.file, signal)
+        : compileAppFile(request.id, signal)
 
 /**
  * Schedules transpilation and module loading. The last document stays while
@@ -29,21 +35,21 @@ export function useDocumentModule(): {
     useEffect(() => handleCancel, [handleCancel])
 
     const handleSchedule = useCallback(
-        (source: string, debounceMs = 0) => {
+        (next: DocumentRequest, debounceMs = 0) => {
             handleCancel()
             const controller = new AbortController()
             const { signal } = controller
             request.current = controller
             const load = async () => {
                 timer.current = undefined
-                if (source.trim() === '') {
+                if (next.kind === 'source' && next.source.trim() === '') {
                     setModule(idle)
                     return
                 }
                 setModule((previous) => ({ ...previous, status: 'loading' }))
-                const compiled = await compileSource(source, signal)
+                const compiled = await compile(next, signal)
                 if (compiled === undefined || signal.aborted) return
-                const { document, problems } = compiled
+                const { document, problems, origin } = compiled
                 setModule((previous) =>
                     document === undefined
                         ? { ...previous, status: 'failed', problems }
@@ -52,6 +58,7 @@ export function useDocumentModule(): {
                               document: bindSource(document, signal),
                               problems,
                               signal,
+                              origin,
                           },
                 )
             }

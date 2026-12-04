@@ -46,7 +46,7 @@ export function useDocumentRender(): {
         debounceMs: 0,
     })
     const { diagnostics, error, warnings } = pdf
-    const { signal } = module
+    const { signal, origin } = module
     const pdfStatus =
         pdf.status === 'failed' && signal?.aborted && error === signal.reason
             ? 'rendering'
@@ -56,8 +56,11 @@ export function useDocumentRender(): {
         [diagnostics, warnings],
     )
     const problems = useMemo(
-        () => (pdfStatus === 'failed' ? [errorProblem(error)] : pdfProblems),
-        [error, pdfProblems, pdfStatus],
+        () =>
+            pdfStatus === 'failed'
+                ? [errorProblem(error, origin)]
+                : pdfProblems,
+        [error, origin, pdfProblems, pdfStatus],
     )
 
     return {

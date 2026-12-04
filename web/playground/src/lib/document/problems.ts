@@ -3,12 +3,57 @@ import {
     type RenderResult,
     type RenderWarning,
 } from '@rentnerkev/pdf'
+import type { AppFileError } from '../dev/Types/dev-server.ts'
 import type { TranspileError } from '../transpile/Types/transpile.ts'
-import type { ErrorProblem, Problem } from './Types/problems.ts'
+import {
+    componentStackLocation,
+    sourceLocation,
+    stackLocation,
+} from './locations.ts'
+import type {
+    DocumentOrigin,
+    ErrorProblem,
+    Problem,
+    ProblemLocation,
+} from './Types/problems.ts'
 
-/** The transpiler's syntax errors as problems. */
-export const syntaxProblems = (errors: readonly TranspileError[]): Problem[] =>
-    errors.map((error) => ({ kind: 'syntax', ...error }))
+const withLocation = (location: ProblemLocation | undefined) =>
+    location === undefined ? {} : { location }
+
+/** A transpiler or bundler error, located in its own file or in `file`. */
+const compileProblem = (
+    kind: 'syntax' | 'build',
+    error: TranspileError | AppFileError,
+    file: string,
+): Problem => {
+    const { message, line, column } = error
+    const errorFile = 'file' in error ? error.file : undefined
+    return {
+        kind,
+        message,
+        ...withLocation(
+            line === undefined
+                ? undefined
+                : {
+                      file: errorFile ?? file,
+                      line,
+                      ...(column === undefined ? {} : { column }),
+                  },
+        ),
+    }
+}
+
+/** The transpiler's syntax errors in `file` as problems. */
+export const syntaxProblems = (
+    errors: readonly TranspileError[],
+    file: string,
+): Problem[] => errors.map((error) => compileProblem('syntax', error, file))
+
+/** An app file's build errors as problems; `file` is the app file's label. */
+export const buildProblems = (
+    errors: readonly AppFileError[],
+    file: string,
+): Problem[] => errors.map((error) => compileProblem('build', error, file))
 
 const componentStackOf = (error: Error): string | undefined => {
     const stack: unknown = (error as { componentStack?: unknown })
@@ -16,22 +61,35 @@ const componentStackOf = (error: Error): string | undefined => {
     return typeof stack === 'string' && stack.trim() !== '' ? stack : undefined
 }
 
-/** A thrown value as a problem, with the `RentnerPdfError` fields. */
-export function errorProblem(error: unknown): ErrorProblem {
+/**
+ * A thrown value as a problem, with the `RentnerPdfError` fields. Its
+ * location is the offending element's JSX source, else the line of the
+ * document's module that threw, else the innermost component with a source.
+ */
+export function errorProblem(
+    error: unknown,
+    origin?: DocumentOrigin,
+): ErrorProblem {
     if (!(error instanceof Error)) {
         return { kind: 'error', message: String(error) }
     }
     const componentStack = componentStackOf(error)
-    const base: ErrorProblem = {
+    const base = {
         kind: 'error',
         message: error.message,
         ...(componentStack === undefined ? {} : { componentStack }),
+    } as const
+    const thrownAt =
+        stackLocation(error.stack, origin) ??
+        componentStackLocation(componentStack)
+    if (!(error instanceof RentnerPdfError)) {
+        return { ...base, ...withLocation(thrownAt) }
     }
-    if (!(error instanceof RentnerPdfError)) return base
     return {
         ...base,
         code: error.code,
         ...(error.path === undefined ? {} : { path: error.path }),
+        ...withLocation(sourceLocation(error.source) ?? thrownAt),
     }
 }
 
@@ -46,6 +104,7 @@ const warningProblem = (warning: RenderWarning): Problem => ({
     ...(warning.suggestion === undefined
         ? {}
         : { suggestion: warning.suggestion }),
+    ...withLocation(sourceLocation(warning.source)),
 })
 
 /** Render warnings, then wrap diagnostics. */
@@ -59,5 +118,6 @@ export const resultProblems = (
         message: diagnostic.message,
         path: diagnostic.path,
         pageIndex: diagnostic.pageIndex,
+        ...withLocation(sourceLocation(diagnostic.source)),
     })),
 ]

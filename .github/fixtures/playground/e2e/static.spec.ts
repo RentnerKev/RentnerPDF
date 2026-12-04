@@ -1,0 +1,139 @@
+import { expect, test } from '@playwright/test'
+import {
+    cursorLine,
+    editorText,
+    expectRendered,
+    preview,
+    problems,
+    replaceSource,
+    revealProblem,
+    sourceOf,
+    summary,
+    trackPageErrors,
+} from './playground.ts'
+
+// The static build below a subpath, served by a plain file server: the
+// editor's TSX is transpiled in the browser and rendered by the
+// WebAssembly engine in a worker; problems name the editor's lines and
+// move the cursor there.
+
+const header = [
+    "import { Document, Image, Page, Text } from '@rentnerkev/pdf'",
+    '',
+]
+
+test.beforeEach(async ({ page }) => {
+    await page.goto('./')
+    await expectRendered(page)
+})
+
+test('renders the first example from static files', async ({ page }) => {
+    const errors = trackPageErrors(page)
+    const src = (await preview(page).getAttribute('src')) ?? ''
+    const head = await page.evaluate(async (url) => {
+        const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer())
+        return new TextDecoder().decode(bytes.subarray(0, 5))
+    }, src)
+    expect(head).toBe('%PDF-')
+    await expect(summary(page)).toContainText('wasm')
+    await expect(problems(page)).toContainText('No errors, warnings')
+    expect(errors).toEqual([])
+})
+
+test('syntax errors point at the line and column', async ({ page }) => {
+    const document = sourceOf([
+        ...header,
+        'const = 1 // syntax error',
+        'export default <Document />',
+    ])
+    await replaceSource(page, document.text)
+    const line = document.line('syntax error')
+    const label = `invoice.tsx:${line}:7`
+    await expect(problems(page)).toContainText('Syntax error')
+    await revealProblem(page, label)
+    await expect(cursorLine(page)).toHaveText(String(line))
+    await expect(page.locator('.cm-lintRange-error')).toHaveCount(1)
+})
+
+test('engine errors point at the JSX element', async ({ page }) => {
+    const document = sourceOf([
+        ...header,
+        'export default (',
+        '    <Document>',
+        '        <Page>',
+        '            <Text>Logo</Text>',
+        '            <Image src={new Uint8Array([1, 2, 3])} /> {/* broken */}',
+        '        </Page>',
+        '    </Document>',
+        ')',
+    ])
+    await replaceSource(page, document.text)
+    await expect(problems(page)).toContainText('UNSUPPORTED_IMAGE')
+    const line = document.line('broken')
+    await revealProblem(page, `invoice.tsx:${line}`)
+    await expect(cursorLine(page)).toHaveText(String(line))
+    // The last PDF stays while the new source fails.
+    await expect(preview(page)).toHaveAttribute('src', /^blob:/)
+})
+
+test('thrown errors point at the line that threw', async ({ page }) => {
+    const document = sourceOf([
+        ...header,
+        'function Total(): never {',
+        "    throw new Error('No total yet') // throws",
+        '}',
+        '',
+        'export default (',
+        '    <Document>',
+        '        <Page>',
+        '            <Total />',
+        '        </Page>',
+        '    </Document>',
+        ')',
+    ])
+    await replaceSource(page, document.text)
+    await expect(problems(page)).toContainText('No total yet')
+    const line = document.line('throws')
+    await revealProblem(page, `invoice.tsx:${line}`)
+    await expect(cursorLine(page)).toHaveText(String(line))
+})
+
+test('warnings point at the element and the PDF still renders', async ({
+    page,
+}) => {
+    const document = sourceOf([
+        ...header,
+        'export default (',
+        '    <Document>',
+        '        <Page>',
+        '            <Text className="p-4 not-a-utility">Hello</Text>',
+        '        </Page>',
+        '    </Document>',
+        ')',
+    ])
+    await replaceSource(page, document.text)
+    await expect(problems(page)).toContainText('UNKNOWN_CLASS')
+    await expectRendered(page)
+    const line = document.line('not-a-utility')
+    await revealProblem(page, `invoice.tsx:${line}`)
+    await expect(cursorLine(page)).toHaveText(String(line))
+})
+
+test('completes package exports and imports them', async ({ page }) => {
+    await replaceSource(
+        page,
+        "import { Document } from '@rentnerkev/pdf'\n\nexport default <Document>",
+    )
+    await page.keyboard.type('<Pag')
+    const option = page.locator('.cm-tooltip-autocomplete li').filter({
+        has: page.locator('.cm-completionLabel', { hasText: /^Page$/ }),
+    })
+    await expect(option).toBeVisible()
+    await expect(option).toContainText('component')
+    await option.click()
+    await expect
+        .poll(() => editorText(page))
+        .toBe(
+            "import { Document, Page } from '@rentnerkev/pdf'\n\nexport default <Document><Page",
+        )
+})

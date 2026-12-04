@@ -59,6 +59,10 @@ jobs:
               if: ${{ !inputs.release }}
               working-directory: .github/fixtures/vite-preview
               run: bun audit --audit-level=high
+            - name: Audit playground fixture dependencies
+              if: ${{ !inputs.release }}
+              working-directory: .github/fixtures/playground
+              run: bun audit --audit-level=high
             - name: Audit Next.js fixture dependencies
               if: ${{ !inputs.release }}
               working-directory: .github/fixtures/nextjs
