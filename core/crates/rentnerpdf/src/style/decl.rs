@@ -294,8 +294,9 @@ pub(crate) enum TextWrapStyle {
     Pretty,
 }
 
-/// Simplified `font-variant-numeric` (one value, last wins); it is parsed
-/// but not rendered yet, so the simplification is not visible.
+/// One `font-variant-numeric` utility. Utilities of different groups
+/// combine on an element (`tabular-nums slashed-zero`), as Tailwind's
+/// `--tw-numeric-*` variables do; `normal-nums` resets them all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NumericVariant {
     Normal,
@@ -485,27 +486,43 @@ pub(crate) enum Decl {
 }
 
 impl Decl {
-    /// Whether layout and paint apply this declaration today. The others
-    /// are parsed and cascaded without a warning while their rendering is
-    /// pending; the support matrix (`docs/tailwind-support.md`) lists them.
-    /// Update this list together with the renderer.
+    /// Whether layout and paint show this declaration's effect today. The
+    /// others are parsed and cascaded without a warning while their
+    /// rendering is pending; the support matrix (`docs/tailwind-support.md`)
+    /// lists them and explains the partial cases. Update this list together
+    /// with the renderer.
     #[cfg(test)]
     pub(crate) fn is_rendered(&self) -> bool {
-        !matches!(
-            self,
-            Self::Radius(..)
-                | Self::Opacity(_)
-                | Self::BorderStyle(
-                    BorderStyle::Dashed | BorderStyle::Dotted | BorderStyle::Double
-                )
-                | Self::TextDecorationLine(_)
-                | Self::TextDecorationColor(_)
-                | Self::WhiteSpace(_)
-                | Self::OverflowWrap(_)
-                | Self::WordBreak(_)
-                | Self::NumericVariant(_)
-                | Self::TextOverflow(_)
-        )
+        const CONTENT_SIZES: [Size; 3] = [Size::MinContent, Size::MaxContent, Size::FitContent];
+        match self {
+            Self::Opacity(_)
+            | Self::WhiteSpace(_)
+            | Self::OverflowWrap(_)
+            | Self::WordBreak(_)
+            | Self::TextOverflow(_)
+            // Inline-level boxes are laid out at block level.
+            | Self::Display(
+                Display::Inline | Display::InlineBlock | Display::InlineFlex | Display::InlineGrid,
+            )
+            // Table cells align at the top for these.
+            | Self::VerticalAlign(
+                VerticalAlign::Baseline
+                | VerticalAlign::TextTop
+                | VerticalAlign::TextBottom
+                | VerticalAlign::Sub
+                | VerticalAlign::Super,
+            )
+            // No multi-column layout; no blank page to reach a left or right page.
+            | Self::BreakBefore(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
+            | Self::BreakAfter(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
+            | Self::BreakInside(BreakInside::AvoidColumn) => false,
+            // Content-based minimum and maximum sizes behave as `auto`.
+            Self::MinWidth(size)
+            | Self::MinHeight(size)
+            | Self::MaxWidth(size)
+            | Self::MaxHeight(size) => !CONTENT_SIZES.contains(size),
+            _ => true,
+        }
     }
 }
 

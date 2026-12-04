@@ -13,6 +13,7 @@ import { Navigation } from './documents/navigation.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
 import { PageTemplates } from './documents/page-templates.tsx'
 import { Pagination } from './documents/pagination.tsx'
+import { PrintUtilities } from './documents/print-utilities.tsx'
 import { S6Bidi } from './documents/s6-bidi.tsx'
 import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
@@ -72,6 +73,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'themes',
         covers: 'design tokens from the corpus theme: app @theme colors (oklch, color-mix), a title size with paired values, a gutter narrowed by a JS override, RentnerTable tokens through the .rentner-pdf scope and @media print instead of dark :root values',
         element: <Themes />,
+    },
+    {
+        name: 'print-utilities',
+        covers: 'rounded backgrounds, borders, clips and images; dashed, dotted and double borders; overflow-hidden clips of a box, an absolute child and a box split across pages; underline, overline and line-through with propagation; numeric variants; CSS transform in SVG markup over the transform attribute',
+        element: <PrintUtilities />,
     },
     // S6 typography corpus (06 – Performance): the Rust round trip test
     // extracts the text of every `s6-*` document and compares it with the

@@ -13,7 +13,7 @@ use crate::display::{
 use crate::error::{Error, ErrorCode};
 use crate::svg::path;
 use crate::svg::style::Style;
-use crate::svg::transform::{Matrix, parse_transform};
+use crate::svg::transform::Matrix;
 use crate::svg::tree::{href, is_svg, local_id};
 use crate::svg::{
     EXTERNAL_REFERENCE_WARNING, MAX_CLIP_DEPTH, MAX_DEPTH, Rect, Viewport, cycle, too_deep,
@@ -168,10 +168,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     ) -> Result<Clipping, Error> {
         self.charge(1)?;
         let style = self.tree.defined_style(clip)?;
-        let mut space = clip
-            .attribute("transform")
-            .and_then(parse_transform)
-            .unwrap_or(Matrix::IDENTITY);
+        let mut space = self.transform(&style, viewport);
         let clip_viewport = if clip.attribute("clipPathUnits") == Some("objectBoundingBox") {
             let Some(bbox) = bbox.filter(|bbox| bbox.width > 0.0 && bbox.height > 0.0) else {
                 return Ok(Clipping::Hidden);
@@ -217,10 +214,8 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 }
                 let x = self.length(child, "x", Axis::X, &child_style, clip_viewport);
                 let y = self.length(child, "y", Axis::Y, &child_style, clip_viewport);
-                transform = child
-                    .attribute("transform")
-                    .and_then(parse_transform)
-                    .unwrap_or(Matrix::IDENTITY)
+                transform = self
+                    .transform(&child_style, clip_viewport)
                     .then(Matrix::translate(x, y));
                 let use_style = child_style;
                 child_style = Rc::new(self.tree.style(target, &use_style)?);
@@ -235,12 +230,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             if !is_svg(element) || !child_style.displayed || !child_style.visible {
                 continue;
             }
-            transform = transform.then(
-                element
-                    .attribute("transform")
-                    .and_then(parse_transform)
-                    .unwrap_or(Matrix::IDENTITY),
-            );
+            transform = transform.then(self.transform(&child_style, clip_viewport));
             if !transform.is_invertible() {
                 continue;
             }

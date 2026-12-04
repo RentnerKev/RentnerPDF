@@ -1,0 +1,535 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Print utilities",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[12mm] text-[8pt] text-gray-900",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Print utilities",
+                    "className": "text-lg font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Rounded corners and border styles",
+                            "className": "border-b border-gray-300 pb-0.5 text-[7pt] font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-4 gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 rounded-lg bg-teal-100",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rounded-lg bg-teal-100",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 rounded-xl border-2 border-teal-700",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rounded-xl border-2 border-teal-700",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 rounded-tl-2xl rounded-br-2xl border border-gray-500",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rounded-tl-2xl rounded-br-2xl border border-gray-500",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 rounded-lg border-4 border-t-red-600 border-r-green-600 border-b-blue-600 border-l-amber-500",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rounded-lg border-4 border-t-red-600 border-r-green-600 border-b-blue-600 border-l-amber-500",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 border-2 border-dashed border-orange-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "border-2 border-dashed border-orange-600",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 rounded-lg border-2 border-dotted border-sky-700",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rounded-lg border-2 border-dotted border-sky-700",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 border-4 border-double border-gray-800",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "border-4 border-double border-gray-800",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex h-12 items-center justify-center p-1 rounded-full border-2 border-dashed border-fuchsia-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rounded-full border-2 border-dashed border-fuchsia-600",
+                                            "className": "text-center text-[5pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Overflow",
+                            "className": "border-b border-gray-300 pb-0.5 text-[7pt] font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-start gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-12 w-36 overflow-hidden rounded-lg border border-gray-400 bg-gray-50 p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "This text is longer than its box. Lines below the padding box are clipped, and so are the parts outside the rounded corners of the box.",
+                                            "className": "text-[7pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "image",
+                                    "alt": "Photo clipped to a circle",
+                                    "className": "size-12 rounded-full object-cover",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "relative size-12 overflow-hidden rounded-xl bg-teal-700",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "absolute -top-3 -right-3 size-9 rounded-full bg-amber-400"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "absolute",
+                                            "className": "absolute bottom-1 left-1 text-[6pt] text-white"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Text decoration",
+                            "className": "border-b border-gray-300 pb-0.5 text-[7pt] font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-4",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex w-40 flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Underlined text that wraps: every line gets its own underline, as wide as the line.",
+                                            "className": "underline"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Struck through: 129.00 €",
+                                            "className": "text-gray-500 line-through"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Overline",
+                                            "className": "overline"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "A red underline on dark text",
+                                            "className": "underline decoration-red-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-1 flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "underline decoration-teal-700",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "A box underlines its texts;"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "no-underline cannot remove it.",
+                                                    "className": "font-bold no-underline"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "relative h-8 underline",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "In-flow text is underlined,"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "an absolute box is not.",
+                                                    "className": "absolute right-0 bottom-0"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Numeric variants",
+                            "className": "border-b border-gray-300 pb-0.5 text-[7pt] font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-6",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-end",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "proportional-nums",
+                                            "className": "text-[6pt] text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "1,111.11",
+                                            "className": "proportional-nums"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "8,808.08",
+                                            "className": "proportional-nums"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "10,000.00",
+                                            "className": "proportional-nums"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "0.10",
+                                            "className": "proportional-nums"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col items-end",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "tabular-nums",
+                                            "className": "text-[6pt] text-gray-500"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "1,111.11",
+                                            "className": "tabular-nums"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "8,808.08",
+                                            "className": "tabular-nums"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "10,000.00",
+                                            "className": "tabular-nums"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "0.10",
+                                            "className": "tabular-nums"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "slashed-zero: 1000",
+                                            "className": "slashed-zero"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "diagonal-fractions: 1/2 3/4",
+                                            "className": "diagonal-fractions"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "oldstyle-nums: 1234567890",
+                                            "className": "oldstyle-nums"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "combined: 1000.10",
+                                            "className": "slashed-zero tabular-nums"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "SVG transform",
+                            "className": "border-b border-gray-300 pb-0.5 text-[7pt] font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "svg",
+                            "alt": "Three squares: turned by the attribute, by a CSS rule and by a style attribute",
+                            "className": "w-[75mm]",
+                            "asset": 1
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex w-[75mm] flex-row justify-around text-[6pt] text-gray-600",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "attribute"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "CSS rule wins"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "style wins"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-1.5",
+                    "role": "section",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Clip across a page break",
+                            "className": "border-b border-gray-300 pb-0.5 text-[7pt] font-bold tracking-widest text-gray-500 uppercase",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-2 overflow-hidden rounded-xl border-2 border-dashed border-teal-700 bg-teal-50 p-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "1. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "2. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "3. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "4. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "5. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "6. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "7. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "-mx-6 h-1.5 bg-teal-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "8. A box with overflow-hidden keeps clipping when it continues on the next page: each part is clipped to its own padding box, and the rounded corners belong to the first and the last part only."
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

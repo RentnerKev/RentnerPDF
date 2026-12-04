@@ -143,6 +143,8 @@ pub struct ParagraphStyle {
     pub letter_spacing: f32,
     pub hyphens: Hyphens,
     pub text_wrap_style: TextWrapStyle,
+    /// Numeric glyph forms (CSS `font-variant-numeric`).
+    pub numeric: NumericVariants,
 }
 
 impl Default for ParagraphStyle {
@@ -163,7 +165,100 @@ impl Default for ParagraphStyle {
             letter_spacing: 0.0,
             hyphens: Hyphens::Manual,
             text_wrap_style: TextWrapStyle::Auto,
+            numeric: NumericVariants::default(),
         }
+    }
+}
+
+/// Numeric glyph forms, as CSS `font-variant-numeric`. Each value turns on
+/// an OpenType feature while shaping; fonts without the feature keep their
+/// default forms, as in browsers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct NumericVariants {
+    /// `lining-nums` (`lnum`) or `oldstyle-nums` (`onum`).
+    pub figures: NumericFigures,
+    /// `proportional-nums` (`pnum`) or `tabular-nums` (`tnum`).
+    pub spacing: NumericSpacing,
+    /// `diagonal-fractions` (`frac`) or `stacked-fractions` (`afrc`).
+    pub fractions: NumericFractions,
+    /// `ordinal` (`ordn`).
+    pub ordinal: bool,
+    /// `slashed-zero` (`zero`).
+    pub slashed_zero: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum NumericFigures {
+    #[default]
+    Normal,
+    Lining,
+    Oldstyle,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum NumericSpacing {
+    #[default]
+    Normal,
+    Proportional,
+    Tabular,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum NumericFractions {
+    #[default]
+    Normal,
+    Diagonal,
+    Stacked,
+}
+
+impl NumericVariants {
+    /// The OpenType features these forms turn on.
+    pub(crate) fn features(self) -> impl Iterator<Item = &'static [u8; 4]> {
+        [
+            match self.figures {
+                NumericFigures::Normal => None,
+                NumericFigures::Lining => Some(b"lnum"),
+                NumericFigures::Oldstyle => Some(b"onum"),
+            },
+            match self.spacing {
+                NumericSpacing::Normal => None,
+                NumericSpacing::Proportional => Some(b"pnum"),
+                NumericSpacing::Tabular => Some(b"tnum"),
+            },
+            match self.fractions {
+                NumericFractions::Normal => None,
+                NumericFractions::Diagonal => Some(b"frac"),
+                NumericFractions::Stacked => Some(b"afrc"),
+            },
+            self.ordinal.then_some(b"ordn"),
+            self.slashed_zero.then_some(b"zero"),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
+    /// A distinct byte per combination, for cache keys.
+    pub(crate) fn bits(self) -> u8 {
+        let figures = match self.figures {
+            NumericFigures::Normal => 0,
+            NumericFigures::Lining => 1,
+            NumericFigures::Oldstyle => 2,
+        };
+        let spacing = match self.spacing {
+            NumericSpacing::Normal => 0,
+            NumericSpacing::Proportional => 1,
+            NumericSpacing::Tabular => 2,
+        };
+        let fractions = match self.fractions {
+            NumericFractions::Normal => 0,
+            NumericFractions::Diagonal => 1,
+            NumericFractions::Stacked => 2,
+        };
+        figures
+            | spacing << 2
+            | fractions << 4
+            | u8::from(self.ordinal) << 6
+            | u8::from(self.slashed_zero) << 7
     }
 }
 

@@ -172,7 +172,9 @@ page 2: 595.28 x 841.89
   text 512.66 141.18 w=22.93 noto sans 400 normal 9.00pt #000000 "743 €"
   text 56.69 173.85 w=94.44 noto sans 700 normal 12.00pt #005f5a "Further reading"
   text 56.69 195.77 w=135.26 noto sans 400 normal 10.50pt #00786f "All reports on example.com"
+  rect 56.69 196.82 135.26x0.53 #00786f
   text 56.69 216.77 w=107.23 noto sans 400 normal 10.50pt #00786f "Back to the highlights"
+  rect 56.69 217.82 107.23x0.53 #00786f
   text 56.69 237.77 w=86.94 noto sans 400 normal 10.50pt #364153 "End of the report."
   link 56.69 184.19 481.89x15.00 -> https://example.com/reports
   link 56.69 205.19 481.89x15.00 -> #highlights-end
