@@ -110,6 +110,9 @@ export async function createWorkerEngine({
                 init: {
                     settings: prepared.settings,
                     defaultFont: prepared.defaultFont,
+                    ...(prepared.assetBaseUrl === undefined
+                        ? {}
+                        : { assetBaseUrl: prepared.assetBaseUrl }),
                     ...(wasmModule === undefined
                         ? {}
                         : {

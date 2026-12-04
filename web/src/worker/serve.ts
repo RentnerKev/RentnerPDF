@@ -32,10 +32,11 @@ const openWasmBackend: OpenBackend = async ({
     settings,
     defaultFont,
     wasmModule,
+    assetBaseUrl,
 }) => {
     const [binding, defaultFonts] = await Promise.all([
-        loadWasmBinding(wasmModule),
-        defaultFont ? loadDefaultFonts() : [],
+        loadWasmBinding(wasmModule, assetBaseUrl),
+        defaultFont ? loadDefaultFonts(assetBaseUrl) : [],
     ])
     return createWasmBackend(binding, { ...settings, defaultFonts })
 }

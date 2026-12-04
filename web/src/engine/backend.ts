@@ -11,7 +11,16 @@ import type { Backend, BackendChoice, BackendOptions } from './Types/backend.ts'
 /** How the bindings are loaded; tests replace them. */
 export interface BackendLoaders {
     readonly native: () => NativeBinding
-    readonly wasm: (module?: WasmModuleSource) => Promise<WasmBinding>
+    readonly wasm: (
+        module?: WasmModuleSource,
+        assetBaseUrl?: string,
+    ) => Promise<WasmBinding>
+}
+
+/** Where the WebAssembly backend loads from (`EngineOptions`, resolved). */
+export interface WasmSource {
+    readonly module?: WasmModuleSource | undefined
+    readonly assetBaseUrl?: string | undefined
 }
 
 const defaultLoaders: BackendLoaders = {
@@ -32,11 +41,11 @@ const reason = (error: unknown): string =>
  */
 export async function loadBackend(
     choice: BackendChoice,
-    wasmModule?: WasmModuleSource,
+    { module, assetBaseUrl }: WasmSource = {},
     loaders: BackendLoaders = defaultLoaders,
 ): Promise<(options: BackendOptions) => Backend> {
     if (choice === 'wasm') {
-        const wasm = await loaders.wasm(wasmModule)
+        const wasm = await loaders.wasm(module, assetBaseUrl)
         return (options) => createWasmBackend(wasm, options)
     }
     let native: NativeBinding
@@ -46,7 +55,7 @@ export async function loadBackend(
         if (choice === 'native') throw nativeError
         let wasm: WasmBinding
         try {
-            wasm = await loaders.wasm(wasmModule)
+            wasm = await loaders.wasm(module, assetBaseUrl)
         } catch (wasmError) {
             throw new AggregateError(
                 [nativeError, wasmError],

@@ -90,14 +90,16 @@ export function readOptional(path: string): string | undefined {
 /** Nothing to undo. */
 const keep = (): void => undefined
 
-/** Strings that only the engine, its loaders or its fonts contain. */
-export const engineMarkers = [
-    'NativeEngine',
-    'renderMarkup',
-    'rentnerpdf_wasm',
-    'rentnerpdf.',
-    'NotoSans',
-] as const
+/** Patterns that only the engine, its loaders or its fonts match. */
+export const engineMarkers: readonly RegExp[] = [
+    /NativeEngine/,
+    /renderMarkup/,
+    /rentnerpdf_wasm/,
+    // The native addons' file names; the JSX runtime's
+    // `Symbol.for('rentnerpdf.element')` keys belong in client code.
+    /rentnerpdf\.[\w-]+\.node/,
+    /NotoSans/,
+]
 
 /** Client files that contain part of the engine, with the marker found. */
 export function clientLeaks(
@@ -105,10 +107,10 @@ export function clientLeaks(
 ): string[] {
     return clientFiles.flatMap(({ path, text }) => {
         if (path.endsWith('.node')) return [`${path}: native addon`]
-        const marker = engineMarkers.find((candidate) =>
-            text.includes(candidate),
-        )
-        return marker === undefined ? [] : [`${path}: ${marker}`]
+        const found = engineMarkers
+            .map((marker) => marker.exec(text)?.[0])
+            .find((match) => match !== undefined)
+        return found === undefined ? [] : [`${path}: ${found}`]
     })
 }
 

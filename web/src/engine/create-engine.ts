@@ -38,11 +38,13 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
-    const loadingBackend = loadBackend(
-        options.backend ?? 'auto',
-        options.wasmModule,
-    )
-    const loadingFonts = prepared.defaultFont ? loadDefaultFonts() : []
+    const loadingBackend = loadBackend(options.backend ?? 'auto', {
+        module: options.wasmModule,
+        assetBaseUrl: prepared.assetBaseUrl,
+    })
+    const loadingFonts = prepared.defaultFont
+        ? loadDefaultFonts(prepared.assetBaseUrl)
+        : []
     let backend: Backend
     try {
         const [defaultFonts, createBackend] = await Promise.all([

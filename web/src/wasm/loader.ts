@@ -1,7 +1,8 @@
 // Loads the WebAssembly engine: the wasm-bindgen glue (`--target web`, which
 // runs in Node.js, Bun, browsers and Cloudflare Workers) and its module.
-// Glue sources in order: RENTNERPDF_WASM_PATH and the adjacent pkg directory
-// from the local build or the published package.
+// Glue sources in order: RENTNERPDF_WASM_PATH, then `wasm/pkg/` under
+// `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
+// build or the published package.
 
 /** Exports of the wasm-bindgen module, typed by the generated declarations. */
 export type WasmBinding = typeof import('./binding.generated.js')
@@ -30,11 +31,28 @@ let loading: Promise<WasmBinding> | undefined
 const environmentPath = (): string | undefined =>
     globalThis.process?.env?.RENTNERPDF_WASM_PATH || undefined
 
-async function candidates(): Promise<string[]> {
+/**
+ * The glue `pkg/` holds: under `assetBaseUrl`, or next to this module. The
+ * literal URL keeps it visible to server file tracers; `@vite-ignore`
+ * keeps bundlers from copying it into client output (browsers use
+ * `assetBaseUrl` or a copy step instead).
+ */
+const glueUrl = (assetBaseUrl: string | undefined): string =>
+    assetBaseUrl === undefined
+        ? new URL(
+              /* @vite-ignore */ './pkg/rentnerpdf_wasm.js',
+              import.meta.url,
+          ).href
+        : new URL('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
+
+async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
     const path = environmentPath()
     // A configured filesystem override belongs to the host, so leave its
     // loader out of the browser's static dependency graph.
-    const hostLoader = new URL('./node-path.js', import.meta.url)
+    const hostLoader = new URL(
+        /* @vite-ignore */ './node-path.js',
+        import.meta.url,
+    )
     const fromEnvironment =
         path === undefined
             ? []
@@ -45,10 +63,7 @@ async function candidates(): Promise<string[]> {
                       )) as typeof import('./node-path.ts')
                   ).wasmGlueUrl(path),
               ]
-    return [
-        ...fromEnvironment,
-        new URL('./pkg/rentnerpdf_wasm.js', import.meta.url).href,
-    ]
+    return [...fromEnvironment, glueUrl(assetBaseUrl)]
 }
 
 /** Imports the first glue module that loads, trying them in order. */
@@ -59,7 +74,7 @@ async function importGlue(
     const [specifier, ...rest] = specifiers
     if (specifier === undefined) {
         throw new Error(
-            'Cannot load the RentnerPDF WebAssembly engine. Install @rentnerkev/pdf or build the WebAssembly engine. RENTNERPDF_WASM_PATH can point to rentnerpdf_wasm.js.',
+            'Cannot load the RentnerPDF WebAssembly engine. Install @rentnerkev/pdf or build the WebAssembly engine; browsers load dist/wasm/pkg from EngineOptions.assetBaseUrl. RENTNERPDF_WASM_PATH can point to rentnerpdf_wasm.js.',
             { cause: failures },
         )
     }
@@ -100,14 +115,16 @@ async function instantiate(
 
 /**
  * Loads and instantiates the WebAssembly engine once per JavaScript realm;
- * a failed load is retried on the next call. `module` only applies to the
- * first successful load.
+ * a failed load is retried on the next call. `module` and `assetBaseUrl`
+ * (`EngineOptions.assetBaseUrl`, already resolved) only apply to the first
+ * successful load.
  */
 export function loadWasmBinding(
     module?: WasmModuleSource,
+    assetBaseUrl?: string,
 ): Promise<WasmBinding> {
     loading ??= (async () => {
-        const glue = await importGlue(await candidates())
+        const glue = await importGlue(await candidates(assetBaseUrl))
         await instantiate(glue, module)
         return glue.binding
     })().catch((error: unknown) => {
