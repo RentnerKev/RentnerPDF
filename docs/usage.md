@@ -1521,20 +1521,20 @@ try {
 }
 ```
 
-| Code                 | Meaning                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| `INVALID_DOCUMENT`   | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href` |
-| `FONT_NOT_FOUND`     | Text to draw but no font registered (`defaultFont: false` without `fonts`)                   |
-| `UNSUPPORTED_FONT`   | Font bytes that cannot be read                                                               |
-| `UNSUPPORTED_IMAGE`  | Image, SVG or letterhead bytes that cannot be decoded                                        |
-| `UNSUPPORTED_CLASS`  | A class or value problem in `strict` mode                                                    |
-| `LIMIT_EXCEEDED`     | A [limit](#limits) was hit                                                                   |
-| `INCOMPLETE_RENDER`  | The React render did not complete (an error or pending `<Suspense>` boundary)                |
-| `ABORTED`            | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it   |
-| `ENGINE_CLOSED`      | A method of an engine that [`close()`](#fonts-later-and-closing) released                    |
-| `STANDARD_VIOLATION` | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
+| Code                     | Meaning                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href` |
+| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                   |
+| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                               |
+| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                        |
+| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                    |
+| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                   |
+| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                |
+| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it   |
+| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                    |
+| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
 | `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments) |
-| `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
+| `INTERNAL`               | A bug in RentnerPDF; please report it                                                        |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 
@@ -1663,20 +1663,20 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 ### Not supported yet
 
-| Area          | Not supported in this release                                                                                                                                                                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Text          | Inline runs inside a paragraph (mixed styles, inline links, `Span`); vertical text; multi-column text flow; text indent; line clamping; truncation, white space and word breaking (parsed, rendering planned); decoration styles, thickness and offset                                           |
-| Typography    | Synthetic bold and italic; system fonts; hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts; inter-character justification for Chinese, Japanese and Thai; language-specific CJK font selection; Dutch hyphenation in the npm builds (an optional Rust feature) |
-| Emoji         | COLR and CBDT color fonts are tested; sbix and SVG-in-OpenType fonts are untested                                                                                                                                                                                                                |
-| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                           |
-| Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients (after 1.0)                                                                                            |
-| Pages         | Page references and tables of contents with page numbers; blank pages for `break-before-left` and `break-before-right`                                                                                                                                                                           |
-| Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                             |
-| Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine                                                                 |
-| Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                     |
-| PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                                                   |
-| Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                     |
-| Runtimes      | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins that copy the engine files for browser builds ([manual setup](#browser-assets)); React documents in the worker engine                                         |
+| Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text          | Inline runs inside a paragraph (mixed styles, inline links, `Span`); vertical text; multi-column text flow; text indent; line clamping; truncation, white space and word breaking (parsed, rendering planned); decoration styles, thickness and offset                                                |
+| Typography    | Synthetic bold and italic; system fonts; hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts; inter-character justification for Chinese, Japanese and Thai; language-specific CJK font selection; Dutch hyphenation in the npm builds (an optional Rust feature)      |
+| Emoji         | COLR and CBDT color fonts are tested; sbix and SVG-in-OpenType fonts are untested                                                                                                                                                                                                                     |
+| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                                |
+| Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients (after 1.0)                                                                                                 |
+| Pages         | Page references and tables of contents with page numbers; blank pages for `break-before-left` and `break-before-right`                                                                                                                                                                                |
+| Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
+| Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
+| Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |
+| PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                                                        |
+| Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
+| Runtimes      | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins that copy the engine files for browser builds ([manual setup](#browser-assets)); React documents in the worker engine                                              |
 
 See the [1.1.0 milestone](https://github.com/RentnerKev/RentnerPDF/milestone/1) for planned follow-ups.
 

@@ -137,7 +137,7 @@ const graphics = (
 | `bufferPages`, `switchToPage()`, the `pageAdded` event | `Page header`/`footer` with `<PageNumber />`, `<TotalPages />`, `<Marker />`; `first`, `odd`, `even`, `last` change them per page                     |
 | `doc.table()`                                          | `Table`/`Row`/`Cell` or `<Table data columns>`: repeated header rows, sums, running totals ([tables](usage.md#tables))                                |
 | `file(src, { name, type, description })`               | `Document attachments` with `mimeType`, `description` and `relationship` ([attachments](usage.md#pdfa-and-attachments))                               |
-| `subset: 'PDF/A-3b'`, `pdfVersion`                     | `standard="pdf-a-3b"` (PDF/A-1 to PDF/A-4, for example `2b` or `4f`), checked while writing: `STANDARD_VIOLATION` instead of a non-conforming file                           |
+| `subset: 'PDF/A-3b'`, `pdfVersion`                     | `standard="pdf-a-3b"` (PDF/A-1 to PDF/A-4, for example `2b` or `4f`), checked while writing: `STANDARD_VIOLATION` instead of a non-conforming file    |
 | `tagged`, `struct()`, `markContent()`, `displayTitle`  | `tagged` or `standard="pdf-ua-1"`: the structure tree comes from roles and `alt`; nothing is marked by hand ([accessibility](usage.md#accessibility)) |
 | `userPassword`, `ownerPassword`, `permissions`         | Not on the roadmap                                                                                                                                    |
 | AcroForm fields (`initForm()`, `formText()`)           | After 1.0                                                                                                                                             |
