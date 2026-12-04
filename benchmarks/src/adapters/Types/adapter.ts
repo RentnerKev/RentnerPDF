@@ -10,6 +10,7 @@ import type { Scenario, ScenarioId } from '../../scenarios/Types/scenario.ts'
  */
 export type LibraryId =
     | 'react-pdf'
+    | 'jspdf'
     | 'pdfkit'
     | 'pdfmake'
     | 'rentnerpdf'

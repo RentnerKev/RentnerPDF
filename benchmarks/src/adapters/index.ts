@@ -65,6 +65,19 @@ export const libraries: Record<LibraryId, Library> = {
             s12: 'the PDFKit adapter covers invoices, catalogs and charts',
         },
     },
+    jspdf: {
+        id: 'jspdf',
+        packageName: 'jspdf',
+        load: async () => (await import('./jspdf.ts')).jspdfAdapter,
+        unsupported: {
+            s3: 'the jsPDF adapter covers the one-page fixtures and image catalog',
+            s4: 'the jsPDF adapter covers the one-page fixtures and image catalog',
+            s6: 'the jsPDF adapter has no equivalent complex-script and color-emoji layout',
+            s7: 'the jsPDF adapter does not include an SVG renderer',
+            s11: 'the jsPDF adapter covers the one-page fixtures and image catalog',
+            s12: 'the jsPDF adapter covers the one-page fixtures and image catalog',
+        },
+    },
     rentnerpdf: {
         id: 'rentnerpdf',
         packageName: '@rentnerkev/pdf',
@@ -128,10 +141,15 @@ export const libraries: Record<LibraryId, Library> = {
     },
 }
 
-export const libraryIds: readonly LibraryId[] = [
+export const competitorIds: readonly LibraryId[] = [
     'react-pdf',
     'pdfmake',
     'pdfkit',
+    'jspdf',
+]
+
+export const libraryIds: readonly LibraryId[] = [
+    ...competitorIds,
     'rentnerpdf',
     'rentnerpdf-batch',
     'rentnerpdf-wasm',

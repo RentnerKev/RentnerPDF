@@ -1,3 +1,4 @@
+import { competitorIds } from '../adapters/index.ts'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
 import type { LibraryInfo, RunRecord } from '../measure/Types/result.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
@@ -11,11 +12,7 @@ const ours: ReadonlySet<LibraryId> = new Set([
     'rentnerpdf-wasm',
     'rentnerpdf-batch',
 ])
-const theirs: ReadonlySet<LibraryId> = new Set([
-    'react-pdf',
-    'pdfmake',
-    'pdfkit',
-])
+const theirs: ReadonlySet<LibraryId> = new Set(competitorIds)
 
 interface Comparison {
     readonly label: string
