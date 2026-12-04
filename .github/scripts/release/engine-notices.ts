@@ -36,10 +36,26 @@ interface EngineReceipt extends CargoEngineInputs {
     binarySha256: string
 }
 
+interface AssetLicense {
+    file: string
+    feature?: string
+    glyphListHeader?: boolean
+}
+
 const appendixHeading = '## Bundled Cargo dependencies'
 const cratesIo = 'registry+https://github.com/rust-lang/crates.io-index'
 const licenseFilename =
     /^(licen[cs]e|copying|notice|copyright|unlicense|authors)(?:$|[-_.])/i
+
+// Some crates distribute separate license texts for data embedded in their code.
+const embeddedAssetLicenses: Readonly<Record<string, AssetLicense>> = {
+    'hayro-cmap': { file: 'assets/LICENSE.txt', feature: 'embed-cmaps' },
+    'hayro-font': { file: 'assets/LICENSE_FOXIT', feature: 'embed-fonts' },
+    'hayro-interpret': { file: 'assets/CGATS_LICENSE.txt' },
+    'hayro-jpeg2000': { file: 'assets/LICENSE.txt' },
+    krilla: { file: 'icc/LICENSE' },
+    'read-fonts': { file: 'data/glyphlist.txt', glyphListHeader: true },
+}
 
 // Published crate archives omit these repository license files. Pin each
 // fallback to the source revision recorded in the archive's .cargo_vcs_info.json.
@@ -100,7 +116,22 @@ function packageLabel(crate: CargoPackage): string {
     return `${crate.name}@${crate.version}`
 }
 
-function readLicenseFiles(crate: CargoPackage): [name: string, text: string][] {
+function readAssetLicense(directory: string, asset: AssetLicense): string {
+    const text = readFileSync(join(directory, asset.file), 'utf8')
+    if (!asset.glyphListHeader) return text
+
+    // The generated Adobe glyph lookup includes data from this file. Copy its
+    // license header before the table description and glyph mappings.
+    const headerEnd = text.indexOf('\n# Name:')
+    if (headerEnd < 0)
+        throw new Error('Missing Adobe Glyph List license header')
+    return text.slice(0, headerEnd).replace(/^# ?/gm, '')
+}
+
+function readLicenseFiles(
+    crate: CargoPackage,
+    assetLicense?: AssetLicense,
+): [name: string, text: string][] {
     const directory = dirname(crate.manifest_path)
     const names = new Set(
         readdirSync(directory, { withFileTypes: true })
@@ -135,8 +166,15 @@ function readLicenseFiles(crate: CargoPackage): [name: string, text: string][] {
                 ),
             ])
     }
-    if (documents.length === 0 || documents.some(([, text]) => !text.trim()))
+    if (documents.length === 0)
         throw new Error(`Missing license text for ${packageLabel(crate)}`)
+    if (assetLicense)
+        documents.push([
+            assetLicense.file,
+            readAssetLicense(directory, assetLicense),
+        ])
+    if (documents.some(([, text]) => !text.trim()))
+        throw new Error(`Empty license text for ${packageLabel(crate)}`)
     return documents
 }
 
@@ -228,11 +266,19 @@ export function appendEngineNotices(
             })
         for (const { crate, features } of crates) {
             const local = workspace.has(crate.id)
-            let links = licenses.get(crate.id)
+            const asset = embeddedAssetLicenses[crate.name]
+            const assetLicense =
+                asset && (!asset.feature || features.includes(asset.feature))
+                    ? asset
+                    : undefined
+            const licenseKey = assetLicense
+                ? `${crate.id}\n${assetLicense.file}`
+                : crate.id
+            let links = licenses.get(licenseKey)
             if (links === undefined) {
                 links = local
                     ? '[LICENSE](LICENSE)'
-                    : readLicenseFiles(crate)
+                    : readLicenseFiles(crate, assetLicense)
                           .map(([name, text]) => {
                               const normalized = text
                                   .replaceAll('\r\n', '\n')
@@ -243,7 +289,7 @@ export function appendEngineNotices(
                               return `[${name}](#cargo-license-text-${number})`
                           })
                           .join(', ')
-                licenses.set(crate.id, links)
+                licenses.set(licenseKey, links)
             }
             const source =
                 crate.source === cratesIo
