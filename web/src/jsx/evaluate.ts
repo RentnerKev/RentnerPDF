@@ -391,6 +391,8 @@ function evaluateCustomCells(
             const rows: Item[][] = []
             result.set(column, rows)
             for (const [index, item] of data.entries()) {
+                // Renderers are user code like components: none runs after an abort.
+                throwIfAborted(evaluation.signal)
                 const value: unknown = runInScope(scope, () =>
                     Reflect.apply(render, undefined, [item, index]),
                 )

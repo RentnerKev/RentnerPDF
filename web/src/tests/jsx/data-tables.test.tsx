@@ -233,6 +233,36 @@ describe('Table with data and columns', () => {
         )
     })
 
+    test('no column cell renders after the signal aborts', async () => {
+        const controller = new AbortController()
+        const rendered: number[] = []
+        const error = await renderToIr(
+            <Document>
+                <Page>
+                    <Table
+                        data={bookings.slice(0, 5)}
+                        columns={[
+                            {
+                                key: 'text',
+                                cell: (_booking, index) => {
+                                    rendered.push(index)
+                                    if (index === 1) controller.abort()
+                                    return <Cell />
+                                },
+                            },
+                        ]}
+                    />
+                </Page>
+            </Document>,
+            { signal: controller.signal },
+        ).then(
+            () => undefined,
+            (reason: unknown) => reason,
+        )
+        expect(error).toMatchObject({ code: 'ABORTED' })
+        expect(rendered).toEqual([0, 1])
+    })
+
     test('element rows and custom cells render like the element table', async () => {
         const engine = await createEngine({ backend: 'native' })
         const rows = bookings.slice(0, 60)
