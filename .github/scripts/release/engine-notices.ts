@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
     engineInputsSuffix,
@@ -116,10 +116,7 @@ function packageLabel(crate: CargoPackage): string {
     return `${crate.name}@${crate.version}`
 }
 
-function readAssetLicense(directory: string, asset: AssetLicense): string {
-    const text = readFileSync(join(directory, asset.file), 'utf8')
-    if (!asset.glyphListHeader) return text
-
+function glyphListLicense(text: string): string {
     // The generated Adobe glyph lookup includes data from this file. Copy its
     // license header before the table description and glyph mappings.
     const headerEnd = text.indexOf('\n# Name:')
@@ -128,27 +125,78 @@ function readAssetLicense(directory: string, asset: AssetLicense): string {
     return text.slice(0, headerEnd).replace(/^# ?/gm, '')
 }
 
-function readLicenseFiles(
+function relativeLicensePath(root: string, path: string): string {
+    const name = relative(root, path)
+    if (isAbsolute(name) || name === '..' || name.startsWith(`..${sep}`))
+        throw new Error('License file is outside the Cargo source checkout')
+    return name.split(sep).join('/')
+}
+
+function readSourceLicense(
+    directory: string,
+    checkout: string | undefined,
+    name: string,
+): string {
+    let path = resolve(directory, name)
+    if (checkout) {
+        // Git can materialize symlinks as plain files on Windows. The index
+        // records their mode and the blob holds the link target on every host.
+        const git = (...args: string[]) =>
+            execFileSync('git', args, { cwd: checkout, encoding: 'utf8' })
+        const seen = new Set<string>()
+        while (true) {
+            const file = relativeLicensePath(checkout, path)
+            const entry = git(
+                '--literal-pathspecs',
+                'ls-files',
+                '--stage',
+                '--',
+                file,
+            )
+            const target = /^120000 ([0-9a-f]+) 0\t/.exec(entry)?.[1]
+            if (!target) break
+            if (seen.has(file))
+                throw new Error(`Cyclic license symlink at ${file}`)
+            seen.add(file)
+            path = resolve(dirname(path), git('cat-file', 'blob', target))
+        }
+    }
+    const real = realpathSync(path)
+    relativeLicensePath(checkout ?? directory, real)
+    return readFileSync(real, 'utf8')
+}
+
+export function readLicenseFiles(
     crate: CargoPackage,
     assetLicense?: AssetLicense,
 ): [name: string, text: string][] {
-    const directory = dirname(crate.manifest_path)
+    const directory = realpathSync(dirname(crate.manifest_path))
+    const checkout = crate.source?.startsWith('git+')
+        ? realpathSync(
+              execFileSync('git', ['rev-parse', '--show-toplevel'], {
+                  cwd: directory,
+                  encoding: 'utf8',
+              }).trimEnd(),
+          )
+        : undefined
+    const readLicense = (file: string) =>
+        readSourceLicense(directory, checkout, file)
     const names = new Set(
         readdirSync(directory, { withFileTypes: true })
             .filter(
-                (entry) => entry.isFile() && licenseFilename.test(entry.name),
+                (entry) =>
+                    (entry.isFile() || entry.isSymbolicLink()) &&
+                    licenseFilename.test(entry.name),
             )
             .map((entry) => entry.name),
     )
     if (crate.license_file) {
         const path = relative(directory, resolve(directory, crate.license_file))
-        if (isAbsolute(path) || path === '..' || path.startsWith(`..${sep}`))
-            throw new Error(`License file is outside ${packageLabel(crate)}`)
         names.add(path.split(sep).join('/'))
     }
     const documents: [string, string][] = [...names]
         .toSorted()
-        .map((name) => [name, readFileSync(join(directory, name), 'utf8')])
+        .map((name) => [name, readLicense(name)])
     const fallback = missingRegistryLicenses[packageLabel(crate)]
     if (documents.length === 0 && crate.source === cratesIo && fallback) {
         const vcs = JSON.parse(
@@ -168,11 +216,13 @@ function readLicenseFiles(
     }
     if (documents.length === 0)
         throw new Error(`Missing license text for ${packageLabel(crate)}`)
-    if (assetLicense)
+    if (assetLicense) {
+        const text = readLicense(assetLicense.file)
         documents.push([
             assetLicense.file,
-            readAssetLicense(directory, assetLicense),
+            assetLicense.glyphListHeader ? glyphListLicense(text) : text,
         ])
+    }
     if (documents.some(([, text]) => !text.trim()))
         throw new Error(`Empty license text for ${packageLabel(crate)}`)
     return documents
