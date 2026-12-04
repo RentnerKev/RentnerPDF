@@ -37,7 +37,7 @@ const environmentPath = (): string | undefined =>
  * keeps bundlers from copying it into client output (browsers use
  * `assetBaseUrl` or a copy step instead).
  */
-const glueUrl = (assetBaseUrl: string | undefined): string =>
+const glueUrl = (assetBaseUrl?: string): string =>
     assetBaseUrl === undefined
         ? new URL(
               /* @vite-ignore */ './pkg/rentnerpdf_wasm.js',
@@ -106,7 +106,7 @@ async function instantiate(
         // server file tracers (Next.js, Nitro), which follow the glue only
         // as a file, not into its code.
         const path =
-            url === glueUrl(undefined)
+            url === glueUrl()
                 ? new URL(
                       /* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm',
                       import.meta.url,
