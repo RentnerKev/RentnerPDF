@@ -2,6 +2,7 @@
 // `init` (again after a failure), requests answered in arrival order, and
 // messages of other protocols ignored.
 import { afterEach, describe, expect, test } from 'bun:test'
+import { engineError } from '../../engine/errors.ts'
 import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
 import { serveWorker } from '../../worker/serve.ts'
 import type { WorkerEngineInit } from '../../worker/Types/protocol.ts'
@@ -41,7 +42,9 @@ function serve(failures = 0) {
     let opened = 0
     serveWorker(channel.port2, async () => {
         opened++
-        if (opened <= failures) throw new Error('UNSUPPORTED_FONT: broken')
+        if (opened <= failures) {
+            throw engineError('UNSUPPORTED_FONT', 'broken')
+        }
         return fakeBackend(log)
     })
     const answers: { id: number; type: string; error?: { message: string } }[] =

@@ -44,9 +44,8 @@ const withComponentStack = (error: unknown, stack?: string): unknown => {
 }
 
 /**
- * Errors in the engine's format (`CODE: message (at path)`) become
- * `RentnerPdfError`s; errors thrown by components stay unchanged. Both keep
- * React's component stack.
+ * Engine errors (with engine error data) become `RentnerPdfError`s; errors
+ * thrown by components stay unchanged. Both keep React's component stack.
  */
 const toError = (error: unknown, stack?: string): unknown => {
     const converted = toRentnerPdfError(error)

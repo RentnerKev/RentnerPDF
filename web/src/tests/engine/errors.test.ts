@@ -1,11 +1,24 @@
 import { describe, expect, test } from 'bun:test'
-import { RentnerPdfError, toRentnerPdfError } from '../../engine/errors.ts'
+import {
+    engineError,
+    readEngineError,
+    RentnerPdfError,
+    toRentnerPdfError,
+    withEngineErrorData,
+} from '../../engine/errors.ts'
+import { fromWorkerError, toWorkerError } from '../../worker/protocol.ts'
+
+/** An error shaped like the bindings' errors, with raw engine data. */
+const bindingError = (data: unknown): Error =>
+    Object.assign(new Error('engine text'), { rentnerpdf: data })
 
 describe('toRentnerPdfError', () => {
-    test('parses code, message and path from binding errors', () => {
-        const cause = new Error(
-            'LIMIT_EXCEEDED: nodes are nested deeper than 2 levels (at pages[0].children[0])',
-        )
+    test('reads code, message and path from the engine error data', () => {
+        const cause = bindingError({
+            code: 'LIMIT_EXCEEDED',
+            message: 'nodes are nested deeper than 2 levels',
+            path: 'pages[0].children[0]',
+        })
         const error = toRentnerPdfError(cause)
         expect(error).toBeInstanceOf(RentnerPdfError)
         expect(error).toMatchObject({
@@ -19,7 +32,10 @@ describe('toRentnerPdfError', () => {
 
     test('keeps multi-line messages without a path', () => {
         const error = toRentnerPdfError(
-            new Error('INVALID_DOCUMENT: expected value\nat line 1 column 2'),
+            bindingError({
+                code: 'INVALID_DOCUMENT',
+                message: 'expected value\nat line 1 column 2',
+            }),
         )
         expect(error).toMatchObject({
             code: 'INVALID_DOCUMENT',
@@ -28,11 +44,14 @@ describe('toRentnerPdfError', () => {
         })
     })
 
-    test('reads the warning code of strict mode errors', () => {
+    test('reads the warning code of strict mode errors from the details', () => {
         const error = toRentnerPdfError(
-            new Error(
-                'UNSUPPORTED_CLASS[UNKNOWN_CLASS]: `pading-4` is not a class (at pages[0].children[0])',
-            ),
+            bindingError({
+                code: 'UNSUPPORTED_CLASS',
+                message: '`pading-4` is not a class',
+                path: 'pages[0].children[0]',
+                details: { warning: 'UNKNOWN_CLASS' },
+            }),
         )
         expect(error).toMatchObject({
             code: 'UNSUPPORTED_CLASS',
@@ -41,11 +60,15 @@ describe('toRentnerPdfError', () => {
             message: '`pading-4` is not a class (at pages[0].children[0])',
         })
         // Errors not made from a warning have none.
-        const plain = toRentnerPdfError(new Error('INTERNAL: boom'))
+        const plain = toRentnerPdfError(engineError('INTERNAL', 'boom'))
         expect(Object.keys(plain as object)).not.toContain('warning')
         // A warning code the package does not know is left out.
         const unknown = toRentnerPdfError(
-            new Error('INVALID_DOCUMENT[NEW_WARNING]: x'),
+            bindingError({
+                code: 'INVALID_DOCUMENT',
+                message: 'x',
+                details: { warning: 'NEW_WARNING' },
+            }),
         )
         expect(unknown).toMatchObject({
             code: 'INVALID_DOCUMENT',
@@ -54,9 +77,19 @@ describe('toRentnerPdfError', () => {
         expect(Object.keys(unknown as object)).not.toContain('warning')
     })
 
-    test('returns unrelated errors unchanged', () => {
-        const unrelated = new Error('NOT_OURS: something else')
-        expect(toRentnerPdfError(unrelated)).toBe(unrelated)
+    test('returns errors without valid engine data unchanged', () => {
+        const cases = [
+            new Error('NOT_OURS: something else'),
+            // The message is never parsed.
+            new Error('INTERNAL: looks like an engine error (at pages[0])'),
+            bindingError({ code: 'NOT_A_CODE', message: 'x' }),
+            bindingError({ code: 'INTERNAL' }),
+            bindingError({ code: 'INTERNAL', message: 'x', path: 3 }),
+            bindingError('INTERNAL'),
+        ]
+        for (const unrelated of cases) {
+            expect(toRentnerPdfError(unrelated)).toBe(unrelated)
+        }
         expect(toRentnerPdfError('text')).toBe('text')
     })
 
@@ -68,7 +101,7 @@ describe('toRentnerPdfError', () => {
         }
         const paths: string[] = []
         const error = toRentnerPdfError(
-            new Error('FONT_NOT_FOUND: no font (at pages[0].children[1])'),
+            engineError('FONT_NOT_FOUND', 'no font', 'pages[0].children[1]'),
             (path) => {
                 paths.push(path)
                 return source
@@ -81,6 +114,67 @@ describe('toRentnerPdfError', () => {
             source,
             message: 'no font (at pages[0].children[1], invoice.tsx:12:9)',
         })
+    })
+})
+
+describe('engine error data', () => {
+    test('engineError writes the engine text and its data', () => {
+        const cause = new Error('cause')
+        const error = engineError(
+            'INVALID_DOCUMENT',
+            'bad src',
+            'pages[0].children[0].src',
+            { cause },
+        )
+        expect(error.message).toBe(
+            'INVALID_DOCUMENT: bad src (at pages[0].children[0].src)',
+        )
+        expect(error.cause).toBe(cause)
+        expect(readEngineError(error)).toEqual({
+            code: 'INVALID_DOCUMENT',
+            message: 'bad src',
+            path: 'pages[0].children[0].src',
+        })
+        expect(engineError('INTERNAL', 'boom').message).toBe('INTERNAL: boom')
+    })
+
+    test('keeps only string details', () => {
+        expect(
+            readEngineError(
+                bindingError({
+                    code: 'INVALID_DOCUMENT',
+                    message: 'x',
+                    details: { warning: 'UNKNOWN_ROLE', count: 3 },
+                }),
+            ),
+        ).toEqual({
+            code: 'INVALID_DOCUMENT',
+            message: 'x',
+            details: { warning: 'UNKNOWN_ROLE' },
+        })
+    })
+
+    test('crosses the render worker boundary with the error', () => {
+        const thrown = withEngineErrorData(new Error('engine text'), {
+            code: 'UNSUPPORTED_CLASS',
+            message: 'unknown class',
+            path: 'pages[0].children[0].className',
+            details: { warning: 'UNKNOWN_CLASS' },
+        })
+        // The report is structured-cloned to the page.
+        const reported = structuredClone(toWorkerError(thrown))
+        const rebuilt = fromWorkerError(reported)
+        expect(rebuilt.message).toBe('engine text')
+        expect(toRentnerPdfError(rebuilt)).toMatchObject({
+            code: 'UNSUPPORTED_CLASS',
+            path: 'pages[0].children[0].className',
+            warning: 'UNKNOWN_CLASS',
+        })
+        // Other errors cross without engine data.
+        const plain = fromWorkerError(
+            structuredClone(toWorkerError(new Error('INTERNAL: x'))),
+        )
+        expect(toRentnerPdfError(plain)).toBe(plain)
     })
 })
 

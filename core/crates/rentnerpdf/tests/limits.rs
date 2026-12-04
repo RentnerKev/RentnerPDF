@@ -5,6 +5,8 @@
 
 mod common;
 
+use std::sync::{Arc, mpsc};
+
 use common::noto_sans;
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits};
 
@@ -133,16 +135,27 @@ fn unlimited_lifts_every_configurable_limit() {
 
 #[test]
 fn the_parsers_keep_their_fixed_depth_with_unlimited_limits() {
-    // serde_json reads at most 128 nested values: two per node level.
-    let depth = 100;
-    let mut json = String::from(r#"{"t":"text","text":"x"}"#);
-    for _ in 0..depth {
-        json = format!(r#"{{"t":"view","children":[{json}]}}"#);
-    }
-    let json = format!(r#"{{"v":1,"pages":[{{"children":[{json}]}}]}}"#);
-    let error = limited(Limits::unlimited())
-        .render(&json)
-        .expect_err("too deep for the parser");
+    // serde_json reads at most 128 nested values: two per node level, five
+    // around the nodes. Nodes are decoded in place, so a document beyond
+    // that depth takes as much stack as the deepest one the parser reads;
+    // both fit the render threads hosts render on.
+    let nested = |depth: usize| {
+        let mut json = String::from(r#"{"t":"text","text":"x"}"#);
+        for _ in 0..depth {
+            json = format!(r#"{{"t":"view","children":[{json}]}}"#);
+        }
+        format!(r#"{{"v":1,"pages":[{{"children":[{json}]}}]}}"#)
+    };
+    let engine = Arc::new(limited(Limits::unlimited()));
+    let (sender, receiver) = mpsc::channel();
+    engine.spawn(move |engine| {
+        let deepest = engine.render(&nested(61)).map(drop);
+        let deeper = engine.render(&nested(100)).map(drop);
+        sender.send((deepest, deeper)).expect("the test waits");
+    });
+    let (deepest, deeper) = receiver.recv().expect("render thread");
+    deepest.expect("the deepest document the parser reads");
+    let error = deeper.expect_err("too deep for the parser");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
 }
 

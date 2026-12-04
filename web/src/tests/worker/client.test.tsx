@@ -5,7 +5,7 @@
 // registered later take their turn with the renders.
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { Document, Page, Text } from '../../components/components.ts'
-import { RentnerPdfError } from '../../engine/errors.ts'
+import { engineError, RentnerPdfError } from '../../engine/errors.ts'
 import { document, image, page, svg, table, text } from '../../ir/factories.ts'
 import { createWorkerEngine } from '../../worker/client.ts'
 import { isWorkerRequest, WORKER_PROTOCOL } from '../../worker/protocol.ts'
@@ -317,8 +317,10 @@ describe('createWorkerEngine', () => {
     test('engine errors become RentnerPdfErrors with path and JSX source', async () => {
         const worker = serve({
             render: () => {
-                throw new Error(
-                    'UNSUPPORTED_CLASS: unknown class pading-4 (at pages[0].children[0])',
+                throw engineError(
+                    'UNSUPPORTED_CLASS',
+                    'unknown class pading-4',
+                    'pages[0].children[0]',
                 )
             },
         })
@@ -366,7 +368,7 @@ describe('createWorkerEngine', () => {
     test('a failed engine creation rejects and closes the worker', async () => {
         const worker = serve({
             open: async () => {
-                throw new Error('UNSUPPORTED_FONT: not a font file')
+                throw engineError('UNSUPPORTED_FONT', 'not a font file')
             },
         })
         const error = await settle(createWorkerEngine({ worker: worker.port }))

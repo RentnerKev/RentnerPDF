@@ -1,8 +1,8 @@
 //! Node-API binding for the RentnerPDF engine (Node.js, Bun, Deno).
 //!
-//! Errors carry the engine's stable code as message prefix
-//! (`INVALID_DOCUMENT: …`); the TypeScript layer turns it into
-//! `RentnerPdfError.code`. Assets (image bytes) travel as separate buffers
+//! Engine errors are JavaScript errors with a `rentnerpdf` property that
+//! holds their code, message, IR path and details (see `js_error`); the
+//! TypeScript layer turns them into `RentnerPdfError`s. Assets (image bytes) travel as separate buffers
 //! next to the IR JSON (D-06), or next to the markup of the React path
 //! (`renderMarkup`, D-09). Asynchronous renders run on the engine's own
 //! render threads (concurrency model), not on the libuv pool; a
@@ -15,53 +15,82 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use napi::bindgen_prelude::{Buffer, ClassInstance, Object, Uint8Array};
-use napi::{Env, Error, Result, Status};
+use napi::{Env, Error, JsValue, Result, Status};
 use napi_derive::napi;
+use rentnerpdf::ErrorCode;
 
-fn to_napi(error: &rentnerpdf::Error) -> Error {
-    Error::new(Status::GenericFailure, error.to_string())
+/// What the binding's own steps return: engine errors stay typed until they
+/// reach JavaScript.
+type EngineResult<T> = std::result::Result<T, rentnerpdf::Error>;
+
+/// The JavaScript error for an engine error: an `Error` whose message is the
+/// engine's text (`CODE: message (at path)`) and whose `rentnerpdf` property
+/// holds the fields the TypeScript layer reads (`web/src/engine/errors.ts`):
+/// `code`, `message` without code and path, `path` when known, and
+/// `details`, the error's code-specific facts as strings.
+fn js_error(env: &Env, error: &rentnerpdf::Error) -> Error {
+    let built = env
+        .create_error(Error::new(Status::GenericFailure, error.to_string()))
+        .and_then(|mut object| {
+            object.set("rentnerpdf", error_fields(env, error)?)?;
+            Ok(object)
+        });
+    match built {
+        Ok(object) => Error::from(object.to_unknown()),
+        // The environment cannot build objects (it is shutting down).
+        Err(failure) => failure,
+    }
 }
 
-fn closed() -> Error {
-    Error::new(
-        Status::GenericFailure,
-        format!(
-            "{}: the engine is closed; create a new engine",
-            rentnerpdf::ErrorCode::EngineClosed
-        ),
+fn error_fields<'env>(env: &'env Env, error: &rentnerpdf::Error) -> Result<Object<'env>> {
+    let mut fields = Object::new(env)?;
+    fields.set("code", error.code().as_str())?;
+    fields.set("message", error.message())?;
+    if let Some(path) = error.path() {
+        fields.set("path", path)?;
+    }
+    let mut details = error.details().peekable();
+    if details.peek().is_some() {
+        let mut object = Object::new(env)?;
+        for (name, value) in details {
+            object.set(name, value)?;
+        }
+        fields.set("details", object)?;
+    }
+    Ok(fields)
+}
+
+fn closed() -> rentnerpdf::Error {
+    rentnerpdf::Error::new(
+        ErrorCode::EngineClosed,
+        "the engine is closed; create a new engine",
     )
 }
 
 /// Turns an unwinding engine panic into an `INTERNAL` error at the host boundary.
-fn guarded<T>(operation: impl FnOnce() -> std::result::Result<T, rentnerpdf::Error>) -> Result<T> {
-    match catch_unwind(AssertUnwindSafe(operation)) {
-        Ok(result) => result.map_err(|error| to_napi(&error)),
-        Err(payload) => {
-            let message = payload
-                .downcast_ref::<&str>()
-                .map(|message| (*message).to_owned())
-                .or_else(|| payload.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "unknown panic".to_owned());
-            Err(Error::new(
-                Status::GenericFailure,
-                format!("INTERNAL: the engine panicked: {message}"),
-            ))
-        }
-    }
+fn guarded<T>(operation: impl FnOnce() -> EngineResult<T>) -> EngineResult<T> {
+    catch_unwind(AssertUnwindSafe(operation)).unwrap_or_else(|payload| {
+        let message = payload
+            .downcast_ref::<&str>()
+            .map(|message| (*message).to_owned())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "unknown panic".to_owned());
+        Err(rentnerpdf::Error::new(
+            ErrorCode::Internal,
+            format!("the engine panicked: {message}"),
+        ))
+    })
 }
 
 fn check_input(
     engine: &rentnerpdf::Engine,
     input: &[u8],
     assets: Option<&[Uint8Array]>,
-) -> Result<()> {
-    engine
-        .limits()
-        .check_input_sizes(
-            input.len(),
-            assets.unwrap_or_default().iter().map(|asset| asset.len()),
-        )
-        .map_err(|error| to_napi(&error))
+) -> EngineResult<()> {
+    engine.limits().check_input_sizes(
+        input.len(),
+        assets.unwrap_or_default().iter().map(|asset| asset.len()),
+    )
 }
 
 /// Copies the asset buffers: the engine owns them while it writes the PDF,
@@ -111,7 +140,7 @@ pub struct NativeDebugPath {
 /// traced back to components. Invalid markup gives the paths read before
 /// the problem.
 #[napi]
-pub fn markup_debug_paths(markup: Uint8Array) -> Result<Vec<NativeDebugPath>> {
+pub fn markup_debug_paths(env: &Env, markup: Uint8Array) -> Result<Vec<NativeDebugPath>> {
     guarded(|| {
         Ok(
             rentnerpdf::markup::debug_paths(&markup, &rentnerpdf::Limits::default())
@@ -123,6 +152,7 @@ pub fn markup_debug_paths(markup: Uint8Array) -> Result<Vec<NativeDebugPath>> {
                 .collect(),
         )
     })
+    .map_err(|error| js_error(env, &error))
 }
 
 /// What a render renders: IR JSON, or markup with its channel.
@@ -223,15 +253,15 @@ pub struct NativeLimits {
     pub max_font_bytes: Option<f64>,
 }
 
-fn invalid_limit() -> Error {
-    Error::new(
-        Status::GenericFailure,
-        "INVALID_DOCUMENT: a resource limit must be non-negative or Infinity",
+fn invalid_limit() -> rentnerpdf::Error {
+    rentnerpdf::Error::new(
+        ErrorCode::InvalidDocument,
+        "a resource limit must be non-negative or Infinity",
     )
 }
 
 /// Finite values truncate and saturate below the unlimited sentinel.
-fn limit_usize(value: Option<f64>, default: usize) -> Result<usize> {
+fn limit_usize(value: Option<f64>, default: usize) -> EngineResult<usize> {
     match value {
         Some(f64::INFINITY) => Ok(usize::MAX),
         Some(value) if value >= 0.0 => Ok((value as usize).min(usize::MAX - 1)),
@@ -240,7 +270,7 @@ fn limit_usize(value: Option<f64>, default: usize) -> Result<usize> {
     }
 }
 
-fn limit_u64(value: Option<f64>, default: u64) -> Result<u64> {
+fn limit_u64(value: Option<f64>, default: u64) -> EngineResult<u64> {
     match value {
         Some(f64::INFINITY) => Ok(u64::MAX),
         Some(value) if value >= 0.0 => Ok((value as u64).min(u64::MAX - 1)),
@@ -249,7 +279,7 @@ fn limit_u64(value: Option<f64>, default: u64) -> Result<u64> {
     }
 }
 
-fn limits(limits: Option<&NativeLimits>) -> Result<rentnerpdf::Limits> {
+fn limits(limits: Option<&NativeLimits>) -> EngineResult<rentnerpdf::Limits> {
     let defaults = rentnerpdf::Limits::default();
     let Some(limits) = limits else {
         return Ok(defaults);
@@ -451,9 +481,9 @@ impl Job {
         assets: Option<&[Uint8Array]>,
         format: Format,
         cancel: Option<&ClassInstance<'_, NativeCancelToken>>,
-    ) -> Result<Self> {
+    ) -> EngineResult<Self> {
         if let Some(cancel) = cancel {
-            cancel.token.check().map_err(|error| to_napi(&error))?;
+            cancel.token.check()?;
         }
         check_input(engine, input, assets)?;
         Ok(Self {
@@ -465,7 +495,7 @@ impl Job {
         })
     }
 
-    fn render(self, engine: &rentnerpdf::Engine) -> Result<rentnerpdf::RenderOutput> {
+    fn render(self, engine: &rentnerpdf::Engine) -> EngineResult<rentnerpdf::RenderOutput> {
         let Self {
             input,
             assets,
@@ -484,10 +514,195 @@ impl NativeEngine {
     /// `fonts` does not define. Threads start with the first render.
     #[napi(constructor)]
     pub fn new(
+        env: &Env,
         fonts: Vec<Uint8Array>,
         default_fonts: Option<Vec<Uint8Array>>,
         options: Option<NativeEngineOptions>,
     ) -> Result<Self> {
+        Self::create(fonts, default_fonts, options).map_err(|error| js_error(env, &error))
+    }
+
+    /// Registers another font for the renders called from now on; renders
+    /// already called keep their fonts. The default family stays that of
+    /// the engine's first font.
+    #[napi]
+    pub fn register_font(&self, env: &Env, font: Uint8Array) -> Result<()> {
+        self.engine()
+            .and_then(|engine| {
+                guarded(|| {
+                    engine
+                        .limits()
+                        .check_font_size(font.len(), engine.fonts().faces().len())?;
+                    engine.register_font(font.to_vec())
+                })
+            })
+            .map_err(|error| js_error(env, &error))
+    }
+
+    /// Drops this handle to the engine: later calls fail with
+    /// `ENGINE_CLOSED`. Renders already called keep the engine alive until
+    /// they settle (cancel them with their tokens to stop them sooner);
+    /// then its caches and threads are freed. Closing twice does nothing.
+    #[napi]
+    pub fn close(&mut self) {
+        self.inner = None;
+    }
+
+    /// Whether `close()` was called.
+    #[napi(getter)]
+    pub fn closed(&self) -> bool {
+        self.inner.is_none()
+    }
+
+    /// `INVALID_THEME` warnings for the parts of the theme the engine
+    /// could not read.
+    #[napi]
+    pub fn theme_warnings(&self, env: &Env) -> Result<Vec<NativeWarning>> {
+        Ok(self
+            .open(env)?
+            .theme_warnings()
+            .iter()
+            .map(native_warning)
+            .collect())
+    }
+
+    /// The engine's thread count.
+    #[napi(getter)]
+    pub fn threads(&self, env: &Env) -> Result<u32> {
+        Ok(u32::try_from(self.open(env)?.threads()).unwrap_or(u32::MAX))
+    }
+
+    /// Cache sizes and hit counts, and the renders in progress.
+    #[napi]
+    pub fn stats(&self, env: &Env) -> Result<NativeEngineStats> {
+        let stats = self.open(env)?.stats();
+        Ok(NativeEngineStats {
+            shaped_runs: stats.shaped_runs as f64,
+            shaped_run_hits: stats.shaped_run_hits as f64,
+            shaped_run_misses: stats.shaped_run_misses as f64,
+            image_cache_bytes: stats.image_cache_bytes as f64,
+            renders_active: stats.renders_active as f64,
+            renders_queued: stats.renders_queued as f64,
+        })
+    }
+
+    /// Renders UTF-8 IR JSON on the calling thread; `assets` are the
+    /// buffers image nodes reference by index.
+    #[napi]
+    pub fn render_sync(
+        &self,
+        env: &Env,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+    ) -> Result<Buffer> {
+        self.render_on_caller(&input, assets.as_deref(), Format::Json)
+            .map_err(|error| js_error(env, &error))
+    }
+
+    /// Renders React markup (`@rentnerkev/pdf/react`) on the calling
+    /// thread; `channel` says which assets hold the columnar channel.
+    #[napi]
+    pub fn render_markup_sync(
+        &self,
+        env: &Env,
+        markup: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        channel: Option<NativeDataChannel>,
+    ) -> Result<Buffer> {
+        self.render_on_caller(&markup, assets.as_deref(), Format::markup(channel))
+            .map_err(|error| js_error(env, &error))
+    }
+
+    /// Renders UTF-8 IR JSON on the engine's render threads. The input
+    /// and the assets are copied, because borrowed JavaScript memory is
+    /// only valid during the call.
+    #[napi(ts_return_type = "Promise<Buffer>")]
+    pub fn render<'env>(
+        &self,
+        env: &'env Env,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let job = Job::new(
+            self.open(env)?,
+            &input,
+            assets.as_deref(),
+            Format::Json,
+            cancel.as_ref(),
+        );
+        self.spawn_pdf(env, job)
+    }
+
+    /// Renders like `render` and also returns the page count, the
+    /// warnings and the wrap diagnostics.
+    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
+    pub fn render_detailed<'env>(
+        &self,
+        env: &'env Env,
+        input: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let job = Job::new(
+            self.open(env)?,
+            &input,
+            assets.as_deref(),
+            Format::Json,
+            cancel.as_ref(),
+        );
+        self.spawn_detailed(env, job)
+    }
+
+    /// Renders React markup on the engine's render threads, like `render`.
+    #[napi(ts_return_type = "Promise<Buffer>")]
+    pub fn render_markup<'env>(
+        &self,
+        env: &'env Env,
+        markup: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        channel: Option<NativeDataChannel>,
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let format = Format::markup(channel);
+        let job = Job::new(
+            self.open(env)?,
+            &markup,
+            assets.as_deref(),
+            format,
+            cancel.as_ref(),
+        );
+        self.spawn_pdf(env, job)
+    }
+
+    /// Renders React markup like `renderDetailed`.
+    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
+    pub fn render_markup_detailed<'env>(
+        &self,
+        env: &'env Env,
+        markup: Uint8Array,
+        assets: Option<Vec<Uint8Array>>,
+        channel: Option<NativeDataChannel>,
+        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
+    ) -> Result<Object<'env>> {
+        let format = Format::markup(channel);
+        let job = Job::new(
+            self.open(env)?,
+            &markup,
+            assets.as_deref(),
+            format,
+            cancel.as_ref(),
+        );
+        self.spawn_detailed(env, job)
+    }
+}
+
+impl NativeEngine {
+    fn create(
+        fonts: Vec<Uint8Array>,
+        default_fonts: Option<Vec<Uint8Array>>,
+        options: Option<NativeEngineOptions>,
+    ) -> EngineResult<Self> {
         let engine_limits = limits(options.as_ref().and_then(|options| options.limits.as_ref()))?;
         guarded(|| {
             for (index, font) in fonts
@@ -534,205 +749,59 @@ impl NativeEngine {
         })
     }
 
-    /// Registers another font for the renders called from now on; renders
-    /// already called keep their fonts. The default family stays that of
-    /// the engine's first font.
-    #[napi]
-    pub fn register_font(&self, font: Uint8Array) -> Result<()> {
-        let engine = self.engine()?;
-        guarded(|| {
-            engine
-                .limits()
-                .check_font_size(font.len(), engine.fonts().faces().len())?;
-            engine.register_font(font.to_vec())
-        })
-    }
-
-    /// Drops this handle to the engine: later calls fail with
-    /// `ENGINE_CLOSED`. Renders already called keep the engine alive until
-    /// they settle (cancel them with their tokens to stop them sooner);
-    /// then its caches and threads are freed. Closing twice does nothing.
-    #[napi]
-    pub fn close(&mut self) {
-        self.inner = None;
-    }
-
-    /// Whether `close()` was called.
-    #[napi(getter)]
-    pub fn closed(&self) -> bool {
-        self.inner.is_none()
-    }
-
-    /// `INVALID_THEME` warnings for the parts of the theme the engine
-    /// could not read.
-    #[napi]
-    pub fn theme_warnings(&self) -> Result<Vec<NativeWarning>> {
-        Ok(self
-            .engine()?
-            .theme_warnings()
-            .iter()
-            .map(native_warning)
-            .collect())
-    }
-
-    /// The engine's thread count.
-    #[napi(getter)]
-    pub fn threads(&self) -> Result<u32> {
-        Ok(u32::try_from(self.engine()?.threads()).unwrap_or(u32::MAX))
-    }
-
-    /// Cache sizes and hit counts, and the renders in progress.
-    #[napi]
-    pub fn stats(&self) -> Result<NativeEngineStats> {
-        let stats = self.engine()?.stats();
-        Ok(NativeEngineStats {
-            shaped_runs: stats.shaped_runs as f64,
-            shaped_run_hits: stats.shaped_run_hits as f64,
-            shaped_run_misses: stats.shaped_run_misses as f64,
-            image_cache_bytes: stats.image_cache_bytes as f64,
-            renders_active: stats.renders_active as f64,
-            renders_queued: stats.renders_queued as f64,
-        })
-    }
-
-    /// Renders UTF-8 IR JSON on the calling thread; `assets` are the
-    /// buffers image nodes reference by index.
-    #[napi]
-    pub fn render_sync(
-        &self,
-        input: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-    ) -> Result<Buffer> {
-        let engine = self.engine()?;
-        check_input(engine, &input, assets.as_deref())?;
-        let input = Format::Json.input(&input, copy_assets(assets.as_deref()), None);
-        guarded(|| engine.render(input)).map(Buffer::from)
-    }
-
-    /// Renders React markup (`@rentnerkev/pdf/react`) on the calling
-    /// thread; `channel` says which assets hold the columnar channel.
-    #[napi]
-    pub fn render_markup_sync(
-        &self,
-        markup: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-        channel: Option<NativeDataChannel>,
-    ) -> Result<Buffer> {
-        let engine = self.engine()?;
-        check_input(engine, &markup, assets.as_deref())?;
-        let input = Format::markup(channel).input(&markup, copy_assets(assets.as_deref()), None);
-        guarded(|| engine.render(input)).map(Buffer::from)
-    }
-
-    /// Renders UTF-8 IR JSON on the engine's render threads. The input
-    /// and the assets are copied, because borrowed JavaScript memory is
-    /// only valid during the call.
-    #[napi(ts_return_type = "Promise<Buffer>")]
-    pub fn render<'env>(
-        &self,
-        env: &'env Env,
-        input: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
-    ) -> Result<Object<'env>> {
-        let job = Job::new(
-            self.engine()?,
-            &input,
-            assets.as_deref(),
-            Format::Json,
-            cancel.as_ref(),
-        );
-        self.spawn_pdf(env, job)
-    }
-
-    /// Renders like `render` and also returns the page count, the
-    /// warnings and the wrap diagnostics.
-    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
-    pub fn render_detailed<'env>(
-        &self,
-        env: &'env Env,
-        input: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
-    ) -> Result<Object<'env>> {
-        let job = Job::new(
-            self.engine()?,
-            &input,
-            assets.as_deref(),
-            Format::Json,
-            cancel.as_ref(),
-        );
-        self.spawn_detailed(env, job)
-    }
-
-    /// Renders React markup on the engine's render threads, like `render`.
-    #[napi(ts_return_type = "Promise<Buffer>")]
-    pub fn render_markup<'env>(
-        &self,
-        env: &'env Env,
-        markup: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-        channel: Option<NativeDataChannel>,
-        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
-    ) -> Result<Object<'env>> {
-        let format = Format::markup(channel);
-        let job = Job::new(
-            self.engine()?,
-            &markup,
-            assets.as_deref(),
-            format,
-            cancel.as_ref(),
-        );
-        self.spawn_pdf(env, job)
-    }
-
-    /// Renders React markup like `renderDetailed`.
-    #[napi(ts_return_type = "Promise<NativeRenderResult>")]
-    pub fn render_markup_detailed<'env>(
-        &self,
-        env: &'env Env,
-        markup: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-        channel: Option<NativeDataChannel>,
-        cancel: Option<ClassInstance<'_, NativeCancelToken>>,
-    ) -> Result<Object<'env>> {
-        let format = Format::markup(channel);
-        let job = Job::new(
-            self.engine()?,
-            &markup,
-            assets.as_deref(),
-            format,
-            cancel.as_ref(),
-        );
-        self.spawn_detailed(env, job)
-    }
-}
-
-impl NativeEngine {
     /// The engine, or `ENGINE_CLOSED` after `close()`.
-    fn engine(&self) -> Result<&Arc<rentnerpdf::Engine>> {
+    fn engine(&self) -> EngineResult<&Arc<rentnerpdf::Engine>> {
         self.inner.as_ref().ok_or_else(closed)
     }
 
-    /// Renders `job` on a render thread; the promise resolves with the PDF.
-    fn spawn_pdf<'env>(&self, env: &'env Env, job: Result<Job>) -> Result<Object<'env>> {
+    /// The engine, or the JavaScript `ENGINE_CLOSED` error after `close()`.
+    fn open(&self, env: &Env) -> Result<&Arc<rentnerpdf::Engine>> {
+        self.engine().map_err(|error| js_error(env, &error))
+    }
+
+    /// Renders on the calling thread.
+    fn render_on_caller(
+        &self,
+        input: &[u8],
+        assets: Option<&[Uint8Array]>,
+        format: Format,
+    ) -> EngineResult<Buffer> {
         let engine = self.engine()?;
+        check_input(engine, input, assets)?;
+        let input = format.input(input, copy_assets(assets), None);
+        guarded(|| engine.render(input)).map(Buffer::from)
+    }
+
+    /// Renders `job` on a render thread; the promise resolves with the PDF.
+    /// A failure is turned into its JavaScript error on the JavaScript thread.
+    fn spawn_pdf<'env>(&self, env: &'env Env, job: EngineResult<Job>) -> Result<Object<'env>> {
+        let engine = self.open(env)?;
         let (deferred, promise) = env.create_deferred()?;
-        engine.spawn(move |engine| match job.and_then(|job| job.render(engine)) {
-            Ok(output) => deferred.resolve(move |_| Ok(Buffer::from(output.pdf))),
-            Err(error) => deferred.reject(error),
+        engine.spawn(move |engine| {
+            let rendered = job.and_then(|job| job.render(engine));
+            deferred.resolve(move |env| match rendered {
+                Ok(output) => Ok(Buffer::from(output.pdf)),
+                Err(error) => Err(js_error(&env, &error)),
+            });
         });
         Ok(promise)
     }
 
     /// Renders `job` on a render thread; the promise resolves with the
     /// detailed result.
-    fn spawn_detailed<'env>(&self, env: &'env Env, job: Result<Job>) -> Result<Object<'env>> {
-        let engine = self.engine()?;
+    fn spawn_detailed<'env>(
+        &self,
+        env: &'env Env,
+        job: EngineResult<Job>,
+    ) -> Result<Object<'env>> {
+        let engine = self.open(env)?;
         let (deferred, promise) = env.create_deferred()?;
-        engine.spawn(move |engine| match job.and_then(|job| job.render(engine)) {
-            Ok(output) => deferred.resolve(move |_| Ok(render_result(output))),
-            Err(error) => deferred.reject(error),
+        engine.spawn(move |engine| {
+            let rendered = job.and_then(|job| job.render(engine));
+            deferred.resolve(move |env| match rendered {
+                Ok(output) => Ok(render_result(output)),
+                Err(error) => Err(js_error(&env, &error)),
+            });
         });
         Ok(promise)
     }
@@ -740,6 +809,8 @@ impl NativeEngine {
 
 #[cfg(test)]
 mod tests {
+    use rentnerpdf::ErrorCode;
+
     use super::{limit_u64, limit_usize, limits};
 
     #[test]
@@ -747,11 +818,11 @@ mod tests {
         for value in [-1.0, f64::NEG_INFINITY, f64::NAN] {
             assert!(
                 limit_usize(Some(value), 7)
-                    .is_err_and(|error| error.reason.starts_with("INVALID_DOCUMENT:"))
+                    .is_err_and(|error| error.code() == ErrorCode::InvalidDocument)
             );
             assert!(
                 limit_u64(Some(value), 7)
-                    .is_err_and(|error| error.reason.starts_with("INVALID_DOCUMENT:"))
+                    .is_err_and(|error| error.code() == ErrorCode::InvalidDocument)
             );
         }
     }

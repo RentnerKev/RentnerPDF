@@ -1,7 +1,8 @@
 //! WebAssembly binding for the RentnerPDF engine (browsers, Cloudflare Workers).
 //!
-//! Errors carry the engine's stable code as message prefix
-//! (`INVALID_DOCUMENT: …`), as in the Node-API binding. Renders run on the
+//! Engine errors are JavaScript errors with a `rentnerpdf` property that
+//! holds their code, message, IR path and details, as in the Node-API
+//! binding (see `to_js`). Renders run on the
 //! calling thread (the engine has no threads here, and a render cannot be
 //! cancelled once it runs); assets (image bytes) travel as separate buffers
 //! next to the IR JSON (D-06), or next to the React path's markup
@@ -11,8 +12,13 @@
 //! instantiates the module again (`__wbg_reset_state`, scripts/build-wasm.ts).
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
+use rentnerpdf::ErrorCode;
 use wasm_bindgen::JsValue;
-use wasm_bindgen::prelude::{JsError, wasm_bindgen};
+use wasm_bindgen::prelude::wasm_bindgen;
+
+/// What the binding's functions return; an error is the JavaScript error of
+/// [`to_js`].
+type JsResult<T> = Result<T, JsValue>;
 
 /// The version of the RentnerPDF engine, read into `Engine.version`.
 #[wasm_bindgen(js_name = engineVersion)]
@@ -29,18 +35,48 @@ pub fn ir_version() -> u32 {
     rentnerpdf::ir::IR_VERSION
 }
 
-fn to_js(error: &rentnerpdf::Error) -> JsError {
-    JsError::new(&error.to_string())
+/// The JavaScript error for an engine error: an `Error` whose message is the
+/// engine's text (`CODE: message (at path)`) and whose `rentnerpdf` property
+/// holds the fields the TypeScript layer reads (`web/src/engine/errors.ts`):
+/// `code`, `message` without code and path, `path` when known, and
+/// `details`, the error's code-specific facts as strings.
+fn to_js(error: &rentnerpdf::Error) -> JsValue {
+    // Setting a property of a new object cannot fail; without its fields
+    // the error would stay a plain `Error` with the engine's text.
+    let put = |target: &JsValue, key: &str, value: JsValue| {
+        let _ = Reflect::set(target, &key.into(), &value);
+    };
+    let fields = Object::new();
+    put(&fields, "code", error.code().as_str().into());
+    put(&fields, "message", error.message().into());
+    if let Some(path) = error.path() {
+        put(&fields, "path", path.into());
+    }
+    let mut details = error.details().peekable();
+    if details.peek().is_some() {
+        let object = Object::new();
+        for (name, value) in details {
+            put(&object, name, value.into());
+        }
+        put(&fields, "details", object.into());
+    }
+    let js = js_sys::Error::new(&error.to_string());
+    put(&js, "rentnerpdf", fields.into());
+    js.into()
+}
+
+fn invalid(message: impl Into<String>) -> JsValue {
+    to_js(&rentnerpdf::Error::new(ErrorCode::InvalidDocument, message))
 }
 
 /// Reads the channel's metadata before copying any render buffer.
-fn markup_channel(channel: &JsValue) -> Result<Option<rentnerpdf::ir::DataChannel>, JsError> {
+fn markup_channel(channel: &JsValue) -> JsResult<Option<rentnerpdf::ir::DataChannel>> {
     if channel.is_undefined() || channel.is_null() {
         return Ok(None);
     }
-    let index = |key: &str| -> Result<Option<u32>, JsError> {
+    let index = |key: &str| -> JsResult<Option<u32>> {
         let value = Reflect::get(channel, &key.into())
-            .map_err(|_| JsError::new("INVALID_DOCUMENT: the channel must be an object"))?;
+            .map_err(|_| invalid("the channel must be an object"))?;
         if value.is_undefined() {
             return Ok(None);
         }
@@ -48,11 +84,7 @@ fn markup_channel(channel: &JsValue) -> Result<Option<rentnerpdf::ir::DataChanne
             .as_f64()
             .filter(|index| index.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(index))
             .map(|index| Some(index as u32))
-            .ok_or_else(|| {
-                JsError::new(&format!(
-                    "INVALID_DOCUMENT: channel.{key} must be an asset index"
-                ))
-            })
+            .ok_or_else(|| invalid(format!("channel.{key} must be an asset index")))
     };
     Ok(Some(rentnerpdf::ir::DataChannel {
         text: index("text")?,
@@ -66,7 +98,7 @@ fn markup_channel(channel: &JsValue) -> Result<Option<rentnerpdf::ir::DataChanne
 /// traced back to components. Invalid markup gives the paths read before
 /// the problem.
 #[wasm_bindgen(js_name = markupDebugPaths, unchecked_return_type = "DebugPath[]")]
-pub fn markup_debug_paths(markup: Uint8Array) -> Result<JsValue, JsError> {
+pub fn markup_debug_paths(markup: Uint8Array) -> JsResult<JsValue> {
     let paths = Array::new();
     let limits = rentnerpdf::Limits::default();
     if markup.length() as usize > limits.max_input_bytes {
@@ -92,22 +124,27 @@ pub struct EngineOptions {
     theme: rentnerpdf::ThemeOptions,
 }
 
-const INVALID_LIMIT: &str = "INVALID_DOCUMENT: a resource limit must be non-negative or Infinity";
+fn invalid_limit() -> rentnerpdf::Error {
+    rentnerpdf::Error::new(
+        ErrorCode::InvalidDocument,
+        "a resource limit must be non-negative or Infinity",
+    )
+}
 
 /// Finite values truncate and saturate below the unlimited sentinel.
-fn limit_usize(value: f64) -> Result<usize, &'static str> {
+fn limit_usize(value: f64) -> Result<usize, rentnerpdf::Error> {
     match value {
         f64::INFINITY => Ok(usize::MAX),
         value if value >= 0.0 => Ok((value as usize).min(usize::MAX - 1)),
-        _ => Err(INVALID_LIMIT),
+        _ => Err(invalid_limit()),
     }
 }
 
-fn limit_u64(value: f64) -> Result<u64, &'static str> {
+fn limit_u64(value: f64) -> Result<u64, rentnerpdf::Error> {
     match value {
         f64::INFINITY => Ok(u64::MAX),
         value if value >= 0.0 => Ok((value as u64).min(u64::MAX - 1)),
-        _ => Err(INVALID_LIMIT),
+        _ => Err(invalid_limit()),
     }
 }
 
@@ -161,7 +198,7 @@ impl EngineOptions {
     /// Sets one resource limit (D-14) by its TypeScript name, such as
     /// `maxPages`; `Infinity` lifts it.
     #[wasm_bindgen(js_name = setLimit)]
-    pub fn set_limit(&mut self, name: &str, value: f64) -> Result<(), JsError> {
+    pub fn set_limit(&mut self, name: &str, value: f64) -> JsResult<()> {
         let limits = &mut self.limits;
         let target = match name {
             "maxInputBytes" => &mut limits.max_input_bytes,
@@ -175,24 +212,20 @@ impl EngineOptions {
             "maxTextBytes" => &mut limits.max_text_bytes,
             "maxFontBytes" => &mut limits.max_font_bytes,
             "maxImagePixels" => {
-                limits.max_image_pixels = limit_u64(value).map_err(JsError::new)?;
+                limits.max_image_pixels = limit_u64(value).map_err(|error| to_js(&error))?;
                 return Ok(());
             }
             "maxTotalImagePixels" => {
-                limits.max_total_image_pixels = limit_u64(value).map_err(JsError::new)?;
+                limits.max_total_image_pixels = limit_u64(value).map_err(|error| to_js(&error))?;
                 return Ok(());
             }
             "maxLetterheadParseBytes" => {
-                limits.max_letterhead_parse_bytes = limit_u64(value).map_err(JsError::new)?;
+                limits.max_letterhead_parse_bytes = limit_u64(value).map_err(|error| to_js(&error))?;
                 return Ok(());
             }
-            _ => {
-                return Err(JsError::new(&format!(
-                    "INVALID_DOCUMENT: unknown limit {name}"
-                )));
-            }
+            _ => return Err(invalid(format!("unknown limit {name}"))),
         };
-        *target = limit_usize(value).map_err(JsError::new)?;
+        *target = limit_usize(value).map_err(|error| to_js(&error))?;
         Ok(())
     }
 
@@ -246,7 +279,7 @@ pub struct Engine {
 impl Engine {
     /// Creates an engine without fonts; register them with `registerFont`.
     #[wasm_bindgen(constructor)]
-    pub fn new(options: Option<EngineOptions>) -> Result<Engine, JsError> {
+    pub fn new(options: Option<EngineOptions>) -> JsResult<Engine> {
         let options = options.unwrap_or_default();
         let mut cache = rentnerpdf::CacheOptions::default();
         if let Some(bytes) = options.image_cache_bytes {
@@ -294,7 +327,7 @@ impl Engine {
     /// renders use it. The family of the engine's first font is the
     /// default family; later fonts never change it.
     #[wasm_bindgen(js_name = registerFont)]
-    pub fn register_font(&self, data: Uint8Array) -> Result<(), JsError> {
+    pub fn register_font(&self, data: Uint8Array) -> JsResult<()> {
         self.limits
             .check_font_size(data.length() as usize, self.inner.fonts().faces().len())
             .map_err(|error| to_js(&error))?;
@@ -306,7 +339,7 @@ impl Engine {
     /// Registers a default font (such as the bundled Noto Sans family); it
     /// serves its family only while no `registerFont` font defines it.
     #[wasm_bindgen(js_name = registerDefaultFont)]
-    pub fn register_default_font(&self, data: Uint8Array) -> Result<(), JsError> {
+    pub fn register_default_font(&self, data: Uint8Array) -> JsResult<()> {
         self.limits
             .check_font_size(data.length() as usize, self.inner.fonts().faces().len())
             .map_err(|error| to_js(&error))?;
@@ -321,7 +354,7 @@ impl Engine {
         &self,
         input: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
-    ) -> Result<Vec<u8>, JsError> {
+    ) -> JsResult<Vec<u8>> {
         let (bytes, assets) = self.copy_input(&input, assets, None)?;
         let input = rentnerpdf::RenderInput::new(&bytes).with_assets(assets);
         self.inner.render(input).map_err(|error| to_js(&error))
@@ -330,7 +363,7 @@ impl Engine {
     /// Cache sizes and hit counts as a plain object, like the Node-API
     /// binding's `stats()`; nothing is queued on WebAssembly.
     #[wasm_bindgen(unchecked_return_type = "EngineStats")]
-    pub fn stats(&self) -> Result<JsValue, JsError> {
+    pub fn stats(&self) -> JsResult<JsValue> {
         let stats = self.inner.stats();
         let object = Object::new();
         for (key, value) in [
@@ -349,7 +382,7 @@ impl Engine {
     /// `INVALID_THEME` warnings for the parts of the theme the engine could
     /// not read, as plain objects.
     #[wasm_bindgen(js_name = themeWarnings, unchecked_return_type = "RenderWarning[]")]
-    pub fn theme_warnings(&self) -> Result<JsValue, JsError> {
+    pub fn theme_warnings(&self) -> JsResult<JsValue> {
         warning_array(self.inner.theme_warnings()).map(Into::into)
     }
 
@@ -360,7 +393,7 @@ impl Engine {
         &self,
         input: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
-    ) -> Result<JsValue, JsError> {
+    ) -> JsResult<JsValue> {
         let (bytes, assets) = self.copy_input(&input, assets, None)?;
         let input = rentnerpdf::RenderInput::new(&bytes).with_assets(assets);
         let output = self
@@ -378,7 +411,7 @@ impl Engine {
         markup: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
         #[wasm_bindgen(unchecked_param_type = "DataChannel | undefined")] channel: JsValue,
-    ) -> Result<Vec<u8>, JsError> {
+    ) -> JsResult<Vec<u8>> {
         let channel = markup_channel(&channel)?;
         let (bytes, assets) = self.copy_input(&markup, assets, channel.as_ref())?;
         let input = rentnerpdf::RenderInput::markup(&bytes).with_assets(assets);
@@ -398,7 +431,7 @@ impl Engine {
         markup: Uint8Array,
         assets: Option<Vec<Uint8Array>>,
         #[wasm_bindgen(unchecked_param_type = "DataChannel | undefined")] channel: JsValue,
-    ) -> Result<JsValue, JsError> {
+    ) -> JsResult<JsValue> {
         let channel = markup_channel(&channel)?;
         let (bytes, assets) = self.copy_input(&markup, assets, channel.as_ref())?;
         let input = rentnerpdf::RenderInput::markup(&bytes).with_assets(assets);
@@ -423,7 +456,7 @@ impl Engine {
         input: &Uint8Array,
         assets: Option<Vec<Uint8Array>>,
         channel: Option<&rentnerpdf::ir::DataChannel>,
-    ) -> Result<InputBuffers, JsError> {
+    ) -> JsResult<InputBuffers> {
         let assets = assets.unwrap_or_default();
         let length = |asset: &Uint8Array| asset.length() as usize;
         self.limits
@@ -442,7 +475,7 @@ impl Engine {
 }
 
 /// `renderDetailed`'s plain result object.
-fn render_result(output: &rentnerpdf::RenderOutput) -> Result<JsValue, JsError> {
+fn render_result(output: &rentnerpdf::RenderOutput) -> JsResult<JsValue> {
     let warnings = warning_array(&output.warnings)?;
     let result = Object::new();
     set(
@@ -468,7 +501,7 @@ fn render_result(output: &rentnerpdf::RenderOutput) -> Result<JsValue, JsError> 
 }
 
 /// Warnings as plain objects; absent fields are left out.
-fn warning_array(warnings: &[rentnerpdf::Warning]) -> Result<Array, JsError> {
+fn warning_array(warnings: &[rentnerpdf::Warning]) -> JsResult<Array> {
     let array = Array::new();
     for warning in warnings {
         let object = Object::new();
@@ -489,10 +522,15 @@ fn warning_array(warnings: &[rentnerpdf::Warning]) -> Result<Array, JsError> {
 }
 
 /// Sets a property of a plain object.
-fn set(target: &Object, key: &str, value: &JsValue) -> Result<(), JsError> {
+fn set(target: &Object, key: &str, value: &JsValue) -> JsResult<()> {
     Reflect::set(target, &key.into(), value)
         .map(|_| ())
-        .map_err(|_| JsError::new("INTERNAL: cannot build the render result"))
+        .map_err(|_| {
+            to_js(&rentnerpdf::Error::new(
+                ErrorCode::Internal,
+                "cannot build the render result",
+            ))
+        })
 }
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -560,13 +598,15 @@ export interface RenderWarning {
 
 #[cfg(test)]
 mod tests {
+    use rentnerpdf::ErrorCode;
+
     use super::{EngineOptions, limit_u64, limit_usize};
 
     #[test]
     fn invalid_resource_limits_are_rejected() {
         for value in [-1.0, f64::NEG_INFINITY, f64::NAN] {
-            assert!(limit_usize(value).is_err_and(|error| error.starts_with("INVALID_DOCUMENT:")));
-            assert!(limit_u64(value).is_err_and(|error| error.starts_with("INVALID_DOCUMENT:")));
+            assert!(limit_usize(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument));
+            assert!(limit_u64(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument));
         }
     }
 

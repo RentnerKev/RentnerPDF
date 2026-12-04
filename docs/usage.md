@@ -1397,7 +1397,7 @@ try {
 | `STANDARD_VIOLATION` | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
 | `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
 
-`error.path` is the IR path of the node (`pages[0].children[2]`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
+`error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 
 ### Warnings
 

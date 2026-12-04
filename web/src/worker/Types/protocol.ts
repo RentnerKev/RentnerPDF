@@ -42,9 +42,13 @@ export type WorkerRequest = WorkerRequestBody & {
 /** An error as it crosses back to the page. */
 export interface WorkerError {
     readonly name: string
-    /** The binding's format, `CODE: message (at path)`, for engine errors. */
     readonly message: string
     readonly stack?: string
+    /**
+     * The engine error data of an engine error (`EngineErrorData`: code,
+     * message, path and details), passed on unchecked; the page checks it.
+     */
+    readonly rentnerpdf?: object
 }
 
 /** A successful answer. */

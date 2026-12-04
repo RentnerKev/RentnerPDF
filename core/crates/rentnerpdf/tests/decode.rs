@@ -176,13 +176,96 @@ fn the_ir_version_is_checked_before_unknown_fields() {
         newer.message(),
         "IR version 7 is not supported, this engine reads version 1"
     );
-    // The current version keeps the precise field error.
+    // The current version keeps the precise field error and its path.
     let current = render_error(r#"{"v":1,"pages":[],"futureField":true}"#);
-    assert_eq!(current.path(), None);
+    assert_eq!(current.path(), Some("futureField"));
     assert!(current.message().contains("futureField"), "{current}");
     // A version that is no number is a plain decoding error.
     let text = render_error(r#"{"v":"1","pages":[]}"#);
     assert!(text.message().contains("invalid type"), "{text}");
+    assert_eq!(text.path(), Some("v"));
+}
+
+#[test]
+fn decoding_errors_name_the_path_of_nested_fields() {
+    let cases = [
+        // Unknown fields, in nodes, tables, rows and cells.
+        (
+            r#"{"v":1,"pages":[{"children":[{"t":"text","text":"x"},{"t":"view","children":[{"t":"text","text":"y","colour":"red"}]}]}]}"#,
+            "unknown field `colour`",
+            "pages[0].children[1].children[0].colour",
+        ),
+        (
+            r#"{"v":1,"pages":[{"children":[{"t":"table","children":[{"t":"row","children":[{"t":"cell"},{"t":"cell","children":[{"t":"view","rowspan":2}]}]}]}]}]}"#,
+            "unknown field `rowspan`",
+            "pages[0].children[0].children[0].children[1].children[0].rowspan",
+        ),
+        // Wrong types, unknown kinds and null on optional fields.
+        (
+            r#"{"v":1,"pages":[{"children":[{"t":"view","children":[{"t":"text","text":"x","className":5}]}]}]}"#,
+            "invalid type",
+            "pages[0].children[0].children[0].className",
+        ),
+        (
+            r#"{"v":1,"pages":[{"children":[{"t":"view"},{"t":"chart"}]}]}"#,
+            "unknown variant `chart`",
+            "pages[0].children[1].t",
+        ),
+        (
+            r#"{"v":1,"pages":[{"header":{"t":"view","style":{"width":null,"height":10}}}]}"#,
+            "null",
+            "pages[0].header.style.width",
+        ),
+        // Page variants, metadata and nested arrays outside nodes.
+        (
+            r#"{"v":1,"pages":[{},{"first":{"footer":{"t":"text","text":"x","align":"left"}}}]}"#,
+            "unknown field `align`",
+            "pages[1].first.footer.align",
+        ),
+        (
+            r#"{"v":1,"meta":{"title":"Invoice","subject":["a"]},"pages":[]}"#,
+            "invalid type",
+            "meta.subject",
+        ),
+        // A node without `t` is reported at the node.
+        (
+            r#"{"v":1,"pages":[{"children":[{"t":"view"},{"text":"x"}]}]}"#,
+            "missing field `t`",
+            "pages[0].children[1]",
+        ),
+    ];
+    for (input, message, path) in cases {
+        let error = render_error(input);
+        assert_eq!(error.code(), ErrorCode::InvalidDocument, "{input}: {error}");
+        assert!(error.message().contains(message), "{input}: {error}");
+        assert_eq!(error.path(), Some(path), "{input}: {error}");
+    }
+}
+
+#[test]
+fn nodes_with_the_kind_after_other_fields_decode_alike() {
+    // `t` usually comes first; later, the node is read as a whole and its
+    // errors are reported at the node.
+    engine()
+        .render(br#"{"v":1,"pages":[{"children":[{"children":[{"text":"x","t":"text"}],"className":"p-4","t":"view"}]}]}"#)
+        .expect("kind after other fields");
+    let error = render_error(
+        r#"{"v":1,"pages":[{"children":[{"t":"view"},{"className":"p-4","t":"view","colour":"red"},{"t":"view"}]}]}"#,
+    );
+    assert!(error.message().contains("unknown field `colour`"), "{error}");
+    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    let duplicate = render_error(
+        r#"{"v":1,"pages":[{"children":[{"className":"a","className":"b","t":"view"}]}]}"#,
+    );
+    assert!(duplicate.message().contains("duplicate field `className`"), "{duplicate}");
+}
+
+#[test]
+fn malformed_json_has_no_path() {
+    let error = render_error("{\"v\":1,\"pages\":[{\"children\":[}]}");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), None, "{error}");
+    assert!(error.message().contains("line 1"), "{error}");
 }
 
 #[test]

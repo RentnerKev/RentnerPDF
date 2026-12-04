@@ -8,6 +8,7 @@ mod fields;
 mod standard;
 mod style;
 mod table;
+mod tagged;
 mod template;
 
 use std::fmt;
@@ -408,15 +409,51 @@ pub enum Dir {
 }
 
 /// A content node; `t` selects the kind.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(tag = "t", rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(tag = "t", rename_all = "lowercase")
+)]
 pub enum Node {
     View(ViewNode),
     Text(TextNode),
     Image(ImageNode),
     Svg(SvgNode),
     Table(TableNode),
+}
+
+/// The kinds of [`Node`] as written in `t`.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum NodeKind {
+    View,
+    Text,
+    Image,
+    Svg,
+    Table,
+}
+
+impl<'de> Deserialize<'de> for Node {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        tagged::deserialize(deserializer)
+    }
+}
+
+impl tagged::Tagged for Node {
+    type Kind = NodeKind;
+
+    const EXPECTING: &'static str = "a node such as {\"t\":\"view\"}";
+
+    fn read<'de, D: Deserializer<'de>>(kind: NodeKind, fields: D) -> Result<Self, D::Error> {
+        Ok(match kind {
+            NodeKind::View => Self::View(ViewNode::deserialize(fields)?),
+            NodeKind::Text => Self::Text(TextNode::deserialize(fields)?),
+            NodeKind::Image => Self::Image(ImageNode::deserialize(fields)?),
+            NodeKind::Svg => Self::Svg(SvgNode::deserialize(fields)?),
+            NodeKind::Table => Self::Table(TableNode::deserialize(fields)?),
+        })
+    }
 }
 
 /// A generic box that groups children; with `href` it is a link.
