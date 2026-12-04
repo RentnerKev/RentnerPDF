@@ -1,6 +1,6 @@
 # Next.js
 
-Verified locally on Windows with Next.js 16.4.6 (Turbopack) and React 19.3.1: `next dev`, and `next build` with `output: 'standalone'` whose server ran away from the project. Not part of CI.
+Verified with Next.js 16.5.0 (Turbopack) and React 19.3.1: in CI on Linux with the fixture in [`.github/fixtures/nextjs`](../../.github/fixtures/nextjs). `next build` with `output: 'standalone'`, the standalone server run away from the project, and the App Router route and the Pages Router API route below rendering on the native and the WebAssembly engine, with all native bindings and with only the host's. `next dev` was checked locally on Windows with Next.js 16.4.6.
 
 ## Install and configuration
 
@@ -20,7 +20,34 @@ const config: NextConfig = {
 export default config
 ```
 
-Keep `@rentnerkev/pdf` external so Next.js loads the native binary from the installed package at runtime. With `output: 'standalone'`, the server output also needs the traced fonts and native binding.
+Keep `@rentnerkev/pdf` external so Next.js loads the native binary from the installed package at runtime. Next.js' file tracing then copies what the package needs into `output: 'standalone'` and serverless functions: its code, the fonts, the WebAssembly engine and the native bindings.
+
+## Smaller serverless output
+
+The loader names all six native bindings, so the traced output carries every one of them: the package takes about 60 MB of a standalone build. When the deployment target is known, leave out the other five; the package then takes about 19 MB. The output keeps the target's binding, the fonts and the WebAssembly engine as fallback:
+
+```ts
+const config: NextConfig = {
+    serverExternalPackages: ['@rentnerkev/pdf'],
+    // Deploys to linux-x64-gnu (Vercel, most Linux servers with glibc).
+    outputFileTracingExcludes: {
+        '/*': [
+            '**/@rentnerkev/pdf/dist/native/rentnerpdf.{win32-x64-msvc,win32-arm64-msvc,linux-x64-musl,linux-arm64-gnu,linux-arm64-musl}.node',
+        ],
+    },
+}
+```
+
+| Deployment                          | Keep the binding                      |
+| ----------------------------------- | ------------------------------------- |
+| Linux x64 with glibc (Vercel, AWS)  | `linux-x64-gnu`                       |
+| Linux x64 with musl (Alpine images) | `linux-x64-musl`                      |
+| Linux arm64 with glibc (Graviton)   | `linux-arm64-gnu`                     |
+| Linux arm64 with musl               | `linux-arm64-musl`                    |
+| Windows x64 / arm64                 | `win32-x64-msvc` / `win32-arm64-msvc` |
+| macOS                               | none: the WebAssembly engine renders  |
+
+Turbopack, the default bundler of `next build`, matches `{a,b}` alternatives but no `!(…)` patterns, so list the five bindings to drop. The excludes depend on the deployment, not on the build machine. If the kept binding does not match the server, the default `backend: 'auto'` falls back to the WebAssembly engine with a console warning. That engine renders on the calling thread and is slower; `backend: 'native'` fails instead.
 
 ## App Router route handler
 

@@ -39,6 +39,9 @@ jobs:
             - name: Audit browser fixture dependencies
               working-directory: .github/fixtures/vite-preview
               run: bun audit --audit-level=high
+            - name: Audit Next.js fixture dependencies
+              working-directory: .github/fixtures/nextjs
+              run: bun audit --audit-level=high
 
     cargo:
         name: Cargo deny (${{ matrix.workspace }})
