@@ -121,9 +121,13 @@ export const ledgerStatementPages = (
     let runningCents = 0
     do {
         const broughtForward = pages.at(-1)?.carryForward ?? null
-        const availableRows = ledgerLayout.rowsPerPage - (broughtForward === null ? 0 : 1)
+        const availableRows =
+            ledgerLayout.rowsPerPage - (broughtForward === null ? 0 : 1)
         const lastPage = rows.length - start <= availableRows
-        const pageRows = rows.slice(start, start + availableRows - (lastPage ? 0 : 1))
+        const pageRows = rows.slice(
+            start,
+            start + availableRows - (lastPage ? 0 : 1),
+        )
         for (const row of pageRows) runningCents += row.amountCents
         pages.push({
             rows: pageRows.map(ledgerCells),

@@ -1,6 +1,10 @@
 import { NodeCompiler } from '@myriaddreamin/typst-ts-node-compiler'
 import { resolve } from 'node:path'
-import { ledgerCells, ledgerLayout, ledgerStatementPages } from '../lib/ledger.ts'
+import {
+    ledgerCells,
+    ledgerLayout,
+    ledgerStatementPages,
+} from '../lib/ledger.ts'
 import { reportPageLabel } from '../lib/text-report.ts'
 import { harnessRoot } from '../orchestrate/paths.ts'
 import { chartLayout, chartSvg } from '../scenarios/charts.ts'
