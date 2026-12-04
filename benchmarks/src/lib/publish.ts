@@ -1,3 +1,4 @@
+import { competitorIds } from '../adapters/index.ts'
 import type {
     BenchmarkResults,
     LibraryInfo,
@@ -134,10 +135,8 @@ export const missingScenarios = (records: readonly RunRecord[]): string[] => {
         .map((id) => id.toUpperCase())
 }
 
-const competitors = new Set([
-    'react-pdf',
-    'pdfmake',
-    'pdfkit',
+const comparisonLibraries = new Set([
+    ...competitorIds,
     'rentnerpdf',
     'rentnerpdf-wasm',
 ])
@@ -149,7 +148,7 @@ const byScenario = (
     records.filter(
         (record) =>
             record.scenario === scenario &&
-            (competitors.has(record.library) ||
+            (comparisonLibraries.has(record.library) ||
                 (scenario === 's8' && record.library === 'rentnerpdf-batch')),
     )
 
@@ -242,7 +241,7 @@ const perScenario = (
     value: (record: RunRecord) => string = (record) =>
         formatBytes(record.warm?.memory.maxRssBytes),
 ): string => {
-    const libraries = [...competitors]
+    const libraries = [...comparisonLibraries]
     const runtimes = [...new Set(records.map((record) => record.runtime))]
     const rows = runtimes.flatMap((runtime) =>
         documentScenarioIds
@@ -281,7 +280,7 @@ const environmentRows = (results: readonly BenchmarkResults[]): string[][] =>
         ].toSorted((a, b) => scenarioIds.indexOf(a) - scenarioIds.indexOf(b))
         return [
             scenarios.map((id) => id.toUpperCase()).join(', '),
-            env.ci?.image ?? env.ci?.runner ?? '–',
+            [env.ci?.runner, env.ci?.image].filter(Boolean).join(' · ') || '–',
             `${env.os} (${env.arch})`,
             `${env.cpu}, ${env.availableCores ?? env.cores} available / ${env.cores} logical cores`,
             formatBytes(env.memoryBytes),
@@ -308,6 +307,20 @@ const batchComparisons = (results: readonly BenchmarkResults[]): string[] =>
         return comparison === '' ? [] : [comparison, '']
     })
 
+/** Within a report section every scenario and runtime must share a runner. */
+const checkInvocations = (results: readonly BenchmarkResults[]): void => {
+    const seen = new Set<string>()
+    for (const { records } of results) {
+        const workloads = new Set(records.map(({ scenario, runtime }) => `${scenario}/${runtime}`))
+        for (const workload of workloads) {
+            if (seen.has(workload)) {
+                throw new Error(`separate invocations for ${workload}; use one result file per scenario and runtime in each report section`)
+            }
+            seen.add(workload)
+        }
+    }
+}
+
 export const publishedReport = (
     results: readonly BenchmarkResults[],
     options: PublishOptions,
@@ -320,8 +333,11 @@ export const publishedReport = (
     if (commits.size > 1) {
         throw new Error('the results come from different commits')
     }
+    checkInvocations(results)
+    checkInvocations(options.local ?? [])
     const quick = results.some((result) => result.environment.quick)
-    const runUrl = first.environment.ci?.runUrl
+    const workflowUrls = new Set(results.map(({ environment }) => environment.ci?.runUrl))
+    const runUrl = workflowUrls.size === 1 ? first.environment.ci?.runUrl : undefined
     const sharedRunners = results.every(
         ({ environment: { ci } }) =>
             ci !== undefined && ci.runner !== 'self-hosted',
@@ -396,7 +412,7 @@ export const publishedReport = (
         table(
             [
                 'Scenarios',
-                'Runner image',
+                'Runner',
                 'OS',
                 'CPU',
                 'Memory',

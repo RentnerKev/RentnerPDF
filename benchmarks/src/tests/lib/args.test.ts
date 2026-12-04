@@ -24,6 +24,7 @@ describe('parseRunArgs', () => {
             'react-pdf',
             'pdfmake',
             'pdfkit',
+            'jspdf',
             'rentnerpdf',
             'rentnerpdf-batch',
             'rentnerpdf-wasm',
