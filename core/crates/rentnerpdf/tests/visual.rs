@@ -203,7 +203,16 @@ fn script_fallback_paints_localized_han_and_the_configured_latin_family() {
 
 #[test]
 fn sbix_fallback_paints_both_emoji_in_color() {
-    let pdf = common::color_fallback_engine()
+    check_emoji_color(&common::color_fallback_engine());
+}
+
+#[test]
+fn opentype_svg_paints_both_emoji_in_color() {
+    check_emoji_color(&common::svg_glyph_engine());
+}
+
+fn check_emoji_color(engine: &Engine) {
+    let pdf = engine
         .render(&common::fixture("text/emoji-color-fallback.json"))
         .expect("render");
     let pages = rasterize(pdf);

@@ -17,6 +17,7 @@
 
 #[cfg(feature = "letterhead-redraw")]
 mod letterhead;
+mod svg_glyph;
 mod tags;
 mod vector;
 
@@ -47,6 +48,7 @@ use crate::display::{
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
+use crate::limits::Limits;
 use crate::text::{FontRegistry, ShapedGlyph};
 
 impl krilla::text::Glyph for ShapedGlyph {
@@ -81,9 +83,15 @@ pub(crate) fn write(
     fonts: &FontRegistry,
     assets: &Assets,
     source: &Document,
+    limits: &Limits,
     cancel: &CancelToken,
 ) -> Result<Vec<u8>, Error> {
-    let mut document = PdfDocument::new_with(crate::standard::settings(&source.standards)?);
+    let mut settings = crate::standard::settings(&source.standards)?;
+    let svg_glyphs = svg_glyph::Scope::new(fonts, assets, limits, cancel);
+    if svg_glyphs.is_some() {
+        settings.render_svg_glyph_fn = svg_glyph::render;
+    }
+    let mut document = PdfDocument::new_with(settings);
     document.set_metadata(crate::metadata::metadata(
         &source.meta,
         source.factur_x.as_ref(),
@@ -245,7 +253,7 @@ pub(crate) fn write(
     // Never `finish_relaxed`: it writes the PDF without the conformance
     // metadata of a failed standard. A requested standard is met, or the
     // render fails with the violation.
-    document.finish().map_err(|error| {
+    let result = document.finish().map_err(|error| {
         let at = |location: &Option<Location>| {
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
@@ -275,7 +283,11 @@ pub(crate) fn write(
             Some(path) => error.at(path),
             None => error,
         }
-    })
+    });
+    if let Some(svg_glyphs) = &svg_glyphs {
+        svg_glyphs.check()?;
+    }
+    result
 }
 
 /// 8-bit DeviceRGB, like the colors of a browser's PDF output.

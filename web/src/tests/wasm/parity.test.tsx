@@ -149,6 +149,8 @@ const documents: [string, () => DocumentInput | typeof invoice][] = [
     ),
 ]
 
+const svgGlyphFonts = [notoSans, fixture('fonts/NotoEmoji-SVG-Subset.ttf')]
+
 const typographyFixtures = [
     {
         name: 'bidi-bands',
@@ -165,11 +167,7 @@ const typographyFixtures = [
     },
     {
         name: 'emoji-color-fallback',
-        fonts: [
-            notoSans,
-            fixture('fonts/NotoEmoji-SVG-Subset.ttf'),
-            fixture('fonts/NotoEmoji-sbix-Subset.ttf'),
-        ],
+        fonts: [...svgGlyphFonts, fixture('fonts/NotoEmoji-sbix-Subset.ttf')],
         pages: 1,
     },
 ]
@@ -206,6 +204,40 @@ describe('WebAssembly backend', () => {
             expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
         })
     }
+
+    test('renders OpenType SVG color glyphs like the native backend', async () => {
+        const [native, wasm] = await engines({
+            fonts: svgGlyphFonts,
+            defaultFont: false,
+        })
+        const document = fixtureDocument('emoji-color-fallback', 'text')
+        const [expected, actual] = await Promise.all([
+            native.renderDetailed(document),
+            wasm.renderDetailed(document),
+        ])
+        expect(expected.warnings).toEqual([])
+        expect(actual.warnings).toEqual([])
+        expect(actual.pageCount).toBe(1)
+        expect(pdfText(actual.pdf)).toContain('/ShadingType')
+        expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
+    })
+
+    test('reports the same OpenType SVG glyph limit error in both backends', async () => {
+        const both = await engines({
+            fonts: svgGlyphFonts,
+            defaultFont: false,
+            limits: { maxAssetBytes: 1024 },
+        })
+        const document = fixtureDocument('emoji-color-fallback', 'text')
+        await Promise.all(
+            both.map(async (engine) => {
+                await expect(engine.render(document)).rejects.toMatchObject({
+                    code: 'LIMIT_EXCEEDED',
+                    message: expect.stringContaining('OpenType SVG glyphs'),
+                })
+            }),
+        )
+    })
 
     test('uses the available static face for bold italic fallback', async () => {
         const [native, wasm] = await engines({

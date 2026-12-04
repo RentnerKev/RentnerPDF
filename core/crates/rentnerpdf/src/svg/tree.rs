@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use roxmltree::{Document, Node, NodeId};
 
+use super::color::Color;
 use super::css::{self, Declaration};
 use super::style::{self, Style};
 use crate::error::Error;
@@ -25,12 +26,14 @@ pub(super) struct Tree<'a, 'input> {
     defined: RefCell<HashMap<NodeId, Rc<Style>>>,
     /// Bounds applying declarations again when instances share the same source.
     cascade_bytes: Cell<usize>,
+    initial_color: Color,
 }
 
 impl<'a, 'input> Tree<'a, 'input> {
     pub(super) fn new(
         document: &'a Document<'input>,
         matches: HashMap<NodeId, Vec<Declaration<'a>>>,
+        initial_color: Color,
     ) -> Self {
         let mut ids = HashMap::new();
         for node in document.descendants().filter(Node::is_element) {
@@ -44,6 +47,7 @@ impl<'a, 'input> Tree<'a, 'input> {
             matches,
             defined: RefCell::new(HashMap::new()),
             cascade_bytes: Cell::new(css::MAX_CASCADE_BYTES),
+            initial_color,
         }
     }
 
@@ -102,7 +106,10 @@ impl<'a, 'input> Tree<'a, 'input> {
         }
         // Ancestors without a cached style, nearest first.
         let mut chain = Vec::new();
-        let mut base = Rc::new(Style::default());
+        let mut base = Rc::new(Style {
+            color: self.initial_color,
+            ..Style::default()
+        });
         for ancestor in node.ancestors().filter(Node::is_element) {
             if let Some(style) = self.defined.borrow().get(&ancestor.id()) {
                 base = Rc::clone(style);

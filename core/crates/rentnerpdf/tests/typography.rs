@@ -358,12 +358,62 @@ fn bitmap_and_vector_color_emoji_render_and_extract() {
 
 #[test]
 fn sbix_fallback_emoji_extract_as_written() {
+    let document = common::fixture("text/emoji-color-fallback.json");
     let output = common::color_fallback_engine()
-        .render_detailed(&common::fixture("text/emoji-color-fallback.json"))
+        .render_detailed(&document)
         .expect("render");
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
     assert!(common::contains(&output.pdf, "/Type3"));
     assert_eq!(lines(&output.pdf), ["Launch 🚀", "Party 🎉"]);
+    let sbix = common::engine_with(
+        vec![
+            common::noto_sans("NotoSans-Regular.ttf"),
+            common::fixture("fonts/NotoEmoji-sbix-Subset.ttf"),
+        ],
+        Vec::new(),
+    )
+    .render(&document)
+    .expect("render with sbix only");
+    assert_eq!(
+        output.pdf, sbix,
+        "registering SVG first preserves sbix selection"
+    );
+}
+
+#[test]
+fn opentype_svg_glyphs_extract_as_the_written_emoji() {
+    let output = common::svg_glyph_engine()
+        .render_detailed(&common::fixture("text/emoji-color-fallback.json"))
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(lines(&output.pdf), ["Launch 🚀", "Party 🎉"]);
+    assert!(common::contains(&output.pdf, "/Type3"));
+    assert!(common::contains(&output.pdf, "/ShadingType"));
+}
+
+#[test]
+fn opentype_svg_byte_limit_is_propagated_out_of_the_writer() {
+    let engine = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
+        fonts: vec![
+            common::noto_sans("NotoSans-Regular.ttf"),
+            common::fixture("fonts/NotoEmoji-SVG-Subset.ttf"),
+        ],
+        limits: rentnerpdf::Limits {
+            max_asset_bytes: 1024,
+            ..rentnerpdf::Limits::default()
+        },
+        ..rentnerpdf::EngineOptions::default()
+    })
+    .expect("register fonts without converting glyphs");
+    let error = engine
+        .render(&common::fixture("text/emoji-color-fallback.json"))
+        .expect_err("glyph conversion exceeds the render byte budget");
+    assert_eq!(error.code(), rentnerpdf::ErrorCode::LimitExceeded);
+    assert!(error.message().contains("OpenType SVG glyphs"));
+    let text = engine
+        .render(one_text("Plain", "").as_bytes())
+        .expect("next render");
+    assert_eq!(lines(&text), ["Plain"]);
 }
 
 #[test]

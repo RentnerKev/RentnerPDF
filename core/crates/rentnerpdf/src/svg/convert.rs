@@ -23,18 +23,19 @@ use super::transform::{
 };
 use super::tree::{Tree, href, is_svg, local_id};
 use super::{
-    ANIMATION_WARNING, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH, MAX_PATH_SEGMENTS, Rect,
-    SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex, too_deep,
+    ANIMATION_WARNING, ConversionContext, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH, MAX_PATH_SEGMENTS,
+    Rect, SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex, too_deep,
     too_many_segments,
 };
 use crate::assets::RasterImage;
+use crate::cancel::CancelToken;
 use crate::display::{
     Drawing, FillRule, Paint, PathItem, Segment, VectorClip, VectorFill, VectorImage, VectorOp,
     VectorPath, VectorStroke,
 };
 use crate::error::Error;
 use crate::limits::Limits;
-use crate::text::{TextContext, Typesetter};
+use crate::text::Typesetter;
 
 mod clip;
 
@@ -101,8 +102,11 @@ pub(super) enum Clipping {
 
 pub(super) struct Converter<'t, 'a, 'input> {
     pub(super) tree: &'t Tree<'a, 'input>,
-    pub(super) typesetter: Typesetter<'t>,
+    pub(super) typesetter: Option<Typesetter<'t>>,
+    pub(super) cancel: &'t CancelToken,
     pub(super) limits: &'t Limits,
+    /// The one element to instantiate from the root of an OpenType SVG.
+    glyph: Option<Node<'a, 'input>>,
     /// Element instances still allowed.
     budget: u64,
     initial: u64,
@@ -126,18 +130,21 @@ pub(super) struct Converter<'t, 'a, 'input> {
 impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     pub(super) fn new(
         tree: &'t Tree<'a, 'input>,
-        text: TextContext<'t>,
+        context: ConversionContext<'t>,
         budget: u64,
         remaining_pixels: u64,
+        glyph: Option<Node<'a, 'input>>,
     ) -> Self {
         Self {
             tree,
-            typesetter: Typesetter::new(text),
-            limits: text.limits,
+            typesetter: context.text.map(Typesetter::new),
+            cancel: context.cancel,
+            limits: context.limits,
+            glyph,
             budget,
             initial: budget,
             segments_left: MAX_PATH_SEGMENTS,
-            text_bytes: text.limits.max_text_bytes,
+            text_bytes: context.limits.max_text_bytes,
             warnings: Vec::new(),
             active: vec![false; tree.document.descendants().count()],
             paths: HashMap::new(),
@@ -155,8 +162,8 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }
     }
 
-    /// Warnings, approximate decoded bytes and the remaining raster pixel budget.
-    pub(super) fn finish(self) -> (Vec<String>, usize, u64) {
+    /// Warnings, decoded bytes, remaining raster pixels and charged instances.
+    pub(super) fn finish(self) -> (Vec<String>, usize, u64, usize) {
         let instances = (self.initial - self.budget) as usize;
         let segments = MAX_PATH_SEGMENTS - self.segments_left;
         let text_bytes = self.limits.max_text_bytes - self.text_bytes;
@@ -169,7 +176,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             .saturating_add(instances.saturating_mul(64))
             .saturating_add(segments.saturating_mul(std::mem::size_of::<Segment>()))
             .saturating_add(text_bytes.saturating_mul(20));
-        (self.warnings, bytes, self.remaining_pixels)
+        (self.warnings, bytes, self.remaining_pixels, instances)
     }
 
     /// Charges `count` elements to the budget.
@@ -253,7 +260,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     self.set_active(active, false);
                 }
             }
-            self.typesetter.check_cancel()?;
+            self.cancel.check()?;
         }
         ops.extend((0..pops).map(|_| VectorOp::Pop));
         Ok(Drawing { ops })
@@ -500,6 +507,21 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             depth: depth + 1,
             instance,
         };
+        if context.instance == Instance::Root
+            && let Some(glyph) = self.glyph
+            && glyph != node
+        {
+            // OpenType substitutes a local use of this element for the
+            // root's ordinary children, even when it is defined in <defs>.
+            emit(visit(
+                glyph,
+                Instance::UseTarget {
+                    width: None,
+                    height: None,
+                },
+            ));
+            return;
+        }
         match kind {
             Kind::Use => {
                 let Some(id) = href(node).and_then(local_id) else {
