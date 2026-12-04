@@ -215,7 +215,14 @@ impl BoxTree {
     fn bands(&self, style: &taffy::Style, items: &[BoxId]) -> Vec<Band> {
         let is_flex = style.display == taffy::Display::Flex;
         let single_line = is_flex && style.flex_wrap == taffy::FlexWrap::NoWrap;
-        let reversed = is_flex && style.flex_direction == taffy::FlexDirection::RowReverse;
+        // Right to left, flex rows and grid columns run leftwards (and
+        // `row-reverse` rightwards).
+        let rtl = style.direction == taffy::Direction::Rtl;
+        let reversed = if is_flex {
+            (style.flex_direction == taffy::FlexDirection::RowReverse) != rtl
+        } else {
+            rtl
+        };
         // Lines and rows: runs of consecutive items.
         let mut runs: Vec<Run> = Vec::new();
         for (order, &id) in items.iter().enumerate() {
@@ -266,8 +273,8 @@ impl BoxTree {
 
     /// Whether `next` starts a new flex line or grid row after `previous`:
     /// items of a line follow each other along the main axis (leftwards
-    /// in a `row-reverse` flex row), so a margin box that starts before the
-    /// previous one ends has wrapped back. Vertical positions cannot tell:
+    /// in a `row-reverse` flex row and right to left), so a margin box that
+    /// starts before the previous one ends has wrapped back. Vertical positions cannot tell:
     /// an offset or empty item may sit below a later item of its line.
     fn wraps_back(&self, previous: BoxId, next: BoxId, reversed: bool) -> bool {
         let margin_box = |id: BoxId| {
