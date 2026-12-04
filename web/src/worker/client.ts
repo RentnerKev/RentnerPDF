@@ -60,7 +60,7 @@ async function renderInWorker<T>(
     read: (reply: WorkerReply, locate: SourceLocator | undefined) => T,
 ): Promise<T> {
     throwIfAborted(signal)
-    const { document, locate } = await prepareInput(input)
+    const { document, locate } = await prepareInput(input, signal)
     throwIfAborted(signal)
     try {
         const transfer: ArrayBuffer[] = []

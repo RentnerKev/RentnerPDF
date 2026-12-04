@@ -69,7 +69,7 @@ export async function createEngine(
     ): Promise<PdfBytes> =>
         lifecycle.run(signal, async (call) => {
             throwIfAborted(call)
-            const { document, locate } = await prepare(input)
+            const { document, locate } = await prepare(input, call)
             throwIfAborted(call)
             try {
                 const pdf = lifecycle.track(
@@ -87,7 +87,7 @@ export async function createEngine(
     ): Promise<RenderResult> =>
         lifecycle.run(signal, async (call) => {
             throwIfAborted(call)
-            const { document, locate } = await prepare(input)
+            const { document, locate } = await prepare(input, call)
             throwIfAborted(call)
             try {
                 const result = lifecycle.track(

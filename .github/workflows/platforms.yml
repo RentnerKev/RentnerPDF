@@ -1,8 +1,9 @@
 name: Platforms
 
 # Distribution proof: builds every native target and WebAssembly, then installs
-# the single tarball from a local registry on the platform runners and in the
-# TanStack Start fixture (D-23).
+# the single tarball from a local registry on the platform runners, in the
+# TanStack Start fixture (D-23) and in the Vite preview fixture, which runs in
+# Chromium and Firefox.
 
 on:
     pull_request:
@@ -436,3 +437,52 @@ jobs:
 
             - name: Build and run the TanStack Start fixture
               run: bun .github/scripts/ci/framework-smoke.ts --index packages/index.json --preset node-server --preset bun --dev
+
+    browser:
+        # The staged packages in the Vite preview fixture
+        # (.github/fixtures/vite-preview): the Vite plugin rejects server-only
+        # code on client pages and passes usePdf(), <PdfPreview> and
+        # createWorkerEngine(); the production build runs in Chromium and
+        # Firefox with Playwright (the worker engine, cancellation, lifecycle
+        # and the React preview).
+        name: browser preview
+        needs: packages
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ env.SOURCE_COMMIT }}
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: ${{ github.event_name == 'release' }}
+
+            - name: Download packages
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  artifact-ids: ${{ needs.packages.outputs.artifact-id }}
+                  merge-multiple: true
+                  digest-mismatch: error
+                  path: packages
+
+            - name: Build the Vite preview fixture and run it in Chromium and Firefox
+              run: bun .github/scripts/ci/browser-smoke.ts --index packages/index.json --install-browsers --with-deps --artifacts browser-results
+
+            - name: Upload Playwright traces of failed tests
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: browser-results-${{ github.run_attempt }}
+                  path: browser-results
+                  if-no-files-found: ignore
+                  retention-days: 7

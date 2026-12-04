@@ -63,6 +63,8 @@ export interface RegionItems {
 export interface Evaluation {
     /** `renderSync`: async components and promise children are errors. */
     readonly sync: boolean
+    /** Stops the evaluation: no component runs after it aborts. */
+    readonly signal: AbortSignal | undefined
     /** IR objects built from elements whose JSX source is known. */
     elements: WeakMap<object, PdfElement> | undefined
 }
