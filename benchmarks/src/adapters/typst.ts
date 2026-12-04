@@ -313,10 +313,17 @@ export const typstAdapter: Adapter = {
                         return render(gallery, lastGallery.fixture)
                     }
                     case 'typography': {
-                        const { title, latin, arabic, chinese, emoji } = scenario
+                        const { title, latin, arabic, chinese, emoji } =
+                            scenario
                         return render(
                             typography,
-                            JSON.stringify({ title, latin, arabic, chinese, emoji }),
+                            JSON.stringify({
+                                title,
+                                latin,
+                                arabic,
+                                chinese,
+                                emoji,
+                            }),
                         )
                     }
                 }

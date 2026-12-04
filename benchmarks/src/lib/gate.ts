@@ -188,7 +188,10 @@ export const runGate = async (
     scenario: Scenario,
     library?: LibraryId,
 ): Promise<GateResult> => {
-    const typstArabic = library === 'typst' && scenario.kind === 'typography' ? scenario.arabic : undefined
+    const typstArabic =
+        library === 'typst' && scenario.kind === 'typography'
+            ? scenario.arabic
+            : undefined
     // pdf.js may detach the buffer it receives, so it gets a real copy
     // (`Buffer#slice` would share memory with the caller's bytes).
     const pdf = await getDocumentProxy(
@@ -217,10 +220,14 @@ export const runGate = async (
     const arabicRecovered =
         typstArabic !== undefined &&
         findings.missing.includes(typstArabic) &&
-        (await (await import('./typst-arabic.ts')).readTypstArabic(await pdf.getPage(1))) === typstArabic
+        (await (
+            await import('./typst-arabic.ts')
+        ).readTypstArabic(await pdf.getPage(1))) === typstArabic
     const { missing, lost } = arabicRecovered
         ? {
-              missing: findings.missing.filter((value) => value !== typstArabic),
+              missing: findings.missing.filter(
+                  (value) => value !== typstArabic,
+              ),
               lost: findings.lost.filter((value) => value !== typstArabic),
           }
         : findings

@@ -21,16 +21,23 @@ describe('Typst Arabic extraction', () => {
     test('preserves repeated letters and RTL word order', async () => {
         const arabic = 'ببيبة العربية'
         const bytes = await renderer.render({ ...typographyScenario, arabic })
-        const pdf = await getDocumentProxy(new Uint8Array(bytes), { fontExtraProperties: true })
+        const pdf = await getDocumentProxy(new Uint8Array(bytes), {
+            fontExtraProperties: true,
+        })
         expect(await readTypstArabic(await pdf.getPage(1))).toBe(arabic)
     })
 
     test.each(['العربي', 'العريبة'])(
         'fails the required text check when the PDF shows %s',
         async (arabic) => {
-            const bytes = await renderer.render({ ...typographyScenario, arabic })
+            const bytes = await renderer.render({
+                ...typographyScenario,
+                arabic,
+            })
             const gate = await runGate(bytes, '', typographyScenario, 'typst')
-            expect(gate.checks.find((entry) => entry.name === 'text')).toMatchObject({
+            expect(
+                gate.checks.find((entry) => entry.name === 'text'),
+            ).toMatchObject({
                 required: true,
                 status: 'failed',
                 detail: `missing: ${typographyScenario.arabic}`,
@@ -44,16 +51,28 @@ describe('Typst Arabic extraction', () => {
             fontArgs: [{ fontBlobs: [Buffer.from(await loadArabicFont())] }],
         })
         const { arabic } = typographyScenario
-        const bytes = compiler.pdf({
-            mainFileContent: '#set text(font: "Noto Naskh Arabic", fallback: false, lang: "ar", dir: rtl, features: ("ccmp": 0))\n#sys.inputs.word',
-            inputs: { word: arabic },
-        }, { pdfTags: false })
-        const pdf = await getDocumentProxy(new Uint8Array(bytes), { fontExtraProperties: true })
+        const bytes = compiler.pdf(
+            {
+                mainFileContent:
+                    '#set text(font: "Noto Naskh Arabic", fallback: false, lang: "ar", dir: rtl, features: ("ccmp": 0))\n#sys.inputs.word',
+                inputs: { word: arabic },
+            },
+            { pdfTags: false },
+        )
+        const pdf = await getDocumentProxy(new Uint8Array(bytes), {
+            fontExtraProperties: true,
+        })
         expect((await extractText(pdf, { mergePages: true })).text).toBe(arabic)
         expect(await readTypstArabic(await pdf.getPage(1))).toBeUndefined()
-        const probe = { ...typographyScenario, expectedText: [arabic], allText: [arabic] }
+        const probe = {
+            ...typographyScenario,
+            expectedText: [arabic],
+            allText: [arabic],
+        }
         const gate = await runGate(bytes, '', probe, 'typst')
-        expect(gate.checks.find((entry) => entry.name === 'text')?.status).toBe('passed')
+        expect(gate.checks.find((entry) => entry.name === 'text')?.status).toBe(
+            'passed',
+        )
     })
 })
 

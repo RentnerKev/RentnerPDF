@@ -37,7 +37,9 @@ const upright = (matrix: ArrayLike<unknown>): boolean =>
 const positionTolerancePt = 0.01
 
 /** Read the upright, filled text objects emitted by the pinned Typst exporter. */
-const paintedArabic = async (page: PdfPage): Promise<PaintedGlyph[] | undefined> => {
+const paintedArabic = async (
+    page: PdfPage,
+): Promise<PaintedGlyph[] | undefined> => {
     const { OPS } = await getResolvedPDFJS()
     const { fnArray, argsArray } = await page.getOperatorList()
     const glyphs: PaintedGlyph[] = []
@@ -56,12 +58,19 @@ const paintedArabic = async (page: PdfPage): Promise<PaintedGlyph[] | undefined>
                 break
             case OPS.transform: {
                 const [, , , , x, y] = args
-                text.origin = text.origin === undefined && upright(args) && typeof x === 'number' && typeof y === 'number' ? { x, y } : null
+                text.origin =
+                    text.origin === undefined &&
+                    upright(args) &&
+                    typeof x === 'number' &&
+                    typeof y === 'number'
+                        ? { x, y }
+                        : null
                 break
             }
             case OPS.setTextMatrix: {
                 const matrix = args[0] as ArrayLike<unknown>
-                text.atOrigin = upright(matrix) && matrix[4] === 0 && matrix[5] === 0
+                text.atOrigin =
+                    upright(matrix) && matrix[4] === 0 && matrix[5] === 0
                 break
             }
             case OPS.setTextRenderingMode:
@@ -86,9 +95,21 @@ const paintedArabic = async (page: PdfPage): Promise<PaintedGlyph[] | undefined>
             case OPS.showText: {
                 const { fontId, size, origin } = text
                 if (fontId === undefined) break
-                const font = page.commonObjs.get(fontId) as { name?: string; data?: Uint8Array }
+                const font = page.commonObjs.get(fontId) as {
+                    name?: string
+                    data?: Uint8Array
+                }
                 if (!font.name?.endsWith('+NotoNaskhArabic-Regular')) break
-                if (saved.length !== 1 || saved[0]?.origin !== undefined || !origin || !size || !text.atOrigin || !text.filled || !font.data) return
+                if (
+                    saved.length !== 1 ||
+                    saved[0]?.origin !== undefined ||
+                    !origin ||
+                    !size ||
+                    !text.atOrigin ||
+                    !text.filled ||
+                    !font.data
+                )
+                    return
                 let subset = fonts.get(fontId)
                 if (!subset) {
                     subset = fontkit.create(font.data)
@@ -97,7 +118,7 @@ const paintedArabic = async (page: PdfPage): Promise<PaintedGlyph[] | undefined>
                 let x = origin.x
                 for (const entry of args[0] as readonly (PdfGlyph | number)[]) {
                     if (typeof entry === 'number') {
-                        x -= entry * size / 1000
+                        x -= (entry * size) / 1000
                         continue
                     }
                     let outline = ''
@@ -111,8 +132,15 @@ const paintedArabic = async (page: PdfPage): Promise<PaintedGlyph[] | undefined>
                         // PDF.js can keep a space's advance without an outline.
                         return
                     }
-                    glyphs.push({ outline, unicode: entry.unicode, x, y: origin.y, size, width: entry.width })
-                    x += entry.width * size / 1000
+                    glyphs.push({
+                        outline,
+                        unicode: entry.unicode,
+                        x,
+                        y: origin.y,
+                        size,
+                        width: entry.width,
+                    })
+                    x += (entry.width * size) / 1000
                 }
                 text.origin = null
                 break
@@ -127,11 +155,17 @@ const paintedArabic = async (page: PdfPage): Promise<PaintedGlyph[] | undefined>
  * (typst/typst#4225). Read the advancing glyphs in RTL order and accept the
  * result only when shaping it reproduces every painted outline and position.
  */
-export const readTypstArabic = async (page: PdfPage): Promise<string | undefined> => {
+export const readTypstArabic = async (
+    page: PdfPage,
+): Promise<string | undefined> => {
     const painted = await paintedArabic(page)
     const first = painted?.[0]
     if (!painted || !first) return
-    const reading = painted.filter(({ width }) => width > 0).toReversed().map(({ unicode }) => unicode).join('')
+    const reading = painted
+        .filter(({ width }) => width > 0)
+        .toReversed()
+        .map(({ unicode }) => unicode)
+        .join('')
     if (!/^(?:\p{Script=Arabic}| )+$/u.test(reading)) return
 
     const source = fontkit.create(await loadArabicFont())
@@ -145,9 +179,14 @@ export const readTypstArabic = async (page: PdfPage): Promise<string | undefined
         const position = positions[index]
         const actual = painted[index]
         if (!position || !actual || actual.size !== first.size) return
-        if (actual.outline !== expected.path.toSVG() ||
-            Math.abs(actual.x - x - position.xOffset * scale) > positionTolerancePt ||
-            Math.abs(actual.y - y - position.yOffset * scale) > positionTolerancePt) return
+        if (
+            actual.outline !== expected.path.toSVG() ||
+            Math.abs(actual.x - x - position.xOffset * scale) >
+                positionTolerancePt ||
+            Math.abs(actual.y - y - position.yOffset * scale) >
+                positionTolerancePt
+        )
+            return
         x += position.xAdvance * scale
     }
     return reading
