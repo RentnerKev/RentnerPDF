@@ -26,8 +26,10 @@ test('engine starts loading its backend while the bundled fonts are pending', as
             code: 'INTERNAL',
             cause: failure,
         })
-        expect(fontCalls).toEqual([[]])
-        expect(backendCalls).toEqual([['wasm', undefined]])
+        expect(fontCalls).toEqual([[undefined]])
+        expect(backendCalls).toEqual([
+            ['wasm', { module: undefined, assetBaseUrl: undefined }],
+        ])
     } finally {
         backend.mockRestore()
         fonts.mockRestore()

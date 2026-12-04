@@ -7,6 +7,7 @@ import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
 import type { Evaluated } from '../jsx/Types/evaluate.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
+import { resolveAssetBaseUrl } from './asset-base.ts'
 import { fontList } from './fonts.ts'
 import { engineNumbers } from './options.ts'
 import { toWarning } from './render-result.ts'
@@ -15,9 +16,9 @@ import type { EngineOptions, RenderInput } from './Types/engine.ts'
 import type { RenderWarning } from './Types/render-result.ts'
 
 /**
- * Validates `options` (fonts, threads, cache sizes, limits, theme) and
- * converts them into the backends' settings; throws before any engine
- * exists.
+ * Validates `options` (fonts, threads, cache sizes, limits, theme, asset
+ * base URL) and converts them into the backends' settings; throws before
+ * any engine exists.
  */
 export function prepareEngineOptions(
     options: EngineOptions,
@@ -36,6 +37,7 @@ export function prepareEngineOptions(
             theme: theme.backend,
         },
         defaultFont: options.defaultFont !== false,
+        assetBaseUrl: resolveAssetBaseUrl(options.assetBaseUrl),
         themeWarnings: theme.warnings,
     }
 }

@@ -16,6 +16,8 @@ export interface WorkerEngineInit {
     readonly defaultFont: boolean
     /** `EngineOptions.wasmModule`, a `URL` as its string. */
     readonly wasmModule?: Exclude<WasmModuleSource, URL>
+    /** `EngineOptions.assetBaseUrl`, resolved against the page. */
+    readonly assetBaseUrl?: string
 }
 
 /** What the page asks the worker to do. */

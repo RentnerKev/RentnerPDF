@@ -47,8 +47,9 @@ export interface RenderWorkerPort {
 /**
  * Options of `createWorkerEngine`: the engine options of `createEngine`
  * that can cross to a worker (fonts as bytes, theme, limits, `strict`,
- * caches, `wasmModule`) and the worker to render in. The worker always
- * renders on WebAssembly with one thread.
+ * caches, `wasmModule`, `assetBaseUrl`) and the worker to render in. The
+ * worker always renders on WebAssembly with one thread; a relative
+ * `assetBaseUrl` resolves against the page, not the worker.
  */
 export interface WorkerEngineOptions extends Omit<
     EngineOptions,

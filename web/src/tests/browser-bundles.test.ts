@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
+import { readdirSync, readFileSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const engineModules = [
@@ -124,3 +126,48 @@ for (const { entry, symbol, budget, excluded } of selections) {
         }
     })
 }
+
+/** Stands in for a `@vite-ignore` comment once comments are blanked. */
+const viteIgnore = '__vite_ignore__'
+
+/**
+ * Vite's pattern for files it copies into client output: it emits each file
+ * a client module names in `new URL('<literal>', import.meta.url)` while it
+ * loads the module, even when tree shaking drops the code later (#111),
+ * unless `@vite-ignore` precedes the literal.
+ */
+const assetReference =
+    /\bnew\s+URL\s*\(\s*(__vite_ignore__\s*)?('[^']+'|"[^"]+"|`[^`]+`)\s*,\s*import\.meta\.url\s*(?:,\s*)?\)/g
+
+/**
+ * Blanks block comments, as Vite skips them, and marks `@vite-ignore`
+ * comments with `viteIgnore`.
+ */
+const withoutComments = (code: string): string =>
+    code.replace(/\/\*[^]*?\*\//g, (comment) =>
+        comment.includes('@vite-ignore') ? ` ${viteIgnore} ` : ' ',
+    )
+
+test('no module of the package makes bundlers copy its files into client output', () => {
+    const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
+    const copied = readdirSync(dist, { recursive: true, encoding: 'utf8' })
+        .map((file) => file.replaceAll('\\', '/'))
+        // The wasm-bindgen glue loads through a runtime URL that bundlers do
+        // not follow; `/ai` reads files on the host and fails client builds.
+        .filter(
+            (file) =>
+                file.endsWith('.js') &&
+                !file.startsWith('wasm/pkg/') &&
+                file !== 'ai.js',
+        )
+        .flatMap((file) =>
+            [
+                ...withoutComments(
+                    readFileSync(join(dist, file), 'utf8'),
+                ).matchAll(assetReference),
+            ]
+                .filter(([, ignored]) => ignored === undefined)
+                .map(([, , literal]) => `${file}: ${literal}`),
+        )
+    expect(copied).toEqual([])
+})

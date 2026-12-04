@@ -135,6 +135,8 @@ export interface PreparedEngineOptions {
     readonly settings: BackendSettings
     /** Whether the bundled Noto Sans fonts are registered (`defaultFont`). */
     readonly defaultFont: boolean
+    /** `assetBaseUrl` as an absolute directory URL; `undefined`: the package's files. */
+    readonly assetBaseUrl: string | undefined
     /** `INVALID_THEME` warnings found while collecting the theme's stylesheets. */
     readonly themeWarnings: readonly RenderWarning[]
 }

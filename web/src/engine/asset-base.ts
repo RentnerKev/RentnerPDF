@@ -1,0 +1,31 @@
+// `EngineOptions.assetBaseUrl`: where a realm loads the WebAssembly engine
+// and the default fonts from when a bundler has moved the package's code
+// away from its files. Without it, the loaders use the files next to
+// their own modules.
+
+/** The page's or the worker's location, typed without the DOM library. */
+const currentLocation = (): string | undefined =>
+    (globalThis as { readonly location?: { readonly href?: string } }).location
+        ?.href
+
+/**
+ * Resolves `assetBaseUrl` to an absolute directory URL that ends with a
+ * slash; a relative URL resolves against `location` (the page, or the
+ * worker's script).
+ */
+export function resolveAssetBaseUrl(
+    base: string | URL | undefined,
+): string | undefined {
+    if (base === undefined) return undefined
+    let url: URL
+    try {
+        url = new URL(base, currentLocation())
+    } catch (error) {
+        throw new TypeError(
+            `assetBaseUrl must be an absolute URL or relative to the page; got ${String(base)}`,
+            { cause: error },
+        )
+    }
+    if (!url.pathname.endsWith('/')) url.pathname = `${url.pathname}/`
+    return url.href
+}
