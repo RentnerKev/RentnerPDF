@@ -141,8 +141,12 @@ impl Converter<'_, '_, '_> {
                 direction: TextDirection::Auto,
                 ..ParagraphStyle::default()
             };
-            let (shaped, line) = self.typesetter.as_mut()
-                .ok_or_else(|| super::unsupported("text elements are not supported inside OpenType SVG glyphs"))?
+            let (shaped, line) = self
+                .typesetter
+                .as_mut()
+                .ok_or_else(|| {
+                    super::unsupported("text elements are not supported inside OpenType SVG glyphs")
+                })?
                 .shape_line(&piece.text, &paragraph)?;
             let black = Fill {
                 r: 0.0,

@@ -23,8 +23,8 @@ use krilla::surface::Surface;
 
 use crate::assets::SvgImage;
 use crate::display::{
-    Affine, Drawing, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread, TextItem,
-    VectorClip, VectorFill, VectorOp, VectorPath, VectorStroke,
+    Affine, Drawing, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread,
+    TextItem, VectorClip, VectorFill, VectorOp, VectorPath, VectorStroke,
 };
 use crate::error::{Error, ErrorCode};
 use crate::svg::MAX_CLIP_DEPTH;
@@ -159,9 +159,12 @@ fn draw_ops(
                 }
                 VectorOp::Path(item) => draw_path(surface, item),
                 VectorOp::Text(item) => {
-                    let fonts = fonts.as_deref_mut().ok_or_else(|| Error::new(
-                        ErrorCode::Internal, "an OpenType SVG drawing contains an unconverted text element"
-                    ))?;
+                    let fonts = fonts.as_deref_mut().ok_or_else(|| {
+                        Error::new(
+                            ErrorCode::Internal,
+                            "an OpenType SVG drawing contains an unconverted text element",
+                        )
+                    })?;
                     draw_text(surface, item, fonts)?;
                 }
                 VectorOp::Image(item) => {

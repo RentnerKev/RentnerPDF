@@ -167,10 +167,7 @@ const typographyFixtures = [
     },
     {
         name: 'emoji-color-fallback',
-        fonts: [
-            ...svgGlyphFonts,
-            fixture('fonts/NotoEmoji-sbix-Subset.ttf'),
-        ],
+        fonts: [...svgGlyphFonts, fixture('fonts/NotoEmoji-sbix-Subset.ttf')],
         pages: 1,
     },
 ]
@@ -232,12 +229,14 @@ describe('WebAssembly backend', () => {
             limits: { maxAssetBytes: 1024 },
         })
         const document = fixtureDocument('emoji-color-fallback', 'text')
-        await Promise.all(both.map(async (engine) => {
-            await expect(engine.render(document)).rejects.toMatchObject({
-                code: 'LIMIT_EXCEEDED',
-                message: expect.stringContaining('OpenType SVG glyphs'),
-            })
-        }))
+        await Promise.all(
+            both.map(async (engine) => {
+                await expect(engine.render(document)).rejects.toMatchObject({
+                    code: 'LIMIT_EXCEEDED',
+                    message: expect.stringContaining('OpenType SVG glyphs'),
+                })
+            }),
+        )
     })
 
     test('uses the available static face for bold italic fallback', async () => {

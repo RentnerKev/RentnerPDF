@@ -166,7 +166,10 @@ pub(crate) fn load(
     mut buffers: Vec<Vec<u8>>,
     context: &LoadContext<'_>,
 ) -> Result<(Assets, Vec<Warning>), Error> {
-    let bytes = buffers.iter().map(Vec::len).fold(0_usize, usize::saturating_add);
+    let bytes = buffers
+        .iter()
+        .map(Vec::len)
+        .fold(0_usize, usize::saturating_add);
     let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
     let mut loader = Loader {
         assets: Assets {
@@ -427,9 +430,8 @@ impl Loader<'_> {
             (Kind::Raster, Some(header)) => raster::read(source, header, context.limits)
                 .map(|image| Asset::Raster(Arc::new(image))),
             (Kind::Raster, None) => Err(Error::new(ErrorCode::Internal, "missing raster header")),
-            (Kind::Svg, _) => {
-                svg::read(&source, text, self.assets.remaining_image_pixels).map(|svg| Asset::Svg(Arc::new(svg)))
-            }
+            (Kind::Svg, _) => svg::read(&source, text, self.assets.remaining_image_pixels)
+                .map(|svg| Asset::Svg(Arc::new(svg))),
             (Kind::Pdf, _) => pdf::read(
                 source,
                 self.remaining_letterhead_work,

@@ -23,8 +23,8 @@ use super::transform::{
 };
 use super::tree::{Tree, href, is_svg, local_id};
 use super::{
-    ANIMATION_WARNING, ConversionContext, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH, MAX_PATH_SEGMENTS, Rect,
-    SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex, too_deep,
+    ANIMATION_WARNING, ConversionContext, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH, MAX_PATH_SEGMENTS,
+    Rect, SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex, too_deep,
     too_many_segments,
 };
 use crate::assets::RasterImage;
@@ -507,10 +507,19 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             depth: depth + 1,
             instance,
         };
-        if context.instance == Instance::Root && let Some(glyph) = self.glyph && glyph != node {
+        if context.instance == Instance::Root
+            && let Some(glyph) = self.glyph
+            && glyph != node
+        {
             // OpenType substitutes a local use of this element for the
             // root's ordinary children, even when it is defined in <defs>.
-            emit(visit(glyph, Instance::UseTarget { width: None, height: None }));
+            emit(visit(
+                glyph,
+                Instance::UseTarget {
+                    width: None,
+                    height: None,
+                },
+            ));
             return;
         }
         match kind {

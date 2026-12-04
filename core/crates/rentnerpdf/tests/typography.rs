@@ -371,8 +371,13 @@ fn sbix_fallback_emoji_extract_as_written() {
             common::fixture("fonts/NotoEmoji-sbix-Subset.ttf"),
         ],
         Vec::new(),
-    ).render(&document).expect("render with sbix only");
-    assert_eq!(output.pdf, sbix, "registering SVG first preserves sbix selection");
+    )
+    .render(&document)
+    .expect("render with sbix only");
+    assert_eq!(
+        output.pdf, sbix,
+        "registering SVG first preserves sbix selection"
+    );
 }
 
 #[test]
@@ -398,12 +403,16 @@ fn opentype_svg_byte_limit_is_propagated_out_of_the_writer() {
             ..rentnerpdf::Limits::default()
         },
         ..rentnerpdf::EngineOptions::default()
-    }).expect("register fonts without converting glyphs");
-    let error = engine.render(&common::fixture("text/emoji-color-fallback.json"))
+    })
+    .expect("register fonts without converting glyphs");
+    let error = engine
+        .render(&common::fixture("text/emoji-color-fallback.json"))
         .expect_err("glyph conversion exceeds the render byte budget");
     assert_eq!(error.code(), rentnerpdf::ErrorCode::LimitExceeded);
     assert!(error.message().contains("OpenType SVG glyphs"));
-    let text = engine.render(one_text("Plain", "").as_bytes()).expect("next render");
+    let text = engine
+        .render(one_text("Plain", "").as_bytes())
+        .expect("next render");
     assert_eq!(lines(&text), ["Plain"]);
 }
 

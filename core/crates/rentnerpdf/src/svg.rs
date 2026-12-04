@@ -323,11 +323,14 @@ fn convert_svg(
         color::Color::Rgba(glyph.color, 1.0)
     });
     let tree = tree::Tree::new(&document, matches, color);
-    let selected = glyph.as_ref().map(|(glyph, _)| {
-        tree.element(&format!("glyph{}", glyph.id))
-            .filter(|node| tree::is_svg(*node))
-            .ok_or_else(|| unsupported("the OpenType SVG is missing its glyph element"))
-    }).transpose()?;
+    let selected = glyph
+        .as_ref()
+        .map(|(glyph, _)| {
+            tree.element(&format!("glyph{}", glyph.id))
+                .filter(|node| tree::is_svg(*node))
+                .ok_or_else(|| unsupported("the OpenType SVG is missing its glyph element"))
+        })
+        .transpose()?;
     let em = glyph.as_ref().map(|(glyph, _)| glyph.em);
     let (width, height, view_box, aspect) = root_size(root, em)?;
     let mut converter = convert::Converter::new(
@@ -351,7 +354,9 @@ fn convert_svg(
         }
         let tag = node.tag_name().name();
         if glyph.is_some() && tag == "text" {
-            return Err(unsupported("text elements are not supported inside OpenType SVG glyphs"));
+            return Err(unsupported(
+                "text elements are not supported inside OpenType SVG glyphs",
+            ));
         }
         match tag {
             "animate" | "animateTransform" | "animateMotion" | "animateColor" | "set"
@@ -380,11 +385,20 @@ fn convert_svg(
     }
     let drawing = drawing?;
     if is_glyph {
-        if warnings.iter().any(|message| message == EXTERNAL_REFERENCE_WARNING) {
+        if warnings
+            .iter()
+            .any(|message| message == EXTERNAL_REFERENCE_WARNING)
+        {
             return Err(unsupported(EXTERNAL_REFERENCE_WARNING));
         }
-        if !drawing.ops.iter().any(|op| matches!(op, VectorOp::Path(_) | VectorOp::Image(_))) {
-            return Err(unsupported("the OpenType SVG glyph has no supported drawing"));
+        if !drawing
+            .ops
+            .iter()
+            .any(|op| matches!(op, VectorOp::Path(_) | VectorOp::Image(_)))
+        {
+            return Err(unsupported(
+                "the OpenType SVG glyph has no supported drawing",
+            ));
         }
     }
     Ok(Converted {
@@ -445,11 +459,15 @@ fn root_size(
         let width = dimension("width", view_box.map(|view_box| view_box.width));
         let height = dimension("height", view_box.map(|view_box| view_box.height));
         match (width, height, view_box) {
-        (Some(width), Some(height), _) => (width, height),
-        (Some(width), None, Some(view_box)) => (width, width * view_box.height / view_box.width),
-        (None, Some(height), Some(view_box)) => (height * view_box.width / view_box.height, height),
-        (None, None, Some(view_box)) => (view_box.width, view_box.height),
-        (width, height, None) => (width.unwrap_or(100.0), height.unwrap_or(100.0)),
+            (Some(width), Some(height), _) => (width, height),
+            (Some(width), None, Some(view_box)) => {
+                (width, width * view_box.height / view_box.width)
+            }
+            (None, Some(height), Some(view_box)) => {
+                (height * view_box.width / view_box.height, height)
+            }
+            (None, None, Some(view_box)) => (view_box.width, view_box.height),
+            (width, height, None) => (width.unwrap_or(100.0), height.unwrap_or(100.0)),
         }
     };
     let valid = |value: f64| value > 0.0 && (value as f32).is_normal();

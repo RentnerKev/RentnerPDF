@@ -263,10 +263,14 @@ impl FontRegistry {
     /// Byte addresses that identify eligible fonts in krilla's SVG callback,
     /// which receives a slice of the same shared bytes but no font handle.
     pub(crate) fn svg_glyph_sources(&self) -> Vec<Range<usize>> {
-        self.faces.iter().filter(|face| face.svg_glyphs).map(|face| {
-            let bytes = face.data.as_ptr_range();
-            bytes.start.addr()..bytes.end.addr()
-        }).collect()
+        self.faces
+            .iter()
+            .filter(|face| face.svg_glyphs)
+            .map(|face| {
+                let bytes = face.data.as_ptr_range();
+                bytes.start.addr()..bytes.end.addr()
+            })
+            .collect()
     }
 
     /// The PDF writer's font for an instance; a variable font at another
@@ -292,7 +296,12 @@ impl FontRegistry {
 }
 
 impl Face {
-    fn new(shaper: Font, pdf: krilla::text::Font, data: Arc<Vec<u8>>, color: (GlyphColor, bool)) -> Self {
+    fn new(
+        shaper: Font,
+        pdf: krilla::text::Font,
+        data: Arc<Vec<u8>>,
+        color: (GlyphColor, bool),
+    ) -> Self {
         let (color, svg_glyphs) = color;
         let metrics = shaper.metrics();
         let line = if metrics.use_typo_metrics {

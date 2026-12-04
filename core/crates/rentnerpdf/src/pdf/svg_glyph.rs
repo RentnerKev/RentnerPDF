@@ -59,7 +59,9 @@ impl Scope {
     /// krilla returns, because its callback has no `Result` variant.
     pub(super) fn check(&self) -> Result<(), Error> {
         GLYPHS.with_borrow_mut(|slot| {
-            slot.as_mut().and_then(|state| state.error.take()).map_or(Ok(()), Err)
+            slot.as_mut()
+                .and_then(|state| state.error.take())
+                .map_or(Ok(()), Err)
         })
     }
 }
@@ -82,9 +84,12 @@ struct State {
 impl State {
     fn convert(&mut self, data: &[u8], glyph: Glyph) -> Option<Drawing> {
         let bytes = data.as_ptr_range();
-        if self.error.is_some() || !self.sources.iter().any(|source| {
-            source.start <= bytes.start.addr() && bytes.end.addr() <= source.end
-        }) {
+        if self.error.is_some()
+            || !self
+                .sources
+                .iter()
+                .any(|source| source.start <= bytes.start.addr() && bytes.end.addr() <= source.end)
+        {
             return None;
         }
         let drawing = decode(data, &mut self.bytes, &self.cancel).and_then(|source| {
@@ -128,12 +133,19 @@ pub(super) fn render(
 
 fn charge(bytes: &mut usize, amount: usize) -> Result<(), Error> {
     *bytes = bytes.checked_sub(amount).ok_or_else(|| {
-        Error::new(ErrorCode::LimitExceeded, "the OpenType SVG glyphs exceed the render's byte budget")
+        Error::new(
+            ErrorCode::LimitExceeded,
+            "the OpenType SVG glyphs exceed the render's byte budget",
+        )
     })?;
     Ok(())
 }
 
-fn decode<'a>(data: &'a [u8], bytes: &mut usize, cancel: &CancelToken) -> Result<Cow<'a, [u8]>, Error> {
+fn decode<'a>(
+    data: &'a [u8],
+    bytes: &mut usize,
+    cancel: &CancelToken,
+) -> Result<Cow<'a, [u8]>, Error> {
     cancel.check()?;
     charge(bytes, data.len())?;
     if !data.starts_with(&[0x1f, 0x8b]) {
@@ -146,7 +158,10 @@ fn decode<'a>(data: &'a [u8], bytes: &mut usize, cancel: &CancelToken) -> Result
         cancel.check()?;
         let size = chunk.len().min(bytes.saturating_add(1));
         let count = decoder.read(&mut chunk[..size]).map_err(|_| {
-            Error::new(ErrorCode::UnsupportedImage, "the OpenType SVG glyph has invalid gzip data")
+            Error::new(
+                ErrorCode::UnsupportedImage,
+                "the OpenType SVG glyph has invalid gzip data",
+            )
         })?;
         if count == 0 {
             return Ok(Cow::Owned(decoded));
@@ -175,7 +190,12 @@ mod tests {
         let gzip = encoder.finish().expect("gzip");
 
         let mut remaining = gzip.len() + markup.len();
-        assert_eq!(decode(&gzip, &mut remaining, &cancel).expect("decode gzip").as_ref(), markup);
+        assert_eq!(
+            decode(&gzip, &mut remaining, &cancel)
+                .expect("decode gzip")
+                .as_ref(),
+            markup
+        );
         assert_eq!(remaining, 0);
 
         for (encoded, mut allowed) in [
