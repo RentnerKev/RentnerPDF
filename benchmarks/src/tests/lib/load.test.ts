@@ -226,6 +226,19 @@ describe('published comparisons', () => {
         ])
     })
 
+    test('includes jsPDF in the comparisons', () => {
+        const competitor: RunRecord = {
+            library: 'jspdf',
+            scenario: 's13',
+            runtime: 'node',
+            server: server(550, 110),
+            gate: passed,
+        }
+        expect(losses([...records, competitor], [])).toContain(
+            '- S13 (node): PDFs/s of jspdf 550.0, rentnerpdf 500.0',
+        )
+    })
+
     test('compare the native and WebAssembly engines', () => {
         const section = backendSection(records)
         expect(section).toContain(
@@ -394,5 +407,51 @@ describe('published report', () => {
         expect(report.indexOf('## Local run')).toBeLessThan(
             report.indexOf('## Caveats'),
         )
+    })
+
+    test('does not pair a shared runner with a dedicated runner', () => {
+        const options = {
+            rawData: 'benchmark-results.json',
+            repository: 'https://example.com/repo',
+        }
+        const dedicated = {
+            ...results,
+            environment: {
+                ...results.environment,
+                ci: {
+                    provider: 'github-actions',
+                    runUrl: 'https://example.com/repo/actions/runs/2',
+                    runner: 'self-hosted',
+                    image: 'ubuntu26',
+                },
+            },
+            records: [
+                {
+                    library: 'jspdf',
+                    scenario: 's13',
+                    runtime: 'node',
+                    server: server(550, 110),
+                    gate: passed,
+                },
+            ],
+        } satisfies BenchmarkResults
+        const hosted = {
+            ...results,
+            environment: {
+                ...results.environment,
+                ci: {
+                    provider: 'github-actions',
+                    runUrl: 'https://example.com/repo/actions/runs/1',
+                    runner: 'github-hosted',
+                },
+            },
+        } satisfies BenchmarkResults
+        expect(() => publishedReport([hosted, dedicated], options)).toThrow(
+            'separate invocations for s13/node',
+        )
+        const report = publishedReport([dedicated], options)
+        expect(report).toContain('**Machine measurements.**')
+        expect(report).toContain('self-hosted · ubuntu26')
+        expect(report).toContain('| jspdf | node | pass | 110.0 ms |')
     })
 })
