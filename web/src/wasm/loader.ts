@@ -102,10 +102,18 @@ async function instantiate(
                 'Loading WebAssembly from a file URL requires Node.js or Bun',
             )
         }
+        // The literal URL of the package's own module keeps it visible to
+        // server file tracers (Next.js, Nitro), which follow the glue only
+        // as a file, not into its code.
+        const path =
+            url === glueUrl(undefined)
+                ? new URL(
+                      /* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm',
+                      import.meta.url,
+                  )
+                : new URL(moduleFile, url)
         await binding.default({
-            module_or_path: await files.promises.readFile(
-                new URL(moduleFile, url),
-            ),
+            module_or_path: await files.promises.readFile(path),
         })
     } else {
         // Browsers and bundlers: the glue fetches the module next to itself.

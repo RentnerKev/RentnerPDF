@@ -2,8 +2,8 @@ name: Platforms
 
 # Distribution proof: builds every native target and WebAssembly, then installs
 # the single tarball from a local registry on the platform runners, in the
-# TanStack Start fixture (D-23) and in the Vite preview fixture, which runs in
-# Chromium and Firefox.
+# TanStack Start fixture (D-23), in the Next.js fixture and in the Vite preview
+# fixture, which runs in Chromium and Firefox.
 
 on:
     pull_request:
@@ -395,8 +395,9 @@ jobs:
     framework:
         # D-23: the staged packages in the TanStack Start fixture
         # (.github/fixtures/tanstack-start) with the Vite plugin, built with
-        # Nitro's node-server and bun presets, each output run away from the
-        # project, plus the Vite dev server.
+        # Nitro's node-server preset (only the host's native binding traced) and
+        # bun preset, each output run away from the project, plus the Vite dev
+        # server.
         name: framework ${{ matrix.target }}
         needs: packages
         runs-on: ${{ matrix.host }}
@@ -486,3 +487,43 @@ jobs:
                   path: browser-results
                   if-no-files-found: ignore
                   retention-days: 7
+
+    nextjs:
+        # #83: the staged packages in the Next.js fixture
+        # (.github/fixtures/nextjs), built with `output: 'standalone'`: the
+        # App Router route with the own JSX runtime and the Pages Router API
+        # route with React hooks render on the native and the WebAssembly
+        # engine from the standalone server, run away from the project; a
+        # second build keeps only the host's native binding.
+        name: nextjs
+        needs: packages
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ env.SOURCE_COMMIT }}
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: ${{ github.event_name == 'release' }}
+
+            - name: Download packages
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  artifact-ids: ${{ needs.packages.outputs.artifact-id }}
+                  merge-multiple: true
+                  digest-mismatch: error
+                  path: packages
+
+            - name: Build and run the Next.js fixture
+              run: bun .github/scripts/ci/nextjs-smoke.ts --index packages/index.json

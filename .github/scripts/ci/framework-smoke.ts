@@ -27,6 +27,13 @@ import {
     stagePackages,
     type StagedPackages,
 } from './staged-fixture.ts'
+import {
+    checkTracedPackage,
+    megabytes,
+    outputFiles,
+    packageFiles,
+    type TracedPackage,
+} from './traced-package.ts'
 
 // Framework consumer check (D-23): installs the staged packages from the
 // local registry into a Vite/Nitro app (the committed TanStack Start
@@ -118,12 +125,6 @@ export function clientLeaks(
 export const presetRuntime = (preset: Preset): 'node' | 'bun' =>
     preset === 'bun' ? 'bun' : 'node'
 
-function files(directory: string): string[] {
-    return readdirSync(directory, { withFileTypes: true, recursive: true })
-        .filter((entry) => entry.isFile())
-        .map((entry) => join(entry.parentPath, entry.name))
-}
-
 /**
  * A client page that renders on the page without
  * `rentnerPdf({ client: 'allow' })`: its build must fail and name it.
@@ -185,11 +186,12 @@ async function checkClientGuard(
     }
 }
 
-/** Requests the PDF route and checks the answer. */
-async function checkPdf(
+/** Requests a PDF route and checks the answer and the engine behind it. */
+export async function checkPdf(
     url: string,
     pages: number,
     label: string,
+    backend: 'native' | 'wasm' = 'native',
 ): Promise<void> {
     const response = await fetch(url, { signal: AbortSignal.timeout(120_000) })
     const bytes = new Uint8Array(await response.arrayBuffer())
@@ -201,7 +203,7 @@ async function checkPdf(
         new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
             ? ''
             : 'no %PDF- header',
-        response.headers.get('x-pdf-backend') === 'native'
+        response.headers.get('x-pdf-backend') === backend
             ? ''
             : `backend ${response.headers.get('x-pdf-backend')}`,
         response.headers.get('x-pdf-pages') === String(pages)
@@ -238,10 +240,13 @@ async function serve(
     }
 }
 
-/** Checks what the build put into `.output` before it runs anywhere. */
-function checkOutput(output: string, preset: Preset): void {
+/**
+ * Checks what the build put into `.output` before it runs anywhere; with
+ * `only`, the output may hold no native binding but that target's.
+ */
+function checkOutput(output: string, preset: Preset, only?: string): void {
     const leaks = clientLeaks(
-        files(join(output, 'public')).map((path) => ({
+        outputFiles(join(output, 'public')).map(({ path }) => ({
             path: relative(output, path),
             text: /\.(?:m?js|css|html)$/.test(path)
                 ? readFileSync(path, 'utf8')
@@ -252,19 +257,30 @@ function checkOutput(output: string, preset: Preset): void {
         throw new Error(
             `The client bundle contains the engine:\n${leaks.join('\n')}`,
         )
-    const target = hostTargetName()
     const modules = join(output, 'server/node_modules')
-    const required = [
-        '@rentnerkev/pdf/dist/fonts/NotoSans-Regular.ttf',
-        `@rentnerkev/pdf/dist/native/rentnerpdf.${target}.node`,
-        'react/package.json',
-        'react-dom/package.json',
-    ]
-    const missing = required.filter((path) => !existsSync(join(modules, path)))
+    const missing = ['react/package.json', 'react-dom/package.json'].filter(
+        (path) => !existsSync(join(modules, path)),
+    )
     if (missing.length > 0)
         throw new Error(
-            `${preset}: the server output lacks ${missing.join(', ')} (are @rentnerkev/pdf and React kept external?)`,
+            `${preset}: the server output lacks ${missing.join(', ')} (is React kept external?)`,
         )
+    let traced: TracedPackage
+    try {
+        traced = checkTracedPackage(
+            packageFiles(outputFiles(modules)),
+            hostTargetName(),
+            only,
+        )
+    } catch (error) {
+        throw new Error(
+            `${preset}: ${error instanceof Error ? error.message : String(error)} (is @rentnerkev/pdf kept external?)`,
+            { cause: error },
+        )
+    }
+    console.log(
+        `ok: ${preset} output with ${traced.targets.join(', ')}; @rentnerkev/pdf ${megabytes(traced.bytes)}`,
+    )
 }
 
 /**
@@ -346,13 +362,26 @@ export async function frameworkSmoke(
         const vite = viteBin(project)
         for (const [index, preset] of options.presets.entries()) {
             const runtime = presetRuntime(preset)
+            // The fixture's node-server output keeps only the host's native
+            // binding (its vite.config.ts reads RENTNERPDF_NATIVE_TARGET);
+            // the bun output keeps all of them.
+            const only =
+                prepared.temporary && preset === 'node-server'
+                    ? hostTargetName()
+                    : undefined
             rmSync(join(project, '.output'), { recursive: true, force: true })
             // oxlint-disable-next-line no-await-in-loop -- presets build one after another into the same .output
             await run(
                 runtime,
                 [...(runtime === 'bun' ? ['--bun'] : []), vite, 'build'],
                 project,
-                { ...env, NITRO_PRESET: preset },
+                {
+                    ...env,
+                    NITRO_PRESET: preset,
+                    ...(only === undefined
+                        ? {}
+                        : { RENTNERPDF_NATIVE_TARGET: only }),
+                },
             )
             // The fixture's routeTree.gen.ts comes from the first build.
             if (index === 0 && prepared.temporary)
@@ -366,7 +395,7 @@ export async function frameworkSmoke(
                     project,
                     env,
                 )
-            checkOutput(join(project, '.output'), preset)
+            checkOutput(join(project, '.output'), preset, only)
             // Run the output away from the project, as a deployment would.
             const deployed = mkdtempSync(join(tmpdir(), 'rentnerpdf-output-'))
             temporary.push(deployed)
