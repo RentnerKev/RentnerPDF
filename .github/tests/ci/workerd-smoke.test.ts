@@ -1,0 +1,88 @@
+import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+    checkWorkerUpload,
+    parseWorkerdOptions,
+    workerSizeLimits,
+} from '../../scripts/ci/workerd-smoke.ts'
+
+const fixture = fileURLToPath(
+    new URL('../../fixtures/cloudflare-workers/', import.meta.url),
+)
+
+const hash = 'a'.repeat(40)
+const upload = (...names: string[]) =>
+    names.map((name) => ({ path: join('dist', name), size: 100 }))
+const bytes = () => new Uint8Array(100)
+
+test('parses the package index', () => {
+    expect(parseWorkerdOptions([])).toEqual({
+        index: resolve('packages/index.json'),
+    })
+    expect(parseWorkerdOptions(['--index', 'out/index.json'])).toEqual({
+        index: resolve('out/index.json'),
+    })
+})
+
+test('measures the upload without source maps and README', () => {
+    const files = upload(
+        'index.js',
+        'index.js.map',
+        'README.md',
+        `${hash}-rentnerpdf_wasm_bg.wasm`,
+        `${hash}-NotoSans-Regular.ttf`,
+        `${hash}-NotoSans-Bold.ttf`,
+    )
+    const result = checkWorkerUpload(files, bytes)
+    expect(result.modules).toEqual([
+        'NotoSans-Bold.ttf',
+        'NotoSans-Regular.ttf',
+        'rentnerpdf_wasm_bg.wasm',
+    ])
+    expect(result.bytes).toBe(400)
+    expect(result.gzipBytes).toBeGreaterThan(0)
+})
+
+test('requires the bundled WebAssembly engine and only the imported fonts', () => {
+    expect(() =>
+        checkWorkerUpload(
+            upload(
+                'index.js',
+                `${hash}-NotoSans-Regular.ttf`,
+                `${hash}-NotoSans-Bold.ttf`,
+            ),
+            bytes,
+        ),
+    ).toThrow('rentnerpdf_wasm_bg.wasm')
+    expect(() =>
+        checkWorkerUpload(
+            upload(
+                'index.js',
+                `${hash}-rentnerpdf_wasm_bg.wasm`,
+                `${hash}-NotoSans-Regular.ttf`,
+                `${hash}-NotoSans-Bold.ttf`,
+                `${hash}-NotoSans-Italic.ttf`,
+            ),
+            bytes,
+        ),
+    ).toThrow('NotoSans-Italic.ttf')
+})
+
+test('the fixture imports the fonts the check expects', () => {
+    const source = readFileSync(join(fixture, 'src/index.tsx'), 'utf8')
+    const fonts = [
+        ...source.matchAll(/from '@rentnerkev\/pdf\/fonts\/([\w-]+\.ttf)'/g),
+    ].map(([, font]) => font)
+    expect(fonts.toSorted()).toEqual([
+        'NotoSans-Bold.ttf',
+        'NotoSans-Regular.ttf',
+    ])
+    expect(source).toContain('defaultFont: false')
+})
+
+test('uses the compressed size limits of the Workers plans', () => {
+    expect(workerSizeLimits.free).toBe(3 * 1024 * 1024)
+    expect(workerSizeLimits.paid).toBe(10 * 1024 * 1024)
+})

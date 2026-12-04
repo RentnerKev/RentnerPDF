@@ -1,0 +1,10 @@
+name = "rentnerpdf-fixture"
+main = "src/index.tsx"
+compatibility_date = "2026-11-01"
+
+# A Worker has no file system: the fonts reach it as Data modules
+# (ArrayBuffer imports) inside the bundle.
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true

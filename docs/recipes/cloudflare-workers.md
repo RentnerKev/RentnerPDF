@@ -1,10 +1,90 @@
-# Cloudflare Workers and other edge runtimes
+# Cloudflare Workers
 
-**Not supported yet.** The WebAssembly engine itself runs in `workerd` (checked in Phase 1 with the wasm-bindgen glue, the `.wasm` file as a compiled module and the fonts as data modules), but `createEngine()` cannot set it up inside a bundled Worker in this release:
+Verified with Wrangler 4.170.0 and its workerd: in CI on Linux with the fixture in [`.github/fixtures/cloudflare-workers`](../../.github/fixtures/cloudflare-workers). `wrangler deploy --dry-run` bundles the Worker below, and `wrangler dev` renders a two-page invoice in local workerd. The Worker was not deployed to Cloudflare from CI.
 
-- the WebAssembly loader resolves the bundled glue at runtime, so Wrangler, esbuild and Nitro's edge presets need a Worker-specific entry to bundle the glue;
-- the default fonts are read from files next to the package's code, which a Worker does not have.
+## How it works
 
-The same applies to TanStack Start's or Nitro's `cloudflare-*` presets and to Next.js' edge runtime. Until a release supports them, render PDFs in a Node.js or Bun service ([recipe](node-and-bun.md)) and call it from the Worker.
+Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them with `defaultFont: false`.
 
-Planned (D-23): a `workerd` export condition of `@rentnerkev/pdf` that imports the glue statically, takes the `.wasm` file as a Worker module and the fonts as bytes the Worker bundles (`createEngine({ backend: 'wasm', wasmModule, fonts, defaultFont: false })`), with a Miniflare check in CI.
+## Install and configuration
+
+```sh
+bun add @rentnerkev/pdf
+bun add -d wrangler
+```
+
+`wrangler.toml`:
+
+```toml
+name = "pdf-worker"
+main = "src/index.tsx"
+compatibility_date = "2026-11-01"
+
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true
+```
+
+The rule makes Wrangler import `.ttf` files as `ArrayBuffer`s. Wrangler's own rules already take `.wasm` files as compiled modules. The Worker needs no `nodejs_compat` flag. For TypeScript, declare the font imports (`src/fonts.d.ts`):
+
+```ts
+declare module '*.ttf' {
+    const bytes: ArrayBuffer
+    export default bytes
+}
+```
+
+## Worker
+
+`src/index.tsx`:
+
+```tsx
+/** @jsxImportSource @rentnerkev/pdf */
+import {
+    createEngine,
+    Document,
+    Page,
+    Text,
+    type Engine,
+} from '@rentnerkev/pdf'
+import bold from '@rentnerkev/pdf/fonts/NotoSans-Bold.ttf'
+import regular from '@rentnerkev/pdf/fonts/NotoSans-Regular.ttf'
+
+let engine: Promise<Engine> | undefined
+
+function Invoice({ number }: { number: string }) {
+    return (
+        <Document title={`Invoice ${number}`} lang="en">
+            <Page size="A4" className="p-[20mm]">
+                <Text className="text-xl font-bold">Invoice {number}</Text>
+            </Page>
+        </Document>
+    )
+}
+
+export default {
+    async fetch(): Promise<Response> {
+        // One engine per isolate, reused for every request.
+        engine ??= createEngine({ defaultFont: false, fonts: [regular, bold] })
+        const pdf = await (await engine).render(<Invoice number="RE-1001" />)
+        return new Response(pdf, {
+            headers: { 'content-type': 'application/pdf' },
+        })
+    },
+}
+```
+
+The package exports the four bundled fonts as `@rentnerkev/pdf/fonts/NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf`; import only the styles your documents use. Your own TrueType or OpenType files work the same way. `createEngine()` without `fonts` and `defaultFont: false` throws a `TypeError` that says so. An `assetBaseUrl` whose `fonts/` directory serves the four files also works, because the engine then fetches them; CI does not cover that variant.
+
+## Size and plan limits
+
+The WebAssembly engine takes about 2.9 MB compressed. With the regular and bold font, the fixture uploads about 8.3 MB, 3.3 MB compressed. That is above the Workers Free plan's limit of 3 MB and within the Workers Paid plan's 10 MB ([Cloudflare's limits](https://developers.cloudflare.com/workers/platform/limits/#worker-size)). Plan for Workers Paid. The CI job prints the size of each run and fails above 10 MB.
+
+The engine renders on the request's thread. Large documents count against the Worker's CPU time limit; measure your documents with `wrangler dev` before deploying.
+
+## Not covered
+
+- Nitro's `cloudflare-*` presets (TanStack Start), Next.js' edge runtime and other edge runtimes: untested. They may bundle the `workerd` entry, but each bundler has its own rules for `.wasm` and font imports. Render PDFs in a Node.js or Bun service ([recipe](node-and-bun.md)) and call it from there, or in a plain Worker as above.
+- `backend: 'native'`: Workers cannot load native addons, so it fails; the default `'auto'` and `'wasm'` use the bundled WebAssembly engine.
+- React documents (`@rentnerkev/pdf/react`) in a Worker: untested. Use the own JSX runtime as above.

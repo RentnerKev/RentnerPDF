@@ -54,6 +54,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/vite.d.ts',
             'dist/worker.js',
             'dist/worker.d.ts',
+            'dist/workerd.js',
             'dist/ai.js',
             'dist/ai.d.ts',
             'dist/fonts/NotoSans-Regular.ttf',
@@ -82,6 +83,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         writeFileSync(indexPath, JSON.stringify(index))
         for (const missing of [
             'dist/jsx-runtime.js',
+            'dist/workerd.js',
             'dist/react.d.ts',
             'dist/tailwind.css',
             'dist/fonts/NotoSans-BoldItalic.ttf',

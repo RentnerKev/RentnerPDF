@@ -28,6 +28,15 @@ interface Glue {
 
 let loading: Promise<WasmBinding> | undefined
 
+/**
+ * Uses a binding the caller instantiated (the `workerd` entry, from the
+ * glue and module its bundle holds) instead of loading one from files or
+ * URLs, unless a load already started.
+ */
+export function useBundledWasm(binding: Promise<WasmBinding>): void {
+    loading ??= binding
+}
+
 const environmentPath = (): string | undefined =>
     globalThis.process?.env?.RENTNERPDF_WASM_PATH || undefined
 
