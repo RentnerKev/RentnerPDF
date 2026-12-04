@@ -27,10 +27,12 @@ const applied = (doc: string, name: string): string => {
         : state.update({ changes: change }).state.doc.toString()
 }
 
-/** Completions at the `|` in `doc`. */
+/** Completions at the cursor, the one `|` in `doc`. */
 const complete = (doc: string, explicit = false) => {
     const pos = doc.indexOf('|')
-    const state = stateOf(doc.replace('|', ''))
+    if (pos === -1 || doc.includes('|', pos + 1))
+        throw new Error('Mark the cursor with exactly one |')
+    const state = stateOf(doc.slice(0, pos) + doc.slice(pos + 1))
     return packageCompletions(new CompletionContext(state, pos, explicit))
 }
 

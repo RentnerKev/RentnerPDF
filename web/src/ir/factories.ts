@@ -473,7 +473,7 @@ export function table(
 ): { t: 'table' } & TableNodeInput {
     const result: { t: 'table' } & TableNodeInput = { t: 'table' }
     if (attributes.data !== undefined) {
-        const data = attributes as DataTableAttributes<object>
+        const data = attributes
         // Without columns, the encoder reports the missing keys.
         if (data.columns !== undefined) {
             const columns = data.columns as readonly UntypedTableColumn[]
@@ -563,9 +563,7 @@ export function cell(
     if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang
     if (attributes.dir !== undefined) result.dir = attributes.dir
-    const children = isTextInput(content)
-        ? [text(content)]
-        : [...(content as readonly NodeInput[])]
+    const children = isTextInput(content) ? [text(content)] : [...content]
     if (children.length > 0) result.children = children
     return result
 }

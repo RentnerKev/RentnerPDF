@@ -102,8 +102,8 @@ export class LspClient {
 
     private send(message: RpcMessage): void {
         const body = encoder.encode(JSON.stringify(message))
-        this.process.stdin.write(`Content-Length: ${body.length}\r\n\r\n`)
-        this.process.stdin.write(body)
+        void this.process.stdin.write(`Content-Length: ${body.length}\r\n\r\n`)
+        void this.process.stdin.write(body)
         void this.process.stdin.flush()
     }
 

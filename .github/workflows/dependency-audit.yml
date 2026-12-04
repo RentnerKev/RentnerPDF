@@ -3,7 +3,22 @@ name: Dependency Audit
 on:
     push:
         branches: [main]
+    pull_request:
+        branches: [main]
+        paths:
+            - '**/bun.lock'
+            - '**/package.json'
+            - 'core/**/Cargo.toml'
+            - 'core/**/Cargo.lock'
+            - core/deny.toml
+            - .github/workflows/dependency-audit.yml
     workflow_dispatch:
+    workflow_call:
+        inputs:
+            release:
+                description: Audit only what the npm package ships or is built with (release gate).
+                type: boolean
+                default: false
     schedule:
         - cron: '45 3 * * *'
 
@@ -30,22 +45,30 @@ jobs:
                   bun-version: 1.4.5
             - name: Audit resolved locked dependencies
               run: bun audit --audit-level=high
+            # The harness and the fixtures are neither shipped nor used to
+            # build the package, so they do not gate a release.
             - name: Audit benchmark harness dependencies
+              if: ${{ !inputs.release }}
               working-directory: benchmarks
               run: bun audit --audit-level=high
             - name: Audit framework fixture dependencies
+              if: ${{ !inputs.release }}
               working-directory: .github/fixtures/tanstack-start
               run: bun audit --audit-level=high
             - name: Audit browser fixture dependencies
+              if: ${{ !inputs.release }}
               working-directory: .github/fixtures/vite-preview
               run: bun audit --audit-level=high
             - name: Audit playground fixture dependencies
+              if: ${{ !inputs.release }}
               working-directory: .github/fixtures/playground
               run: bun audit --audit-level=high
             - name: Audit Next.js fixture dependencies
+              if: ${{ !inputs.release }}
               working-directory: .github/fixtures/nextjs
               run: bun audit --audit-level=high
             - name: Audit Cloudflare Workers fixture dependencies
+              if: ${{ !inputs.release }}
               working-directory: .github/fixtures/cloudflare-workers
               run: bun audit --audit-level=high
 
@@ -57,17 +80,22 @@ jobs:
             fail-fast: false
             matrix:
                 include:
+                    # The product workspace: the engine, N-API and WebAssembly crates.
                     - workspace: core
+                      shipped: true
+                    # Test-only workspaces do not gate a release.
                     - workspace: core/oracles/text
                     - workspace: core/fuzz
                       # libfuzzer-sys requires NCSA, outside the product license allowlist.
                       checks: advisories bans sources
         steps:
             - name: Checkout
+              if: ${{ !inputs.release || matrix.shipped }}
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
             - name: Check locked Cargo dependencies
+              if: ${{ !inputs.release || matrix.shipped }}
               uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
               with:
                   manifest-path: ${{ matrix.workspace }}/Cargo.toml

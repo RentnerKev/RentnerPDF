@@ -75,6 +75,7 @@ test('the fixture imports the fonts the check expects', () => {
     const fonts = [
         ...source.matchAll(/from '@rentnerkev\/pdf\/fonts\/([\w-]+\.ttf)'/g),
     ].map(([, font]) => font)
+    // oxlint-disable-next-line typescript/require-array-sort-compare -- code unit order of file names
     expect(fonts.toSorted()).toEqual([
         'NotoSans-Bold.ttf',
         'NotoSans-Regular.ttf',

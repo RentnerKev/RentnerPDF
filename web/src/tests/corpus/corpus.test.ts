@@ -40,6 +40,7 @@ describe('corpus documents', () => {
         test('matches its committed IR and assets (otherwise run `bun run fixtures:generate`)', async () => {
             const wire = await corpusWire(name, element)
             expect(wire.ir).toEqual(committedJson(`${name}.json`))
+            // oxlint-disable-next-line typescript/no-unnecessary-type-arguments -- without it, `expect` infers the asset paths and rejects the committed list
             expect<unknown>(wire.assets).toEqual(committedAssets(name))
             for (const [path, bytes] of wire.channel) {
                 expect(same(fixture(path), bytes)).toBe(true)

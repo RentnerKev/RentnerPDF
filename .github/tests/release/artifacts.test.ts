@@ -27,8 +27,8 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
     try {
         mkdirSync(tarballs)
         const expected = releasePackageManifest(manifest)
-        const name = String(expected.name)
-        const version = String(expected.version)
+        const name = expected.name
+        const version = expected.version
         const file = `rentnerkev-pdf-${version}.tgz`
         const index = [{ name, version, file, manifest: expected }]
         const bundle = join(tarballs, file)

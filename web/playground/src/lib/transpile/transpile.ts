@@ -25,7 +25,8 @@ const toError = (value: unknown): TranspileError => {
         return { message: String(value) }
     }
     const { message, loc } = value as SucraseError
-    const text = typeof message === 'string' ? message : String(value)
+    const text =
+        typeof message === 'string' ? message : 'The transpiler failed.'
     return {
         message: text.replace(prefix, '').replace(position, ''),
         ...(typeof loc?.line === 'number' ? { line: loc.line } : {}),

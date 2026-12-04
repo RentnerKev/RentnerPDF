@@ -65,7 +65,10 @@ interface RentnerPdf {
 
 /** `@rentnerkev/pdf/jsx-runtime`: what the JSX transform compiles to. */
 interface JsxRuntime {
-    jsx<P extends object>(type: Component<P>, props: NoInfer<P>): PdfElement
+    readonly jsx: <P extends object>(
+        type: Component<P>,
+        props: NoInfer<P>,
+    ) => PdfElement
 }
 
 /** The wasm-bindgen glue's init function; repeated calls return the exports. */

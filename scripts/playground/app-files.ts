@@ -178,9 +178,7 @@ async function bundle(entry: Entry): Promise<Built> {
                 version,
                 ok: false,
                 errors:
-                    errors.length > 0
-                        ? errors
-                        : buildErrors(root, result.logs as BuildMessageLike[]),
+                    errors.length > 0 ? errors : buildErrors(root, result.logs),
             },
             artifacts: new Map(),
             sources,
