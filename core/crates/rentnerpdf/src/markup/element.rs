@@ -485,16 +485,23 @@ pub(super) fn row<'a>(attributes: Attributes<'a, '_>) -> Result<(RowNode, Debug<
             "footer" => set(&mut row.footer, values::boolean(value)),
             "class" => set(&mut row.class_name, values::string(value)),
             "style-json" => set(&mut row.style, values::json(value)),
+            "before" => set(&mut row.before, values::integer(value, false)),
             _ => return None,
         })
     })?;
     Ok((row, debug))
 }
 
-pub(super) fn cell<'a>(attributes: Attributes<'a, '_>) -> Result<(CellNode, Debug<'a>), Error> {
+/// A cell and, for a custom cell directly inside a data table, its
+/// `column`.
+pub(super) fn cell<'a>(
+    attributes: Attributes<'a, '_>,
+) -> Result<(CellNode, Option<u32>, Debug<'a>), Error> {
     let mut cell = CellNode::default();
+    let mut column = None;
     let debug = read(Kind::Cell, attributes, |name, value| {
         Some(match name {
+            "column" => set(&mut column, values::integer(value, false)),
             "col-span" => set(&mut cell.col_span, values::integer(value, false)),
             "row-span" => set(&mut cell.row_span, values::integer(value, false)),
             "value" => set(&mut cell.value, values::integer(value, true)),
@@ -507,7 +514,7 @@ pub(super) fn cell<'a>(attributes: Attributes<'a, '_>) -> Result<(CellNode, Debu
             _ => return None,
         })
     })?;
-    Ok((cell, debug))
+    Ok((cell, column, debug))
 }
 
 pub(super) fn placeholder<'a>(

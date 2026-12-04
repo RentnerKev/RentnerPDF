@@ -317,37 +317,56 @@ impl BoxTree {
     /// Generated boxes and their descendants get the path of the IR node
     /// they come from with a suffix, for example `….runningTotals`.
     pub(super) fn path(&self, id: BoxId) -> String {
-        let mut indices = Vec::new();
-        let mut suffix = None;
+        // Collected from `id` up to its page root.
+        let mut steps = Vec::new();
         let mut current = id;
         loop {
             let node = self.node(current);
-            if let Some(generated) = node.generated {
-                indices.clear();
-                suffix = Some(generated);
-            } else {
-                indices.push(node.child_index);
+            let mut parent = node.parent;
+            match node.generated {
+                Some(DATA_ROW) => steps.push(PathStep::Named(format!(
+                    ".rows[{}]",
+                    node.child_index
+                ))),
+                Some(CUSTOM_CELL) => {
+                    let row = parent.map(|row| self.node(row));
+                    steps.push(PathStep::Named(format!(
+                        ".columns[{}].cells[{}]",
+                        node.child_index,
+                        row.map_or(0, |row| row.child_index)
+                    )));
+                    parent = row.and_then(|row| row.parent);
+                }
+                Some(suffix) => {
+                    steps.clear();
+                    steps.push(PathStep::Suffix(suffix));
+                }
+                None => steps.push(PathStep::Child(node.child_index)),
             }
-            match node.parent {
+            match parent {
                 Some(parent) => current = parent,
                 None => break,
             }
         }
-        let mut indices = indices.into_iter().rev();
-        let root_index = indices.next().unwrap_or(0);
+        let mut steps = steps.into_iter().rev();
+        let root_index = match steps.next() {
+            Some(PathStep::Child(index)) => index,
+            _ => 0,
+        };
         let mut path = match self.region_of_root(current) {
             Some(region) => {
                 // The region's node is the implicit root's only child.
-                indices.next();
+                steps.next();
                 region.path.clone()
             }
             None => format!("pages[{root_index}]"),
         };
-        for index in indices {
-            path.push_str(&format!(".children[{index}]"));
-        }
-        if let Some(suffix) = suffix {
-            path.push_str(suffix);
+        for step in steps {
+            match step {
+                PathStep::Child(index) => path.push_str(&format!(".children[{index}]")),
+                PathStep::Named(named) => path.push_str(&named),
+                PathStep::Suffix(suffix) => path.push_str(suffix),
+            }
         }
         path
     }
@@ -359,6 +378,22 @@ impl BoxTree {
             None => format!("{}.children[{index}]", self.path(parent)),
         }
     }
+}
+
+/// `generated` of a data row in a table whose element rows take
+/// `children`: its path is `.rows[index]`, its child index the body row.
+pub(super) const DATA_ROW: &str = ".rows";
+
+/// `generated` of a custom cell (`columns[col].cells[row]`): its child
+/// index is the column, its row's the body row.
+pub(super) const CUSTOM_CELL: &str = ".cells";
+
+/// A step of an IR path.
+enum PathStep {
+    Child(u32),
+    Named(String),
+    /// Ends the path: `.value`, `.columns`, `.totals` or `.runningTotals`.
+    Suffix(&'static str),
 }
 
 mod table;

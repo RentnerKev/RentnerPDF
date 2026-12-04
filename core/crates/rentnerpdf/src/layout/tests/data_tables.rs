@@ -499,6 +499,217 @@ fn a_table_without_headers_has_no_header_row() {
     assert_eq!(table.children.first(), Some(&first));
 }
 
+fn text_node(text: &str) -> Value {
+    json!({ "t": "text", "text": text })
+}
+
+/// The element rows mixed into a ledger: a header row above the column
+/// headers, body rows before data rows 0 and 10 and after the last one,
+/// and a footer row below the totals row; with the amount they add.
+fn mixed_rows() -> (Vec<Value>, i64) {
+    let rows = vec![
+        json!({ "t": "row", "footer": true, "children": [
+            { "t": "cell", "colSpan": 3, "children": [text_node("Alle Beträge in Euro")] },
+        ] }),
+        json!({ "t": "row", "header": true, "className": "bg-[#ddd]", "children": [
+            { "t": "cell", "colSpan": 3, "children": [text_node("Konto 4711")] },
+        ] }),
+        json!({ "t": "row", "before": 10, "children": [
+            { "t": "cell", "colSpan": 2, "children": [text_node("Zwischenstand")] },
+            { "t": "cell" },
+        ] }),
+        json!({ "t": "row", "before": 0, "className": "italic", "children": [
+            { "t": "cell", "colSpan": 2, "children": [text_node("Vortrag")] },
+            { "t": "cell", "value": 10_000 },
+        ] }),
+        json!({ "t": "row", "children": [
+            { "t": "cell", "children": [text_node("Nachtrag")] },
+            { "t": "cell", "children": [text_node("Korrektur")] },
+            { "t": "cell", "value": -250 },
+        ] }),
+    ];
+    (rows, 10_000 - 250)
+}
+
+/// Lays out a data table and the element table with the same rows.
+fn lay_out_pair(data: (Value, Vec<Vec<u8>>), element: Value, height: u16) -> (Laid, Laid) {
+    let (table, buffers) = data;
+    let data = try_lay_out_with_assets(&document(height, 1, table, true), buffers, &Limits::default())
+        .unwrap_or_else(|error| panic!("data table: {error}"));
+    let element = try_lay_out_with_assets(
+        &document(height, 1, element, false),
+        Vec::new(),
+        &Limits::default(),
+    )
+    .unwrap_or_else(|error| panic!("element table: {error}"));
+    (data, element)
+}
+
+#[test]
+fn element_rows_mix_into_the_data_rows_like_an_element_table() {
+    let spec = ledger(30);
+    let (rows, added) = mixed_rows();
+    let (mut table, buffers) = spec.data();
+    table["children"] = json!(rows);
+    // The element table lists the same rows in visual order.
+    let mut element = spec.element();
+    let mut children = element["children"].as_array().cloned().unwrap_or_default();
+    let mut totals = children.pop().unwrap_or_default();
+    let sum = totals["children"][1]["value"].as_i64().unwrap_or(0);
+    totals["children"][1]["value"] = json!(sum + added);
+    let plain = |index: usize| {
+        let mut row = rows[index].clone();
+        if let Some(row) = row.as_object_mut() {
+            row.remove("before");
+        }
+        row
+    };
+    children.insert(0, plain(1));
+    children.insert(2, plain(3));
+    children.insert(13, plain(2));
+    children.push(plain(4));
+    children.push(totals);
+    children.push(plain(0));
+    element["children"] = json!(children);
+    let (data, element) = lay_out_pair((table, buffers), element, 260);
+    assert!(data.page_count() > 2, "{} pages", data.page_count());
+    same_layout(&data, &element).unwrap();
+    invariants::check(&data).unwrap();
+    // Paths: element rows keep `children[index]`, data rows move aside.
+    let table = "pages[0].children[1]";
+    let vortrag = data.node(&format!("{table}.children[3]"));
+    let row_0 = data.node(&format!("{table}.rows[0]"));
+    let row_29 = data.node(&format!("{table}.rows[29]"));
+    assert!(vortrag < row_0 && row_0 < row_29);
+    data.node(&format!("{table}.rows[3].children[1].children[0]"));
+}
+
+#[test]
+fn custom_cells_show_their_own_content_like_element_cells() {
+    let spec = ledger(12);
+    let (mut table, buffers) = spec.data();
+    let custom = |row: usize| match row % 3 {
+        0 => json!({ "t": "cell", "className": "italic", "children": [{
+            "t": "view",
+            "className": "flex justify-between",
+            "children": [text_node("Lastschrift"), text_node(&format!("#{row}"))],
+        }] }),
+        // Without children: the column's text, with the cell's classes.
+        1 => json!({ "t": "cell", "className": "text-[8pt]" }),
+        _ => json!({ "t": "cell", "children": [text_node(&format!("Eigene Zelle {row}"))] }),
+    };
+    table["columns"][1]["cells"] = (0..12).map(custom).collect();
+    let mut element = spec.element();
+    for row in 0..12 {
+        let cell = &mut element["children"][row + 1]["children"][1];
+        let mut own = custom(row);
+        own["className"] = json!(format!(
+            "text-gray-700 {}",
+            own["className"].as_str().unwrap_or_default()
+        ).trim_end());
+        if own.get("children").is_none() {
+            own["children"] = cell["children"].clone();
+        }
+        *cell = own;
+    }
+    let (data, element) = lay_out_pair((table, buffers), element, 200);
+    same_layout(&data, &element).unwrap();
+    invariants::check(&data).unwrap();
+    let table = "pages[0].children[1]";
+    let cell = data.node(&format!("{table}.columns[1].cells[0]"));
+    assert_eq!(data.tree.node(cell).parent, Some(data.node(&format!("{table}.children[0]"))));
+    data.node(&format!("{table}.columns[1].cells[0].children[0].children[1]"));
+    data.node(&format!("{table}.columns[1].cells[2].children[0]"));
+}
+
+/// A change to the ledger table of a validation case.
+type Change<'a> = Box<dyn FnOnce(&mut Value) + 'a>;
+
+/// The error of laying out the ledger table changed by `change`.
+fn data_error(change: impl FnOnce(&mut Value)) -> crate::Error {
+    let (mut table, buffers) = ledger(3).data();
+    change(&mut table);
+    match try_lay_out_with_assets(&document(300, 0, table, true), buffers, &Limits::default()) {
+        Ok(_) => panic!("laid out"),
+        Err(error) => error,
+    }
+}
+
+#[test]
+fn element_rows_and_custom_cells_are_validated() {
+    let row = |extra: Value| {
+        let mut row = json!({ "t": "row", "children": [{ "t": "cell" }] });
+        if let (Some(row), Some(extra)) = (row.as_object_mut(), extra.as_object()) {
+            row.extend(extra.clone());
+        }
+        row
+    };
+    let cases: Vec<(Change<'_>, &str, &str)> = vec![
+        (
+            Box::new(|table| table["children"] = json!([row(json!({ "before": 4 }))])),
+            "pages[0].children[0].children[0].before",
+            "3 data rows",
+        ),
+        (
+            Box::new(|table| {
+                table["children"] = json!([row(json!({ "header": true, "before": 0 }))]);
+            }),
+            "pages[0].children[0].children[0].before",
+            "body rows",
+        ),
+        (
+            Box::new(|table| {
+                table["children"] = json!([{ "t": "row", "children": [{ "t": "cell", "rowSpan": 2 }] }]);
+            }),
+            "pages[0].children[0].children[0].children[0].rowSpan",
+            "one row",
+        ),
+        (
+            Box::new(|table| table["columns"][1]["cells"] = json!([{ "t": "cell" }])),
+            "pages[0].children[0].columns[1].cells",
+            "1 cells",
+        ),
+        (
+            Box::new(|table| {
+                table["columns"][0]["cells"] =
+                    json!([{ "t": "cell" }, { "t": "cell", "value": 1 }, { "t": "cell" }]);
+            }),
+            "pages[0].children[0].columns[0].cells[1].value",
+            "`value`",
+        ),
+    ];
+    for (change, path, message) in cases {
+        let error = data_error(change);
+        assert_eq!(error.path(), Some(path), "{error}");
+        assert!(error.message().contains(message), "{error}");
+    }
+}
+
+#[test]
+fn element_tables_reject_the_fields_of_data_tables() {
+    let json = json!({
+        "v": 1,
+        "pages": [{ "children": [{
+            "t": "table",
+            "columns": [{ "cells": [] }, { "cells": [{ "t": "cell" }] }],
+            "children": [{ "t": "row", "children": [{ "t": "cell" }] }],
+        }] }],
+    });
+    let error = super::try_lay_out(&json.to_string(), &Limits::default()).err();
+    let error = error.expect("cells on an element table");
+    assert_eq!(error.path(), Some("pages[0].children[0].columns[1].cells"));
+    let json = json!({
+        "v": 1,
+        "pages": [{ "children": [{
+            "t": "table",
+            "children": [{ "t": "row", "before": 0, "children": [{ "t": "cell" }] }],
+        }] }],
+    });
+    let error = super::try_lay_out(&json.to_string(), &Limits::default()).err();
+    let error = error.expect("before on an element table");
+    assert_eq!(error.path(), Some("pages[0].children[0].children[0].before"));
+}
+
 const WORDS: &[&str] = &[
     "Rechnung",
     "Übertrag",

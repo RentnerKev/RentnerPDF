@@ -4,17 +4,20 @@
 //!
 //! Data-driven tables build the same table box from their columns: the
 //! header row from the `header`s, one row per body row with the cells read
-//! from the columnar channel, and the totals row with the grand totals.
-//! IR paths address body rows like element rows (`children[row]`), the
-//! header row as `.columns` and the totals row as `.totals`.
+//! from the columnar channel (or a column's custom cells), the totals row
+//! with the grand totals, and element rows mixed in where `DataRows` puts
+//! them. IR paths address body rows like element rows (`children[row]`),
+//! or as `.rows[row]` when element rows take `children`; custom cells as
+//! `.columns[col].cells[row]`, the header row as `.columns` and the totals
+//! row as `.totals`.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::{BoxId, BoxKind, Builder, NodeRole, PendingPath, PendingText};
+use super::{BoxId, BoxKind, Builder, CUSTOM_CELL, DATA_ROW, NodeRole, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
-use crate::ir::{RunningTotals, TableChild, TableColumn, TableNode};
+use crate::ir::{CellNode, RowChild, RowNode, RunningTotals, TableChild, TableColumn, TableNode};
 use crate::layout::structure::BoxTag;
 use crate::layout::table::{
     GeneratedCell, GeneratedRow, TableBox, TableCell, TableRow, Totals, align_factor,
@@ -22,8 +25,8 @@ use crate::layout::table::{
 use crate::layout::text::{TextLeaf, paragraph_style};
 use crate::style::{ColumnWidth, NodeStyle, TextStyle};
 use crate::table::{
-    CellPlace, Section, TableGrid, TotalsContent, TotalsRow, data_sums, format_value, row_cells,
-    totals_cells, value_text, widest_sums,
+    CellPlace, DataRow, DataRows, Section, TableGrid, TotalsContent, TotalsRow, data_row_places,
+    data_sums, format_value, row_cells, totals_cells, value_text, widest_sums,
 };
 use crate::text::ParagraphStyle;
 
@@ -59,13 +62,14 @@ impl Builder<'_> {
             .or(style.computed.repeat_header)
             .unwrap_or(true);
         if table.rows.is_some() {
+            let plan = DataRows::new(table);
             let columns: Box<[ColumnWidth]> = match &style.table {
-                Some(table_style) if table_style.columns.len() == table.columns.len() => {
+                Some(table_style) if table_style.columns.len() == plan.columns() => {
                     table_style.columns.clone()
                 }
-                _ => vec![ColumnWidth::Auto; table.columns.len()].into_boxed_slice(),
+                _ => vec![ColumnWidth::Auto; plan.columns()].into_boxed_slice(),
             };
-            self.data_table(id, table, columns, repeat_header, styles, lang)?;
+            self.data_table(id, table, &plan, columns, repeat_header, styles, lang)?;
             return Ok(id);
         }
         let grid = match style.table.as_deref().and_then(|style| style.grid.as_ref()) {
@@ -81,54 +85,14 @@ impl Builder<'_> {
         let mut built: Vec<Option<(BoxId, Vec<TableCell>)>> =
             Vec::with_capacity(table.children.len());
         for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
-            let row_style = styles.next().ok_or_else(out_of_step)?;
-            let row_id = self.push(
-                row_style,
-                NodeRole::TablePart,
-                Some(id),
-                row_index,
-                BoxKind::Container,
-            )?;
             let places = grid.cells.get(row_index).map_or(&[][..], Vec::as_slice);
-            let mut cells = Vec::with_capacity(row.children.len());
-            for ((cell_index, cell), place) in row_cells(row).enumerate().zip(places) {
-                let cell_style = styles.next().ok_or_else(out_of_step)?;
-                let cell_id = self.push(
-                    cell_style,
-                    NodeRole::TablePart,
-                    Some(row_id),
-                    cell_index,
-                    BoxKind::Container,
-                )?;
-                if self.tagged {
-                    self.tree.node_mut(cell_id).tag = Some(Box::new(BoxTag::cell(cell)));
-                }
-                let cell_lang = cell.lang.as_deref().or(lang);
-                let format = table
-                    .columns
-                    .get(place.col)
-                    .and_then(|column| column.format.as_ref());
-                if let Some(text) = value_text(cell, format) {
-                    let text_style = styles.next().ok_or_else(out_of_step)?;
-                    let text_id = self.text_box(cell_id, &text, text_style, cell_lang, None)?;
-                    self.tree.node_mut(text_id).generated = Some(".value");
-                    self.tree.node_mut(cell_id).children = vec![text_id];
-                } else {
-                    self.children(cell_id, &cell.children, styles, cell_lang)?;
-                }
-                let align = cell_style
-                    .computed
-                    .vertical_align
-                    .or(row_style.computed.vertical_align);
-                cells.push(TableCell {
-                    id: cell_id,
-                    place: *place,
-                    value: cell.value,
-                    align: align_factor(align),
-                });
-            }
-            self.tree.node_mut(row_id).children = cells.iter().map(|cell| cell.id).collect();
-            built.push(Some((row_id, cells)));
+            let element = ElementRow {
+                table_id: id,
+                index: row_index,
+                row,
+            };
+            let row = self.element_row(table, &element, places.iter().copied(), styles, lang)?;
+            built.push(Some(row));
         }
         let mut rows = Vec::with_capacity(grid.rows.len());
         let mut all_cells = Vec::new();
@@ -167,6 +131,65 @@ impl Builder<'_> {
             row_gap: 0.0,
         }));
         Ok(id)
+    }
+
+    /// Builds element row `row` with its cells at `places`.
+    fn element_row<'s>(
+        &mut self,
+        table: &TableNode,
+        element: &ElementRow<'_>,
+        places: impl Iterator<Item = CellPlace>,
+        styles: &mut impl Iterator<Item = &'s NodeStyle>,
+        lang: Option<&str>,
+    ) -> Result<(BoxId, Vec<TableCell>), Error> {
+        let row = element.row;
+        let row_style = styles.next().ok_or_else(out_of_step)?;
+        let row_id = self.push(
+            row_style,
+            NodeRole::TablePart,
+            Some(element.table_id),
+            element.index,
+            BoxKind::Container,
+        )?;
+        let mut cells = Vec::with_capacity(row.children.len());
+        for ((cell_index, cell), place) in row_cells(row).enumerate().zip(places) {
+            let cell_style = styles.next().ok_or_else(out_of_step)?;
+            let cell_id = self.push(
+                cell_style,
+                NodeRole::TablePart,
+                Some(row_id),
+                cell_index,
+                BoxKind::Container,
+            )?;
+            if self.tagged {
+                self.tree.node_mut(cell_id).tag = Some(Box::new(BoxTag::cell(cell)));
+            }
+            let cell_lang = cell.lang.as_deref().or(lang);
+            let format = table
+                .columns
+                .get(place.col)
+                .and_then(|column| column.format.as_ref());
+            if let Some(text) = value_text(cell, format) {
+                let text_style = styles.next().ok_or_else(out_of_step)?;
+                let text_id = self.text_box(cell_id, &text, text_style, cell_lang, None)?;
+                self.tree.node_mut(text_id).generated = Some(".value");
+                self.tree.node_mut(cell_id).children = vec![text_id];
+            } else {
+                self.children(cell_id, &cell.children, styles, cell_lang)?;
+            }
+            let align = cell_style
+                .computed
+                .vertical_align
+                .or(row_style.computed.vertical_align);
+            cells.push(TableCell {
+                id: cell_id,
+                place,
+                value: cell.value,
+                align: align_factor(align),
+            });
+        }
+        self.tree.node_mut(row_id).children = cells.iter().map(|cell| cell.id).collect();
+        Ok((row_id, cells))
     }
 
     /// The carried-forward and brought-forward rows, sized with the widest
@@ -291,9 +314,16 @@ impl Builder<'_> {
     }
 }
 
+/// An element row: child `index` of the table box `table_id`.
+struct ElementRow<'a> {
+    table_id: BoxId,
+    index: usize,
+    row: &'a RowNode,
+}
+
 /// Builds the rows and cells of a data table in visual order, taking
 /// their styles as the nodes are added.
-struct DataRows<'a, Styles> {
+struct Built<'a, Styles> {
     table_id: BoxId,
     styles: &'a mut Styles,
     lang: Option<&'a str>,
@@ -305,10 +335,12 @@ struct DataRows<'a, Styles> {
 impl Builder<'_> {
     /// Builds the rows of the data table `table` (box `id`) and makes it a
     /// table box; see the module documentation.
+    #[allow(clippy::too_many_arguments)]
     fn data_table<'s>(
         &mut self,
         id: BoxId,
         table: &TableNode,
+        plan: &DataRows,
         columns: Box<[ColumnWidth]>,
         repeat_header: bool,
         styles: &mut impl Iterator<Item = &'s NodeStyle>,
@@ -321,7 +353,7 @@ impl Builder<'_> {
             .rows
             .and_then(|rows| usize::try_from(rows).ok())
             .unwrap_or(0);
-        let mut built = DataRows {
+        let mut built = Built {
             table_id: id,
             styles,
             lang,
@@ -329,45 +361,88 @@ impl Builder<'_> {
             rows: Vec::with_capacity(body.saturating_add(2)),
             cells: Vec::with_capacity(body.saturating_add(2).saturating_mul(count)),
         };
-        if table.columns.iter().any(|column| column.header.is_some()) {
-            let headers = table
-                .columns
-                .iter()
-                .map(|column| std::borrow::Cow::Borrowed(column.header.as_deref().unwrap_or("")));
-            let row = self.data_row(0, Section::Header, headers, &mut built)?;
-            self.tree.node_mut(row).generated = Some(".columns");
-        }
-        for row in 0..body {
-            let texts = table
-                .columns
-                .iter()
-                .map(|column| cell_text(column, row, channel));
-            self.data_row(row, Section::Body, texts, &mut built)?;
-            // The values of `sum` columns feed the running totals.
-            let cells = built.rows.last().map_or(0..0, |last| last.cells.clone());
-            for (cell, column) in built
-                .cells
-                .get_mut(cells)
-                .unwrap_or(&mut [])
-                .iter_mut()
-                .zip(&table.columns)
-            {
-                cell.value = column.values.and_then(|range| channel.value(range, row));
+        let sums = data_sums(table, plan, channel);
+        // Element rows take `children[index]`; data rows move aside.
+        let elements = plan.has_elements();
+        for place in plan.iter() {
+            match place.row {
+                DataRow::Element(child) => {
+                    let Some(TableChild::Row(row)) = table.children.get(child) else {
+                        return Err(out_of_step());
+                    };
+                    let element = ElementRow {
+                        table_id: id,
+                        index: child,
+                        row,
+                    };
+                    let visual = built.rows.len();
+                    let (row_id, cells) = self.element_row(
+                        table,
+                        &element,
+                        data_row_places(row, visual),
+                        built.styles,
+                        built.lang,
+                    )?;
+                    let start = built.cells.len();
+                    built.cells.extend(cells);
+                    built.rows.push(TableRow {
+                        id: row_id,
+                        section: place.section,
+                        cells: start..built.cells.len(),
+                    });
+                }
+                DataRow::Header => {
+                    let headers = table.columns.iter().map(|column| {
+                        std::borrow::Cow::Borrowed(column.header.as_deref().unwrap_or(""))
+                    });
+                    let row = self.data_row(0, Section::Header, headers, None, &mut built)?;
+                    self.tree.node_mut(row).generated = Some(".columns");
+                }
+                DataRow::Data(row) => {
+                    let texts = table
+                        .columns
+                        .iter()
+                        .map(|column| cell_text(column, row, channel));
+                    let row_id =
+                        self.data_row(row, Section::Body, texts, Some(table), &mut built)?;
+                    if elements {
+                        self.tree.node_mut(row_id).generated = Some(DATA_ROW);
+                    }
+                    // The values of `sum` columns feed the running totals.
+                    let cells = built.rows.last().map_or(0..0, |last| last.cells.clone());
+                    for (cell, column) in built
+                        .cells
+                        .get_mut(cells)
+                        .unwrap_or(&mut [])
+                        .iter_mut()
+                        .zip(&table.columns)
+                    {
+                        cell.value = column.values.and_then(|range| channel.value(range, row));
+                    }
+                }
+                DataRow::Totals => {
+                    if let Some(totals) = &table.totals {
+                        let label = totals.label.as_deref();
+                        let totals = (label, sums.totals.as_slice());
+                        self.data_totals(table, plan.columns(), totals, &mut built)?;
+                    }
+                }
             }
         }
-        let sums = data_sums(table, channel);
-        if let Some(totals) = &table.totals {
-            self.data_totals(table, totals.label.as_deref(), &sums.totals, &mut built)?;
-        }
         let totals = match &table.running_totals {
-            Some(totals) => Some(Box::new(self.totals(
-                id,
-                table,
-                totals,
-                &sums.widest,
-                built.styles,
-                built.lang,
-            )?)),
+            Some(totals) => {
+                // One entry per column of the grid, which element rows may widen.
+                let mut widest = sums.widest.clone();
+                widest.resize(plan.columns(), None);
+                Some(Box::new(self.totals(
+                    id,
+                    table,
+                    totals,
+                    &widest,
+                    built.styles,
+                    built.lang,
+                )?))
+            }
             None => None,
         };
         let node = self.tree.node_mut(id);
@@ -386,14 +461,16 @@ impl Builder<'_> {
         Ok(())
     }
 
-    /// One row of a data table with a cell per column showing `texts`;
-    /// `index` is its IR child index (the body row).
+    /// One row of a data table with a cell per column showing `texts`, or
+    /// a body row's custom cell of the column in `custom`; `index` is the
+    /// body row.
     fn data_row<'s, 't>(
         &mut self,
         index: usize,
         section: Section,
         texts: impl Iterator<Item = std::borrow::Cow<'t, str>>,
-        built: &mut DataRows<'_, impl Iterator<Item = &'s NodeStyle>>,
+        custom: Option<&TableNode>,
+        built: &mut Built<'_, impl Iterator<Item = &'s NodeStyle>>,
     ) -> Result<BoxId, Error> {
         let row_style = built.styles.next().ok_or_else(out_of_step)?;
         let row_id = self.push(
@@ -407,7 +484,6 @@ impl Builder<'_> {
         let start = built.cells.len();
         for (col, text) in texts.enumerate() {
             let cell_style = built.styles.next().ok_or_else(out_of_step)?;
-            let text_style = built.styles.next().ok_or_else(out_of_step)?;
             let cell_id = self.push(
                 cell_style,
                 NodeRole::TablePart,
@@ -415,16 +491,34 @@ impl Builder<'_> {
                 col,
                 BoxKind::Container,
             )?;
-            // Empty cells have no line box, like an empty HTML cell.
-            if !text.is_empty() {
-                let text_id = self.text_box(
-                    cell_id,
-                    &text,
-                    text_style,
-                    built.lang,
-                    Some(&mut built.paragraphs),
-                )?;
-                self.tree.node_mut(cell_id).children = vec![text_id];
+            let custom_cell = custom
+                .and_then(|table| table.columns.get(col))
+                .and_then(|column| column.cells.get(index))
+                .map(|RowChild::Cell(cell)| cell);
+            if let Some(cell) = custom_cell {
+                self.tree.node_mut(cell_id).generated = Some(CUSTOM_CELL);
+                if self.tagged {
+                    self.tree.node_mut(cell_id).tag = Some(Box::new(BoxTag::cell(cell)));
+                }
+            }
+            let lang = custom_cell
+                .and_then(|cell: &CellNode| cell.lang.as_deref())
+                .or(built.lang);
+            if let Some(cell) = custom_cell.filter(|cell| !cell.children.is_empty()) {
+                self.children(cell_id, &cell.children, built.styles, lang)?;
+            } else {
+                let text_style = built.styles.next().ok_or_else(out_of_step)?;
+                // Empty cells have no line box, like an empty HTML cell.
+                if !text.is_empty() {
+                    let text_id = self.text_box(
+                        cell_id,
+                        &text,
+                        text_style,
+                        lang,
+                        Some(&mut built.paragraphs),
+                    )?;
+                    self.tree.node_mut(cell_id).children = vec![text_id];
+                }
             }
             let align = cell_style
                 .computed
@@ -464,11 +558,11 @@ impl Builder<'_> {
     fn data_totals<'s>(
         &mut self,
         table: &TableNode,
-        label: Option<&str>,
-        totals: &[i128],
-        built: &mut DataRows<'_, impl Iterator<Item = &'s NodeStyle>>,
+        columns: usize,
+        (label, totals): (Option<&str>, &[i128]),
+        built: &mut Built<'_, impl Iterator<Item = &'s NodeStyle>>,
     ) -> Result<(), Error> {
-        let plan = totals_cells(table, table.columns.len());
+        let plan = totals_cells(table, columns);
         let row_style = built.styles.next().ok_or_else(out_of_step)?;
         let row_id = self.push(
             row_style,

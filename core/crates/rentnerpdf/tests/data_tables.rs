@@ -161,9 +161,9 @@ fn invalid_data_tables_are_rejected_with_their_path() {
     let table = "pages[0].children[1]";
     let cases: Vec<(Error, &str, &str)> = vec![
         (
-            changed(|table| table["children"] = json!([{ "t": "row" }])),
-            "children",
-            "has no children",
+            changed(|table| table["children"] = json!([{ "t": "row", "before": 4 }])),
+            "children[0].before",
+            "3 data rows",
         ),
         (
             changed(|table| table["columns"][0]["values"] = json!({ "at": 0, "len": 3 })),

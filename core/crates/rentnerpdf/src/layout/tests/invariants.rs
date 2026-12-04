@@ -518,7 +518,7 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
             );
             // A continued part opens the page's body rows.
             ensure!(
-                index == 0 || body_extent.get(&page).is_none(),
+                index == 0 || !body_extent.contains_key(&page),
                 "{} continues below other rows on page {page}",
                 laid.tree.path(row.id)
             );
