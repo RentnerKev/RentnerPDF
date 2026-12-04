@@ -4,6 +4,7 @@ import { isLibraryId } from '../adapters/index.ts'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
 import { isRecord } from '../lib/record.ts'
+import { referenceMassPoint } from '../lib/results.ts'
 import type {
     BenchmarkResults,
     RunRecord,
@@ -31,6 +32,8 @@ const fields: ReadonlySet<string> = new Set<RecordField>([
     'render-heap',
     'drift-p99',
     'event-loop-p99',
+    'batch-wall',
+    'batch-peak-rss',
 ])
 
 const isRecordMetric = (value: unknown): value is RecordMetric =>
@@ -42,7 +45,8 @@ const isRecordMetric = (value: unknown): value is RecordMetric =>
     isScenarioId(value.scenario) &&
     (value.runtime === 'bun' || value.runtime === 'node') &&
     typeof value.field === 'string' &&
-    fields.has(value.field)
+    fields.has(value.field) &&
+    (!value.field.startsWith('batch-') || value.scenario === 's8')
 
 const isMetric = (value: unknown): value is BudgetMetric => {
     if (!isRecord(value)) return false
@@ -167,6 +171,10 @@ const fieldValue = (
             return record.server?.drift.p99Ms
         case 'event-loop-p99':
             return record.server?.eventLoopDelay?.p99Ms
+        case 'batch-wall':
+            return referenceMassPoint(record)?.wallMs
+        case 'batch-peak-rss':
+            return referenceMassPoint(record)?.maxRssBytes
     }
 }
 
@@ -197,12 +205,17 @@ export const metricValue = (
 ): number | undefined => {
     if (metric.kind === 'record') return recordValue(results, metric)
     if (metric.kind === 'ratio') {
-        const numerator = recordValue(results, metric.numerator)
-        const denominator = recordValue(results, metric.denominator)
-        if (numerator === undefined || denominator === undefined) {
-            return undefined
+        for (const result of results) {
+            const numerator = recordValue([result], metric.numerator)
+            const denominator = recordValue([result], metric.denominator)
+            if (
+                numerator !== undefined &&
+                denominator !== undefined &&
+                denominator > 0
+            ) {
+                return numerator / denominator
+            }
         }
-        return denominator === 0 ? undefined : numerator / denominator
     }
     return undefined
 }

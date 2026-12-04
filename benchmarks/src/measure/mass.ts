@@ -1,7 +1,7 @@
 // S8: renders one batch of distinct invoices in a fresh process and prints
 // a `MassPoint` as the last stdout line. Libraries with `parallelism:
 // 'workers'` render in a `worker_threads` pool (fairness rule 4), the
-// native engine with concurrent `render()` calls on one engine.
+// native engine with concurrent `render()` calls or `renderMany()`.
 import { writeFile } from 'node:fs/promises'
 import { Worker } from 'node:worker_threads'
 import { libraries } from '../adapters/index.ts'
@@ -15,7 +15,7 @@ import {
     setupRenderer,
 } from './setup.ts'
 import type { MassJob, MassWorkerData, MassWorkerMessage } from './Types/job.ts'
-import type { MassPoint } from './Types/result.ts'
+import type { MassPoint, Parallelism } from './Types/result.ts'
 
 interface BatchOutcome {
     readonly wallMs: number
@@ -26,8 +26,11 @@ interface BatchOutcome {
     readonly samples: ReadonlyMap<number, Uint8Array>
 }
 
-/** Concurrent `render()` calls on one engine, `workers` in flight at once. */
-const asyncBatch = async (job: MassJob): Promise<BatchOutcome> => {
+/** One engine with at most `workers` renders in flight. */
+const nativeBatch = async (
+    job: MassJob,
+    parallelism: Exclude<Parallelism, 'workers'>,
+): Promise<BatchOutcome> => {
     const { renderer } = await setupRenderer(job.library)
     // Warm-up, as in every pool worker.
     await renderer.render(batchScenario(0))
@@ -36,22 +39,41 @@ const asyncBatch = async (job: MassJob): Promise<BatchOutcome> => {
     let next = 0
     let rendered = 0
     let invalid = 0
+    const check = (index: number, bytes: Uint8Array): void => {
+        rendered += 1
+        if (!looksLikePdf(bytes)) invalid += 1
+        if (wanted.has(index)) samples.set(index, bytes)
+    }
     const lane = async (): Promise<void> => {
         for (;;) {
             const index = next
             next += 1
             if (index >= job.documents) return
             // oxlint-disable-next-line no-await-in-loop -- each lane renders one document at a time
-            const bytes = await renderer.render(batchScenario(index))
-            rendered += 1
-            if (!looksLikePdf(bytes)) invalid += 1
-            if (wanted.has(index)) samples.set(index, bytes)
+            check(index, await renderer.render(batchScenario(index)))
+        }
+    }
+    function* scenarios() {
+        for (let index = 0; index < job.documents; index += 1) {
+            yield batchScenario(index)
         }
     }
     const readyRssBytes = process.memoryUsage().rss
     const cpu = process.cpuUsage()
     const start = performance.now()
-    await Promise.all(Array.from({ length: job.workers }, lane))
+    if (parallelism === 'render-many') {
+        if (renderer.renderBatch === undefined) {
+            throw new Error(`${job.library} has no batch renderer`)
+        }
+        for await (const { index, pdf } of renderer.renderBatch(
+            scenarios(),
+            job.workers,
+        )) {
+            check(index, pdf)
+        }
+    } else {
+        await Promise.all(Array.from({ length: job.workers }, lane))
+    }
     const wallMs = performance.now() - start
     return {
         wallMs,
@@ -130,7 +152,9 @@ const main = async (): Promise<void> => {
     const job = parseJob(process.argv.slice(2), isMassJob)
     const parallelism = libraries[job.library].parallelism ?? 'workers'
     const outcome =
-        parallelism === 'async' ? await asyncBatch(job) : await poolBatch(job)
+        parallelism === 'workers'
+            ? await poolBatch(job)
+            : await nativeBatch(job, parallelism)
     if (outcome.rendered !== job.documents) {
         throw new Error(
             `rendered ${outcome.rendered} of ${job.documents} documents`,

@@ -3,7 +3,9 @@ import {
     Font,
     Image,
     Page,
+    Path,
     StyleSheet,
+    Svg,
     Text,
     View,
     renderToBuffer,
@@ -13,8 +15,10 @@ import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
+import { chartLayout } from '../scenarios/charts.ts'
 import type {
     CatalogCell,
+    ChartsScenario,
     ImagesScenario,
     Scenario,
     TableScenario,
@@ -400,9 +404,70 @@ const document = (scenario: Scenario, logo: Logo): PdfDocument => {
             return reportDocument(scenario.report)
         case 'images':
             return catalogDocument(scenario)
+        case 'charts':
+            return chartsDocument(scenario)
+        case 'typography':
+            throw new Error('React-PDF does not support S6')
         case 'table':
             return tableDocument(scenario)
     }
+}
+
+const chartsDocument = (scenario: ChartsScenario): PdfDocument => {
+    const { width, height, margin, gap, captionHeight, fontSize } = chartLayout
+    return h(
+        Document,
+        { title: scenario.title },
+        ...scenario.pageRows.map((rows, page) =>
+            h(
+                Page,
+                {
+                    key: page,
+                    size: 'A4',
+                    style: { padding: margin, fontFamily: 'Roboto', fontSize },
+                },
+                ...rows.map((row, index) =>
+                    h(
+                        View,
+                        {
+                            key: index,
+                            style: {
+                                flexDirection: 'row',
+                                gap,
+                                marginBottom: gap,
+                            },
+                        },
+                        ...row.map((chart) =>
+                            h(
+                                View,
+                                { key: chart.caption, style: { width } },
+                                h(
+                                    Svg,
+                                    {
+                                        width,
+                                        height,
+                                        viewBox: `0 0 ${width} ${height}`,
+                                    },
+                                    ...chart.traces.map((trace) =>
+                                        h(Path, {
+                                            key: trace.d,
+                                            ...trace,
+                                            fill: 'none',
+                                        }),
+                                    ),
+                                ),
+                                h(
+                                    Text,
+                                    { style: { height: captionHeight } },
+                                    chart.caption,
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
 }
 
 const helloDocument = (text: string): PdfDocument =>

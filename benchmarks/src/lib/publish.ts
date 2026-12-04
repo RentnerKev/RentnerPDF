@@ -3,7 +3,7 @@ import type {
     LibraryInfo,
     RunRecord,
 } from '../measure/Types/result.ts'
-import { scenarioIds } from '../scenarios/index.ts'
+import { documentScenarioIds, scenarioIds } from '../scenarios/index.ts'
 import {
     formatBytes,
     formatMs,
@@ -18,6 +18,7 @@ import {
     methodLine,
     scenarioSections,
 } from './report.ts'
+import { referenceBatchComparison } from './report-load.ts'
 
 // docs/benchmarks.md: the published report (06 – Performance, publication
 // rules). It merges the results of the report workflow's jobs, each with
@@ -60,10 +61,13 @@ export const reproduction = [
     'bun run bench          # every scenario, library and runtime on the PATH',
     'bun run bench --scenario s12 --library rentnerpdf --runtime node',
     'bun run bench --scenario s8,s9,s13 --library pdfmake,react-pdf,rentnerpdf',
+    'bun run bench --scenario s8 --s8-reference --runtime node --library rentnerpdf,rentnerpdf-batch,pdfkit',
     'bun run bench:publish <results.json>...   # this page from result files',
     '```',
     '',
     'The hosted numbers come from the `Benchmark report` workflow (weekly, on demand with `gh workflow run benchmark-report.yml --ref <branch>`, or with the `benchmark-report` label on a pull request); its `benchmark-report` artifact holds this page and its raw data. Pin local runs to fast cores and compare variants back to back: on a hybrid laptop CPU, separate runs of the same build differ by up to a third.',
+    '',
+    'For runner variance, dispatch `gh workflow run performance.yml --ref <branch> -f mode=variance`. It runs the same short S2 and fixed S8 workloads three times on each of five Linux runners. Each artifact includes the raw results and runner details.',
 ].join('\n')
 
 /** What the numbers do not say. */
@@ -94,9 +98,9 @@ const localSection = (results: readonly BenchmarkResults[]): string[] => {
         .map(([name, version]) => `${name} ${version}`)
         .join(', ')
     return [
-        '## Local run (developer laptop)',
+        '## Local run',
         '',
-        `The native engine on Windows, which the hosted report does not cover: ${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit ${commits}, ${env.date.slice(0, 10)}. Every process was pinned to the two performance cores (four logical CPUs) of a hybrid laptop CPU, so S8 batches with more than four workers oversubscribe them; Node.js only. A dash marks a scenario the local run left out, such as those that take a competitor minutes per render; the hosted tables have every scenario. A laptop's power management makes these numbers indicative; compare within a table.`,
+        `${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit ${commits}, ${env.date.slice(0, 10)}. Compare within the same invocation and runtime.`,
         '',
         '### Large business documents',
         '',
@@ -106,6 +110,7 @@ const localSection = (results: readonly BenchmarkResults[]): string[] => {
         '',
         massGeneration(records),
         '',
+        ...batchComparisons(results),
         '### Event-loop blocking (S13)',
         '',
         eventLoop(records),
@@ -132,6 +137,7 @@ export const missingScenarios = (records: readonly RunRecord[]): string[] => {
 const competitors = new Set([
     'react-pdf',
     'pdfmake',
+    'pdfkit',
     'rentnerpdf',
     'rentnerpdf-wasm',
 ])
@@ -142,7 +148,9 @@ const byScenario = (
 ): RunRecord[] =>
     records.filter(
         (record) =>
-            record.scenario === scenario && competitors.has(record.library),
+            record.scenario === scenario &&
+            (competitors.has(record.library) ||
+                (scenario === 's8' && record.library === 'rentnerpdf-batch')),
     )
 
 const largeDocuments = (records: readonly RunRecord[]): string => {
@@ -234,11 +242,10 @@ const perScenario = (
     value: (record: RunRecord) => string = (record) =>
         formatBytes(record.warm?.memory.maxRssBytes),
 ): string => {
-    const scenarios = ['s1', 's2', 's3', 's4', 's5', 's11', 's12']
     const libraries = [...competitors]
     const runtimes = [...new Set(records.map((record) => record.runtime))]
     const rows = runtimes.flatMap((runtime) =>
-        scenarios
+        documentScenarioIds
             .filter((scenario) =>
                 records.some(
                     (record) =>
@@ -274,9 +281,9 @@ const environmentRows = (results: readonly BenchmarkResults[]): string[][] =>
         ].toSorted((a, b) => scenarioIds.indexOf(a) - scenarioIds.indexOf(b))
         return [
             scenarios.map((id) => id.toUpperCase()).join(', '),
-            env.ci?.image ?? '–',
+            env.ci?.image ?? env.ci?.runner ?? '–',
             `${env.os} (${env.arch})`,
-            `${env.cpu}, ${env.cores} logical cores`,
+            `${env.cpu}, ${env.availableCores ?? env.cores} available / ${env.cores} logical cores`,
             formatBytes(env.memoryBytes),
             Object.entries(env.runtimes)
                 .map(([name, version]) => `${name} ${version}`)
@@ -295,6 +302,12 @@ const mergedLibraries = (
     return [...seen.values()]
 }
 
+const batchComparisons = (results: readonly BenchmarkResults[]): string[] =>
+    results.flatMap(({ records }) => {
+        const comparison = referenceBatchComparison(records)
+        return comparison === '' ? [] : [comparison, '']
+    })
+
 export const publishedReport = (
     results: readonly BenchmarkResults[],
     options: PublishOptions,
@@ -309,6 +322,10 @@ export const publishedReport = (
     }
     const quick = results.some((result) => result.environment.quick)
     const runUrl = first.environment.ci?.runUrl
+    const sharedRunners = results.every(
+        ({ environment: { ci } }) =>
+            ci !== undefined && ci.runner !== 'self-hosted',
+    )
     const date = first.environment.date.slice(0, 10)
     const lost = losses(records, mergedLibraries(results))
     const missing = missingScenarios(records)
@@ -321,7 +338,9 @@ export const publishedReport = (
                   '',
               ]
             : []),
-        '> **Hosted-runner numbers.** These results were recorded on GitHub-hosted shared runners. Compare libraries within one table. Absolute numbers vary between runs and runner generations.',
+        sharedRunners
+            ? '> **Hosted-runner numbers.** These results were recorded on GitHub-hosted shared runners. Compare libraries within one table. Absolute numbers vary between runs and runner generations.'
+            : '> **Machine measurements.** The environment table identifies the machine for each invocation. Compare libraries measured together on that machine.',
         ...(quick
             ? [
                   '',
@@ -348,6 +367,7 @@ export const publishedReport = (
         '',
         massGeneration(records),
         '',
+        ...batchComparisons(results),
         '### Event-loop blocking (S13)',
         '',
         eventLoop(records),
@@ -359,9 +379,9 @@ export const publishedReport = (
         '## Where RentnerPDF loses',
         '',
         lost.length === 0
-            ? 'No measured case where React-PDF or pdfmake beats RentnerPDF (native or WebAssembly).'
+            ? 'No measured case where a comparison library beats RentnerPDF.'
             : [
-                  'Every measured case where React-PDF or pdfmake beats RentnerPDF on its native or WebAssembly engine (fairness rule 8):',
+                  'Cases where a comparison library beats a RentnerPDF variant (fairness rule 8).',
                   '',
                   ...lost,
               ].join('\n'),
@@ -371,7 +391,7 @@ export const publishedReport = (
         '',
         '## Environment',
         '',
-        'Each job of the report workflow ran on its own runner; the libraries of one scenario always ran on the same machine, one process at a time.',
+        'Each row describes a benchmark invocation. The libraries of one scenario were measured on the same machine, one process at a time.',
         '',
         table(
             [

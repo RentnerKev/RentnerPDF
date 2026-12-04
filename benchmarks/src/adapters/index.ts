@@ -4,6 +4,7 @@ import {
     missingBuildMessage,
     missingWasmBuildMessage,
 } from '../lib/local-build.ts'
+import { scenarioIds } from '../scenarios/index.ts'
 import type { ScenarioId } from '../scenarios/Types/scenario.ts'
 import type { Library, LibraryId } from './Types/adapter.ts'
 
@@ -20,6 +21,8 @@ const authoringOnly = (
         's1',
         's3',
         's5',
+        's6',
+        's7',
         's8',
         's9',
         's11',
@@ -36,13 +39,31 @@ export const libraries: Record<LibraryId, Library> = {
         id: 'react-pdf',
         packageName: '@react-pdf/renderer',
         load: async () => (await import('./react-pdf.ts')).reactPdfAdapter,
-        unsupported: { s12: runningTotals },
+        unsupported: {
+            s6: 'color emoji uses an image source; no equivalent COLRv1 font fallback',
+            s12: runningTotals,
+        },
     },
     pdfmake: {
         id: 'pdfmake',
         packageName: 'pdfmake',
         load: async () => (await import('./pdfmake.ts')).pdfmakeAdapter,
-        unsupported: { s12: runningTotals },
+        unsupported: {
+            s6: 'no equivalent automatic hyphenation and COLRv1 font fallback',
+            s12: runningTotals,
+        },
+    },
+    pdfkit: {
+        id: 'pdfkit',
+        packageName: 'pdfkit',
+        load: async () => (await import('./pdfkit.ts')).pdfkitAdapter,
+        unsupported: {
+            s3: 'the PDFKit adapter covers invoices, catalogs and charts',
+            s4: 'the PDFKit adapter covers invoices, catalogs and charts',
+            s6: 'no equivalent automatic hyphenation and COLRv1 font fallback',
+            s11: 'the PDFKit adapter covers invoices, catalogs and charts',
+            s12: 'the PDFKit adapter covers invoices, catalogs and charts',
+        },
     },
     rentnerpdf: {
         id: 'rentnerpdf',
@@ -51,9 +72,20 @@ export const libraries: Record<LibraryId, Library> = {
         unavailable: () => (localBuild() ? undefined : missingBuildMessage),
         installSize: async () => localInstallSize('native'),
         heapProbe: true,
-        // Concurrent render() calls on the engine's render threads; moving
-        // S8 to `renderMany()` is a follow-up (Phase 4).
         parallelism: 'async',
+    },
+    'rentnerpdf-batch': {
+        id: 'rentnerpdf-batch',
+        packageName: '@rentnerkev/pdf',
+        load: async () => (await import('./rentnerpdf.ts')).rentnerPdfAdapter,
+        unsupported: Object.fromEntries(
+            scenarioIds
+                .filter((id) => id !== 's8')
+                .map((id) => [id, 'renderMany() comparison runs S8']),
+        ),
+        unavailable: () => (localBuild() ? undefined : missingBuildMessage),
+        installSize: async () => localInstallSize('native'),
+        parallelism: 'render-many',
     },
     'rentnerpdf-wasm': {
         id: 'rentnerpdf-wasm',
@@ -99,7 +131,9 @@ export const libraries: Record<LibraryId, Library> = {
 export const libraryIds: readonly LibraryId[] = [
     'react-pdf',
     'pdfmake',
+    'pdfkit',
     'rentnerpdf',
+    'rentnerpdf-batch',
     'rentnerpdf-wasm',
     'rentnerpdf-factories',
     'rentnerpdf-react',

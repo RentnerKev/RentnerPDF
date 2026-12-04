@@ -15,7 +15,7 @@ import type {
     RunRecord,
     Runtime,
 } from '../measure/Types/result.ts'
-import { massScenario } from '../scenarios/load.ts'
+import { massScenario, referenceMassRun } from '../scenarios/load.ts'
 import type { MassPlan } from '../scenarios/Types/load.ts'
 import {
     childScripts,
@@ -54,7 +54,10 @@ export const measureMass = async (
     const plan = args.quick ? massScenario.quick : massScenario.full
     const points: MassPoint[] = []
     const gates: { label: string; gate: GateResult }[] = []
-    for (const run of massRuns(plan, availableParallelism())) {
+    const runs = args.s8Reference
+        ? [referenceMassRun]
+        : massRuns(plan, availableParallelism())
+    for (const run of runs) {
         const label = `${run.workers}×${run.documents}`
         const job: MassJob = {
             library,

@@ -150,7 +150,7 @@ const main = async (): Promise<void> => {
     const args = parseChildArgs(process.argv.slice(2))
     const scenario = scenarios[args.scenario]
     await scenario.prepare?.()
-    const { renderer, setupMs } = await setupRenderer(args.library)
+    const { renderer, setupMs } = await setupRenderer(args.library, scenario.id)
 
     if (args.mode === 'once') {
         do_not_optimize(await renderer.render(scenario))

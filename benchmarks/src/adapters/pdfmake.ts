@@ -8,8 +8,10 @@ import { reportPageLabel } from '../lib/text-report.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
+import { chartLayout, chartSvg } from '../scenarios/charts.ts'
 import type {
     CatalogCell,
+    ChartsScenario,
     ImagesScenario,
     Scenario,
     TableScenario,
@@ -312,8 +314,36 @@ const document = (
             return reportDocument(scenario.report)
         case 'images':
             return catalogDocument(scenario)
+        case 'charts':
+            return chartsDocument(scenario)
+        case 'typography':
+            throw new Error('pdfmake does not support S6')
         case 'table':
             return tableDocument(scenario)
+    }
+}
+
+const chartsDocument = (scenario: ChartsScenario): TDocumentDefinitions => {
+    const { width, height, margin, gap, fontSize } = chartLayout
+    return {
+        info: { title: scenario.title },
+        pageSize: 'A4',
+        pageMargins: [margin, margin, margin, margin],
+        defaultStyle: { font: 'Roboto', fontSize },
+        content: scenario.pageRows.map((rows, page) => ({
+            ...(page === 0 ? {} : { pageBreak: 'before' as const }),
+            stack: rows.map((charts) => ({
+                columnGap: gap,
+                marginBottom: gap,
+                columns: charts.map((chart) => ({
+                    width,
+                    stack: [
+                        { svg: chartSvg(chart), width, height },
+                        { text: chart.caption },
+                    ],
+                })),
+            })),
+        })),
     }
 }
 

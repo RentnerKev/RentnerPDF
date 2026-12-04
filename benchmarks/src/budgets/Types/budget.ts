@@ -21,7 +21,13 @@ export interface BinaryMetric {
 
 /** Fields of one harness record the budgets can read. */
 export type RecordField =
-    'warm-median' | 'peak-rss' | 'render-heap' | 'drift-p99' | 'event-loop-p99'
+    | 'warm-median'
+    | 'peak-rss'
+    | 'render-heap'
+    | 'drift-p99'
+    | 'event-loop-p99'
+    | 'batch-wall'
+    | 'batch-peak-rss'
 
 /** One value of one harness record (library, scenario, runtime). */
 export interface RecordMetric {
@@ -33,8 +39,8 @@ export interface RecordMetric {
 }
 
 /**
- * The quotient of two record values from the same process run, so machine
- * speed cancels out (for example RentnerPDF's time over pdfmake's).
+ * The quotient of two records measured on the same runner in one harness
+ * invocation, such as RentnerPDF's time over pdfmake's.
  */
 export interface RatioMetric {
     readonly kind: 'ratio'

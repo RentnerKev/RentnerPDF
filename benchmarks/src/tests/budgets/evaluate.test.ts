@@ -372,6 +372,61 @@ describe('budget metrics', () => {
         ).toBeUndefined()
     })
 
+    test('uses the fixed S8 point and requires timing pairs in one invocation', () => {
+        const point = {
+            workers: 4,
+            documents: 1_000,
+            parallelism: 'async' as const,
+            wallMs: 1_000,
+            docsPerSecond: 1_000,
+            cpuMsPerDocument: 2,
+            maxRssBytes: 180,
+            readyRssBytes: 100,
+        }
+        const base: RunRecord = {
+            library: 'rentnerpdf',
+            scenario: 's8',
+            runtime: 'node',
+            gate: passed,
+            mass: [point],
+        }
+        const batch: RunRecord = {
+            ...base,
+            library: 'rentnerpdf-batch',
+            mass: [
+                { ...point, parallelism: 'render-many', documents: 10_000 },
+                {
+                    ...point,
+                    parallelism: 'render-many',
+                    wallMs: 1_100,
+                    maxRssBytes: 200,
+                },
+            ],
+        }
+        const metric = {
+            kind: 'record',
+            library: 'rentnerpdf-batch',
+            scenario: 's8',
+            runtime: 'node',
+            field: 'batch-wall',
+        } as const
+        const ratio = {
+            kind: 'ratio',
+            numerator: metric,
+            denominator: { ...metric, library: 'rentnerpdf' },
+        } as const
+        expect(metricValue([results([base, batch])], ratio)).toBeCloseTo(1.1)
+        expect(
+            metricValue([results([base]), results([batch])], ratio),
+        ).toBeUndefined()
+        expect(
+            metricValue([results([batch])], {
+                ...metric,
+                field: 'batch-peak-rss',
+            }),
+        ).toBe(200)
+    })
+
     test('group record budgets into one harness run per scenario and runtime', () => {
         expect(harnessRuns([rss, drift, { ...rss, id: 'other' }])).toEqual([
             { scenario: 's2', runtime: 'node', libraries: ['rentnerpdf'] },

@@ -7,11 +7,16 @@ import type {
     PageNumberProps,
     PageProps,
     RowProps,
+    SvgProps,
     TableProps,
     TextProps,
     TotalPagesProps,
     ViewProps,
 } from '../../../web/src/components/Types/props.ts'
+import type {
+    BatchOptions,
+    BatchRendered,
+} from '../../../web/src/engine/Types/render-options.ts'
 import type {
     Component,
     PdfElement,
@@ -22,14 +27,17 @@ import {
     missingBuildMessage,
     missingWasmBuildMessage,
 } from '../lib/local-build.ts'
+import { chartLayout, chartSvg } from '../scenarios/charts.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { ReportData } from '../scenarios/Types/report.ts'
 import type {
     CatalogCell,
+    ChartsScenario,
     ImagesScenario,
     LedgerRow,
     Scenario,
     TableScenario,
+    TypographyScenario,
 } from '../scenarios/Types/scenario.ts'
 import {
     type Build,
@@ -50,12 +58,17 @@ interface RentnerPdf {
         backend?: Backend
     }): Promise<{
         render(element: PdfElement): Promise<Uint8Array>
+        renderMany(
+            elements: Iterable<PdfElement>,
+            options: BatchOptions & { readonly stopOnError: true },
+        ): AsyncIterable<BatchRendered>
     }>
     Document: Component<DocumentProps<PdfNode>>
     Page: Component<PageProps<PdfNode>>
     View: Component<ViewProps<PdfNode>>
     Text: Component<TextProps<PdfNode>>
     Image: Component<ImageProps>
+    Svg: Component<SvgProps>
     Table: Component<TableProps<PdfNode> | DataTableProps<LedgerRow>>
     Row: Component<RowProps<PdfNode>>
     Cell: Component<CellProps<PdfNode>>
@@ -284,6 +297,75 @@ const catalogComponent = (
         })
     }
 
+const typographyComponent = (
+    { Document, Page, Text }: RentnerPdf,
+    { jsx }: JsxRuntime,
+): Component<{ scenario: TypographyScenario }> =>
+    function Typography({ scenario }) {
+        return jsx(Document, {
+            title: scenario.title,
+            lang: 'de-DE',
+            children: jsx(Page, {
+                size: 'A4',
+                className: 'p-[40pt] text-base',
+                children: [
+                    jsx(Text, {
+                        className: 'mb-4 text-2xl font-bold',
+                        children: scenario.title,
+                    }),
+                    jsx(Text, {
+                        className: 'mb-4 w-[110pt] hyphens-auto text-justify',
+                        children: scenario.latin,
+                    }),
+                    jsx(Text, {
+                        lang: 'ar',
+                        dir: 'rtl',
+                        children: scenario.arabic,
+                    }),
+                    jsx(Text, { lang: 'zh-CN', children: scenario.chinese }),
+                    jsx(Text, { children: scenario.emoji }),
+                ],
+            }),
+        })
+    }
+
+const chartsComponent = (
+    { Document, Page, View, Text, Svg }: RentnerPdf,
+    { jsx }: JsxRuntime,
+): Component<{ scenario: ChartsScenario }> =>
+    function Charts({ scenario }) {
+        const { width, height, margin, gap, captionHeight, fontSize } =
+            chartLayout
+        return jsx(Document, {
+            title: scenario.title,
+            children: scenario.pageRows.map((rows) =>
+                jsx(Page, {
+                    size: 'A4',
+                    className: `p-[${margin}pt] text-[${fontSize}pt]`,
+                    children: rows.map((row) =>
+                        jsx(View, {
+                            className: `mb-[${gap}pt] flex flex-row gap-[${gap}pt]`,
+                            children: row.map((chart) =>
+                                jsx(View, {
+                                    children: [
+                                        jsx(Svg, {
+                                            src: chartSvg(chart),
+                                            className: `h-[${height}pt] w-[${width}pt]`,
+                                        }),
+                                        jsx(Text, {
+                                            className: `h-[${captionHeight}pt]`,
+                                            children: chart.caption,
+                                        }),
+                                    ],
+                                }),
+                            ),
+                        }),
+                    ),
+                }),
+            ),
+        })
+    }
+
 // The S2 invoice and the S4/S12 ledgers live in rentnerpdf-documents.ts,
 // shared with the factory and React adapters of S14; here they are
 // components whose `h` is the automatic runtime's `jsx()`.
@@ -310,10 +392,14 @@ const ledgerComponent = (
 const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
     setup: async (assets) => {
         const { pdf, runtime, glueUrl } = await load(backend)
-        // Same inputs as the other libraries: only the Roboto files, without
-        // the bundled Noto Sans fallback family.
+        // Same Roboto files as the other libraries. S6 adds the fixture
+        // script and emoji fonts, without the bundled Noto Sans family.
         const engine = await pdf.createEngine({
-            fonts: [assets.fonts.regular.bytes, assets.fonts.bold.bytes],
+            fonts: [
+                assets.fonts.regular.bytes,
+                assets.fonts.bold.bytes,
+                ...(assets.typographyFonts ?? []),
+            ],
             defaultFont: false,
             backend,
         })
@@ -322,6 +408,8 @@ const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
         const Hello = helloComponent(pdf, runtime)
         const Report = reportComponent(pdf, runtime)
         const Catalog = catalogComponent(pdf, runtime)
+        const Typography = typographyComponent(pdf, runtime)
+        const Charts = chartsComponent(pdf, runtime)
         const h = jsxBuild(pdf, runtime)
         const Invoice = invoiceComponent(h, assets.logo)
         const Ledger = ledgerComponent(h)
@@ -333,14 +421,28 @@ const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
                     return runtime.jsx(Report, { report: scenario.report })
                 case 'images':
                     return runtime.jsx(Catalog, { scenario })
+                case 'typography':
+                    return runtime.jsx(Typography, { scenario })
+                case 'charts':
+                    return runtime.jsx(Charts, { scenario })
                 case 'invoice':
                     return runtime.jsx(Invoice, { view: scenario.view })
                 case 'table':
                     return runtime.jsx(Ledger, { scenario })
             }
         }
+        function* documents(
+            scenarios: Iterable<Scenario>,
+        ): Iterable<PdfElement> {
+            for (const scenario of scenarios) yield element(scenario)
+        }
         return {
             render: async (scenario) => engine.render(element(scenario)),
+            renderBatch: (scenarios, concurrency) =>
+                engine.renderMany(documents(scenarios), {
+                    concurrency,
+                    stopOnError: true,
+                }),
             ...(memory === undefined ? {} : { wasmMemoryBytes: memory }),
         }
     },

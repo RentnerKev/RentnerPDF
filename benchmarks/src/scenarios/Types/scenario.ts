@@ -5,7 +5,7 @@ import type { ReportData } from './report.ts'
 
 /** Scenarios that render one document, measured by `measure/child.ts`. */
 export type DocumentScenarioId =
-    's1' | 's2' | 's3' | 's4' | 's5' | 's11' | 's12'
+    's1' | 's2' | 's3' | 's4' | 's5' | 's6' | 's7' | 's11' | 's12'
 
 /** Every scenario: the documents and the load scenarios S8, S9 and S13. */
 export type ScenarioId = DocumentScenarioId | LoadScenarioId
@@ -51,6 +51,8 @@ interface ScenarioBase {
     readonly note?: string
     /** Image XObjects the PDF must contain at least (correctness gate). */
     readonly minImages?: number
+    /** Vector paths the correctness gate must find in the PDF (S7). */
+    readonly minPaths?: number
     /**
      * Loads inputs that are too costly to build at import time; the
      * orchestrator and every child await it before anything is measured.
@@ -115,6 +117,30 @@ export interface ImagesScenario extends ScenarioBase {
     readonly images: () => CatalogImages
 }
 
+export interface TypographyScenario extends ScenarioBase {
+    readonly kind: 'typography'
+    readonly latin: string
+    readonly arabic: string
+    readonly chinese: string
+    readonly emoji: string
+}
+
+export interface ChartTrace {
+    readonly d: string
+    readonly stroke: string
+    readonly strokeWidth: number
+}
+
+export interface Chart {
+    readonly caption: string
+    readonly traces: readonly ChartTrace[]
+}
+
+export interface ChartsScenario extends ScenarioBase {
+    readonly kind: 'charts'
+    readonly pageRows: readonly (readonly (readonly Chart[])[])[]
+}
+
 /** One booking of the table scenarios; `amount` is `amountCents` printed. */
 export interface LedgerRow {
     readonly date: string
@@ -137,4 +163,6 @@ export type Scenario =
     | InvoiceScenario
     | ReportScenario
     | ImagesScenario
+    | TypographyScenario
+    | ChartsScenario
     | TableScenario
