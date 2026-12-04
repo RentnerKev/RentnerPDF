@@ -141,7 +141,9 @@ impl Error {
     /// today the `warning` of a `strict` mode error. A code that needs more
     /// (such as the rule an e-invoice breaks) adds its pairs here.
     pub fn details(&self) -> impl Iterator<Item = (&'static str, &str)> {
-        self.warning.map(|warning| ("warning", warning.as_str())).into_iter()
+        self.warning
+            .map(|warning| ("warning", warning.as_str()))
+            .into_iter()
     }
 }
 

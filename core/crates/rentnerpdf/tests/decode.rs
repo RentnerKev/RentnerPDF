@@ -252,12 +252,18 @@ fn nodes_with_the_kind_after_other_fields_decode_alike() {
     let error = render_error(
         r#"{"v":1,"pages":[{"children":[{"t":"view"},{"className":"p-4","t":"view","colour":"red"},{"t":"view"}]}]}"#,
     );
-    assert!(error.message().contains("unknown field `colour`"), "{error}");
+    assert!(
+        error.message().contains("unknown field `colour`"),
+        "{error}"
+    );
     assert_eq!(error.path(), Some("pages[0].children[1]"));
     let duplicate = render_error(
         r#"{"v":1,"pages":[{"children":[{"className":"a","className":"b","t":"view"}]}]}"#,
     );
-    assert!(duplicate.message().contains("duplicate field `className`"), "{duplicate}");
+    assert!(
+        duplicate.message().contains("duplicate field `className`"),
+        "{duplicate}"
+    );
 }
 
 #[test]

@@ -789,11 +789,7 @@ impl NativeEngine {
 
     /// Renders `job` on a render thread; the promise resolves with the
     /// detailed result.
-    fn spawn_detailed<'env>(
-        &self,
-        env: &'env Env,
-        job: EngineResult<Job>,
-    ) -> Result<Object<'env>> {
+    fn spawn_detailed<'env>(&self, env: &'env Env, job: EngineResult<Job>) -> Result<Object<'env>> {
         let engine = self.open(env)?;
         let (deferred, promise) = env.create_deferred()?;
         engine.spawn(move |engine| {

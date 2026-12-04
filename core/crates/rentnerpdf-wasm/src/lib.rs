@@ -220,7 +220,8 @@ impl EngineOptions {
                 return Ok(());
             }
             "maxLetterheadParseBytes" => {
-                limits.max_letterhead_parse_bytes = limit_u64(value).map_err(|error| to_js(&error))?;
+                limits.max_letterhead_parse_bytes =
+                    limit_u64(value).map_err(|error| to_js(&error))?;
                 return Ok(());
             }
             _ => return Err(invalid(format!("unknown limit {name}"))),
@@ -350,11 +351,7 @@ impl Engine {
 
     /// Renders UTF-8 IR JSON to PDF bytes; `assets` are the buffers image
     /// nodes reference by index.
-    pub fn render(
-        &self,
-        input: Uint8Array,
-        assets: Option<Vec<Uint8Array>>,
-    ) -> JsResult<Vec<u8>> {
+    pub fn render(&self, input: Uint8Array, assets: Option<Vec<Uint8Array>>) -> JsResult<Vec<u8>> {
         let (bytes, assets) = self.copy_input(&input, assets, None)?;
         let input = rentnerpdf::RenderInput::new(&bytes).with_assets(assets);
         self.inner.render(input).map_err(|error| to_js(&error))
@@ -605,8 +602,12 @@ mod tests {
     #[test]
     fn invalid_resource_limits_are_rejected() {
         for value in [-1.0, f64::NEG_INFINITY, f64::NAN] {
-            assert!(limit_usize(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument));
-            assert!(limit_u64(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument));
+            assert!(
+                limit_usize(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument)
+            );
+            assert!(
+                limit_u64(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument)
+            );
         }
     }
 

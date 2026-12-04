@@ -11,9 +11,9 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use serde::Deserialize;
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{self, DeserializeOwned, Deserializer, MapAccess, Visitor};
-use serde::Deserialize;
 use serde_json::{Map, Value};
 
 /// An enum whose JSON objects name their kind in `t`.
@@ -99,7 +99,11 @@ impl<'de> Deserialize<'de> for Key {
             }
 
             fn visit_string<E: de::Error>(self, key: String) -> Result<Key, E> {
-                Ok(if key == "t" { Key::Tag } else { Key::Field(key) })
+                Ok(if key == "t" {
+                    Key::Tag
+                } else {
+                    Key::Field(key)
+                })
             }
         }
 
