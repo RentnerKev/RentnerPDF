@@ -64,11 +64,13 @@ export const installSize = async (
 ): Promise<InstallSize> => {
     const root = await resolvePackageDir(from, packageName)
     if (!root) throw new Error(`${packageName} is not installed`)
-    const additionalRoots = await Promise.all(requiredPackages.map(async (name) => {
-        const path = await resolvePackageDir(from, name)
-        if (path === undefined) throw new Error(`${name} is not installed`)
-        return path
-    }))
+    const additionalRoots = await Promise.all(
+        requiredPackages.map(async (name) => {
+            const path = await resolvePackageDir(from, name)
+            if (path === undefined) throw new Error(`${name} is not installed`)
+            return path
+        }),
+    )
     const seen = new Set([root, ...additionalRoots])
     let level = [...seen]
     let bytes = 0

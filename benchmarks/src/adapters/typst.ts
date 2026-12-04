@@ -4,7 +4,10 @@ import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
 import { reportPageLabel } from '../lib/text-report.ts'
 import { harnessRoot } from '../orchestrate/paths.ts'
 import { chartLayout, chartSvg } from '../scenarios/charts.ts'
-import type { ChartsScenario, ImagesScenario } from '../scenarios/Types/scenario.ts'
+import type {
+    ChartsScenario,
+    ImagesScenario,
+} from '../scenarios/Types/scenario.ts'
 import type { Adapter } from './Types/adapter.ts'
 
 // Fixture values reach Typst as data, and binary inputs are shadowed in
@@ -145,25 +148,50 @@ const galleryFixture = (compiler: NodeCompiler, scenario: Gallery) => {
         const { photos, icons } = scenario.images()
         const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
         return {
-            margin: 40, width: widthPt, height: heightPt, columnGap: columnGapPt, rowGap: rowGapPt,
-            pages: scenario.pageRows.map((rows) => rows.map((row) => row.map((cell) => {
-                const photo = cell.kind === 'photo'
-                const bytes = (photo ? photos : icons)[cell.index]
-                if (bytes === undefined) throw new Error(`Missing ${cell.kind} ${cell.index}`)
-                const path = `${cell.kind}-${cell.index}.${photo ? 'jpg' : 'png'}`
-                compiler.mapShadow(resolve(harnessRoot, path), Buffer.from(bytes))
-                return { path, caption: cell.caption }
-            }))),
+            margin: 40,
+            width: widthPt,
+            height: heightPt,
+            columnGap: columnGapPt,
+            rowGap: rowGapPt,
+            pages: scenario.pageRows.map((rows) =>
+                rows.map((row) =>
+                    row.map((cell) => {
+                        const photo = cell.kind === 'photo'
+                        const bytes = (photo ? photos : icons)[cell.index]
+                        if (bytes === undefined)
+                            throw new Error(
+                                `Missing ${cell.kind} ${cell.index}`,
+                            )
+                        const path = `${cell.kind}-${cell.index}.${photo ? 'jpg' : 'png'}`
+                        compiler.mapShadow(
+                            resolve(harnessRoot, path),
+                            Buffer.from(bytes),
+                        )
+                        return { path, caption: cell.caption }
+                    }),
+                ),
+            ),
         }
     }
     const { width, height, margin, gap } = chartLayout
     return {
-        margin, width, height, columnGap: gap, rowGap: gap,
-        pages: scenario.pageRows.map((rows, page) => rows.map((row, across) => row.map((chart, column) => {
-            const path = `chart-${page}-${across}-${column}.svg`
-            compiler.mapShadow(resolve(harnessRoot, path), Buffer.from(chartSvg(chart)))
-            return { path, caption: chart.caption }
-        }))),
+        margin,
+        width,
+        height,
+        columnGap: gap,
+        rowGap: gap,
+        pages: scenario.pageRows.map((rows, page) =>
+            rows.map((row, across) =>
+                row.map((chart, column) => {
+                    const path = `chart-${page}-${across}-${column}.svg`
+                    compiler.mapShadow(
+                        resolve(harnessRoot, path),
+                        Buffer.from(chartSvg(chart)),
+                    )
+                    return { path, caption: chart.caption }
+                }),
+            ),
+        ),
     }
 }
 
@@ -171,34 +199,73 @@ export const typstAdapter: Adapter = {
     setup: async ({ fonts, logo }) => {
         const compiler = NodeCompiler.create({
             workspace: harnessRoot,
-            fontArgs: [{ fontBlobs: [Buffer.from(fonts.regular.bytes), Buffer.from(fonts.bold.bytes)] }],
+            fontArgs: [
+                {
+                    fontBlobs: [
+                        Buffer.from(fonts.regular.bytes),
+                        Buffer.from(fonts.bold.bytes),
+                    ],
+                },
+            ],
         })
-        compiler.mapShadow(resolve(harnessRoot, 'invoice-logo.png'), Buffer.from(logo.png))
+        compiler.mapShadow(
+            resolve(harnessRoot, 'invoice-logo.png'),
+            Buffer.from(logo.png),
+        )
         let lastGallery: { scenario: Gallery; fixture: string } | undefined
         const render = (source: string, fixture: string): Uint8Array => {
             // Age the compiler's cache between documents so a long batch of
             // distinct invoices cannot accumulate every previous layout.
             compiler.evictCache(10)
-            return compiler.pdf({ mainFileContent: preamble + source, inputs: { fixture } }, { pdfTags: false })
+            return compiler.pdf(
+                { mainFileContent: preamble + source, inputs: { fixture } },
+                { pdfTags: false },
+            )
         }
         return {
             render: async (scenario) => {
                 switch (scenario.kind) {
                     case 'hello':
-                        return render(hello, JSON.stringify({ title: scenario.title, text: scenario.text }))
+                        return render(
+                            hello,
+                            JSON.stringify({
+                                title: scenario.title,
+                                text: scenario.text,
+                            }),
+                        )
                     case 'invoice':
-                        return render(invoice, JSON.stringify({ title: scenario.title, view: scenario.view, pageLabel: reportPageLabel(1, 1) }))
+                        return render(
+                            invoice,
+                            JSON.stringify({
+                                title: scenario.title,
+                                view: scenario.view,
+                                pageLabel: reportPageLabel(1, 1),
+                            }),
+                        )
                     case 'report':
                         return render(report, JSON.stringify(scenario.report))
                     case 'table':
-                        if (scenario.runningTotals) throw new Error('The Typst adapter does not implement carried totals')
-                        return render(ledger, JSON.stringify({ title: scenario.title, rows: scenario.rows.map(ledgerCells), layout: ledgerLayout }))
+                        if (scenario.runningTotals)
+                            throw new Error(
+                                'The Typst adapter does not implement carried totals',
+                            )
+                        return render(
+                            ledger,
+                            JSON.stringify({
+                                title: scenario.title,
+                                rows: scenario.rows.map(ledgerCells),
+                                layout: ledgerLayout,
+                            }),
+                        )
                     case 'images':
                     case 'charts': {
                         if (lastGallery?.scenario !== scenario) {
                             lastGallery = {
                                 scenario,
-                                fixture: JSON.stringify({ title: scenario.title, ...galleryFixture(compiler, scenario) }),
+                                fixture: JSON.stringify({
+                                    title: scenario.title,
+                                    ...galleryFixture(compiler, scenario),
+                                }),
                             }
                         }
                         return render(gallery, lastGallery.fixture)

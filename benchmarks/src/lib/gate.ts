@@ -59,7 +59,8 @@ export const missingStringsInOrder = (
     return missing
 }
 
-const isReportPageLabel = (value: string): boolean => /^Page \d+ of \d+$/.test(value)
+const isReportPageLabel = (value: string): boolean =>
+    /^Page \d+ of \d+$/.test(value)
 
 /** A paragraph can cross a page even when its footer is extracted between the parts. */
 export const checkReportText = (
@@ -193,14 +194,20 @@ export const runGate = async (
             ? []
             : [await vectorCheck(pdf, scenario.minPaths)]
     const { totalPages, text } = await extractText(pdf, { mergePages: true })
-    const { missing, lost } = scenario.kind === 'report'
-        ? checkReportText(text, scenario.expectedText, scenario.allText, scenario.textInOrder)
-        : {
-              missing: missingStrings(text, scenario.expectedText),
-              lost: scenario.textInOrder
-                  ? missingStringsInOrder(text, scenario.allText)
-                  : missingStrings(text, scenario.allText),
-          }
+    const { missing, lost } =
+        scenario.kind === 'report'
+            ? checkReportText(
+                  text,
+                  scenario.expectedText,
+                  scenario.allText,
+                  scenario.textInOrder,
+              )
+            : {
+                  missing: missingStrings(text, scenario.expectedText),
+                  lost: scenario.textInOrder
+                      ? missingStringsInOrder(text, scenario.allText)
+                      : missingStrings(text, scenario.allText),
+              }
     const fonts = fontInfo(bytes)
     return gateResult([
         check(

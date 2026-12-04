@@ -43,7 +43,11 @@ const main = async (): Promise<void> => {
             const { packageName, referenceEngine } = library
             const size = library.installSize
                 ? await library.installSize().catch(() => undefined)
-                : await installSize(harnessRoot, packageName, library.requiredPackages)
+                : await installSize(
+                      harnessRoot,
+                      packageName,
+                      library.requiredPackages,
+                  )
             return {
                 id,
                 packageName,
