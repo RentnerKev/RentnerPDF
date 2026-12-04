@@ -12,6 +12,7 @@ import {
     Page,
     PageBreak,
     RentnerPdfError,
+    Svg,
     Text,
     View,
 } from '../../index.ts'
@@ -132,7 +133,99 @@ const documents: [string, () => DocumentInput | typeof invoice][] = [
     ),
 ]
 
+const typographyFixtures = [
+    {
+        name: 'bidi-bands',
+        fonts: corpusFonts,
+        pages: 2,
+    },
+    {
+        name: 'cjk-variants',
+        fonts: [
+            fixture('fonts/NotoSansCJKsc-Subset.otf'),
+            fixture('fonts/NotoSansCJKjp-Subset.otf'),
+        ],
+        pages: 1,
+    },
+    {
+        name: 'emoji-color-fallback',
+        fonts: [
+            notoSans,
+            fixture('fonts/NotoEmoji-SVG-Subset.ttf'),
+            fixture('fonts/NotoEmoji-sbix-Subset.ttf'),
+        ],
+        pages: 1,
+    },
+]
+
+const staticFallback = (className?: string) => (
+    <Document>
+        <Page>
+            <Text className={className}>שלום</Text>
+        </Page>
+    </Document>
+)
+
+const verticalSvg = (writingMode: string) => (
+    <Document>
+        <Page>
+            <Svg
+                src={`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><text x="8" y="20" writing-mode="${writingMode}">Vertical</text></svg>`}
+            />
+        </Page>
+    </Document>
+)
+
 describe('WebAssembly backend', () => {
+    for (const { name, fonts, pages } of typographyFixtures) {
+        test(`renders typography fixture ${name} like the native backend`, async () => {
+            const [native, wasm] = await engines({ fonts })
+            const document = fixtureDocument(name, 'text')
+            const expected = await native.renderDetailed(document)
+            const actual = await wasm.renderDetailed(document)
+            expect(expected.warnings).toEqual([])
+            expect(actual.warnings).toEqual([])
+            expect(expected.pageCount).toBe(pages)
+            expect(actual.pageCount).toBe(pages)
+            expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
+        })
+    }
+
+    test('uses the available static face for bold italic fallback', async () => {
+        const [native, wasm] = await engines({
+            fonts: [notoSans, fixture('fonts/NotoSansHebrew-Regular.ttf')],
+            defaultFont: false,
+        })
+        const styled = staticFallback('font-bold italic')
+        const [regular, nativeStyled, wasmStyled] = await Promise.all([
+            native.render(staticFallback()),
+            native.render(styled),
+            wasm.render(styled),
+        ])
+        expect(Buffer.compare(nativeStyled, regular)).toBe(0)
+        expect(Buffer.compare(wasmStyled, regular)).toBe(0)
+    })
+
+    test('reports unsupported vertical SVG text with horizontal placement', async () => {
+        const [native, wasm] = await engines()
+        const vertical = verticalSvg('vertical-rl')
+        const [horizontal, ...results] = await Promise.all([
+            native.renderDetailed(verticalSvg('horizontal-tb')),
+            native.renderDetailed(vertical),
+            wasm.renderDetailed(vertical),
+        ])
+        expect(horizontal.warnings).toEqual([])
+        for (const result of results) {
+            expect(result.warnings).toEqual([
+                expect.objectContaining({
+                    code: 'UNSUPPORTED_SVG_FEATURE',
+                    message: expect.stringContaining('vertical text'),
+                }),
+            ])
+            expect(Buffer.compare(result.pdf, horizontal.pdf)).toBe(0)
+        }
+    })
+
     for (const [name, build] of documents) {
         test(`renders the ${name} like the native backend`, async () => {
             // The corpus theme only adds tokens and the corpus fonts keep

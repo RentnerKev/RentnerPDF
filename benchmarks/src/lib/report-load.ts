@@ -1,11 +1,13 @@
 import type {
     LatencySummary,
     MassPoint,
+    Parallelism,
     RunRecord,
 } from '../measure/Types/result.ts'
 import {
     concurrencyScenario,
     massScenario,
+    referenceMassRun,
     serverScenario,
 } from '../scenarios/load.ts'
 import type { LoadScenario } from '../scenarios/Types/load.ts'
@@ -13,10 +15,12 @@ import {
     formatBytes,
     formatMs,
     formatRate,
+    formatRatio,
     gateLabel,
     known,
     table,
 } from './format.ts'
+import { referenceMassPoint } from './results.ts'
 
 // Report sections of the load scenarios S8, S9 and S13.
 
@@ -70,6 +74,105 @@ export const scaling = (
     return `${speedup.toFixed(2)}× (${Math.round((speedup / point.workers) * 100)} %)`
 }
 
+const parallelismLabel: Record<Parallelism, string> = {
+    async: 'concurrent render()',
+    'render-many': 'renderMany()',
+    workers: 'worker_threads',
+}
+
+const batchChart = (
+    title: string,
+    unit: string,
+    bars: readonly { library: string; value: number }[],
+): string => {
+    const upperBound = Math.ceil(
+        Math.max(...bars.map(({ value }) => value)) * 1.1,
+    )
+    const labels = bars.map(({ library }) => JSON.stringify(library)).join(', ')
+    return [
+        '```mermaid',
+        'xychart-beta',
+        `    title "${title}"`,
+        `    x-axis [${labels}]`,
+        `    y-axis "${unit}" 0 --> ${upperBound}`,
+        `    bar [${bars.map(({ value }) => value.toFixed(2)).join(', ')}]`,
+        '```',
+    ].join('\n')
+}
+
+/** Fixed batch comparisons within a single benchmark invocation. */
+export const referenceBatchComparison = (
+    records: readonly RunRecord[],
+): string => {
+    const entries = records.flatMap((record) => {
+        if (record.scenario !== 's8' || gateLabel(record) !== 'pass') return []
+        const point = referenceMassPoint(record)
+        return point === undefined ? [] : [{ record, point }]
+    })
+    if (entries.length === 0) return ''
+    const baseline = new Map(
+        entries
+            .filter(({ record }) => record.library === 'rentnerpdf')
+            .map(({ record, point }) => [record.runtime, point]),
+    )
+    const nodeEntries = entries.filter(
+        ({ record }) => record.runtime === 'node',
+    )
+    const charts =
+        nodeEntries.length < 2
+            ? []
+            : [
+                  batchChart(
+                      'Node.js batch throughput',
+                      'Invoices per second',
+                      nodeEntries.map(({ record, point }) => ({
+                          library: record.library,
+                          value: point.docsPerSecond,
+                      })),
+                  ),
+                  '',
+                  batchChart(
+                      'Node.js batch peak RSS',
+                      'MiB',
+                      nodeEntries.map(({ record, point }) => ({
+                          library: record.library,
+                          value: point.maxRssBytes / 1024 ** 2,
+                      })),
+                  ),
+              ]
+    const { workers, documents } = referenceMassRun
+    return [
+        `### S8 fixed batch · ${documents.toLocaleString('en-US')} invoices, ${workers} workers`,
+        '',
+        'Ratios use concurrent RentnerPDF `render()` as the baseline within each runtime. Peak RSS includes setup and all workers.',
+        '',
+        table(
+            [
+                'Library',
+                'Runtime',
+                'Docs/s',
+                'Throughput ratio',
+                'Peak RSS',
+                'Peak RSS ratio',
+                'RSS before batch',
+            ],
+            entries.map(({ record, point }) => {
+                const base = baseline.get(record.runtime)
+                return [
+                    record.library,
+                    record.runtime,
+                    formatRate(point.docsPerSecond),
+                    formatRatio(point.docsPerSecond, base?.docsPerSecond),
+                    formatBytes(point.maxRssBytes),
+                    formatRatio(point.maxRssBytes, base?.maxRssBytes),
+                    formatBytes(point.readyRssBytes),
+                ]
+            }),
+        ),
+        ...(charts.length === 0 ? [] : ['', ...charts]),
+    ].join('\n')
+}
+
 export const massSection = (records: readonly RunRecord[]): string => {
     const header = [
         'Library',
@@ -91,9 +194,7 @@ export const massSection = (records: readonly RunRecord[]): string => {
                   record.library,
                   record.runtime,
                   gateLabel(record),
-                  point.parallelism === 'async'
-                      ? 'concurrent render()'
-                      : 'worker_threads',
+                  parallelismLabel[point.parallelism],
                   String(point.workers),
                   point.documents.toLocaleString('en-US'),
                   formatRate(point.docsPerSecond),

@@ -38,7 +38,7 @@ describe.each(libraryIds)('%s adapter', (id) => {
             async () => {
                 const renderer = await (
                     await libraries[id].load()
-                ).setup(await loadAssets())
+                ).setup(await loadAssets(scenarioId))
                 const scenario = scenarios[scenarioId]
                 await scenario.prepare?.()
                 const bytes = await renderer.render(scenario)

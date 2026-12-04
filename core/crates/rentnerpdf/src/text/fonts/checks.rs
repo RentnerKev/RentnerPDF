@@ -17,6 +17,8 @@
 
 use std::collections::HashSet;
 
+use super::GlyphColor;
+
 /// The units per em OpenType allows.
 pub(super) const UNITS_PER_EM: std::ops::RangeInclusive<usize> = 16..=16_384;
 
@@ -51,10 +53,16 @@ impl<'a> TableDirectory<'a> {
         self.record_data(record)
     }
 
-    pub(super) fn has_color(&self) -> bool {
-        self.records
-            .iter()
-            .any(|record| matches!(&record[..4], b"COLR" | b"CBDT" | b"sbix" | b"SVG "))
+    pub(super) fn glyph_color(&self) -> GlyphColor {
+        let mut color = GlyphColor::None;
+        for record in self.records {
+            match &record[..4] {
+                b"COLR" | b"CBDT" | b"sbix" => return GlyphColor::Supported,
+                b"SVG " => color = GlyphColor::SvgOnly,
+                _ => {}
+            }
+        }
+        color
     }
 
     /// The `unitsPerEm` of the first face's `head` table, if readable.

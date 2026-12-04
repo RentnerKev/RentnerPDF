@@ -1,8 +1,7 @@
 name: Performance
 
-# The budgets cover binary sizes, S2/S12 peak RSS and JS heap, the S13
-# event-loop bound and time
-# ratios that cancel machine speed, measured with the benchmark harness and
+# The budgets cover binary sizes, RSS and JS heap, the S13 event-loop bound
+# and same-runner time ratios, measured with the benchmark harness and
 # compared with benchmarks/budgets.json. A failing budget fails the job
 # unless a maintainer accepts it: the `performance-regression-accepted`
 # label plus one `Performance-Regression-Accepted: <budget>: <why>` line per
@@ -12,7 +11,9 @@ name: Performance
 # the `pull-request` budgets on Linux (binary sizes and the S2 invoice's
 # memory, a few minutes after the build, so PR wall time stays that of CI);
 # the weekly run and manual runs check every budget on Linux and Windows,
-# including S12, S13, S14 and the time ratios against pdfmake.
+# including S8, S12, S13, S14 and the time ratios against pdfmake.
+# The manual variance mode repeats S2 and one fixed S8 batch across five
+# Linux runners without building WASM or running the full report.
 
 on:
     pull_request:
@@ -44,6 +45,12 @@ on:
     schedule:
         - cron: '41 3 * * 1'
     workflow_dispatch:
+        inputs:
+            mode:
+                description: Full budgets or short measurements on five independent Linux runners
+                type: choice
+                options: [full, variance]
+                default: full
 
 concurrency:
     # Per event, so a main push never cancels the weekly full run.
@@ -55,21 +62,22 @@ permissions:
 
 env:
     BUN_VERSION: 1.4.5
-    NODE_VERSION: '24'
+    NODE_VERSION: '24.22.3'
     CARGO_TERM_COLOR: always
     CARGO_BUILD_WARNINGS: deny
 
 jobs:
     budgets:
-        name: budgets ${{ matrix.os }}
+        name: ${{ matrix.sample != 0 && format('variance Linux {0}', matrix.sample) || format('budgets {0}', matrix.os) }}
         runs-on: ${{ matrix.os }}
-        timeout-minutes: 60
+        timeout-minutes: ${{ matrix.sample != 0 && 15 || 60 }}
         strategy:
             fail-fast: false
             matrix:
-                # Pull requests and main pushes: Linux only; the full run
-                # adds Windows.
-                os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push') && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+                # The full run adds Windows. Variance jobs use the same
+                # Linux image family as the budgets, with a fresh VM per sample.
+                os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push' || inputs.mode == 'variance') && '["ubuntu-26.04"]' || '["ubuntu-26.04", "windows-latest"]') }}
+                sample: ${{ fromJSON(inputs.mode == 'variance' && '[1,2,3,4,5]' || '[0]') }}
         defaults:
             run:
                 shell: bash
@@ -112,11 +120,11 @@ jobs:
             - name: Install verified wasm-bindgen
               # The WebAssembly module is the same on every platform; its
               # size budgets apply on Linux.
-              if: runner.os == 'Linux'
+              if: runner.os == 'Linux' && matrix.sample == 0
               run: bash .github/scripts/ci/install-wasm-bindgen.sh
 
             - name: Build WebAssembly engine
-              if: runner.os == 'Linux'
+              if: runner.os == 'Linux' && matrix.sample == 0
               env:
                   WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
               run: bun run build:wasm
@@ -124,6 +132,32 @@ jobs:
             - name: Install harness dependencies
               working-directory: benchmarks
               run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Install qpdf for the variance measurements
+              if: matrix.sample != 0
+              run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf
+
+            - name: Measure runner variance
+              if: matrix.sample != 0
+              timeout-minutes: 4
+              run: |
+                  for repeat in 1 2 3; do
+                    libraries=rentnerpdf,rentnerpdf-batch
+                    if [ "$repeat" = 2 ]; then
+                      libraries=rentnerpdf-batch,rentnerpdf
+                    fi
+                    bun run bench --scenario s2,s8 --library "$libraries" --runtime node \
+                      --cold-runs 0 --s8-reference --out "results/variance/repeat-$repeat.json"
+                  done
+
+            - name: Upload variance measurements
+              if: ${{ !cancelled() && matrix.sample != 0 }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: variance-linux-${{ matrix.sample }}-attempt-${{ github.run_attempt }}
+                  path: benchmarks/results/variance
+                  if-no-files-found: error
+                  retention-days: 90
 
             - name: Read the acceptance and the base budgets
               # Label and body come from the event payload as data.
@@ -134,6 +168,7 @@ jobs:
                     || echo '{}' > "$RUNNER_TEMP/base-budgets.json"
 
             - name: Check budgets
+              if: matrix.sample == 0
               env:
                   EVENT_NAME: ${{ github.event_name }}
               run: |
@@ -150,7 +185,7 @@ jobs:
             - name: Upload measurements
               # `bun run bench:budgets --from <measurements.json> --update`
               # turns them into baselines.
-              if: ${{ !cancelled() }}
+              if: ${{ !cancelled() && matrix.sample == 0 }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: budgets-${{ matrix.os }}-attempt-${{ github.run_attempt }}

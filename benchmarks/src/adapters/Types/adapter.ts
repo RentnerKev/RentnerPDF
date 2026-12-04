@@ -10,8 +10,10 @@ import type { Scenario, ScenarioId } from '../../scenarios/Types/scenario.ts'
  */
 export type LibraryId =
     | 'react-pdf'
+    | 'pdfkit'
     | 'pdfmake'
     | 'rentnerpdf'
+    | 'rentnerpdf-batch'
     | 'rentnerpdf-wasm'
     | 'rentnerpdf-factories'
     | 'rentnerpdf-react'
@@ -24,6 +26,7 @@ export interface FontFile {
 /** Inputs shared by every adapter, so all libraries embed the same files. */
 export interface Assets {
     readonly fonts: { readonly regular: FontFile; readonly bold: FontFile }
+    readonly typographyFonts?: readonly Uint8Array[]
     readonly logo: {
         readonly png: Uint8Array
         readonly widthPt: number
@@ -33,6 +36,11 @@ export interface Assets {
 
 export interface Renderer {
     render(scenario: Scenario): Promise<Uint8Array>
+    /** S8: lazily consumes the batch and yields each finished PDF. */
+    renderBatch?(
+        scenarios: Iterable<Scenario>,
+        concurrency: number,
+    ): AsyncIterable<{ readonly index: number; readonly pdf: Uint8Array }>
     /** Current linear memory of a WebAssembly engine, in bytes (S10). */
     wasmMemoryBytes?(): number
 }
@@ -65,8 +73,8 @@ export interface Library {
     /**
      * How S8 renders in parallel: `workers` runs a `worker_threads` pool
      * with one engine per worker (fairness rule 4), `async` keeps
-     * concurrent `render()` calls in flight on one engine. Default:
-     * `workers`.
+     * concurrent `render()` calls in flight, and `render-many` uses the
+     * engine's streaming batch API. Default: `workers`.
      */
     readonly parallelism?: Parallelism
 }

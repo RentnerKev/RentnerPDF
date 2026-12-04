@@ -12,7 +12,7 @@ import { loadScenarios } from '../scenarios/load.ts'
 import type { Scenario } from '../scenarios/Types/scenario.ts'
 import { formatBytes, formatMs, gateLabel, table } from './format.ts'
 import { backendSection } from './report-backends.ts'
-import { loadSection } from './report-load.ts'
+import { loadSection, referenceBatchComparison } from './report-load.ts'
 
 /** Gate details quote whole paragraphs; the report keeps the start. */
 const detailLength = 240
@@ -242,6 +242,7 @@ export const markdownReport = (results: BenchmarkResults): string => {
     const runtimes = Object.entries(env.runtimes)
         .map(([name, version]) => `${name} ${version}`)
         .join(', ')
+    const batch = referenceBatchComparison(results.records)
     return [
         '# Benchmark results',
         '',
@@ -254,6 +255,7 @@ export const markdownReport = (results: BenchmarkResults): string => {
         '',
         librariesTable(results.libraries),
         '',
+        ...(batch === '' ? [] : ['## Batch comparison', '', batch, '']),
         ...scenarioSections(results.records).flatMap((section) => [
             section,
             '',

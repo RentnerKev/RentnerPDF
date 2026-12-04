@@ -66,6 +66,73 @@ struct Raster {
     rgb: Vec<u8>,
 }
 
+impl Raster {
+    fn pixel(&self, x: u32, y: u32) -> [u8; 3] {
+        self.rgb.as_chunks::<3>().0[(y * self.width + x) as usize]
+    }
+}
+
+#[test]
+fn mixed_direction_bands_paint_in_the_mirrored_content_area() {
+    let engine = documents_engine();
+    let pdf = engine
+        .render(&common::fixture("text/bidi-bands.json"))
+        .expect("render");
+    let pages = rasterize(pdf);
+    assert_eq!(pages.len(), 2);
+    let first = &pages[0].1;
+    let second = &pages[1].1;
+    assert_eq!(first.pixel(151, 34), [0xdb, 0xea, 0xfe]);
+    assert_eq!(first.pixel(29, 66), [255, 255, 255]);
+    assert_eq!(second.pixel(13, 9), [0xfe, 0xf3, 0xc7]);
+    assert_eq!(second.pixel(90, 31), [0xdc, 0xfc, 0xe7]);
+    assert_eq!(second.pixel(193, 31), [255, 255, 255]);
+
+    // Each script has visible ink inside its expected part of the RTL line.
+    for mut columns in [96..133, 138..161, 166..191] {
+        assert!(columns.any(|x| {
+            (32..47).any(|y| second.pixel(x, y).into_iter().all(|channel| channel < 64))
+        }));
+    }
+}
+
+#[test]
+fn cjk_language_and_variation_selectors_paint_distinct_forms() {
+    let pdf = common::cjk_engine()
+        .render(&common::fixture("text/cjk-variants.json"))
+        .expect("render");
+    let pages = rasterize(pdf);
+    assert_eq!(pages.len(), 1);
+    let page = &pages[0].1;
+    let row = |index: u32| {
+        let top = 8 + 28 * index;
+        let pixels: Vec<_> = (top..top + 28)
+            .flat_map(|y| (8..80).map(move |x| page.pixel(x, y)))
+            .collect();
+        assert!(pixels.contains(&[0, 0, 0]), "row {index} has glyph ink");
+        pixels
+    };
+    assert_ne!(row(0), row(1), "language selects local glyphs");
+    assert_ne!(row(2), row(3), "an ideograph with two variant forms");
+    assert_ne!(row(3), row(4), "fallback differs from the base font");
+}
+
+#[test]
+fn sbix_fallback_paints_both_emoji_in_color() {
+    let pdf = common::color_fallback_engine()
+        .render(&common::fixture("text/emoji-color-fallback.json"))
+        .expect("render");
+    let pages = rasterize(pdf);
+    assert_eq!(pages.len(), 1);
+    let page = &pages[0].1;
+    for mut rows in [8..40, 40..72] {
+        assert!(rows.any(|y| (8..152).any(|x| {
+            let [r, g, b] = page.pixel(x, y);
+            r.abs_diff(g).max(g.abs_diff(b)) > 32
+        })));
+    }
+}
+
 /// Rasterizes the [`selected_pages`] of `pdf`, with their indices.
 fn rasterize(pdf: Vec<u8>) -> Vec<(usize, Raster)> {
     let pdf = Pdf::new(pdf).expect("hayro parses the PDF");

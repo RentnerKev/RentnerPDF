@@ -1,6 +1,7 @@
 import { libraries } from '../adapters/index.ts'
 import type { LibraryId, Renderer } from '../adapters/Types/adapter.ts'
 import { loadAssets } from '../lib/assets.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.ts'
 
 export const forceGc = (): (() => void) | undefined => {
     if (typeof Bun !== 'undefined') return () => Bun.gc(true)
@@ -22,10 +23,11 @@ export const cpuMsSince = (start: NodeJS.CpuUsage): number => {
 /** Loads only `library` and sets it up idiomatically (warm instance). */
 export const setupRenderer = async (
     library: LibraryId,
+    scenario?: ScenarioId,
 ): Promise<{ renderer: Renderer; setupMs: number }> => {
     const start = performance.now()
     const adapter = await libraries[library].load()
-    const renderer = await adapter.setup(await loadAssets())
+    const renderer = await adapter.setup(await loadAssets(scenario))
     return { renderer, setupMs: performance.now() - start }
 }
 

@@ -26,7 +26,7 @@ permissions:
 
 env:
     BUN_VERSION: 1.4.5
-    NODE_VERSION: '24'
+    NODE_VERSION: '24.22.3'
     CARGO_TERM_COLOR: always
 
 jobs:
@@ -42,6 +42,8 @@ jobs:
                 include:
                     - group: documents
                       scenarios: s1,s2,s3,s5
+                    - group: typography-charts
+                      scenarios: s6,s7
                     - group: s4
                       scenarios: s4
                     # S11 runs alone: a library that runs out of memory on

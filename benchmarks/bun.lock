@@ -7,6 +7,7 @@
       "dependencies": {
         "@react-pdf/renderer": "4.9.2",
         "mitata": "1.0.34",
+        "pdfkit": "0.21.0",
         "pdfmake": "0.3.15",
         "react": "19.3.1",
         "unpdf": "2.2.3",
@@ -14,6 +15,7 @@
       "devDependencies": {
         "@types/bun": "1.4.5",
         "@types/node": "26.6.11",
+        "@types/pdfkit": "0.17.7",
         "@types/pdfmake": "0.3.5",
         "@types/react": "19.3.3",
         "typescript": "7.0.2",

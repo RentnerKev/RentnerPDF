@@ -14,6 +14,16 @@ describe('missingStrings', () => {
             'Total',
         ])
     })
+
+    test('ignores discretionary hyphens and extraction controls in S6', () => {
+        expect(
+            missingStrings('Zahlungserinne\u00ad\nrung العرب\u0006ي\u0008ة', [
+                'Zahlungserinnerung',
+                'العربية',
+                '中文',
+            ]),
+        ).toEqual(['中文'])
+    })
 })
 
 describe('fontInfo', () => {

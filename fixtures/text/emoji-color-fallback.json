@@ -1,0 +1,13 @@
+{
+    "v": 1,
+    "pages": [
+        {
+            "size": { "width": 160, "height": 90 },
+            "className": "p-[8pt] text-[24pt] leading-[32pt]",
+            "children": [
+                { "t": "text", "text": "Launch 🚀" },
+                { "t": "text", "text": "Party 🎉" }
+            ]
+        }
+    ]
+}

@@ -260,7 +260,7 @@ jobs:
               # already render every document scenario with every adapter. Measurements run
               # on demand in the Benchmark report and Performance workflows (D-12, D-13).
               working-directory: benchmarks
-              run: bun run bench --quick --runtime bun --cold-runs 1 --scenario s2,s8,s9,s13 --library pdfmake,rentnerpdf
+              run: bun run bench --quick --runtime bun --cold-runs 1 --scenario s2,s8,s9,s13 --library pdfkit,pdfmake,rentnerpdf,rentnerpdf-batch
 
     react:
         # The React path (D-09) on the oldest supported React 19.x, the latest

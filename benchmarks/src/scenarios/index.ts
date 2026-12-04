@@ -1,3 +1,4 @@
+import { chartsScenario } from './charts.ts'
 import { helloScenario } from './hello.ts'
 import { imagesScenario } from './images.ts'
 import { invoiceScenario } from './invoice.ts'
@@ -5,6 +6,7 @@ import { largeReportScenario } from './large-report.ts'
 import { isLoadScenarioId } from './load.ts'
 import { reportScenario } from './report.ts'
 import { statementScenario, tableScenario } from './table.ts'
+import { typographyScenario } from './typography.ts'
 import type {
     DocumentScenarioId,
     Scenario,
@@ -18,6 +20,8 @@ export const scenarios: Record<DocumentScenarioId, Scenario> = {
     s3: reportScenario,
     s4: tableScenario,
     s5: imagesScenario,
+    s6: typographyScenario,
+    s7: chartsScenario,
     s11: largeReportScenario,
     s12: statementScenario,
 }
@@ -28,6 +32,8 @@ export const documentScenarioIds: readonly DocumentScenarioId[] = [
     's3',
     's4',
     's5',
+    's6',
+    's7',
     's11',
     's12',
 ]
@@ -39,6 +45,8 @@ export const scenarioIds: readonly ScenarioId[] = [
     's3',
     's4',
     's5',
+    's6',
+    's7',
     's8',
     's9',
     's11',

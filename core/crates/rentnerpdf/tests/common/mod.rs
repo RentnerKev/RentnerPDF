@@ -56,6 +56,27 @@ pub fn noto_sans_family() -> Vec<Vec<u8>> {
     .collect()
 }
 
+/// Simplified Chinese first, followed by Japanese with its variation sequences.
+pub fn cjk_engine() -> Engine {
+    let fonts = ["NotoSansCJKsc-Subset.otf", "NotoSansCJKjp-Subset.otf"];
+    engine_with(
+        fonts.map(|name| fixture(&format!("fonts/{name}"))).into(),
+        noto_sans_family(),
+    )
+}
+
+/// Both color formats cover the same emoji. SVG is registered before sbix.
+pub fn color_fallback_engine() -> Engine {
+    engine_with(
+        vec![
+            noto_sans("NotoSans-Regular.ttf"),
+            fixture("fonts/NotoEmoji-SVG-Subset.ttf"),
+            fixture("fonts/NotoEmoji-sbix-Subset.ttf"),
+        ],
+        Vec::new(),
+    )
+}
+
 /// An engine like the npm package's `createEngine()`: no user fonts and the
 /// bundled Noto Sans family as default fonts.
 pub fn default_engine() -> Engine {
