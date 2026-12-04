@@ -1,4 +1,4 @@
-use rentnerpdf::text::{Paragraph, ParagraphStyle, TextDirection};
+use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextDirection};
 
 use crate::common::{corpus, corpus_engine};
 
@@ -130,6 +130,112 @@ fn arabic_is_shaped_right_to_left_with_joining_forms() {
         .filter(|&id| !joined.contains(&id))
         .collect();
     assert!(!alone.is_empty(), "isolated forms differ from joined forms");
+}
+
+#[test]
+fn a_hebrew_soft_hyphen_is_a_break_between_letters() {
+    let text = "מח\u{AD}ברת";
+    let style = width(26.0);
+    let paragraph = layout(text, &style);
+    let [first, second] = paragraph.lines() else {
+        panic!("expected two lines for {text:?}");
+    };
+    assert_eq!(&text[first.text()], "מח\u{AD}");
+    assert_eq!(&text[second.text()], "ברת");
+    assert!(first.is_hyphenated());
+    let letters = paragraph.clusters()[first.clusters()]
+        .iter()
+        .map(|cluster| cluster.advance())
+        .sum::<f32>();
+    // Noto Sans Hebrew's U+2010 is 321 units per 1000.
+    assert!((first.width() - (letters + 0.321 * style.font_size)).abs() < 1e-3);
+
+    let disabled = layout(
+        text,
+        &ParagraphStyle {
+            hyphens: Hyphens::None,
+            ..style
+        },
+    );
+    assert_eq!(disabled.lines().len(), 1);
+}
+
+#[test]
+fn an_arabic_soft_hyphen_preserves_joining_across_the_break() {
+    let text = "نوش\u{AD}تن";
+    let split = "نوش\u{AD}".len();
+    let style = ParagraphStyle {
+        language: Some("fa".to_owned()),
+        ..width(f32::INFINITY)
+    };
+    let whole = layout("نوشتن", &style);
+    let unbroken = layout(text, &style);
+    assert!(!unbroken.lines()[0].is_hyphenated());
+    assert!((whole.width() - unbroken.width()).abs() < 1e-3);
+
+    let advance = |before: bool| {
+        unbroken
+            .clusters()
+            .iter()
+            .filter(|cluster| (cluster.text().start < split) == before)
+            .map(|cluster| cluster.advance())
+            .sum::<f32>()
+    };
+    // Noto Naskh Arabic's U+2010 is 322 units per 1000.
+    let first_width = advance(true) + 0.322 * style.font_size;
+    let second_width = advance(false);
+    let max_width = first_width.max(second_width);
+    assert!(max_width < unbroken.width());
+    let wrapped = layout(
+        text,
+        &ParagraphStyle {
+            max_width,
+            ..style.clone()
+        },
+    );
+    let [first, second] = wrapped.lines() else {
+        panic!("expected two lines");
+    };
+    assert_eq!(first.text(), 0..split);
+    assert_eq!(second.text(), split..text.len());
+    assert!(first.is_rtl() && second.is_rtl());
+    assert!(first.is_hyphenated());
+    assert!(!second.is_hyphenated());
+    assert!((first.width() - first_width).abs() < 1e-3);
+    assert!((second.width() - second_width).abs() < 1e-3);
+
+    // The sheen and teh on either side keep their forms from the complete
+    // word, which differ from shaping the two parts independently.
+    let sheen = "نو".len();
+    assert_eq!(glyphs_at(&wrapped, sheen), glyphs_at(&whole, sheen));
+    assert_eq!(glyphs_at(&wrapped, split), glyphs_at(&whole, "نوش".len()));
+    assert_ne!(
+        glyphs_at(&wrapped, sheen),
+        glyphs_at(&layout("نوش", &style), sheen)
+    );
+    assert_ne!(
+        glyphs_at(&wrapped, split),
+        glyphs_at(&layout("تن", &style), 0)
+    );
+
+    let across_runs = layout("نوش\u{AD}Latin", &style);
+    assert!(
+        across_runs
+            .clusters()
+            .iter()
+            .all(|cluster| !cluster.is_hyphenation_point())
+    );
+
+    let disabled = layout(
+        text,
+        &ParagraphStyle {
+            hyphens: Hyphens::None,
+            max_width,
+            ..style
+        },
+    );
+    assert_eq!(disabled.lines().len(), 1);
+    assert_eq!(disabled.glyphs(), unbroken.glyphs());
 }
 
 /// Glyph ids of the cluster starting at byte `offset`.

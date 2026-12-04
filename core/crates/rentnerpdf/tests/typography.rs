@@ -148,6 +148,29 @@ fn lines_of_a_right_to_left_paragraph_extract_in_reading_order() {
 }
 
 #[test]
+fn right_to_left_soft_hyphens_extract_once_in_logical_order() {
+    let engine = documents_engine();
+    for (language, prefix, suffix, class_name) in [
+        ("fa", "نوش\u{AD}", "تن", "w-[23pt] text-[12pt]"),
+        ("he", "מח\u{AD}", "ברת", "w-[26pt] text-[12pt]"),
+    ] {
+        let document = serde_json::json!({
+            "v": 1,
+            "meta": { "lang": language, "dir": "rtl" },
+            "pages": [{
+                "size": "A4",
+                "children": [{ "t": "text", "className": class_name, "text": format!("{prefix}{suffix}") }],
+            }],
+        });
+        let output = engine
+            .render_detailed(document.to_string().as_bytes())
+            .expect("render");
+        assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+        assert_eq!(lines(&output.pdf), [prefix, suffix], "{language}");
+    }
+}
+
+#[test]
 fn mixed_direction_bands_extract_in_document_order_on_each_page() {
     let engine = documents_engine();
     let output = engine

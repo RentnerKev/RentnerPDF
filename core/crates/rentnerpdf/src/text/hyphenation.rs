@@ -8,8 +8,10 @@
 //!
 //! Points on cluster boundaries use the original glyphs. A short Latin word
 //! in its own shaping run can also have one discretionary point inside a
-//! ligature. Right-to-left runs and fonts without a hyphen glyph get no
-//! hyphen; their soft hyphens stay plain break opportunities.
+//! ligature. Arabic and Hebrew runs also use standalone soft-hyphen
+//! clusters between letters at the default font instance, with the
+//! original joining forms. A font without a hyphen glyph leaves them as
+//! plain break opportunities.
 
 mod patterns;
 
@@ -59,15 +61,34 @@ pub(crate) fn prepare(
         ..
     } = paragraph;
     let mut points = false;
-    for index in 1..clusters.len() {
-        if !clusters[index].break_before || !is_soft_hyphen(text, &clusters[index - 1]) {
-            continue;
-        }
-        match style.hyphens {
-            Hyphens::None => clusters[index].break_before = false,
-            Hyphens::Manual | Hyphens::Auto => {
-                clusters[index].hyphen = true;
-                points = true;
+    if text.contains(SOFT_HYPHEN) {
+        for index in 1..clusters.len() {
+            if !is_soft_hyphen(text, &clusters[index - 1]) {
+                continue;
+            }
+            match style.hyphens {
+                Hyphens::None => clusters[index].break_before = false,
+                Hyphens::Manual | Hyphens::Auto => {
+                    let run = &runs[clusters[index - 1].run];
+                    let can_break = clusters[index].break_before;
+                    let eligible = if run.is_rtl() {
+                        // ICU's baked rules can suppress SHY between Hebrew
+                        // letters. A standalone author-supplied SHY is an
+                        // explicit opportunity inside such a word (UAX #14 §5.4).
+                        let script =
+                            run.script == *b"Hebr" || (run.script == *b"Arab" && can_break);
+                        script
+                            && run.variation.is_default()
+                            && is_within_rtl_word(text, clusters, index)
+                    } else {
+                        can_break
+                    };
+                    if !eligible {
+                        continue;
+                    }
+                    clusters[index].hyphen = true;
+                    points = true;
+                }
             }
         }
     }
@@ -84,9 +105,6 @@ pub(crate) fn prepare(
     let mut glyphs: Vec<(FontId, Option<Glyph>)> = Vec::new();
     hyphens.clear();
     hyphens.extend(runs.iter().map(|run| {
-        if run.is_rtl() {
-            return None;
-        }
         if let Some(&(_, glyph)) = glyphs.iter().find(|(font, _)| *font == run.font) {
             return glyph;
         }
@@ -94,17 +112,38 @@ pub(crate) fn prepare(
         glyphs.push((run.font, glyph));
         glyph
     }));
-    // Without a hyphen glyph, a soft hyphen stays a plain opportunity and an
-    // automatic point disappears.
+    // Automatic points in right-to-left runs are unsupported. Without a
+    // hyphen glyph, a soft hyphen stays a plain opportunity and an automatic
+    // point disappears.
     for index in 1..clusters.len() {
-        if clusters[index].hyphen && hyphens[clusters[index - 1].run].is_none() {
+        if !clusters[index].hyphen {
+            continue;
+        }
+        let run = clusters[index - 1].run;
+        let manual = is_soft_hyphen(text, &clusters[index - 1]);
+        if hyphens[run].is_none() || (runs[run].is_rtl() && !manual) {
             clusters[index].hyphen = false;
-            if !is_soft_hyphen(text, &clusters[index - 1]) {
+            if !manual {
                 clusters[index].break_before = false;
             }
+        } else {
+            clusters[index].break_before = true;
         }
     }
     interior
+}
+
+/// Replacing the standalone soft-hyphen cluster must leave a letter on each
+/// side in the same shaped run, with no change to the original joining.
+fn is_within_rtl_word(text: &str, clusters: &[Cluster], index: usize) -> bool {
+    let Some(before) = index.checked_sub(2).and_then(|before| clusters.get(before)) else {
+        return false;
+    };
+    let after = &clusters[index];
+    let run = clusters[index - 1].run;
+    [before, after].iter().all(|cluster| {
+        cluster.run == run && text[cluster.text.clone()].starts_with(char::is_alphabetic)
+    })
 }
 
 fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
