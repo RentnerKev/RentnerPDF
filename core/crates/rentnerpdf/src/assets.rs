@@ -93,6 +93,8 @@ impl Asset {
 pub(crate) struct Assets {
     slots: Vec<Option<Asset>>,
     channel: Channel,
+    pub(crate) remaining_asset_bytes: usize,
+    pub(crate) remaining_image_pixels: u64,
 }
 
 impl Assets {
@@ -164,18 +166,20 @@ pub(crate) fn load(
     mut buffers: Vec<Vec<u8>>,
     context: &LoadContext<'_>,
 ) -> Result<(Assets, Vec<Warning>), Error> {
+    let bytes = buffers.iter().map(Vec::len).fold(0_usize, usize::saturating_add);
     let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
     let mut loader = Loader {
         assets: Assets {
             slots: buffers.iter().map(|_| None).collect(),
             channel,
+            remaining_asset_bytes: context.limits.max_asset_bytes.saturating_sub(bytes),
+            remaining_image_pixels: context.limits.max_total_image_pixels,
         },
         pending: buffers.into_iter().map(Some).collect(),
         context,
         warnings: Vec::new(),
         prefix: String::new(),
         path: Vec::new(),
-        remaining_pixels: context.limits.max_total_image_pixels,
         remaining_letterhead_work: context.limits.max_letterhead_parse_bytes,
         letterhead_pages: HashSet::new(),
         redraw: document.standards.first().map(|standard| standard.as_str()),
@@ -208,7 +212,6 @@ struct Loader<'a> {
     prefix: String,
     /// Child indices of the current node below `prefix`.
     path: Vec<usize>,
-    remaining_pixels: u64,
     remaining_letterhead_work: u64,
     letterhead_pages: HashSet<(u32, usize)>,
     /// The first standard of a document with one: its letterheads are
@@ -318,10 +321,10 @@ impl Loader<'_> {
         }
         raster::check_total_pixels(
             facts.pixels,
-            self.remaining_pixels,
+            self.assets.remaining_image_pixels,
             limits.max_total_image_pixels,
         )?;
-        self.remaining_pixels -= facts.pixels;
+        self.assets.remaining_image_pixels -= facts.pixels;
         Ok(())
     }
 
@@ -342,11 +345,11 @@ impl Loader<'_> {
     fn count_pixels(&mut self, pixels: u64) -> Result<(), Error> {
         raster::check_total_pixels(
             pixels,
-            self.remaining_pixels,
+            self.assets.remaining_image_pixels,
             self.context.limits.max_total_image_pixels,
         )
         .map_err(|error| error.at(self.ir_path()))?;
-        self.remaining_pixels -= pixels;
+        self.assets.remaining_image_pixels -= pixels;
         Ok(())
     }
 
@@ -425,7 +428,7 @@ impl Loader<'_> {
                 .map(|image| Asset::Raster(Arc::new(image))),
             (Kind::Raster, None) => Err(Error::new(ErrorCode::Internal, "missing raster header")),
             (Kind::Svg, _) => {
-                svg::read(&source, text, self.remaining_pixels).map(|svg| Asset::Svg(Arc::new(svg)))
+                svg::read(&source, text, self.assets.remaining_image_pixels).map(|svg| Asset::Svg(Arc::new(svg)))
             }
             (Kind::Pdf, _) => pdf::read(
                 source,

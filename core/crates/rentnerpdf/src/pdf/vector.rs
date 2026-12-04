@@ -23,7 +23,7 @@ use krilla::surface::Surface;
 
 use crate::assets::SvgImage;
 use crate::display::{
-    Affine, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread, TextItem,
+    Affine, Drawing, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread, TextItem,
     VectorClip, VectorFill, VectorOp, VectorPath, VectorStroke,
 };
 use crate::error::{Error, ErrorCode};
@@ -93,7 +93,7 @@ pub(super) fn draw_svg(
     if let Some(clip) = &clip {
         surface.push_clip_path(clip, &PdfFillRule::NonZero);
     }
-    let result = draw_ops(surface, &svg.drawing.ops, fonts, 0);
+    let result = draw_ops(surface, &svg.drawing.ops, &mut Some(fonts), 0);
     if clip.is_some() {
         surface.pop();
     }
@@ -102,10 +102,15 @@ pub(super) fn draw_svg(
     result
 }
 
+/// Paints a glyph in font design units, without clipping to the em square.
+pub(super) fn draw_svg_glyph(surface: &mut Surface<'_>, drawing: &Drawing) -> Result<(), Error> {
+    draw_ops(surface, &drawing.ops, &mut None, 0)
+}
+
 fn draw_ops(
     surface: &mut Surface<'_>,
     ops: &[VectorOp],
-    fonts: &mut Fonts<'_>,
+    fonts: &mut Option<&mut Fonts<'_>>,
     depth: u32,
 ) -> Result<(), Error> {
     let mut open = 0_usize;
@@ -153,7 +158,12 @@ fn draw_ops(
                     }
                 }
                 VectorOp::Path(item) => draw_path(surface, item),
-                VectorOp::Text(item) => draw_text(surface, item, fonts)?,
+                VectorOp::Text(item) => {
+                    let fonts = fonts.as_deref_mut().ok_or_else(|| Error::new(
+                        ErrorCode::Internal, "an OpenType SVG drawing contains an unconverted text element"
+                    ))?;
+                    draw_text(surface, item, fonts)?;
+                }
                 VectorOp::Image(item) => {
                     if let Some(size) = Size::from_wh(item.width, item.height) {
                         surface.push_transform(&Transform::from_translate(item.x, item.y));

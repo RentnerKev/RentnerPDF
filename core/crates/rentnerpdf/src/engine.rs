@@ -642,6 +642,7 @@ impl Engine {
             fonts.registry(),
             &assets,
             &document,
+            &self.limits,
             &cancel,
         )?;
         Ok(RenderOutput {
