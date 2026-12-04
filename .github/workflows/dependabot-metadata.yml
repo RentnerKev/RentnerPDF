@@ -38,6 +38,7 @@ jobs:
               env:
                   MAINTAINER_CHANGES: ${{ steps.metadata.outputs.maintainer-changes }}
                   UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+                  DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
               run: bun automation/.github/scripts/security/classify-update.ts
 
             - name: Prepare eligibility marker
