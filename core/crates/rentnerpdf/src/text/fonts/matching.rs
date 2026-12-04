@@ -48,7 +48,10 @@ impl Face {
 
         // Explicit settings still win when the face has those axes.
         let axis_override = |tag| {
-            style.font_variations.iter().any(|setting| setting.tag == tag)
+            style
+                .font_variations
+                .iter()
+                .any(|setting| setting.tag == tag)
                 && self.axes.iter().any(|axis| axis.tag == tag)
         };
         let bold = allowed.weight()

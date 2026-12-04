@@ -85,16 +85,26 @@ fn synthetic_faces_thicken_the_ink_and_slant_it_about_the_baseline() {
         assert!(output.warnings.is_empty(), "{:?}", output.warnings);
         rasterize(output.pdf).pop().expect("one page").1
     };
-    let pixels = |page: &Raster, y| (0..page.width).filter(|&x| page.pixel(x, y)[0] < 128).collect::<Vec<_>>();
+    let pixels = |page: &Raster, y| {
+        (0..page.width)
+            .filter(|&x| page.pixel(x, y)[0] < 128)
+            .collect::<Vec<_>>()
+    };
     let regular = paint("none", "#000");
     let bold = paint("weight", "#000");
     let italic = paint("style", "#000");
     let both = paint("weight style", "#000");
-    let ink_count = |page: &Raster| (0..page.height).map(|y| pixels(page, y).len()).sum::<usize>();
+    let ink_count = |page: &Raster| {
+        (0..page.height)
+            .map(|y| pixels(page, y).len())
+            .sum::<usize>()
+    };
     assert!(ink_count(&bold) > ink_count(&regular));
     assert!(ink_count(&both) > ink_count(&italic));
 
-    let ink_rows: Vec<_> = (0..regular.height).filter(|&y| !pixels(&regular, y).is_empty()).collect();
+    let ink_rows: Vec<_> = (0..regular.height)
+        .filter(|&y| !pixels(&regular, y).is_empty())
+        .collect();
     let top = ink_rows[2];
     let near_baseline = ink_rows[ink_rows.len() - 3];
     assert!(pixels(&italic, top)[0] >= pixels(&regular, top)[0] + 5);
@@ -102,7 +112,10 @@ fn synthetic_faces_thicken_the_ink_and_slant_it_about_the_baseline() {
 
     let translucent = paint("weight style", "#0008");
     let darkest = translucent.rgb.iter().min().copied().expect("pixels");
-    assert!((116..=122).contains(&darkest), "text opacity is applied once: {darkest}");
+    assert!(
+        (116..=122).contains(&darkest),
+        "text opacity is applied once: {darkest}"
+    );
 }
 
 #[test]

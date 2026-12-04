@@ -42,8 +42,8 @@ use krilla::text::{Font, GlyphId};
 use crate::assets::Assets;
 use crate::cancel::CancelToken;
 use crate::display::{
-    DisplayItem, DisplayList, Fill, FilledRect, GlyphRun, ImageItem, LinkArea, LinkTarget, OutlineEntry,
-    PageLabel, PdfPageItem, Position, StrokedPath,
+    DisplayItem, DisplayList, Fill, FilledRect, GlyphRun, ImageItem, LinkArea, LinkTarget,
+    OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
@@ -302,7 +302,12 @@ fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRun, font: Font) {
         // tan(14°), with the tops shifting right and the baseline fixed.
         const SHEAR: f32 = 0.249_328;
         surface.push_transform(&Transform::from_row(
-            1.0, 0.0, -SHEAR, 1.0, SHEAR * run.baseline, 0.0,
+            1.0,
+            0.0,
+            -SHEAR,
+            1.0,
+            SHEAR * run.baseline,
+            0.0,
         ));
     }
     if bold {

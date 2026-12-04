@@ -85,8 +85,16 @@ fn synthetic_faces_keep_the_matched_faces_and_line_metrics() {
     let synthetic = engine.layout_paragraph(text, &style).expect("layout");
 
     let fonts = cluster_fonts(&synthetic);
-    assert_eq!(fonts.first(), Some(&3), "Latin in real Noto Sans Bold Italic");
-    assert_eq!(fonts.last(), Some(&4), "Hebrew in the available fallback face");
+    assert_eq!(
+        fonts.first(),
+        Some(&3),
+        "Latin in real Noto Sans Bold Italic"
+    );
+    assert_eq!(
+        fonts.last(),
+        Some(&4),
+        "Hebrew in the available fallback face"
+    );
     assert_eq!(fonts, cluster_fonts(&regular));
     assert_eq!(synthetic.glyphs(), regular.glyphs());
     assert!(regular.lines().len() > 1, "the paragraph wraps");

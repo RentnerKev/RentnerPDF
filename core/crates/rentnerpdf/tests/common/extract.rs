@@ -134,9 +134,13 @@ impl<'a> Device<'a> for Extractor {
         // Skip a stroke that repeats the preceding fill's text and positions.
         let repeated_stroke = matches!(mode, DrawMode::Stroke(_))
             && self.last_fill.len() == glyphs.len()
-            && self.last_fill.iter().zip(glyphs).all(|((transform, text), glyph)| {
-                *transform == props.transform * glyph.transform() && *text == glyph.as_unicode()
-            });
+            && self
+                .last_fill
+                .iter()
+                .zip(glyphs)
+                .all(|((transform, text), glyph)| {
+                    *transform == props.transform * glyph.transform() && *text == glyph.as_unicode()
+                });
         self.last_fill.clear();
         if repeated_stroke {
             return;
@@ -168,7 +172,8 @@ impl<'a> Device<'a> for Extractor {
                 None => '\u{FFFD}'.to_string(),
             };
             if matches!(mode, DrawMode::Fill(_)) {
-                self.last_fill.push((props.transform * glyph.transform(), unicode));
+                self.last_fill
+                    .push((props.transform * glyph.transform(), unicode));
             }
             self.push(text);
         }
