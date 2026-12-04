@@ -92,53 +92,28 @@ const resolve = (
         )
         return null
     } catch (error) {
-        return (error as Error).message
+        return error instanceof Error ? error.message : String(error)
     }
 }
 
-describe('client guard', () => {
-    test('fails client builds that import the engine', () => {
-        for (const source of ['@rentnerkev/pdf', '@rentnerkev/pdf/react']) {
-            expect(resolve('build', 'client', source)).toBe(
-                `/app/src/routes/invoice.tsx imports ${source} into a client bundle. RentnerPDF renders on the server: import it from server functions, server routes or other server-only modules. Type-only imports (\`import type\`) are fine; to render on WebAssembly in the browser on purpose, use rentnerPdf({ client: 'allow' }).`,
+describe('server entries in client builds', () => {
+    test('fail at resolve time, also with client: allow', () => {
+        for (const source of ['@rentnerkev/pdf/node', '@rentnerkev/pdf/ai']) {
+            const message = `/app/src/routes/invoice.tsx imports ${source} into a client bundle. RentnerPDF renders on the server: import it from server functions, server routes or other server-only modules. Type-only imports (\`import type\`) are fine.`
+            expect(resolve('build', 'client', source)).toBe(message)
+            expect(resolve('build', 'client', source, undefined, 'allow')).toBe(
+                message,
             )
+            expect(resolve('build', 'server', source)).toBeNull()
+            expect(resolve('serve', 'client', source)).toBeNull()
         }
-        expect(resolve('build', 'client', '@rentnerkev/pdf/node')).toBe(
-            `/app/src/routes/invoice.tsx imports @rentnerkev/pdf/node into a client bundle. RentnerPDF renders on the server: import it from server functions, server routes or other server-only modules. Type-only imports (\`import type\`) are fine.`,
-        )
     })
 
-    test("client: 'allow' lets the engine into client builds", () => {
-        for (const source of ['@rentnerkev/pdf', '@rentnerkev/pdf/react'])
-            expect(
-                resolve('build', 'client', source, undefined, 'allow'),
-            ).toBeNull()
-        expect(
-            resolve(
-                'build',
-                'client',
-                '@rentnerkev/pdf/node',
-                undefined,
-                'allow',
-            ),
-        ).toContain('into a client bundle')
-    })
-
-    test('the AI entry is available to server builds only', () => {
-        const source = '@rentnerkev/pdf/ai'
-        const message = resolve('build', 'client', source)
-        expect(message).toContain(`imports ${source} into a client bundle`)
-        expect(message).not.toContain("client: 'allow'")
-        expect(resolve('build', 'client', source, undefined, 'allow')).toBe(
-            message,
-        )
-        expect(resolve('build', 'server', source)).toBeNull()
-    })
-
-    test('allows server builds, the dev server and browser-safe entries', () => {
-        expect(resolve('build', 'server', '@rentnerkev/pdf/react')).toBeNull()
-        expect(resolve('serve', 'client', '@rentnerkev/pdf/react')).toBeNull()
+    test('leave the engine entries to the bundle check', () => {
         for (const source of [
+            '@rentnerkev/pdf',
+            '@rentnerkev/pdf/react',
+            '@rentnerkev/pdf/worker',
             '@rentnerkev/pdf/tailwind-merge',
             '@rentnerkev/pdf/tailwind.css',
             '@rentnerkev/pdf/jsx-runtime',
@@ -147,10 +122,257 @@ describe('client guard', () => {
             expect(resolve('build', 'client', source)).toBeNull()
     })
 
-    test('falls back to the ssr flag before the environment API', () => {
-        expect(resolve('build', undefined, '@rentnerkev/pdf', true)).toBeNull()
-        expect(resolve('build', undefined, '@rentnerkev/pdf')).toContain(
+    test('fall back to the ssr flag before the environment API', () => {
+        const source = '@rentnerkev/pdf/node'
+        expect(resolve('build', undefined, source, true)).toBeNull()
+        expect(resolve('build', undefined, source)).toContain(
             'into a client bundle',
         )
+    })
+})
+
+/** A module of a simulated bundle: whether it renders and who imports it. */
+interface TestModule {
+    readonly rendered?: number
+    readonly exports?: readonly string[]
+    readonly importers?: readonly string[]
+    readonly code?: string
+}
+
+const pdf = '/app/node_modules/@rentnerkev/pdf/dist'
+
+/** The package's engine path as a client bundle that calls createEngine() renders it. */
+const enginePath: Record<string, TestModule> = {
+    [`${pdf}/native/loader.js`]: {
+        exports: ['nativeBinding'],
+        importers: [`${pdf}/engine/backend.js`],
+    },
+    [`${pdf}/wasm/loader.js`]: {
+        exports: ['loadWasmBinding'],
+        importers: [`${pdf}/engine/backend.js`, `${pdf}/worker/serve.js`],
+    },
+    [`${pdf}/engine/backend.js`]: {
+        exports: ['loadBackend'],
+        importers: [`${pdf}/engine/create-engine.js`],
+    },
+    [`${pdf}/engine/default-fonts.js`]: {
+        exports: ['loadDefaultFonts'],
+        importers: [`${pdf}/engine/create-engine.js`, `${pdf}/worker/serve.js`],
+    },
+    [`${pdf}/engine/create-engine.js`]: {
+        exports: ['createEngine'],
+        importers: [`${pdf}/index.js`, `${pdf}/engine/render.js`],
+    },
+    [`${pdf}/engine/render.js`]: {
+        rendered: 0,
+        importers: [`${pdf}/index.js`, `${pdf}/react/render.js`],
+    },
+    [`${pdf}/react/render.js`]: {
+        rendered: 0,
+        importers: [`${pdf}/react.js`],
+    },
+}
+
+/** Client-safe modules: components, factories, preview helpers, worker client. */
+const clientSafe: Record<string, TestModule> = {
+    [`${pdf}/components/components.js`]: {
+        exports: ['Document', 'Page', 'Text'],
+        importers: [`${pdf}/index.js`],
+    },
+    [`${pdf}/ir/factories.js`]: {
+        exports: ['document', 'page', 'text'],
+        importers: [`${pdf}/index.js`],
+    },
+    [`${pdf}/react/use-pdf.js`]: {
+        exports: ['usePdf'],
+        importers: [`${pdf}/react.js`, `${pdf}/react/pdf-preview.js`],
+    },
+    [`${pdf}/react/pdf-preview.js`]: {
+        exports: ['PdfPreview'],
+        importers: [`${pdf}/react.js`],
+    },
+    [`${pdf}/worker/client.js`]: {
+        exports: ['createWorkerEngine'],
+        importers: [`${pdf}/worker.js`],
+    },
+}
+
+const entries: Record<string, TestModule> = {
+    [`${pdf}/index.js`]: {
+        rendered: 0,
+        importers: ['/app/src/routes/outline.tsx', '/app/src/routes/admin.tsx'],
+    },
+    [`${pdf}/react.js`]: {
+        rendered: 0,
+        importers: ['/app/src/routes/preview.tsx'],
+    },
+    [`${pdf}/worker.js`]: {
+        rendered: 0,
+        importers: ['/app/src/routes/preview.tsx'],
+    },
+}
+
+const pages: Record<string, TestModule> = {
+    '/app/src/routes/outline.tsx': {
+        code: "import { Document, Page, Text, renderToIrSync } from '@rentnerkev/pdf'",
+    },
+    '/app/src/routes/preview.tsx': {
+        code: "import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'\nimport { createWorkerEngine } from '@rentnerkev/pdf/worker'",
+    },
+    '/app/src/routes/admin.tsx?tsr-split=component': {
+        code: "import { createEngine } from '@rentnerkev/pdf'\nawait createEngine()",
+    },
+}
+
+/** Runs generateBundle on a bundle of one chunk; returns the build error. */
+function checkBundle(
+    modules: Record<string, TestModule>,
+    {
+        client,
+        consumer = 'client',
+        command = 'build',
+        isWorker,
+    }: {
+        client?: 'error' | 'allow'
+        consumer?: 'client' | 'server'
+        command?: 'build' | 'serve'
+        isWorker?: boolean
+    } = {},
+): string | null {
+    const plugin = rentnerPdf(client === undefined ? {} : { client })
+    plugin.configResolved({
+        command,
+        root: '/app',
+        ...(isWorker === undefined ? {} : { isWorker }),
+    })
+    // The admin page's split component module is imported by the route.
+    const graph: Record<string, TestModule> = {
+        ...modules,
+        [`${pdf}/index.js`]: {
+            ...entries[`${pdf}/index.js`],
+            importers: [
+                '/app/src/routes/outline.tsx',
+                '/app/src/routes/admin.tsx?tsr-split=component',
+            ],
+        },
+    }
+    try {
+        plugin.generateBundle.call(
+            {
+                environment: { config: { consumer } },
+                getModuleInfo: (id) => {
+                    const module = graph[id]
+                    return module === undefined
+                        ? null
+                        : {
+                              code: module.code ?? '',
+                              importers: module.importers ?? [],
+                              dynamicImporters: [],
+                          }
+                },
+                error(message: string): never {
+                    throw new Error(message)
+                },
+            },
+            {},
+            {
+                'assets/index.js': {
+                    type: 'chunk',
+                    fileName: 'assets/index.js',
+                    modules: Object.fromEntries(
+                        Object.entries(modules).map(([id, module]) => [
+                            id,
+                            {
+                                renderedLength: module.rendered ?? 100,
+                                renderedExports: module.exports ?? [],
+                            },
+                        ]),
+                    ),
+                },
+                'assets/pdf.worker.js': {
+                    type: 'asset',
+                    fileName: 'assets/pdf.worker.js',
+                },
+            },
+        )
+        return null
+    } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+    }
+}
+
+const outline = {
+    ...entries,
+    ...clientSafe,
+    '/app/src/routes/outline.tsx': pages['/app/src/routes/outline.tsx'] ?? {},
+}
+
+const preview = {
+    ...entries,
+    ...clientSafe,
+    '/app/src/routes/preview.tsx': pages['/app/src/routes/preview.tsx'] ?? {},
+}
+
+/** The engine path with nothing rendered: tree shaking dropped it. */
+const shaken = Object.fromEntries(
+    Object.entries(enginePath).map(([id, module]) => [
+        id,
+        { ...module, rendered: 0 },
+    ]),
+)
+
+describe('client bundle check', () => {
+    test('allows components, factories, usePdf, PdfPreview and the worker client', () => {
+        expect(checkBundle(outline)).toBeNull()
+        expect(checkBundle(preview)).toBeNull()
+        expect(checkBundle({ ...outline, ...shaken })).toBeNull()
+    })
+
+    test('fails when the engine survives and names the module that uses it', () => {
+        const message = checkBundle({
+            ...outline,
+            ...enginePath,
+            ...pages,
+        })
+        expect(message).toBe(
+            "src/routes/admin.tsx imports the RentnerPDF engine (createEngine(), render() or renderToPdf()) into a client bundle. RentnerPDF renders on the server: call it from server functions, server routes or other server-only modules. Components, factories, usePdf(), <PdfPreview> and createWorkerEngine() are fine in client code; to render on WebAssembly in the browser on purpose, use rentnerPdf({ client: 'allow' }).",
+        )
+    })
+
+    test('names every importer when none mentions the engine', () => {
+        const message = checkBundle({
+            ...outline,
+            ...enginePath,
+            '/app/src/routes/admin.tsx?tsr-split=component': {
+                code: "import * as engine from '@rentnerkev/pdf'",
+            },
+        })
+        expect(message).toStartWith(
+            'src/routes/admin.tsx, src/routes/outline.tsx import the RentnerPDF engine',
+        )
+    })
+
+    test('allows the engine that only the render worker runtime pulls in', () => {
+        expect(
+            checkBundle({
+                ...outline,
+                [`${pdf}/wasm/loader.js`]: {
+                    exports: ['loadWasmBinding'],
+                    importers: [`${pdf}/worker/serve.js`],
+                },
+                [`${pdf}/worker/serve.js`]: {
+                    exports: ['serveRenderWorker'],
+                    importers: ['/app/src/pdf.worker.ts'],
+                },
+            }),
+        ).toBeNull()
+    })
+
+    test("leaves out client: 'allow', server builds, worker builds and the dev server", () => {
+        const bundle = { ...outline, ...enginePath, ...pages }
+        expect(checkBundle(bundle, { client: 'allow' })).toBeNull()
+        expect(checkBundle(bundle, { consumer: 'server' })).toBeNull()
+        expect(checkBundle(bundle, { isWorker: true })).toBeNull()
+        expect(checkBundle(bundle, { command: 'serve' })).toBeNull()
     })
 })

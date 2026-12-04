@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -26,7 +26,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
-- [Browser preview](#browser-preview): Web Worker, `usePdf()`, `<PdfPreview>`
+- [Browser preview](#browser-preview): Web Worker, `usePdf()`, `<PdfPreview>`, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
 - [Limits](#limits): resource limits and what is not supported yet
 - [Performance](#performance)
@@ -63,13 +63,13 @@ What runs where and what the repository's CI checks for it, on every pull reques
 
 ### Runtimes
 
-| Runtime                           | Engine                                                 | Status                                                                     | Checked in CI                                                                                                                                                                                                                                          |
-| --------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Node.js 22.14+                    | Native; WebAssembly when the native binary cannot load | Supported                                                                  | Node.js 24: installs of the packed `@rentnerkev/pdf` on all six native targets, a separate WebAssembly render with the same package, the React smoke test, the TanStack Start `node-server` output. Node.js 22 and 26 do not run in CI                 |
-| Bun 1.4+                          | Native; WebAssembly when the native binary cannot load | Supported                                                                  | Bun 1.4.5: the whole test suite (Linux x64), installs on glibc Linux and Windows (x64, arm64), the TanStack Start `bun` output and `vite dev`. Not on musl                                                                                             |
-| Browsers                          | WebAssembly in a Web Worker                            | Preview helpers; the bundler setup is manual ([details](#browser-preview)) | No browser runs: the worker protocol is tested over a `MessageChannel` and in a Bun `Worker`, `@rentnerkev/pdf/worker` is bundled for browsers without React or the native addon, and the packed `@rentnerkev/pdf` renders through the worker protocol |
-| Deno                              | –                                                      | Not tested                                                                 | –                                                                                                                                                                                                                                                      |
-| Cloudflare Workers, edge runtimes | –                                                      | Not supported yet ([recipe](recipes/cloudflare-workers.md))                | –                                                                                                                                                                                                                                                      |
+| Runtime                           | Engine                                                 | Status                                                                               | Checked in CI                                                                                                                                                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 22.14+                    | Native; WebAssembly when the native binary cannot load | Supported                                                                            | Node.js 24: installs of the packed `@rentnerkev/pdf` on all six native targets, a separate WebAssembly render with the same package, the React smoke test, the TanStack Start `node-server` output. Node.js 22 and 26 do not run in CI                                          |
+| Bun 1.4+                          | Native; WebAssembly when the native binary cannot load | Supported                                                                            | Bun 1.4.5: the whole test suite (Linux x64), installs on glibc Linux and Windows (x64, arm64), the TanStack Start `bun` output and `vite dev`. Not on musl                                                                                                                      |
+| Browsers                          | WebAssembly in a Web Worker                            | Preview helpers; the engine files are served explicitly ([details](#browser-assets)) | No browser runs: the worker protocol is tested over a `MessageChannel` and in a Bun `Worker`, `createWorkerEngine()` and `serveRenderWorker()` are bundled for browsers without React or the native addon, and the packed `@rentnerkev/pdf` renders through the worker protocol |
+| Deno                              | –                                                      | Not tested                                                                           | –                                                                                                                                                                                                                                                                               |
+| Cloudflare Workers, edge runtimes | –                                                      | Not supported yet ([recipe](recipes/cloudflare-workers.md))                          | –                                                                                                                                                                                                                                                                               |
 
 ### Platforms
 
@@ -97,7 +97,7 @@ What runs where and what the repository's CI checks for it, on every pull reques
 | Other Vite and Nitro apps                                       | `rentnerPdf()`                                | The plugin's unit tests and the TanStack Start check                                                                                                                                                                                                                                                  |
 | Next.js 16                                                      | `serverExternalPackages: ['@rentnerkev/pdf']` | Locally: Next.js 16.4.6 on Windows ([recipe](recipes/nextjs.md))                                                                                                                                                                                                                                      |
 | `node:http`, Express 5, Fastify 5, Hono 4, `Bun.serve`          | None                                          | Locally: Windows, Node.js 25 and Bun 1.4.5 ([recipe](recipes/node-and-bun.md))                                                                                                                                                                                                                        |
-| Tailwind CSS 4, `clsx`, `tailwind-merge` 3                      | [Editor support](#editor-support)             | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.2 in the test suite                                                                                                                                                    |
+| Tailwind CSS 4, `clsx`, `tailwind-merge` 3                      | [Editor support](#editor-support)             | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.3 in the test suite                                                                                                                                                    |
 | Cloudflare Workers, Next.js' edge runtime, Nitro's edge presets | –                                             | Not supported yet                                                                                                                                                                                                                                                                                     |
 
 ## IR versioning
@@ -363,6 +363,7 @@ export const engine = await createEngine({
 | `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                                                                                                   |
 | `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                                                                                                    |
 | `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers                                                                                     |
+| `assetBaseUrl`        | –        | Browsers: the URL of a directory with copies of the package's `dist/wasm/pkg/` and `dist/fonts/`, such as `'/rentnerpdf/'` ([browser assets](#browser-assets))                                                    |
 
 Caches and threads never change the output: every thread count and cache state renders the same bytes.
 
@@ -495,7 +496,7 @@ export const download = (): Response =>
 
 `engine.registerFont(bytes)` adds a font while the engine runs. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
 
-`engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `@rentnerkev/pdf/worker` has the same `registerFont()` and `close()`.
+`engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `createWorkerEngine()` has the same `registerFont()` and `close()`.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#lifecycle -->
 
@@ -790,7 +791,7 @@ import { extendTailwindMerge } from 'tailwind-merge'
 import {
     rentnerPdfMergeConfig,
     type RentnerPdfClassGroupId,
-} from '@rentnerkev/pdf/tailwind-merge'
+} from '@rentnerkev/pdf'
 
 // twMerge that also knows the print utilities: 'widows-2 widows-3' → 'widows-3'
 export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
@@ -1244,9 +1245,9 @@ const report = (
 
 ## Browser preview
 
-In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `@rentnerkev/pdf/worker` connects the page and the worker; `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` keep a live preview in a React app.
+In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two; `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` keep a live preview in a React app.
 
-**Experimental:** `@rentnerkev/pdf/worker` (its API and protocol), `usePdf()` and `<PdfPreview>` are exempt from SemVer in 1.x until promoted. A worker engine reports its engine's version in `version`, like `Engine.version`.
+**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()` and `<PdfPreview>` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
 The worker module:
 
@@ -1254,7 +1255,7 @@ The worker module:
 
 ```ts
 // pdf.worker.ts runs in the Web Worker and renders with WebAssembly.
-import { serveRenderWorker } from '@rentnerkev/pdf/worker'
+import { serveRenderWorker } from '@rentnerkev/pdf'
 
 serveRenderWorker()
 ```
@@ -1293,8 +1294,8 @@ The preview in the React app:
 <!-- snippet: web/src/tests/docs/usage/preview/preview.tsx#preview -->
 
 ```tsx
+import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
 import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
-import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf/worker'
 import { invoiceDocument, type Draft } from './invoice-document.tsx'
 
 // One worker engine per page, created on first use, so server rendering
@@ -1339,12 +1340,22 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 - `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`. The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
 - `<PdfPreview>` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
 
+### Browser assets
+
+The worker and `createEngine({ backend: 'wasm' })` in a browser need the WebAssembly engine (the wasm-bindgen glue `rentnerpdf_wasm.js` and `rentnerpdf_wasm_bg.wasm`) and, unless `defaultFont: false`, the bundled fonts. Bundlers do not copy them for you: importing from `@rentnerkev/pdf` in client code adds no engine files to a Vite build, whether or not the bundle renders. Serve them yourself:
+
+1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/` in a Vite app. Copy them in a build step, so they always match the installed version.
+2. Pass the directory to the engine: `createWorkerEngine({ worker, assetBaseUrl: '/rentnerpdf/' })` or `createEngine({ backend: 'wasm', assetBaseUrl: '/rentnerpdf/' })`. A relative URL resolves against the page; the worker engine resolves it on the page and hands the absolute URL to the worker.
+
+`wasmModule` takes the `.wasm` file from elsewhere, for example from `@rentnerkev/pdf/wasm-binary` as an asset URL (`import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'` in Vite), and `fonts` with `defaultFont: false` replaces the default fonts; the glue still loads from `wasm/pkg/` under `assetBaseUrl`. Without `assetBaseUrl`, the engine looks next to its bundled code: the glue in `./pkg/` and the fonts in `../fonts/`, relative to the chunk that holds the loader, as the [playground build](../scripts/playground/build.ts) lays them out. Only the first WebAssembly engine of a page or worker loads the engine, with its `assetBaseUrl` and `wasmModule`.
+
+Server bundles keep the package external, so Node.js and Bun read the native addon and the fonts next to its code: Nitro apps through the [Vite plugin](recipes/tanstack-start.md#configuration) (`traceDeps`), Next.js through `serverExternalPackages` ([recipe](recipes/nextjs.md)). Their file tracers still find the addon and font files in the package.
+
 Not in this release:
 
-- **Bundler integration.** The worker and `createEngine({ backend: 'wasm' })` load the wasm-bindgen glue from `./pkg/` next to the loader and the bundled fonts from `../fonts/`. Serve those assets with the browser bundle as the [playground build](../scripts/playground/build.ts) does. `@rentnerkev/pdf/wasm-binary` exposes the `.wasm` file for tools that handle the module as an asset. Pass that module via `wasmModule` and supply `fonts` with `defaultFont: false` to replace the bundled fonts.
 - **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews use the own JSX runtime or the factories.
 - **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
-- In TanStack Start and other Nitro apps, the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) blocks engine imports in client code; `rentnerPdf({ client: 'allow' })` allows `@rentnerkev/pdf` and `@rentnerkev/pdf/react` there for previews.
+- **Rendering on the page by default** in TanStack Start and other Nitro apps: the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) fails client builds that keep `createEngine()`, `render()` or `renderToPdf()` after tree shaking, and `rentnerPdf({ client: 'allow' })` permits them. Components, factories, `usePdf()`, `<PdfPreview>` and `createWorkerEngine()` need no option ([recipe](recipes/tanstack-start.md#configuration)).
 
 ## Errors, warnings and diagnostics
 
@@ -1536,7 +1547,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                     |
 | PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                                                   |
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                     |
-| Runtimes      | Cloudflare Workers and edge runtimes; Deno (untested); bundler integration for browser builds; React documents in the worker engine                                                                                                                                                              |
+| Runtimes      | Cloudflare Workers and edge runtimes; Deno (untested); bundler plugins that copy the engine files for browser builds ([manual setup](#browser-assets)); React documents in the worker engine                                                                                                     |
 
 See the [1.1.0 milestone](https://github.com/RentnerKev/RentnerPDF/milestone/1) for planned follow-ups.
 

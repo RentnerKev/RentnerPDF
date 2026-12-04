@@ -33,7 +33,7 @@ export default defineConfig({
 
 **The pitfall it fixes:** Nitro bundles the server's dependencies into `.output/server` and copies only packages it knows to need their files (such as `sharp`). Without the plugin it bundles `@rentnerkev/pdf` as well: `vite build` succeeds and `vite dev` works, but the built server answers with "Cannot read the default fonts bundled with @rentnerkev/pdf", and the native addon resolves only while `.output` sits inside the project. `rentnerPdf()` adds `@rentnerkev/pdf`, `react` and `react-dom` to Nitro's `traceDeps`, so they stay external and land with the fonts and native binaries in `.output/server/node_modules`. React belongs in the list: with only RentnerPDF external, the app's components and `react-dom/static` use two copies of React, and the first hook fails with `Cannot read properties of null (reading 'use')`. Without the plugin, configure the same yourself: `nitro({ traceDeps: ['@rentnerkev/pdf', 'react', 'react-dom'] })`.
 
-The plugin also turns an engine import in browser code into a build error (`… imports @rentnerkev/pdf/react into a client bundle`) instead of a crash in the browser. Server routes and server functions are safe: TanStack Start removes them and their imports from the client bundle. `@rentnerkev/pdf/tailwind-merge` and type-only imports stay allowed. A client component that previews PDFs in the browser on purpose needs `rentnerPdf({ client: 'allow' })` ([browser preview](../usage.md#browser-preview)); `@rentnerkev/pdf/node` stays blocked.
+The plugin also checks what `vite build` puts into the client bundle: when `createEngine()`, `render()` or `renderToPdf()` survive tree shaking in browser code, the build fails and names the module (`src/routes/admin.tsx imports the RentnerPDF engine … into a client bundle`) instead of shipping an engine the browser cannot load. Client code may import components, factories, the `tailwind-merge` config, `usePdf()`, `<PdfPreview>` and `createWorkerEngine()` from the package, and a render worker's own bundle may hold the engine. Server routes and server functions are safe: TanStack Start removes them and their imports from the client bundle. A page that renders with WebAssembly in the browser on purpose needs `rentnerPdf({ client: 'allow' })` ([browser preview](../usage.md#browser-preview)). `@rentnerkev/pdf/node` and `@rentnerkev/pdf/ai` fail in client code already when they are imported, also with that option; type-only imports are fine.
 
 ## Shared `cn()` and tokens
 
@@ -43,7 +43,7 @@ The plugin also turns an engine import in browser code into a build error (`… 
 import {
     rentnerPdfMergeConfig,
     type RentnerPdfClassGroupId,
-} from '@rentnerkev/pdf/tailwind-merge'
+} from '@rentnerkev/pdf'
 import { clsx, type ClassValue } from 'clsx'
 import { extendTailwindMerge } from 'tailwind-merge'
 

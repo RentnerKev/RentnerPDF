@@ -50,11 +50,13 @@ describe('createWorkerEngine', () => {
             theme: { '--color-brand': '#0f766e' },
             rootFontSize: 12,
             wasmModule: new URL('https://example.test/engine.wasm'),
+            assetBaseUrl: 'https://example.test/rentnerpdf',
         })
         const [init] = worker.log.inits
         expect(init).toMatchObject({
             defaultFont: false,
             wasmModule: 'https://example.test/engine.wasm',
+            assetBaseUrl: 'https://example.test/rentnerpdf/',
             settings: {
                 strict: true,
                 shapedRunsMax: 0,

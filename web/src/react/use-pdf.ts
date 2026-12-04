@@ -1,6 +1,6 @@
 // `usePdf`: a live PDF preview for React apps in the browser. Pair it with
-// `createWorkerEngine()` from `@rentnerkev/pdf/worker`, so documents
-// render in a Web Worker and typing never blocks the page.
+// `createWorkerEngine()` from `@rentnerkev/pdf`, so documents render in a
+// Web Worker and typing never blocks the page.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RenderInput } from '../engine/Types/engine.ts'
 import {

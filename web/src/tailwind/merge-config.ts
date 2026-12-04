@@ -15,7 +15,7 @@ export function isLineCount(classPart: string): boolean {
  * import {
  *     rentnerPdfMergeConfig,
  *     type RentnerPdfClassGroupId,
- * } from '@rentnerkev/pdf/tailwind-merge'
+ * } from '@rentnerkev/pdf'
  *
  * export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
  *     rentnerPdfMergeConfig,
@@ -39,7 +39,7 @@ export const rentnerPdfMergeConfig = {
         },
     },
     override: {
-        // tailwind-merge 3.7.2 keeps `text-sm` removing an earlier `leading-6`
+        // tailwind-merge 3.7.2 and later keep `text-sm` removing an earlier `leading-6`
         // until its next major version; in Tailwind CSS v4 only a size with a
         // line-height modifier (`text-sm/7`) overrides it, which tailwind-merge
         // still handles through its conflicting class group modifiers.

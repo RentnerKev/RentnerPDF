@@ -73,11 +73,14 @@ test('finds engine code and addons in client files', () => {
             { path: 'assets/a.js', text: 'new NativeEngine(fonts)' },
             { path: 'assets/b.js', text: 'import("./pkg/rentnerpdf_wasm.js")' },
             { path: 'assets/c.node', text: '' },
+            { path: 'assets/d.js', text: "Symbol.for('rentnerpdf.element')" },
+            { path: 'assets/e.js', text: "'./rentnerpdf.linux-x64-gnu.node'" },
         ]),
     ).toEqual([
         'assets/a.js: NativeEngine',
         'assets/b.js: rentnerpdf_wasm',
         'assets/c.node: native addon',
+        'assets/e.js: rentnerpdf.linux-x64-gnu.node',
     ])
 })
 

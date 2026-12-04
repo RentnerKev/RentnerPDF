@@ -32,10 +32,11 @@ const openWasmBackend: OpenBackend = async ({
     settings,
     defaultFont,
     wasmModule,
+    assetBaseUrl,
 }) => {
     const [binding, defaultFonts] = await Promise.all([
-        loadWasmBinding(wasmModule),
-        defaultFont ? loadDefaultFonts() : [],
+        loadWasmBinding(wasmModule, assetBaseUrl),
+        defaultFont ? loadDefaultFonts(assetBaseUrl) : [],
     ])
     return createWasmBackend(binding, { ...settings, defaultFonts })
 }
@@ -143,13 +144,13 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
  *
  * ```ts
  * // pdf.worker.ts
- * import { serveRenderWorker } from '@rentnerkev/pdf/worker'
+ * import { serveRenderWorker } from '@rentnerkev/pdf'
  *
  * serveRenderWorker()
  * ```
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
- * `@rentnerkev/pdf/worker` and its protocol.
+ * the render worker API and its protocol.
  */
 export function serveRenderWorker(port?: RenderWorkerPort): void {
     const scope: unknown = port ?? globalThis

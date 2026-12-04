@@ -1,6 +1,9 @@
-import type { RenderInput } from '@rentnerkev/pdf'
+import {
+    createWorkerEngine,
+    type RenderInput,
+    type WorkerEngine,
+} from '@rentnerkev/pdf'
 import type { PdfRenderer } from '@rentnerkev/pdf/react'
-import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf/worker'
 
 let engine: Promise<WorkerEngine> | undefined
 

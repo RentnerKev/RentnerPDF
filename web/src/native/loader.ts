@@ -19,25 +19,41 @@ const supportedTargets = new Set([
     'linux-arm64-musl',
 ])
 
-/** Literal URLs keep each bundled binary visible to server file tracers. */
+/**
+ * Literal URLs keep each bundled binary visible to server file tracers;
+ * `@vite-ignore` keeps bundlers from copying them into client output,
+ * where a native addon never loads.
+ */
 function bundledBinary(id: string): URL {
     switch (id) {
         case 'win32-x64-msvc':
-            return new URL('./rentnerpdf.win32-x64-msvc.node', import.meta.url)
+            return new URL(
+                /* @vite-ignore */ './rentnerpdf.win32-x64-msvc.node',
+                import.meta.url,
+            )
         case 'win32-arm64-msvc':
             return new URL(
-                './rentnerpdf.win32-arm64-msvc.node',
+                /* @vite-ignore */ './rentnerpdf.win32-arm64-msvc.node',
                 import.meta.url,
             )
         case 'linux-x64-gnu':
-            return new URL('./rentnerpdf.linux-x64-gnu.node', import.meta.url)
+            return new URL(
+                /* @vite-ignore */ './rentnerpdf.linux-x64-gnu.node',
+                import.meta.url,
+            )
         case 'linux-x64-musl':
-            return new URL('./rentnerpdf.linux-x64-musl.node', import.meta.url)
+            return new URL(
+                /* @vite-ignore */ './rentnerpdf.linux-x64-musl.node',
+                import.meta.url,
+            )
         case 'linux-arm64-gnu':
-            return new URL('./rentnerpdf.linux-arm64-gnu.node', import.meta.url)
+            return new URL(
+                /* @vite-ignore */ './rentnerpdf.linux-arm64-gnu.node',
+                import.meta.url,
+            )
         case 'linux-arm64-musl':
             return new URL(
-                './rentnerpdf.linux-arm64-musl.node',
+                /* @vite-ignore */ './rentnerpdf.linux-arm64-musl.node',
                 import.meta.url,
             )
         default:

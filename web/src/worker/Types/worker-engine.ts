@@ -47,8 +47,9 @@ export interface RenderWorkerPort {
 /**
  * Options of `createWorkerEngine`: the engine options of `createEngine`
  * that can cross to a worker (fonts as bytes, theme, limits, `strict`,
- * caches, `wasmModule`) and the worker to render in. The worker always
- * renders on WebAssembly with one thread.
+ * caches, `wasmModule`, `assetBaseUrl`) and the worker to render in. The
+ * worker always renders on WebAssembly with one thread; a relative
+ * `assetBaseUrl` resolves against the page, not the worker.
  */
 export interface WorkerEngineOptions extends Omit<
     EngineOptions,
@@ -70,7 +71,7 @@ export interface WorkerEngineOptions extends Omit<
  * transferred, without a copy.
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
- * `@rentnerkev/pdf/worker`.
+ * the render worker API and its protocol.
  */
 export interface WorkerEngine {
     /** The backend the worker renders with. */

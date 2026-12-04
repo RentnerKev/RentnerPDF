@@ -4,8 +4,8 @@
 // document in a Bun Worker and the components on the server.
 
 // #region preview
+import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
 import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
-import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf/worker'
 import { invoiceDocument, type Draft } from './invoice-document.tsx'
 
 // One worker engine per page, created on first use, so server rendering

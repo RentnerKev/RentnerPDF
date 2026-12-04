@@ -380,7 +380,7 @@ for await (const result of engine.renderMany([brochure, order])) {
 ```
 
 - `render()` from the main package uses a default engine with the bundled fonts, for quick scripts.
-- In browsers, render in a Web Worker with the WebAssembly engine (`createWorkerEngine()` from `@rentnerkev/pdf/worker`) and offer the bytes as a `Blob` download; `usePdf()` and `<PdfPreview>` show a live preview in React ([browser preview](usage.md#browser-preview)).
+- In browsers, render in a Web Worker with the WebAssembly engine (`createWorkerEngine()` from `@rentnerkev/pdf`) and offer the bytes as a `Blob` download; `usePdf()` and `<PdfPreview>` show a live preview in React ([browser preview](usage.md#browser-preview)).
 
 ## Side by side: the S2 invoice
 

@@ -93,6 +93,17 @@ export interface EngineOptions {
      * as a module). Only the first WebAssembly engine of a process loads it.
      */
     wasmModule?: WasmModuleSource
+    /**
+     * Where the WebAssembly engine and the default fonts are served from
+     * when a bundler has moved the package's code away from its files, as
+     * in browser bundles: the URL of a directory laid out like the
+     * package's `dist`, with `wasm/pkg/` and `fonts/`, for example
+     * `'/rentnerpdf/'` after copying those two directories there. A
+     * relative URL resolves against `location`. Defaults to the files next
+     * to the package's modules, which Node.js and Bun read directly. Only
+     * the first WebAssembly engine of a JavaScript realm loads the module.
+     */
+    assetBaseUrl?: string | URL
 }
 
 export interface CacheOptions {

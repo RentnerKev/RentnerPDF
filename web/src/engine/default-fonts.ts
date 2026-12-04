@@ -10,7 +10,8 @@ export const defaultFontFiles = [
     'NotoSans-BoldItalic.ttf',
 ] as const
 
-let loading: Promise<Uint8Array[]> | undefined
+/** The reads in progress or done, by asset base URL (`undefined`: the package). */
+const loading = new Map<string | undefined, Promise<Uint8Array[]>>()
 
 const fetchFont = async (url: URL): Promise<Uint8Array> => {
     const response = await fetch(url)
@@ -18,27 +19,43 @@ const fetchFont = async (url: URL): Promise<Uint8Array> => {
     return new Uint8Array(await response.arrayBuffer())
 }
 
-const readBundledFonts = async (): Promise<Uint8Array[]> => {
-    // Keep literal URLs so file tracers include the fonts with the package.
+/**
+ * The fonts next to this module. Literal URLs keep them visible to server
+ * file tracers; `@vite-ignore` keeps bundlers from copying them into
+ * client output (browsers use `assetBaseUrl` or a copy step instead).
+ */
+const bundledFontUrls = (): URL[] => {
     const urls = {
         'NotoSans-Regular.ttf': new URL(
-            '../fonts/NotoSans-Regular.ttf',
+            /* @vite-ignore */ '../fonts/NotoSans-Regular.ttf',
             import.meta.url,
         ),
         'NotoSans-Bold.ttf': new URL(
-            '../fonts/NotoSans-Bold.ttf',
+            /* @vite-ignore */ '../fonts/NotoSans-Bold.ttf',
             import.meta.url,
         ),
         'NotoSans-Italic.ttf': new URL(
-            '../fonts/NotoSans-Italic.ttf',
+            /* @vite-ignore */ '../fonts/NotoSans-Italic.ttf',
             import.meta.url,
         ),
         'NotoSans-BoldItalic.ttf': new URL(
-            '../fonts/NotoSans-BoldItalic.ttf',
+            /* @vite-ignore */ '../fonts/NotoSans-BoldItalic.ttf',
             import.meta.url,
         ),
     }
-    const files = defaultFontFiles.map((name) => urls[name])
+    return defaultFontFiles.map((name) => urls[name])
+}
+
+/** The fonts in the `fonts/` directory under `assetBaseUrl`, or the package's. */
+const fontUrls = (assetBaseUrl: string | undefined): URL[] =>
+    assetBaseUrl === undefined
+        ? bundledFontUrls()
+        : defaultFontFiles.map((name) => new URL(`fonts/${name}`, assetBaseUrl))
+
+const readFonts = async (
+    assetBaseUrl: string | undefined,
+): Promise<Uint8Array[]> => {
+    const files = fontUrls(assetBaseUrl)
     // Load the reader once and keep each file's original bytes.
     if (files[0]?.protocol === 'file:') {
         const filesystem = globalThis.process?.getBuiltinModule?.('fs')
@@ -61,14 +78,27 @@ const readBundledFonts = async (): Promise<Uint8Array[]> => {
     return Promise.all(files.map(fetchFont))
 }
 
-/** Reads the bundled fonts once per process; a failed read is retried later. */
-export function loadDefaultFonts(): Promise<Uint8Array[]> {
-    loading ??= readBundledFonts().catch((error: unknown) => {
-        loading = undefined
+/** Where the fonts were expected, for the error message. */
+const fontSource = (assetBaseUrl: string | undefined): string =>
+    assetBaseUrl === undefined
+        ? 'bundled with @rentnerkev/pdf. Reinstall the package'
+        : `from ${assetBaseUrl}fonts/. Copy dist/fonts of @rentnerkev/pdf there`
+
+/**
+ * Reads the default fonts once per process and asset base URL (from
+ * `EngineOptions.assetBaseUrl`, already resolved); a failed read is
+ * retried later.
+ */
+export function loadDefaultFonts(assetBaseUrl?: string): Promise<Uint8Array[]> {
+    const cached = loading.get(assetBaseUrl)
+    if (cached !== undefined) return cached
+    const reading = readFonts(assetBaseUrl).catch((error: unknown) => {
+        loading.delete(assetBaseUrl)
         throw new Error(
-            'Cannot read the default fonts bundled with @rentnerkev/pdf. Reinstall the package, or pass createEngine({ defaultFont: false }) with your own fonts.',
+            `Cannot read the default fonts ${fontSource(assetBaseUrl)}, or pass createEngine({ defaultFont: false }) with your own fonts.`,
             { cause: error },
         )
     })
-    return loading
+    loading.set(assetBaseUrl, reading)
+    return reading
 }

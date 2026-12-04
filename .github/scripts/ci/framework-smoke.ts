@@ -21,11 +21,14 @@ import { npmRelay, startLocalRegistry } from './local-registry.ts'
 // local registry into a Vite/Nitro app (the committed TanStack Start
 // fixture, or an existing project with --project), builds it with each
 // Nitro preset, and checks that
-// - the client bundle contains no part of the engine,
+// - the client bundle contains no part of the engine, also with a client
+//   page that evaluates components from the package root,
 // - the server output carries RentnerPDF, its native addon, its fonts and
 //   a single React, and runs on its own outside the project,
 // - the PDF route answers with a PDF from the native engine,
-// - and, with --dev, the Vite dev server renders the same route.
+// - with --dev, the Vite dev server renders the same route,
+// - and, in the fixture, the Vite plugin rejects a client page that
+//   renders with the engine.
 
 export type Preset = 'node-server' | 'bun'
 
@@ -90,14 +93,16 @@ export function readOptional(path: string): string | undefined {
 /** Nothing to undo. */
 const keep = (): void => undefined
 
-/** Strings that only the engine, its loaders or its fonts contain. */
-export const engineMarkers = [
-    'NativeEngine',
-    'renderMarkup',
-    'rentnerpdf_wasm',
-    'rentnerpdf.',
-    'NotoSans',
-] as const
+/** Patterns that only the engine, its loaders or its fonts match. */
+export const engineMarkers: readonly RegExp[] = [
+    /NativeEngine/,
+    /renderMarkup/,
+    /rentnerpdf_wasm/,
+    // The native addons' file names; the JSX runtime's
+    // `Symbol.for('rentnerpdf.element')` keys belong in client code.
+    /rentnerpdf\.[\w-]+\.node/,
+    /NotoSans/,
+]
 
 /** Client files that contain part of the engine, with the marker found. */
 export function clientLeaks(
@@ -105,10 +110,10 @@ export function clientLeaks(
 ): string[] {
     return clientFiles.flatMap(({ path, text }) => {
         if (path.endsWith('.node')) return [`${path}: native addon`]
-        const marker = engineMarkers.find((candidate) =>
-            text.includes(candidate),
-        )
-        return marker === undefined ? [] : [`${path}: ${marker}`]
+        const found = engineMarkers
+            .map((marker) => marker.exec(text)?.[0])
+            .find((match) => match !== undefined)
+        return found === undefined ? [] : [`${path}: ${found}`]
     })
 }
 
@@ -144,6 +149,96 @@ function run(
                 : rejectRun(new Error(`${program} ${args.join(' ')} failed`)),
         )
     })
+}
+
+/** Runs a program, shows its output and returns its exit code and output. */
+function runCaptured(
+    program: string,
+    args: readonly string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+): Promise<{ code: number | null; output: string }> {
+    return new Promise((resolveRun, rejectRun) => {
+        const child = spawn(program, [...args], {
+            cwd,
+            env,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        let output = ''
+        const collect = (chunk: Buffer, stream: NodeJS.WriteStream) => {
+            output += chunk.toString()
+            stream.write(chunk)
+        }
+        child.stdout.on('data', (chunk: Buffer) =>
+            collect(chunk, process.stdout),
+        )
+        child.stderr.on('data', (chunk: Buffer) =>
+            collect(chunk, process.stderr),
+        )
+        child.once('error', rejectRun)
+        child.once('close', (code) => resolveRun({ code, output }))
+    })
+}
+
+/**
+ * A client page that renders on the page without
+ * `rentnerPdf({ client: 'allow' })`: its build must fail and name it.
+ */
+export const engineLeakRoute = `import { createEngine } from '@rentnerkev/pdf'
+import { createFileRoute } from '@tanstack/react-router'
+
+// Written by the consumer check: the client build must reject this page.
+async function renderOnThePage() {
+    const engine = await createEngine({ backend: 'wasm' })
+    await engine.close()
+}
+
+function EngineLeak() {
+    return (
+        <button type="button" onClick={renderOnThePage}>
+            PDF
+        </button>
+    )
+}
+
+export const Route = createFileRoute('/engine-leak')({ component: EngineLeak })
+`
+
+/** The build error the Vite plugin reports for the engine leak page. */
+export const engineLeakError =
+    'src/routes/engine-leak.tsx imports the RentnerPDF engine'
+
+/**
+ * Builds the project with a client page that renders on the page: the
+ * Vite plugin's bundle check must fail the build and name the page. The
+ * page is removed again afterwards.
+ */
+async function checkClientGuard(
+    project: string,
+    vite: string,
+    env: NodeJS.ProcessEnv,
+): Promise<void> {
+    const page = join(project, 'src/routes/engine-leak.tsx')
+    writeFileSync(page, engineLeakRoute)
+    try {
+        const { code, output } = await runCaptured(
+            'node',
+            [vite, 'build'],
+            project,
+            { ...env, NITRO_PRESET: 'node-server' },
+        )
+        if (code === 0)
+            throw new Error(
+                'The client build with engine code on a page succeeded; the Vite plugin must reject it',
+            )
+        if (!output.includes(engineLeakError))
+            throw new Error(
+                `The client build failed without naming the page (expected "${engineLeakError}")`,
+            )
+        console.log('ok: the client build rejects engine code on a page')
+    } finally {
+        rmSync(page, { force: true })
+    }
 }
 
 function freePort(): Promise<number> {
@@ -474,6 +569,8 @@ export async function frameworkSmoke(
                 'vite dev on bun',
             )
         }
+        // Only in the fixture's copy: an existing project stays unchanged.
+        if (prepared.temporary) await checkClientGuard(project, vite, env)
     } finally {
         restore()
         await registry.close()
