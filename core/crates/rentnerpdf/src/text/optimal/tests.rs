@@ -75,6 +75,7 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
         runs: vec![Run {
             font: FontId::from_index(0),
             variation: Variation::default(),
+            synthesis: crate::ir::FontSynthesis::None,
             size: 1.0,
             level: 0,
             script: *b"Latn",

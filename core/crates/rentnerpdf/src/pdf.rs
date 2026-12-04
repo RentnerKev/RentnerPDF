@@ -37,13 +37,13 @@ use krilla::outline::{Outline, OutlineNode};
 use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 use krilla::paint::{Fill as PdfFill, FillRule, LineJoin, Stroke, StrokeDash};
 use krilla::surface::{Location, Surface};
-use krilla::text::GlyphId;
+use krilla::text::{Font, GlyphId};
 
 use crate::assets::Assets;
 use crate::cancel::CancelToken;
 use crate::display::{
-    DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
-    PageLabel, PdfPageItem, Position, StrokedPath,
+    DisplayItem, DisplayList, Fill, FilledRect, GlyphRun, ImageItem, LinkArea, LinkTarget,
+    OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
@@ -186,16 +186,7 @@ pub(crate) fn write(
                     }
                 }
                 DisplayItem::Glyphs(run) => {
-                    let font = pdf_fonts.get(&run.font)?;
-                    surface.set_fill(Some(pdf_fill(run.fill)));
-                    surface.draw_glyphs(
-                        Point::from_xy(run.x, run.baseline),
-                        &run.glyphs,
-                        font,
-                        &run.text,
-                        run.size,
-                        false,
-                    );
+                    draw_glyph_run(&mut surface, run, pdf_fonts.get(&run.font)?);
                 }
                 DisplayItem::Image(image) => {
                     asset_paths.push(&image.path);
@@ -294,6 +285,56 @@ fn pdf_fill(fill: Fill) -> PdfFill {
         paint: rgb::Color::new(channel(fill.r), channel(fill.g), channel(fill.b)).into(),
         opacity: NormalizedF32::new(fill.opacity.clamp(0.0, 1.0)).unwrap_or(NormalizedF32::ONE),
         rule: FillRule::NonZero,
+    }
+}
+
+fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRun, font: Font) {
+    let bold = run.synthesis.weight();
+    let oblique = run.synthesis.style();
+    let mut fill = pdf_fill(run.fill);
+    let grouped = bold && fill.opacity != NormalizedF32::ONE;
+    if grouped {
+        // Blend the fill and stroke as one shape at the text color's opacity.
+        surface.push_opacity(fill.opacity);
+        fill.opacity = NormalizedF32::ONE;
+    }
+    if oblique {
+        // tan(14°), with the tops shifting right and the baseline fixed.
+        const SHEAR: f32 = 0.249_328;
+        surface.push_transform(&Transform::from_row(
+            1.0,
+            0.0,
+            -SHEAR,
+            1.0,
+            SHEAR * run.baseline,
+            0.0,
+        ));
+    }
+    if bold {
+        surface.set_stroke(Some(Stroke {
+            paint: fill.paint.clone(),
+            width: run.size / 32.0,
+            line_join: LineJoin::Round,
+            ..Stroke::default()
+        }));
+    }
+    surface.set_fill(Some(fill));
+    surface.draw_glyphs(
+        Point::from_xy(run.x, run.baseline),
+        &run.glyphs,
+        font,
+        &run.text,
+        run.size,
+        false,
+    );
+    if bold {
+        surface.set_stroke(None);
+    }
+    if oblique {
+        surface.pop();
+    }
+    if grouped {
+        surface.pop();
     }
 }
 

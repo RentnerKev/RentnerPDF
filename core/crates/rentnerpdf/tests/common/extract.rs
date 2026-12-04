@@ -14,7 +14,7 @@ use hayro::hayro_interpret::{
 };
 use hayro::hayro_syntax::Pdf;
 use hayro::hayro_syntax::object::{Dict, String as PdfString};
-use hayro::kurbo::{BezPath, Rect};
+use hayro::kurbo::{Affine, BezPath, Rect};
 
 /// Baselines further apart than this share of the font size are different
 /// lines, and at least this many points.
@@ -62,6 +62,7 @@ struct Extractor {
     line: String,
     baseline: Option<f64>,
     spans: Vec<Span>,
+    last_fill: Vec<(Affine, Option<BfString>)>,
 }
 
 impl Extractor {
@@ -114,16 +115,36 @@ fn text_string(string: &PdfString<'_>) -> String {
 }
 
 impl<'a> Device<'a> for Extractor {
-    fn draw_path(&mut self, _: &BezPath, _: DrawProps<'a>, _: &DrawMode) {}
+    fn draw_path(&mut self, _: &BezPath, _: DrawProps<'a>, _: &DrawMode) {
+        self.last_fill.clear();
+    }
 
     fn push_clip_path(&mut self, _: &ClipPath) {}
 
-    fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode) {}
+    fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode) {
+        self.last_fill.clear();
+    }
 
-    fn draw_glyph_run(&mut self, run: &GlyphRun<'_, 'a>, props: DrawProps<'a>, _: &DrawMode) {
-        let Some(first) = run.glyphs().first() else {
+    fn draw_glyph_run(&mut self, run: &GlyphRun<'_, 'a>, props: DrawProps<'a>, mode: &DrawMode) {
+        let glyphs = run.glyphs();
+        let Some(first) = glyphs.first() else {
             return;
         };
+        // Hayro calls the device twice for a fill-and-stroke text operator.
+        // Skip a stroke that repeats the preceding fill's text and positions.
+        let repeated_stroke = matches!(mode, DrawMode::Stroke(_))
+            && self.last_fill.len() == glyphs.len()
+            && self
+                .last_fill
+                .iter()
+                .zip(glyphs)
+                .all(|((transform, text), glyph)| {
+                    *transform == props.transform * glyph.transform() && *text == glyph.as_unicode()
+                });
+        self.last_fill.clear();
+        if repeated_stroke {
+            return;
+        }
         let transform = props.transform * first.transform();
         let baseline = transform.translation().y;
         // Glyph space has 1,000 units per em: the vertical scale is the font
@@ -143,23 +164,33 @@ impl<'a> Device<'a> for Extractor {
         {
             self.baseline = Some(baseline);
         }
-        for glyph in run.glyphs() {
-            let text = match glyph.as_unicode() {
+        for glyph in glyphs {
+            let unicode = glyph.as_unicode();
+            let text = match &unicode {
                 Some(BfString::Char(c)) => c.to_string(),
-                Some(BfString::String(text)) => text,
+                Some(BfString::String(text)) => text.clone(),
                 None => '\u{FFFD}'.to_string(),
             };
+            if matches!(mode, DrawMode::Fill(_)) {
+                self.last_fill
+                    .push((props.transform * glyph.transform(), unicode));
+            }
             self.push(text);
         }
     }
 
-    fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {}
+    fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {
+        self.last_fill.clear();
+    }
 
     fn pop_clip(&mut self) {}
 
-    fn pop_transparency_group(&mut self) {}
+    fn pop_transparency_group(&mut self) {
+        self.last_fill.clear();
+    }
 
     fn begin_marked_content(&mut self, tag: &[u8], properties: Option<&Dict<'_>>) {
+        self.last_fill.clear();
         let actual = properties
             .and_then(|properties| properties.get::<PdfString<'_>>(b"ActualText"))
             .map(|text| text_string(&text));
@@ -171,6 +202,7 @@ impl<'a> Device<'a> for Extractor {
     }
 
     fn end_marked_content(&mut self) {
+        self.last_fill.clear();
         match self.spans.pop() {
             Some(Span::Actual(text)) => self.push(text),
             Some(Span::Reversed(texts)) => {

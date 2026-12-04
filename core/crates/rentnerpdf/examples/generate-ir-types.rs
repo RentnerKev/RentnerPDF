@@ -9,13 +9,13 @@ use std::path::Path;
 use rentnerpdf::ir::{
     AlignItems, AlignSelf, Attachment, Bookmark, BorderStyle, BreakBetween, BreakInside, CellNode,
     ChannelRange, CustomPageSize, DataChannel, Dir, Display, Document, FacturX, FacturXLevel,
-    FlexDirection, FlexWrap, FontStretch, FontStyle, HeaderScope, Hyphens, IR_VERSION, ImageNode,
-    JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect, MarkerSet, Meta,
-    NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation, Page,
-    PageNumberField, PageNumberFormat, PageNumbering, PageReferenceField, PageScope, PageSize,
-    PageVariant, Placeholder, Relationship, RowChild, RowNode, RunningTotals, Standard, Style,
-    StyleLength, SvgNode, TableChild, TableColumn, TableNode, TableTotals, TextAlign, TextContent,
-    TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField,
+    FlexDirection, FlexWrap, FontStretch, FontStyle, FontSynthesis, HeaderScope, Hyphens,
+    IR_VERSION, ImageNode, JustifyContent, Letterhead, LineHeight, MarkerField, MarkerSelect,
+    MarkerSet, Meta, NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition, Orientation,
+    Page, PageNumberField, PageNumberFormat, PageNumbering, PageReferenceField, PageScope,
+    PageSize, PageVariant, Placeholder, Relationship, RowChild, RowNode, RunningTotals, Standard,
+    Style, StyleLength, SvgNode, TableChild, TableColumn, TableNode, TableTotals, TextAlign,
+    TextContent, TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField,
     VerticalAlign, ViewNode, XmpProperty, XmpSchema, XmpValue,
 };
 use ts_rs::{Config, TS};
@@ -81,6 +81,7 @@ fn main() -> std::io::Result<()> {
         JustifyContent::decl(&config),
         BorderStyle::decl(&config),
         FontStyle::decl(&config),
+        FontSynthesis::decl(&config),
         TextAlign::decl(&config),
         TextDecoration::decl(&config),
         TextTransform::decl(&config),

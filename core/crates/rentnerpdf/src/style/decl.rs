@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::units::Length;
+use crate::ir::FontSynthesis;
 use crate::text::FontVariation;
 
 /// Inline base direction of a node (`rtl:`/`ltr:` variants, logical sides).
@@ -454,6 +455,7 @@ pub(crate) enum Decl {
     FontSize(Length),
     FontWeight(u16),
     FontStyle(FontStyle),
+    FontSynthesis(FontSynthesis),
     /// `font-stretch` as a percentage (50–200).
     FontStretch(f32),
     /// `font-variation-settings`; empty for `normal`.

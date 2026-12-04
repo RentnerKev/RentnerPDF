@@ -382,6 +382,9 @@ impl Builder<'_> {
                 ir::FontStyle::Italic => FontStyle::Italic,
             }))
         });
+        if let Some(value) = style.font_synthesis {
+            self.decls.push(Decl::FontSynthesis(value));
+        }
         self.single_property(
             "fontStretch",
             style.font_stretch.as_ref(),

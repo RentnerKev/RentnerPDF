@@ -230,6 +230,77 @@ fn one_text(text: &str, attributes: &str) -> String {
 }
 
 #[test]
+fn synthetic_rtl_fallback_stays_in_logical_order_in_tagged_text() {
+    let mut fonts = common::noto_sans_family();
+    fonts.push(common::fixture("fonts/NotoSansHebrew-Regular.ttf"));
+    let engine = common::engine_with(fonts, Vec::new());
+    let ir = r##"{
+        "v":1, "tagged":true, "meta":{"lang":"en", "title":"Faces"},
+        "pages":[{
+            "className":"font-bold italic",
+            "style":{"fontSynthesis":"weight style"},
+            "children":[
+                {"t":"text", "text":"Bold שלום"},
+                {"t":"text", "text":"Plain שלום", "style":{"fontSynthesis":"none"}},
+                {"t":"text", "text":"Alpha שלום", "style":{"color":"#0008"}}
+            ]
+        }]
+    }"##;
+    let output = engine.render_detailed(ir.as_bytes()).expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(
+        lines(&output.pdf),
+        ["Bold שלום", "Plain שלום", "Alpha שלום"]
+    );
+    assert!(common::contains(&output.pdf, "/StructTreeRoot"));
+    assert!(common::contains(&output.pdf, "NotoSans-BoldItalic"));
+    assert!(common::contains(&output.pdf, "NotoSansHebrew-Regular"));
+    let page = common::streams(&output.pdf)
+        .into_iter()
+        .find(|stream| stream.contains("/MCID 0"))
+        .expect("tagged page content");
+    assert_eq!(page.matches("/ReversedChars BMC 2 Tr").count(), 1);
+}
+
+#[test]
+fn synthetic_faces_preserve_each_available_static_or_variable_axis() {
+    let render = |engine: &rentnerpdf::Engine, class, synthesis| {
+        let attributes =
+            format!(r#", "className":"{class}", "style":{{"fontSynthesis":"{synthesis}"}}"#);
+        engine
+            .render(one_text("Hamburg", &attributes).as_bytes())
+            .expect("render")
+    };
+    let noto = |italic: bool| {
+        let face = if italic {
+            "NotoSans-Italic.ttf"
+        } else {
+            "NotoSans-Bold.ttf"
+        };
+        common::engine_with(
+            vec![
+                common::noto_sans("NotoSans-Regular.ttf"),
+                common::noto_sans(face),
+            ],
+            Vec::new(),
+        )
+    };
+    let open_sans = common::engine_with(
+        vec![common::fixture("fonts/OpenSans-Variable-Subset.ttf")],
+        Vec::new(),
+    );
+    for (engine, synthesized) in [
+        (noto(true), "weight"),
+        (noto(false), "style"),
+        (open_sans, "style"),
+    ] {
+        let both = render(&engine, "font-bold italic", "weight style");
+        assert_eq!(both, render(&engine, "font-bold italic", synthesized));
+        assert_ne!(both, render(&engine, "font-bold italic", "none"));
+    }
+}
+
+#[test]
 fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
     let engine = common::engine();
     let ir = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"日本 Hallo"},{"t":"text","text":"日"},{"t":"text","text":"ไทย"}]}]}"#;

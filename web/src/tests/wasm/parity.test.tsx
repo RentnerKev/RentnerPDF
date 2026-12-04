@@ -222,6 +222,36 @@ describe('WebAssembly backend', () => {
         expect(Buffer.compare(wasmStyled, regular)).toBe(0)
     })
 
+    test('matches native for each allowed synthesis of a fallback face', async () => {
+        const [native, wasm] = await engines({
+            fonts: [notoSans, fixture('fonts/NotoSansHebrew-Regular.ttf')],
+            defaultFont: false,
+        })
+        const variants = ['none', 'weight', 'style', 'weight style'] as const
+        const pdfs = await Promise.all(
+            variants.map(async (fontSynthesis) => {
+                const document = (
+                    <Document lang="en">
+                        <Page style={{ fontSynthesis }}>
+                            <Text className="font-bold italic">
+                                Hamburg שלום
+                            </Text>
+                        </Page>
+                    </Document>
+                )
+                const [expected, actual] = await Promise.all([
+                    native.renderDetailed(document),
+                    wasm.renderDetailed(document),
+                ])
+                expect(expected.warnings).toEqual([])
+                expect(actual.warnings).toEqual([])
+                expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
+                return Buffer.from(actual.pdf).toString('base64')
+            }),
+        )
+        expect(new Set(pdfs).size).toBe(variants.length)
+    })
+
     test('reports unsupported vertical SVG text with horizontal placement', async () => {
         const [native, wasm] = await engines()
         const vertical = verticalSvg('vertical-rl')

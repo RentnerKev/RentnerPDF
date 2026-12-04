@@ -1,3 +1,4 @@
+use rentnerpdf::ir::FontSynthesis;
 use rentnerpdf::text::{FontStyle, Paragraph, ParagraphStyle};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode};
 
@@ -69,6 +70,35 @@ fn css_font_matching_selects_weight_and_slant() {
         let style = styled(&["Noto Sans"], weight, style);
         assert_eq!(font_of(&engine, &style), expected, "{weight} {style:?}");
     }
+}
+
+#[test]
+fn synthetic_faces_keep_the_matched_faces_and_line_metrics() {
+    let mut fonts = noto_sans_family();
+    fonts.push(fixture("fonts/NotoSansHebrew-Regular.ttf"));
+    let engine = engine_with(fonts, Vec::new());
+    let mut style = styled(&["Noto Sans"], 700, FontStyle::Italic);
+    style.max_width = 100.0;
+    let text = "Hamburg שלום Hamburg שלום";
+    let regular = engine.layout_paragraph(text, &style).expect("layout");
+    style.font_synthesis = FontSynthesis::WeightStyle;
+    let synthetic = engine.layout_paragraph(text, &style).expect("layout");
+
+    let fonts = cluster_fonts(&synthetic);
+    assert_eq!(
+        fonts.first(),
+        Some(&3),
+        "Latin in real Noto Sans Bold Italic"
+    );
+    assert_eq!(
+        fonts.last(),
+        Some(&4),
+        "Hebrew in the available fallback face"
+    );
+    assert_eq!(fonts, cluster_fonts(&regular));
+    assert_eq!(synthetic.glyphs(), regular.glyphs());
+    assert!(regular.lines().len() > 1, "the paragraph wraps");
+    assert_eq!(synthetic.lines(), regular.lines());
 }
 
 #[test]

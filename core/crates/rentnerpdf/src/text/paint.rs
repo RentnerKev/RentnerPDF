@@ -232,6 +232,7 @@ impl Paint<'_> {
         }
         Some(GlyphRun {
             font: self.run.instance(),
+            synthesis: self.run.synthesis,
             size: self.run.size,
             x,
             baseline: self.baseline,
