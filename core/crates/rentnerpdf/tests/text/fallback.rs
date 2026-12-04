@@ -1,10 +1,12 @@
 //! Font fallback with color emoji fonts, missing characters and variable
 //! font instances.
 
-use rentnerpdf::Engine;
+use rentnerpdf::{Engine, ErrorCode, FontFallbackRule};
 use rentnerpdf::text::{FontStyle, FontVariation, Paragraph, ParagraphStyle};
 
-use crate::common::{cjk_engine, color_fallback_engine, engine_with, fixture, noto_sans};
+use crate::common::{
+    cjk_engine, color_fallback_engine, engine_with, fixture, noto_sans, script_fallback_options,
+};
 
 const COLR: &str = "fonts/NotoColorEmoji-COLRv1-Subset.ttf";
 const CBDT: &str = "fonts/NotoColorEmoji-CBDT-Subset.ttf";
@@ -172,6 +174,88 @@ fn cjk_language_changes_glyphs_in_the_selected_font() {
             .collect::<Vec<_>>()
     };
     assert_ne!(glyphs("zh-Hans"), glyphs("ja"));
+}
+
+#[test]
+fn script_fallback_respects_language_specificity_and_the_explicit_stack() {
+    let mut options = script_fallback_options();
+    // The regional rule comes after `ja` in configuration order.
+    options.font_fallback.push(FontFallbackRule {
+        script: "hani".to_owned(),
+        language: Some("JA-JP".to_owned()),
+        families: vec!["Unregistered".to_owned(), " Noto Sans CJK SC ".to_owned()],
+    });
+    let engine = Engine::new(options).expect("engine");
+    let text = "Bold 骨漢字";
+    let han = text.find('骨').expect("Han text");
+    for (language, face) in [("ja", 1), ("ja-jp-u-nu-latn", 0), ("jag", 0), ("zh-Hans-CN", 0)] {
+        let style = ParagraphStyle { language: Some(language.to_owned()), ..ParagraphStyle::default() };
+        let paragraph = layout(&engine, text, &style);
+        assert_eq!(font_at(&paragraph, han), face, "{language}");
+        assert_eq!(font_at(&paragraph, 0), 3, "script-only Latin fallback");
+        assert!(paragraph.missing_characters().is_empty());
+    }
+    let explicit = ParagraphStyle {
+        language: Some("ja".to_owned()),
+        font_family: vec!["Noto Sans".to_owned(), "Noto Sans CJK SC".to_owned()],
+        ..ParagraphStyle::default()
+    };
+    let paragraph = layout(&engine, text, &explicit);
+    assert_eq!(font_at(&paragraph, 0), 2);
+    assert_eq!(font_at(&paragraph, han), 0);
+}
+
+#[test]
+fn script_fallback_tries_less_specific_rules_and_families_that_cover_the_text() {
+    let mut options = script_fallback_options();
+    options.fonts.push(fixture("fonts/NotoSansSC-Subset.otf"));
+    options.font_fallback.extend([
+        FontFallbackRule {
+            script: "Hani".to_owned(),
+            language: Some("ja-JP".to_owned()),
+            families: vec!["Unregistered".to_owned(), "Open Sans".to_owned()],
+        },
+        FontFallbackRule {
+            script: "Hani".to_owned(),
+            language: None,
+            families: vec!["Noto Sans SC".to_owned()],
+        },
+    ]);
+    let engine = Engine::new(options).expect("engine");
+    let style = ParagraphStyle { language: Some("ja-JP".to_owned()), ..ParagraphStyle::default() };
+    let paragraph = layout(&engine, "骨汉", &style);
+    assert_eq!(font_at(&paragraph, 0), 1);
+    assert_eq!(font_at(&paragraph, '骨'.len_utf8()), 4);
+    assert!(paragraph.missing_characters().is_empty());
+}
+
+#[test]
+fn script_fallback_becomes_eligible_after_registration() {
+    let mut options = script_fallback_options();
+    let japanese = options.fonts.remove(1);
+    let engine = Engine::new(options).expect("engine");
+    let style = ParagraphStyle { language: Some("ja-JP".to_owned()), ..ParagraphStyle::default() };
+    assert_eq!(font_at(&layout(&engine, "骨", &style), 0), 0);
+    engine.register_font(japanese).expect("register Japanese face");
+    assert_eq!(font_at(&layout(&engine, "骨", &style), 0), 3);
+}
+
+#[test]
+fn invalid_font_fallback_rules_name_the_option_path() {
+    let rule = || script_fallback_options().font_fallback.remove(0);
+    for (bad_rule, path) in [
+        (FontFallbackRule { script: "xxxx".to_owned(), ..rule() }, "fontFallback[0].script"),
+        (FontFallbackRule { language: Some("ja_JP".to_owned()), ..rule() }, "fontFallback[0].language"),
+        (FontFallbackRule { families: vec![" ".to_owned()], ..rule() }, "fontFallback[0].families[0]"),
+    ] {
+        let result = Engine::new(rentnerpdf::EngineOptions {
+            font_fallback: vec![bad_rule],
+            ..rentnerpdf::EngineOptions::default()
+        });
+        let error = result.err().expect("invalid rule");
+        assert_eq!(error.code(), ErrorCode::InvalidDocument);
+        assert_eq!(error.path(), Some(path));
+    }
 }
 
 /// The variable font alone.

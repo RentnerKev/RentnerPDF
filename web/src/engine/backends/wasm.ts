@@ -78,7 +78,7 @@ function checkFontSize(font: Uint8Array, limit: number): void {
 /** Creates an engine with its options and registers `fonts` in order. */
 function createInstance(
     binding: WasmBinding,
-    { strict, imageCacheBytes, shapedRunsMax, limits, theme }: BackendOptions,
+    { strict, imageCacheBytes, shapedRunsMax, limits, theme, fontFallback }: BackendOptions,
     fonts: readonly RegisteredFont[],
 ): WasmEngine {
     const options = new binding.EngineOptions()
@@ -96,6 +96,9 @@ function createInstance(
             options.addThemeVariable(name, value)
         }
         options.rootFontSize = theme.rootFontSize
+    }
+    for (const { script, language, families } of fontFallback ?? []) {
+        options.addFontFallback(script, families, language)
     }
     const engine = new binding.Engine(options)
     try {

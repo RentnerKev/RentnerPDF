@@ -4,6 +4,7 @@
 //! `unicode-range` and synthetic bold/italic are not supported.
 
 use super::{Family, FontId, FontInstance, FontOrigin, FontRegistry, Variation};
+use crate::text::analysis::ScriptTag;
 use crate::text::style::{FontStyle, ParagraphStyle};
 
 /// CSS generic family names. Without system fonts they all resolve to the
@@ -24,21 +25,32 @@ const GENERIC_FAMILIES: [&str; 13] = [
     "fangsong",
 ];
 
+pub(crate) struct FontChain {
+    pub(in crate::text) faces: Vec<FontInstance>,
+    /// The faces supplied by `font-family`, ahead of the implicit fallback.
+    explicit: usize,
+}
+
+impl FontChain {
+    pub(crate) fn primary(&self) -> Option<&FontInstance> {
+        self.faces.first()
+    }
+}
+
 impl FontRegistry {
-    /// The fonts to try for every grapheme, in priority order (the fallback
-    /// chain): the style's families (unknown names skipped, generic names as
-    /// the default family), the default family, then every other family in
-    /// registration order, user fonts before the bundled default fonts.
+    /// The base fallback chain: the style's families (unknown names skipped,
+    /// generic names as the default family), the default family, then every
+    /// other family in registration order, user fonts before bundled fonts.
     /// Each family contributes the face (or variable font instance) that
     /// matches the style's stretch, slant and weight. Empty when no font is
     /// registered.
-    pub(crate) fn font_chain(&self, style: &ParagraphStyle) -> Vec<FontInstance> {
-        let mut chain: Vec<FontInstance> = Vec::new();
-        let mut push = |family: Option<&Family>| {
+    pub(crate) fn font_chain(&self, style: &ParagraphStyle) -> FontChain {
+        let mut faces: Vec<FontInstance> = Vec::new();
+        let push = |faces: &mut Vec<FontInstance>, family: Option<&Family>| {
             if let Some(instance) = family.and_then(|family| self.match_face(family, style))
-                && !chain.iter().any(|known| known.id == instance.id)
+                && !faces.iter().any(|known| known.id == instance.id)
             {
-                chain.push(instance);
+                faces.push(instance);
             }
         };
         let default = self.default_family();
@@ -48,16 +60,42 @@ impl FontRegistry {
                 .iter()
                 .any(|generic| generic.eq_ignore_ascii_case(name))
             {
-                push(default);
+                push(&mut faces, default);
             } else {
-                push(self.family(&name.to_ascii_lowercase()));
+                push(&mut faces, self.family(&name.to_ascii_lowercase()));
             }
         }
-        push(default);
+        let explicit = faces.len();
+        push(&mut faces, default);
         for family in self.visible_families() {
-            push(Some(family));
+            push(&mut faces, Some(family));
         }
-        chain
+        FontChain { faces, explicit }
+    }
+
+    /// Promotes the rule families within the implicit part of the chain.
+    /// The paragraph's primary face still supplies its line and decoration metrics.
+    pub(in crate::text) fn script_chain(
+        &self,
+        chain: &FontChain,
+        script: ScriptTag,
+        language: Option<&str>,
+    ) -> Option<Vec<FontInstance>> {
+        let mut preferred = self.fallback.iter()
+            .filter(|rule| rule.matches(script, language))
+            .flat_map(|rule| &rule.families)
+            .filter_map(|name| self.family(name))
+            .filter_map(|family| chain.faces[chain.explicit..].iter().find(|face| family.faces.contains(&face.id)))
+            .peekable();
+        preferred.peek()?;
+        let mut faces = Vec::with_capacity(chain.faces.len());
+        faces.extend_from_slice(&chain.faces[..chain.explicit]);
+        for face in preferred.chain(&chain.faces[chain.explicit..]) {
+            if !faces.iter().any(|known| known.id == face.id) {
+                faces.push(face.clone());
+            }
+        }
+        Some(faces)
     }
 
     /// The family for an ASCII-lowercased key. A user family wins over a

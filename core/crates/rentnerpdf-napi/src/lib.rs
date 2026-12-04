@@ -325,8 +325,17 @@ pub struct NativeEngineOptions {
     /// absent or `0`: one per core.
     pub threads: Option<u32>,
     pub limits: Option<NativeLimits>,
+    /// Ordered preferences for registered font families by script and language.
+    pub font_fallback: Option<Vec<NativeFontFallbackRule>>,
     /// The app theme on top of the built-in Tailwind theme.
     pub theme: Option<NativeTheme>,
+}
+
+#[napi(object)]
+pub struct NativeFontFallbackRule {
+    pub script: String,
+    pub language: Option<String>,
+    pub families: Vec<String>,
 }
 
 /// An app theme: stylesheets, then variables, in the documented order.
@@ -717,6 +726,7 @@ impl NativeEngine {
             let mut threads = rentnerpdf::Threads::Auto;
             let mut strict = false;
             let mut theme = None;
+            let mut font_fallback = Vec::new();
             if let Some(options) = options {
                 if let Some(bytes) = options.image_cache_bytes {
                     cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
@@ -733,10 +743,18 @@ impl NativeEngine {
                 }
                 strict = options.strict.unwrap_or(false);
                 theme = options.theme;
+                font_fallback = options.font_fallback.unwrap_or_default().into_iter().map(|rule| {
+                    rentnerpdf::FontFallbackRule {
+                        script: rule.script,
+                        language: rule.language,
+                        families: rule.families,
+                    }
+                }).collect();
             }
             let engine = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
                 fonts: copy(&fonts),
                 default_fonts: default_fonts.as_deref().map(copy).unwrap_or_default(),
+                font_fallback,
                 strict,
                 cache,
                 theme: theme_options(theme),

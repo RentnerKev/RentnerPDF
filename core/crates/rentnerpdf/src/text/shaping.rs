@@ -16,7 +16,7 @@ use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, Sh
 
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fallback::Fallback;
-use super::fonts::{Face, FontInstance, FontRegistry};
+use super::fonts::{Face, FontChain, FontInstance, FontRegistry};
 use super::model::{Cluster, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::{NumericVariants, ParagraphStyle};
@@ -81,15 +81,17 @@ impl Shaper {
         fonts: &FontRegistry,
         runs: &RunCache,
         text: String,
-        chain: &[FontInstance],
+        chain: &FontChain,
         style: &ParagraphStyle,
     ) -> Result<ShapedParagraph, Error> {
         let Self { scratch, analysis } = self;
         analysis.analyze(&text, style.direction);
         let primary = chain
-            .first()
+            .primary()
             .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
-        let fallback = Fallback::new(fonts, chain);
+        // A paragraph has one language. Reuse its candidate order for every
+        // bidi segment of a script, including segments on later lines.
+        let mut script_chains = fonts.has_fallback_rules().then(HashMap::new);
         let context = RunContext {
             fonts,
             runs,
@@ -134,6 +136,15 @@ impl Shaper {
                 script,
                 input_line: input_line.clone(),
             };
+            let candidates = script_chains
+                .as_mut()
+                .and_then(|chains| {
+                    chains.entry(script).or_insert_with(|| {
+                        fonts.script_chain(chain, script, style.language.as_deref())
+                    }).as_deref()
+                })
+                .unwrap_or(&chain.faces);
+            let fallback = Fallback::new(fonts, candidates);
             let mut run_start = start;
             let mut run_font: Option<usize> = None;
             let mut grapheme = start;
@@ -155,7 +166,7 @@ impl Shaper {
                         &context,
                         scratch,
                         &mut paragraph,
-                        &chain[current],
+                        &candidates[current],
                         run,
                         &segment,
                     )?;
@@ -170,7 +181,7 @@ impl Shaper {
                     &context,
                     scratch,
                     &mut paragraph,
-                    &chain[font],
+                    &candidates[font],
                     run,
                     &segment,
                 )?;

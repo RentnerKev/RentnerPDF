@@ -120,6 +120,7 @@ export type {
     CacheOptions,
     Engine,
     EngineOptions,
+    FontFallbackRule,
     FontSource,
     RenderInput,
 } from './engine/Types/engine.ts'

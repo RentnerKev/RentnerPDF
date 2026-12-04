@@ -176,6 +176,19 @@ fn cjk_locale_and_variation_forms_extract_as_the_written_characters() {
 }
 
 #[test]
+fn script_fallback_inherits_document_and_view_language_in_the_pdf() {
+    let engine = rentnerpdf::Engine::new(common::script_fallback_options()).expect("engine");
+    let output = engine
+        .render_detailed(&common::fixture("text/script-font-fallback.json"))
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    for face in ["+NotoSansCJKjp-Regular", "+NotoSansCJKsc-Regular", "+OpenSans-Regular"] {
+        assert!(common::contains(&output.pdf, face), "embedded face {face}");
+    }
+    assert_eq!(lines(&output.pdf), ["Bold 骨漢字"; 4]);
+}
+
+#[test]
 fn complex_scripts_and_emoji_sequences_extract_as_written() {
     let engine = documents_engine();
     let extracted: Vec<String> = s6_documents()

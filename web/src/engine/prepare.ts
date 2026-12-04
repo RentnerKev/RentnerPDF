@@ -29,6 +29,10 @@ export function prepareEngineOptions(
     return {
         settings: {
             fonts,
+            fontFallback: options.fontFallback?.map((rule) => ({
+                ...rule,
+                families: [...rule.families],
+            })),
             strict: options.strict ?? false,
             imageCacheBytes: numbers.imageCacheBytes,
             shapedRunsMax: numbers.shapedRunsMax,

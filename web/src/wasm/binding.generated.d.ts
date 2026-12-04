@@ -137,6 +137,10 @@ export class EngineOptions {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * Adds an ordered list of registered fallback families for a script.
+     */
+    addFontFallback(script: string, families: string[], language?: string | null): void;
+    /**
      * Appends an app stylesheet with its scope selectors; `source` names
      * it in warnings.
      */
@@ -216,6 +220,7 @@ export interface InitOutput {
     readonly engine_renderMarkupDetailed: (a: number, b: any, c: number, d: number, e: any) => [number, number, number];
     readonly engine_stats: (a: number) => [number, number, number];
     readonly engine_themeWarnings: (a: number) => [number, number, number];
+    readonly engineoptions_addFontFallback: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeStylesheet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeVariable: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engineoptions_imageCacheBytes: (a: number) => number;

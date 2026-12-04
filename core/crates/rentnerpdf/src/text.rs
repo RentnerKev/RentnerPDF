@@ -41,7 +41,7 @@ mod shaping;
 mod style;
 mod white_space;
 
-pub use fonts::{FaceInfo, FontId};
+pub use fonts::{FaceInfo, FontFallbackRule, FontId};
 pub use model::{Cluster, Glyph, Line, LineFragment, Paragraph, Run};
 pub use style::{
     FontStyle, FontVariation, Hyphens, LineHeight, NumericFigures, NumericFractions,
@@ -143,7 +143,7 @@ impl<'a> Typesetter<'a> {
         let text = white_space(text);
         let fonts = self.context.fonts;
         let chain = fonts.font_chain(style);
-        let Some(primary) = chain.first().map(|instance| instance.id) else {
+        let Some(primary) = chain.primary().map(|instance| instance.id) else {
             if text.is_empty() {
                 return Ok(ShapedText::default());
             }

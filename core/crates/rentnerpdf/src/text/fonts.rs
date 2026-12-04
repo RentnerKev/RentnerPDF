@@ -11,6 +11,7 @@
 //! font instances in [`variation`].
 
 mod checks;
+mod fallback_rules;
 mod matching;
 mod variation;
 
@@ -22,6 +23,8 @@ use harfrust::font::name::NameId;
 
 use super::style::FontStyle;
 use crate::error::{Error, ErrorCode};
+pub use fallback_rules::FontFallbackRule;
+pub(super) use matching::FontChain;
 pub(crate) use variation::Variation;
 use variation::{Axis, Capabilities};
 
@@ -159,9 +162,21 @@ pub(crate) struct FontRegistry {
     faces: Vec<Arc<Face>>,
     /// In registration order of each family's first face.
     families: Vec<Family>,
+    fallback: Arc<[FontFallbackRule]>,
 }
 
 impl FontRegistry {
+    pub(crate) fn with_fallback(rules: Vec<FontFallbackRule>) -> Result<Self, Error> {
+        Ok(Self {
+            fallback: FontFallbackRule::compile(rules)?,
+            ..Self::default()
+        })
+    }
+
+    pub(super) fn has_fallback_rules(&self) -> bool {
+        !self.fallback.is_empty()
+    }
+
     /// Parses and registers a TrueType or OpenType font (first face of a
     /// collection). A variable font is registered once and serves every
     /// weight, width and slant its axes cover.

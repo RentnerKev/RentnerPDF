@@ -6,7 +6,9 @@ pub mod extract;
 
 use std::path::PathBuf;
 
-use rentnerpdf::{CacheOptions, Engine, EngineOptions, ThemeOptions, ThemeStylesheet, Threads};
+use rentnerpdf::{
+    CacheOptions, Engine, EngineOptions, FontFallbackRule, ThemeOptions, ThemeStylesheet, Threads,
+};
 
 fn read(path: PathBuf) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
@@ -63,6 +65,29 @@ pub fn cjk_engine() -> Engine {
         fonts.map(|name| fixture(&format!("fonts/{name}"))).into(),
         noto_sans_family(),
     )
+}
+
+/// SC is the implicit default. JP and Open Sans can win through the rules.
+pub fn script_fallback_options() -> EngineOptions {
+    let rule = |script: &str, language: Option<&str>, family: &str| FontFallbackRule {
+        script: script.to_owned(),
+        language: language.map(str::to_owned),
+        families: vec![family.to_owned()],
+    };
+    EngineOptions {
+        fonts: vec![
+            fixture("fonts/NotoSansCJKsc-Subset.otf"),
+            fixture("fonts/NotoSansCJKjp-Subset.otf"),
+            noto_sans("NotoSans-Regular.ttf"),
+            fixture("fonts/OpenSans-Variable-Subset.ttf"),
+        ],
+        font_fallback: vec![
+            rule("Hani", Some("ja"), "Noto Sans CJK JP"),
+            rule("Hani", Some("zh-Hans"), "Noto Sans CJK SC"),
+            rule("Latn", None, "Open Sans"),
+        ],
+        ..EngineOptions::default()
+    }
 }
 
 /// Both color formats cover the same emoji. SVG is registered before sbix.
