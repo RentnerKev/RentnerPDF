@@ -14,7 +14,8 @@ let engine: Promise<WorkerEngine> | undefined
  */
 function playgroundEngine(): Promise<WorkerEngine> {
     engine ??= createWorkerEngine({
-        worker: new Worker('/lib/render-worker.js', { type: 'module' }),
+        // Relative to the page, so the build works below any path.
+        worker: new Worker('lib/render-worker.js', { type: 'module' }),
     }).catch((error: unknown) => {
         engine = undefined
         throw error

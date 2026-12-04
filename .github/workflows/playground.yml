@@ -1,0 +1,109 @@
+name: Playground
+
+# The developer playground (web/playground, #81) end to end in Chromium and
+# Firefox (.github/fixtures/playground): the static build behind a plain file
+# server below a subpath, as a static host would serve it, and the development
+# server previewing an app's own document file. Rendering with the WebAssembly
+# engine, problems and their source locations are checked in the browser.
+
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/**
+            - web/playground/**
+            - scripts/playground.ts
+            - scripts/playground/**
+            - scripts/build-wasm.ts
+            - package.json
+            - bun.lock
+            - tsconfig.playground.json
+            - .github/workflows/playground.yml
+            - .github/fixtures/playground/**
+            - .github/scripts/ci/playground-e2e.ts
+            - .github/scripts/lib/**
+    push:
+        branches: [main]
+        paths:
+            - core/**
+            - web/src/**
+            - web/playground/**
+            - scripts/playground.ts
+            - scripts/playground/**
+            - scripts/build-wasm.ts
+            - package.json
+            - bun.lock
+            - tsconfig.playground.json
+            - .github/workflows/playground.yml
+            - .github/fixtures/playground/**
+            - .github/scripts/ci/playground-e2e.ts
+            - .github/scripts/lib/**
+    workflow_dispatch:
+
+concurrency:
+    group: playground-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    BUN_VERSION: 1.4.5
+    NODE_VERSION: '24'
+    CARGO_TERM_COLOR: always
+
+jobs:
+    e2e:
+        name: playground
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install pinned Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Cache Cargo dependencies and build outputs
+              uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  workspaces: core
+                  cache-bin: false
+
+            - name: Install verified wasm-bindgen
+              shell: bash
+              run: bash .github/scripts/ci/install-wasm-bindgen.sh
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Build the WebAssembly engine
+              env:
+                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
+              run: bun run build:wasm
+
+            - name: Build the playground and run it in Chromium and Firefox
+              run: bun .github/scripts/ci/playground-e2e.ts --install-browsers --with-deps --artifacts playground-results
+
+            - name: Upload Playwright traces of failed tests
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: playground-results-${{ github.run_attempt }}
+                  path: playground-results
+                  if-no-files-found: ignore
+                  retention-days: 7

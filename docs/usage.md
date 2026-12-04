@@ -1595,9 +1595,11 @@ The [benchmark report](benchmarks.md) records the inputs, runners and results fo
 
 ## Playground
 
-`bun run playground:dev` builds a local web app, serves it on `http://127.0.0.1:4173` and rebuilds it on changes; `bun run playground:build` writes a static build to `web/playground/dist`. It is a JSX editor with examples (invoice, report, data table, factories), a live PDF preview rendered by the WebAssembly engine in a Web Worker (`usePdf` with `createWorkerEngine`), and the render's warnings and wrap diagnostics. It needs `bun run build:wasm` first. It runs locally only.
+`bun run playground:dev` builds a local web app, serves it on `http://127.0.0.1:4173`, rebuilds it on changes and reloads open pages; `bun run playground:build` writes a static build to `web/playground/dist` that works below any path. It is a TypeScript editor with examples (invoice, report, data table, factories) and completion of the package's exports, a live PDF preview rendered by the WebAssembly engine in a Web Worker (`usePdf` with `createWorkerEngine`), and the render's errors, warnings and wrap diagnostics. Each problem names the file and line it comes from (JSX elements carry them through the development JSX transform); a click moves the editor there. It needs `bun run build:wasm` first.
 
-The editor holds one module that imports from `@rentnerkev/pdf` (own JSX runtime and factories; not `@rentnerkev/pdf/react` or other packages) and has a default export: a `Document` element, a factory document or a component without props. The local server only transpiles the TSX; the module is evaluated on the page and rendered in the worker, so the editor stays responsive during large renders.
+The editor holds one module that imports from `@rentnerkev/pdf` (own JSX runtime and factories; not `@rentnerkev/pdf/react` or other packages) and has a default export: a `Document` element, a factory document or a component without props. The page transpiles it, evaluates it as a module and renders it in the worker, so the editor stays responsive during large renders.
+
+`bun run playground:dev -- --file <path>` also previews an application's own document file with its imports: the development server rebuilds it when one of its files changes, and the preview renders again. Details are in the [playground notes](../web/playground/README.md).
 
 ## Local documentation for tools
 

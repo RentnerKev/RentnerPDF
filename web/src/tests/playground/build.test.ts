@@ -1,9 +1,10 @@
 // The playground build (`bun run playground:build`) and its local server:
 // the browser bundle of @rentnerkev/pdf and the render worker must load the
 // WebAssembly engine and the default fonts from next to themselves, the app
-// and the editor's documents must share one instance of the package, and
-// the server must serve the files with the right types and transpile only
-// for its own page.
+// and the editor's documents must share one instance of the package, every
+// URL must be relative (static hosting below any path), the development
+// server's code must stay out of static builds, and the server must serve
+// the files with the right types.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { readdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -32,6 +33,17 @@ afterAll(async () => {
 })
 
 const url = (path: string): string => `http://127.0.0.1:${server.port}${path}`
+
+/** The text of every script in a build's `lib/`. */
+async function scriptsOf(dir: string): Promise<string[]> {
+    const lib = join(dir, 'lib')
+    const names = (await readdir(lib)).filter((file) => file.endsWith('.js'))
+    return Promise.all(names.map((file) => Bun.file(join(lib, file)).text()))
+}
+
+/** Whether a build's scripts listen to the development server's events. */
+const events = (code: readonly string[]): boolean =>
+    code.some((text) => text.includes('/api/events'))
 
 describe('buildPlayground', () => {
     test('writes the app, the library, its engine, fonts and examples', () => {
@@ -71,8 +83,26 @@ describe('buildPlayground', () => {
         expect(withElements).toHaveLength(1)
         expect(withElements[0]).toStartWith('chunk-')
         const page = await Bun.file(join(outDir, 'index.html')).text()
-        expect(page).toContain('src="/lib/main.js"')
-        expect(page).toContain('"@rentnerkev/pdf": "/lib/index.js"')
+        expect(page).toContain('src="./lib/main.js"')
+        expect(page).toContain('"@rentnerkev/pdf": "./lib/index.js"')
+        expect(page).toContain(
+            '"@rentnerkev/pdf/jsx-dev-runtime": "./lib/jsx-dev-runtime.js"',
+        )
+        expect(page).not.toMatch(/(?:src|href)="\//)
+    })
+
+    test('static builds do not connect to a development server', async () => {
+        expect(events(await scriptsOf(outDir))).toBe(false)
+        const devDir = join(base, 'dev')
+        await buildPlayground({ outDir: devDir, dev: true })
+        expect(events(await scriptsOf(devDir))).toBe(true)
+    })
+
+    test('the editor and the transpiler load in their own chunks', async () => {
+        const main = await Bun.file(join(outDir, 'lib/main.js')).text()
+        // A class of CodeMirror's DOM and an option only Sucrase knows.
+        expect(main).not.toContain('cm-content')
+        expect(main).not.toContain('enableLegacyTypeScriptModuleInterop')
     })
 
     test('the built render worker renders with the engine next to it', async () => {
@@ -133,24 +163,5 @@ describe('servePlayground', () => {
             404, 404, 404,
         ])
         await Promise.all(responses.map((response) => response.text()))
-    })
-
-    test('transpiles for its own page only', async () => {
-        const body = 'export default <Document />'
-        const own = await fetch(url('/api/transpile'), {
-            method: 'POST',
-            headers: { origin: `http://127.0.0.1:${server.port}` },
-            body,
-        })
-        const result = (await own.json()) as { ok: boolean; code?: string }
-        expect(result.ok).toBe(true)
-        expect(result.code).toContain('@rentnerkev/pdf/jsx-runtime')
-        const foreign = await fetch(url('/api/transpile'), {
-            method: 'POST',
-            headers: { origin: 'https://example.com' },
-            body,
-        })
-        expect(foreign.status).toBe(403)
-        await foreign.text()
     })
 })

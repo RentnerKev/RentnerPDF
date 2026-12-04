@@ -1,0 +1,14 @@
+{
+    "name": "rentnerpdf-playground-fixture",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "e2e": "playwright test"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.65.2",
+        "@types/node": "26.6.6",
+        "typescript": "7.0.2"
+    }
+}

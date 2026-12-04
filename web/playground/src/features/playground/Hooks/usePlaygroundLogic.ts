@@ -1,6 +1,5 @@
 import {
     type ChangeEvent,
-    type KeyboardEvent,
     useCallback,
     useEffect,
     useMemo,
@@ -8,15 +7,27 @@ import {
     useState,
 } from 'react'
 import { playgroundExamples } from '../../../config/examples.ts'
+import { fetchAppSource } from '../../../lib/dev/app-files.ts'
+import { keepForReload, takeFromReload } from '../../../lib/dev/session.ts'
 import { describeProblems } from '../../../lib/document/describe.ts'
 import type {
+    KeyedProblemView,
+    LabeledLocation,
+} from '../../../lib/document/Types/problems.ts'
+import type {
+    EditorDiagnostic,
+    EditorReveal,
+} from '../../../lib/editor/Types/editor.ts'
+import type {
     DocumentRenderState,
+    DocumentSelection,
+    PanelProblem,
     PlaygroundExample,
     PlaygroundLogicResult,
 } from '../Types/playground.ts'
+import { useDevServer } from './useDevServer.ts'
 import { useDocumentRender } from './useDocumentRender.ts'
 
-const indent = '    '
 const editorDebounceMs = 400
 const initialExample = playgroundExamples[0]
 
@@ -49,11 +60,24 @@ function renderSummary({ status, stats }: DocumentRenderState): string {
     return `${label} · ${stats.pageCount} ${pages} · ${formatBytes(stats.bytes)} · ${formatDuration(stats.milliseconds)} · ${stats.backend}`
 }
 
+const messageOf = (error: unknown): string =>
+    error instanceof Error ? error.message : String(error)
+
+/** A problem for the panel: its location is a link when it can be shown. */
+const panelProblem = (
+    view: KeyedProblemView,
+    canReveal: (location: LabeledLocation) => boolean,
+): PanelProblem => ({
+    ...view,
+    canReveal: view.location !== undefined && canReveal(view.location),
+})
+
 async function fetchExample(
     file: string,
     signal: AbortSignal,
 ): Promise<string> {
-    const response = await fetch(`/examples/${file}`, { signal })
+    // Relative to the page, so the build works below any path.
+    const response = await fetch(`examples/${file}`, { signal })
     if (!response.ok) {
         throw new Error(
             `Cannot load the example ${file} (HTTP ${response.status}).`,
@@ -62,134 +86,285 @@ async function fetchExample(
     return response.text()
 }
 
+/** The picker's value of a selection. */
+const selectionValue = ({ kind, id }: DocumentSelection): string =>
+    `${kind}:${id}`
+
+/** What a previous page kept across a development reload, if valid. */
+interface KeptState {
+    readonly selection: DocumentSelection
+    /** The app file the editor showed, or the example's edited source. */
+    readonly file?: string
+    readonly source?: string
+}
+
+function readKept(value: unknown): KeptState | undefined {
+    if (typeof value !== 'object' || value === null) return undefined
+    const { selection, file, source } = value as Record<string, unknown>
+    if (typeof selection !== 'object' || selection === null) return undefined
+    const { kind, id } = selection as Record<string, unknown>
+    if ((kind !== 'example' && kind !== 'app') || typeof id !== 'string') {
+        return undefined
+    }
+    return {
+        selection: { kind, id },
+        ...(typeof file === 'string' ? { file } : {}),
+        ...(typeof source === 'string' ? { source } : {}),
+    }
+}
+
+// Read once per page load: React may run the mount effect twice.
+const kept =
+    process.env.PLAYGROUND_DEV === 'true'
+        ? readKept(takeFromReload())
+        : undefined
+
+/** `invoice` for the example `invoice` or the app file `src/invoice.tsx`. */
+const documentName = (
+    selection: DocumentSelection,
+    appFile: string | undefined,
+): string =>
+    selection.kind === 'example'
+        ? selection.id || 'document'
+        : (/([^/]+?)(\.[^./]+)?$/.exec(appFile ?? '')?.[1] ?? 'document')
+
 export function usePlaygroundLogic(): PlaygroundLogicResult {
-    const [exampleId, setExampleId] = useState(initialExample?.id ?? '')
+    const [selection, setSelection] = useState<DocumentSelection>({
+        kind: 'example',
+        id: initialExample?.id ?? '',
+    })
     const [exampleSource, setExampleSource] = useState('')
     const [source, setSource] = useState('')
-    // Tab indents; Escape then Tab leaves the editor (keyboard users).
-    const escapePressed = useRef(false)
-    const caretFrame = useRef<number | undefined>(undefined)
-    const exampleRequest = useRef<AbortController | undefined>(undefined)
+    const [file, setFile] = useState(initialExample?.file ?? 'document.tsx')
+    const [reveal, setReveal] = useState<EditorReveal | undefined>(undefined)
+    const sourceRequest = useRef<AbortController | undefined>(undefined)
     const editedWhileLoading = useRef(false)
+    const revealCount = useRef(0)
     const {
         state: render,
         handler: { handleCancel, handleSchedule },
     } = useDocumentRender()
-    const { problems: renderProblems } = render
-    const problems = useMemo(
-        () => describeProblems(renderProblems),
-        [renderProblems],
-    )
+    const isEdited = exampleSource !== '' && source !== exampleSource
+    const readOnly = selection.kind === 'app'
 
-    const cancelCaret = useCallback(() => {
-        if (caretFrame.current !== undefined) {
-            cancelAnimationFrame(caretFrame.current)
-            caretFrame.current = undefined
-        }
+    /** Aborts the previous source load and starts a new one. */
+    const nextSourceRequest = useCallback((): AbortSignal => {
+        sourceRequest.current?.abort()
+        const controller = new AbortController()
+        sourceRequest.current = controller
+        return controller.signal
     }, [])
 
     const handleLoadExample = useCallback(
-        (example: PlaygroundExample) => {
-            cancelCaret()
+        (example: PlaygroundExample, keptSource?: string) => {
             handleCancel()
-            exampleRequest.current?.abort()
-            const controller = new AbortController()
-            const { signal } = controller
-            exampleRequest.current = controller
+            const signal = nextSourceRequest()
             editedWhileLoading.current = false
+            setSelection({ kind: 'example', id: example.id })
+            setFile(example.file)
             setExampleSource('')
+            setReveal(undefined)
 
             const load = async () => {
                 let text: string
                 try {
                     text = await fetchExample(example.file, signal)
                 } catch (error) {
-                    const message =
-                        error instanceof Error ? error.message : String(error)
-                    text = `// ${message}\n`
+                    text = `// ${messageOf(error)}\n`
                 }
                 if (signal.aborted) return
                 setExampleSource(text)
                 if (editedWhileLoading.current) return
-                setSource(text)
-                handleSchedule(text)
+                const next = keptSource ?? text
+                setSource(next)
+                handleSchedule({
+                    kind: 'source',
+                    source: next,
+                    file: example.file,
+                })
             }
             void load()
         },
-        [cancelCaret, handleCancel, handleSchedule],
+        [handleCancel, handleSchedule, nextSourceRequest],
     )
 
+    /** Shows `shown`, one of the app file's sources, read-only. */
+    const showAppSource = useCallback(
+        (id: string, shown: string, line?: number) => {
+            const signal = nextSourceRequest()
+            const load = async () => {
+                let text: string
+                try {
+                    text = await fetchAppSource(id, shown, signal)
+                } catch (error) {
+                    text = `// ${messageOf(error)}\n`
+                }
+                if (signal.aborted) return
+                setSource(text)
+                setFile(shown)
+                if (line !== undefined) {
+                    revealCount.current += 1
+                    setReveal({ line, key: revealCount.current })
+                }
+            }
+            void load()
+        },
+        [nextSourceRequest],
+    )
+
+    const handleLoadApp = useCallback(
+        (id: string, shown: string) => {
+            handleCancel()
+            setSelection({ kind: 'app', id })
+            setExampleSource('')
+            setReveal(undefined)
+            handleSchedule({ kind: 'app', id })
+            showAppSource(id, shown)
+        },
+        [handleCancel, handleSchedule, showAppSource],
+    )
+
+    const {
+        state: { appFiles, notice },
+        handler: { handleDismissNotice },
+    } = useDevServer({
+        onAppFileChange: (id) => {
+            if (selection.kind !== 'app' || selection.id !== id) return
+            handleSchedule({ kind: 'app', id })
+            showAppSource(id, file)
+        },
+        onReload: () =>
+            keepForReload({
+                selection,
+                ...(selection.kind === 'app' ? { file } : {}),
+                ...(selection.kind === 'example' && isEdited ? { source } : {}),
+            }),
+    })
+
     useEffect(() => {
-        if (initialExample !== undefined) handleLoadExample(initialExample)
-        return () => {
-            exampleRequest.current?.abort()
-            cancelCaret()
+        const keptExample =
+            kept?.selection.kind === 'example'
+                ? playgroundExamples.find(
+                      (example) => example.id === kept.selection.id,
+                  )
+                : undefined
+        if (kept?.selection.kind === 'app' && kept.file !== undefined) {
+            handleLoadApp(kept.selection.id, kept.file)
+        } else if (keptExample !== undefined) {
+            handleLoadExample(keptExample, kept?.source)
+        } else if (initialExample !== undefined) {
+            handleLoadExample(initialExample)
         }
-    }, [cancelCaret, handleLoadExample])
+        return () => sourceRequest.current?.abort()
+    }, [handleLoadApp, handleLoadExample])
 
-    const handleSelectExample = (event: ChangeEvent<HTMLSelectElement>) => {
-        const id = event.target.value
-        const example = playgroundExamples.find((entry) => entry.id === id)
-        if (example === undefined || id === exampleId) return
-        setExampleId(id)
-        handleLoadExample(example)
-    }
-
-    const handleEdit = (nextSource: string) => {
-        cancelCaret()
-        editedWhileLoading.current = true
-        setSource(nextSource)
-        handleSchedule(nextSource, editorDebounceMs)
-    }
-
-    const handleSourceChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-        handleEdit(event.target.value)
-    }
-
-    const handleEditorKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (event.key === 'Escape') {
-            escapePressed.current = true
+    const handleSelectDocument = (event: ChangeEvent<HTMLSelectElement>) => {
+        const value = event.target.value
+        if (value === selectionValue(selection)) return
+        const example = playgroundExamples.find(
+            (entry) =>
+                selectionValue({ kind: 'example', id: entry.id }) === value,
+        )
+        if (example !== undefined) {
+            handleLoadExample(example)
             return
         }
-        const leave = escapePressed.current
-        escapePressed.current = false
-        if (event.key !== 'Tab' || leave || event.shiftKey) return
-        if (event.altKey || event.ctrlKey || event.metaKey) return
-        event.preventDefault()
-        const editor = event.currentTarget
-        const { selectionStart, selectionEnd, value } = editor
-        const caret = selectionStart + indent.length
-        handleEdit(
-            value.slice(0, selectionStart) + indent + value.slice(selectionEnd),
+        const app = appFiles.find(
+            (entry) => selectionValue({ kind: 'app', id: entry.id }) === value,
         )
-        caretFrame.current = requestAnimationFrame(() => {
-            caretFrame.current = undefined
-            editor.setSelectionRange(caret, caret)
-        })
+        if (app !== undefined) handleLoadApp(app.id, app.file)
+    }
+
+    const handleSourceChange = (next: string) => {
+        editedWhileLoading.current = true
+        setSource(next)
+        if (selection.kind === 'example') {
+            handleSchedule(
+                { kind: 'source', source: next, file },
+                editorDebounceMs,
+            )
+        }
     }
 
     const handleReset = () => {
-        cancelCaret()
         setSource(exampleSource)
-        handleSchedule(exampleSource)
+        handleSchedule({ kind: 'source', source: exampleSource, file })
     }
+
+    const canReveal = useCallback(
+        (location: LabeledLocation) =>
+            location.file === file || selection.kind === 'app',
+        [file, selection.kind],
+    )
+
+    const handleReveal = (location: LabeledLocation) => {
+        if (location.file === file) {
+            revealCount.current += 1
+            setReveal({
+                line: location.line,
+                ...(location.column === undefined
+                    ? {}
+                    : { column: location.column }),
+                key: revealCount.current,
+            })
+        } else if (selection.kind === 'app') {
+            showAppSource(selection.id, location.file, location.line)
+        }
+    }
+
+    const appFile = appFiles.find(
+        (entry) => selection.kind === 'app' && entry.id === selection.id,
+    )?.file
+    const { problems: renderProblems } = render
+    const problems = useMemo(
+        () =>
+            describeProblems(renderProblems).map((view) =>
+                panelProblem(view, canReveal),
+            ),
+        [canReveal, renderProblems],
+    )
+    const diagnostics = useMemo(
+        () =>
+            problems.flatMap((view): EditorDiagnostic[] =>
+                view.location?.file === file
+                    ? [
+                          {
+                              line: view.location.line,
+                              ...(view.location.column === undefined
+                                  ? {}
+                                  : { column: view.location.column }),
+                              severity: view.tone,
+                              message: `${view.label}: ${view.message}`,
+                          },
+                      ]
+                    : [],
+            ),
+        [file, problems],
+    )
 
     return {
         state: {
             examples: playgroundExamples,
-            exampleId,
+            appFiles,
+            documentValue: selectionValue(selection),
             source,
-            isEdited: exampleSource !== '' && source !== exampleSource,
+            file,
+            readOnly,
+            isEdited,
             render,
             renderSummary: renderSummary(render),
             problems,
-            downloadName: `${exampleId || 'document'}.pdf`,
+            diagnostics,
+            ...(reveal === undefined ? {} : { reveal }),
+            ...(notice === undefined ? {} : { notice }),
+            downloadName: `${documentName(selection, appFile)}.pdf`,
         },
         handler: {
-            handleSelectExample,
+            handleSelectDocument,
             handleSourceChange,
-            handleEditorKeyDown,
             handleReset,
+            handleReveal,
+            handleDismissNotice,
         },
     }
 }

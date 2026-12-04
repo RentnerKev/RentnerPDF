@@ -8,21 +8,13 @@ const isRenderInput = (value: unknown): value is RenderInput =>
         Array.isArray((value as { pages?: unknown }).pages))
 
 /**
- * Runs the transpiled module and returns its default export as render
+ * Imports a document module and returns its default export as render
  * input: a `Document` element, an IR document from the factories, or a
  * component without props. Bare imports resolve through the page's import
  * map, so the module shares the playground's `@rentnerkev/pdf` instance.
  */
-export async function loadDocument(code: string): Promise<RenderInput> {
-    const url = URL.createObjectURL(
-        new Blob([code], { type: 'text/javascript' }),
-    )
-    let exports: { default?: unknown }
-    try {
-        exports = (await import(url)) as { default?: unknown }
-    } finally {
-        URL.revokeObjectURL(url)
-    }
+export async function importDocument(url: string): Promise<RenderInput> {
+    const exports = (await import(url)) as { default?: unknown }
     const value = exports.default
     if (typeof value === 'function') {
         return jsx(value as Component<Record<string, never>>, {})
