@@ -138,15 +138,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Test fonts (repository only)
 
-The test suites use these fonts from `fixtures/fonts/`; no package ships them. All are under the SIL Open Font License, Version 1.1. Sources, the subsetting command and SHA-256 hashes are in `fixtures/fonts/sources.json`, which the test suite verifies. Subsets keep only the characters the tests use (fontTools `pyftsubset`); the fonts are otherwise unmodified and keep their names. `malformed/` holds inputs the `font` fuzz target derived from them, deliberately broken and kept as regression tests.
+The test suites use these repository-only fonts from `fixtures/fonts/`. Sources, the subsetting command and SHA-256 hashes are in `fixtures/fonts/sources.json`, which the test suite verifies. The subsets retain the original font names and the characters the tests use. `malformed/` holds inputs the `font` fuzz target derived from them, deliberately broken and kept as regression tests.
 
-| File                                                                                    | Font                                         | Copyright                                    | License file             |
-| --------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------- | ------------------------ |
-| `NotoNaskhArabic-Regular.ttf`, `NotoSansHebrew-Regular.ttf`, `NotoSansThai-Regular.ttf` | Noto Naskh Arabic, Noto Sans Hebrew and Thai | Copyright 2022 The Noto Project Authors      | `OFL.txt`                |
-| `NotoSansDevanagari-Subset.ttf`                                                         | Noto Sans Devanagari (subset)                | Copyright 2022 The Noto Project Authors      | `OFL.txt`                |
-| `NotoSansSC-Subset.otf`                                                                 | Noto Sans SC (subset)                        | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`    |
-| `malformed/fuzz-name-record.otf`                                                        | Noto Sans SC (subset, mutated by the fuzzer) | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`    |
-| `NotoColorEmoji-COLRv1-Subset.ttf`, `NotoColorEmoji-CBDT-Subset.ttf`                    | Noto Color Emoji 2.051 (subsets)             | Copyright 2022 Google Inc.                   | `OFL-NotoColorEmoji.txt` |
-| `OpenSans-Variable-Subset.ttf`                                                          | Open Sans, `wdth` and `wght` axes (subset)   | Copyright 2020 The Open Sans Project Authors | `OFL-OpenSans.txt`       |
+| File                                                                                    | Font                                              | Copyright                                    | License file                                             |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
+| `NotoNaskhArabic-Regular.ttf`, `NotoSansHebrew-Regular.ttf`, `NotoSansThai-Regular.ttf` | Noto Naskh Arabic, Noto Sans Hebrew and Thai      | Copyright 2022 The Noto Project Authors      | `OFL.txt`                                                |
+| `NotoSansDevanagari-Subset.ttf`                                                         | Noto Sans Devanagari (subset)                     | Copyright 2022 The Noto Project Authors      | `OFL.txt`                                                |
+| `NotoSansSC-Subset.otf`                                                                 | Noto Sans SC (subset)                             | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`                                    |
+| `NotoSansCJKjp-Subset.otf`, `NotoSansCJKsc-Subset.otf`                                  | Noto Sans CJK JP and SC (subsets)                 | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`                                    |
+| `malformed/fuzz-name-record.otf`                                                        | Noto Sans SC (subset, mutated by the fuzzer)      | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`                                    |
+| `NotoColorEmoji-COLRv1-Subset.ttf`, `NotoColorEmoji-CBDT-Subset.ttf`                    | Noto Color Emoji 2.051 (subsets)                  | Copyright 2022 Google Inc.                   | `OFL-NotoColorEmoji.txt`                                 |
+| `NotoEmoji-sbix-Subset.ttf`, `NotoEmoji-SVG-Subset.ttf`                                 | Google Color Fonts builds of Noto Emoji (subsets) | Copyright 2013 Google, Inc.                  | `Apache-2.0-color-fonts.txt`, `NOTICE-NotoEmoji-SVG.txt` |
+| `OpenSans-Variable-Subset.ttf`                                                          | Open Sans, `wdth` and `wght` axes (subset)        | Copyright 2020 The Open Sans Project Authors | `OFL-OpenSans.txt`                                       |
 
 "Noto" is a trademark of Google LLC.

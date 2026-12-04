@@ -113,6 +113,15 @@ pub(crate) enum FontOrigin {
     Default,
 }
 
+/// Color tables available to the PDF writer.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum GlyphColor {
+    None,
+    Supported,
+    /// The SVG glyph renderer is disabled. The face may still have outlines.
+    SvgOnly,
+}
+
 /// One parsed font: the shaping view and the PDF writer's view share the bytes.
 pub(crate) struct Face {
     pub(crate) shaper: Font,
@@ -127,6 +136,7 @@ pub(crate) struct Face {
     /// the top of the line above the baseline and its thickness, per em.
     pub(crate) underline: Option<(f32, f32)>,
     pub(crate) strikeout: Option<(f32, f32)>,
+    pub(super) color: GlyphColor,
     info: FaceInfo,
     /// Variation axes; empty for a static font.
     axes: Vec<Axis>,
@@ -201,7 +211,7 @@ impl FontRegistry {
                 ),
             ));
         }
-        let color = tables.is_some_and(|tables| tables.has_color());
+        let color = tables.map_or(GlyphColor::None, |tables| tables.glyph_color());
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
@@ -256,7 +266,7 @@ impl FontRegistry {
 }
 
 impl Face {
-    fn new(shaper: Font, pdf: krilla::text::Font, data: Arc<Vec<u8>>, color: bool) -> Self {
+    fn new(shaper: Font, pdf: krilla::text::Font, data: Arc<Vec<u8>>, color: GlyphColor) -> Self {
         let metrics = shaper.metrics();
         let line = if metrics.use_typo_metrics {
             metrics.typo_line.or(metrics.hhea_line)
@@ -302,7 +312,7 @@ impl Face {
             style,
             stretch,
             variable: !axes.is_empty(),
-            color,
+            color: color != GlyphColor::None,
         };
         Self {
             shaper,
@@ -313,15 +323,11 @@ impl Face {
             descent,
             underline,
             strikeout,
+            color,
             info,
             axes,
             capabilities,
         }
-    }
-
-    /// Whether the font has color glyphs.
-    pub(crate) fn is_color(&self) -> bool {
-        self.info.color
     }
 
     /// Whether the font maps every character; joiners, variation selectors
@@ -335,6 +341,13 @@ impl Face {
 
     pub(crate) fn covers_char(&self, c: char) -> bool {
         self.shaper.charmap().map_unicode(c).is_some()
+    }
+
+    pub(crate) fn covers_variant(&self, base: char, selector: char) -> bool {
+        self.shaper
+            .charmap()
+            .map_unicode_variant(base, selector)
+            .is_some()
     }
 }
 

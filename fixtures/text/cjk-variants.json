@@ -1,0 +1,16 @@
+{
+    "v": 1,
+    "pages": [
+        {
+            "size": { "width": 120, "height": 160 },
+            "className": "p-[8pt] text-[24pt] leading-[28pt]",
+            "children": [
+                { "t": "text", "lang": "zh-Hans", "text": "骨漢字" },
+                { "t": "text", "lang": "ja", "text": "骨漢字" },
+                { "t": "text", "text": "邊\uDB40\uDD00" },
+                { "t": "text", "text": "邊\uDB40\uDD01" },
+                { "t": "text", "text": "邊" }
+            ]
+        }
+    ]
+}

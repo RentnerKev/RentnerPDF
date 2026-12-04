@@ -148,6 +148,34 @@ fn lines_of_a_right_to_left_paragraph_extract_in_reading_order() {
 }
 
 #[test]
+fn mixed_direction_bands_extract_in_document_order_on_each_page() {
+    let engine = documents_engine();
+    let output = engine
+        .render_detailed(&common::fixture("text/bidi-bands.json"))
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(
+        common::extract::page_lines(&output.pdf),
+        [
+            vec!["Occupied", "לפני Before 12"],
+            vec!["שלום مرحبا PDF 27", "End بعد", "סוף Final 39"],
+        ]
+    );
+}
+
+#[test]
+fn cjk_locale_and_variation_forms_extract_as_the_written_characters() {
+    let output = common::cjk_engine()
+        .render_detailed(&common::fixture("text/cjk-variants.json"))
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(
+        lines(&output.pdf),
+        ["骨漢字", "骨漢字", "邊\u{e0100}", "邊\u{e0101}", "邊"]
+    );
+}
+
+#[test]
 fn complex_scripts_and_emoji_sequences_extract_as_written() {
     let engine = documents_engine();
     let extracted: Vec<String> = s6_documents()
@@ -238,6 +266,16 @@ fn bitmap_and_vector_color_emoji_render_and_extract() {
         assert!(common::contains(&output.pdf, "/Type3"), "{font}");
         assert_eq!(lines(&output.pdf), ["Launch 🚀 party 🎉"], "{font}");
     }
+}
+
+#[test]
+fn sbix_fallback_emoji_extract_as_written() {
+    let output = common::color_fallback_engine()
+        .render_detailed(&common::fixture("text/emoji-color-fallback.json"))
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert!(common::contains(&output.pdf, "/Type3"));
+    assert_eq!(lines(&output.pdf), ["Launch 🚀", "Party 🎉"]);
 }
 
 #[test]
