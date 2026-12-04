@@ -864,7 +864,7 @@ impl Builder<'_> {
             // The page background repeats on every page; the template paints it.
             None
         } else {
-            Some(Decoration::new(style, &taffy_style)).filter(Decoration::is_visible)
+            Some(Decoration::new(style, &taffy_style)).filter(Decoration::is_needed)
         };
         self.tree.nodes.push(BoxNode {
             style: taffy_style,

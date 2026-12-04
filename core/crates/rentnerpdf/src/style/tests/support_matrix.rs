@@ -47,69 +47,87 @@ fn status(system: &StyleSystem, class: &str) -> Status {
     }
 }
 
+/// Whether a functional utility renders.
+#[derive(Debug, Clone, Copy)]
+enum Rendering {
+    Yes,
+    Planned,
+    /// Renders except for the values named.
+    Except(&'static str),
+}
+
+impl Rendering {
+    fn label(self) -> String {
+        match self {
+            Self::Yes => "rendered".to_owned(),
+            Self::Planned => "parsed, rendering planned".to_owned(),
+            Self::Except(values) => format!("rendered; {values} parsed, rendering planned"),
+        }
+    }
+}
+
 /// The accepted values of a functional utility, and whether it renders.
-fn describe(emit: Emit) -> (&'static str, bool) {
+fn describe(emit: Emit) -> (&'static str, Rendering) {
+    use Rendering::{Except, Planned, Yes};
     match emit {
         Emit::Padding(_) | Emit::Gap | Emit::GapX | Emit::GapY => (
             "spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths",
-            true,
+            Yes,
         ),
         Emit::Margin(_) => (
             "spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths",
-            true,
+            Yes,
         ),
         Emit::Inset(_) => (
             "spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths",
-            true,
+            Yes,
         ),
-        Emit::Width
-        | Emit::Height
-        | Emit::Size
-        | Emit::MinWidth
-        | Emit::MinHeight
-        | Emit::Basis => (
+        Emit::Width | Emit::Height | Emit::Size | Emit::Basis => (
             "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
-            true,
+            Yes,
         ),
-        Emit::MaxWidth | Emit::MaxHeight => ("like `w-*`, plus `none`", true),
+        Emit::MinWidth | Emit::MinHeight => (
+            "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
+            Except("`min`, `max`, `fit`"),
+        ),
+        Emit::MaxWidth | Emit::MaxHeight => {
+            ("like `w-*`, plus `none`", Except("`min`, `max`, `fit`"))
+        }
         Emit::Background => (
             "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
-            true,
+            Yes,
         ),
         Emit::Text => (
             "`--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values",
-            true,
+            Yes,
         ),
         Emit::Border(_) => (
             "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
-            true,
+            Yes,
         ),
-        Emit::DecorationColor => ("colors with `/opacity`", false),
+        Emit::DecorationColor => ("colors with `/opacity`", Yes),
         Emit::Font => (
             "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
-            true,
+            Yes,
         ),
         Emit::FontStretch => (
             "keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis",
-            true,
+            Yes,
         ),
-        Emit::Leading => ("`--leading-*`, `none`, spacing scale, arbitrary", true),
-        Emit::Tracking => ("`--tracking-*`, arbitrary lengths", true),
-        Emit::Rounded(_) => ("bare, `--radius-*`, `none`, `full`, arbitrary", false),
+        Emit::Leading => ("`--leading-*`, `none`, spacing scale, arbitrary", Yes),
+        Emit::Tracking => ("`--tracking-*`, arbitrary lengths", Yes),
+        Emit::Rounded(_) => ("bare, `--radius-*`, `none`, `full`, arbitrary", Yes),
         Emit::GridCols | Emit::GridRows => (
             "count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)",
-            true,
+            Yes,
         ),
-        Emit::ColSpan | Emit::RowSpan => ("positive integer, `full`", true),
-        Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => ("integer, `auto`", true),
-        Emit::Flex => (
-            "non-negative number (`flex-1`), fraction (`flex-1/2`)",
-            true,
-        ),
-        Emit::Grow | Emit::Shrink => ("bare (1) or non-negative number", true),
-        Emit::Order => ("integer", true),
-        Emit::Opacity => ("0–100, arbitrary fraction or percent", false),
-        Emit::Widows | Emit::Orphans => ("positive integer (RentnerPDF print utility)", true),
+        Emit::ColSpan | Emit::RowSpan => ("positive integer, `full`", Yes),
+        Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => ("integer, `auto`", Yes),
+        Emit::Flex => ("non-negative number (`flex-1`), fraction (`flex-1/2`)", Yes),
+        Emit::Grow | Emit::Shrink => ("bare (1) or non-negative number", Yes),
+        Emit::Order => ("integer", Yes),
+        Emit::Opacity => ("0–100, arbitrary fraction or percent", Planned),
+        Emit::Widows | Emit::Orphans => ("positive integer (RentnerPDF print utility)", Yes),
     }
 }
 
@@ -258,18 +276,14 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
     out.push_str("## Functional utilities\n\n");
     out.push_str("| Utility | Negative | Values | Status |\n| --- | --- | --- | --- |\n");
     for entry in FUNCTIONAL {
-        let (values, rendered) = describe(entry.emit);
+        let (values, rendering) = describe(entry.emit);
         let _ = writeln!(
             out,
             "| `{}-*` | {} | {} | {} |",
             entry.root,
             if entry.negative { "yes" } else { "" },
             values,
-            if rendered {
-                "rendered"
-            } else {
-                "parsed, rendering planned"
-            }
+            rendering.label()
         );
     }
     let (rendered, parsed): (Vec<&str>, Vec<&str>) = STATIC
@@ -302,6 +316,103 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
     out.push('\n');
 }
 
+/// What partly supported and newly rendered classes do on paper: the
+/// details a status cannot say. Every class listed must exist.
+const NOTES: [(&[&str], &str); 10] = [
+    (
+        &["overflow-hidden", "overflow-clip"],
+        "Clip the content to the padding box, following rounded corners. A box split across pages clips each page's part.",
+    ),
+    (
+        &[
+            "rounded",
+            "rounded-t",
+            "rounded-tl",
+            "rounded-s",
+            "rounded-ss",
+        ],
+        "Round the background, the border and `overflow-hidden` clips; images are clipped to their rounded content box. Overlapping radii shrink as in CSS.",
+    ),
+    (
+        &["border-dashed", "border-dotted", "border-double"],
+        "Dashes and dots fit each side evenly, as in browsers; `border-double` needs a width of at least 3px (2.25pt), thinner borders are solid.",
+    ),
+    (
+        &[
+            "underline",
+            "overline",
+            "line-through",
+            "decoration-red-500",
+        ],
+        "Drawn with the position and thickness the font specifies. The lines reach into descendants, except absolutely positioned ones; `no-underline` on a descendant does not remove them. Decoration style, thickness and offset are unsupported.",
+    ),
+    (
+        &["tabular-nums", "slashed-zero", "diagonal-fractions"],
+        "OpenType features (`tnum`, `zero`, `frac`, …). Utilities of different groups combine and `normal-nums` resets them; fonts without a feature keep their default figures.",
+    ),
+    (
+        &["inline", "inline-block", "inline-flex", "inline-grid"],
+        "Laid out as block-level boxes (`inline-flex` and `inline-grid` as flex and grid containers); boxes do not flow within a line yet.",
+    ),
+    (
+        &["align-top", "align-middle", "align-bottom"],
+        "Align the content of table cells (`Cell`, or `Row` for its cells). Other elements have no line to align in.",
+    ),
+    (
+        &[
+            "align-baseline",
+            "align-text-top",
+            "align-text-bottom",
+            "align-sub",
+            "align-super",
+        ],
+        "Table cells align at the top; baseline alignment is planned.",
+    ),
+    (
+        &[
+            "break-before-column",
+            "break-after-column",
+            "break-inside-avoid-column",
+            "break-before-left",
+            "break-before-right",
+            "break-after-left",
+            "break-after-right",
+        ],
+        "Column breaks have no effect without a multi-column layout. `left` and `right` force a page break but add no blank page to reach a left or right page.",
+    ),
+    (
+        &[
+            "min-w-min",
+            "min-w-max",
+            "min-w-fit",
+            "max-w-min",
+            "min-h-fit",
+            "max-h-max",
+        ],
+        "Content-based minimum and maximum sizes behave as `auto` (`none` for `max-*`). `w-*`, `h-*` and `basis-*` with `min`, `max` and `fit` render.",
+    ),
+];
+
+fn notes_section(out: &mut String, system: &StyleSystem) {
+    out.push_str("## Notes\n\nWhat these classes do on paper where the status alone does not say it. Related classes of the same family behave alike (`rounded-*`, `min-h-*`, …).\n\n");
+    out.push_str("| Classes | On paper |\n| --- | --- |\n");
+    for (classes, note) in NOTES {
+        for class in classes {
+            assert!(
+                matches!(support(system, class), Support::Supported),
+                "the note names `{class}`, which is not a supported class"
+            );
+        }
+        let _ = writeln!(
+            out,
+            "| {} | {} |",
+            code_list(classes.iter().copied(), str::to_owned),
+            note
+        );
+    }
+    out.push('\n');
+}
+
 fn matrix() -> String {
     let system = StyleSystem::new();
     let mut out = String::from(
@@ -310,13 +421,14 @@ fn matrix() -> String {
          RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
          Status of a class:\n\n\
          - **Rendered:** layout and paint apply it.\n\
-         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not apply it yet (rounded corners, opacity, text decoration, white space and word breaking, numeric font variants, text overflow, dashed/dotted/double borders).\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, white space and word breaking, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).\n\
          - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
          - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
     );
     coverage_section(&mut out, &system);
     variants_section(&mut out);
     utilities_section(&mut out, &system);
+    notes_section(&mut out, &system);
     out.push_str("## RentnerPDF print utilities\n\n`keep-with-next` (an alias of `break-after-avoid`), `widows-*`, `orphans-*` and `repeat-header`, registered for IntelliSense and browsers by `@rentnerkev/pdf/tailwind.css` and for tailwind-merge by `rentnerPdfMergeConfig` from `@rentnerkev/pdf`, next to Tailwind's `break-before-*`, `break-after-*`, `break-inside-*` and `hyphens-*`. Arbitrary properties of the same kind work too: `[orphans:3]`, `[break-inside:avoid]`.\n");
     out
 }

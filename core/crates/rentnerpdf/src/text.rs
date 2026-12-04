@@ -44,8 +44,8 @@ mod white_space;
 pub use fonts::{FaceInfo, FontId};
 pub use model::{Cluster, Glyph, Line, LineFragment, Paragraph, Run};
 pub use style::{
-    FontStyle, FontVariation, Hyphens, LineHeight, ParagraphStyle, TextAlign, TextDirection,
-    TextWrapStyle,
+    FontStyle, FontVariation, Hyphens, LineHeight, NumericFigures, NumericFractions,
+    NumericSpacing, NumericVariants, ParagraphStyle, TextAlign, TextDirection, TextWrapStyle,
 };
 
 pub(crate) use hyphenation::{

@@ -2,13 +2,14 @@ import { expect, spyOn, test } from 'bun:test'
 import * as backendModule from '../../engine/backend.ts'
 import { createEngine } from '../../engine/create-engine.ts'
 import * as fontsModule from '../../engine/default-fonts.ts'
+import { engineError } from '../../engine/errors.ts'
 
 test('engine starts loading its backend while the bundled fonts are pending', async () => {
     const loading = Promise.withResolvers<Uint8Array[]>()
     const fonts = spyOn(fontsModule, 'loadDefaultFonts').mockReturnValue(
         loading.promise,
     )
-    const failure = new Error('INTERNAL: test backend construction failed')
+    const failure = engineError('INTERNAL', 'test backend construction failed')
     const bundled = [new Uint8Array([1, 2, 3])]
     const construct = (options: { defaultFonts: readonly Uint8Array[] }) => {
         expect(options.defaultFonts).toBe(bundled)

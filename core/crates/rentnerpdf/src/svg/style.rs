@@ -12,6 +12,7 @@ use std::sync::Arc;
 use super::color::{Color, parse_color};
 use super::css::Declaration;
 use super::number::{Length, Unit, absolute_factor, parse_fraction, parse_length, parse_lengths};
+use super::transform::{TransformError, TransformList, parse_origin, parse_transform_list};
 use crate::display::{FillRule, LineCap, LineJoin};
 use crate::style::font_families;
 use crate::text::FontStyle;
@@ -75,6 +76,12 @@ pub(super) struct Style {
     pub(super) stop_color: Color,
     pub(super) stop_opacity: f64,
     pub(super) overflow_visible: bool,
+    /// `transform`: the attribute is its presentation attribute, so sheet
+    /// rules and the `style` attribute replace it.
+    pub(super) transform: TransformList,
+    /// `transform-origin`: `0 0` for SVG elements, in the nearest viewport
+    /// (`transform-box: view-box`).
+    pub(super) transform_origin: (Length, Length),
     /// Properties that change drawing but are not supported, by name.
     pub(super) unsupported: Vec<&'static str>,
 }
@@ -112,6 +119,8 @@ impl Default for Style {
             stop_color: Color::BLACK,
             stop_opacity: 1.0,
             overflow_visible: false,
+            transform: TransformList::default(),
+            transform_origin: (Length::ZERO, Length::ZERO),
             unsupported: Vec::new(),
         }
     }
@@ -131,6 +140,8 @@ impl Style {
             stop_color: initial.stop_color,
             stop_opacity: initial.stop_opacity,
             overflow_visible: initial.overflow_visible,
+            transform: initial.transform,
+            transform_origin: initial.transform_origin,
             unsupported: Vec::new(),
             ..self.clone()
         }
@@ -275,6 +286,17 @@ impl Style {
             "stop-color" => set(&mut self.stop_color, parse_color(value)),
             "stop-opacity" => set(&mut self.stop_opacity, parse_opacity(value)),
             "overflow" => self.overflow_visible = matches!(value, "visible" | "auto"),
+            "transform" => match parse_transform_list(value) {
+                Ok(transform) => self.transform = transform,
+                Err(TransformError::ThreeD) => self.unsupported.push("3D transforms"),
+                Err(TransformError::Invalid) => {}
+            },
+            "transform-origin" => set(&mut self.transform_origin, parse_origin(value)),
+            "transform-box" => {
+                if value != "view-box" {
+                    self.unsupported.push("transform-box");
+                }
+            }
             "dominant-baseline" | "alignment-baseline" | "baseline-shift" => {
                 if !matches!(value, "auto" | "baseline" | "alphabetic") {
                     self.unsupported.push("baseline alignment");
@@ -332,6 +354,8 @@ impl Style {
             "stop-color" => self.stop_color = parent.stop_color,
             "stop-opacity" => self.stop_opacity = parent.stop_opacity,
             "overflow" => self.overflow_visible = parent.overflow_visible,
+            "transform" => self.transform = parent.transform.clone(),
+            "transform-origin" => self.transform_origin = parent.transform_origin,
             _ => {}
         }
     }
@@ -468,7 +492,8 @@ pub(super) fn ordered<'a>(
     list
 }
 
-/// Presentation attributes: the properties SVG lets attributes set.
+/// Presentation attributes: the properties SVG lets attributes set, which
+/// are also the properties sheets and `style` attributes may set.
 pub(super) fn is_presentation_attribute(name: &str) -> bool {
     matches!(
         name,
@@ -515,5 +540,8 @@ pub(super) fn is_presentation_attribute(name: &str) -> bool {
             | "writing-mode"
             | "text-decoration"
             | "white-space"
+            | "transform"
+            | "transform-origin"
+            | "transform-box"
     )
 }

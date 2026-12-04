@@ -120,7 +120,7 @@ const graphics = (
 
 | PDFKit                                                           | RentnerPDF                                                                                                                        |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `rect().fill()`, lines with `stroke()`                           | Boxes with `bg-*` and `border-*` (`border-b-[0.5pt]`); dashed and rounded borders are parsed, rendering is planned                |
+| `rect().fill()`, lines with `stroke()`                           | Boxes with `bg-*` and `border-*` (`border-b-[0.5pt]`), `rounded-*`, `border-dashed` and `border-dotted`                           |
 | `circle()`, `ellipse()`, `polygon()`, `path(svgPath)`            | `<Svg>` markup                                                                                                                    |
 | `linearGradient()`, `radialGradient()`, patterns                 | Gradients inside `<Svg>` markup; `bg-linear-*` classes are planned after 1.0                                                      |
 | `rotate()`, `scale()`, `translate()`, `save()`/`restore()`       | Transforms inside `<Svg>` markup; `rotate-*` and `scale-*` classes are not supported                                              |

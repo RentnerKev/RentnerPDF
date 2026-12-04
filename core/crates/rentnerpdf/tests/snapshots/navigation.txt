@@ -4,12 +4,19 @@ page 1: 419.53 x 595.28
   text 42.52 56.18 w=137.32 noto sans 700 normal 12.00pt #000000 "Framework agreement"
   text 42.52 79.20 w=40.81 noto sans 700 normal 9.00pt #000000 "Contents"
   text 42.52 94.57 w=79.73 noto sans 400 normal 9.00pt #005f5a "1 Scope of services"
+  rect 42.52 95.47 79.73x0.45 #005f5a
   text 42.52 109.95 w=84.08 noto sans 400 normal 9.00pt #005f5a "2 Terms of payment"
+  rect 42.52 110.85 84.08x0.45 #005f5a
   text 42.52 125.32 w=39.92 noto sans 400 normal 9.00pt #005f5a "3 Liability"
+  rect 42.52 126.22 39.92x0.45 #005f5a
   text 42.52 140.70 w=85.03 noto sans 400 normal 9.00pt #005f5a "Appendix: signature"
+  rect 42.52 141.60 85.03x0.45 #005f5a
   text 42.52 161.00 w=94.73 noto sans 400 normal 8.00pt #1447e6 "example.com/agreement"
+  rect 42.52 161.80 94.73x0.40 #1447e6
   text 146.25 161.00 w=78.30 noto sans 400 normal 8.00pt #1447e6 "office@example.com"
+  rect 146.25 161.80 78.30x0.40 #1447e6
   text 233.55 161.00 w=59.07 noto sans 400 normal 8.00pt #1447e6 "+49 000 000000"
+  rect 233.55 161.80 59.07x0.40 #1447e6
   text 42.52 186.97 w=97.82 noto sans 700 normal 10.50pt #0b4f4a "1 Scope of services"
   text 42.52 206.07 w=326.31 noto sans 400 normal 9.00pt #000000 "Scope of services, paragraph 1. This placeholder text stands in for the clauses"
   text 42.52 218.45 w=328.51 noto sans 400 normal 9.00pt #000000 "of a framework agreement; its only purpose is to fill the page so that chapters"

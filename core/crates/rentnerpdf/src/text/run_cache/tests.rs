@@ -15,8 +15,8 @@ use harfrust::Language;
 use super::{
     Lookup, MAX_CACHED_RUN_BYTES, RawGlyph, RunCache, RunKey, context_after, context_before,
 };
-use crate::text::FontId;
 use crate::text::fonts::Variation;
+use crate::text::{FontId, NumericSpacing, NumericVariants};
 
 static DEFAULT_INSTANCE: Variation = Variation::DEFAULT;
 
@@ -28,6 +28,7 @@ fn key<'a>(text: &'a str, language: Option<&'a Language>) -> RunKey<'a> {
         script: *b"Latn",
         language,
         ligatures: true,
+        numeric: NumericVariants::default(),
         text,
         pre: "",
         post: "",
@@ -89,6 +90,13 @@ fn a_run_is_found_by_every_input_of_shaping() {
         },
         RunKey {
             ligatures: false,
+            ..base
+        },
+        RunKey {
+            numeric: NumericVariants {
+                spacing: NumericSpacing::Tabular,
+                ..NumericVariants::default()
+            },
             ..base
         },
         RunKey {

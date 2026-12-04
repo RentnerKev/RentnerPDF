@@ -35,7 +35,8 @@ pub(crate) use decl::{
     Size, TextTransform, Track, TrackBreadth, VerticalAlign,
 };
 pub(crate) use document::{
-    ColumnWidth, DocumentStyles, LineHeight, NodeStyle, PageStyle, TextStyle, style_document,
+    ColumnWidth, DocumentStyles, LineHeight, NodeStyle, PageStyle, TextDecorations, TextStyle,
+    style_document,
 };
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use units::Length;

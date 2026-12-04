@@ -13,9 +13,11 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use super::color::{Color, parse_color};
-use super::number::{Scanner, Unit, parse_length, parse_numbers};
+use super::number::{Length, Scanner, Unit, parse_length, parse_numbers};
 use super::path::{PathBuilder, bounds, parse_path_data};
-use super::transform::{Matrix, parse_transform, sin_cos_degrees};
+use super::transform::{
+    Matrix, TransformError, parse_origin, parse_transform, parse_transform_list,
+};
 use super::{Converted, convert};
 use crate::cancel::CancelToken;
 use crate::display::{
@@ -123,24 +125,6 @@ fn colors_cover_css_notations() {
     assert_eq!(parse_color("nocolor"), None);
     assert_eq!(parse_color("#12345"), None);
     assert_eq!(parse_color("hsl(0.5turn 100% 50%)"), None);
-}
-
-#[test]
-fn trigonometry_is_exact_at_right_angles() {
-    for (degrees, expected) in [
-        (0.0, (0.0, 1.0)),
-        (90.0, (1.0, 0.0)),
-        (180.0, (0.0, -1.0)),
-        (270.0, (-1.0, 0.0)),
-        (-90.0, (-1.0, 0.0)),
-        (450.0, (1.0, 0.0)),
-    ] {
-        assert_eq!(sin_cos_degrees(degrees), expected, "{degrees}°");
-    }
-    let (sin, cos) = sin_cos_degrees(30.0);
-    assert!((sin - 0.5).abs() < 1e-15 && (cos - 0.75_f64.sqrt()).abs() < 1e-15);
-    let (sin, cos) = sin_cos_degrees(-137.25);
-    assert!((sin * sin + cos * cos - 1.0).abs() < 1e-15);
 }
 
 #[test]
@@ -637,6 +621,167 @@ fn span_opacity_groups_follow_the_text_tree() {
         ["A", "half", "B", "quarter", "C", "end", "D", "end", "E"]
     );
     assert!(texts(&converted).last().unwrap().x < 90.0);
+}
+
+/// The transforms a drawing pushes, in order.
+fn pushed_transforms(converted: &Converted) -> Vec<[f32; 6]> {
+    converted
+        .drawing
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            VectorOp::PushTransform(affine) => Some(affine.0),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn css_transforms_take_units_and_the_attribute_syntax() {
+    let close = |a: Option<Matrix>, b: Matrix| {
+        let a = a.expect("valid");
+        [
+            a.a - b.a,
+            a.b - b.b,
+            a.c - b.c,
+            a.d - b.d,
+            a.e - b.e,
+            a.f - b.f,
+        ]
+        .iter()
+        .all(|delta| delta.abs() < 1e-9)
+    };
+    let quarter = parse_transform("rotate(90)").expect("valid");
+    for turn in [
+        "rotate(90deg)",
+        "rotate(0.25turn)",
+        "rotate(100grad)",
+        "rotateZ(90deg)",
+    ] {
+        assert!(close(parse_transform(turn), quarter), "{turn}");
+    }
+    assert!(close(
+        parse_transform("rotate(1.5707963267948966rad)"),
+        quarter
+    ));
+    assert_eq!(
+        parse_transform("translateX(10px) translateY(3pt)"),
+        Some(Matrix::translate(10.0, 4.0))
+    );
+    assert_eq!(
+        parse_transform("translate(10px, 3pt) scale(50%, 2)"),
+        Some(Matrix::new(0.5, 0.0, 0.0, 2.0, 10.0, 4.0))
+    );
+    assert!(close(
+        parse_transform("skew(45deg)"),
+        Matrix::new(1.0, 0.0, 1.0, 1.0, 0.0, 0.0)
+    ));
+    assert!(close(
+        parse_transform("skew(0, 45deg)"),
+        Matrix::new(1.0, 1.0, 0.0, 1.0, 0.0, 0.0)
+    ));
+    // Relative lengths wait for the element's font size and viewport.
+    assert_eq!(parse_transform("translate(1em)"), None);
+    assert!(parse_transform_list("translate(1em, 10%)").is_ok());
+    assert!(parse_transform_list("none").is_ok_and(|list| list.is_none()));
+    assert_eq!(
+        parse_transform_list("rotateX(10deg)"),
+        Err(TransformError::ThreeD)
+    );
+    for invalid in [
+        "rotate(10px)",
+        "translate(10deg)",
+        "scale(2px)",
+        "matrix(1 0 0 1 5px 6)",
+    ] {
+        assert_eq!(
+            parse_transform_list(invalid),
+            Err(TransformError::Invalid),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
+fn transform_origins_follow_css_keyword_order() {
+    let percent = |x: f64, y: f64| Some((Length::percent(x), Length::percent(y)));
+    assert_eq!(parse_origin("center"), percent(50.0, 50.0));
+    assert_eq!(parse_origin("top"), percent(50.0, 0.0));
+    assert_eq!(parse_origin("top left"), percent(0.0, 0.0));
+    assert_eq!(parse_origin("right center"), percent(100.0, 50.0));
+    assert_eq!(
+        parse_origin("10px bottom 0"),
+        Some((
+            Length {
+                value: 10.0,
+                unit: Unit::Px
+            },
+            Length::percent(100.0)
+        ))
+    );
+    for invalid in ["top 10px", "left right", "1 2 3%", "1 2 3 4", ""] {
+        assert_eq!(parse_origin(invalid), None, "{invalid}");
+    }
+}
+
+#[test]
+fn css_transforms_replace_the_attribute_in_the_cascade() {
+    let converted = draw(
+        r##"<style>.turn { transform: rotate(90deg); transform-origin: 10px 10px }</style>
+        <defs><clipPath id="c" style="transform: translateX(5px)"><rect width="10" height="10"/></clipPath></defs>
+        <rect class="turn" width="10" height="10" transform="translate(50 0)"/>
+        <rect width="10" height="10" transform="translate(50 0)" style="transform: translate(1em, 10%)"/>
+        <rect width="10" height="10" transform="scale(2)" style="transform: none"/>
+        <rect width="10" height="10" style="transform: scale(2); transform-origin: center"/>
+        <rect width="10" height="10" transform="translate(5 5)" style="transform: rotateY(30deg)"/>
+        <rect width="10" height="10" style="transform-box: fill-box"/>
+        <rect width="20" height="20" clip-path="url(#c)"/>"##,
+    );
+    assert_eq!(
+        pushed_transforms(&converted),
+        [
+            // The rule wins over the attribute and turns about its origin.
+            [0.0, 1.0, -1.0, 0.0, 20.0, 0.0],
+            // `1em` of the default font size, 10 % of the viewport height.
+            [1.0, 0.0, 0.0, 1.0, 12.0, 10.0],
+            // `none` removed the attribute's scale; `center` is the
+            // viewport's center (`transform-box: view-box`).
+            [2.0, 0.0, 0.0, 2.0, -50.0, -50.0],
+            // A 3D transform is ignored, so the attribute stays.
+            [1.0, 0.0, 0.0, 1.0, 5.0, 5.0],
+        ]
+    );
+    let clip = converted.drawing.ops.iter().find_map(|op| match op {
+        VectorOp::PushClip(VectorClip::Path(path, _)) => Some(path),
+        _ => None,
+    });
+    assert_eq!(
+        clip.map(|path| path.segments[0]),
+        Some(Segment::MoveTo(5.0, 0.0)),
+        "the clip path's own transform"
+    );
+    for feature in ["3D transforms", "transform-box"] {
+        assert!(
+            converted
+                .warnings
+                .iter()
+                .any(|warning| warning.contains(feature)),
+            "{feature}: {:?}",
+            converted.warnings
+        );
+    }
+}
+
+#[test]
+fn root_css_transform_replaces_its_attribute() {
+    let markup = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"
+                         transform="translate(9 9)" style="transform: translate(2px, 3px)">
+                         <rect width="1" height="1"/></svg>"#;
+    let converted = convert_with(markup, &Limits::default()).expect("SVG");
+    assert_eq!(
+        pushed_transforms(&converted),
+        [[1.0, 0.0, 0.0, 1.0, 2.0, 3.0]]
+    );
 }
 
 #[test]

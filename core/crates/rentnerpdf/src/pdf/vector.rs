@@ -201,7 +201,7 @@ fn draw_text(
     Ok(())
 }
 
-fn build(path: &VectorPath) -> Option<Path> {
+pub(super) fn build(path: &VectorPath) -> Option<Path> {
     let mut builder = PathBuilder::new();
     for segment in &path.segments {
         match *segment {
@@ -230,7 +230,7 @@ fn color(rgb: [f32; 3]) -> rgb::Color {
     rgb::Color::new(channel(rgb[0]), channel(rgb[1]), channel(rgb[2]))
 }
 
-fn fill_rule(rule: FillRule) -> PdfFillRule {
+pub(super) fn fill_rule(rule: FillRule) -> PdfFillRule {
     match rule {
         FillRule::NonZero => PdfFillRule::NonZero,
         FillRule::EvenOdd => PdfFillRule::EvenOdd,
@@ -305,11 +305,7 @@ fn pdf_stroke(stroke: &VectorStroke) -> PdfStroke {
         paint: paint(&stroke.paint),
         width: stroke.width,
         miter_limit: stroke.miter_limit,
-        line_cap: match stroke.cap {
-            LineCap::Butt => PdfLineCap::Butt,
-            LineCap::Round => PdfLineCap::Round,
-            LineCap::Square => PdfLineCap::Square,
-        },
+        line_cap: line_cap(stroke.cap),
         line_join: match stroke.join {
             LineJoin::Miter => PdfLineJoin::Miter,
             LineJoin::Round => PdfLineJoin::Round,
@@ -320,5 +316,13 @@ fn pdf_stroke(stroke: &VectorStroke) -> PdfStroke {
             array: array.clone(),
             offset: *offset,
         }),
+    }
+}
+
+pub(super) fn line_cap(cap: LineCap) -> PdfLineCap {
+    match cap {
+        LineCap::Butt => PdfLineCap::Butt,
+        LineCap::Round => PdfLineCap::Round,
+        LineCap::Square => PdfLineCap::Square,
     }
 }
