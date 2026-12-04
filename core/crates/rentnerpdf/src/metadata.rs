@@ -1,7 +1,7 @@
 //! Document metadata for the info dictionary and XMP (D-20): title, author,
 //! subject, keywords, language, creator, the producer and the optional
-//! creation date, and the Factur-X / ZUGFeRD descriptor with its PDF/A
-//! extension schema.
+//! creation date, the Factur-X / ZUGFeRD descriptor with its PDF/A
+//! extension schema, and custom XMP schemas (`xmp`).
 //!
 //! The engine never reads the clock: without `creationDate` the PDF has no
 //! date, so the same input always gives the same bytes.
@@ -12,13 +12,17 @@ use krilla::metadata::{DateTime, Metadata};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{FacturX, Meta};
 
-/// The Factur-X XMP namespace, which ZUGFeRD uses since version 2.1.
+mod xmp;
+
+/// The Factur-X XMP namespace, which ZUGFeRD uses since version 2.1. The
+/// descriptor's `fx:Version` stays `1.0` in every later version of both
+/// (Factur-X 1.0x, ZUGFeRD 2.x).
 const FACTUR_X_URI: &str = "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#";
 
-/// The krilla metadata of a validated document: `meta` and, for an
-/// electronic invoice, its Factur-X descriptor.
+/// The krilla metadata of a validated document: `meta` with its custom XMP
+/// schemas and, for an electronic invoice, its Factur-X descriptor.
 pub(crate) fn metadata(meta: &Meta, factur_x: Option<&FacturX>) -> Metadata {
-    let mut metadata = info(meta);
+    let mut metadata = xmp::add(info(meta), &meta.xmp);
     if let Some(factur_x) = factur_x {
         let namespace = Namespace::new("fx", FACTUR_X_URI);
         // The property descriptions of the Factur-X specification (1.0,
@@ -91,9 +95,11 @@ fn info(meta: &Meta) -> Metadata {
 ///
 /// [`ErrorCode::InvalidDocument`] at `meta.creationDate` for a date that is
 /// not `YYYY-MM-DD` with an optional time and offset, at `meta.lang` for a
-/// value that is not a BCP 47 language tag, and at a text field with a
-/// control character other than tab, line feed and carriage return.
+/// value that is not a BCP 47 language tag, at a text field with a control
+/// character other than tab, line feed and carriage return, and at the
+/// field of a custom XMP schema krilla would refuse.
 pub(crate) fn validate(meta: &Meta) -> Result<(), Error> {
+    xmp::validate(&meta.xmp)?;
     if let Some(lang) = meta.lang.as_deref()
         && !is_language_tag(lang)
     {

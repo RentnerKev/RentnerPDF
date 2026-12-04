@@ -16,7 +16,7 @@ use rentnerpdf::ir::{
     Placeholder, Relationship, RowChild, RowNode, RunningTotals, Standard, Style, StyleLength,
     SvgNode, TableChild, TableColumn, TableNode, TableTotals, TextAlign, TextContent,
     TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField,
-    VerticalAlign, ViewNode,
+    VerticalAlign, ViewNode, XmpProperty, XmpSchema, XmpValue,
 };
 use ts_rs::{Config, TS};
 
@@ -25,6 +25,9 @@ fn main() -> std::io::Result<()> {
     let declarations = [
         Document::decl(&config),
         Meta::decl(&config),
+        XmpSchema::decl(&config),
+        XmpProperty::decl(&config),
+        XmpValue::decl(&config),
         Standard::decl(&config),
         Attachment::decl(&config),
         Relationship::decl(&config),

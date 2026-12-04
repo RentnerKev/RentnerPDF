@@ -22,6 +22,7 @@ import type {
     StyleLength,
     TableTotals,
     TextAlign,
+    XmpSchema,
 } from '../../ir/ir.generated.ts'
 import type {
     AttachmentSource,
@@ -89,13 +90,24 @@ export interface DocumentAttributes {
      */
     readonly creationDate?: Date | string
     /**
-     * Standards the PDF conforms to: `'pdf-a-2b'`, `'pdf-a-2u'`,
-     * `'pdf-a-3b'`, `'pdf-a-3u'` or `'pdf-ua-1'` (accessible PDF), or a list
-     * with at most one of each family. The engine validates the document
-     * while writing it; what the standard forbids fails the render with
-     * `STANDARD_VIOLATION`. PDF/UA-1 implies `tagged` and needs `title`,
-     * `lang` and alt text for every image and figure that is not
-     * decorative.
+     * Custom XMP metadata: properties of your own namespaces, for example
+     * `[{ namespace: 'https://example.com/ns/archive/1.0/', prefix:
+     * 'archive', properties: [{ name: 'recordId', value: 'R-2026-0042',
+     * description: 'The record in the archive' }] }]`. Values are text,
+     * numbers, booleans or lists of text. PDF/A-1 to PDF/A-3 need a
+     * `description` of every property.
+     */
+    readonly xmp?: readonly XmpSchema[]
+    /**
+     * Standards the PDF conforms to: a PDF/A level (`'pdf-a-1a'`,
+     * `'pdf-a-1b'`, `'pdf-a-2a'`, `'pdf-a-2b'`, `'pdf-a-2u'`, `'pdf-a-3a'`,
+     * `'pdf-a-3b'`, `'pdf-a-3u'`, `'pdf-a-4'`, `'pdf-a-4f'`, `'pdf-a-4e'`)
+     * or `'pdf-ua-1'` (accessible PDF), or a list with at most one of each
+     * family. The engine validates the document while writing it; what the
+     * standard forbids fails the render with `STANDARD_VIOLATION`.
+     * PDF/UA-1 and the `a` levels imply `tagged` and need `lang` and alt
+     * text for every image and figure that is not decorative; PDF/UA-1
+     * also needs `title` and combines only with PDF/A-2 and PDF/A-3.
      */
     readonly standard?: Standard | readonly Standard[]
     /**
@@ -103,7 +115,7 @@ export interface DocumentAttributes {
      * headings, paragraphs, lists, tables and their header cells, figures
      * with alt text and links, and headers, footers, page numbers and
      * decoration marked as artifacts, so screen readers and reflow work.
-     * Default `false`; `standard: 'pdf-ua-1'` implies it.
+     * Default `false`; `'pdf-ua-1'` and the PDF/A `a` levels imply it.
      */
     readonly tagged?: boolean
     /**
@@ -126,18 +138,19 @@ export interface AttachmentAttributes {
     readonly name: string
     /** The content: bytes, or a string (embedded as UTF-8). */
     readonly src: AttachmentSource
-    /** MIME type, for example `text/xml`. Required by PDF/A-3. */
+    /** MIME type, for example `text/xml`. Required by PDF/A-3 and PDF/A-4. */
     readonly mimeType?: string
-    /** A description viewers show. Required by PDF/A-3. */
+    /** A description viewers show. Required by PDF/A-3 and PDF/A-4. */
     readonly description?: string
     /**
      * How the file relates to the document; default `'Unspecified'`.
-     * Written in PDF/A-3 (`/AFRelationship`).
+     * Written in PDF/A-3 and PDF/A-4 (`/AFRelationship`).
      */
     readonly relationship?: Relationship
     /**
      * The file's modification date, like `creationDate`. Without it the
-     * file has no date; in PDF/A-3 it gets the document's `creationDate`.
+     * file has no date; in PDF/A-3 and PDF/A-4 it gets the document's
+     * `creationDate`.
      */
     readonly modificationDate?: Date | string
 }
@@ -208,7 +221,9 @@ export interface PageAttributes extends BoxAttributes {
     /**
      * Stationery: `{ src: pdfBytes, page: 0 }` draws that page of an existing
      * PDF behind the content of every page this template creates, at its own
-     * size from the top left corner (above `bg-*`, below the content).
+     * size from the top left corner (above `bg-*`, below the content). In a
+     * document with a `standard`, only the native engine draws it; the
+     * WebAssembly engine fails with `UNSUPPORTED_LETTERHEAD`.
      */
     readonly letterhead?: LetterheadInput
     /**

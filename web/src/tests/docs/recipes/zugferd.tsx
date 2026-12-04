@@ -1,7 +1,9 @@
 // Snippets of docs/recipes/zugferd.md: a ZUGFeRD / Factur-X invoice as
-// PDF/A-3b with the caller's EN 16931 XML attached. The snippet test and
-// `bun scripts/validate-pdf.ts` (Mustang in CI) run this file in a
-// directory that holds factur-x.xml (fixtures/zugferd/factur-x.xml).
+// PDF/A-3b on the company's stationery with the caller's EN 16931 XML
+// attached. The snippet test and `bun scripts/validate-pdf.ts` (Mustang in
+// CI) run this file in a directory that holds factur-x.xml
+// (fixtures/zugferd/factur-x.xml) and letterhead.pdf
+// (fixtures/pdf/letterhead.pdf).
 
 // #region invoice
 import { readFile, writeFile } from 'node:fs/promises'
@@ -18,6 +20,9 @@ import {
 // The invoice XML from your billing system. RentnerPDF does not create or
 // check it; it embeds the bytes as they are.
 const xml = await readFile('factur-x.xml')
+// The company's stationery, exported from any program with its fonts
+// embedded. PDF/A draws it again with the engine's own operations.
+const stationery = await readFile('letterhead.pdf')
 
 interface Item {
     readonly description: string
@@ -72,7 +77,11 @@ const invoice = (
         ]}
         facturX={{ conformanceLevel: 'EN 16931' }}
     >
-        <Page size="A4" className="p-[20mm] text-[10pt]">
+        <Page
+            size="A4"
+            letterhead={{ src: stationery }}
+            className="px-[20mm] pt-[45mm] pb-[25mm] text-[10pt]"
+        >
             <Text className="text-[8pt] text-gray-600">
                 Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt
             </Text>

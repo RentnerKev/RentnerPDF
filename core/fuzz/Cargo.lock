@@ -706,6 +706,7 @@ name = "rentnerpdf"
 version = "1.0.2"
 dependencies = [
  "base64",
+ "flate2",
  "gif",
  "harfrust",
  "hayro-syntax",

@@ -27,8 +27,8 @@ facturX?: FacturX,
  * Writes a tagged PDF: a structure tree in reading order (headings,
  * paragraphs, lists, tables with their headers, figures with alt
  * text, links), with headers, footers, page numbers and decoration
- * marked as artifacts. Default `false`; the standard `pdf-ua-1`
- * implies it.
+ * marked as artifacts. Default `false`; the standards `pdf-ua-1`,
+ * `pdf-a-1a`, `pdf-a-2a` and `pdf-a-3a` imply it.
  */
 tagged?: boolean, };
 
@@ -53,9 +53,56 @@ creator?: string,
  * fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
  * no default, so the same input always gives the same bytes.
  */
-creationDate?: string, };
+creationDate?: string, 
+/**
+ * Custom XMP metadata: properties of the caller's own namespaces.
+ */
+xmp?: ReadonlyArray<XmpSchema>, };
 
-export type Standard = "pdf-a-2b" | "pdf-a-2u" | "pdf-a-3b" | "pdf-a-3u" | "pdf-ua-1";
+export type XmpSchema = { 
+/**
+ * The namespace URI, for example `https://example.com/ns/archive/1.0/`;
+ * unique in the document. The namespaces of the XMP schemas the engine
+ * writes itself (Dublin Core, XMP Basic, Adobe PDF, PDF/A, PDF/UA,
+ * Factur-X and the others of the XMP specification) are reserved.
+ */
+namespace: string, 
+/**
+ * The prefix in the XMP packet, for example `archive`: an XML name
+ * without a colon, unique in the document. The prefixes of the
+ * reserved namespaces, `xml` and `xmlns` are reserved.
+ */
+prefix: string, 
+/**
+ * A human-readable name of the schema in the PDF/A extension schema;
+ * default `"<prefix> schema"`.
+ */
+name?: string, 
+/**
+ * The properties in the order they are written; at least one.
+ */
+properties: ReadonlyArray<XmpProperty>, };
+
+export type XmpProperty = { 
+/**
+ * The property name, an XML name without a colon such as `recordId`;
+ * unique in its schema.
+ */
+name: string, 
+/**
+ * The value: text, a number (`Integer` if it is whole, else `Real`), a
+ * boolean or an ordered list of texts (`seq Text`).
+ */
+value: XmpValue, 
+/**
+ * What the property means. PDF/A-1 to PDF/A-3 need it for the PDF/A
+ * extension schema; without a standard it is not written.
+ */
+description?: string, };
+
+export type XmpValue = string | number | boolean | ReadonlyArray<string>;
+
+export type Standard = "pdf-a-1a" | "pdf-a-1b" | "pdf-a-2a" | "pdf-a-2b" | "pdf-a-2u" | "pdf-a-3a" | "pdf-a-3b" | "pdf-a-3u" | "pdf-a-4" | "pdf-a-4f" | "pdf-a-4e" | "pdf-ua-1";
 
 export type Attachment = { 
 /**
@@ -70,23 +117,25 @@ asset: number,
 name: string, 
 /**
  * MIME type, for example `text/xml` or `application/pdf`. Required by
- * PDF/A-3.
+ * PDF/A-3 and PDF/A-4.
  */
 mimeType?: string, 
 /**
- * A description viewers show next to the file. Required by PDF/A-3.
+ * A description viewers show next to the file. Required by PDF/A-3 and
+ * PDF/A-4.
  */
 description?: string, 
 /**
  * How the file relates to the document (`/AFRelationship`); default
- * `Unspecified`. Written in PDF/A-3, whose associated files carry it;
- * other PDFs (PDF 1.7) have no associated files.
+ * `Unspecified`. Written in PDF/A-3 and PDF/A-4 (PDF 2.0), whose
+ * associated files carry it; other PDFs (PDF 1.7) have no associated
+ * files.
  */
 relationship?: Relationship, 
 /**
  * The file's modification date, in the format of `meta.creationDate`.
  * The engine never reads the clock: without it the file has no date,
- * except in PDF/A-3, which requires one and gets the document's
+ * except in PDF/A-3 and PDF/A-4, which get the document's
  * `creationDate`.
  */
 modificationDate?: string, };

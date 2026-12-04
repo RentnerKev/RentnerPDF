@@ -209,26 +209,45 @@ fn factur_x_takes_another_file_name() {
     ));
 }
 
+/// With the `letterhead-redraw` feature (the native binding) letterheads
+/// are drawn again for a standard (tests/letterhead_redraw.rs); without it
+/// (the WebAssembly module) they are refused with their path, before
+/// anything is written. Documents without a standard embed them either way.
+#[test]
+fn letterheads_in_standards_need_the_redraw() {
+    let letter = |fields: &str| {
+        format!(
+            r#"{{"v":1,{fields}"pages":[{{"children":[{{"t":"text","text":"Dear customer"}}]}},{{"first":{{"letterhead":{{"asset":0}}}},"children":[{{"t":"text","text":"Page"}}]}}]}}"#
+        )
+    };
+    let stationery = || vec![fixture("pdf/letterhead.pdf")];
+    let plain = render(&letter(""), stationery()).expect("no standard");
+    assert_eq!(page_count(&plain), 2);
+    for standard in ["pdf-a-1b", "pdf-a-2u", "pdf-a-3b", "pdf-a-4f"] {
+        let json = letter(&format!(r#"{}"standards":["{standard}"],"#, meta("")));
+        let result = render(&json, stationery());
+        if cfg!(feature = "letterhead-redraw") {
+            let pdf = result.expect("redrawn");
+            assert_eq!(page_count(&pdf), 2, "{standard}");
+        } else {
+            let failure = error(result);
+            assert_error(
+                &failure,
+                ErrorCode::UnsupportedLetterhead,
+                "pages[1].first.letterhead",
+            );
+            assert!(failure.message().starts_with(standard), "{failure}");
+            assert!(failure.message().contains("native engine"), "{failure}");
+        }
+    }
+}
+
 #[test]
 fn pdf_a_needs_a_creation_date() {
     let json = document(r#""meta":{"title":"Invoice"},"standards":["pdf-a-2b"],"#);
     let error = error(render(&json, Vec::new()));
     assert_error(&error, ErrorCode::StandardViolation, "meta.creationDate");
     assert!(error.message().contains("pdf-a-2b"), "{error}");
-}
-
-#[test]
-fn pdf_a_refuses_letterheads() {
-    let json = format!(
-        r#"{{"v":1,{}"standards":["pdf-a-3b"],"pages":[{{}},{{"first":{{"letterhead":{{"asset":0}}}}}}]}}"#,
-        meta("")
-    );
-    let error = error(render(&json, vec![fixture("pdf/letterhead.pdf")]));
-    assert_error(
-        &error,
-        ErrorCode::StandardViolation,
-        "pages[1].first.letterhead",
-    );
 }
 
 #[test]
@@ -279,7 +298,7 @@ fn a_document_has_one_pdf_a_level() {
         ErrorCode::InvalidDocument,
         "standards[1]",
     );
-    let unknown = document(&format!(r#"{}"standards":["pdf-a-1b"],"#, meta("")));
+    let unknown = document(&format!(r#"{}"standards":["pdf-a-5b"],"#, meta("")));
     assert_eq!(
         error(render(&unknown, Vec::new())).code(),
         ErrorCode::InvalidDocument
@@ -449,4 +468,175 @@ fn images_svgs_links_and_outlines_render_in_pdf_a() {
     assert!(contains(&pdf, "<pdfaid:part>3</pdfaid:part>"));
     assert!(contains(&pdf, "/Subtype/Link"));
     assert!(contains(&pdf, "/Outlines"));
+}
+
+#[test]
+fn every_pdf_a_level_writes_its_part_conformance_and_version() {
+    // PDF/A-4 has no conformance letter of its own; `f` and `e` are written
+    // as F and E. The accessible levels need the language.
+    for (standard, part, conformance, version) in [
+        ("pdf-a-1a", "1", Some("A"), "%PDF-1.4"),
+        ("pdf-a-1b", "1", Some("B"), "%PDF-1.4"),
+        ("pdf-a-2a", "2", Some("A"), "%PDF-1.7"),
+        ("pdf-a-3a", "3", Some("A"), "%PDF-1.7"),
+        ("pdf-a-4", "4", None, "%PDF-2.0"),
+        ("pdf-a-4f", "4", Some("F"), "%PDF-2.0"),
+        ("pdf-a-4e", "4", Some("E"), "%PDF-2.0"),
+    ] {
+        let json = document(&format!(
+            r#"{}"standards":["{standard}"],"#,
+            meta(r#","lang":"en""#)
+        ));
+        let pdf = render(&json, Vec::new()).unwrap_or_else(|error| panic!("{standard}: {error}"));
+        assert!(pdf.starts_with(version.as_bytes()), "{standard}: version");
+        assert!(
+            contains(&pdf, &format!("<pdfaid:part>{part}</pdfaid:part>")),
+            "{standard}: part"
+        );
+        match conformance {
+            Some(level) => assert!(
+                contains(
+                    &pdf,
+                    &format!("<pdfaid:conformance>{level}</pdfaid:conformance>")
+                ),
+                "{standard}: conformance"
+            ),
+            None => assert!(!contains(&pdf, "<pdfaid:conformance>"), "{standard}"),
+        }
+        let tagged = standard.ends_with('a');
+        assert_eq!(
+            contains(&pdf, "/StructTreeRoot"),
+            tagged,
+            "{standard}: structure tree"
+        );
+    }
+}
+
+#[test]
+fn accessible_pdf_a_levels_need_the_language_and_alt_text() {
+    for standard in ["pdf-a-1a", "pdf-a-2a", "pdf-a-3a"] {
+        let json = document(&format!(r#"{}"standards":["{standard}"],"#, meta("")));
+        let failure = error(render(&json, Vec::new()));
+        assert_error(&failure, ErrorCode::StandardViolation, "meta.lang");
+        assert!(failure.message().contains(standard), "{failure}");
+        let image = format!(
+            r#"{{"v":1,{}"standards":["{standard}"],"pages":[{{"children":[{{"t":"image","asset":0}}]}}]}}"#,
+            meta(r#","lang":"en""#)
+        );
+        let failure = error(render(&image, vec![fixture("images/photo.jpg")]));
+        assert_error(
+            &failure,
+            ErrorCode::StandardViolation,
+            "pages[0].children[0]",
+        );
+        assert!(
+            failure
+                .message()
+                .contains(&format!("{standard} needs alt text")),
+            "{failure}"
+        );
+    }
+    // Unlike PDF/UA-1, they need no title.
+    let untitled = document(&format!(
+        r#""meta":{{"lang":"en",{DATE}}},"standards":["pdf-a-3a"],"#
+    ));
+    render(&untitled, Vec::new()).expect("pdf-a-3a without a title");
+}
+
+#[test]
+fn pdf_a_1_and_pdf_a_4_refuse_attachments() {
+    for (standard, hint) in [
+        ("pdf-a-1b", "pdf-a-3b"),
+        ("pdf-a-1a", "pdf-a-3b"),
+        ("pdf-a-4", "pdf-a-4f"),
+    ] {
+        let json = document(&format!(
+            r#"{}"standards":["{standard}"],{}"#,
+            meta(r#","lang":"en""#),
+            attachment(FULL_ATTACHMENT)
+        ));
+        let error = error(render(&json, vec![xml()]));
+        assert_error(&error, ErrorCode::StandardViolation, "attachments[0]");
+        assert!(error.message().contains(hint), "{standard}: {error}");
+    }
+}
+
+#[test]
+fn pdf_a_4f_and_pdf_a_4e_take_attachments_as_associated_files() {
+    for standard in ["pdf-a-4f", "pdf-a-4e"] {
+        let json = document(&format!(
+            r#"{}"standards":["{standard}"],{}"#,
+            meta(""),
+            attachment(FULL_ATTACHMENT)
+        ));
+        let pdf = render(&json, vec![xml()]).unwrap_or_else(|error| panic!("{standard}: {error}"));
+        assert!(contains(&pdf, "(factur-x.xml)"), "{standard}");
+        assert!(contains(&pdf, "/AFRelationship/Alternative"), "{standard}");
+        assert!(contains(&pdf, "/ModDate"), "{standard}: date");
+    }
+}
+
+#[test]
+fn pdf_ua_1_needs_pdf_1_7() {
+    for (standard, version) in [("pdf-a-1b", "PDF 1.4"), ("pdf-a-4", "PDF 2.0")] {
+        let json = document(&format!(
+            r#"{}"standards":["{standard}","pdf-ua-1"],"#,
+            meta(r#","lang":"en""#)
+        ));
+        let error = error(render(&json, Vec::new()));
+        assert_error(&error, ErrorCode::InvalidDocument, "standards[1]");
+        assert!(error.message().contains(version), "{error}");
+    }
+    for standard in ["pdf-a-2a", "pdf-a-3u"] {
+        let json = document(&format!(
+            r#"{}"standards":["pdf-ua-1","{standard}"],"#,
+            meta(r#","lang":"en""#)
+        ));
+        let pdf = render(&json, Vec::new()).unwrap_or_else(|error| panic!("{standard}: {error}"));
+        assert!(
+            contains(&pdf, "<pdfuaid:part>1</pdfuaid:part>"),
+            "{standard}"
+        );
+    }
+}
+
+#[test]
+fn pdf_a_1_refuses_transparency() {
+    let json = format!(
+        r#"{{"v":1,{}"standards":["pdf-a-1b"],"pages":[{{"children":[{{"t":"view","className":"h-10 w-10 bg-red-500/50"}}]}}]}}"#,
+        meta("")
+    );
+    let error = error(render(&json, Vec::new()));
+    assert_eq!(error.code(), ErrorCode::StandardViolation, "{error}");
+    assert!(error.message().contains("PDF/A-1"), "{error}");
+    let opaque = format!(
+        r#"{{"v":1,{}"standards":["pdf-a-1b"],"pages":[{{"children":[{{"t":"view","className":"h-10 w-10 bg-red-500"}}]}}]}}"#,
+        meta("")
+    );
+    render(&opaque, Vec::new()).expect("opaque content");
+}
+
+#[test]
+fn factur_x_needs_pdf_a_3_not_pdf_a_4() {
+    let json = document(&format!(
+        r#"{}"standards":["pdf-a-4f"],{}"facturX":{{"conformanceLevel":"EN 16931"}},"#,
+        meta(""),
+        attachment(FULL_ATTACHMENT)
+    ));
+    let error = error(render(&json, vec![xml()]));
+    assert_error(&error, ErrorCode::InvalidDocument, "facturX");
+    assert!(error.message().contains("pdf-a-3a"), "{error}");
+    let accessible = document(&format!(
+        r#"{}"standards":["pdf-a-3a"],"facturX":{{"conformanceLevel":"XRECHNUNG","documentFileName":"xrechnung.xml"}},"attachments":[{{"asset":0,"name":"xrechnung.xml"{FULL_ATTACHMENT}}}],"#,
+        meta(r#","lang":"de""#),
+    ));
+    let pdf = render(&accessible, vec![xml()]).expect("pdf-a-3a invoice");
+    assert!(contains(
+        &pdf,
+        "<fx:ConformanceLevel>XRECHNUNG</fx:ConformanceLevel>"
+    ));
+    assert!(contains(
+        &pdf,
+        "<fx:DocumentFileName>xrechnung.xml</fx:DocumentFileName>"
+    ));
 }

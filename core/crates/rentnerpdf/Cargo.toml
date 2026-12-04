@@ -22,11 +22,21 @@ line-break-dictionaries = []
 # license policy. The maintainer kept them optional on 02.12.2026.
 # Experimental and exempt from SemVer in 1.x until promoted.
 hyphenation-dutch = []
+# Letterheads in documents with a standard (PDF/A, PDF/UA): the engine
+# draws the letterhead page again through hayro-interpret, which adds about
+# 3 MB. The native binding enables it; the WebAssembly module leaves it off
+# and refuses such letterheads with `UNSUPPORTED_LETTERHEAD`. Documents
+# without a standard embed letterheads either way.
+letterhead-redraw = ["dep:hayro-interpret"]
 
 [dependencies]
 base64.workspace = true
+# Not used directly: selects the zlib-rs backend krilla and hayro-write
+# compress with in both engines (core/Cargo.toml).
+flate2.workspace = true
 gif.workspace = true
 harfrust.workspace = true
+hayro-interpret = { workspace = true, optional = true }
 hayro-syntax.workspace = true
 icu_properties.workspace = true
 icu_segmenter.workspace = true
@@ -67,6 +77,11 @@ proptest.workspace = true
 [[example]]
 name = "generate-ir-types"
 required-features = ["typescript"]
+
+# The redraw of letterheads for a standard; the native binding's feature.
+[[test]]
+name = "letterhead_redraw"
+required-features = ["letterhead-redraw"]
 
 # The library enforces the panic-related lints in src/lib.rs. Its separate
 # integration tests use assertions and checked fixture setup.

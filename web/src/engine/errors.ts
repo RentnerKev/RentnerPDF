@@ -19,6 +19,7 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
     'INCOMPLETE_RENDER',
     'ABORTED',
     'STANDARD_VIOLATION',
+    'UNSUPPORTED_LETTERHEAD',
     'INTERNAL',
     'ENGINE_CLOSED',
 ])

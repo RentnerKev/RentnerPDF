@@ -96,6 +96,20 @@ const archivedInvoice = (
     </Document>
 )
 
+// A letter on stationery, with or without a standard.
+const letter = (standard?: 'pdf-a-3b' | 'pdf-ua-1') => (
+    <Document
+        title="Letter"
+        lang="de-DE"
+        creationDate="2026-12-01T09:30:00+01:00"
+        standard={standard}
+    >
+        <Page letterhead={{ src: fixture('pdf/letterhead.pdf') }}>
+            <Text>Sehr geehrte Damen und Herren</Text>
+        </Page>
+    </Document>
+)
+
 const documents: [string, () => DocumentInput | typeof invoice][] = [
     ['hello fixture', () => fixtureDocument('hello')],
     ['contract fixture with images', () => fixtureDocument('contract')],
@@ -321,6 +335,32 @@ describe('WebAssembly backend', () => {
             expect(error).toHaveProperty('source.fileName')
             expect((error as RentnerPdfError).source?.fileName).toContain(
                 'parity.test.tsx',
+            )
+        }
+    })
+
+    // The one intended difference between the backends: only the native
+    // engine draws letterheads again for a standard (Cargo feature
+    // `letterhead-redraw`); without a standard both embed them.
+    test('refuses letterheads in documents with a standard, unlike the native backend', async () => {
+        const [native, wasm] = await engines()
+        const embedded = await native.render(letter())
+        expect(Buffer.compare(await wasm.render(letter()), embedded)).toBe(0)
+        for (const standard of ['pdf-a-3b', 'pdf-ua-1'] as const) {
+            // oxlint-disable-next-line no-await-in-loop -- one standard after another
+            const drawn = await native.render(letter(standard))
+            expect(pageCount(drawn)).toBe(1)
+            // oxlint-disable-next-line no-await-in-loop -- one standard after another
+            const refused = await wasm
+                .render(letter(standard))
+                .catch((caught: unknown) => caught)
+            expect(refused).toBeInstanceOf(RentnerPdfError)
+            expect(refused).toMatchObject({
+                code: 'UNSUPPORTED_LETTERHEAD',
+                path: 'pages[0].letterhead',
+            })
+            expect((refused as RentnerPdfError).message).toContain(
+                'render this document with the native engine',
             )
         }
     })

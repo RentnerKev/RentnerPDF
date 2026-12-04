@@ -1,4 +1,4 @@
-// Snippets of docs/usage.md: PDF/A and attachments.
+// Snippets of docs/usage.md: PDF/A, attachments and custom XMP metadata.
 import { createEngine, Document, Page, Text } from '@rentnerkev/pdf'
 
 const csv = 'month;revenue\n2026-11;12500\n'
@@ -27,6 +27,40 @@ const archived = (
 )
 // #endregion standards
 
-const result = await (await createEngine()).renderDetailed(archived)
+// #region xmp
+const filed = (
+    <Document
+        title="Letter to Beispiel AG"
+        creationDate="2026-12-01T09:30:00+01:00"
+        standard="pdf-a-2b"
+        xmp={[
+            {
+                namespace: 'https://example.com/ns/archive/1.0/',
+                prefix: 'archive',
+                properties: [
+                    {
+                        name: 'recordId',
+                        value: 'R-2026-0042',
+                        description: 'The record in the archive',
+                    },
+                    {
+                        name: 'retentionYears',
+                        value: 10,
+                        description: 'How long the letter is kept',
+                    },
+                ],
+            },
+        ]}
+    >
+        <Page className="p-page">
+            <Text>Dear customer,</Text>
+        </Page>
+    </Document>
+)
+// #endregion xmp
 
-export { result }
+const engine = await createEngine()
+const result = await engine.renderDetailed(archived)
+const xmpResult = await engine.renderDetailed(filed)
+
+export { result, xmpResult }

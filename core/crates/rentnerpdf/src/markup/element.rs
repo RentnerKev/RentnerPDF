@@ -243,6 +243,7 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
                 values::json(value).map(|attachments| document.attachments = attachments)
             }
             "factur-x" => set(&mut document.factur_x, values::json(value)),
+            "xmp" => values::json(value).map(|xmp| meta.xmp = xmp),
             _ => return None,
         })
     })?;

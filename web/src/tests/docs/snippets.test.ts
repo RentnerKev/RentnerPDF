@@ -258,6 +258,15 @@ describe('usage snippets', () => {
         const text = pdf.toString('latin1')
         expect(text).toContain('<pdfaid:part>3</pdfaid:part>')
         expect(text).toContain('/AFRelationship/Data')
+        const filed = Buffer.from(
+            cleanResult('usage/standards.tsx', 'xmpResult').pdf,
+        ).toString('latin1')
+        expect(filed).toContain(
+            '<archive:retentionYears>10</archive:retentionYears>',
+        )
+        expect(filed).toContain(
+            '<pdfaProperty:name>recordId</pdfaProperty:name>',
+        )
     })
 
     test('batch renders one PDF per customer', () => {
@@ -386,7 +395,7 @@ describe('PDFKit migration snippets', () => {
 })
 
 describe('recipe snippets', () => {
-    test('the ZUGFeRD invoice is PDF/A-3b with its XML attached', () => {
+    test('the ZUGFeRD invoice is PDF/A-3b on stationery with its XML attached', () => {
         const result = cleanResult('recipes/zugferd.tsx')
         expect(result.pageCount).toBe(1)
         const pdf = readFileSync(join(workspace, 'RE-2026-0042.pdf'))

@@ -1237,9 +1237,11 @@ version = "1.0.2"
 dependencies = [
  "base64",
  "fearless_simd 0.7.0",
+ "flate2",
  "gif",
  "harfrust",
  "hayro",
+ "hayro-interpret",
  "hayro-syntax",
  "hypher",
  "icu_properties",

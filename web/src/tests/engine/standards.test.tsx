@@ -1,6 +1,7 @@
-// PDF/A, attachments and the Factur-X descriptor through the TypeScript
-// API: the `Document` props, the factory, the encoder's asset buffers,
-// errors with code and path, and the React path. The Rust tests check the
+// PDF/A, attachments, letterheads, custom XMP metadata and the Factur-X
+// descriptor through the TypeScript API: the `Document` props, the factory,
+// the encoder's asset buffers, errors with code and path, and the React
+// path. The Rust tests check the
 // PDF objects in detail; veraPDF and Mustang validate the output in CI.
 import { describe, expect, test } from 'bun:test'
 import { encodeDocument } from '../../engine/encode.ts'
@@ -45,6 +46,25 @@ const invoice = (
         </Page>
     </Document>
 )
+
+const archive = [
+    {
+        namespace: 'https://example.com/ns/archive/1.0/',
+        prefix: 'archive',
+        properties: [
+            {
+                name: 'recordId',
+                value: 'R-2026-0042',
+                description: 'The record in the archive',
+            },
+            {
+                name: 'tags',
+                value: ['letter', 'customer'],
+                description: 'Search tags',
+            },
+        ],
+    },
+] as const
 
 const failure = async (promise: Promise<unknown>): Promise<unknown> =>
     promise.then(
@@ -156,18 +176,112 @@ describe('standards', () => {
             code: 'STANDARD_VIOLATION',
             path: 'meta.creationDate',
         })
-        const letterhead = await failure(
+        const translucent = await failure(
             engine.render(
-                <Document standard="pdf-a-3b" creationDate={creationDate}>
-                    <Page letterhead={{ src: fixture('pdf/letterhead.pdf') }}>
-                        <Image src={fixture('images/rgb.png')} />
+                <Document standard="pdf-a-1b" creationDate={creationDate}>
+                    <Page>
+                        <Image src={fixture('images/rgba.png')} />
                     </Page>
                 </Document>,
             ),
         )
-        expect(letterhead).toMatchObject({
+        expect(translucent).toMatchObject({
             code: 'STANDARD_VIOLATION',
-            path: 'pages[0].letterhead',
+            path: 'pages[0].children[0]',
+        })
+        const combined = await failure(
+            engine.render(
+                <Document
+                    title="Report"
+                    lang="en"
+                    standard={['pdf-a-4', 'pdf-ua-1']}
+                    creationDate={creationDate}
+                >
+                    <Page />
+                </Document>,
+            ),
+        )
+        expect(combined).toMatchObject({
+            code: 'INVALID_DOCUMENT',
+            path: 'standards[1]',
+        })
+    })
+
+    test('letterheads are drawn again in PDF/A and PDF/UA', async () => {
+        const engine = await createEngine()
+        for (const standard of ['pdf-a-3b', 'pdf-a-4f', 'pdf-ua-1'] as const) {
+            const pdf = pdfText(
+                // oxlint-disable-next-line no-await-in-loop -- one standard after another
+                await engine.render(
+                    <Document
+                        title="Letter"
+                        lang="en"
+                        standard={standard}
+                        creationDate={creationDate}
+                    >
+                        <Page
+                            letterhead={{
+                                src: fixture('pdf/letterhead-features.pdf'),
+                            }}
+                        >
+                            <Image src={fixture('images/rgb.png')} alt="" />
+                        </Page>
+                    </Document>,
+                ),
+            )
+            expect(pdf).not.toContain('/FunctionType 4')
+            expect(pdf).toContain(
+                standard === 'pdf-ua-1' ? '<pdfuaid:part>1' : '<pdfaid:part>',
+            )
+        }
+    })
+
+    test('custom XMP metadata reaches the PDF through JSX, the factory and React', async () => {
+        const engine = await createEngine()
+        const letter = (
+            <Document
+                title="Letter"
+                creationDate={creationDate}
+                standard="pdf-a-2b"
+                xmp={archive}
+            >
+                <Page>
+                    <Text>Dear customer</Text>
+                </Page>
+            </Document>
+        )
+        const pdf = await engine.render(letter)
+        const written = pdfText(pdf)
+        expect(written).toContain(
+            '<archive:recordId>R-2026-0042</archive:recordId>',
+        )
+        expect(written).toContain('<pdfaProperty:valueType>seq Text<')
+        const react = await renderToPdf(toReact(letter), { engine })
+        expect(Buffer.compare(react, pdf)).toBe(0)
+        const built = document({ xmp: archive }, [page({}, [text('x')])])
+        expect(built.meta?.xmp).toEqual(archive)
+        // The factory copies the lists, so the caller's arrays stay apart.
+        expect(built.meta?.xmp?.[0]?.properties[1]?.value).not.toBe(
+            archive[0].properties[1].value,
+        )
+        const reserved = await failure(
+            engine.render(
+                <Document
+                    xmp={[
+                        {
+                            namespace: 'http://purl.org/dc/elements/1.1/',
+                            prefix: 'dcx',
+                            properties: [{ name: 'title', value: 'x' }],
+                        },
+                    ]}
+                >
+                    <Page />
+                </Document>,
+            ),
+        )
+        expect(reserved).toMatchObject({
+            code: 'INVALID_DOCUMENT',
+            path: 'meta.xmp[0].namespace',
         })
     })
 

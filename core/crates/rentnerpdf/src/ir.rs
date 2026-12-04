@@ -10,6 +10,7 @@ mod style;
 mod table;
 mod tagged;
 mod template;
+mod xmp;
 
 use std::fmt;
 
@@ -34,6 +35,7 @@ pub use table::{
 };
 pub(crate) use template::{MAX_NUMBERING_START, RegionKind, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};
+pub use xmp::{XmpProperty, XmpSchema, XmpValue};
 
 /// IR version this engine reads.
 pub const IR_VERSION: u32 = 1;
@@ -87,18 +89,23 @@ pub struct Document {
     /// Writes a tagged PDF: a structure tree in reading order (headings,
     /// paragraphs, lists, tables with their headers, figures with alt
     /// text, links), with headers, footers, page numbers and decoration
-    /// marked as artifacts. Default `false`; the standard `pdf-ua-1`
-    /// implies it.
+    /// marked as artifacts. Default `false`; the standards `pdf-ua-1`,
+    /// `pdf-a-1a`, `pdf-a-2a` and `pdf-a-3a` imply it.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub tagged: Option<bool>,
 }
 
 impl Document {
-    /// Whether the PDF gets a structure tree (`tagged` or PDF/UA-1).
+    /// Whether the PDF gets a structure tree (`tagged`, PDF/UA-1 or an
+    /// accessible PDF/A level).
     #[must_use]
     pub fn is_tagged(&self) -> bool {
-        self.tagged == Some(true) || self.is_pdfua()
+        self.tagged == Some(true)
+            || self
+                .standards
+                .iter()
+                .any(|standard| standard.requires_tagging())
     }
 
     /// Whether the document selects PDF/UA-1.
@@ -172,6 +179,10 @@ pub struct Meta {
     #[serde(rename = "creationDate")]
     #[cfg_attr(feature = "typescript", ts(as = "_", rename = "creationDate"))]
     pub creation_date: Option<String>,
+    /// Custom XMP metadata: properties of the caller's own namespaces.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<XmpSchema>>", optional))]
+    pub xmp: Vec<XmpSchema>,
 }
 
 /// An entry of the document outline (bookmarks). Text nodes with a heading

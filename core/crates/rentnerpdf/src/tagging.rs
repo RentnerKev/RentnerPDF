@@ -1,6 +1,7 @@
-//! Tagged PDF and PDF/UA-1: what the IR's `role`, `alt` and `scope` fields
-//! mean in the structure tree, and the checks a tagged document must pass
-//! before layout (roles, alt text, the PDF/UA metadata).
+//! Tagged PDF, PDF/UA-1 and the accessible PDF/A levels: what the IR's
+//! `role`, `alt` and `scope` fields mean in the structure tree, and the
+//! checks a tagged document must pass before layout (roles, alt text, the
+//! title and language these standards need).
 //!
 //! Layout gives every box the [`Role`] of its node (`layout/structure`
 //! builds the structure tree from them) and the writer turns that tree into
@@ -9,7 +10,7 @@
 use std::collections::HashSet;
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, Node, TableChild};
+use crate::ir::{Document, Node, Standard, TableChild};
 use crate::table::row_cells;
 use crate::warning::{Warning, WarningCode};
 
@@ -166,23 +167,29 @@ pub(crate) fn cell_role(role: Option<&str>) -> Option<Role> {
 ///
 /// # Errors
 ///
-/// [`ErrorCode::StandardViolation`] for PDF/UA-1 without `meta.title` or
-/// `meta.lang`, with a letterhead (krilla does not embed PDF pages in
-/// PDF/UA) or with a missing alt text; [`ErrorCode::InvalidDocument`] in
-/// `strict` mode for a missing alt text or an unknown role.
+/// [`ErrorCode::StandardViolation`] for PDF/UA-1 without `meta.title`, for
+/// PDF/UA-1 and the accessible PDF/A levels without `meta.lang` or with a
+/// missing alt text; [`ErrorCode::InvalidDocument`] in `strict` mode for a
+/// missing alt text or an unknown role.
 pub(crate) fn check(document: &Document, strict: bool) -> Result<Vec<Warning>, Error> {
     if !document.is_tagged() {
         return Ok(Vec::new());
     }
-    let pdfua = document.is_pdfua();
-    if pdfua {
-        check_pdfua(document)?;
+    // PDF/UA-1 first: its messages name the stricter requirements.
+    let standard = document
+        .standards
+        .iter()
+        .filter(|standard| standard.requires_tagging())
+        .min_by_key(|standard| **standard != Standard::PdfUa1)
+        .copied();
+    if let Some(standard) = standard {
+        check_metadata(document, standard)?;
     }
     let mut checker = Checker {
         warnings: Vec::new(),
         roles: HashSet::new(),
         strict,
-        pdfua,
+        standard,
     };
     for (index, page) in document.pages.iter().enumerate() {
         let path = format!("pages[{index}]");
@@ -194,32 +201,26 @@ pub(crate) fn check(document: &Document, strict: bool) -> Result<Vec<Warning>, E
     Ok(checker.warnings)
 }
 
-/// PDF/UA-1's document-level requirements.
-fn check_pdfua(document: &Document) -> Result<(), Error> {
+/// The document-level requirements of a standard that requires tagging:
+/// a title for PDF/UA-1, the language for all of them.
+fn check_metadata(document: &Document, standard: Standard) -> Result<(), Error> {
     let missing = |field: &str| field.trim().is_empty();
-    if document.meta.title.as_deref().is_none_or(missing) {
+    let name = standard.as_str();
+    if standard == Standard::PdfUa1 && document.meta.title.as_deref().is_none_or(missing) {
         return Err(Error::new(
             ErrorCode::StandardViolation,
-            "pdf-ua-1 needs a document title (`title`), which viewers show in their title bar",
+            format!(
+                "{name} needs a document title (`title`), which viewers show in their title bar"
+            ),
         )
         .at("meta.title"));
     }
     if document.meta.lang.as_deref().is_none_or(missing) {
         return Err(Error::new(
             ErrorCode::StandardViolation,
-            "pdf-ua-1 needs the document language (`lang`), for example `en` or `de-DE`",
+            format!("{name} needs the document language (`lang`), for example `en` or `de-DE`"),
         )
         .at("meta.lang"));
-    }
-    for (index, page) in document.pages.iter().enumerate() {
-        if let Some((path, _)) = page.letterheads(index).into_iter().next() {
-            return Err(Error::new(
-                ErrorCode::StandardViolation,
-                "pdf-ua-1 does not allow letterheads: the engine cannot verify that the embedded \
-                 PDF page is tagged; draw the stationery with views, images or an SVG instead",
-            )
-            .at(path));
-        }
     }
     Ok(())
 }
@@ -240,7 +241,8 @@ struct Checker {
     /// Unknown roles reported so far.
     roles: HashSet<String>,
     strict: bool,
-    pdfua: bool,
+    /// The standard that requires alt text, if any.
+    standard: Option<Standard>,
 }
 
 impl Checker {
@@ -331,10 +333,10 @@ impl Checker {
             "{what} without `alt`: describe it for screen readers, or mark it decorative with \
              `alt=\"\"` or `role=\"artifact\"`"
         );
-        if self.pdfua {
+        if let Some(standard) = self.standard {
             return Err(Error::new(
                 ErrorCode::StandardViolation,
-                format!("pdf-ua-1 needs alt text: {message}"),
+                format!("{} needs alt text: {message}", standard.as_str()),
             )
             .at(path));
         }

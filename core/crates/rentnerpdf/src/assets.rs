@@ -17,6 +17,8 @@ use std::sync::Arc;
 
 pub(crate) use cache::{AssetCache, DEFAULT_MAX_BYTES};
 pub(crate) use pdf::PdfAsset;
+#[cfg(feature = "letterhead-redraw")]
+pub(crate) use pdf::flatten;
 pub(crate) use raster::{RasterImage, read_embedded as read_embedded_raster};
 pub(crate) use svg::SvgImage;
 
@@ -176,6 +178,7 @@ pub(crate) fn load(
         remaining_pixels: context.limits.max_total_image_pixels,
         remaining_letterhead_work: context.limits.max_letterhead_parse_bytes,
         letterhead_pages: HashSet::new(),
+        redraw: document.standards.first().map(|standard| standard.as_str()),
     };
     for (index, page) in document.pages.iter().enumerate() {
         for (path, letterhead) in page.letterheads(index) {
@@ -208,6 +211,10 @@ struct Loader<'a> {
     remaining_pixels: u64,
     remaining_letterhead_work: u64,
     letterhead_pages: HashSet<(u32, usize)>,
+    /// The first standard of a document with one: its letterheads are
+    /// drawn again instead of embedded (`flatten`), or refused without the
+    /// `letterhead-redraw` feature.
+    redraw: Option<&'static str>,
 }
 
 impl Loader<'_> {
@@ -258,7 +265,7 @@ impl Loader<'_> {
             && page < count
         {
             if self.letterhead_pages.insert((letterhead.asset, page))
-                && let Some(pdf) = self.assets.pdf(letterhead.asset)
+                && let Some(Asset::Pdf(pdf)) = self.assets.get(letterhead.asset).cloned()
             {
                 let work = pdf
                     .content_work(
@@ -268,6 +275,10 @@ impl Loader<'_> {
                     )
                     .map_err(|error| error.at(&path))?;
                 self.remaining_letterhead_work -= work;
+                if let Some(standard) = self.redraw {
+                    self.redraw(&pdf, page, standard)
+                        .map_err(|error| error.at(&path))?;
+                }
             }
             return Ok(());
         }
@@ -279,6 +290,52 @@ impl Loader<'_> {
             ),
         )
         .at(format!("{path}.page")))
+    }
+
+    /// Counts what redrawing a letterhead page writes against the
+    /// letterhead and image budgets; refuses pages whose content the
+    /// redraw would lose.
+    #[cfg(feature = "letterhead-redraw")]
+    fn redraw(&mut self, pdf: &PdfAsset, page: usize, standard: &str) -> Result<(), Error> {
+        let limits = self.context.limits;
+        let facts = pdf.redraw_facts(
+            page,
+            self.remaining_letterhead_work,
+            limits.max_letterhead_parse_bytes,
+        )?;
+        self.remaining_letterhead_work -= facts.work;
+        if let Some(problem) = facts.problem {
+            return Err(problem.error(standard));
+        }
+        if facts.largest_image > limits.max_image_pixels {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "an image of the letterhead PDF has {} pixels, the limit is {}",
+                    facts.largest_image, limits.max_image_pixels
+                ),
+            ));
+        }
+        raster::check_total_pixels(
+            facts.pixels,
+            self.remaining_pixels,
+            limits.max_total_image_pixels,
+        )?;
+        self.remaining_pixels -= facts.pixels;
+        Ok(())
+    }
+
+    /// Without the `letterhead-redraw` feature (the WebAssembly module), a
+    /// letterhead cannot be drawn again for a standard, and krilla refuses
+    /// every embedded PDF page under PDF/A and PDF/UA.
+    #[cfg(not(feature = "letterhead-redraw"))]
+    fn redraw(&mut self, _pdf: &PdfAsset, _page: usize, standard: &str) -> Result<(), Error> {
+        Err(Error::new(
+            ErrorCode::UnsupportedLetterhead,
+            format!(
+                "{standard}: the WebAssembly engine cannot draw letterheads in documents with a                  standard; render this document with the native engine, which draws the                  letterhead again so the standard covers it"
+            ),
+        ))
     }
 
     /// Counts `pixels` against the render's image pixel budget.

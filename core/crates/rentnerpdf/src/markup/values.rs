@@ -155,9 +155,14 @@ pub(super) fn keyword<T: DeserializeOwned>(raw: &str) -> Result<T, ValueError> {
 }
 
 /// A JSON value read with the JSON IR's rules for the field.
+///
+/// Read from bytes like the JSON IR (`decode.rs`), so both share one
+/// deserializer per type: `from_str` would compile a second copy of every
+/// IR type's deserializer into the binaries. The text is valid UTF-8 either
+/// way, and both readers report the same values and errors.
 pub(super) fn json<T: DeserializeOwned>(raw: &str) -> Result<T, ValueError> {
     let value = decode(raw)?;
-    serde_json::from_str(&value).map_err(|error| error.to_string())
+    serde_json::from_slice(value.as_bytes()).map_err(|error| error.to_string())
 }
 
 /// Debug ids that React's development build writes: decimal digits.

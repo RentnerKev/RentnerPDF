@@ -7,10 +7,14 @@
 //! hayro-syntax parses without limits, so the work a file can cost is
 //! measured first ([`model`]) and counted against
 //! `Limits::max_letterhead_parse_bytes`, together with the content of every
-//! page a render embeds ([`content`]).
+//! page a render embeds ([`content`]). Documents with a standard draw the
+//! page again instead of embedding it (`flatten`, with the
+//! `letterhead-redraw` feature); what that writes is counted too.
 
 mod content;
 mod decode;
+#[cfg(feature = "letterhead-redraw")]
+pub(crate) mod flatten;
 mod lexer;
 mod meter;
 mod model;
@@ -37,6 +41,9 @@ pub(crate) struct PdfAsset {
     /// The work of embedding a page, by page index, measured on first use
     /// against the engine's budget.
     content: Mutex<HashMap<usize, u64>>,
+    /// What redrawing a page writes, by page index, measured on first use.
+    #[cfg(feature = "letterhead-redraw")]
+    redraws: Mutex<HashMap<usize, flatten::Facts>>,
 }
 
 impl PdfAsset {
@@ -75,6 +82,51 @@ impl PdfAsset {
             .unwrap_or_else(PoisonError::into_inner)
             .insert(index, work);
         Ok(work)
+    }
+
+    /// What redrawing page `index` for a document with a standard writes
+    /// ([`flatten::survey`]); its `work` counts toward the same budget as
+    /// [`PdfAsset::content_work`].
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorCode::LimitExceeded`] beyond the remaining parse budget.
+    #[cfg(feature = "letterhead-redraw")]
+    pub(crate) fn redraw_facts(
+        &self,
+        index: usize,
+        remaining: u64,
+        limit: u64,
+    ) -> Result<flatten::Facts, Error> {
+        let cached = self
+            .redraws
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&index)
+            .copied();
+        let facts = match cached {
+            Some(facts) => facts,
+            None => {
+                let facts = flatten::survey(&self.pdf, index, remaining);
+                if facts.work > remaining {
+                    // Counted only up to this render's remaining budget.
+                    return Err(refused(decode::Refusal::Budget, limit));
+                }
+                self.redraws
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(index, facts);
+                facts
+            }
+        };
+        check_work(facts.work, remaining, limit)?;
+        Ok(facts)
+    }
+
+    /// The parsed file, for redrawing its pages.
+    #[cfg(feature = "letterhead-redraw")]
+    pub(crate) fn source(&self) -> &Pdf {
+        &self.pdf
     }
 }
 
@@ -115,6 +167,8 @@ pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<P
         parse_work,
         pdf,
         content: Mutex::new(HashMap::new()),
+        #[cfg(feature = "letterhead-redraw")]
+        redraws: Mutex::new(HashMap::new()),
     })
 }
 
