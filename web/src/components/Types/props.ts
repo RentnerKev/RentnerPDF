@@ -559,8 +559,9 @@ export type TableCellInput = ({ t: 'cell' } & CellNodeInput) | null | undefined
  * A data table column without its row type, as the factories and
  * components handle it.
  */
-export interface UntypedTableColumn<TCell = TableCellInput>
-    extends TableColumnBase<string, object, TCell> {
+export interface UntypedTableColumn<
+    TCell = TableCellInput,
+> extends TableColumnBase<string, object, TCell> {
     readonly sum?: boolean
     readonly format?: NumberFormat
 }

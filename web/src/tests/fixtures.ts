@@ -99,9 +99,7 @@ const withData = (
             return column
         }),
         data,
-        ...(rowsWithSources === undefined
-            ? {}
-            : { children: rowsWithSources }),
+        ...(rowsWithSources === undefined ? {} : { children: rowsWithSources }),
     } as NodeInput
 }
 

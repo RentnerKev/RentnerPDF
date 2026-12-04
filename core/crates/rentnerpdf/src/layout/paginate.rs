@@ -235,7 +235,11 @@ pub(super) fn paginate(
             let progressed = paginator.placed > 0;
             after_forced_break = std::mem::take(&mut paginator.forced_break);
             let mut fragments = std::mem::take(&mut paginator.fragments);
-            let shift = if place.odd { 0.0 } else { template.mirror_shift };
+            let shift = if place.odd {
+                0.0
+            } else {
+                template.mirror_shift
+            };
             if shift != 0.0 {
                 mirror(tree, template.root, shift, &mut fragments);
             }

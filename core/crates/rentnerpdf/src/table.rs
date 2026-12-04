@@ -276,7 +276,10 @@ impl DataRows {
 
 /// The places of the cells of an element row of a data table: next to
 /// each other, one row high.
-pub(crate) fn data_row_places(row: &RowNode, visual: usize) -> impl Iterator<Item = CellPlace> + '_ {
+pub(crate) fn data_row_places(
+    row: &RowNode,
+    visual: usize,
+) -> impl Iterator<Item = CellPlace> + '_ {
     let mut col = 0_usize;
     row_cells(row).map(move |cell| {
         let col_span = usize::from(cell.col_span.unwrap_or(1).max(1));

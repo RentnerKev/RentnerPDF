@@ -384,7 +384,10 @@ export const typedCellRenderer = [
 export const factoryCellRenderer = table({
     data: items,
     columns: [
-        { key: 'name', cell: (item) => cell({ className: 'italic' }, item.name) },
+        {
+            key: 'name',
+            cell: (item) => cell({ className: 'italic' }, item.name),
+        },
     ],
 })
 

@@ -500,9 +500,7 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
     for row in table.rows.iter().filter(|row| row.section == Section::Body) {
         let positions = row_positions(laid, row.id);
         // Once, or in parts on consecutive pages where rows split.
-        let consecutive = positions
-            .windows(2)
-            .all(|pair| pair[1].0 == pair[0].0 + 1);
+        let consecutive = positions.windows(2).all(|pair| pair[1].0 == pair[0].0 + 1);
         ensure!(
             positions.len() == 1 || (positions.len() > 1 && table.split_rows && consecutive),
             "{} placed {} times on pages {:?}",

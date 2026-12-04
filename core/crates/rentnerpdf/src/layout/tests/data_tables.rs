@@ -534,8 +534,12 @@ fn mixed_rows() -> (Vec<Value>, i64) {
 /// Lays out a data table and the element table with the same rows.
 fn lay_out_pair(data: (Value, Vec<Vec<u8>>), element: Value, height: u16) -> (Laid, Laid) {
     let (table, buffers) = data;
-    let data = try_lay_out_with_assets(&document(height, 1, table, true), buffers, &Limits::default())
-        .unwrap_or_else(|error| panic!("data table: {error}"));
+    let data = try_lay_out_with_assets(
+        &document(height, 1, table, true),
+        buffers,
+        &Limits::default(),
+    )
+    .unwrap_or_else(|error| panic!("data table: {error}"));
     let element = try_lay_out_with_assets(
         &document(height, 1, element, false),
         Vec::new(),
@@ -603,10 +607,13 @@ fn custom_cells_show_their_own_content_like_element_cells() {
     for row in 0..12 {
         let cell = &mut element["children"][row + 1]["children"][1];
         let mut own = custom(row);
-        own["className"] = json!(format!(
-            "text-gray-700 {}",
-            own["className"].as_str().unwrap_or_default()
-        ).trim_end());
+        own["className"] = json!(
+            format!(
+                "text-gray-700 {}",
+                own["className"].as_str().unwrap_or_default()
+            )
+            .trim_end()
+        );
         if own.get("children").is_none() {
             own["children"] = cell["children"].clone();
         }
@@ -617,8 +624,13 @@ fn custom_cells_show_their_own_content_like_element_cells() {
     invariants::check(&data).unwrap();
     let table = "pages[0].children[1]";
     let cell = data.node(&format!("{table}.columns[1].cells[0]"));
-    assert_eq!(data.tree.node(cell).parent, Some(data.node(&format!("{table}.children[0]"))));
-    data.node(&format!("{table}.columns[1].cells[0].children[0].children[1]"));
+    assert_eq!(
+        data.tree.node(cell).parent,
+        Some(data.node(&format!("{table}.children[0]")))
+    );
+    data.node(&format!(
+        "{table}.columns[1].cells[0].children[0].children[1]"
+    ));
     data.node(&format!("{table}.columns[1].cells[2].children[0]"));
 }
 
@@ -659,7 +671,8 @@ fn element_rows_and_custom_cells_are_validated() {
         ),
         (
             Box::new(|table| {
-                table["children"] = json!([{ "t": "row", "children": [{ "t": "cell", "rowSpan": 2 }] }]);
+                table["children"] =
+                    json!([{ "t": "row", "children": [{ "t": "cell", "rowSpan": 2 }] }]);
             }),
             "pages[0].children[0].children[0].children[0].rowSpan",
             "one row",
@@ -707,7 +720,10 @@ fn element_tables_reject_the_fields_of_data_tables() {
     });
     let error = super::try_lay_out(&json.to_string(), &Limits::default()).err();
     let error = error.expect("before on an element table");
-    assert_eq!(error.path(), Some("pages[0].children[0].children[0].before"));
+    assert_eq!(
+        error.path(),
+        Some("pages[0].children[0].children[0].before")
+    );
 }
 
 const WORDS: &[&str] = &[

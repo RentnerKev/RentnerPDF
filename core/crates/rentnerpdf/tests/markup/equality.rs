@@ -206,7 +206,10 @@ fn custom_cells_sit_directly_inside_data_tables() {
         r#"<rpdf-cell column="0"></rpdf-cell></rpdf-row></rpdf-table></rpdf-page></rpdf-document>"#,
     );
     let error = decode(in_row).expect_err("column in a row");
-    assert_eq!(error.path(), Some("pages[0].children[0].children[0].children[0]"));
+    assert_eq!(
+        error.path(),
+        Some("pages[0].children[0].children[0].children[0]")
+    );
     let in_element_table = concat!(
         r#"<rpdf-document><rpdf-page><rpdf-table>"#,
         r#"<rpdf-cell column="0"></rpdf-cell></rpdf-table></rpdf-page></rpdf-document>"#,

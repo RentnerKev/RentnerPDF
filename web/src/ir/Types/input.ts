@@ -82,7 +82,10 @@ export type RowNodeInput = Omit<RowNode, 'children'> & {
  * encoder adds where its cells are in the columnar channel. Custom `cells`
  * may contain image nodes with bytes.
  */
-export type TableColumnInput = Omit<TableColumn, 'text' | 'values' | 'cells'> & {
+export type TableColumnInput = Omit<
+    TableColumn,
+    'text' | 'values' | 'cells'
+> & {
     cells?: readonly ({ t: 'cell' } & CellNodeInput)[]
 }
 

@@ -69,7 +69,8 @@ impl Laid {
 fn boxes_positioned_against_a_table_or_a_cell_stay_with_it_across_pages() {
     // Twelve body rows of 12 pt below a header: nine fit on the first
     // page, three continue below the repeated header.
-    let mut rows = vec![json!({ "t": "row", "header": true, "children": [cell(vec![text("Head")])] })];
+    let mut rows =
+        vec![json!({ "t": "row", "header": true, "children": [cell(vec![text("Head")])] })];
     rows.push(row(vec![cell(vec![
         text("Row 0"),
         // The cell is no containing block: the table is.
@@ -204,7 +205,11 @@ impl Laid {
 }
 
 fn assert_box(actual: (usize, f32, f32, bool, bool), expected: (usize, f32, f32, bool, bool)) {
-    assert_eq!((actual.0, actual.3, actual.4), (expected.0, expected.3, expected.4), "{actual:?}");
+    assert_eq!(
+        (actual.0, actual.3, actual.4),
+        (expected.0, expected.3, expected.4),
+        "{actual:?}"
+    );
     assert_close(actual.1, expected.1);
     assert_close(actual.2, expected.2);
 }
@@ -300,10 +305,13 @@ fn split_rows_count_once_in_the_running_totals() {
         .iter()
         .enumerate()
         .flat_map(|(page, fragments)| {
-            fragments.fragments.iter().filter_map(move |fragment| match &fragment.kind {
-                FragmentKind::Totals { sums, .. } => Some((page, sums.to_vec())),
-                _ => None,
-            })
+            fragments
+                .fragments
+                .iter()
+                .filter_map(move |fragment| match &fragment.kind {
+                    FragmentKind::Totals { sums, .. } => Some((page, sums.to_vec())),
+                    _ => None,
+                })
         })
         .collect();
     // Carried forward on page 1, brought forward on page 2: the split row

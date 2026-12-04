@@ -54,7 +54,9 @@ const tableProps = (
                 ? {
                       ...(column as object),
                       cell: (row: unknown, index: number) =>
-                          toReact(Reflect.apply(render, undefined, [row, index])),
+                          toReact(
+                              Reflect.apply(render, undefined, [row, index]),
+                          ),
                   }
                 : column,
         )

@@ -129,7 +129,10 @@ enum Segment {
     /// A placeholder in a text-only cell: `.children[0].text[k]`.
     CellTextPart(usize),
     /// A custom cell of a data table: `.columns[c].cells[r]`.
-    ColumnCell { column: usize, row: usize },
+    ColumnCell {
+        column: usize,
+        row: usize,
+    },
 }
 
 struct Frame {
@@ -452,17 +455,13 @@ impl<'a> Builder<'a> {
                             .to_owned(),
                     );
                 };
-                let Some(cells) = table.columns.get(column).map(|column| column.cells.len())
-                else {
+                let Some(cells) = table.columns.get(column).map(|column| column.cells.len()) else {
                     return misplaced(format!(
                         "the custom cell's column {column} is not one of the table's {} columns",
                         table.columns.len()
                     ));
                 };
-                Ok(Segment::ColumnCell {
-                    column,
-                    row: cells,
-                })
+                Ok(Segment::ColumnCell { column, row: cells })
             }
             (State::Table(_), _) => misplaced(format!(
                 "<Table> children are <Row> elements; found {}",

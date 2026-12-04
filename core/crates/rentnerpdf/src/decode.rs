@@ -878,7 +878,9 @@ fn check_custom_cells(
         .find_map(|(field, set)| set.then_some(field));
         if let Some(field) = field {
             return Err(invalid(
-                format!("the cells of a data table column take no `{field}`; the column places them and holds their values"),
+                format!(
+                    "the cells of a data table column take no `{field}`; the column places them and holds their values"
+                ),
                 format!("{cell_path}.{field}"),
             ));
         }

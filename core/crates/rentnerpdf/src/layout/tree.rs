@@ -324,10 +324,9 @@ impl BoxTree {
             let node = self.node(current);
             let mut parent = node.parent;
             match node.generated {
-                Some(DATA_ROW) => steps.push(PathStep::Named(format!(
-                    ".rows[{}]",
-                    node.child_index
-                ))),
+                Some(DATA_ROW) => {
+                    steps.push(PathStep::Named(format!(".rows[{}]", node.child_index)))
+                }
                 Some(CUSTOM_CELL) => {
                     let row = parent.map(|row| self.node(row));
                     steps.push(PathStep::Named(format!(
