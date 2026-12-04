@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# Revisit crates.io publication after 1.0 (D-18).
+# Internal engine of the npm package `@rentnerkev/pdf`; not published to crates.io.
 publish = false
 
 [features]
