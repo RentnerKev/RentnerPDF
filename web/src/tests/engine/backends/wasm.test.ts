@@ -2,6 +2,7 @@
 // binding that records its calls; restart.test.ts traps the real module.
 import { describe, expect, test } from 'bun:test'
 import { createWasmBackend } from '../../../engine/backends/wasm.ts'
+import { engineError } from '../../../engine/errors.ts'
 import type { BackendOptions } from '../../../engine/Types/backend.ts'
 import type { WasmBinding } from '../../../wasm/loader.ts'
 
@@ -229,7 +230,7 @@ describe('WebAssembly backend: trap recovery', () => {
         const { binding, log, state } = fakeBinding()
         const backend = createWasmBackend(binding, options())
         state.failOn = 'render'
-        state.fail = new Error('UNSUPPORTED_IMAGE: not a PNG')
+        state.fail = engineError('UNSUPPORTED_IMAGE', 'not a PNG')
         await expect(backend.render(document(7))).rejects.toBe(state.fail)
         expect(log).not.toContain('reset()')
 
@@ -245,7 +246,7 @@ describe('WebAssembly backend: trap recovery', () => {
         const { binding, log, state } = fakeBinding()
         const backend = createWasmBackend(binding, options())
         state.failOn = 'registerFont'
-        state.fail = new Error('UNSUPPORTED_FONT: not a font')
+        state.fail = engineError('UNSUPPORTED_FONT', 'not a font')
         expect(() => backend.registerFont(Uint8Array.of(9))).toThrow(
             'UNSUPPORTED_FONT',
         )

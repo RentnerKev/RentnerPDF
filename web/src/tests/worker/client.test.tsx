@@ -5,7 +5,7 @@
 // registered later take their turn with the renders.
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { Document, Page, Text } from '../../components/components.ts'
-import { RentnerPdfError } from '../../engine/errors.ts'
+import { engineError, RentnerPdfError } from '../../engine/errors.ts'
 import { document, image, page, svg, table, text } from '../../ir/factories.ts'
 import { createWorkerEngine } from '../../worker/client.ts'
 import { isWorkerRequest, WORKER_PROTOCOL } from '../../worker/protocol.ts'
@@ -33,6 +33,11 @@ const settle = async (promise: Promise<unknown>): Promise<unknown> =>
         () => undefined,
         (error: unknown) => error,
     )
+
+/** Data that never arrives: only a signal ends the evaluation. */
+function Pending() {
+    return new Promise<never>(() => undefined)
+}
 
 const hello = document({ title: 'Hello' }, [page({}, [text('Hello')])])
 
@@ -319,8 +324,10 @@ describe('createWorkerEngine', () => {
     test('engine errors become RentnerPdfErrors with path and JSX source', async () => {
         const worker = serve({
             render: () => {
-                throw new Error(
-                    'UNSUPPORTED_CLASS: unknown class pading-4 (at pages[0].children[0])',
+                throw engineError(
+                    'UNSUPPORTED_CLASS',
+                    'unknown class pading-4',
+                    'pages[0].children[0]',
                 )
             },
         })
@@ -365,10 +372,38 @@ describe('createWorkerEngine', () => {
         expect(worker.log.documents).toHaveLength(0)
     })
 
+    test('a signal stops component evaluation on the page; nothing reaches the worker', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const controller = new AbortController()
+        const reason = new Error('newer draft')
+        const rendering = settle(
+            engine.render(
+                <Document>
+                    <Page>
+                        <Pending />
+                    </Page>
+                </Document>,
+                { signal: controller.signal },
+            ),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        controller.abort(reason)
+        expect(await rendering).toMatchObject({
+            code: 'ABORTED',
+            cause: reason,
+        })
+        expect(worker.log.documents).toHaveLength(0)
+        // The engine stays usable.
+        expect(
+            new TextDecoder().decode(await engine.render(hello)),
+        ).toStartWith('%PDF-')
+    })
+
     test('a failed engine creation rejects and closes the worker', async () => {
         const worker = serve({
             open: async () => {
-                throw new Error('UNSUPPORTED_FONT: not a font file')
+                throw engineError('UNSUPPORTED_FONT', 'not a font file')
             },
         })
         const error = await settle(createWorkerEngine({ worker: worker.port }))

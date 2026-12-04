@@ -3,7 +3,15 @@
 // paragraph, so no work outlives an aborted render.
 import { describe, expect, test } from 'bun:test'
 import { createElement } from 'react'
-import { createEngine, RentnerPdfError, render } from '../../index.ts'
+import {
+    createEngine,
+    Document,
+    Page,
+    type PdfNode,
+    RentnerPdfError,
+    render,
+} from '../../index.ts'
+import { jsx } from '../../jsx-runtime.ts'
 import {
     Document as ReactDocument,
     Page as ReactPage,
@@ -11,6 +19,9 @@ import {
     Table as ReactTable,
 } from '../../react.ts'
 import { eventually, labelDocument, longDocument } from './batch-documents.ts'
+
+/** A component whose data never arrives. */
+const Pending = (): Promise<PdfNode> => new Promise(() => undefined)
 
 const settle = async (promise: Promise<unknown>): Promise<unknown> =>
     promise.then(
@@ -108,6 +119,31 @@ describe('cancellation', () => {
                 return rendersActive === 0 && rendersQueued === 0
             }, 2000),
         ).toBe(true)
+    })
+
+    test('a signal stops component evaluation before the engine renders', async () => {
+        const engine = await createEngine()
+        const element = jsx(Document, {
+            children: jsx(Page, { children: jsx(Pending, {}) }),
+        })
+        for (const run of [
+            (signal: AbortSignal) => engine.render(element, { signal }),
+            (signal: AbortSignal) => engine.renderDetailed(element, { signal }),
+        ]) {
+            const pending = new AbortController()
+            const rendering = settle(run(pending.signal))
+            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            await new Promise((resolve) => setTimeout(resolve, 5))
+            pending.abort()
+            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            expect(await rendering).toMatchObject({ code: 'ABORTED' })
+        }
+        const timedOut = await settle(
+            engine.render(element, { signal: AbortSignal.timeout(20) }),
+        )
+        expect(timedOut).toMatchObject({ code: 'ABORTED' })
+        expect(engine.stats().rendersActive).toBe(0)
+        await engine.close()
     })
 
     test('timeoutMs of the React path also stops the engine', async () => {

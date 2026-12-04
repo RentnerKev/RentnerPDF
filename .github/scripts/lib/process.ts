@@ -1,0 +1,102 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { createServer } from 'node:net'
+import { isRecord } from './runtime.ts'
+
+// Child processes of the consumer checks: commands that must succeed,
+// commands whose failure is the expected result, and servers that must
+// answer before a check runs.
+
+/** Runs a program with inherited output; rejects when it fails. */
+export function run(
+    program: string,
+    args: readonly string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+): Promise<void> {
+    return new Promise((resolveRun, rejectRun) => {
+        const child = spawn(program, [...args], { cwd, env, stdio: 'inherit' })
+        child.once('error', rejectRun)
+        child.once('exit', (code) =>
+            code === 0
+                ? resolveRun()
+                : rejectRun(new Error(`${program} ${args.join(' ')} failed`)),
+        )
+    })
+}
+
+/** Runs a program, shows its output and returns its exit code and output. */
+export function runCaptured(
+    program: string,
+    args: readonly string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+): Promise<{ code: number | null; output: string }> {
+    return new Promise((resolveRun, rejectRun) => {
+        const child = spawn(program, [...args], {
+            cwd,
+            env,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        let output = ''
+        const collect = (chunk: Buffer, stream: NodeJS.WriteStream) => {
+            output += chunk.toString()
+            stream.write(chunk)
+        }
+        child.stdout.on('data', (chunk: Buffer) =>
+            collect(chunk, process.stdout),
+        )
+        child.stderr.on('data', (chunk: Buffer) =>
+            collect(chunk, process.stderr),
+        )
+        child.once('error', rejectRun)
+        child.once('close', (code) => resolveRun({ code, output }))
+    })
+}
+
+/** A free TCP port on the loopback interface. */
+export function freePort(): Promise<number> {
+    return new Promise((resolvePort, rejectPort) => {
+        const server = createServer()
+        server.once('error', rejectPort)
+        server.listen(0, '127.0.0.1', () => {
+            const address = server.address()
+            const port = isRecord(address) ? Number(address.port) : 0
+            server.close(() => resolvePort(port))
+        })
+    })
+}
+
+const delay = (ms: number): Promise<void> =>
+    new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
+
+/** Waits until the server answers any request, or fails after `timeoutMs`. */
+export async function waitForServer(
+    url: string,
+    child: ChildProcess,
+    timeoutMs: number,
+): Promise<void> {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+        if (child.exitCode !== null)
+            throw new Error(`The server exited with ${child.exitCode}`)
+        try {
+            // oxlint-disable-next-line no-await-in-loop -- polls one server until it answers
+            await fetch(url, { signal: AbortSignal.timeout(5_000) })
+            return
+        } catch {
+            // oxlint-disable-next-line no-await-in-loop -- polls one server until it answers
+            await delay(250)
+        }
+    }
+    throw new Error(`No answer from ${url} within ${timeoutMs} ms`)
+}
+
+/** Stops a child process and waits until it has exited. */
+export function stopProcess(child: ChildProcess): Promise<void> {
+    if (child.exitCode !== null || child.signalCode !== null)
+        return Promise.resolve()
+    return new Promise((resolveStop) => {
+        child.once('exit', () => resolveStop())
+        child.kill()
+    })
+}

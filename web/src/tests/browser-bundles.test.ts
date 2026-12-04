@@ -41,7 +41,7 @@ const selections = [
         {
             entry,
             symbol: 'serveRenderWorker',
-            budget: 8 * 1024,
+            budget: 8.5 * 1024,
             excluded: ['jsx/evaluate', 'engine/encode', 'worker/client'],
         },
     ]),
@@ -54,7 +54,8 @@ const selections = [
     {
         entry: 'index',
         symbol: 'createEngine',
-        budget: 40 * 1024,
+        // 1.1.0: signals also stop component evaluation.
+        budget: 41 * 1024,
         excluded: ['wasm/node-path'],
     },
 ]

@@ -1,6 +1,7 @@
 // Test doubles for the worker protocol: a backend that records what it
 // receives, a worker served over a MessageChannel in this thread, and a
 // port that records posted messages without a worker behind it.
+import { engineError } from '../../engine/errors.ts'
 import type {
     Backend,
     BackendRenderResult,
@@ -73,8 +74,9 @@ export function fakeBackend(
         stats: unused,
         registerFont: (font) => {
             if (new TextDecoder().decode(font) === 'not a font') {
-                throw new Error(
-                    'UNSUPPORTED_FONT: font 0 is not a valid TrueType or OpenType font',
+                throw engineError(
+                    'UNSUPPORTED_FONT',
+                    'font 0 is not a valid TrueType or OpenType font',
                 )
             }
             log.fonts.push(font)
@@ -127,6 +129,8 @@ export interface RecordingPort extends RenderWorkerPort {
     deliver(data: unknown): void
     /** Fires the worker's `error` event. */
     fail(message: string): void
+    /** Delivers an event of `type` to the page's listeners. */
+    dispatch(type: string, event: RenderWorkerEvent): void
 }
 
 export function recordingPort(): RecordingPort {
@@ -158,6 +162,9 @@ export function recordingPort(): RecordingPort {
         },
         fail: (message) => {
             for (const listener of on('error')) listener({ message })
+        },
+        dispatch: (type, event) => {
+            for (const listener of on(type)) listener(event)
         },
     }
 }
