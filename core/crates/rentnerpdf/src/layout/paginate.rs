@@ -94,6 +94,10 @@ pub(crate) struct Page {
     pub(crate) look: PageLook,
     /// The page's content area.
     pub(crate) area: Area,
+    /// How far the page's content, header and footer moved right: on even
+    /// pages of a template with mirrored margins, the swap of its left and
+    /// right padding.
+    pub(crate) shift: f32,
     pub(crate) fragments: Vec<Fragment>,
 }
 
@@ -224,11 +228,17 @@ pub(super) fn paginate(
             }
             let progressed = paginator.placed > 0;
             after_forced_break = std::mem::take(&mut paginator.forced_break);
+            let mut fragments = std::mem::take(&mut paginator.fragments);
+            let shift = if place.odd { 0.0 } else { template.mirror_shift };
+            if shift != 0.0 {
+                mirror(tree, template.root, shift, &mut fragments);
+            }
             pages.push(Page {
                 template: index,
                 look,
                 area,
-                fragments: std::mem::take(&mut paginator.fragments),
+                shift,
+                fragments,
             });
             match step {
                 // Nothing was left for this page: no empty last page.
@@ -276,6 +286,30 @@ pub(super) fn paginate(
         pages,
         diagnostics: paginator.diagnostics,
     })
+}
+
+/// Moves the content of a page with mirrored margins `shift` to the right:
+/// every fragment but the page root's own, which spans the page, and boxes
+/// positioned against the page by a `left` or `right` inset.
+fn mirror(tree: &BoxTree, root: BoxId, shift: f32, fragments: &mut [Fragment]) {
+    let auto = taffy::LengthPercentageAuto::auto();
+    let page = tree.node(root);
+    for fragment in fragments {
+        let fixed = match fragment.kind {
+            FragmentKind::Positioned => {
+                let inset = &tree.node(fragment.node).style.inset;
+                (inset.left != auto || inset.right != auto)
+                    && page
+                        .hoisted
+                        .iter()
+                        .any(|&hoisted| BoxId::from_node(hoisted) == fragment.node)
+            }
+            _ => fragment.node == root,
+        };
+        if !fixed {
+            fragment.x += shift;
+        }
+    }
 }
 
 fn same_area(a: Area, b: Area) -> bool {

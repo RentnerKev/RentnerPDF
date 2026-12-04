@@ -212,6 +212,10 @@ pub(super) struct PageTemplate {
     pub(super) content_top: f32,
     pub(super) content_bottom: f32,
     pub(super) background: Option<Fill>,
+    /// How far content, headers and footers move right on even pages of the
+    /// document when the template mirrors its margins (`mirrorMargins`):
+    /// the right padding minus the left one; 0 otherwise.
+    pub(super) mirror_shift: f32,
     /// Headers, footers and letterheads of the template and its variants.
     pub(super) variants: Variants,
     pub(super) numbering: Numbering,
@@ -523,6 +527,11 @@ impl Builder<'_> {
             content_top,
             content_bottom,
             background: style.background.map(fill),
+            mirror_shift: if page.mirror_margins.unwrap_or(false) {
+                style.padding.right - style.padding.left
+            } else {
+                0.0
+            },
             variants,
             numbering: Numbering {
                 start: numbering.and_then(|numbering| numbering.start),
@@ -795,13 +804,15 @@ impl Builder<'_> {
                         position: ObjectPosition::CENTER,
                     };
                     let leaf = ImageLeaf::new(image.asset, &natural, &style.computed);
-                    self.push(
+                    let id = self.push(
                         style,
                         NodeRole::Image,
                         Some(parent),
                         index,
                         BoxKind::Image(Box::new(leaf)),
-                    )?
+                    )?;
+                    self.markers(id, &image.markers, None);
+                    id
                 }
                 Node::Svg(svg) => {
                     let asset = self.assets.svg(svg.asset).ok_or_else(|| {
@@ -814,13 +825,15 @@ impl Builder<'_> {
                         position: asset.position,
                     };
                     let leaf = ImageLeaf::new(svg.asset, &natural, &style.computed);
-                    self.push(
+                    let id = self.push(
                         style,
                         NodeRole::Image,
                         Some(parent),
                         index,
                         BoxKind::Image(Box::new(leaf)),
-                    )?
+                    )?;
+                    self.markers(id, &svg.markers, None);
+                    id
                 }
                 Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };

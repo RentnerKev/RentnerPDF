@@ -327,11 +327,13 @@ fn check_node(
             check_class_name(image.class_name.as_deref(), path, limits)?;
             check_style(image.style.as_ref(), path, limits)?;
             check_asset(image.asset, path, bounds)?;
+            check_markers(&image.markers, false, path, bounds, nodes)?;
         }
         Node::Svg(svg) => {
             check_class_name(svg.class_name.as_deref(), path, limits)?;
             check_style(svg.style.as_ref(), path, limits)?;
             check_asset(svg.asset, path, bounds)?;
+            check_markers(&svg.markers, false, path, bounds, nodes)?;
         }
         Node::Table(table) => check_table(table, path, depth, nodes, bounds)?,
     }
@@ -568,6 +570,7 @@ fn check_table(
     let limits = bounds.limits;
     check_class_name(table.class_name.as_deref(), path, limits)?;
     check_style(table.style.as_ref(), path, limits)?;
+    check_markers(&table.markers, false, path, bounds, nodes)?;
     check_classes(
         table.cell_class_name.as_deref(),
         || format!("{path}.cellClassName"),

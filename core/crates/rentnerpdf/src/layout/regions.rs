@@ -68,7 +68,7 @@ pub(super) fn paint_regions(
                 SubtreePlacement {
                     position: Position {
                         page: index,
-                        x: 0.0,
+                        x: page.shift,
                         y,
                     },
                     tags,

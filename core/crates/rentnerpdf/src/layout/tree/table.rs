@@ -52,6 +52,7 @@ impl Builder<'_> {
             index,
             BoxKind::Container,
         )?;
+        self.markers(id, &table.markers, None);
         let lang = table.lang.as_deref().or(lang);
         let repeat_header = table
             .repeat_header

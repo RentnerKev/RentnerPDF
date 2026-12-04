@@ -104,6 +104,14 @@ pub struct TableNode {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<super::BookmarkSetting>,
+    /// Running markers set where the table starts (`{ name, value }`),
+    /// shown by `marker` placeholders in headers and footers.
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(as = "Option<Vec<super::MarkerSet>>", optional)
+    )]
+    pub markers: Vec<super::MarkerSet>,
 }
 
 /// A table child; `t` selects the kind.
