@@ -1,0 +1,127 @@
+import { expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import {
+    checkBuild,
+    guardCases,
+    guardHtml,
+    parseBrowserOptions,
+} from '../../scripts/ci/browser-smoke.ts'
+
+test('parses options with both browsers by default', () => {
+    expect(parseBrowserOptions([])).toEqual({
+        index: resolve('packages/index.json'),
+        browsers: ['chromium', 'firefox'],
+        installBrowsers: false,
+        withDependencies: false,
+    })
+    expect(
+        parseBrowserOptions([
+            '--index',
+            'out/index.json',
+            '--browser',
+            'firefox',
+            '--install-browsers',
+            '--with-deps',
+            '--artifacts',
+            'results',
+        ]),
+    ).toEqual({
+        index: resolve('out/index.json'),
+        browsers: ['firefox'],
+        installBrowsers: true,
+        withDependencies: true,
+        artifacts: resolve('results'),
+    })
+    expect(() => parseBrowserOptions(['--browser', 'webkit'])).toThrow(
+        'Unsupported --browser',
+    )
+})
+
+test('guard pages load their script and each case names its error', () => {
+    expect(guardHtml).toContain('src="/src/guard/main.tsx"')
+    expect(guardCases.map((guard) => guard.name)).toEqual([
+        'renderToPdf() next to usePdf() in the React entry',
+        'createEngine() from the package root',
+        '@rentnerkev/pdf/node',
+    ])
+    for (const guard of guardCases) {
+        expect(guard.source).toContain("from '@rentnerkev/pdf")
+        expect(guard.error).not.toBe('')
+    }
+})
+
+/** A build output with the given scripts and engine files. */
+const build = (
+    scripts: Record<string, string>,
+    engineFiles = true,
+): { dist: string; remove: () => void } => {
+    const dist = mkdtempSync(join(tmpdir(), 'rentnerpdf-dist-'))
+    mkdirSync(join(dist, 'assets'))
+    for (const [name, text] of Object.entries(scripts))
+        writeFileSync(join(dist, 'assets', name), text)
+    if (engineFiles) {
+        mkdirSync(join(dist, 'rentnerpdf/wasm/pkg'), { recursive: true })
+        mkdirSync(join(dist, 'rentnerpdf/fonts'), { recursive: true })
+        for (const path of [
+            'rentnerpdf/wasm/pkg/rentnerpdf_wasm.js',
+            'rentnerpdf/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+            'rentnerpdf/fonts/NotoSans-Regular.ttf',
+        ])
+            writeFileSync(join(dist, path), '')
+    }
+    return {
+        dist,
+        remove: () => rmSync(dist, { recursive: true, force: true }),
+    }
+}
+
+test('accepts engine code only in the render worker', () => {
+    const output = build({
+        'index-a1.js': 'usePdf()',
+        // `@rentnerkev/pdf/wasm-binary?url` for `wasmModule`.
+        'checks-c3.js': 'const url = "/assets/rentnerpdf_wasm_bg-DEQ_z1b.wasm"',
+        'pdf.worker-b2.js': 'import("/rentnerpdf/wasm/pkg/rentnerpdf_wasm.js")',
+    })
+    try {
+        expect(() => checkBuild(output.dist)).not.toThrow()
+    } finally {
+        output.remove()
+    }
+})
+
+test('rejects engine code in a page, a worker without the engine and missing files', () => {
+    const cases: [Record<string, string>, boolean, string][] = [
+        [
+            {
+                'index-a1.js': 'class NativeEngine {}',
+                'pdf.worker-b2.js': 'rentnerpdf_wasm',
+            },
+            true,
+            'assets/index-a1.js: NativeEngine',
+        ],
+        [{ 'index-a1.js': 'usePdf()' }, true, 'one render worker chunk'],
+        [
+            { 'index-a1.js': 'usePdf()', 'pdf.worker-b2.js': 'serve()' },
+            true,
+            'does not load the WebAssembly engine',
+        ],
+        [
+            {
+                'index-a1.js': 'usePdf()',
+                'pdf.worker-b2.js': 'rentnerpdf_wasm',
+            },
+            false,
+            'lacks rentnerpdf/wasm/pkg/rentnerpdf_wasm.js',
+        ],
+    ]
+    for (const [scripts, engineFiles, message] of cases) {
+        const output = build(scripts, engineFiles)
+        try {
+            expect(() => checkBuild(output.dist)).toThrow(message)
+        } finally {
+            output.remove()
+        }
+    }
+})

@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import {
     cpSync,
     existsSync,
@@ -9,13 +9,31 @@ import {
     rmSync,
     writeFileSync,
 } from 'node:fs'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isMain, isRecord, parseJson } from '../lib/runtime.ts'
-import { hostTargetName, validPackageIndex } from '../release/packages.ts'
-import { npmRelay, startLocalRegistry } from './local-registry.ts'
+import {
+    freePort,
+    run,
+    runCaptured,
+    stopProcess,
+    waitForServer,
+} from '../lib/process.ts'
+import { isMain, isRecord } from '../lib/runtime.ts'
+import { hostTargetName } from '../release/packages.ts'
+import {
+    installFixture,
+    routeScope,
+    stagePackages,
+    type StagedPackages,
+} from './staged-fixture.ts'
+import {
+    checkTracedPackage,
+    megabytes,
+    outputFiles,
+    packageFiles,
+    type TracedPackage,
+} from './traced-package.ts'
 
 // Framework consumer check (D-23): installs the staged packages from the
 // local registry into a Vite/Nitro app (the committed TanStack Start
@@ -80,19 +98,6 @@ export function parseFrameworkOptions(
     }
 }
 
-/** A file's text, or `undefined` when it does not exist (one read, no check first). */
-export function readOptional(path: string): string | undefined {
-    try {
-        return readFileSync(path, 'utf8')
-    } catch (error) {
-        if (isRecord(error) && error.code === 'ENOENT') return undefined
-        throw error
-    }
-}
-
-/** Nothing to undo. */
-const keep = (): void => undefined
-
 /** Patterns that only the engine, its loaders or its fonts match. */
 export const engineMarkers: readonly RegExp[] = [
     /NativeEngine/,
@@ -117,68 +122,8 @@ export function clientLeaks(
     })
 }
 
-/** Routes the `@rentnerkev` scope of a Bun project to the local registry. */
-export function scopedBunfig(existing: string, registry: string): string {
-    if (/^\[install\.scopes\]/m.test(existing))
-        throw new Error('bunfig.toml already has [install.scopes]')
-    const separator = existing === '' || existing.endsWith('\n') ? '' : '\n'
-    return `${existing}${separator}\n[install.scopes]\nrentnerkev = "${registry}/"\n`
-}
-
 export const presetRuntime = (preset: Preset): 'node' | 'bun' =>
     preset === 'bun' ? 'bun' : 'node'
-
-function files(directory: string): string[] {
-    return readdirSync(directory, { withFileTypes: true, recursive: true })
-        .filter((entry) => entry.isFile())
-        .map((entry) => join(entry.parentPath, entry.name))
-}
-
-function run(
-    program: string,
-    args: readonly string[],
-    cwd: string,
-    env: NodeJS.ProcessEnv,
-): Promise<void> {
-    return new Promise((resolveRun, rejectRun) => {
-        const child = spawn(program, [...args], { cwd, env, stdio: 'inherit' })
-        child.once('error', rejectRun)
-        child.once('exit', (code) =>
-            code === 0
-                ? resolveRun()
-                : rejectRun(new Error(`${program} ${args.join(' ')} failed`)),
-        )
-    })
-}
-
-/** Runs a program, shows its output and returns its exit code and output. */
-function runCaptured(
-    program: string,
-    args: readonly string[],
-    cwd: string,
-    env: NodeJS.ProcessEnv,
-): Promise<{ code: number | null; output: string }> {
-    return new Promise((resolveRun, rejectRun) => {
-        const child = spawn(program, [...args], {
-            cwd,
-            env,
-            stdio: ['ignore', 'pipe', 'pipe'],
-        })
-        let output = ''
-        const collect = (chunk: Buffer, stream: NodeJS.WriteStream) => {
-            output += chunk.toString()
-            stream.write(chunk)
-        }
-        child.stdout.on('data', (chunk: Buffer) =>
-            collect(chunk, process.stdout),
-        )
-        child.stderr.on('data', (chunk: Buffer) =>
-            collect(chunk, process.stderr),
-        )
-        child.once('error', rejectRun)
-        child.once('close', (code) => resolveRun({ code, output }))
-    })
-}
 
 /**
  * A client page that renders on the page without
@@ -241,57 +186,12 @@ async function checkClientGuard(
     }
 }
 
-function freePort(): Promise<number> {
-    return new Promise((resolvePort, rejectPort) => {
-        const server = createServer()
-        server.once('error', rejectPort)
-        server.listen(0, '127.0.0.1', () => {
-            const address = server.address()
-            const port = isRecord(address) ? Number(address.port) : 0
-            server.close(() => resolvePort(port))
-        })
-    })
-}
-
-const delay = (ms: number): Promise<void> =>
-    new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
-
-/** Waits until the server answers any request, or fails after `timeoutMs`. */
-async function waitForServer(
-    url: string,
-    child: ChildProcess,
-    timeoutMs: number,
-): Promise<void> {
-    const deadline = Date.now() + timeoutMs
-    while (Date.now() < deadline) {
-        if (child.exitCode !== null)
-            throw new Error(`The server exited with ${child.exitCode}`)
-        try {
-            // oxlint-disable-next-line no-await-in-loop -- polls one server until it answers
-            await fetch(url, { signal: AbortSignal.timeout(5_000) })
-            return
-        } catch {
-            // oxlint-disable-next-line no-await-in-loop -- polls one server until it answers
-            await delay(250)
-        }
-    }
-    throw new Error(`No answer from ${url} within ${timeoutMs} ms`)
-}
-
-function stop(child: ChildProcess): Promise<void> {
-    if (child.exitCode !== null || child.signalCode !== null)
-        return Promise.resolve()
-    return new Promise((resolveStop) => {
-        child.once('exit', () => resolveStop())
-        child.kill()
-    })
-}
-
-/** Requests the PDF route and checks the answer. */
-async function checkPdf(
+/** Requests a PDF route and checks the answer and the engine behind it. */
+export async function checkPdf(
     url: string,
     pages: number,
     label: string,
+    backend: 'native' | 'wasm' = 'native',
 ): Promise<void> {
     const response = await fetch(url, { signal: AbortSignal.timeout(120_000) })
     const bytes = new Uint8Array(await response.arrayBuffer())
@@ -303,7 +203,7 @@ async function checkPdf(
         new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
             ? ''
             : 'no %PDF- header',
-        response.headers.get('x-pdf-backend') === 'native'
+        response.headers.get('x-pdf-backend') === backend
             ? ''
             : `backend ${response.headers.get('x-pdf-backend')}`,
         response.headers.get('x-pdf-pages') === String(pages)
@@ -336,14 +236,17 @@ async function serve(
         await waitForServer(`${origin}/`, child, 120_000)
         await checkPdf(`${origin}${options.route}`, options.pages, label)
     } finally {
-        await stop(child)
+        await stopProcess(child)
     }
 }
 
-/** Checks what the build put into `.output` before it runs anywhere. */
-function checkOutput(output: string, preset: Preset): void {
+/**
+ * Checks what the build put into `.output` before it runs anywhere; with
+ * `only`, the output may hold no native binding but that target's.
+ */
+function checkOutput(output: string, preset: Preset, only?: string): void {
     const leaks = clientLeaks(
-        files(join(output, 'public')).map((path) => ({
+        outputFiles(join(output, 'public')).map(({ path }) => ({
             path: relative(output, path),
             text: /\.(?:m?js|css|html)$/.test(path)
                 ? readFileSync(path, 'utf8')
@@ -354,19 +257,30 @@ function checkOutput(output: string, preset: Preset): void {
         throw new Error(
             `The client bundle contains the engine:\n${leaks.join('\n')}`,
         )
-    const target = hostTargetName()
     const modules = join(output, 'server/node_modules')
-    const required = [
-        '@rentnerkev/pdf/dist/fonts/NotoSans-Regular.ttf',
-        `@rentnerkev/pdf/dist/native/rentnerpdf.${target}.node`,
-        'react/package.json',
-        'react-dom/package.json',
-    ]
-    const missing = required.filter((path) => !existsSync(join(modules, path)))
+    const missing = ['react/package.json', 'react-dom/package.json'].filter(
+        (path) => !existsSync(join(modules, path)),
+    )
     if (missing.length > 0)
         throw new Error(
-            `${preset}: the server output lacks ${missing.join(', ')} (are @rentnerkev/pdf and React kept external?)`,
+            `${preset}: the server output lacks ${missing.join(', ')} (is React kept external?)`,
         )
+    let traced: TracedPackage
+    try {
+        traced = checkTracedPackage(
+            packageFiles(outputFiles(modules)),
+            hostTargetName(),
+            only,
+        )
+    } catch (error) {
+        throw new Error(
+            `${preset}: ${error instanceof Error ? error.message : String(error)} (is @rentnerkev/pdf kept external?)`,
+            { cause: error },
+        )
+    }
+    console.log(
+        `ok: ${preset} output with ${traced.targets.join(', ')}; @rentnerkev/pdf ${megabytes(traced.bytes)}`,
+    )
 }
 
 /**
@@ -401,26 +315,18 @@ function viteBin(project: string): string {
     return bin
 }
 
+/** Nothing to undo. */
+const keep = (): void => undefined
+
 async function prepareProject(
     options: FrameworkSmokeOptions,
-    registry: string,
-    version: string,
-    env: NodeJS.ProcessEnv,
+    staged: StagedPackages,
 ): Promise<{ project: string; temporary: boolean; restore: () => void }> {
-    /** Routes the scope to the registry; returns how to undo it. */
-    const bunfig = (project: string): (() => void) => {
-        const path = join(project, 'bunfig.toml')
-        const existing = readOptional(path)
-        writeFileSync(path, scopedBunfig(existing ?? '', registry))
-        return () =>
-            existing === undefined
-                ? rmSync(path, { force: true })
-                : writeFileSync(path, existing)
-    }
+    const { env, registry, version } = staged
     if (options.project !== undefined) {
         // The long path: Vite's dev server does not match Windows 8.3 names.
         const project = realpathSync.native(options.project)
-        const restore = bunfig(project)
+        const restore = routeScope(project, registry)
         // A previous run's lockfile entry points at that run's registry.
         const manifest = readFileSync(join(project, 'package.json'), 'utf8')
         if (manifest.includes('"@rentnerkev/pdf"'))
@@ -429,87 +335,53 @@ async function prepareProject(
         await run('bun', ['add', `@rentnerkev/pdf@${version}`], project, env)
         return { project, temporary: false, restore }
     }
-    // The long path: Vite's dev server does not match Windows 8.3 names.
-    const project = realpathSync.native(
-        mkdtempSync(join(tmpdir(), 'rentnerpdf-tanstack-')),
-    )
-    try {
-        const generated = new Set([
-            'node_modules',
-            '.output',
-            '.nitro',
-            '.tanstack',
-            join('src', 'routeTree.gen.ts'),
-        ])
-        cpSync(fixture, project, {
-            recursive: true,
-            filter: (source) => !generated.has(relative(fixture, source)),
-        })
-        await run(
-            'bun',
-            ['install', '--frozen-lockfile', '--ignore-scripts'],
-            project,
-            env,
-        )
-        bunfig(project)
-        // Only the staged package is resolved dynamically in this copy.
-        await run(
-            'bun',
-            [
-                'add',
-                '--exact',
-                '--ignore-scripts',
-                `@rentnerkev/pdf@${version}`,
-            ],
-            project,
-            env,
-        )
-        return { project, temporary: true, restore: keep }
-    } catch (error) {
-        rmSync(project, { recursive: true, force: true })
-        throw error
-    }
+    const project = await installFixture(fixture, staged, [
+        '.output',
+        '.nitro',
+        '.tanstack',
+        join('src', 'routeTree.gen.ts'),
+    ])
+    return { project, temporary: true, restore: keep }
 }
 
 export async function frameworkSmoke(
     options: FrameworkSmokeOptions,
 ): Promise<void> {
-    const entries = parseJson(
-        readFileSync(options.index, 'utf8'),
-        validPackageIndex,
-    )
-    const main = entries.find((entry) => entry.name === '@rentnerkev/pdf')
-    if (!main) throw new Error('@rentnerkev/pdf is not staged')
-    const registry = await startLocalRegistry(
-        entries,
-        join(dirname(options.index), 'tarballs'),
-        options.relayNpm ? npmRelay : undefined,
-    )
-    // A private install cache keeps a rebuilt version separate from older runs.
-    const cache = mkdtempSync(join(tmpdir(), 'rentnerpdf-bun-cache-'))
-    const temporary = [cache]
-    const env = { ...process.env, ...options.env, BUN_INSTALL_CACHE_DIR: cache }
+    const staged = await stagePackages(options.index, {
+        relayNpm: options.relayNpm,
+        env: options.env,
+    })
+    const { env } = staged
+    const temporary: string[] = []
     let restore = keep
     try {
-        const prepared = await prepareProject(
-            options,
-            registry.url,
-            main.version,
-            env,
-        )
+        const prepared = await prepareProject(options, staged)
         if (prepared.temporary) temporary.push(prepared.project)
         restore = prepared.restore
         const { project } = prepared
         const vite = viteBin(project)
         for (const [index, preset] of options.presets.entries()) {
             const runtime = presetRuntime(preset)
+            // The fixture's node-server output keeps only the host's native
+            // binding (its vite.config.ts reads RENTNERPDF_NATIVE_TARGET);
+            // the bun output keeps all of them.
+            const only =
+                prepared.temporary && preset === 'node-server'
+                    ? hostTargetName()
+                    : undefined
             rmSync(join(project, '.output'), { recursive: true, force: true })
             // oxlint-disable-next-line no-await-in-loop -- presets build one after another into the same .output
             await run(
                 runtime,
                 [...(runtime === 'bun' ? ['--bun'] : []), vite, 'build'],
                 project,
-                { ...env, NITRO_PRESET: preset },
+                {
+                    ...env,
+                    NITRO_PRESET: preset,
+                    ...(only === undefined
+                        ? {}
+                        : { RENTNERPDF_NATIVE_TARGET: only }),
+                },
             )
             // The fixture's routeTree.gen.ts comes from the first build.
             if (index === 0 && prepared.temporary)
@@ -523,7 +395,7 @@ export async function frameworkSmoke(
                     project,
                     env,
                 )
-            checkOutput(join(project, '.output'), preset)
+            checkOutput(join(project, '.output'), preset, only)
             // Run the output away from the project, as a deployment would.
             const deployed = mkdtempSync(join(tmpdir(), 'rentnerpdf-output-'))
             temporary.push(deployed)
@@ -573,7 +445,7 @@ export async function frameworkSmoke(
         if (prepared.temporary) await checkClientGuard(project, vite, env)
     } finally {
         restore()
-        await registry.close()
+        await staged.close()
         for (const path of temporary)
             rmSync(path, { recursive: true, force: true })
     }

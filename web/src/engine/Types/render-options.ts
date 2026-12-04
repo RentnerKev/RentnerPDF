@@ -4,10 +4,13 @@ import type { RenderResult } from './render-result.ts'
 export interface RenderOptions {
     /**
      * Cancels the render: the promise rejects with an `ABORTED` error whose
-     * `cause` is the signal's reason, and the native engine stops working
-     * on the document at its next page or paragraph. A WebAssembly render
-     * blocks its thread, so only a signal that aborted before it started
-     * stops it. Use `AbortSignal.timeout(ms)` for a time limit.
+     * `cause` is the signal's reason. While components are evaluated, no
+     * further component runs; async components already running are not
+     * interrupted (pass them the signal to stop their own work) and their
+     * results are discarded. The native engine stops working on the
+     * document at its next page or paragraph. A WebAssembly render blocks
+     * its thread, so only a signal that aborted before it started stops it.
+     * Use `AbortSignal.timeout(ms)` for a time limit.
      */
     readonly signal?: AbortSignal
 }

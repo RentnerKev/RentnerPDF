@@ -94,6 +94,10 @@ function Section() {
     )
 }
 
+function NeverEvaluated() {
+    return <Text>never evaluated</Text>
+}
+
 async function Late(): Promise<never> {
     await delay(undefined, 5)
     throw new Error('late failure')
@@ -256,6 +260,100 @@ describe('async components', () => {
                 </Document>,
             ),
         ).toThrow('renderSync() cannot wait for a promise child')
+    })
+})
+
+describe('cancellation', () => {
+    test('an aborted signal rejects before any component runs', async () => {
+        const reason = new Error('the editor changed the draft')
+        let calls = 0
+        function Counted() {
+            calls += 1
+            return <Text>counted</Text>
+        }
+        const error = await rejected(
+            renderToIr(
+                <Document>
+                    <Page>
+                        <Counted />
+                    </Page>
+                </Document>,
+                { signal: AbortSignal.abort(reason) },
+            ),
+        )
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error).toMatchObject({ code: 'ABORTED', cause: reason })
+        expect(calls).toBe(0)
+    })
+
+    test('stops the traversal and rejects at once while a component waits', async () => {
+        const controller = new AbortController()
+        const started: string[] = []
+        let release: (() => void) | undefined
+        function Never() {
+            started.push('never')
+            // Data that never arrives: only the signal ends the evaluation.
+            return new Promise<PdfNode>(() => undefined)
+        }
+        async function Waits() {
+            started.push('waits')
+            await new Promise<void>((resolve) => {
+                release = resolve
+            })
+            return <After />
+        }
+        function After() {
+            started.push('after')
+            return <Text>after</Text>
+        }
+        const evaluating = rejected(
+            renderToIr(
+                <Document>
+                    <Page>
+                        <Never />
+                        <Waits />
+                    </Page>
+                </Document>,
+                { signal: controller.signal },
+            ),
+        )
+        await delay(undefined, 5)
+        controller.abort()
+        const error = await evaluating
+        expect(error).toMatchObject({ code: 'ABORTED' })
+        // The component that resumes after the abort renders no children.
+        release?.()
+        await delay(undefined, 5)
+        expect(started).toEqual(['never', 'waits'])
+    })
+
+    test('keeps an ABORTED reason as it is, without a component stack', async () => {
+        const reason = new RentnerPdfError('ABORTED', 'superseded')
+        const controller = new AbortController()
+        function Aborts() {
+            controller.abort(reason)
+            return <NeverEvaluated />
+        }
+        const error = await rejected(
+            renderToIr(
+                <Document>
+                    <Page>
+                        <Aborts />
+                    </Page>
+                </Document>,
+                { signal: controller.signal },
+            ),
+        )
+        expect(error).toBe(reason)
+        expect(error).not.toHaveProperty('componentStack')
+    })
+
+    test('a signal that never aborts changes nothing', async () => {
+        expect(
+            await renderToIr(<Invoice />, {
+                signal: new AbortController().signal,
+            }),
+        ).toEqual(await renderToIr(<Invoice />))
     })
 })
 

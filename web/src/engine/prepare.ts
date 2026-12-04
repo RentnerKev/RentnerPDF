@@ -52,9 +52,15 @@ export const engineThemeWarnings = (
         ...backend.map((warning) => toWarning(warning, undefined)),
     ])
 
-/** Evaluates an element to the IR; IR documents pass through. */
-export const prepareInput = async (input: RenderInput): Promise<Evaluated> =>
-    isElement(input) ? evaluate(input) : { document: input }
+/**
+ * Evaluates an element to the IR, until `signal` aborts; IR documents pass
+ * through.
+ */
+export const prepareInput = async (
+    input: RenderInput,
+    signal?: AbortSignal,
+): Promise<Evaluated> =>
+    isElement(input) ? evaluate(input, signal) : { document: input }
 
 /** Like {@link prepareInput}, for synchronous component trees. */
 export const prepareInputSync = (input: RenderInput): Evaluated =>

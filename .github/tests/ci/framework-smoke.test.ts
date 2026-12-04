@@ -1,20 +1,12 @@
 import { expect, test } from 'bun:test'
-import {
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    rmSync,
-    writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
     clientLeaks,
     parseFrameworkOptions,
     presetRuntime,
-    readOptional,
     removeInstalledPackages,
-    scopedBunfig,
 } from '../../scripts/ci/framework-smoke.ts'
 import {
     isPackageName,
@@ -84,18 +76,6 @@ test('finds engine code and addons in client files', () => {
     ])
 })
 
-test('routes the scope to the local registry next to existing settings', () => {
-    expect(scopedBunfig('', 'http://127.0.0.1:4873')).toBe(
-        '\n[install.scopes]\nrentnerkev = "http://127.0.0.1:4873/"\n',
-    )
-    expect(scopedBunfig('[install]\nlinker = "isolated"', 'http://r')).toBe(
-        '[install]\nlinker = "isolated"\n\n[install.scopes]\nrentnerkev = "http://r/"\n',
-    )
-    expect(() =>
-        scopedBunfig('[install.scopes]\nother = "x"\n', 'http://r'),
-    ).toThrow('already has')
-})
-
 test('runs each preset on its runtime', () => {
     expect(presetRuntime('node-server')).toBe('node')
     expect(presetRuntime('bun')).toBe('bun')
@@ -118,17 +98,6 @@ test('relays only valid package names to the npm registry', () => {
         '@a/b?x=1',
     ])
         expect(isPackageName(name)).toBe(false)
-})
-
-test('reads a missing file as undefined', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'rentnerpdf-read-'))
-    try {
-        expect(readOptional(join(directory, 'bunfig.toml'))).toBeUndefined()
-        writeFileSync(join(directory, 'bunfig.toml'), '[install]\n')
-        expect(readOptional(join(directory, 'bunfig.toml'))).toBe('[install]\n')
-    } finally {
-        rmSync(directory, { recursive: true, force: true })
-    }
 })
 
 test('removes installed RentnerPDF packages and nothing else', () => {

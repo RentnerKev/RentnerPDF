@@ -85,8 +85,8 @@
         "docs:snippets": "bun scripts/docs-snippets.ts",
         "playground:dev": "bun scripts/playground.ts --dev",
         "playground:build": "bun scripts/playground.ts",
-        "lint": "oxlint --deny-warnings web/src web/playground scripts .github/scripts .github/tests .github/fixtures/tanstack-start benchmarks/src",
-        "lint:fix": "oxlint --fix --deny-warnings web/src web/playground scripts .github/scripts .github/tests .github/fixtures/tanstack-start benchmarks/src",
+        "lint": "oxlint --deny-warnings web/src web/playground scripts .github/scripts .github/tests .github/fixtures/tanstack-start .github/fixtures/vite-preview .github/fixtures/nextjs benchmarks/src",
+        "lint:fix": "oxlint --fix --deny-warnings web/src web/playground scripts .github/scripts .github/tests .github/fixtures/tanstack-start .github/fixtures/vite-preview .github/fixtures/nextjs benchmarks/src",
         "format": "bun fmt web/src web/playground scripts .github docs fixtures benchmarks/src benchmarks/package.json benchmarks/budgets.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json tsconfig.playground.json .oxlintrc.json bunfig.toml cliff.toml && bun run rust:format",
         "format:check": "bun fmt --check web/src web/playground scripts .github docs fixtures benchmarks/src benchmarks/package.json benchmarks/budgets.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json tsconfig.playground.json .oxlintrc.json bunfig.toml cliff.toml && bun run rust:format:check",
         "bench:install": "bun install --cwd benchmarks --frozen-lockfile",
@@ -106,7 +106,9 @@
         "test:automation": "bun test ./.github/tests",
         "pack:packages": "bun run build:ts && bun .github/scripts/release/assemble-packages.ts --native web/src/native --out packages",
         "pack:consumer": "bun .github/scripts/ci/consumer-smoke.ts --index packages/index.json --manager npm --manager bun --runtime node --runtime bun",
-        "pack:framework": "bun .github/scripts/ci/framework-smoke.ts --index packages/index.json --dev"
+        "pack:framework": "bun .github/scripts/ci/framework-smoke.ts --index packages/index.json --dev",
+        "pack:browser": "bun .github/scripts/ci/browser-smoke.ts --index packages/index.json",
+        "pack:nextjs": "bun .github/scripts/ci/nextjs-smoke.ts --index packages/index.json"
     },
     "napi": {
         "binaryName": "rentnerpdf",
