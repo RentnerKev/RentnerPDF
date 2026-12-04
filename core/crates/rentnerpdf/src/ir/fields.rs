@@ -1,6 +1,6 @@
 //! Dynamic text (D-10): placeholders inside text nodes that the engine fills
-//! after pagination (page number, page count, running markers), and the
-//! markers content nodes set, like CSS `string-set` and `string()`.
+//! after pagination (page numbers, references, counts and running markers).
+//! Content nodes set markers like CSS `string-set` and `string()`.
 
 use std::fmt;
 
@@ -77,6 +77,7 @@ pub enum TextPart {
 #[serde(tag = "t", rename_all = "camelCase")]
 pub enum Placeholder {
     PageNumber(PageNumberField),
+    PageReference(PageReferenceField),
     TotalPages(TotalPagesField),
     Marker(MarkerField),
 }
@@ -89,6 +90,18 @@ pub enum Placeholder {
 pub struct PageNumberField {
     /// How the number is written; default the page template's
     /// `numbering.format`, else decimal.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub format: Option<PageNumberFormat>,
+}
+
+/// The number of the first page where the node with the `target` id is
+/// placed. Without a `format`, it uses that page's numbering format.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+#[serde(deny_unknown_fields)]
+pub struct PageReferenceField {
+    pub target: String,
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,

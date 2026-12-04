@@ -15,6 +15,7 @@ mod invariants;
 mod long_tables;
 mod paint;
 mod properties;
+mod references;
 mod scenarios;
 mod snapshots;
 mod svg;

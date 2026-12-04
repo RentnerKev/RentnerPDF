@@ -7,8 +7,8 @@ use super::values::{self, ValueError};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
     CellNode, CustomPageSize, Document, IR_VERSION, ImageNode, Letterhead, MarkerField, Meta,
-    NamedPageSize, Override, Page, PageNumberField, PageSize, PageVariant, Placeholder, RowNode,
-    SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
+    NamedPageSize, Override, Page, PageNumberField, PageReferenceField, PageSize, PageVariant,
+    Placeholder, RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
 };
 use crate::ir::{RegionKind, VariantKind};
 
@@ -26,6 +26,7 @@ pub(super) enum Kind {
     Row,
     Cell,
     PageNumber,
+    PageReference,
     TotalPages,
     Marker,
 }
@@ -44,6 +45,7 @@ impl Kind {
             "rpdf-row" => Self::Row,
             "rpdf-cell" => Self::Cell,
             "rpdf-page-number" => Self::PageNumber,
+            "rpdf-page-reference" => Self::PageReference,
             "rpdf-total-pages" => Self::TotalPages,
             "rpdf-marker" => Self::Marker,
             _ => return None,
@@ -63,6 +65,7 @@ impl Kind {
             Self::Row => "rpdf-row",
             Self::Cell => "rpdf-cell",
             Self::PageNumber => "rpdf-page-number",
+            Self::PageReference => "rpdf-page-reference",
             Self::TotalPages => "rpdf-total-pages",
             Self::Marker => "rpdf-marker",
         }
@@ -83,6 +86,7 @@ impl Kind {
             Self::Row => "<Row>",
             Self::Cell => "<Cell>",
             Self::PageNumber => "<PageNumber>",
+            Self::PageReference => "<PageReference>",
             Self::TotalPages => "<TotalPages>",
             Self::Marker => "<Marker>",
         }
@@ -97,7 +101,10 @@ impl Kind {
     }
 
     pub(super) fn is_placeholder(self) -> bool {
-        matches!(self, Self::PageNumber | Self::TotalPages | Self::Marker)
+        matches!(
+            self,
+            Self::PageNumber | Self::PageReference | Self::TotalPages | Self::Marker
+        )
     }
 
     /// Elements that hold no children: blank text inside is ignored.
@@ -532,6 +539,21 @@ pub(super) fn placeholder<'a>(
                 })
             })?;
             Ok((Placeholder::PageNumber(field), debug))
+        }
+        Kind::PageReference => {
+            let (mut reference_target, mut format) = (None, None);
+            let debug = read(kind, attributes, |name, value| {
+                Some(match name {
+                    "target" => set(&mut reference_target, values::string(value)),
+                    "format" => set(&mut format, values::keyword(value)),
+                    _ => return None,
+                })
+            })?;
+            let target = require(kind, reference_target, "target")?;
+            Ok((
+                Placeholder::PageReference(PageReferenceField { target, format }),
+                debug,
+            ))
         }
         Kind::TotalPages => {
             let mut field = TotalPagesField::default();

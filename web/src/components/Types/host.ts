@@ -14,5 +14,6 @@ export type HostName =
     | 'Row'
     | 'Cell'
     | 'PageNumber'
+    | 'PageReference'
     | 'TotalPages'
     | 'Marker'

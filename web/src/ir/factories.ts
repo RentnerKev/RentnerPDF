@@ -1,5 +1,6 @@
 // Factories: the canonical IR builders. JSX elements are evaluated into
 // these calls, and code without JSX can use them directly.
+import { tocEntryParts } from '../components/toc-entry.ts'
 import type {
     AnchorAttributes,
     AttachmentAttributes,
@@ -15,6 +16,7 @@ import type {
     NavigationAttributes,
     PageAttributes,
     PageNumberProps,
+    PageReferenceProps,
     PageRegionProps,
     PageVariantProps,
     SvgAttributes,
@@ -24,6 +26,7 @@ import type {
     TextAttributes,
     TextMarkerAssignment,
     TextValue,
+    TocEntryProps,
     TotalPagesProps,
     ViewAttributes,
 } from '../components/Types/props.ts'
@@ -143,6 +146,7 @@ export type TextInput =
 
 const placeholderKinds: ReadonlySet<unknown> = new Set([
     'pageNumber',
+    'pageReference',
     'totalPages',
     'marker',
 ])
@@ -342,6 +346,16 @@ export function pageNumber(attributes: PageNumberProps = {}): Placeholder {
         : { t: 'pageNumber', format: attributes.format }
 }
 
+/** The page number of a destination, for example `text(['See page ', pageReference({ target: 'terms' })])`. */
+export function pageReference({
+    target,
+    format,
+}: PageReferenceProps): Placeholder {
+    return format === undefined
+        ? { t: 'pageReference', target }
+        : { t: 'pageReference', target, format }
+}
+
 /** The number of pages of the document, or of the template (`scope: 'section'`). */
 export function totalPages(attributes: TotalPagesProps = {}): Placeholder {
     const result: { t: 'totalPages' } & TotalPagesField = { t: 'totalPages' }
@@ -413,6 +427,19 @@ export function link(
     children: readonly NodeInput[] = [],
 ): { t: 'view' } & ViewNodeInput {
     return { ...view(attributes, children), href }
+}
+
+/** A clickable contents row for a node with the given id. */
+export function tocEntry(props: TocEntryProps) {
+    const { link: attributes, label, number, reference } = tocEntryParts(props)
+    const { children: title, ...labelStyle } = label
+    return {
+        ...link(attributes),
+        children: [
+            text(labelStyle, title),
+            text(number, pageReference(reference)),
+        ] as const,
+    }
 }
 
 /** Builds an anchor: an empty view with `id`, the target of `#id` links. */

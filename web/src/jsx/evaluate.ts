@@ -13,6 +13,7 @@ import type {
     LinkAttributes,
     MarkerProps,
     PageAttributes,
+    PageReferenceProps,
     PageVariantProps,
     SvgAttributes,
     TableAttributes,
@@ -34,6 +35,7 @@ import {
     page,
     pageBreak,
     pageNumber,
+    pageReference,
     svg,
     row,
     table,
@@ -59,6 +61,13 @@ import type {
 } from './Types/evaluate.ts'
 
 type Items = Item[] | Promise<Item[]>
+
+const pageFields = {
+    PageNumber: pageNumber,
+    PageReference: (props) => pageReference(props as PageReferenceProps),
+    TotalPages: totalPages,
+    Marker: (props) => marker(props as MarkerProps),
+} satisfies Record<string, (props: PdfElement['props']) => Placeholder>
 
 const ignore = (): void => undefined
 
@@ -693,26 +702,13 @@ function build(
             }
             break
         case 'PageNumber':
-            noChildren(items, element)
-            item = {
-                kind: 'field',
-                value: pageNumber(props),
-                element,
-            }
-            break
+        case 'PageReference':
         case 'TotalPages':
-            noChildren(items, element)
-            item = {
-                kind: 'field',
-                value: totalPages(props),
-                element,
-            }
-            break
         case 'Marker':
             noChildren(items, element)
             item = {
                 kind: 'field',
-                value: marker(props as MarkerProps),
+                value: pageFields[name](props),
                 element,
             }
             break
@@ -840,7 +836,7 @@ const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
         }
         if (item.kind !== 'text') {
             throw invalid(
-                `<Text> children must be strings, numbers and the placeholders <PageNumber>, <TotalPages> and <Marker>; nested elements such as ${describeItem(item)} are not supported yet`,
+                `<Text> accepts strings, numbers and placeholders. Found ${describeItem(item)}.`,
                 sourceOf(item.element) ?? sourceOf(parent),
             )
         }

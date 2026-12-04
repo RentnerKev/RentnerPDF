@@ -353,7 +353,7 @@ export type TextContent = string | ReadonlyArray<TextPart>;
 
 export type TextPart = string | Placeholder;
 
-export type Placeholder = { "t": "pageNumber" } & PageNumberField | { "t": "totalPages" } & TotalPagesField | { "t": "marker" } & MarkerField;
+export type Placeholder = { "t": "pageNumber" } & PageNumberField | { "t": "pageReference" } & PageReferenceField | { "t": "totalPages" } & TotalPagesField | { "t": "marker" } & MarkerField;
 
 export type PageNumberField = { 
 /**
@@ -361,6 +361,8 @@ export type PageNumberField = {
  * `numbering.format`, else decimal.
  */
 format?: PageNumberFormat, };
+
+export type PageReferenceField = { target: string, format?: PageNumberFormat, };
 
 export type TotalPagesField = { 
 /**

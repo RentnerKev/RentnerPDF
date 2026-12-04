@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use crate::display::LinkTarget;
 use crate::error::{Error, ErrorCode};
-use crate::ir::{BookmarkSetting, Document, Node, TableChild, TextContent};
+use crate::ir::{BookmarkSetting, Document, Node, Placeholder, TableChild, TextContent, TextPart};
 use crate::table::row_cells;
 
 /// URI schemes a link may open.
@@ -160,13 +160,13 @@ pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
         .then(|| Box::new(navigation))
 }
 
-/// Checks ids, link targets and bookmarks of the whole document.
+/// Checks ids, link targets, page references and bookmarks of the whole document.
 ///
 /// # Errors
 ///
 /// [`ErrorCode::InvalidDocument`] for an empty or repeated `id`, an `href`
-/// that names no node or uses another URI scheme, and a bookmark without a
-/// title on a node without text.
+/// or page reference that names no node, an unsupported URI scheme, and a
+/// bookmark without a title on a node without text.
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     let mut checker = Checker::default();
     for (index, page) in document.pages.iter().enumerate() {
@@ -193,6 +193,22 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
             }
         }
     }
+    for (path, target) in checker.references {
+        if target.is_empty() {
+            return Err(Error::new(
+                ErrorCode::InvalidDocument,
+                "a page reference needs a target id",
+            )
+            .at(path));
+        }
+        if !checker.ids.contains_key(target) {
+            return Err(Error::new(
+                ErrorCode::InvalidDocument,
+                format!("the page reference target #{target} does not exist"),
+            )
+            .at(path));
+        }
+    }
     Ok(())
 }
 
@@ -202,6 +218,8 @@ struct Checker<'a> {
     ids: HashMap<&'a str, String>,
     /// Paths and `href` values of link views, checked once every id is known.
     links: Vec<(String, &'a str)>,
+    /// Field paths and target ids, checked once every id is known.
+    references: Vec<(String, &'a str)>,
 }
 
 impl<'a> Checker<'a> {
@@ -228,6 +246,14 @@ impl<'a> Checker<'a> {
         }
         if let Some(href) = fields.href {
             self.links.push((path.clone(), href));
+        }
+        if let Some(TextContent::Parts(parts)) = fields.text {
+            for (index, part) in parts.iter().enumerate() {
+                if let TextPart::Field(Placeholder::PageReference(reference)) = part {
+                    self.references
+                        .push((format!("{path}.text[{index}].target"), &reference.target));
+                }
+            }
         }
         if let Err((field, message)) = outline_mark(&fields) {
             return Err(Error::new(ErrorCode::InvalidDocument, message)

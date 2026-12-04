@@ -124,6 +124,16 @@ fn ids_and_link_targets_are_validated_with_paths() {
             "#missing does not exist",
         ),
         (
+            r#"{"t":"text","text":["See ",{"t":"pageReference","target":"missing"}]}"#,
+            "pages[0].children[0].text[1].target",
+            "#missing does not exist",
+        ),
+        (
+            r#"{"t":"text","text":[{"t":"pageReference","target":""}]}"#,
+            "pages[0].children[0].text[0].target",
+            "needs a target id",
+        ),
+        (
             r#"{"t":"view","href":"javascript:alert(1)"}"#,
             "pages[0].children[0].href",
             "http, https, mailto or tel",
@@ -162,6 +172,22 @@ fn ids_and_link_targets_are_validated_with_paths() {
         r#"{"t":"view","href":"HTTPS://example.com"}"#,
     )]))
     .expect("upper-case scheme");
+}
+
+#[test]
+fn an_unplaced_destination_fails_only_for_a_visible_reference() {
+    let destination = r#"{"t":"view","id":"gone","className":"hidden"}"#;
+    let reference = r#"{"t":"text","text":[{"t":"pageReference","target":"gone"}]}"#;
+    let error = render(&document(&[page(&format!("{reference},{destination}"))]))
+        .expect_err("the destination has no page");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(error.path(), Some("pages[0].children[0].text[0].target"));
+    assert!(error.message().contains("#gone has no placed destination"));
+
+    render(&document(&[page(&format!(
+        r#"{{"t":"view","className":"hidden","children":[{reference}]}},{destination}"#
+    ))]))
+    .expect("an unplaced reference needs no page number");
 }
 
 #[test]

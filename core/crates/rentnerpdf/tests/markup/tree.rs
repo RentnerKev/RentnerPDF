@@ -109,15 +109,19 @@ fn elements_must_be_where_the_components_allow_them() {
         ),
         (
             page("<rpdf-text><rpdf-view></rpdf-view></rpdf-text>"),
-            "nested elements such as <View>",
+            "<Text> accepts strings, numbers and placeholders. Found <View>.",
         ),
         (
             page("<rpdf-text><rpdf-text></rpdf-text></rpdf-text>"),
-            "nested elements such as <Text>",
+            "<Text> accepts strings, numbers and placeholders. Found <Text>.",
         ),
         (
             page("<rpdf-page-number></rpdf-page-number>"),
             "<PageNumber> must be inside <Text>; found it in <Page>",
+        ),
+        (
+            page(r#"<rpdf-page-reference target="chapter"></rpdf-page-reference>"#),
+            "<PageReference> must be inside <Text>; found it in <Page>",
         ),
         (
             page("<rpdf-view><rpdf-marker name=\"x\"></rpdf-marker></rpdf-view>"),

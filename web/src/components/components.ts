@@ -1,5 +1,7 @@
+import { jsx } from '../jsx-runtime.ts'
 import type { PdfElement, PdfNode } from '../jsx/Types/element.ts'
 import { host } from './host.ts'
+import { tocEntryParts } from './toc-entry.ts'
 import type {
     AnchorProps,
     CellProps,
@@ -11,11 +13,13 @@ import type {
     MarkerProps,
     PageBreakProps,
     PageNumberProps,
+    PageReferenceProps,
     PageProps,
     SvgProps,
     RowProps,
     TableProps,
     TextProps,
+    TocEntryProps,
     TotalPagesProps,
     ViewProps,
 } from './Types/props.ts'
@@ -35,9 +39,8 @@ export const Page = /*#__PURE__*/ host<PageProps<PdfNode>>('Page')
 export const View = /*#__PURE__*/ host<ViewProps<PdfNode>>('View')
 
 /**
- * A paragraph of text; its string and number children are concatenated,
- * and `PageNumber`, `TotalPages` and `Marker` placeholders are filled in
- * per page.
+ * A paragraph of text. The engine joins string and number children and
+ * resolves `PageNumber`, `PageReference`, `TotalPages` and `Marker` per page.
  */
 export const Text = /*#__PURE__*/ host<TextProps<PdfNode>>('Text')
 
@@ -104,6 +107,22 @@ export const Table = /*#__PURE__*/ host<
  * over the document unless a `Page` sets `numbering`.
  */
 export const PageNumber = /*#__PURE__*/ host<PageNumberProps>('PageNumber')
+
+/** The page number of an anchor or a node with an id, inside a `Text`. */
+export const PageReference =
+    /*#__PURE__*/ host<PageReferenceProps>('PageReference')
+
+/** A clickable contents row with the destination's page number. */
+export function TocEntry(props: TocEntryProps): PdfElement {
+    const { link: linkProps, label, number, reference } = tocEntryParts(props)
+    return jsx(Link, {
+        ...linkProps,
+        children: [
+            jsx(Text, label),
+            jsx(Text, { ...number, children: jsx(PageReference, reference) }),
+        ],
+    })
+}
 
 /**
  * The number of pages of the document (or of the page template with
