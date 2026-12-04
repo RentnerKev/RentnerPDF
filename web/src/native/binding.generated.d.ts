@@ -135,6 +135,8 @@ export interface NativeEngineOptions {
    */
   threads?: number
   limits?: NativeLimits
+  /** Ordered preferences for registered font families by script and language. */
+  fontFallback?: Array<NativeFontFallbackRule>
   /** The app theme on top of the built-in Tailwind theme. */
   theme?: NativeTheme
 }
@@ -147,6 +149,12 @@ export interface NativeEngineStats {
   imageCacheBytes: number
   rendersActive: number
   rendersQueued: number
+}
+
+export interface NativeFontFallbackRule {
+  script: string
+  language?: string
+  families: Array<string>
 }
 
 /**

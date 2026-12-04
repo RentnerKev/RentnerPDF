@@ -24,6 +24,16 @@ export type RenderInput = PdfElement | DocumentInput
 /** The bytes of a TrueType or OpenType font file (the first font of a collection). */
 export type FontSource = Uint8Array | ArrayBuffer
 
+/** Registered family preferences for one script and optional language range. */
+export interface FontFallbackRule {
+    /** A Unicode Script short name such as `Hani`, `Hebr` or `Arab`. */
+    readonly script: string
+    /** A case-insensitive BCP 47 prefix such as `ja` for `ja-JP`. Omit for all languages. */
+    readonly language?: string
+    /** Family names in order. A family becomes eligible when registered. */
+    readonly families: readonly string[]
+}
+
 export interface EngineOptions {
     /**
      * TrueType or OpenType font files. The first font's family is the default
@@ -32,6 +42,14 @@ export interface EngineOptions {
      * `Engine.registerFont` adds fonts later.
      */
     fonts?: readonly FontSource[]
+    /**
+     * Fallback families by script and the effective `lang`. For example,
+     * `{ script: 'Hani', language: 'ja', families: ['Noto Sans CJK JP'] }`
+     * prefers a registered Japanese face for Han text. The explicit `fontFamily`
+     * stack comes first, then matching rules (most specific language first,
+     * declaration order for ties), then the implicit default and registration order.
+     */
+    fontFallback?: readonly FontFallbackRule[]
     /**
      * Registers the bundled Noto Sans family (Regular, Bold, Italic, Bold
      * Italic; Latin, Greek, Cyrillic). It is the default family when `fonts`

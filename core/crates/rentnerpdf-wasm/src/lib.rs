@@ -122,6 +122,7 @@ pub struct EngineOptions {
     shaped_runs_max: Option<u32>,
     limits: rentnerpdf::Limits,
     theme: rentnerpdf::ThemeOptions,
+    font_fallback: Vec<rentnerpdf::FontFallbackRule>,
 }
 
 fn invalid_limit() -> rentnerpdf::Error {
@@ -193,6 +194,21 @@ impl EngineOptions {
     #[wasm_bindgen(setter, js_name = shapedRunsMax)]
     pub fn set_shaped_runs_max(&mut self, runs: Option<u32>) {
         self.shaped_runs_max = runs;
+    }
+
+    /// Adds an ordered list of registered fallback families for a script.
+    #[wasm_bindgen(js_name = addFontFallback)]
+    pub fn add_font_fallback(
+        &mut self,
+        script: String,
+        families: Vec<String>,
+        language: Option<String>,
+    ) {
+        self.font_fallback.push(rentnerpdf::FontFallbackRule {
+            script,
+            language,
+            families,
+        });
     }
 
     /// Sets one resource limit (D-14) by its TypeScript name, such as
@@ -294,6 +310,7 @@ impl Engine {
             strict: options.strict,
             cache,
             theme: options.theme,
+            font_fallback: options.font_fallback,
             limits,
             ..rentnerpdf::EngineOptions::default()
         })

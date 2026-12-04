@@ -1,5 +1,6 @@
 import type { BackendTheme } from '../../theme/Types/theme.ts'
 import type { DataChannel } from '../channel.ts'
+import type { FontFallbackRule } from './engine.ts'
 import type { Limits } from './limits.ts'
 import type { EngineStats } from './render-options.ts'
 import type { RenderWarning } from './render-result.ts'
@@ -106,10 +107,16 @@ export interface Backend {
     close(): void
 }
 
+/** A prepared copy whose family array can cross either binding. */
+type PreparedFontFallbackRule = Omit<FontFallbackRule, 'families'> & {
+    readonly families: string[]
+}
+
 /** What every backend needs to create its engine. */
 export interface BackendOptions {
     readonly fonts: readonly Uint8Array[]
     readonly defaultFonts: readonly Uint8Array[]
+    readonly fontFallback?: PreparedFontFallbackRule[] | undefined
     readonly strict: boolean
     /** `EngineOptions.cache.imageBytesMax`; `undefined` keeps the default. */
     readonly imageCacheBytes: number | undefined

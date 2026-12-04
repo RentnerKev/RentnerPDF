@@ -30,24 +30,11 @@ const nativeTheme = ({
  */
 export function createNativeBackend(
     binding: NativeBinding,
-    {
-        fonts,
-        defaultFonts,
-        strict,
-        imageCacheBytes,
-        shapedRunsMax,
-        threads,
-        limits,
-        theme,
-    }: BackendOptions,
+    { fonts, defaultFonts, theme, ...options }: BackendOptions,
 ): Backend {
     assertIrVersion('native', binding.irVersion())
     const native = new binding.NativeEngine([...fonts], [...defaultFonts], {
-        strict,
-        imageCacheBytes,
-        shapedRunsMax,
-        threads,
-        ...(limits === undefined ? {} : { limits: { ...limits } }),
+        ...options,
         ...(theme === undefined ? {} : { theme: nativeTheme(theme) }),
     })
     const cancellable = async <T>(

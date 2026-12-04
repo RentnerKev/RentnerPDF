@@ -41,7 +41,7 @@ fn decoration_lines(
     }
     let face = fonts
         .font_chain(style)
-        .first()
+        .primary()
         .and_then(|primary| fonts.face(primary.id));
     let size = style.font_size;
     let underline = face
@@ -318,7 +318,7 @@ pub(super) fn paragraph_style(
         LineHeight::Points(points) => TextLineHeight::Points(points),
         LineHeight::Normal => fonts
             .font_chain(&style)
-            .first()
+            .primary()
             .and_then(|primary| fonts.face(primary.id))
             .map_or(TextLineHeight::default(), |face| {
                 TextLineHeight::Points((face.ascent + face.descent) * style.font_size)

@@ -24,8 +24,8 @@ use crate::parallel::Parallel;
 use crate::pdf::write;
 use crate::style::{StyleSystem, ThemeOptions, style_document};
 use crate::text::{
-    DEFAULT_MAX_RUNS, FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, RunCache,
-    TextContext, Typesetter,
+    DEFAULT_MAX_RUNS, FaceInfo, FontFallbackRule, FontOrigin, FontRegistry, Paragraph,
+    ParagraphStyle, RunCache, TextContext, Typesetter,
 };
 use crate::warning::Warning;
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,6 +44,10 @@ pub struct EngineOptions {
     /// family bundled with the npm package (D-21). Their first family is the
     /// default family when `fonts` is empty.
     pub default_fonts: Vec<Vec<u8>>,
+    /// Registered fallback families by script and language. The explicit
+    /// `font-family` stack comes first, then matching rules (most specific
+    /// language first), then the implicit default and registration order.
+    pub font_fallback: Vec<FontFallbackRule>,
     pub limits: Limits,
     /// Turns the warnings `UNKNOWN_CLASS`, `INVALID_VALUE` and
     /// `UNSUPPORTED_CLASS` into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass)
@@ -335,12 +339,13 @@ impl Engine {
     /// # Errors
     ///
     /// [`ErrorCode::UnsupportedFont`](crate::ErrorCode::UnsupportedFont) if a font cannot be parsed,
-    /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`].
+    /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`], or
+    /// [`ErrorCode::InvalidDocument`] for an invalid font fallback rule.
     pub fn new(options: EngineOptions) -> Result<Self, Error> {
         let (styles, theme_warnings) = StyleSystem::from_options(&options.theme);
         let threads = options.threads.resolve();
         let id = NEXT_ENGINE.fetch_add(1, Ordering::Relaxed);
-        let mut registry = FontRegistry::default();
+        let mut registry = FontRegistry::with_fallback(options.font_fallback)?;
         let mut generation = 0;
         for (origin, fonts) in [
             (FontOrigin::User, options.fonts),

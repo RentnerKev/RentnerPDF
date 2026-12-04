@@ -1,0 +1,36 @@
+{
+    "v": 1,
+    "meta": { "lang": "ja-JP" },
+    "pages": [
+        {
+            "size": { "width": 160, "height": 160 },
+            "className": "p-[8pt] text-[24pt] leading-[30pt]",
+            "children": [
+                { "t": "text", "className": "h-[36pt]", "text": "Bold 骨漢字" },
+                {
+                    "t": "view",
+                    "lang": "zh-Hans-CN",
+                    "children": [
+                        {
+                            "t": "text",
+                            "className": "h-[36pt]",
+                            "text": "Bold 骨漢字"
+                        },
+                        {
+                            "t": "text",
+                            "className": "h-[36pt]",
+                            "lang": "JA-jp",
+                            "text": "Bold 骨漢字"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "className": "h-[36pt]",
+                    "style": { "fontFamily": "Noto Sans CJK SC, Open Sans" },
+                    "text": "Bold 骨漢字"
+                }
+            ]
+        }
+    ]
+}
