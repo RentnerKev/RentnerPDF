@@ -1,0 +1,44 @@
+{
+    "v": 1,
+    "meta": { "title": "References after pagination", "lang": "en" },
+    "standards": ["pdf-ua-1"],
+    "pages": [
+        {
+            "size": { "width": 120, "height": 46 },
+            "numbering": { "start": 12, "format": "upper-roman" },
+            "className": "text-[10pt] leading-[10pt]",
+            "children": [
+                {
+                    "t": "view",
+                    "role": "toc",
+                    "children": [
+                        {
+                            "t": "view",
+                            "href": "#chapter",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "className": "w-[27pt]",
+                                    "text": [
+                                        "See ",
+                                        {
+                                            "t": "pageReference",
+                                            "target": "chapter"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                { "t": "view", "className": "h-[25pt]" },
+                {
+                    "t": "text",
+                    "id": "chapter",
+                    "role": "h1",
+                    "text": ["Chapter ", { "t": "pageNumber" }]
+                }
+            ]
+        }
+    ]
+}

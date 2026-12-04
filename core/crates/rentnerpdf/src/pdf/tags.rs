@@ -14,12 +14,13 @@ use std::num::{NonZeroU16, NonZeroU32};
 use krilla::geom::Rect;
 use krilla::surface::Surface;
 use krilla::tagging::{
-    Artifact, ArtifactType, ContentTag, Identifier, ListNumbering, Node, TableHeaderScope, Tag,
-    TagGroup, TagKind, TagTree,
+    Artifact, ArtifactType, BBox, ContentTag, Identifier, Node, TableHeaderScope, Tag, TagGroup,
+    TagId, TagKind, TagTree,
 };
 
 use crate::display::{ArtifactKind, ContentKey, ElementKind, Kid, Mark, MarkSpan, Structure};
 use crate::ir::HeaderScope;
+use crate::tagging::StandardRole;
 
 /// The identifiers krilla returned for marked content and tagged
 /// annotations, per content key in paint order.
@@ -159,12 +160,15 @@ fn nodes(structure: &Structure, kid: Kid, leaves: &mut Leaves) -> Vec<Node> {
             if children.is_empty() && !keep_empty {
                 return Vec::new();
             }
-            let mut tag = tag_kind(&element.kind, element.alt.as_deref());
+            let mut tag = tag_kind(index, &element.kind, element.alt.as_deref());
             if let Some(lang) = &element.lang {
                 tag = tag.with_lang(Some(lang.clone()));
             }
             if let Some(alt) = &element.alt
-                && !matches!(element.kind, ElementKind::Figure)
+                && !matches!(
+                    element.kind,
+                    ElementKind::Figure(_) | ElementKind::Standard(StandardRole::Formula)
+                )
             {
                 tag = tag.with_alt_text(Some(alt.clone()));
             }
@@ -186,7 +190,7 @@ fn span(value: u32) -> Option<NonZeroU32> {
 }
 
 /// krilla's tag for an element kind.
-fn tag_kind(kind: &ElementKind, alt: Option<&str>) -> TagKind {
+fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>) -> TagKind {
     match kind {
         ElementKind::Part => Tag::Part.into(),
         ElementKind::Section => Tag::Section.into(),
@@ -200,12 +204,27 @@ fn tag_kind(kind: &ElementKind, alt: Option<&str>) -> TagKind {
             Tag::Hn(level, Some(title.clone())).into()
         }
         ElementKind::Code => Tag::Code.into(),
-        ElementKind::Span => Tag::Span.into(),
-        ElementKind::List => Tag::L(ListNumbering::None).into(),
+        ElementKind::Standard(role) => match role {
+            StandardRole::Span => Tag::Span.into(),
+            StandardRole::Em => Tag::Em.into(),
+            StandardRole::Strong => Tag::Strong.into(),
+            StandardRole::Note => Tag::Note.into(),
+            StandardRole::Reference => Tag::Reference.into(),
+            StandardRole::Toc => Tag::TOC.into(),
+            StandardRole::TocItem => Tag::TOCI.into(),
+            StandardRole::Formula => Tag::Formula(alt.map(str::to_owned)).into(),
+        },
+        ElementKind::List(numbering) => Tag::L(*numbering).into(),
         ElementKind::ListItem => Tag::LI.into(),
-        ElementKind::Label => Tag::Lbl.into(),
+        ElementKind::Label(_) => Tag::Lbl.into(),
         ElementKind::ListBody => Tag::LBody.into(),
-        ElementKind::Figure => Tag::Figure(alt.map(str::to_owned)).into(),
+        ElementKind::Figure(bounds) => {
+            let bbox = bounds.and_then(|bounds| {
+                let [left, top, right, bottom] = bounds.edges;
+                Rect::from_ltrb(left, top, right, bottom).map(|rect| BBox::new(bounds.page, rect))
+            });
+            Tag::Figure(alt.map(str::to_owned)).with_bbox(bbox).into()
+        }
         ElementKind::Table => Tag::Table.into(),
         ElementKind::TableHead => Tag::THead.into(),
         ElementKind::TableBody => Tag::TBody.into(),
@@ -215,6 +234,8 @@ fn tag_kind(kind: &ElementKind, alt: Option<&str>) -> TagKind {
             scope,
             row_span,
             col_span,
+            has_id,
+            headers,
         } => {
             let scope = match scope {
                 HeaderScope::Col => TableHeaderScope::Column,
@@ -222,14 +243,29 @@ fn tag_kind(kind: &ElementKind, alt: Option<&str>) -> TagKind {
                 HeaderScope::Both => TableHeaderScope::Both,
             };
             Tag::TH(scope)
+                .with_id(has_id.then(|| header_id(index)))
+                .with_headers(headers.as_deref().map(header_ids))
                 .with_row_span(span(*row_span))
                 .with_col_span(span(*col_span))
                 .into()
         }
-        ElementKind::DataCell { row_span, col_span } => Tag::TD
+        ElementKind::DataCell {
+            row_span,
+            col_span,
+            headers,
+        } => Tag::TD
+            .with_headers(headers.as_deref().map(header_ids))
             .with_row_span(span(*row_span))
             .with_col_span(span(*col_span))
             .into(),
         ElementKind::Link => Tag::Link.into(),
     }
+}
+
+fn header_id(index: usize) -> TagId {
+    TagId::from(format!("TH{index}").into_bytes())
+}
+
+fn header_ids(ids: &[usize]) -> impl Iterator<Item = TagId> {
+    ids.iter().copied().map(header_id)
 }

@@ -19,7 +19,7 @@
 
 mod shapes;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 pub(crate) use shapes::BorderLine;
@@ -30,12 +30,13 @@ use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::placements::painted_children;
 use super::regions::RegionPaint;
-use super::structure::{Tagging, key};
+use super::structure::{Tagging, key, link_alt};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
-    Anchor, ArtifactKind, Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem,
-    LinkArea, Mark, MarkSpan, OutlineEntry, PageLabel, PdfPageItem, Position, VectorPath,
+    Anchor, ArtifactKind, Clip, DisplayItem, DisplayList, DisplayPage, FigureBounds, Fill,
+    FilledRect, ImageItem, LinkArea, Mark, MarkSpan, OutlineEntry, PageLabel, PdfPageItem,
+    Position, VectorPath,
 };
 use crate::error::Error;
 use crate::table::TotalsContent;
@@ -50,9 +51,9 @@ pub(super) struct PagePaint {
 }
 
 /// The place and structure marks of a subtree painted as an artifact.
-pub(super) struct SubtreePlacement<'a> {
+pub(super) struct SubtreePlacement {
     pub(super) position: Position,
-    pub(super) tags: Option<&'a Tagging>,
+    pub(super) tagged: bool,
     pub(super) artifact: ArtifactKind,
 }
 
@@ -60,7 +61,7 @@ pub(super) struct SubtreePlacement<'a> {
 pub(super) fn paint_subtree(
     tree: &BoxTree,
     id: BoxId,
-    placement: SubtreePlacement<'_>,
+    placement: SubtreePlacement,
     positions: &mut BTreeMap<BoxId, Position>,
     out: &mut PagePaint,
 ) {
@@ -76,7 +77,9 @@ pub(super) fn paint_subtree(
         texts: &[],
         overrides: Vec::new(),
         fields: None,
-        tags: placement.tags,
+        tagged: placement.tagged,
+        tags: None,
+        figures: None,
         artifact: Some(placement.artifact),
         seen: &mut seen,
         clips: Vec::new(),
@@ -137,7 +140,7 @@ impl FieldPaint<'_> {
 /// Paints `pagination` with the pages' headers and footers in `regions`;
 /// `texts` are the shaped running sums that [`FragmentKind::Totals`]
 /// fragments index, `facts` the values of placeholders per page. Tagged
-/// documents (`tags`) get marks; the caller adds the structure tree.
+/// documents get marks and bounds for their single-page figures.
 ///
 /// # Errors
 ///
@@ -149,7 +152,7 @@ pub(super) fn paint(
     regions: RegionPaint,
     facts: &Facts,
     text: TextContext<'_>,
-    tags: Option<&Tagging>,
+    tags: Option<Tagging>,
 ) -> Result<DisplayList, Error> {
     // The first fragment of every box with an anchor or outline entry; box
     // ids follow document order.
@@ -167,6 +170,7 @@ pub(super) fn paint(
     let mut pages = Vec::with_capacity(pagination.pages.len());
     // Atomic boxes painted so far: painted again, they are repeated rows.
     let mut seen = HashSet::new();
+    let mut figures = HashMap::new();
     for page in &pagination.pages {
         text.cancel.check()?;
         let region = region_pages.next().unwrap_or_default();
@@ -184,7 +188,9 @@ pub(super) fn paint(
             texts,
             overrides: Vec::new(),
             fields: Some(&mut fields),
-            tags,
+            tagged: tags.is_some(),
+            tags: tags.as_ref(),
+            figures: tags.is_some().then_some(&mut figures),
             artifact: None,
             seen: &mut seen,
             clips: Vec::new(),
@@ -259,7 +265,7 @@ pub(super) fn paint(
         pages,
         anchors,
         outline,
-        structure: None,
+        structure: tags.map(|tags| tags.into_structure(figures)),
     })
 }
 
@@ -279,8 +285,11 @@ struct Painter<'t, 'f> {
     /// Placeholders in the content; `None` for headers and footers, whose
     /// texts are set for each page before they are painted.
     fields: Option<&'t mut FieldPaint<'f>>,
+    tagged: bool,
     /// The structure tree's flags; `None` for untagged documents.
     tags: Option<&'t Tagging>,
+    /// Enclosing rectangle for each figure, or `None` for a multi-page figure.
+    figures: Option<&'t mut HashMap<usize, Option<FigureBounds>>>,
     /// Paints everything as this kind of artifact (headers, footers,
     /// repeated rows, running totals).
     artifact: Option<ArtifactKind>,
@@ -295,7 +304,7 @@ impl Painter<'_, '_> {
     /// Starts a run of items with `mark` in tagged documents; an empty run
     /// before it is dropped.
     fn mark(&mut self, mark: Mark) {
-        if self.tags.is_some() {
+        if self.tagged {
             self.push_span(self.items.len(), mark);
         }
     }
@@ -316,6 +325,39 @@ impl Painter<'_, '_> {
             (Some(kind), _) => Mark::Artifact(kind),
             (None, Some(tags)) if tags.is_artifact(id) => Mark::Artifact(ArtifactKind::Layout),
             _ => Mark::Content(key(id)),
+        }
+    }
+
+    fn figure(&self, id: BoxId) -> Option<usize> {
+        if self.artifact.is_some() {
+            return None;
+        }
+        self.tags.and_then(|tags| tags.figure(id))
+    }
+
+    fn figure_rect(&mut self, figure: usize, edges: [f32; 4]) {
+        let Some(figures) = &mut self.figures else {
+            return;
+        };
+        let [left, top, right, bottom] = edges;
+        if !edges.iter().all(|edge| edge.is_finite()) || right <= left || bottom <= top {
+            return;
+        }
+        let entry = figures.entry(figure).or_insert(Some(FigureBounds {
+            page: self.page,
+            edges,
+        }));
+        if let Some(bounds) = entry {
+            if bounds.page != self.page {
+                *entry = None;
+            } else {
+                bounds.edges = [
+                    bounds.edges[0].min(left),
+                    bounds.edges[1].min(top),
+                    bounds.edges[2].max(right),
+                    bounds.edges[3].max(bottom),
+                ];
+            }
         }
     }
 
@@ -355,10 +397,11 @@ impl Painter<'_, '_> {
             && width > 0.0
             && height > 0.0
         {
-            let alt = self
-                .tags
-                .and_then(|tags| tags.link_alt(id))
-                .map(str::to_owned);
+            let alt = match self.tags {
+                Some(tags) => tags.link_alt(id).map(str::to_owned),
+                None if self.tagged => Some(link_alt(self.tree, id, target, None)),
+                None => None,
+            };
             self.links.push(LinkArea {
                 x,
                 y,
@@ -643,8 +686,17 @@ impl Painter<'_, '_> {
             return;
         };
         self.mark(self.content_mark(id));
+        let figure = self.figure(id);
         for line in lines.get(range).unwrap_or(&[]) {
-            let baseline = top + (line.top - first_top) + line.baseline;
+            let line_top = top + (line.top - first_top);
+            let baseline = line_top + line.baseline;
+            if let Some(figure) = figure {
+                let left = content_x + line.x;
+                self.figure_rect(
+                    figure,
+                    [left, line_top, left + line.width, line_top + line.height],
+                );
+            }
             self.items.extend(
                 leaf.shaped()
                     .glyph_runs(line, content_x, baseline, leaf.fill)
@@ -684,6 +736,23 @@ impl Painter<'_, '_> {
             return;
         }
         let placement = leaf.placement(width, height);
+        let image_x = content_x + placement.x;
+        let image_y = content_y + placement.y;
+        if let Some(figure) = self.figure(id) {
+            let mut edges = [
+                image_x,
+                image_y,
+                image_x + placement.width,
+                image_y + placement.height,
+            ];
+            if placement.clip {
+                edges[0] = edges[0].max(content_x);
+                edges[1] = edges[1].max(content_y);
+                edges[2] = edges[2].min(content_x + width);
+                edges[3] = edges[3].min(content_y + height);
+            }
+            self.figure_rect(figure, edges);
+        }
         self.mark(self.content_mark(id));
         // The content of a replaced element follows the curve of its
         // content edge.
@@ -706,8 +775,8 @@ impl Painter<'_, '_> {
         }
         self.items.push(DisplayItem::Image(ImageItem {
             asset: leaf.asset,
-            x: content_x + placement.x,
-            y: content_y + placement.y,
+            x: image_x,
+            y: image_y,
             width: placement.width,
             height: placement.height,
             clip: placement.clip.then_some(Clip {

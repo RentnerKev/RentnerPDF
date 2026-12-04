@@ -159,15 +159,17 @@ export interface AttachmentAttributes {
 /** Heading roles; the text of a heading is its outline entry too. */
 export type HeadingRole = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 
+type TextStructureRole =
+    'span' | 'em' | 'strong' | 'note' | 'reference' | 'formula'
+
 /**
- * Structure roles of a `Text` in tagged PDF: a paragraph (`p`, the
- * default), a heading, `caption`, `blockquote`, `code`, `label` (the
- * bullet or number of a list item), `presentation` (part of the enclosing
- * element) or `artifact` (decoration, left out of the structure).
+ * Structure roles of a `Text` in tagged PDF include paragraphs, headings,
+ * list labels, inline emphasis, notes, references and formulas.
  */
 export type TextRole =
     | 'p'
     | HeadingRole
+    | TextStructureRole
     | 'caption'
     | 'blockquote'
     | 'code'
@@ -190,6 +192,10 @@ export type ViewRole =
     | 'blockquote'
     | 'caption'
     | 'figure'
+    | 'toc'
+    | 'tocitem'
+    | 'toci'
+    | TextStructureRole
     | 'list'
     | 'listitem'
     | 'label'
@@ -289,7 +295,7 @@ export interface TextMarkerAssignment {
 export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
     /** Structure role for tagged PDF, for example `section` or `figure`. */
     readonly role?: ViewRole
-    /** Replacement text for assistive technology: describes a `figure`. */
+    /** Describes a `figure` or `formula`. An empty string marks a figure as decorative. */
     readonly alt?: string
     /** Language of this subtree as a BCP 47 tag. */
     readonly lang?: string

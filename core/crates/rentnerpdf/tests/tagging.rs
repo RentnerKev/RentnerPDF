@@ -88,6 +88,36 @@ fn a_paragraph_split_over_pages_stays_one_element() {
 }
 
 #[test]
+fn reading_order_link_descriptions_and_destinations_use_the_final_pages() {
+    let input = fixture("accessibility/final-layout.json");
+    let pdf = engine().render(RenderInput::new(&input)).expect("render");
+    assert_eq!(common::page_count(&pdf), 2);
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(TOC(TOCI(Link{Alt=See XIII}(mc annot))) H1{T=Chapter XIII}(mc))"
+    );
+    assert!(contains(&pdf, "/Contents(See XIII)"));
+    assert!(contains(&pdf, "/Dest(chapter)"));
+    assert_eq!(
+        structure::destination_page(&String::from_utf8_lossy(&pdf), "chapter"),
+        Some(1)
+    );
+}
+
+#[test]
+fn region_links_use_the_fields_of_each_painted_page() {
+    let pdf = render(&tagged(&[r#"{"size":{"width":300,"height":200},
+            "footer":{"t":"view","href":"https://example.com","children":[{"t":"text","text":["Page ",{"t":"pageNumber"}]}]},
+            "children":[{"t":"text","text":"First","className":"break-after-page"},{"t":"text","text":"Second"}]}"#]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(P(mc) P(mc) Link{Alt=Page 1}(annot annot))"
+    );
+    assert!(contains(&pdf, "/Contents(Page 1)"));
+    assert!(contains(&pdf, "/Contents(Page 2)"));
+}
+
+#[test]
 fn views_with_roles_group_their_content() {
     let pdf = render(&tagged(&[&page(
         r#"{"t":"view","role":"section","lang":"de","children":[
@@ -124,6 +154,32 @@ fn lists_have_items_labels_and_bodies() {
         "Document{Lang=en}(L{ListNumbering=None}(LI(Lbl(mc) LBody(P(mc))) LI(Lbl(mc) LBody(P(mc))) \
          LI(LBody(P(mc)))) P(mc))"
     );
+}
+
+#[test]
+fn list_numbering_uses_the_visible_labels() {
+    for (labels, numbering) in [
+        (["a.", "b."], "LowerAlpha"),
+        (["I.", "II."], "UpperRoman"),
+        (["•", "•"], "Disc"),
+        (["◦", "◦"], "Circle"),
+        (["▪", "▪"], "Square"),
+        (["1.", "•"], "None"),
+    ] {
+        let items: Vec<_> = labels
+            .iter()
+            .map(|label| {
+                format!(
+                    r#"{{"t":"view","role":"listitem","children":[{{"t":"text","role":"label","text":"{label}"}},{{"t":"text","text":"Item"}}]}}"#
+                )
+            })
+            .collect();
+        let pdf = render(&tagged(&[&page(&format!(
+            r#"{{"t":"view","role":"list","children":[{},{{"t":"text","className":"hidden","text":"Unnumbered"}}]}}"#,
+            items.join(",")
+        ))]));
+        assert!(all(&pdf, "L")[0].starts_with(&format!("L{{ListNumbering={numbering}}}")));
+    }
 }
 
 /// The operators of a content stream in order, without their operands:
@@ -271,6 +327,93 @@ fn tables_tag_sections_header_scopes_spans_and_fill_rows() {
          TBody(TR(TH{Scope=Row}(mc) TD(mc) TD{RowSpan=2}(mc)) TR(TD{ColSpan=2}(mc)) TR(TD(mc) TD TD)) \
          TFoot(TR(TH{Scope=Both}(mc) TD(mc) TD))))"
     );
+}
+
+/// The fixture also runs through the reference PDF/UA validator.
+fn accessibility_structure() -> Vec<u8> {
+    let input = fixture("accessibility/structure.json");
+    engine()
+        .render(
+            RenderInput::new(&input).with_assets(common::fixture_assets("accessibility/structure")),
+        )
+        .expect("render")
+}
+
+#[test]
+fn hidden_rows_leave_no_tags_and_split_cells_keep_their_visible_headers() {
+    let pdf = accessibility_structure();
+    assert_eq!(all(&pdf, "TR").len(), 4);
+    assert_eq!(all(&pdf, "THead").len(), 1);
+    assert!(all(&pdf, "TH")[0].contains("RowSpan=2"));
+    assert!(all(&pdf, "TD")[0].matches("mc").count() > 1);
+    let text = String::from_utf8_lossy(&pdf);
+    let headers = structure::dictionaries(&text, "TH");
+    assert_eq!(headers.len(), 6);
+    let ids: Vec<_> = headers
+        .iter()
+        .map(|header| {
+            let (_, rest) = header.split_once("/ID(").expect("header ID");
+            let (id, _) = rest.split_once(')').expect("ID end");
+            format!("({id})")
+        })
+        .collect();
+    let check = |dictionary: &str, expected: &[usize]| {
+        let (_, rest) = dictionary.split_once("/Headers[").expect("headers array");
+        let (actual, _) = rest.split_once(']').expect("headers end");
+        let expected = expected
+            .iter()
+            .map(|&index| ids[index].as_str())
+            .collect::<String>();
+        assert_eq!(actual, expected);
+    };
+    check(headers[2], &[1]); // Q1 belongs to Volume.
+    check(headers[3], &[1]); // Q2 belongs to Volume.
+    check(headers[4], &[0]); // Paper belongs to Item.
+    let cells = structure::dictionaries(&text, "TD");
+    assert_eq!(cells.len(), 3);
+    check(cells[0], &[1, 2, 4]); // Split cell: Volume, Q1, Paper.
+    check(cells[1], &[1, 3, 4]); // Volume, Q2, Paper.
+    check(cells[2], &[1, 2, 3, 5]); // Combined across both quarters, Ink.
+}
+
+#[test]
+fn inline_roles_formulas_notes_lists_and_figures_are_tagged() {
+    let pdf = accessibility_structure();
+    let outline = outline(&pdf);
+    assert!(
+        outline.contains("P(Span(mc) Em(mc) Strong(mc) Reference(Link{Alt=[1]}(mc annot)))"),
+        "{outline}"
+    );
+    assert!(outline.contains("Note(mc) Formula{Alt=E equals m c squared}(mc)"));
+    assert!(outline.contains("L{ListNumbering=Decimal}(LI(Lbl(mc) LBody(P(mc)))"));
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(structure::dictionaries(&text, "Note")[0].contains("/ID("));
+    let figures = structure::dictionaries(&text, "Figure");
+    assert_eq!(figures.len(), 1);
+    assert!(figures[0].contains("/Alt(Color swatch)"));
+    let (_, rest) = figures[0].split_once("/BBox[").expect("figure bounds");
+    let (edges, _) = rest.split_once(']').expect("bounds end");
+    let edges: Vec<f32> = edges
+        .split_whitespace()
+        .map(|edge| edge.parse().expect("coordinate"))
+        .collect();
+    assert_eq!(edges.len(), 4);
+    assert_eq!(edges[0], 10.0);
+    assert_eq!(edges[2] - edges[0], 24.0);
+    assert_eq!(edges[3] - edges[1], 12.0);
+}
+
+#[test]
+fn a_figure_spanning_pages_has_no_single_page_bbox() {
+    let long = "A description printed within a figure. ".repeat(100);
+    let pdf = render(&tagged(&[&page(&format!(
+        r#"{{"t":"view","role":"figure","alt":"Figure description","children":[{{"t":"text","text":"{long}"}}]}}"#
+    ))]));
+    assert!(common::page_count(&pdf) > 1);
+    let text = String::from_utf8_lossy(&pdf);
+    let figures = structure::dictionaries(&text, "Figure");
+    assert_eq!(figures.len(), 1);
+    assert!(!figures[0].contains("/BBox"));
 }
 
 #[test]
@@ -519,6 +662,28 @@ fn missing_alt_text_warns_and_strict_mode_rejects_it() {
         )
         .expect("untagged");
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+}
+
+#[test]
+fn blank_figure_descriptions_and_empty_formulas_are_diagnosed() {
+    for (role, alt) in [("figure", " "), ("formula", "")] {
+        let page = page(&format!(
+            r#"{{"t":"view","role":"{role}","alt":"{alt}","children":[{{"t":"text","text":"Content"}}]}}"#
+        ));
+        let json = tagged(&[&page]);
+        let input = || RenderInput::new(json.as_bytes());
+        let output = engine().render_detailed(input()).expect("tagged render");
+        assert_eq!(output.warnings.len(), 1);
+        assert_eq!(output.warnings[0].code(), WarningCode::MissingAltText);
+        assert_eq!(output.warnings[0].path(), Some("pages[0].children[0]"));
+        let error = strict_engine().render(input()).expect_err("strict");
+        assert_eq!(error.warning(), Some(WarningCode::MissingAltText));
+
+        let standard = json.replace(r#""tagged":true"#, r#""standards":["pdf-ua-1"]"#);
+        let error = engine().render(&*standard).expect_err("PDF/UA-1");
+        assert_eq!(error.code(), ErrorCode::StandardViolation);
+        assert_eq!(error.path(), Some("pages[0].children[0]"));
+    }
 }
 
 #[test]

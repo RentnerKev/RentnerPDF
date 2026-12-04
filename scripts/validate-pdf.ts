@@ -242,6 +242,10 @@ const samples: readonly { name: string; document: DocumentInput }[] = [
     })),
     { name: 'letterhead', document: letterheadSample },
 ]
+const accessibilitySamples = ['final-layout', 'structure'].map((name) => ({
+    name: `accessibility-${name}`,
+    document: fixtureDocument(name, 'accessibility'),
+}))
 
 // The corpus engine: the S6 typography documents need the corpus fonts.
 const engine = await createEngine({ fonts: corpusFonts, theme: corpusTheme })
@@ -252,9 +256,11 @@ for (const flavour of selected) {
     const directory = join(out, flavour)
     mkdirSync(directory, { recursive: true })
     const expected = refusals[flavour] ?? {}
+    const documents =
+        flavour === 'ua1' ? [...samples, ...accessibilitySamples] : samples
     // oxlint-disable-next-line no-await-in-loop -- one flavour after another; its documents render in parallel
     const rendered = await Promise.all(
-        samples.map(async ({ name, document }) => {
+        documents.map(async ({ name, document }) => {
             const reason = expected[name]
             try {
                 const pdf = await engine.render(

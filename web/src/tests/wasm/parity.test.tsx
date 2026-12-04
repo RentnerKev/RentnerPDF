@@ -133,6 +133,14 @@ const documents: [string, () => DocumentInput | typeof invoice][] = [
     ['contract fixture with images', () => fixtureDocument('contract')],
     ['JSX invoice with every image format', () => invoice],
     ['PDF/A-3b invoice with an attachment', () => archivedInvoice],
+    [
+        'PDF/UA-1 fixture with converging page references',
+        () => fixtureDocument('final-layout', 'accessibility'),
+    ],
+    [
+        'PDF/UA-1 fixture with extended structure',
+        () => fixtureDocument('structure', 'accessibility'),
+    ],
     ...eInvoiceSamples().map(
         ({ name, document }): [string, () => typeof invoice] => [
             `generated e-invoice ${name}`,

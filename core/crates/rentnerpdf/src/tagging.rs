@@ -41,9 +41,23 @@ pub(crate) enum Role {
     Figure,
     List,
     ListItem,
+    Standard(StandardRole),
     Table,
     HeaderCell,
     DataCell,
+}
+
+/// Additional PDF structure roles supported by text and views.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StandardRole {
+    Span,
+    Em,
+    Strong,
+    Note,
+    Reference,
+    Toc,
+    TocItem,
+    Formula,
 }
 
 /// The kinds of node a role belongs to, for parsing and messages.
@@ -71,9 +85,13 @@ impl Kind {
         match self {
             Self::View => {
                 "section, article, part, div, blockquote, caption, figure, list, listitem, label, \
-                 p, h1–h6, code, presentation, artifact"
+                 p, h1–h6, code, span, em, strong, note, reference, toc, tocitem, formula, \
+                 presentation, artifact"
             }
-            Self::Text => "p, h1–h6, caption, blockquote, code, label, presentation, artifact",
+            Self::Text => {
+                "p, h1–h6, caption, blockquote, code, label, span, em, strong, note, reference, \
+                 formula, presentation, artifact"
+            }
             Self::Image => "figure, artifact",
             Self::Table => "table, presentation, artifact",
             Self::Cell => "th, td",
@@ -116,6 +134,14 @@ fn parse(kind: Kind, role: &str) -> Option<Role> {
         (Kind::View | Kind::Image, "figure") => Role::Figure,
         (Kind::View, "list") => Role::List,
         (Kind::View, "listitem") => Role::ListItem,
+        (Kind::View | Kind::Text, "span") => Role::Standard(StandardRole::Span),
+        (Kind::View | Kind::Text, "em") => Role::Standard(StandardRole::Em),
+        (Kind::View | Kind::Text, "strong") => Role::Standard(StandardRole::Strong),
+        (Kind::View | Kind::Text, "note") => Role::Standard(StandardRole::Note),
+        (Kind::View | Kind::Text, "reference") => Role::Standard(StandardRole::Reference),
+        (Kind::View, "toc") => Role::Standard(StandardRole::Toc),
+        (Kind::View, "tocitem" | "toci") => Role::Standard(StandardRole::TocItem),
+        (Kind::View | Kind::Text, "formula") => Role::Standard(StandardRole::Formula),
         (Kind::Table, "table") => Role::Table,
         (Kind::Cell, "th") => Role::HeaderCell,
         (Kind::Cell, "td") => Role::DataCell,
@@ -139,10 +165,14 @@ fn role_of(kind: Kind, role: Option<&str>) -> Role {
         .unwrap_or_else(|| default_role(kind))
 }
 
-/// The role of a content node. Images and SVGs with an empty `alt` are
-/// decorative, as in HTML.
+/// The role of a content node. An empty `alt` marks a figure as decorative.
 pub(crate) fn node_role(node: &Node) -> Role {
     match node {
+        Node::View(view)
+            if view.alt.as_deref() == Some("") && view.role.as_deref() == Some("figure") =>
+        {
+            Role::Artifact
+        }
         Node::View(view) => role_of(Kind::View, view.role.as_deref()),
         Node::Text(text) => role_of(Kind::Text, text.role.as_deref()),
         Node::Image(image) if image.alt.as_deref() == Some("") => Role::Artifact,
@@ -161,7 +191,8 @@ pub(crate) fn cell_role(role: Option<&str>) -> Option<Role> {
 
 /// Checks a tagged document before layout and returns its warnings in
 /// document order: `UNKNOWN_ROLE` once per role, `MISSING_ALT_TEXT` for
-/// every image, SVG and figure view without `alt` that is not decorative
+/// every image, SVG, figure view and formula without a nonblank `alt`
+/// that is not decorative
 /// (headers, footers and the inside of artifacts and figures need none).
 /// Untagged documents have no warnings here.
 ///
@@ -230,7 +261,7 @@ fn check_metadata(document: &Document, standard: Standard) -> Result<(), Error> 
 enum Context {
     /// Real content: images need alt text.
     Content,
-    /// Inside a figure view, whose alt text describes the whole figure.
+    /// Inside a figure or formula view, whose alt text covers its contents.
     Figure,
     /// Headers, footers and decorative subtrees: no alt text needed.
     Artifact,
@@ -266,22 +297,18 @@ impl Checker {
         let inner = match (context, role) {
             (Context::Artifact, _) | (_, Role::Artifact) => Context::Artifact,
             (Context::Figure, _) => Context::Figure,
-            (Context::Content, Role::Figure) => {
+            (Context::Content, Role::Figure | Role::Standard(StandardRole::Formula)) => {
                 let alt = match node {
                     Node::View(view) => view.alt.as_deref(),
+                    Node::Text(text) => text.alt.as_deref(),
                     Node::Image(image) => image.alt.as_deref(),
                     Node::Svg(svg) => svg.alt.as_deref(),
-                    Node::Text(_) | Node::Table(_) => None,
+                    Node::Table(_) => None,
                 };
-                // An empty alt on a figure view marks it decorative too.
-                if alt == Some("") {
-                    Context::Artifact
-                } else {
-                    if alt.is_none() {
-                        self.missing_alt(kind, path)?;
-                    }
-                    Context::Figure
+                if alt.is_none_or(|alt| alt.trim().is_empty()) {
+                    self.missing_alt(kind, role, path)?;
                 }
+                Context::Figure
             }
             (Context::Content, _) => Context::Content,
         };
@@ -323,15 +350,14 @@ impl Checker {
         Ok(())
     }
 
-    fn missing_alt(&mut self, kind: Kind, path: &str) -> Result<(), Error> {
-        let what = if kind == Kind::View {
-            "a figure"
-        } else {
-            "an image"
+    fn missing_alt(&mut self, kind: Kind, role: Role, path: &str) -> Result<(), Error> {
+        let (what, decoration) = match (kind, role) {
+            (_, Role::Standard(StandardRole::Formula)) => ("a formula", "`role=\"artifact\"`"),
+            (Kind::View, _) => ("a figure", "`alt=\"\"` or `role=\"artifact\"`"),
+            _ => ("an image", "`alt=\"\"` or `role=\"artifact\"`"),
         };
         let message = format!(
-            "{what} without `alt`: describe it for screen readers, or mark it decorative with \
-             `alt=\"\"` or `role=\"artifact\"`"
+            "{what} without nonblank `alt`: describe it for screen readers, or mark it decorative with {decoration}"
         );
         if let Some(standard) = self.standard {
             return Err(Error::new(

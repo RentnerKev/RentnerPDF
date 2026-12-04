@@ -1,0 +1,103 @@
+//! List numbering inferred from the labels of the list's own items.
+
+use krilla::tagging::ListNumbering;
+
+use super::super::fields::format_number;
+use crate::display::{Element, ElementKind, Kid};
+use crate::ir::PageNumberFormat;
+
+pub(super) fn numbering(elements: &[Element], kids: &[Kid]) -> ListNumbering {
+    let element = |kid: &Kid| match *kid {
+        Kid::Element(index) => elements.get(index),
+        _ => None,
+    };
+    let labels = kids
+        .iter()
+        .filter_map(element)
+        .filter(|item| matches!(item.kind, ElementKind::ListItem))
+        .map(|item| {
+            item.kids
+                .iter()
+                .filter_map(element)
+                .find_map(|child| match &child.kind {
+                    ElementKind::Label(label) => Some(label.as_str()),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        });
+    let Some(first) = labels.clone().next() else {
+        return ListNumbering::None;
+    };
+    if let Some(kind) = bullet(first) {
+        return if labels.clone().all(|label| bullet(label) == Some(kind)) {
+            kind
+        } else {
+            ListNumbering::None
+        };
+    }
+    let labels = labels.map(|label| label.trim_matches(['(', ')', '.', ' ']));
+    let all = |predicate: fn(&str) -> bool| {
+        labels
+            .clone()
+            .all(|label| !label.is_empty() && predicate(label))
+    };
+    if all(|label| label.bytes().all(|byte| byte.is_ascii_digit())) {
+        return ListNumbering::Decimal;
+    }
+    // A multi-letter canonical numeral disambiguates Roman labels from
+    // letters such as I, V and X. A list beginning at I alone is ambiguous.
+    if labels.clone().any(|label| label.len() > 1) {
+        if all(|label| roman(label, PageNumberFormat::UpperRoman)) {
+            return ListNumbering::UpperRoman;
+        }
+        if all(|label| roman(label, PageNumberFormat::LowerRoman)) {
+            return ListNumbering::LowerRoman;
+        }
+    }
+    if all(|label| alpha(label, u8::is_ascii_uppercase)) {
+        ListNumbering::UpperAlpha
+    } else if all(|label| alpha(label, u8::is_ascii_lowercase)) {
+        ListNumbering::LowerAlpha
+    } else {
+        ListNumbering::None
+    }
+}
+
+fn alpha(label: &str, case: fn(&u8) -> bool) -> bool {
+    label
+        .as_bytes()
+        .split_first()
+        .is_some_and(|(first, rest)| case(first) && rest.iter().all(|byte| byte == first))
+}
+
+fn roman(label: &str, format: PageNumberFormat) -> bool {
+    let mut value = 0_i32;
+    let mut next = 0;
+    for byte in label.bytes().rev() {
+        let current = match byte.to_ascii_uppercase() {
+            b'I' => 1,
+            b'V' => 5,
+            b'X' => 10,
+            b'L' => 50,
+            b'C' => 100,
+            b'D' => 500,
+            b'M' => 1000,
+            _ => return false,
+        };
+        value += if current < next { -current } else { current };
+        next = current;
+        if value > 3999 {
+            return false;
+        }
+    }
+    value > 0 && format_number(value as u64, format) == label
+}
+
+fn bullet(label: &str) -> Option<ListNumbering> {
+    match label {
+        "•" | "●" => Some(ListNumbering::Disc),
+        "◦" | "○" => Some(ListNumbering::Circle),
+        "▪" | "■" => Some(ListNumbering::Square),
+        _ => None,
+    }
+}

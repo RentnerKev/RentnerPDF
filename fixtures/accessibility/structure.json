@@ -1,0 +1,219 @@
+{
+    "v": 1,
+    "meta": { "title": "Table, list and figure structure", "lang": "en" },
+    "standards": ["pdf-ua-1"],
+    "pages": [
+        {
+            "size": { "width": 280, "height": 130 },
+            "className": "p-[10pt] text-[10pt] leading-[12pt]",
+            "children": [
+                { "t": "text", "role": "h1", "text": "Orders" },
+                {
+                    "t": "table",
+                    "splitRows": true,
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "rowSpan": 3,
+                                    "children": [
+                                        { "t": "text", "text": "Item" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "children": [
+                                        { "t": "text", "text": "Volume" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "hidden",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden Q1" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden Q2" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "header": true,
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [{ "t": "text", "text": "Q1" }]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [{ "t": "text", "text": "Q2" }]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "hidden",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden item" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden value" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [
+                                        { "t": "text", "text": "Paper" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Jan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Total" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [{ "t": "text", "text": "Ink" }]
+                                },
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "children": [
+                                        { "t": "text", "text": "Combined" }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": { "width": 280, "height": 180 },
+            "className": "p-[10pt] text-[10pt] leading-[12pt]",
+            "children": [
+                { "t": "text", "role": "h2", "text": "Notes" },
+                {
+                    "t": "view",
+                    "role": "p",
+                    "className": "flex flex-row gap-[4pt]",
+                    "children": [
+                        { "t": "text", "role": "span", "text": "Check the" },
+                        { "t": "text", "role": "em", "text": "latest" },
+                        { "t": "text", "role": "strong", "text": "orders" },
+                        {
+                            "t": "view",
+                            "role": "reference",
+                            "href": "#note",
+                            "children": [{ "t": "text", "text": "[1]" }]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "role": "note",
+                    "id": "note",
+                    "text": "1. Orders are provisional."
+                },
+                {
+                    "t": "text",
+                    "role": "formula",
+                    "alt": "E equals m c squared",
+                    "text": "E = mc²"
+                },
+                {
+                    "t": "view",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "className": "flex flex-row gap-[4pt]",
+                            "children": [
+                                { "t": "text", "role": "label", "text": "1." },
+                                { "t": "text", "text": "Order paper." }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "className": "flex flex-row gap-[4pt]",
+                            "children": [
+                                { "t": "text", "role": "label", "text": "2." },
+                                { "t": "text", "text": "Order ink." }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "role": "figure",
+                    "alt": "Color swatch",
+                    "children": [
+                        {
+                            "t": "image",
+                            "asset": 0,
+                            "className": "w-[24pt] h-[12pt]"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "role": "figure",
+                    "alt": "",
+                    "children": [
+                        {
+                            "t": "image",
+                            "asset": 0,
+                            "className": "w-[12pt] h-[12pt]"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
