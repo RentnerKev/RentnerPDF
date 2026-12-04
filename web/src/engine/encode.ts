@@ -215,11 +215,9 @@ class DocumentEncoder {
         const encoded = encodeDataTable(data, withCells, this.channel, path)
         // `rest` keeps `t` as the first key.
         const rows = this.#rows(children)
-        return (
-            rows === undefined
-                ? { ...rest, ...encoded }
-                : { ...rest, ...encoded, children: rows }
-        ) as Node
+        return rows === undefined
+            ? { ...rest, ...encoded }
+            : { ...rest, ...encoded, children: rows }
     }
 
     /** The custom cells of a data table column, at `path`. */
