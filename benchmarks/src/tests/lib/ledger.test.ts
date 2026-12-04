@@ -24,11 +24,11 @@ describe('ledger rows', () => {
     })
 
     test('a page holds the header and exactly 50 rows', () => {
-        const { margins, rowHeight } = ledgerLayout
+        const { margins, rowHeight, rowsPerPage } = ledgerLayout
         const available = 841.89 - margins.top - margins.bottom
-        // 51 rows of 14 pt fit with room to spare, 52 do not.
-        expect(Math.floor(available / rowHeight)).toBe(51)
-        expect(available - 51 * rowHeight).toBeGreaterThan(5)
+        const slotsWithHeader = rowsPerPage + 1
+        expect(Math.floor(available / rowHeight)).toBe(slotsWithHeader)
+        expect(available - slotsWithHeader * rowHeight).toBeGreaterThan(5)
     })
 
     test('samples every step-th row and the last one', () => {
