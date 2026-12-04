@@ -487,9 +487,9 @@ impl Painter<'_, '_> {
         let mut current = match fragment.kind {
             FragmentKind::Lines { .. } => Some(fragment.node),
             FragmentKind::Positioned => self.containing_block(fragment.node),
-            FragmentKind::Box { .. } | FragmentKind::Atomic { .. } | FragmentKind::Totals { .. } => {
-                tree.node(fragment.node).parent
-            }
+            FragmentKind::Box { .. }
+            | FragmentKind::Atomic { .. }
+            | FragmentKind::Totals { .. } => tree.node(fragment.node).parent,
         };
         while let Some(id) = current {
             if id == clip {
@@ -557,9 +557,13 @@ impl Painter<'_, '_> {
         ];
         let radii = self.radii(id, first, last, bounds.height).inset(insets);
         // A box without a padding box shows none of its content.
-        Some(bounds.inset(insets).map_or_else(VectorPath::default, |inner| {
-            shapes::rounded_path(inner, &radii)
-        }))
+        Some(
+            bounds
+                .inset(insets)
+                .map_or_else(VectorPath::default, |inner| {
+                    shapes::rounded_path(inner, &radii)
+                }),
+        )
     }
 
     /// A running-total row: its label and empty cells as built, its sum
@@ -696,9 +700,8 @@ impl Painter<'_, '_> {
                 width,
                 height,
             };
-            self.items.push(DisplayItem::PushClip(shapes::rounded_path(
-                content, &radii,
-            )));
+            self.items
+                .push(DisplayItem::PushClip(shapes::rounded_path(content, &radii)));
         }
         self.items.push(DisplayItem::Image(ImageItem {
             asset: leaf.asset,

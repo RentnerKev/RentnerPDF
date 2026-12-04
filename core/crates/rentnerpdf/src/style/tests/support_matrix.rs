@@ -123,10 +123,7 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
         ),
         Emit::ColSpan | Emit::RowSpan => ("positive integer, `full`", Yes),
         Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => ("integer, `auto`", Yes),
-        Emit::Flex => (
-            "non-negative number (`flex-1`), fraction (`flex-1/2`)",
-            Yes,
-        ),
+        Emit::Flex => ("non-negative number (`flex-1`), fraction (`flex-1/2`)", Yes),
         Emit::Grow | Emit::Shrink => ("bare (1) or non-negative number", Yes),
         Emit::Order => ("integer", Yes),
         Emit::Opacity => ("0–100, arbitrary fraction or percent", Planned),
@@ -327,7 +324,13 @@ const NOTES: [(&[&str], &str); 10] = [
         "Clip the content to the padding box, following rounded corners. A box split across pages clips each page's part.",
     ),
     (
-        &["rounded", "rounded-t", "rounded-tl", "rounded-s", "rounded-ss"],
+        &[
+            "rounded",
+            "rounded-t",
+            "rounded-tl",
+            "rounded-s",
+            "rounded-ss",
+        ],
         "Round the background, the border and `overflow-hidden` clips; images are clipped to their rounded content box. Overlapping radii shrink as in CSS.",
     ),
     (
@@ -335,7 +338,12 @@ const NOTES: [(&[&str], &str); 10] = [
         "Dashes and dots fit each side evenly, as in browsers; `border-double` needs a width of at least 3px (2.25pt), thinner borders are solid.",
     ),
     (
-        &["underline", "overline", "line-through", "decoration-red-500"],
+        &[
+            "underline",
+            "overline",
+            "line-through",
+            "decoration-red-500",
+        ],
         "Drawn with the position and thickness the font specifies. The lines reach into descendants, except absolutely positioned ones; `no-underline` on a descendant does not remove them. Decoration style, thickness and offset are unsupported.",
     ),
     (
@@ -351,7 +359,13 @@ const NOTES: [(&[&str], &str); 10] = [
         "Align the content of table cells (`Cell`, or `Row` for its cells). Other elements have no line to align in.",
     ),
     (
-        &["align-baseline", "align-text-top", "align-text-bottom", "align-sub", "align-super"],
+        &[
+            "align-baseline",
+            "align-text-top",
+            "align-text-bottom",
+            "align-sub",
+            "align-super",
+        ],
         "Table cells align at the top; baseline alignment is planned.",
     ),
     (
@@ -367,7 +381,14 @@ const NOTES: [(&[&str], &str); 10] = [
         "Column breaks have no effect without a multi-column layout. `left` and `right` force a page break but add no blank page to reach a left or right page.",
     ),
     (
-        &["min-w-min", "min-w-max", "min-w-fit", "max-w-min", "min-h-fit", "max-h-max"],
+        &[
+            "min-w-min",
+            "min-w-max",
+            "min-w-fit",
+            "max-w-min",
+            "min-h-fit",
+            "max-h-max",
+        ],
         "Content-based minimum and maximum sizes behave as `auto` (`none` for `max-*`). `w-*`, `h-*` and `basis-*` with `min`, `max` and `fit` render.",
     ),
 ];

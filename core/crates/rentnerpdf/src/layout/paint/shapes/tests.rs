@@ -124,8 +124,7 @@ fn rounded_outlines_are_closed_inside_the_box() {
         .count();
     assert!(curves >= 4, "one or more curves per corner");
     for segment in &path.segments {
-        if let Segment::MoveTo(x, y) | Segment::LineTo(x, y) | Segment::CubicTo(.., x, y) =
-            *segment
+        if let Segment::MoveTo(x, y) | Segment::LineTo(x, y) | Segment::CubicTo(.., x, y) = *segment
         {
             assert!((10.0..=110.0).contains(&x) && (20.0..=60.0).contains(&y));
         }

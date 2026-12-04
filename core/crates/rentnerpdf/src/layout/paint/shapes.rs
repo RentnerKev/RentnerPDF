@@ -101,7 +101,11 @@ impl Radii {
         let radii = specified.map(|length| {
             let x = clamp(length.resolve(width, font_size));
             let y = clamp(length.resolve(height, font_size));
-            if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+            if x > 0.0 && y > 0.0 {
+                (x, y)
+            } else {
+                (0.0, 0.0)
+            }
         });
         Self(radii).fit(width, height)
     }
@@ -129,7 +133,11 @@ impl Radii {
         }
         Self(self.0.map(|(x, y)| {
             let (x, y) = (x * factor, y * factor);
-            if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+            if x > 0.0 && y > 0.0 {
+                (x, y)
+            } else {
+                (0.0, 0.0)
+            }
         }))
     }
 
@@ -151,7 +159,11 @@ impl Radii {
     pub(super) fn inset(self, [top, right, bottom, left]: [f32; 4]) -> Self {
         let shrink = |(x, y): (f32, f32), dx: f32, dy: f32| {
             let (x, y) = (x - dx, y - dy);
-            if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+            if x > 0.0 && y > 0.0 {
+                (x, y)
+            } else {
+                (0.0, 0.0)
+            }
         };
         let [top_left, top_right, bottom_right, bottom_left] = self.0;
         Self([
@@ -415,11 +427,10 @@ impl Borders {
         let Bounds { width, height, .. } = self.bounds;
         let [top, right, bottom, left] = self.widths;
         let widths = [(left, top), (right, top), (right, bottom), (left, bottom)];
-        let mut areas: [(f32, f32); 4] =
-            std::array::from_fn(|corner| {
-                let (radius, (x, y)) = (self.radii.0[corner], widths[corner]);
-                (radius.0.max(x), radius.1.max(y))
-            });
+        let mut areas: [(f32, f32); 4] = std::array::from_fn(|corner| {
+            let (radius, (x, y)) = (self.radii.0[corner], widths[corner]);
+            (radius.0.max(x), radius.1.max(y))
+        });
         // Corner areas that overlap shrink, so the sides do not cross.
         let fit = |a: f32, b: f32, room: f32| {
             if a + b > room && a + b > 0.0 {

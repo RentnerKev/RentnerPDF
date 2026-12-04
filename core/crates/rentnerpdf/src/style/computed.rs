@@ -12,7 +12,9 @@ use super::decl::{
     WhiteSpace, WordBreak,
 };
 use super::units::Length;
-use crate::text::{FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants};
+use crate::text::{
+    FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants,
+};
 
 /// Per-side values.
 #[derive(Debug, Clone, Copy, PartialEq)]

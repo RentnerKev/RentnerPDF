@@ -215,7 +215,10 @@ fn clips_end_and_resume_marked_content_of_the_same_element() {
     );
     let content = &page_contents(&pdf)[0];
     assert!(nests(content), "{content}");
-    assert!(!nests("q/P<</MCID 0>>BDC Q EMC"), "the check sees crossings");
+    assert!(
+        !nests("q/P<</MCID 0>>BDC Q EMC"),
+        "the check sees crossings"
+    );
     assert!(nests(r"q(Q\) EMC)Tj Q"), "strings are skipped");
 }
 

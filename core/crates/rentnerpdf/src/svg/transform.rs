@@ -93,7 +93,8 @@ pub(super) fn parse_transform(text: &str) -> Option<Matrix> {
     let list = parse_transform_list(text).ok()?;
     let mut absolute = true;
     let matrix = list.resolve(|x, y| {
-        let user = |length: Length| absolute_factor(length.unit).map(|factor| length.value * factor);
+        let user =
+            |length: Length| absolute_factor(length.unit).map(|factor| length.value * factor);
         match (user(x), user(y)) {
             (Some(x), Some(y)) => (x, y),
             _ => {
@@ -171,7 +172,11 @@ pub(super) fn parse_transform_list(text: &str) -> Result<TransformList, Transfor
     while !scanner.is_end() {
         let rest = scanner.rest();
         let open = rest.find('(').ok_or(TransformError::Invalid)?;
-        let name = rest.get(..open).unwrap_or_default().trim().to_ascii_lowercase();
+        let name = rest
+            .get(..open)
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
         for _ in 0..=open {
             scanner.advance();
         }
@@ -212,7 +217,16 @@ fn argument<'a>(scanner: &mut Scanner<'a>) -> Option<(f64, &'a str)> {
 
 /// Appends the steps of one transform function.
 fn function(name: &str, arguments: &[(f64, &str)], steps: &mut Vec<Step>) -> Option<()> {
-    let skew = |x: f64, y: f64| Some(Matrix::new(1.0, tan_degrees(y)?, tan_degrees(x)?, 1.0, 0.0, 0.0));
+    let skew = |x: f64, y: f64| {
+        Some(Matrix::new(
+            1.0,
+            tan_degrees(y)?,
+            tan_degrees(x)?,
+            1.0,
+            0.0,
+            0.0,
+        ))
+    };
     let matrix = match (name, arguments) {
         ("matrix", &[a, b, c, d, e, f]) => Matrix::new(
             number(a)?,

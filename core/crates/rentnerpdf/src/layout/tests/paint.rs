@@ -106,10 +106,7 @@ fn positioned_descendants_are_clipped_by_boxes_around_their_containing_block() {
             ),
             view(
                 "overflow-hidden h-[20pt]",
-                &[view(
-                    "relative",
-                    &[text("Nested", "absolute top-[30pt]")],
-                )],
+                &[view("relative", &[text("Nested", "absolute top-[30pt]")])],
             ),
         ],
     );

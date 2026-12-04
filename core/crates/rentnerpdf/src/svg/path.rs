@@ -12,8 +12,8 @@
 //! - Every path is bounded by a segment budget, checked while parsing.
 
 use super::number::Scanner;
-use crate::math::sin_cos_degrees;
 use crate::display::{Segment, VectorPath};
+use crate::math::sin_cos_degrees;
 
 /// Cubic curves per arc at most: three quarter turns and the rest.
 pub(super) const MAX_ARC_SEGMENTS: usize = 4;

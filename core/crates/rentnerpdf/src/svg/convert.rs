@@ -19,8 +19,7 @@ use super::paint::{Gradients, is_gradient_element, is_pattern};
 use super::path::{self, PathBuilder, TooManySegments};
 use super::style::{PaintSpec, Style};
 use super::transform::{
-    AspectRatio, Matrix, ViewBox, parse_aspect_ratio, parse_view_box,
-    view_box_transform,
+    AspectRatio, Matrix, ViewBox, parse_aspect_ratio, parse_view_box, view_box_transform,
 };
 use super::tree::{Tree, href, is_svg, local_id};
 use super::{

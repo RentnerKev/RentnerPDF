@@ -15,8 +15,8 @@ use harfrust::Language;
 use super::{
     Lookup, MAX_CACHED_RUN_BYTES, RawGlyph, RunCache, RunKey, context_after, context_before,
 };
-use crate::text::{FontId, NumericSpacing, NumericVariants};
 use crate::text::fonts::Variation;
+use crate::text::{FontId, NumericSpacing, NumericVariants};
 
 static DEFAULT_INSTANCE: Variation = Variation::DEFAULT;
 

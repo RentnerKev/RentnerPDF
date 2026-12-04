@@ -640,12 +640,24 @@ fn pushed_transforms(converted: &Converted) -> Vec<[f32; 6]> {
 fn css_transforms_take_units_and_the_attribute_syntax() {
     let close = |a: Option<Matrix>, b: Matrix| {
         let a = a.expect("valid");
-        [a.a - b.a, a.b - b.b, a.c - b.c, a.d - b.d, a.e - b.e, a.f - b.f]
-            .iter()
-            .all(|delta| delta.abs() < 1e-9)
+        [
+            a.a - b.a,
+            a.b - b.b,
+            a.c - b.c,
+            a.d - b.d,
+            a.e - b.e,
+            a.f - b.f,
+        ]
+        .iter()
+        .all(|delta| delta.abs() < 1e-9)
     };
     let quarter = parse_transform("rotate(90)").expect("valid");
-    for turn in ["rotate(90deg)", "rotate(0.25turn)", "rotate(100grad)", "rotateZ(90deg)"] {
+    for turn in [
+        "rotate(90deg)",
+        "rotate(0.25turn)",
+        "rotate(100grad)",
+        "rotateZ(90deg)",
+    ] {
         assert!(close(parse_transform(turn), quarter), "{turn}");
     }
     assert!(close(
@@ -676,7 +688,12 @@ fn css_transforms_take_units_and_the_attribute_syntax() {
         parse_transform_list("rotateX(10deg)"),
         Err(TransformError::ThreeD)
     );
-    for invalid in ["rotate(10px)", "translate(10deg)", "scale(2px)", "matrix(1 0 0 1 5px 6)"] {
+    for invalid in [
+        "rotate(10px)",
+        "translate(10deg)",
+        "scale(2px)",
+        "matrix(1 0 0 1 5px 6)",
+    ] {
         assert_eq!(
             parse_transform_list(invalid),
             Err(TransformError::Invalid),
