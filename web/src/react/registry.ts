@@ -12,6 +12,7 @@ import {
     type DataChannel,
     encodeDataTable,
 } from '../engine/channel.ts'
+import { engineError } from '../engine/errors.ts'
 import type { TableColumn } from '../ir/ir.generated.ts'
 import type {
     AttachmentSource,
@@ -139,8 +140,9 @@ export class RenderRegistry {
 
     #open(): void {
         if (this.#finished) {
-            throw new Error(
-                'INTERNAL: a RentnerPDF component rendered after its render finished',
+            throw engineError(
+                'INTERNAL',
+                'a RentnerPDF component rendered after its render finished',
             )
         }
     }

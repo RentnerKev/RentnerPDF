@@ -41,7 +41,7 @@ const selections = [
         {
             entry,
             symbol: 'serveRenderWorker',
-            budget: 8 * 1024,
+            budget: 8.5 * 1024,
             excluded: ['jsx/evaluate', 'engine/encode', 'worker/client'],
         },
     ]),

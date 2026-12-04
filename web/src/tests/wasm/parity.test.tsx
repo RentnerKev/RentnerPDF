@@ -212,6 +212,119 @@ describe('WebAssembly backend', () => {
         expect(font).toMatchObject({ code: 'UNSUPPORTED_FONT' })
     })
 
+    test('names nested decoding errors by field path like the native backend', async () => {
+        const both = await engines()
+        const failures = async (document: unknown) =>
+            Promise.all(
+                both.map((engine) =>
+                    // Invalid on purpose: fields the IR does not have.
+                    engine
+                        .render(document as DocumentInput)
+                        .catch((caught: unknown) => caught),
+                ),
+            )
+        const cases = [
+            {
+                document: {
+                    pages: [
+                        {
+                            children: [
+                                { t: 'text', text: 'x' },
+                                {
+                                    t: 'view',
+                                    children: [
+                                        { t: 'text', text: 'y', colour: 'red' },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                path: 'pages[0].children[1].children[0].colour',
+                message: 'unknown field `colour`',
+            },
+            {
+                document: {
+                    pages: [
+                        {
+                            children: [
+                                {
+                                    t: 'table',
+                                    children: [
+                                        {
+                                            t: 'row',
+                                            children: [
+                                                { t: 'cell', colSpan: 'two' },
+                                            ],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                path: 'pages[0].children[0].children[0].children[0].colSpan',
+                message: 'invalid type',
+            },
+            {
+                // The version comes first: a newer document names its
+                // version, not the first field or kind this engine lacks.
+                document: {
+                    v: 7,
+                    pages: [{ children: [{ t: 'chart' }] }],
+                    futureField: true,
+                },
+                path: 'v',
+                message: 'IR version 7 is not supported',
+            },
+        ]
+        const results = await Promise.all(
+            cases.map(async ({ document }) => failures(document)),
+        )
+        for (const [index, { path, message }] of cases.entries()) {
+            const [native, wasm] = results[index] ?? []
+            expect(native).toBeInstanceOf(RentnerPdfError)
+            expect(native).toMatchObject({ code: 'INVALID_DOCUMENT', path })
+            expect((native as Error).message).toContain(message)
+            expect(wasm).toBeInstanceOf(RentnerPdfError)
+            expect((wasm as Error).message).toBe((native as Error).message)
+            expect(wasm).toMatchObject({ code: 'INVALID_DOCUMENT', path })
+        }
+    })
+
+    test('locates the JSX source of a field error like the native backend', async () => {
+        const both = await engines()
+        const errors = both.map((engine) => {
+            try {
+                engine.renderSync(
+                    <Document>
+                        <Page>
+                            <View>
+                                {/* A number where the IR wants a string. */}
+                                <Text className={4 as unknown as string}>
+                                    x
+                                </Text>
+                            </View>
+                        </Page>
+                    </Document>,
+                )
+            } catch (caught) {
+                return caught
+            }
+            return undefined
+        })
+        for (const error of errors) {
+            expect(error).toMatchObject({
+                code: 'INVALID_DOCUMENT',
+                path: 'pages[0].children[0].children[0].className',
+            })
+            expect(error).toHaveProperty('source.fileName')
+            expect((error as RentnerPdfError).source?.fileName).toContain(
+                'parity.test.tsx',
+            )
+        }
+    })
+
     test('refuses oversized documents like the native backend', async () => {
         // The WASM backend checks the sizes before it copies the document
         // into WebAssembly memory, with the engine's messages.

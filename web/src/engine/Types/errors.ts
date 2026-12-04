@@ -25,5 +25,24 @@ export interface RentnerPdfErrorOptions extends ErrorOptions {
     warning?: RentnerPdfWarningCode
 }
 
+/**
+ * An engine error as the bindings, the TypeScript backends and the render
+ * worker transport it: the `rentnerpdf` property of the thrown `Error`,
+ * which `toRentnerPdfError` turns into a `RentnerPdfError`.
+ */
+export interface EngineErrorData {
+    readonly code: RentnerPdfErrorCode
+    /** The message without code and path. */
+    readonly message: string
+    /** IR path of the offending node or field, such as `pages[0].children[2].className`. */
+    readonly path?: string
+    /**
+     * Code-specific facts as strings: the `warning` a strict mode error was
+     * made from. A code that needs more, such as the EN 16931 rule of an
+     * invalid e-invoice, adds its fields here; the transport stays the same.
+     */
+    readonly details?: Readonly<Record<string, string>>
+}
+
 /** Maps an IR path of the rendered document to the JSX source that built it. */
 export type SourceLocator = (path: string) => SourceLocation | undefined
