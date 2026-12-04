@@ -25,6 +25,7 @@ fn key<'a>(text: &'a str, language: Option<&'a Language>) -> RunKey<'a> {
         font: FontId::from_index(0),
         variation: &DEFAULT_INSTANCE,
         rtl: false,
+        vertical: false,
         script: *b"Latn",
         language,
         ligatures: true,
@@ -60,7 +61,7 @@ fn glyphs(id: u32) -> Vec<RawGlyph> {
     vec![RawGlyph {
         id,
         cluster: 0,
-        x_advance: 500,
+        advance: 500,
         x_offset: 0,
         y_offset: 0,
     }]
@@ -80,6 +81,10 @@ fn a_run_is_found_by_every_input_of_shaping() {
             ..base
         },
         RunKey { rtl: true, ..base },
+        RunKey {
+            vertical: true,
+            ..base
+        },
         RunKey {
             script: *b"Grek",
             ..base

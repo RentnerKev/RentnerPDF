@@ -292,6 +292,32 @@ describe('WebAssembly backend', () => {
         expect(new Set(pdfs).size).toBe(variants.length)
     })
 
+    test('renders upright Japanese vertical SVG columns like native', async () => {
+        const [native, wasm] = await engines({
+            fonts: [fixture('fonts/NotoSansCJKjp-Subset.otf')],
+            defaultFont: false,
+        })
+        const document = (
+            <Document lang="ja">
+                <Page>
+                    <Svg
+                        src={new TextDecoder().decode(
+                            fixture('text/vertical-cjk.svg'),
+                        )}
+                    />
+                </Page>
+            </Document>
+        )
+        const [expected, actual] = await Promise.all([
+            native.renderDetailed(document),
+            wasm.renderDetailed(document),
+        ])
+        expect(expected.warnings).toEqual([])
+        expect(actual.warnings).toEqual([])
+        expect(actual.pageCount).toBe(1)
+        expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
+    })
+
     test('reports unsupported vertical SVG text with horizontal placement', async () => {
         const [native, wasm] = await engines()
         const vertical = verticalSvg('vertical-rl')

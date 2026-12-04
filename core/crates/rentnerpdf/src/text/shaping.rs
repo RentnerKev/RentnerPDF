@@ -33,7 +33,7 @@ const MAX_INSTANCES: usize = 256;
 #[derive(PartialEq, Eq, Hash)]
 struct PlanKey {
     font: FontInstance,
-    rtl: bool,
+    direction: Direction,
     script: ScriptTag,
     language: Option<Language>,
     /// Optional ligatures are off with letter spacing (CSS Text 3, §8.2).
@@ -73,6 +73,7 @@ struct RunContext<'a> {
     language: Option<Language>,
     letter_spacing: f32,
     numeric: NumericVariants,
+    vertical: bool,
 }
 
 impl Shaper {
@@ -85,6 +86,7 @@ impl Shaper {
         text: String,
         chain: &FontChain,
         style: &ParagraphStyle,
+        vertical: bool,
     ) -> Result<ShapedParagraph, Error> {
         let Self { scratch, analysis } = self;
         analysis.analyze(&text, style.direction);
@@ -107,6 +109,7 @@ impl Shaper {
                 .and_then(|language| Language::from_str(language).ok()),
             letter_spacing: style.letter_spacing,
             numeric: style.numeric,
+            vertical,
         };
         let mut paragraph = ShapedParagraph {
             paragraphs: analysis.paragraphs.clone(),
@@ -270,13 +273,14 @@ fn shape_run(
     let (analysis, text) = (context.analysis, context.text);
     let face = face(context.fonts, font)?;
     let bytes = analysis.offsets[chars.start]..analysis.offsets[chars.end];
-    let rtl = segment.level % 2 == 1;
+    let rtl = !context.vertical && segment.level % 2 == 1;
     // harfrust keeps five characters of context on each side; the key holds
     // the same, so a cached run is exactly what shaping would return.
     let key = RunKey {
         font: font.id,
         variation: &font.variation,
         rtl,
+        vertical: context.vertical,
         script: segment.script,
         language: context.language.as_ref(),
         ligatures: context.letter_spacing == 0.0,
@@ -321,7 +325,7 @@ fn shape_run(
             let raw = glyphs[logical(index)];
             let glyph = Glyph {
                 id: raw.id,
-                advance: raw.x_advance as f32 * per_em,
+                advance: raw.advance as f32 * per_em,
                 x_offset: raw.x_offset as f32 * per_em,
                 y_offset: raw.y_offset as f32 * per_em,
             };
@@ -412,7 +416,9 @@ fn shape_with_harfrust(
             }
         }
     };
-    let direction = if key.rtl {
+    let direction = if key.vertical {
+        Direction::TopToBottom
+    } else if key.rtl {
         Direction::RightToLeft
     } else {
         Direction::LeftToRight
@@ -420,7 +426,7 @@ fn shape_with_harfrust(
     let script = harfrust::Script::from_iso15924_tag(Tag::new(&key.script));
     let plan_key = PlanKey {
         font: font.clone(),
-        rtl: key.rtl,
+        direction,
         script: key.script,
         language: context.language.clone(),
         ligatures: key.ligatures,
@@ -485,7 +491,11 @@ fn shape_with_harfrust(
                     info.glyph_id
                 },
                 cluster: info.cluster,
-                x_advance: position.x_advance,
+                advance: if key.vertical {
+                    position.y_advance.saturating_neg()
+                } else {
+                    position.x_advance
+                },
                 x_offset: position.x_offset,
                 y_offset: position.y_offset,
             }),

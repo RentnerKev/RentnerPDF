@@ -8,6 +8,7 @@
 
 use std::rc::Rc;
 
+use icu_properties::{CodePointMapData, props::VerticalOrientation};
 use roxmltree::Node;
 
 use super::convert::{Axis, Converter};
@@ -103,6 +104,13 @@ impl Converter<'_, '_, '_> {
     ) -> Result<Option<(Vec<VectorOp>, Rect)>, Error> {
         let mut groups = Vec::new();
         let pieces = self.pieces(node, style, viewport, &mut groups)?;
+        let vertical = style.vertical_text && pieces.iter().all(|piece| upright_text(&piece.text));
+        if style.vertical_text && !vertical {
+            self.warn(
+                "vertical text with sideways glyphs is not supported; it is drawn horizontally",
+            );
+        }
+        let inline = |point: (f64, f64)| if vertical { point.1 } else { point.0 };
         let mut pen = (0.0_f64, 0.0_f64);
         let mut placed: Vec<Placed> = Vec::new();
         // Pieces of the current chunk (indices into `placed`), its start
@@ -113,11 +121,17 @@ impl Converter<'_, '_, '_> {
         let mut first = true;
         for piece in pieces {
             if piece.x.is_some() || piece.y.is_some() || first {
-                anchor(&mut placed, &chunk, chunk_anchor, pen.0 - chunk_start);
+                anchor(
+                    &mut placed,
+                    &chunk,
+                    chunk_anchor,
+                    inline(pen) - chunk_start,
+                    vertical,
+                );
                 chunk.clear();
                 first = false;
                 pen = (piece.x.unwrap_or(pen.0), piece.y.unwrap_or(pen.1));
-                chunk_start = pen.0;
+                chunk_start = inline(pen);
                 chunk_anchor = piece.style.text_anchor;
             }
             pen.0 += piece.dx;
@@ -138,16 +152,21 @@ impl Converter<'_, '_, '_> {
                 font_style: piece.style.font_style,
                 font_size: shaping_size as f32,
                 letter_spacing,
-                direction: TextDirection::Auto,
+                direction: if vertical {
+                    TextDirection::Ltr
+                } else {
+                    TextDirection::Auto
+                },
                 ..ParagraphStyle::default()
             };
-            let (shaped, line) = self
-                .typesetter
-                .as_mut()
-                .ok_or_else(|| {
-                    super::unsupported("text elements are not supported inside OpenType SVG glyphs")
-                })?
-                .shape_line(&piece.text, &paragraph)?;
+            let typesetter = self.typesetter.as_mut().ok_or_else(|| {
+                super::unsupported("text elements are not supported inside OpenType SVG glyphs")
+            })?;
+            let (shaped, line) = if vertical {
+                typesetter.shape_vertical_line(&piece.text, &paragraph)?
+            } else {
+                typesetter.shape_line(&piece.text, &paragraph)?
+            };
             let black = Fill {
                 r: 0.0,
                 g: 0.0,
@@ -157,30 +176,58 @@ impl Converter<'_, '_, '_> {
             let items: Vec<TextItem> = shaped
                 .glyph_runs(&line, 0.0, 0.0, black)
                 .into_iter()
-                .map(|run| TextItem {
-                    font: run.font,
-                    size: (f64::from(run.size) * scale) as f32,
-                    x: (pen.0 + f64::from(run.x) * scale) as f32,
-                    baseline: pen.1 as f32,
-                    text: run.text,
-                    glyphs: run.glyphs,
-                    fill: None,
-                    stroke: None,
+                .map(|mut run| {
+                    let offset = f64::from(run.x) * scale;
+                    let origin = if vertical {
+                        // Glyph offsets in the PDF writer increase upwards.
+                        // Accumulate vertical advances as downward offsets.
+                        let mut advance = 0.0;
+                        for glyph in &mut run.glyphs {
+                            glyph.y_offset -= advance;
+                            advance += glyph.advance;
+                            glyph.advance = 0.0;
+                        }
+                        (pen.0, pen.1 + offset)
+                    } else {
+                        (pen.0 + offset, pen.1)
+                    };
+                    TextItem {
+                        font: run.font,
+                        size: (f64::from(run.size) * scale) as f32,
+                        x: origin.0 as f32,
+                        baseline: origin.1 as f32,
+                        text: run.text,
+                        glyphs: run.glyphs,
+                        fill: None,
+                        stroke: None,
+                    }
                 })
                 .collect();
-            let width = f64::from(line.width) * scale;
-            if !width.is_finite() {
+            let advance = f64::from(line.width) * scale;
+            if !advance.is_finite() {
                 continue;
             }
-            let ascent = f64::from(shaped.strut_ascent) * size;
-            let descent = f64::from(shaped.strut_descent) * size;
-            let rect = Rect {
-                x: pen.0,
-                y: pen.1 - ascent,
-                width,
-                height: ascent + descent,
+            let rect = if vertical {
+                let rect = Rect {
+                    x: pen.0 - size / 2.0,
+                    y: pen.1,
+                    width: size,
+                    height: advance,
+                };
+                pen.1 += advance;
+                rect
+            } else {
+                let ascent = f64::from(shaped.strut_ascent) * size;
+                let descent = f64::from(shaped.strut_descent) * size;
+                let rect = Rect {
+                    x: pen.0,
+                    y: pen.1 - ascent,
+                    width: advance,
+                    height: ascent + descent,
+                };
+                pen.0 += advance;
+                rect
             };
-            pen.0 += width;
             chunk.push(placed.len());
             placed.push(Placed {
                 items,
@@ -189,7 +236,13 @@ impl Converter<'_, '_, '_> {
                 group: piece.group,
             });
         }
-        anchor(&mut placed, &chunk, chunk_anchor, pen.0 - chunk_start);
+        anchor(
+            &mut placed,
+            &chunk,
+            chunk_anchor,
+            inline(pen) - chunk_start,
+            vertical,
+        );
         let Some(bounds) = placed.iter().map(|piece| piece.rect).reduce(Rect::union) else {
             return Ok(None);
         };
@@ -480,18 +533,46 @@ fn switch_groups(
     }
 }
 
-/// Moves a finished chunk by its `text-anchor`; `width` is its advance.
-fn anchor(placed: &mut [Placed], chunk: &[usize], anchor: TextAnchor, width: f64) {
+/// Upright glyphs and glyphs with upright vertical forms (UAX #50).
+fn upright_text(text: &str) -> bool {
+    let orientation = CodePointMapData::<VerticalOrientation>::new();
+    text.chars().all(|ch| {
+        ch == ' '
+            || matches!(
+                orientation.get(ch),
+                VerticalOrientation::Upright | VerticalOrientation::TransformedUpright
+            )
+            || matches!(ch, '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}')
+    })
+}
+
+/// Moves a finished chunk along its inline axis by its text anchor.
+fn anchor(
+    placed: &mut [Placed],
+    chunk: &[usize],
+    anchor: TextAnchor,
+    advance: f64,
+    vertical: bool,
+) {
     let shift = match anchor {
         TextAnchor::Start => return,
-        TextAnchor::Middle => -width / 2.0,
-        TextAnchor::End => -width,
+        TextAnchor::Middle => -advance / 2.0,
+        TextAnchor::End => -advance,
     };
     for index in chunk {
         if let Some(piece) = placed.get_mut(*index) {
-            piece.rect.x += shift;
+            if vertical {
+                piece.rect.y += shift;
+            } else {
+                piece.rect.x += shift;
+            }
             for item in &mut piece.items {
-                item.x = (f64::from(item.x) + shift) as f32;
+                let inline = if vertical {
+                    &mut item.baseline
+                } else {
+                    &mut item.x
+                };
+                *inline = (f64::from(*inline) + shift) as f32;
             }
         }
     }
