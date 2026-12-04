@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40" width="150" height="40">
+  <style>.rule { transform: rotate(45deg); transform-origin: 75px 20px }</style>
+  <rect x="15" y="10" width="20" height="20" fill="#0f766e" transform="rotate(15 25 20)"/>
+  <rect class="rule" x="65" y="10" width="20" height="20" fill="#b45309" transform="rotate(15 75 20)"/>
+  <rect x="115" y="10" width="20" height="20" fill="#4338ca" transform="rotate(15 125 20)"
+        style="transform: translateX(5px) scale(75%); transform-origin: 125px 20px"/>
+</svg>

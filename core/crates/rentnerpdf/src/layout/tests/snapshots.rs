@@ -16,7 +16,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use crate::display::{DisplayItem, DisplayList, Fill, LinkTarget};
+use crate::display::{DisplayItem, DisplayList, Fill, FillRule, LinkTarget, Segment, VectorPath};
 use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
@@ -84,6 +84,37 @@ static STYLES: LazyLock<StyleSystem> = LazyLock::new(|| {
 
 fn manifest() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+/// The bounding box of a path's points and control points, and its
+/// number of segments.
+fn outline(path: &VectorPath) -> String {
+    let mut points = Vec::new();
+    for segment in &path.segments {
+        match *segment {
+            Segment::MoveTo(x, y) | Segment::LineTo(x, y) => points.push((x, y)),
+            Segment::QuadTo(x1, y1, x, y) => points.extend([(x1, y1), (x, y)]),
+            Segment::CubicTo(x1, y1, x2, y2, x, y) => points.extend([(x1, y1), (x2, y2), (x, y)]),
+            Segment::Close => {}
+        }
+    }
+    let (mut left, mut top) = (f32::INFINITY, f32::INFINITY);
+    let (mut right, mut bottom) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+    for (x, y) in points {
+        left = left.min(x);
+        top = top.min(y);
+        right = right.max(x);
+        bottom = bottom.max(y);
+    }
+    if left > right {
+        return format!("empty {}seg", path.segments.len());
+    }
+    format!(
+        "{left:.2} {top:.2} {:.2}x{:.2} {}seg",
+        right - left,
+        bottom - top,
+        path.segments.len()
+    )
 }
 
 fn color(fill: Fill) -> String {
@@ -170,6 +201,38 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                     }
                     out.push('\n');
                 }
+                DisplayItem::Path(item) => {
+                    let rule = match item.rule {
+                        FillRule::NonZero => "nonzero",
+                        FillRule::EvenOdd => "evenodd",
+                    };
+                    let _ = writeln!(
+                        out,
+                        "  path {} {rule} {}",
+                        outline(&item.path),
+                        color(item.fill)
+                    );
+                }
+                DisplayItem::Stroke(item) => {
+                    let _ = write!(
+                        out,
+                        "  stroke {} w={:.2} {:?} {}",
+                        outline(&item.path),
+                        item.width,
+                        item.cap,
+                        color(item.fill)
+                    );
+                    if let Some((array, offset)) = &item.dash {
+                        let array: Vec<String> =
+                            array.iter().map(|length| format!("{length:.2}")).collect();
+                        let _ = write!(out, " dash [{}] {offset:.3}", array.join(" "));
+                    }
+                    out.push('\n');
+                }
+                DisplayItem::PushClip(path) => {
+                    let _ = writeln!(out, "  clip {}", outline(path));
+                }
+                DisplayItem::PopClip => out.push_str("  end clip\n"),
                 DisplayItem::PdfPage(embedded) => {
                     let _ = writeln!(
                         out,

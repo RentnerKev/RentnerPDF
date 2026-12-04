@@ -23,6 +23,7 @@ pub mod ir;
 mod layout;
 mod limits;
 pub mod markup;
+mod math;
 mod metadata;
 mod navigation;
 mod parallel;

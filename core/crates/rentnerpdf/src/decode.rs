@@ -6,7 +6,10 @@
 //! version `v` is negotiated first, so a document of another version fails
 //! with its version rather than with the first field this engine does not
 //! know; within a version, unknown fields and node kinds are errors, never
-//! silently dropped.
+//! silently dropped. Such errors name the IR path of the field they are
+//! about (`pages[0].children[1].colour`).
+
+mod json_path;
 
 use std::fmt::Display;
 
@@ -30,12 +33,24 @@ const PAGE_EDGE: std::ops::RangeInclusive<f32> = 3.0..=14_400.0;
 /// Decodes IR JSON and validates it.
 pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<Document, Error> {
     check_sizes(input, assets, limits)?;
-    let document: Document = serde_json::from_slice(input).map_err(|error| {
-        other_version(input)
-            .unwrap_or_else(|| Error::new(ErrorCode::InvalidDocument, error.to_string()))
-    })?;
+    let document: Document = serde_json::from_slice(input)
+        .map_err(|error| other_version(input).unwrap_or_else(|| json_error(input, &error)))?;
     check(&document, assets, limits)?;
     Ok(document)
+}
+
+/// A JSON error of a document in this IR version. Errors in the data, such
+/// as an unknown field or a wrong type, name the path where reading stopped;
+/// malformed JSON keeps just its line and column.
+fn json_error(input: &[u8], error: &serde_json::Error) -> Error {
+    let decoded = Error::new(ErrorCode::InvalidDocument, error.to_string());
+    if !error.is_data() {
+        return decoded;
+    }
+    match json_path::at(input, error.line(), error.column()) {
+        Some(path) => decoded.at(path),
+        None => decoded,
+    }
 }
 
 /// Just the version of an IR document; every other field is skipped.

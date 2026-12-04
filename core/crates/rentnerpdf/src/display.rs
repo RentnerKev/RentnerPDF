@@ -207,8 +207,34 @@ pub(crate) struct OutlineEntry {
 pub(crate) enum DisplayItem {
     Glyphs(GlyphRun),
     Rect(FilledRect),
+    /// A filled shape: rounded backgrounds and borders.
+    Path(FilledPath),
+    /// A stroked line: dashed and dotted borders.
+    Stroke(StrokedPath),
     Image(ImageItem),
     PdfPage(PdfPageItem),
+    /// The items up to the matching [`DisplayItem::PopClip`] are clipped to
+    /// what the path covers (nonzero rule): `overflow: hidden`, rounded
+    /// images and the sides of rounded borders.
+    PushClip(VectorPath),
+    PopClip,
+}
+
+/// A path in page coordinates filled with one color.
+pub(crate) struct FilledPath {
+    pub(crate) path: VectorPath,
+    pub(crate) rule: FillRule,
+    pub(crate) fill: Fill,
+}
+
+/// A path in page coordinates stroked with one color.
+pub(crate) struct StrokedPath {
+    pub(crate) path: VectorPath,
+    pub(crate) width: f32,
+    pub(crate) fill: Fill,
+    pub(crate) cap: LineCap,
+    /// Dash and gap lengths (an even count) and the offset.
+    pub(crate) dash: Option<(Vec<f32>, f32)>,
 }
 
 /// A page of an embedded PDF (a letterhead) drawn at its own size.

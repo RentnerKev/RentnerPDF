@@ -1,0 +1,179 @@
+print-utilities: 2 pages
+
+page 1: 419.53 x 595.28
+  text 34.02 49.75 w=88.06 noto sans 700 normal 13.50pt #101828 "Print utilities"
+  rect 34.02 76.02 351.50x0.75 #d1d5dc
+  text 34.02 71.98 w=166.25 noto sans 700 normal 7.00pt #6a7282 "ROUNDED CORNERS AND BORDER STYLES"
+  path 34.02 81.27 83.37x36.00 10seg nonzero #cbfbf1
+  text 48.66 101.21 w=54.09 noto sans 400 normal 5.00pt #4a5565 "rounded-lg bg-teal-100"
+  path 123.39 81.27 83.37x36.00 20seg evenodd #00786f
+  text 131.87 97.46 w=66.41 noto sans 400 normal 5.00pt #4a5565 "rounded-xl border-2 border-"
+  text 155.62 104.96 w=18.91 noto sans 400 normal 5.00pt #4a5565 "teal-700"
+  path 212.76 81.27 83.37x36.00 16seg evenodd #6a7282
+  text 219.53 97.46 w=69.85 noto sans 400 normal 5.00pt #4a5565 "rounded-tl-2xl rounded-br-2xl"
+  text 226.68 104.96 w=55.55 noto sans 400 normal 5.00pt #4a5565 "border border-gray-500"
+  clip 302.14 81.27 83.37x6.00 5seg
+  path 302.14 81.27 83.37x36.00 20seg evenodd #e7000b
+  end clip
+  clip 379.51 81.27 6.00x36.00 5seg
+  path 302.14 81.27 83.37x36.00 20seg evenodd #00a63e
+  end clip
+  clip 302.14 111.27 83.37x6.00 5seg
+  path 302.14 81.27 83.37x36.00 20seg evenodd #155dfc
+  end clip
+  clip 302.14 81.27 6.00x36.00 5seg
+  path 302.14 81.27 83.37x36.00 20seg evenodd #fd9a00
+  end clip
+  text 308.70 89.96 w=70.26 noto sans 400 normal 5.00pt #4a5565 "rounded-lg border-4 border-t-"
+  text 311.52 97.46 w=64.62 noto sans 400 normal 5.00pt #4a5565 "red-600 border-r-green-600"
+  text 311.52 104.96 w=64.62 noto sans 400 normal 5.00pt #4a5565 "border-b-blue-600 border-l-"
+  text 331.01 112.46 w=25.63 noto sans 400 normal 5.00pt #4a5565 "amber-500"
+  stroke 34.02 124.02 83.37x0.00 2seg w=1.50 Butt #f54900 dash [4.50 3.39] 0.000
+  stroke 116.64 123.27 0.00x36.00 2seg w=1.50 Butt #f54900 dash [4.50 3.38] 0.000
+  stroke 34.02 158.52 83.37x0.00 2seg w=1.50 Butt #f54900 dash [4.50 3.39] 0.000
+  stroke 34.77 123.27 0.00x36.00 2seg w=1.50 Butt #f54900 dash [4.50 3.38] 0.000
+  text 47.36 139.46 w=56.69 noto sans 400 normal 5.00pt #4a5565 "border-2 border-dashed"
+  text 53.40 146.96 w=44.61 noto sans 400 normal 5.00pt #4a5565 "border-orange-600"
+  clip 123.39 123.27 83.37x36.00 10seg
+  stroke 125.68 124.02 78.80x1.54 4seg w=1.50 Round #0069a8 dash [0.01 2.94] 0.005
+  stroke 204.48 125.55 1.54x31.42 4seg w=1.50 Round #0069a8 dash [0.01 2.92] 0.005
+  stroke 125.68 156.98 78.80x1.54 4seg w=1.50 Round #0069a8 dash [0.01 2.94] 0.005
+  stroke 124.14 125.55 1.54x31.42 4seg w=1.50 Round #0069a8 dash [0.01 2.92] 0.005
+  end clip
+  text 131.66 139.46 w=66.85 noto sans 400 normal 5.00pt #4a5565 "rounded-lg border-2 border-"
+  text 138.91 146.96 w=52.35 noto sans 400 normal 5.00pt #4a5565 "dotted border-sky-700"
+  path 212.76 123.27 83.37x36.00 12seg evenodd #1e2939
+  path 214.76 125.27 79.37x32.00 12seg evenodd #1e2939
+  text 226.55 139.46 w=55.81 noto sans 400 normal 5.00pt #4a5565 "border-4 border-double"
+  text 235.34 146.96 w=38.22 noto sans 400 normal 5.00pt #4a5565 "border-gray-800"
+  clip 302.14 123.27 83.37x36.00 10seg
+  stroke 307.94 124.02 71.77x5.05 4seg w=1.50 Butt #c800de dash [4.50 3.27] 0.000
+  stroke 379.71 129.07 5.05x24.40 4seg w=1.50 Butt #c800de dash [4.50 3.03] 0.000
+  stroke 307.94 153.46 71.77x5.05 4seg w=1.50 Butt #c800de dash [4.50 3.27] 0.000
+  stroke 302.89 129.07 5.05x24.40 4seg w=1.50 Butt #c800de dash [4.50 3.03] 0.000
+  end clip
+  text 308.89 139.46 w=69.87 noto sans 400 normal 5.00pt #4a5565 "rounded-full border-2 border-"
+  text 312.24 146.96 w=63.18 noto sans 400 normal 5.00pt #4a5565 "dashed border-fuchsia-600"
+  rect 34.02 180.27 351.50x0.75 #d1d5dc
+  text 34.02 176.23 w=43.98 noto sans 700 normal 7.00pt #6a7282 "OVERFLOW"
+  path 34.02 185.52 108.00x36.00 10seg nonzero #f9fafb
+  path 34.02 185.52 108.00x36.00 20seg evenodd #99a1af
+  clip 34.77 186.27 106.50x34.50 10seg
+  text 39.27 198.73 w=84.50 noto sans 400 normal 7.00pt #101828 "This text is longer than its"
+  text 39.27 209.23 w=96.10 noto sans 400 normal 7.00pt #101828 "box. Lines below the padding"
+  text 39.27 219.73 w=88.31 noto sans 400 normal 7.00pt #101828 "box are clipped, and so are"
+  text 39.27 230.23 w=68.57 noto sans 400 normal 7.00pt #101828 "the parts outside the"
+  text 39.27 240.73 w=91.90 noto sans 400 normal 7.00pt #101828 "rounded corners of the box."
+  end clip
+  clip 151.02 185.52 36.00x36.00 10seg
+  image 145.02 185.52 48.00x36.00 asset=0 clip 151.02 185.52 36.00x36.00
+  end clip
+  path 196.02 185.52 36.00x36.00 10seg nonzero #00786f
+  clip 196.02 185.52 36.00x36.00 10seg
+  path 214.02 176.52 27.00x27.00 10seg nonzero #ffba00
+  text 199.02 216.34 w=24.37 noto sans 400 normal 6.00pt #ffffff "absolute"
+  end clip
+  rect 34.02 242.52 351.50x0.75 #d1d5dc
+  text 34.02 238.48 w=74.88 noto sans 700 normal 7.00pt #6a7282 "TEXT DECORATION"
+  text 34.02 256.87 w=102.66 noto sans 400 normal 8.00pt #101828 "Underlined text that wraps:"
+  rect 34.02 257.67 102.66x0.40 #101828
+  text 34.02 268.87 w=83.06 noto sans 400 normal 8.00pt #101828 "every line gets its own"
+  rect 34.02 269.67 83.06x0.40 #101828
+  text 34.02 280.87 w=111.25 noto sans 400 normal 8.00pt #101828 "underline, as wide as the line."
+  rect 34.02 281.67 111.25x0.40 #101828
+  text 34.02 295.87 w=92.25 noto sans 400 normal 8.00pt #6a7282 "Struck through: 129.00 €"
+  rect 34.02 293.29 92.25x0.40 #6a7282
+  text 34.02 310.87 w=31.71 noto sans 400 normal 8.00pt #101828 "Overline"
+  rect 34.02 302.32 31.71x0.40 #101828
+  text 34.02 325.87 w=105.42 noto sans 400 normal 8.00pt #101828 "A red underline on dark text"
+  rect 34.02 326.67 105.42x0.40 #e7000b
+  text 166.02 256.87 w=96.42 noto sans 400 normal 8.00pt #101828 "A box underlines its texts;"
+  rect 166.02 257.67 96.42x0.40 #00786f
+  text 166.02 268.87 w=123.64 noto sans 700 normal 8.00pt #101828 "no-underline cannot remove it."
+  rect 166.02 269.67 123.64x0.40 #00786f
+  text 166.02 283.87 w=95.78 noto sans 400 normal 8.00pt #101828 "In-flow text is underlined,"
+  rect 166.02 284.67 95.78x0.40 #101828
+  text 300.73 295.87 w=84.78 noto sans 400 normal 8.00pt #101828 "an absolute box is not."
+  rect 34.02 349.77 351.50x0.75 #d1d5dc
+  text 34.02 345.73 w=81.19 noto sans 700 normal 7.00pt #6a7282 "NUMERIC VARIANTS"
+  text 34.02 361.84 w=53.27 noto sans 400 normal 6.00pt #6a7282 "proportional-nums"
+  text 61.83 373.12 w=25.46 noto sans 400 normal 8.00pt #101828 "1,111.11"
+  text 54.81 385.12 w=32.48 noto sans 400 normal 8.00pt #101828 "8,808.08"
+  text 51.44 397.12 w=35.85 noto sans 400 normal 8.00pt #101828 "10,000.00"
+  text 72.27 409.12 w=15.02 noto sans 400 normal 8.00pt #101828 "0.10"
+  text 105.29 361.84 w=38.15 noto sans 400 normal 6.00pt #6a7282 "tabular-nums"
+  text 111.70 373.12 w=31.74 noto sans 400 normal 8.00pt #101828 "1,111.11"
+  text 111.70 385.12 w=31.74 noto sans 400 normal 8.00pt #101828 "8,808.08"
+  text 107.12 397.12 w=36.32 noto sans 400 normal 8.00pt #101828 "10,000.00"
+  text 127.57 409.12 w=15.87 noto sans 400 normal 8.00pt #101828 "0.10"
+  text 161.44 364.12 w=69.95 noto sans 400 normal 8.00pt #101828 "slashed-zero: 1000"
+  text 161.44 376.12 w=87.68 noto sans 400 normal 8.00pt #101828 "diagonal-fractions: 1/2 3/4"
+  text 161.44 388.12 w=100.96 noto sans 400 normal 8.00pt #101828 "oldstyle-nums: 1234567890"
+  text 161.44 400.12 w=71.34 noto sans 400 normal 8.00pt #101828 "combined: 1000.10"
+  rect 34.02 433.02 351.50x0.75 #d1d5dc
+  text 34.02 428.98 w=67.92 noto sans 700 normal 7.00pt #6a7282 "SVG TRANSFORM"
+  image 34.02 438.27 212.60x56.69 asset=1
+  text 54.52 506.29 w=24.67 noto sans 400 normal 6.00pt #4a5565 "attribute"
+  text 120.20 506.29 w=37.46 noto sans 400 normal 6.00pt #4a5565 "CSS rule wins"
+  text 198.67 506.29 w=27.44 noto sans 400 normal 6.00pt #4a5565 "style wins"
+  rect 34.02 529.46 351.50x0.75 #d1d5dc
+  text 34.02 525.42 w=111.79 noto sans 700 normal 7.00pt #6a7282 "CLIP ACROSS A PAGE BREAK"
+  path 34.02 534.71 351.50x26.56 8seg nonzero #f0fdfa
+  clip 34.02 534.71 351.50x26.56 8seg
+  stroke 37.18 535.46 345.17x2.42 4seg w=1.50 Butt #00786f dash [4.50 3.10] 0.000
+  stroke 382.35 537.88 2.42x23.39 3seg w=1.50 Butt #00786f dash [4.50 5.27] 0.000
+  stroke 34.77 537.88 2.42x23.39 3seg w=1.50 Butt #00786f dash [4.50 5.27] 0.000
+  end clip
+  clip 35.52 536.21 348.50x25.06 8seg
+  rect 26.52 545.21 366.50x4.50 #009689
+  end clip
+
+page 2: 419.53 x 595.28
+  path 34.02 34.02 351.50x393.00 8seg nonzero #f0fdfa
+  clip 34.02 34.02 351.50x393.00 8seg
+  stroke 382.35 34.02 2.42x389.83 3seg w=1.50 Butt #00786f dash [4.50 3.07] 0.000
+  stroke 37.18 423.85 345.17x2.42 4seg w=1.50 Butt #00786f dash [4.50 3.10] 0.000
+  stroke 34.77 34.02 2.42x389.83 3seg w=1.50 Butt #00786f dash [4.50 3.07] 0.000
+  end clip
+  clip 35.52 34.02 348.50x391.50 8seg
+  text 44.52 43.12 w=323.74 noto sans 400 normal 8.00pt #101828 "1. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 55.12 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 67.12 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  rect 26.52 76.02 366.50x4.50 #009689
+  text 44.52 92.62 w=323.74 noto sans 400 normal 8.00pt #101828 "2. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 104.62 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 116.62 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  rect 26.52 125.52 366.50x4.50 #009689
+  text 44.52 142.12 w=323.74 noto sans 400 normal 8.00pt #101828 "3. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 154.12 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 166.12 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  rect 26.52 175.02 366.50x4.50 #009689
+  text 44.52 191.62 w=323.74 noto sans 400 normal 8.00pt #101828 "4. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 203.62 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 215.62 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  rect 26.52 224.52 366.50x4.50 #009689
+  text 44.52 241.12 w=323.74 noto sans 400 normal 8.00pt #101828 "5. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 253.12 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 265.12 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  rect 26.52 274.02 366.50x4.50 #009689
+  text 44.52 290.62 w=323.74 noto sans 400 normal 8.00pt #101828 "6. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 302.62 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 314.62 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  rect 26.52 323.52 366.50x4.50 #009689
+  text 44.52 340.12 w=323.74 noto sans 400 normal 8.00pt #101828 "7. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 352.12 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 364.12 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  rect 26.52 373.02 366.50x4.50 #009689
+  text 44.52 389.62 w=323.74 noto sans 400 normal 8.00pt #101828 "8. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+  text 44.52 401.62 w=324.55 noto sans 400 normal 8.00pt #101828 "part is clipped to its own padding box, and the rounded corners belong to the first and"
+  text 44.52 413.62 w=65.21 noto sans 400 normal 8.00pt #101828 "the last part only."
+  end clip
+
+outline
+  "Print utilities" page 1 34.02 34.02
+    "Rounded corners and border styles" page 1 34.02 64.02
+    "Overflow" page 1 34.02 168.27
+    "Text decoration" page 1 34.02 230.52
+    "Numeric variants" page 1 34.02 337.77
+    "SVG transform" page 1 34.02 421.02
+    "Clip across a page break" page 1 34.02 517.46

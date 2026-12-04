@@ -123,6 +123,10 @@ pub(crate) struct Face {
     /// Ascender and descender per em, both positive.
     pub(crate) ascent: f32,
     pub(crate) descent: f32,
+    /// The underline (`post`) and strikeout (`OS/2`) the font suggests:
+    /// the top of the line above the baseline and its thickness, per em.
+    pub(crate) underline: Option<(f32, f32)>,
+    pub(crate) strikeout: Option<(f32, f32)>,
     info: FaceInfo,
     /// Variation axes; empty for a static font.
     axes: Vec<Axis>,
@@ -266,6 +270,16 @@ impl Face {
                 line.descender.to_f32().abs() / units_per_em,
             )
         });
+        let decoration = |line: Option<&harfrust::font::metrics::Decoration>| {
+            let line = line?;
+            let position = line.position.to_f64() as f32 / units_per_em;
+            let thickness = line.thickness.to_f64() as f32 / units_per_em;
+            (position.is_finite() && thickness.is_finite() && thickness > 0.0)
+                .then_some((position, thickness))
+        };
+        let style_metrics = shaper.style_metrics();
+        let underline = decoration(style_metrics.underline.as_ref());
+        let strikeout = decoration(style_metrics.strike_through.as_ref());
         let attributes = shaper.default_attributes();
         // usWeightClass is 1–1000; clamp broken fonts into CSS's range.
         let weight = attributes.weight.value().round().clamp(1.0, 1000.0) as u16;
@@ -297,6 +311,8 @@ impl Face {
             units_per_em,
             ascent,
             descent,
+            underline,
+            strikeout,
             info,
             axes,
             capabilities,

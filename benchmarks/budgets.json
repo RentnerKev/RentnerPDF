@@ -11,7 +11,7 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 9244112,
+                    "baseline": 9212880,
                     "tolerance": 0.02
                 },
                 "windows": {
@@ -20,7 +20,7 @@
                 }
             },
             "tier": "pull-request",
-            "variance": "The release size is deterministic per commit and platform. The baselines use the measured sizes after replacing the SVG renderer. The 2% tolerance allows incremental growth."
+            "variance": "The release size is deterministic per commit and platform. The Linux baseline uses the CI size after the print utilities (#109), the Windows baseline the size after replacing the SVG renderer. The 2% tolerance allows incremental growth."
         },
         {
             "id": "wasm-binary-size",
@@ -32,7 +32,7 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 7793505,
+                    "baseline": 7632607,
                     "tolerance": 0.02
                 }
             },

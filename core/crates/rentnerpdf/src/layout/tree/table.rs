@@ -294,7 +294,7 @@ impl Builder<'_> {
                 let paragraph = paragraphs
                     .entry(Arc::as_ptr(text_style))
                     .or_insert_with(|| Arc::new(paragraph_style(text_style, lang, self.fonts)));
-                TextLeaf::unshaped_with_paragraph(text_style, Arc::clone(paragraph))
+                TextLeaf::unshaped_with_paragraph(self.fonts, text_style, Arc::clone(paragraph))
             }
             None => TextLeaf::unshaped(self.fonts, text_style, lang),
         };

@@ -2,6 +2,7 @@ import { formatSource } from '../jsx/source.ts'
 import type { SourceLocation } from '../jsx/Types/element.ts'
 import { isWarningCode } from './render-result.ts'
 import type {
+    EngineErrorData,
     RentnerPdfErrorCode,
     RentnerPdfErrorOptions,
     SourceLocator,
@@ -78,26 +79,94 @@ export class RentnerPdfError extends Error {
     }
 }
 
-// The bindings (and the document encoder) format errors as `CODE: message`
-// with an optional ` (at path)`; a strict mode error made from a warning
-// starts with `CODE[WARNING]`.
-const enginePattern =
-    /^([A-Z_]+)(?:\[([A-Z_]+)\])?: ([\s\S]*?)(?: \(at ([^()]+)\))?$/
+/** The property of a thrown `Error` that holds its {@link EngineErrorData}. */
+const DATA = 'rentnerpdf'
 
 /**
- * Turns an error thrown by a binding into a {@link RentnerPdfError}; other
- * errors are returned unchanged. `locate` adds the JSX source of the node at
- * the error's path.
+ * The engine error data of `error` as it is, for transports that pass it on;
+ * {@link readEngineError} checks it.
+ */
+export const uncheckedEngineErrorData = (error: object): unknown =>
+    Reflect.get(error, DATA)
+
+/** `error` carrying the engine error `data`, like the bindings' errors. */
+export const withEngineErrorData = <E extends Error>(
+    error: E,
+    data: EngineErrorData,
+): E => Object.assign(error, { [DATA]: data })
+
+/**
+ * An engine error raised by the TypeScript layer, shaped like the bindings'
+ * errors (message `CODE: message (at path)`), so `toRentnerPdfError` adds
+ * the JSX source of its path.
+ */
+export function engineError(
+    code: RentnerPdfErrorCode,
+    message: string,
+    path?: string,
+    options?: ErrorOptions,
+): Error {
+    const at = path === undefined ? '' : ` (at ${path})`
+    return withEngineErrorData(
+        new Error(`${code}: ${message}${at}`, options),
+        path === undefined ? { code, message } : { code, message, path },
+    )
+}
+
+const readDetails = (
+    value: unknown,
+): Readonly<Record<string, string>> | undefined => {
+    if (typeof value !== 'object' || value === null) return undefined
+    const details: Record<string, string> = {}
+    for (const [name, detail] of Object.entries(value)) {
+        if (typeof detail === 'string') details[name] = detail
+    }
+    return details
+}
+
+/**
+ * The engine error data of a thrown value or of a render worker's report;
+ * `undefined` for other values. The data may come from a binding or from
+ * another realm, so every field is checked.
+ */
+export function readEngineError(value: unknown): EngineErrorData | undefined {
+    if (typeof value !== 'object' || value === null) return undefined
+    const data = uncheckedEngineErrorData(value)
+    if (typeof data !== 'object' || data === null) return undefined
+    const code: unknown = Reflect.get(data, 'code')
+    const message: unknown = Reflect.get(data, 'message')
+    const path: unknown = Reflect.get(data, 'path')
+    if (
+        typeof code !== 'string' ||
+        !isCode(code) ||
+        typeof message !== 'string' ||
+        (path !== undefined && typeof path !== 'string')
+    ) {
+        return undefined
+    }
+    const details = readDetails(Reflect.get(data, 'details'))
+    return {
+        code,
+        message,
+        ...(path === undefined ? {} : { path }),
+        ...(details === undefined ? {} : { details }),
+    }
+}
+
+/**
+ * Turns an engine error (see {@link readEngineError}) into a
+ * {@link RentnerPdfError}; other errors are returned unchanged. `locate`
+ * adds the JSX source of the node at the error's path.
  */
 export function toRentnerPdfError(
     error: unknown,
     locate?: SourceLocator,
 ): unknown {
-    if (!(error instanceof Error)) return error
-    const match = enginePattern.exec(error.message)
-    const [, code = '', warning, message = '', path] = match ?? []
-    if (!isCode(code)) return error
+    const data = readEngineError(error)
+    if (data === undefined) return error
+    const { code, message, path, details } = data
     const source = path === undefined ? undefined : locate?.(path)
+    const warning = details?.warning
     return new RentnerPdfError(code, message, path, {
         cause: error,
         ...(source === undefined ? {} : { source }),

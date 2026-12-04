@@ -12,11 +12,14 @@ import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 import { startLocalRegistry } from './local-registry.ts'
 
 // Installs the packages into fresh consumer projects and runs a smoke import
-// with each runtime. PRs use a local registry and release smoke tests can use
-// npm. Optionally runs inside a Docker image (for example Alpine/musl).
+// with each runtime (Node.js, Bun, Deno from the installed node_modules).
+// PRs use a local registry and release smoke tests can use npm. Optionally
+// runs inside a Docker image (for example Alpine/musl).
 
 export type Manager = 'npm' | 'pnpm' | 'yarn' | 'bun'
-export type Runtime = 'node' | 'bun'
+export type Runtime = 'node' | 'bun' | 'deno'
+
+const runtimeNames: ReadonlySet<string> = new Set(['node', 'bun', 'deno'])
 
 const managerVersions = { pnpm: '12.23.0', yarn: '4.19.0' } as const
 
@@ -43,7 +46,7 @@ function parseOptions(args: readonly string[]): SmokeOptions {
         )
     )
         throw new Error('Unsupported --manager')
-    if (!runtimes.every((r): r is Runtime => ['node', 'bun'].includes(r)))
+    if (!runtimes.every((r): r is Runtime => runtimeNames.has(r)))
         throw new Error('Unsupported --runtime')
     if (managers.length === 0 || runtimes.length === 0)
         throw new Error('At least one --manager and one --runtime are required')
@@ -115,14 +118,39 @@ export function registryConfig(
     }
 }
 
-/** The consumer project's `smoke.mjs`, run with each runtime. */
+/**
+ * The command that runs `smoke.mjs` with a runtime. Deno gets only the
+ * permissions the package needs: reading its files and the environment,
+ * and FFI for the native binding.
+ */
+export function runtimeCommand(runtime: Runtime, wasm: boolean): string[] {
+    if (runtime !== 'deno') return [runtime, 'smoke.mjs']
+    const ffi = wasm ? [] : ['--allow-ffi']
+    return ['deno', 'run', '--allow-read', '--allow-env', ...ffi, 'smoke.mjs']
+}
+
+/**
+ * Checks that the root entry resolves to `dist/index.js`: the `workerd`
+ * condition is for Cloudflare Workers bundlers only.
+ */
+const rootEntryCheck = [
+    "const entry = import.meta.resolve('@rentnerkev/pdf')",
+    "if (!entry.endsWith('/dist/index.js')) throw new Error(`@rentnerkev/pdf resolves to ${entry}`)",
+]
+
+/**
+ * The consumer project's `smoke.mjs`, run with each runtime. It imports
+ * `process` and `Buffer`, which Deno does not provide as globals.
+ */
 export function smokeSource(wasm: boolean): string {
     if (!wasm)
         return [
             "import { existsSync } from 'node:fs'",
             "import { createRequire } from 'node:module'",
             "import { dirname, join } from 'node:path'",
+            "import process from 'node:process'",
             "import { createEngine } from '@rentnerkev/pdf'",
+            ...rootEntryCheck,
             'const require = createRequire(import.meta.url)',
             "const root = dirname(require.resolve('@rentnerkev/pdf/package.json'))",
             'const binary = join(root, `dist/native/rentnerpdf.${process.argv[3]}.node`)',
@@ -137,9 +165,12 @@ export function smokeSource(wasm: boolean): string {
             '',
         ].join('\n')
     return [
+        "import { Buffer } from 'node:buffer'",
         "import { readFile } from 'node:fs/promises'",
         "import { createRequire } from 'node:module'",
+        "import process from 'node:process'",
         "import { createEngine, createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf'",
+        ...rootEntryCheck,
         "import * as workerAlias from '@rentnerkev/pdf/worker'",
         "if (workerAlias.createWorkerEngine !== createWorkerEngine || workerAlias.serveRenderWorker !== serveRenderWorker) throw new Error('@rentnerkev/pdf/worker is not an alias of the root exports')",
         'const require = createRequire(import.meta.url)',
@@ -284,12 +315,14 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
                 options.wasm,
             )
             const install = installCommand(manager)
+            const commands = options.runtimes.map((runtime) => [
+                ...runtimeCommand(runtime, options.wasm),
+                dependency.version,
+                options.expectTarget,
+            ])
             if (options.dockerImage) {
-                const runtimes = options.runtimes
-                    .map(
-                        (runtime) =>
-                            `${runtime} smoke.mjs ${dependency.version} ${options.expectTarget}`,
-                    )
+                const runtimes = commands
+                    .map((command) => command.join(' '))
                     .join(' && ')
                 // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
                 await runInDocker(
@@ -300,13 +333,9 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
             } else {
                 // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
                 await run(install[0]!, install.slice(1), project)
-                for (const runtime of options.runtimes)
+                for (const [program, ...args] of commands)
                     // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
-                    await run(
-                        runtime,
-                        ['smoke.mjs', dependency.version, options.expectTarget],
-                        project,
-                    )
+                    await run(program!, args, project)
             }
             console.log(
                 `ok: ${manager} (${options.runtimes.join(', ')}) ${options.wasm ? 'wasm' : options.expectTarget}`,

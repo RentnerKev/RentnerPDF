@@ -1,5 +1,6 @@
 import { assertIrVersion } from '../../ir/version.ts'
 import type { WasmBinding } from '../../wasm/loader.ts'
+import { engineError } from '../errors.ts'
 import type { Backend, BackendOptions } from '../Types/backend.ts'
 
 type WasmEngine = InstanceType<WasmBinding['Engine']>
@@ -48,7 +49,7 @@ function resetModule(binding: WasmBinding, trap: Error): unknown {
  * (a Rust panic, `panic = abort`, or an out-of-bounds access) or a stack
  * overflow (`RangeError` in V8 and JavaScriptCore, `InternalError` in
  * SpiderMonkey). By name: no DOM types needed. The engine's own errors are
- * plain `Error`s with a code prefix.
+ * plain `Error`s with engine error data.
  */
 const isTrap = (error: unknown): error is Error =>
     error instanceof Error &&
@@ -57,15 +58,19 @@ const isTrap = (error: unknown): error is Error =>
         error.name === 'InternalError')
 
 const stoppedError = (trap: Error): Error =>
-    new Error(`INTERNAL: the WebAssembly engine stopped: ${trap.message}`, {
-        cause: trap,
-    })
+    engineError(
+        'INTERNAL',
+        `the WebAssembly engine stopped: ${trap.message}`,
+        undefined,
+        { cause: trap },
+    )
 
 /** Rejects an oversized font before passing its bytes through the binding. */
 function checkFontSize(font: Uint8Array, limit: number): void {
     if (font.byteLength > limit) {
-        throw new Error(
-            `LIMIT_EXCEEDED: font has ${font.byteLength} bytes, the limit is ${limit}`,
+        throw engineError(
+            'LIMIT_EXCEEDED',
+            `font has ${font.byteLength} bytes, the limit is ${limit}`,
         )
     }
 }
@@ -151,8 +156,10 @@ export function createWasmBackend(
     /** This engine on the current instance, created again after a reset. */
     const current = (): WasmEngine => {
         if (stopped !== undefined) {
-            throw new Error(
-                'INTERNAL: this WebAssembly engine stopped after an internal error, and its module could not be instantiated again',
+            throw engineError(
+                'INTERNAL',
+                'this WebAssembly engine stopped after an internal error, and its module could not be instantiated again',
+                undefined,
                 { cause: stopped },
             )
         }
@@ -163,8 +170,10 @@ export function createWasmBackend(
             } catch (error) {
                 stopped = error
                 if (isTrap(error)) resetModule(binding, error)
-                throw new Error(
-                    `INTERNAL: the WebAssembly engine could not be created again: ${error instanceof Error ? error.message : String(error)}`,
+                throw engineError(
+                    'INTERNAL',
+                    `the WebAssembly engine could not be created again: ${error instanceof Error ? error.message : String(error)}`,
+                    undefined,
                     { cause: error },
                 )
             }
@@ -191,13 +200,15 @@ export function createWasmBackend(
             0,
         )
         if (assetBytes > maxAssetBytes) {
-            throw new Error(
-                `LIMIT_EXCEEDED: assets have ${assetBytes} bytes, the limit is ${maxAssetBytes}`,
+            throw engineError(
+                'LIMIT_EXCEEDED',
+                `assets have ${assetBytes} bytes, the limit is ${maxAssetBytes}`,
             )
         }
         if (input.byteLength > maxInputBytes) {
-            throw new Error(
-                `LIMIT_EXCEEDED: input has ${input.byteLength} bytes, the limit is ${maxInputBytes}`,
+            throw engineError(
+                'LIMIT_EXCEEDED',
+                `input has ${input.byteLength} bytes, the limit is ${maxInputBytes}`,
             )
         }
     }

@@ -12,7 +12,9 @@ use super::decl::{
     WhiteSpace, WordBreak,
 };
 use super::units::Length;
-use crate::text::FontVariation;
+use crate::text::{
+    FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants,
+};
 
 /// Per-side values.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,10 +82,6 @@ impl<T> Corners<T> {
 /// set. `None` means "not set": styling applies inheritance and initial
 /// values. Layout reads the box, flex, grid, paging and text properties.
 #[derive(Debug, Clone, PartialEq, Default)]
-#[allow(
-    dead_code,
-    reason = "opacity, radii, text decoration, wrapping and table properties wait for display-list paths and groups, the text pipeline and tables"
-)]
 pub(crate) struct ComputedStyle {
     pub(crate) display: Option<Display>,
     pub(crate) position: Option<Position>,
@@ -138,7 +136,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) word_break: Option<WordBreak>,
     pub(crate) hyphens: Option<Hyphens>,
     pub(crate) text_wrap_style: Option<TextWrapStyle>,
-    pub(crate) numeric_variant: Option<NumericVariant>,
+    /// `font-variant-numeric` of the element's own utilities.
+    pub(crate) numeric: Option<NumericVariants>,
     pub(crate) overflow: Option<Overflow>,
     pub(crate) text_overflow: Option<TextOverflow>,
     pub(crate) break_before: Option<BreakBetween>,
@@ -213,7 +212,26 @@ impl ComputedStyle {
             Decl::WordBreak(value) => self.word_break = Some(*value),
             Decl::Hyphens(value) => self.hyphens = Some(*value),
             Decl::TextWrapStyle(value) => self.text_wrap_style = Some(*value),
-            Decl::NumericVariant(value) => self.numeric_variant = Some(*value),
+            Decl::NumericVariant(value) => {
+                let numeric = self.numeric.get_or_insert_default();
+                match value {
+                    NumericVariant::Normal => *numeric = NumericVariants::default(),
+                    NumericVariant::LiningNums => numeric.figures = NumericFigures::Lining,
+                    NumericVariant::OldstyleNums => numeric.figures = NumericFigures::Oldstyle,
+                    NumericVariant::ProportionalNums => {
+                        numeric.spacing = NumericSpacing::Proportional;
+                    }
+                    NumericVariant::TabularNums => numeric.spacing = NumericSpacing::Tabular,
+                    NumericVariant::DiagonalFractions => {
+                        numeric.fractions = NumericFractions::Diagonal;
+                    }
+                    NumericVariant::StackedFractions => {
+                        numeric.fractions = NumericFractions::Stacked;
+                    }
+                    NumericVariant::Ordinal => numeric.ordinal = true,
+                    NumericVariant::SlashedZero => numeric.slashed_zero = true,
+                }
+            }
             Decl::Overflow(value) => self.overflow = Some(*value),
             Decl::TextOverflow(value) => self.text_overflow = Some(*value),
             Decl::BreakBefore(value) => self.break_before = Some(*value),

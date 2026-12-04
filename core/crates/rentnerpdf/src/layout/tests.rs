@@ -13,6 +13,7 @@ mod data_tables;
 mod direction;
 mod invariants;
 mod long_tables;
+mod paint;
 mod properties;
 mod scenarios;
 mod snapshots;

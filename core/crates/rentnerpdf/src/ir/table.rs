@@ -9,7 +9,7 @@
 //! share the column descriptions (`width`, `align`, `sum`, `format`), the
 //! running totals and the table layout.
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use super::Node;
 use super::style::{Style, StyleLength, TextAlign};
@@ -125,11 +125,39 @@ pub struct TableNode {
 }
 
 /// A table child; `t` selects the kind.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(tag = "t", rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(tag = "t", rename_all = "lowercase")
+)]
 pub enum TableChild {
     Row(RowNode),
+}
+
+/// The kinds of [`TableChild`] as written in `t`.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum TableChildKind {
+    Row,
+}
+
+impl<'de> Deserialize<'de> for TableChild {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        super::tagged::deserialize(deserializer)
+    }
+}
+
+impl super::tagged::Tagged for TableChild {
+    type Kind = TableChildKind;
+
+    const EXPECTING: &'static str = "a table row {\"t\":\"row\"}";
+
+    fn read<'de, D: Deserializer<'de>>(kind: TableChildKind, fields: D) -> Result<Self, D::Error> {
+        match kind {
+            TableChildKind::Row => RowNode::deserialize(fields).map(Self::Row),
+        }
+    }
 }
 
 /// One column of a table.
@@ -295,11 +323,39 @@ pub struct RowNode {
 }
 
 /// A row child; `t` selects the kind.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(tag = "t", rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(tag = "t", rename_all = "lowercase")
+)]
 pub enum RowChild {
     Cell(CellNode),
+}
+
+/// The kinds of [`RowChild`] as written in `t`.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum RowChildKind {
+    Cell,
+}
+
+impl<'de> Deserialize<'de> for RowChild {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        super::tagged::deserialize(deserializer)
+    }
+}
+
+impl super::tagged::Tagged for RowChild {
+    type Kind = RowChildKind;
+
+    const EXPECTING: &'static str = "a table cell {\"t\":\"cell\"}";
+
+    fn read<'de, D: Deserializer<'de>>(kind: RowChildKind, fields: D) -> Result<Self, D::Error> {
+        match kind {
+            RowChildKind::Cell => CellNode::deserialize(fields).map(Self::Cell),
+        }
+    }
 }
 
 /// A table cell: a block box spanning one or more columns and rows.

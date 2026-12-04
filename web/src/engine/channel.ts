@@ -7,6 +7,7 @@
 // errors with the row and key instead of a channel offset.
 import type { Document, TableColumn } from '../ir/ir.generated.ts'
 import type { TableColumnInput } from '../ir/Types/input.ts'
+import { engineError } from './errors.ts'
 
 export type ChannelRange = NonNullable<TableColumn['text']>
 export type DataChannel = NonNullable<Document['channel']>
@@ -21,8 +22,7 @@ let utf8: TextEncoder | undefined
 let littleEndian: boolean | undefined
 
 const invalid = (message: string, path: string): Error =>
-    // The engine's error format, so the JSX source is added.
-    new Error(`INVALID_DOCUMENT: ${message} (at ${path})`)
+    engineError('INVALID_DOCUMENT', message, path)
 
 const describe = (value: unknown): string =>
     value instanceof Date

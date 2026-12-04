@@ -9,10 +9,65 @@ use super::fields::FieldText;
 use super::paint_style::fill;
 use crate::display::Fill;
 use crate::error::Error;
-use crate::style::{LineHeight, TextStyle, TextTransform};
+use crate::style::{LineHeight, TextDecorations, TextStyle, TextTransform};
 use crate::text::{
     FontRegistry, LineHeight as TextLineHeight, LineLayout, ParagraphStyle, ShapedText, Typesetter,
 };
+
+/// Underline and strikeout of fonts without `post` or `OS/2` values: the
+/// top of the line above the baseline and its thickness, per em.
+const FALLBACK_UNDERLINE: (f32, f32) = (-0.1, 0.05);
+const FALLBACK_STRIKEOUT: (f32, f32) = (0.3, 0.05);
+
+/// A text decoration line: its top below the baseline (negative above),
+/// its thickness and color, in points.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct DecorationLine {
+    pub(super) offset: f32,
+    pub(super) thickness: f32,
+    pub(super) fill: Fill,
+}
+
+/// The decoration lines of a text in paint order (underline, overline,
+/// line-through), placed with the metrics of the paragraph's primary
+/// font, as browsers do; `None` without decorations.
+fn decoration_lines(
+    decorations: &TextDecorations,
+    style: &ParagraphStyle,
+    fonts: &FontRegistry,
+) -> Option<Box<[DecorationLine]>> {
+    if decorations.is_empty() || style.font_size.is_nan() || style.font_size <= 0.0 {
+        return None;
+    }
+    let face = fonts
+        .font_chain(style)
+        .first()
+        .and_then(|primary| fonts.face(primary.id));
+    let size = style.font_size;
+    let underline = face
+        .and_then(|face| face.underline)
+        .unwrap_or(FALLBACK_UNDERLINE);
+    let strikeout = face
+        .and_then(|face| face.strikeout)
+        .unwrap_or(FALLBACK_STRIKEOUT);
+    let ascent = face.map_or(0.8, |face| face.ascent);
+    let line = |color: Option<crate::style::Rgba>, top: f32, thickness: f32| {
+        color.map(|color| DecorationLine {
+            offset: -top * size,
+            thickness: thickness * size,
+            fill: fill(color),
+        })
+    };
+    let lines: Box<[DecorationLine]> = [
+        line(decorations.underline, underline.0, underline.1),
+        line(decorations.overline, ascent, underline.1),
+        line(decorations.line_through, strikeout.0, strikeout.1),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    Some(lines)
+}
 
 /// Lines may be this much (in points) wider than the box and still count as
 /// fitting, as in line breaking, so a width measured from the same advances
@@ -24,6 +79,8 @@ pub(crate) struct TextLeaf {
     style: Arc<ParagraphStyle>,
     transform: TextTransform,
     pub(super) fill: Fill,
+    /// Underline, overline and line-through, if the text has any.
+    pub(super) decorations: Option<Box<[DecorationLine]>>,
     min_content: f32,
     max_content: f32,
     max_content_height: f32,
@@ -53,17 +110,20 @@ impl TextLeaf {
         language: Option<&str>,
     ) -> Self {
         Self::unshaped_with_paragraph(
+            fonts,
             text_style,
             Arc::new(paragraph_style(text_style, language, fonts)),
         )
     }
 
     pub(super) fn unshaped_with_paragraph(
+        fonts: &FontRegistry,
         text_style: &TextStyle,
         style: Arc<ParagraphStyle>,
     ) -> Self {
         Self {
             shaped: ShapedText::default(),
+            decorations: decoration_lines(&text_style.decorations, &style, fonts),
             style,
             transform: text_style.text_transform,
             fill: fill(text_style.color),
@@ -139,6 +199,7 @@ impl TextLeaf {
             style: Arc::clone(&self.style),
             transform: self.transform,
             fill: self.fill,
+            decorations: self.decorations.clone(),
             min_content: 0.0,
             max_content: 0.0,
             max_content_height: 0.0,

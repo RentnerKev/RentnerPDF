@@ -27,6 +27,7 @@ import type {
 import { IR_VERSION } from '../ir/version.ts'
 import { Assets, isAttachmentSource, isImageSource } from './assets.ts'
 import { ColumnarChannel, type DataColumn, encodeDataTable } from './channel.ts'
+import { engineError } from './errors.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
 let utf8: TextEncoder | undefined
@@ -103,8 +104,10 @@ class DocumentEncoder {
     attachments(attachments: readonly AttachmentInput[]): Attachment[] {
         return attachments.map(({ src, ...fields }, index) => {
             if (!isAttachmentSource(src)) {
-                throw new Error(
-                    `INVALID_DOCUMENT: attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string (at attachments[${index}].src)`,
+                throw engineError(
+                    'INVALID_DOCUMENT',
+                    "attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string",
+                    `attachments[${index}].src`,
                 )
             }
             return { asset: this.assets.attachment(src), ...fields }
@@ -114,8 +117,10 @@ class DocumentEncoder {
     #letterhead(letterhead: LetterheadInput, path: string): Letterhead {
         const { src, ...position } = letterhead
         if (!isImageSource(src)) {
-            throw new Error(
-                `INVALID_DOCUMENT: letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer) (at ${path}.src)`,
+            throw engineError(
+                'INVALID_DOCUMENT',
+                'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
+                `${path}.src`,
             )
         }
         return { ...position, asset: this.assets.index(src) }
@@ -145,9 +150,10 @@ class DocumentEncoder {
             case 'image': {
                 const { src, ...rest } = node
                 if (!isImageSource(src)) {
-                    // The engine's error format, so the JSX source is added.
-                    throw new Error(
-                        `INVALID_DOCUMENT: image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering (at ${this.#pathText()}.src)`,
+                    throw engineError(
+                        'INVALID_DOCUMENT',
+                        'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
+                        `${this.#pathText()}.src`,
                     )
                 }
                 return { ...rest, asset: this.assets.index(src) }
@@ -155,8 +161,10 @@ class DocumentEncoder {
             case 'svg': {
                 const { src, ...rest } = node
                 if (typeof src !== 'string' && !isImageSource(src)) {
-                    throw new Error(
-                        `INVALID_DOCUMENT: svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer) (at ${this.#pathText()}.src)`,
+                    throw engineError(
+                        'INVALID_DOCUMENT',
+                        'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
+                        `${this.#pathText()}.src`,
                     )
                 }
                 return { ...rest, asset: this.assets.index(src) }

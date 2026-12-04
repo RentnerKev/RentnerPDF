@@ -4,7 +4,8 @@
 //! batch are shaped once per engine.
 //!
 //! A run's glyphs depend on the font, the direction, the script, the
-//! language, the optional ligatures (off with letter spacing), its text and
+//! language, the optional ligatures (off with letter spacing), the numeric
+//! forms (`font-variant-numeric`), its text and
 //! the shaping context: harfrust keeps at most five characters before and
 //! after the run ([`CONTEXT_CHARS`]). The key holds exactly these, so a
 //! cached run is the run harfrust would return: output never depends on the
@@ -31,6 +32,7 @@ use harfrust::Language;
 
 use super::analysis::ScriptTag;
 use super::fonts::{FontId, Variation};
+use super::style::NumericVariants;
 
 /// Default bound: about 4 MiB for typical runs of 20 characters.
 pub(crate) const DEFAULT_MAX_RUNS: usize = 16_384;
@@ -67,6 +69,7 @@ pub(super) struct RunKey<'a> {
     pub(super) script: ScriptTag,
     pub(super) language: Option<&'a Language>,
     pub(super) ligatures: bool,
+    pub(super) numeric: NumericVariants,
     pub(super) text: &'a str,
     /// At most [`CONTEXT_CHARS`] characters before the run.
     pub(super) pre: &'a str,
@@ -87,6 +90,7 @@ impl RunKey<'_> {
             hasher.write_u32(value.value.to_bits());
         }
         hasher.write_u8(u8::from(self.rtl) | (u8::from(self.ligatures) << 1));
+        hasher.write_u8(self.numeric.bits());
         hasher.write(&self.script);
         hasher.write(self.language.map_or("", Language::as_str).as_bytes());
         hasher.write_u8(0xFF);
@@ -102,6 +106,7 @@ impl RunKey<'_> {
             && *self.variation == stored.variation
             && self.rtl == stored.rtl
             && self.ligatures == stored.ligatures
+            && self.numeric == stored.numeric
             && self.script == stored.script
             && self.language == stored.language.as_ref()
             && self.pre.len() == stored.pre_len
@@ -125,6 +130,7 @@ impl RunKey<'_> {
             variation: self.variation.clone(),
             rtl: self.rtl,
             ligatures: self.ligatures,
+            numeric: self.numeric,
             script: self.script,
             language: self.language.cloned(),
             pre_len: self.pre.len(),
@@ -140,6 +146,7 @@ struct StoredKey {
     variation: Variation,
     rtl: bool,
     ligatures: bool,
+    numeric: NumericVariants,
     script: ScriptTag,
     language: Option<Language>,
     pre_len: usize,

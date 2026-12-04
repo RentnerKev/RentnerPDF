@@ -19,7 +19,7 @@ use super::fallback::Fallback;
 use super::fonts::{Face, FontInstance, FontRegistry};
 use super::model::{Cluster, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
-use super::style::ParagraphStyle;
+use super::style::{NumericVariants, ParagraphStyle};
 use crate::error::{Error, ErrorCode};
 
 /// Shape plans kept per render. A document with many languages could create
@@ -37,6 +37,7 @@ struct PlanKey {
     language: Option<Language>,
     /// Optional ligatures are off with letter spacing (CSS Text 3, §8.2).
     ligatures: bool,
+    numeric: NumericVariants,
 }
 
 /// Optional ligature features, turned off when letters are spaced.
@@ -69,6 +70,7 @@ struct RunContext<'a> {
     size: f32,
     language: Option<Language>,
     letter_spacing: f32,
+    numeric: NumericVariants,
 }
 
 impl Shaper {
@@ -99,6 +101,7 @@ impl Shaper {
                 .as_deref()
                 .and_then(|language| Language::from_str(language).ok()),
             letter_spacing: style.letter_spacing,
+            numeric: style.numeric,
         };
         let mut paragraph = ShapedParagraph {
             paragraphs: analysis.paragraphs.clone(),
@@ -259,6 +262,7 @@ fn shape_run(
         script: segment.script,
         language: context.language.as_ref(),
         ligatures: context.letter_spacing == 0.0,
+        numeric: context.numeric,
         text: &text[bytes.clone()],
         pre: context_before(&text[segment.input_line.start..bytes.start]),
         post: context_after(&text[bytes.end..segment.input_line.end]),
@@ -401,21 +405,23 @@ fn shape_with_harfrust(
         script: key.script,
         language: context.language.clone(),
         ligatures: key.ligatures,
+        numeric: key.numeric,
     };
     let make_plan = || {
-        let disabled;
-        let features = if key.ligatures {
-            &[][..]
-        } else {
-            disabled = OPTIONAL_LIGATURES.map(|tag| Feature::new(Tag::new(tag), 0, ..));
-            &disabled
-        };
+        let mut features: Vec<Feature> = key
+            .numeric
+            .features()
+            .map(|tag| Feature::new(Tag::new(tag), 1, ..))
+            .collect();
+        if !key.ligatures {
+            features.extend(OPTIONAL_LIGATURES.map(|tag| Feature::new(Tag::new(tag), 0, ..)));
+        }
         ShapePlan::new(
             shaper,
             direction,
             script,
             context.language.as_ref(),
-            features,
+            &features,
         )
     };
     let uncached;

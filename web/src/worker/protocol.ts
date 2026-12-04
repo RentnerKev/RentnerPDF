@@ -3,6 +3,11 @@
 // requests carry an id that the answer repeats, and only plain data crosses.
 // Buffers the encoder creates and the PDF are transferred. The caller's
 // buffers are copied, so they stay usable.
+import {
+    readEngineError,
+    uncheckedEngineErrorData,
+    withEngineErrorData,
+} from '../engine/errors.ts'
 import type { RenderWorkerPort } from './Types/worker-engine.ts'
 import type {
     WorkerError,
@@ -52,19 +57,28 @@ export const isWorkerPort = (value: unknown): value is RenderWorkerPort =>
     typeof Reflect.get(value, 'addEventListener') === 'function' &&
     typeof Reflect.get(value, 'removeEventListener') === 'function'
 
-/** A thrown value as it crosses to the page. */
+/** A thrown value as it crosses to the page, with its engine error data. */
 export function toWorkerError(error: unknown): WorkerError {
     if (!(error instanceof Error)) {
         return { name: 'Error', message: String(error) }
     }
-    return error.stack === undefined
-        ? { name: error.name, message: error.message }
-        : { name: error.name, message: error.message, stack: error.stack }
+    // The worker's errors come from the engine alone, so their data is
+    // plain. `fromWorkerError` checks it on the page, which keeps that
+    // check out of worker bundles.
+    const data = uncheckedEngineErrorData(error)
+    return {
+        name: error.name,
+        message: error.message,
+        ...(error.stack === undefined ? {} : { stack: error.stack }),
+        ...(typeof data === 'object' && data !== null
+            ? { rentnerpdf: data }
+            : {}),
+    }
 }
 
 /**
- * The error a worker reported, rebuilt on the page; `toRentnerPdfError`
- * turns engine errors (`CODE: message (at path)`) into `RentnerPdfError`s.
+ * The error a worker reported, rebuilt on the page with its engine error
+ * data, which `toRentnerPdfError` turns into a `RentnerPdfError`.
  */
 export function fromWorkerError(reported: WorkerError | undefined): Error {
     // Answers come from another realm: read only string fields.
@@ -81,7 +95,8 @@ export function fromWorkerError(reported: WorkerError | undefined): Error {
     error.name = field('name') ?? 'Error'
     const stack = field('stack')
     if (stack !== undefined) error.stack = stack
-    return error
+    const data = readEngineError(reported)
+    return data === undefined ? error : withEngineErrorData(error, data)
 }
 
 /**

@@ -76,7 +76,10 @@ pub struct Error {
 }
 
 impl Error {
-    pub(crate) fn new(code: ErrorCode, message: impl Into<String>) -> Self {
+    /// An error of `code` without a path, for hosts such as the bindings
+    /// that report failures of their own with the engine's codes.
+    #[must_use]
+    pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -131,6 +134,16 @@ impl Error {
     #[must_use]
     pub fn warning(&self) -> Option<WarningCode> {
         self.warning
+    }
+
+    /// Facts about this error beyond its code, message and path, as
+    /// `(name, value)` pairs that bindings transport without knowing them:
+    /// today the `warning` of a `strict` mode error. A code that needs more
+    /// (such as the rule an e-invoice breaks) adds its pairs here.
+    pub fn details(&self) -> impl Iterator<Item = (&'static str, &str)> {
+        self.warning
+            .map(|warning| ("warning", warning.as_str()))
+            .into_iter()
     }
 }
 

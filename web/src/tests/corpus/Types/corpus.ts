@@ -12,6 +12,7 @@ export type CorpusImagePath =
     | 'images/lossless.webp'
     | 'images/chart.svg'
     | 'images/seal.svg'
+    | 'images/transforms.svg'
     | 'pdf/letterhead.pdf'
 
 /** A buffer of the columnar channel of a corpus document, below `fixtures/`. */
