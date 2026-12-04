@@ -17,7 +17,7 @@ const selections = [
         entry: 'index',
         symbol: 'Document',
         budget: 1024,
-        excluded: ['engine/', 'native/', 'wasm/', 'jsx/evaluate'],
+        excluded: ['engine/', 'native/', 'wasm/', 'jsx/evaluate', 'invoice/'],
     },
     {
         entry: 'react',
@@ -36,13 +36,18 @@ const selections = [
             entry,
             symbol: 'createWorkerEngine',
             budget: 40 * 1024,
-            excluded: [...engineModules, 'worker/serve'],
+            excluded: [...engineModules, 'worker/serve', 'invoice/'],
         },
         {
             entry,
             symbol: 'serveRenderWorker',
             budget: 8.5 * 1024,
-            excluded: ['jsx/evaluate', 'engine/encode', 'worker/client'],
+            excluded: [
+                'jsx/evaluate',
+                'engine/encode',
+                'worker/client',
+                'invoice/',
+            ],
         },
     ]),
     ...['index', 'tailwind-merge'].map((entry) => ({
@@ -57,7 +62,7 @@ const selections = [
         // 1.1.0: signals also stop component evaluation; data tables take
         // element rows and custom cells.
         budget: 43 * 1024,
-        excluded: ['wasm/node-path'],
+        excluded: ['wasm/node-path', 'invoice/'],
     },
 ]
 

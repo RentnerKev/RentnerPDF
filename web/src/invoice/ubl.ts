@@ -1,0 +1,230 @@
+import type { Invoice } from './Types/invoice.ts'
+import {
+    billingProcess,
+    xmlDeclaration,
+    xmlGroup,
+    xmlText,
+    xrechnungGuideline,
+} from './xml.ts'
+
+function ublTaxScheme(id: string): string {
+    return xmlGroup('cac:TaxScheme', [xmlText('cbc:ID', id)])
+}
+
+function ublTaxRegistration(id: string | undefined, scheme: string): string {
+    return id === undefined
+        ? ''
+        : xmlGroup('cac:PartyTaxScheme', [
+              xmlText('cbc:CompanyID', id),
+              ublTaxScheme(scheme),
+          ])
+}
+
+function ublParty(name: string, party: Invoice['seller']): string {
+    const { address, contact, electronicAddress } = party
+    return xmlGroup(name, [
+        xmlGroup('cac:Party', [
+            electronicAddress === undefined
+                ? ''
+                : xmlText('cbc:EndpointID', electronicAddress.id, {
+                      schemeID: electronicAddress.scheme,
+                  }),
+            party.id === undefined
+                ? ''
+                : xmlGroup('cac:PartyIdentification', [
+                      xmlText('cbc:ID', party.id),
+                  ]),
+            xmlGroup('cac:PostalAddress', [
+                xmlText('cbc:StreetName', address.line1),
+                xmlText('cbc:AdditionalStreetName', address.line2),
+                xmlText('cbc:CityName', address.city),
+                xmlText('cbc:PostalZone', address.postalCode),
+                xmlGroup('cac:Country', [
+                    xmlText('cbc:IdentificationCode', address.countryCode),
+                ]),
+            ]),
+            ublTaxRegistration(party.vatId, 'VAT'),
+            ublTaxRegistration(party.taxRegistrationId, 'FC'),
+            xmlGroup('cac:PartyLegalEntity', [
+                xmlText('cbc:RegistrationName', party.name),
+                xmlText('cbc:CompanyID', party.legalRegistrationId),
+            ]),
+            contact === undefined
+                ? ''
+                : xmlGroup('cac:Contact', [
+                      xmlText('cbc:Name', contact.name),
+                      xmlText('cbc:Telephone', contact.telephone),
+                      xmlText('cbc:ElectronicMail', contact.email),
+                  ]),
+        ]),
+    ])
+}
+
+function ublLine(
+    line: Invoice['lines'][number],
+    creditNote: boolean,
+    currencyID: string,
+): string {
+    return xmlGroup(creditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine', [
+        xmlText('cbc:ID', line.id),
+        xmlText(
+            creditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity',
+            line.quantity,
+            { unitCode: line.unitCode },
+        ),
+        xmlText('cbc:LineExtensionAmount', line.netAmount, { currencyID }),
+        xmlGroup('cac:Item', [
+            xmlText('cbc:Name', line.name),
+            xmlGroup('cac:ClassifiedTaxCategory', [
+                xmlText('cbc:ID', line.tax.category),
+                xmlText('cbc:Percent', line.tax.rate),
+                ublTaxScheme('VAT'),
+            ]),
+        ]),
+        xmlGroup('cac:Price', [
+            xmlText('cbc:PriceAmount', line.unitPrice, { currencyID }),
+        ]),
+    ])
+}
+
+function ublAllowance(
+    allowance: Invoice['allowances'][number],
+    currencyID: string,
+): string {
+    return xmlGroup('cac:AllowanceCharge', [
+        xmlText('cbc:ChargeIndicator', 'false'),
+        xmlText('cbc:AllowanceChargeReasonCode', allowance.reasonCode),
+        xmlText('cbc:AllowanceChargeReason', allowance.reason),
+        xmlText('cbc:Amount', allowance.amount, { currencyID }),
+        xmlGroup('cac:TaxCategory', [
+            xmlText('cbc:ID', allowance.tax.category),
+            xmlText('cbc:Percent', allowance.tax.rate),
+            ublTaxScheme('VAT'),
+        ]),
+    ])
+}
+
+function ublTaxSubtotal(
+    subtotal: Invoice['taxBreakdown'][number],
+    currencyID: string,
+): string {
+    const { tax } = subtotal
+    return xmlGroup('cac:TaxSubtotal', [
+        xmlText('cbc:TaxableAmount', subtotal.taxableAmount, { currencyID }),
+        xmlText('cbc:TaxAmount', subtotal.taxAmount, { currencyID }),
+        xmlGroup('cac:TaxCategory', [
+            xmlText('cbc:ID', tax.category),
+            xmlText('cbc:Percent', tax.rate),
+            xmlText('cbc:TaxExemptionReasonCode', tax.exemptionReasonCode),
+            xmlText('cbc:TaxExemptionReason', tax.exemptionReason),
+            ublTaxScheme('VAT'),
+        ]),
+    ])
+}
+
+function ublPayment(
+    payment: NonNullable<Invoice['payment']>,
+    dueDate: string | undefined,
+): string {
+    return xmlGroup('cac:PaymentMeans', [
+        xmlText('cbc:PaymentMeansCode', payment.meansCode),
+        xmlText('cbc:PaymentDueDate', dueDate),
+        xmlText('cbc:PaymentID', payment.reference),
+        xmlGroup('cac:PayeeFinancialAccount', [
+            xmlText('cbc:ID', payment.iban),
+            xmlText('cbc:Name', payment.accountName),
+            payment.bic === undefined
+                ? ''
+                : xmlGroup('cac:FinancialInstitutionBranch', [
+                      xmlText('cbc:ID', payment.bic),
+                  ]),
+        ]),
+    ])
+}
+
+export function invoiceToUbl(invoice: Invoice): string {
+    const {
+        currency: currencyID,
+        deliveryDate,
+        dueDate,
+        payment,
+        paymentTerms,
+        totals,
+    } = invoice
+    const creditNote = invoice.type === 'credit-note'
+    const document = creditNote ? 'CreditNote' : 'Invoice'
+
+    const root = xmlGroup(
+        document,
+        [
+            xmlText('cbc:CustomizationID', xrechnungGuideline),
+            xmlText('cbc:ProfileID', billingProcess),
+            xmlText('cbc:ID', invoice.number),
+            xmlText('cbc:IssueDate', invoice.issueDate),
+            xmlText('cbc:DueDate', creditNote ? undefined : dueDate),
+            xmlText(
+                creditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode',
+                creditNote ? '381' : '380',
+            ),
+            ...invoice.notes.map((note) => xmlText('cbc:Note', note)),
+            xmlText('cbc:DocumentCurrencyCode', currencyID),
+            xmlText('cbc:BuyerReference', invoice.buyerReference),
+            ublParty('cac:AccountingSupplierParty', invoice.seller),
+            ublParty('cac:AccountingCustomerParty', invoice.buyer),
+            deliveryDate === undefined
+                ? ''
+                : xmlGroup('cac:Delivery', [
+                      xmlText('cbc:ActualDeliveryDate', deliveryDate),
+                  ]),
+            payment === undefined
+                ? ''
+                : ublPayment(payment, creditNote ? dueDate : undefined),
+            paymentTerms === undefined
+                ? ''
+                : xmlGroup('cac:PaymentTerms', [
+                      xmlText('cbc:Note', paymentTerms),
+                  ]),
+            ...invoice.allowances.map((allowance) =>
+                ublAllowance(allowance, currencyID),
+            ),
+            xmlGroup('cac:TaxTotal', [
+                xmlText('cbc:TaxAmount', totals.taxTotal, { currencyID }),
+                ...invoice.taxBreakdown.map((subtotal) =>
+                    ublTaxSubtotal(subtotal, currencyID),
+                ),
+            ]),
+            xmlGroup('cac:LegalMonetaryTotal', [
+                xmlText('cbc:LineExtensionAmount', totals.lineNetAmount, {
+                    currencyID,
+                }),
+                xmlText('cbc:TaxExclusiveAmount', totals.taxExclusive, {
+                    currencyID,
+                }),
+                xmlText('cbc:TaxInclusiveAmount', totals.taxInclusive, {
+                    currencyID,
+                }),
+                xmlText(
+                    'cbc:AllowanceTotalAmount',
+                    invoice.allowances.length === 0
+                        ? undefined
+                        : totals.allowanceTotal,
+                    { currencyID },
+                ),
+                xmlText('cbc:PayableAmount', totals.payableAmount, {
+                    currencyID,
+                }),
+            ]),
+            ...invoice.lines.map((line) =>
+                ublLine(line, creditNote, currencyID),
+            ),
+        ],
+        {
+            xmlns: `urn:oasis:names:specification:ubl:schema:xsd:${document}-2`,
+            'xmlns:cac':
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+            'xmlns:cbc':
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+        },
+    )
+    return xmlDeclaration + root
+}

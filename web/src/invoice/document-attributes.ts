@@ -1,0 +1,93 @@
+import type { DocumentAttributes } from '../components/Types/props.ts'
+import { invoiceToCii } from './cii.ts'
+import type { Invoice, InvoiceProfile } from './Types/invoice.ts'
+import type { PreparedInvoiceDocument } from './Types/presentation.ts'
+import { assertValidInvoice, invoiceError } from './validation.ts'
+
+const facturXName = 'factur-x.xml'
+const xRechnungName = 'xrechnung.xml'
+
+/** Resolves the locale once for the invoice components under this document. */
+const localeOf = (lang: string | undefined): string => {
+    if (lang === undefined) return 'en'
+    try {
+        return new Intl.Locale(lang).toString()
+    } catch (error) {
+        if (!(error instanceof RangeError)) throw error
+        // The metadata retains the original language for PDF validation.
+        return 'en'
+    }
+}
+
+/** Resolves automatic electronic invoice metadata and its child context together. */
+export function invoiceDocumentAttributes(
+    invoice: Invoice,
+    attributes: DocumentAttributes,
+    profile: InvoiceProfile,
+): PreparedInvoiceDocument {
+    const { standard, facturX, attachments, lang } = attributes
+    if (profile !== 'EN 16931' && profile !== 'XRECHNUNG') {
+        throw invoiceError(
+            'RPDF-EINVOICE',
+            'eInvoice.profile',
+            'Expected EN 16931 or XRECHNUNG',
+        )
+    }
+    const standards = typeof standard === 'string' ? [standard] : standard
+    const selected = standards?.[0]
+    if (
+        standards !== undefined &&
+        standards.length > 0 &&
+        (standards.length !== 1 ||
+            (selected !== 'pdf-a-3b' && selected !== 'pdf-a-3u'))
+    ) {
+        throw invoiceError(
+            'RPDF-EINVOICE',
+            'standard',
+            'eInvoice requires PDF/A-3b or PDF/A-3u',
+        )
+    }
+    if (facturX !== undefined) {
+        throw invoiceError(
+            'RPDF-EINVOICE',
+            'facturX',
+            'eInvoice generates the Factur-X metadata',
+        )
+    }
+    const conflict = attachments?.findIndex(({ name }) => {
+        const normalized = name.toLowerCase()
+        return normalized === facturXName || normalized === xRechnungName
+    })
+    if (conflict !== undefined && conflict >= 0) {
+        throw invoiceError(
+            'RPDF-EINVOICE',
+            `attachments[${conflict}].name`,
+            'eInvoice generates the invoice XML attachment',
+        )
+    }
+
+    const xRechnung = profile === 'XRECHNUNG'
+    const name = xRechnung ? xRechnungName : facturXName
+    assertValidInvoice(invoice, profile)
+    const src = invoiceToCii(invoice, profile)
+    return {
+        attributes: {
+            ...attributes,
+            standard: selected ?? 'pdf-a-3b',
+            facturX: { conformanceLevel: profile, documentFileName: name },
+            attachments: [
+                ...(attachments ?? []),
+                {
+                    name,
+                    src,
+                    mimeType: 'text/xml',
+                    description: xRechnung
+                        ? 'XRechnung invoice'
+                        : 'Factur-X invoice',
+                    relationship: 'Alternative',
+                },
+            ],
+        },
+        presentation: { invoice, locale: localeOf(lang) },
+    }
+}

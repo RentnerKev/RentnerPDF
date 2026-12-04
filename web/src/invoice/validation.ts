@@ -1,0 +1,230 @@
+import { RentnerPdfError } from '../engine/errors.ts'
+import { invoiceDocument } from './document-symbol.ts'
+import type {
+    Invoice,
+    InvoiceIssue,
+    InvoiceProfile,
+    InvoiceTax,
+    InvoiceValidationOptions,
+} from './Types/invoice.ts'
+
+export function invoiceError(
+    rule: string,
+    path: string,
+    message: string,
+): RentnerPdfError {
+    return new RentnerPdfError('INVOICE_INVALID', message, path, {
+        details: { rule },
+    })
+}
+
+type Report = (rule: string, path: string, message: string) => void
+
+function validateTax(
+    invoice: Invoice,
+    tax: InvoiceTax,
+    path: string,
+    origin: 'line' | 'allowance',
+    report: Report,
+): void {
+    const category = tax.category
+    const registrationRule = `BR-${category}-${origin === 'line' ? '02' : '03'}`
+    if (
+        invoice.seller.vatId === undefined &&
+        invoice.seller.taxRegistrationId === undefined
+    ) {
+        report(
+            registrationRule,
+            'seller.vatId',
+            'Specify a seller VAT or tax registration identifier',
+        )
+    }
+    if (
+        category === 'AE' &&
+        invoice.buyer.vatId === undefined &&
+        invoice.buyer.legalRegistrationId === undefined
+    ) {
+        report(
+            registrationRule,
+            'buyer.vatId',
+            'Reverse charge requires a buyer VAT or legal registration identifier',
+        )
+    }
+    const zeroRate = tax.rate === '0'
+    if (category === 'S' ? zeroRate : !zeroRate) {
+        const rateRule = `BR-${category}-${origin === 'line' ? '05' : '06'}`
+        const message =
+            category === 'S'
+                ? 'Standard-rated VAT requires a positive rate'
+                : `VAT category ${category} requires a zero rate`
+        report(rateRule, `${path}.rate`, message)
+    }
+}
+
+function validateBreakdown(
+    tax: InvoiceTax,
+    path: string,
+    report: Report,
+): void {
+    const reasonPresent =
+        tax.exemptionReason !== undefined ||
+        tax.exemptionReasonCode !== undefined
+    switch (tax.category) {
+        case 'E':
+            if (!reasonPresent) {
+                report(
+                    'BR-E-10',
+                    `${path}.exemptionReason`,
+                    'Exempt VAT requires an exemption reason or reason code',
+                )
+            }
+            break
+        case 'AE':
+            if (tax.exemptionReasonCode !== 'VATEX-EU-AE') {
+                report(
+                    'BR-AE-10',
+                    `${path}.exemptionReasonCode`,
+                    'Reverse charge requires the VATEX-EU-AE exemption reason code',
+                )
+            }
+            break
+        case 'S':
+        case 'Z':
+            if (reasonPresent) {
+                report(
+                    `BR-${tax.category}-10`,
+                    `${path}.exemptionReason`,
+                    'This VAT category does not allow an exemption reason',
+                )
+            }
+            break
+    }
+}
+
+function validateXRechnung(invoice: Invoice, report: Report): void {
+    if (invoice.payment === undefined) {
+        report('BR-DE-1', 'payment', 'XRechnung requires payment instructions')
+    }
+    if (invoice.seller.contact === undefined) {
+        report(
+            'BR-DE-2',
+            'seller.contact',
+            'XRechnung requires the seller contact',
+        )
+    }
+    if (invoice.buyerReference === undefined) {
+        report(
+            'BR-DE-15',
+            'buyerReference',
+            'XRechnung requires a buyer reference',
+        )
+    }
+    if (invoice.buyer.electronicAddress === undefined) {
+        report(
+            'PEPPOL-EN16931-R010',
+            'buyer.electronicAddress',
+            'XRechnung requires the buyer electronic address',
+        )
+    }
+    if (invoice.seller.electronicAddress === undefined) {
+        report(
+            'PEPPOL-EN16931-R020',
+            'seller.electronicAddress',
+            'XRechnung requires the seller electronic address',
+        )
+    }
+}
+
+/**
+ * @experimental Checks the supported EN 16931 and XRechnung business rules.
+ * Use the reference validators to check the complete rules and code lists
+ * for the serialized document.
+ */
+export function validateInvoice(
+    invoice: Invoice,
+    options: InvoiceValidationOptions,
+): readonly InvoiceIssue[] {
+    const profile = options?.profile
+    if (profile !== 'EN 16931' && profile !== 'XRECHNUNG') {
+        return [
+            {
+                rule: 'INVOICE_INPUT',
+                path: 'profile',
+                message: 'Expected the EN 16931 or XRECHNUNG profile',
+            },
+        ]
+    }
+    if (
+        typeof invoice !== 'object' ||
+        invoice === null ||
+        typeof Object.getOwnPropertyDescriptor(invoice, invoiceDocument)
+            ?.value !== 'function' ||
+        !Object.isFrozen(invoice)
+    ) {
+        return [
+            {
+                rule: 'INVOICE_INPUT',
+                path: 'invoice',
+                message: 'Expected an invoice from createInvoice()',
+            },
+        ]
+    }
+
+    const issues = new Map<string, InvoiceIssue>()
+    const report: Report = (rule, path, message) => {
+        issues.set(`${rule}:${path}`, { rule, path, message })
+    }
+    if (
+        invoice.seller.id === undefined &&
+        invoice.seller.legalRegistrationId === undefined &&
+        invoice.seller.vatId === undefined
+    ) {
+        report(
+            'BR-CO-26',
+            'seller.id',
+            'Specify a seller identifier, legal registration identifier or VAT identifier',
+        )
+    }
+    if (
+        invoice.totals.payableAmount !== '0.00' &&
+        invoice.dueDate === undefined &&
+        invoice.paymentTerms === undefined
+    ) {
+        report(
+            'BR-CO-25',
+            'dueDate',
+            'Specify a due date or payment terms for a positive amount due',
+        )
+    }
+    for (const [index, { tax }] of invoice.lines.entries()) {
+        validateTax(invoice, tax, `lines[${index}].tax`, 'line', report)
+    }
+    for (const [index, allowance] of invoice.allowances.entries()) {
+        const path = `allowances[${index}]`
+        if (
+            allowance.reason === undefined &&
+            allowance.reasonCode === undefined
+        ) {
+            report(
+                'BR-33',
+                `${path}.reason`,
+                'Specify a reason or reason code for the allowance',
+            )
+        }
+        validateTax(invoice, allowance.tax, `${path}.tax`, 'allowance', report)
+    }
+    for (const [index, { tax }] of invoice.taxBreakdown.entries()) {
+        validateBreakdown(tax, `taxBreakdown[${index}].tax`, report)
+    }
+    if (profile === 'XRECHNUNG') validateXRechnung(invoice, report)
+    return [...issues.values()]
+}
+
+export function assertValidInvoice(
+    invoice: Invoice,
+    profile: InvoiceProfile,
+): void {
+    const [issue] = validateInvoice(invoice, { profile })
+    if (issue !== undefined)
+        throw invoiceError(issue.rule, issue.path, issue.message)
+}

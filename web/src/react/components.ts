@@ -31,6 +31,7 @@ import type {
 } from '../components/Types/props.ts'
 import { isAttachmentSource, isImageSource } from '../engine/assets.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
+import { prepareInvoiceDocument } from '../invoice/document.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
 import {
     anchor,
@@ -54,6 +55,7 @@ import type { Attachment } from '../ir/ir.generated.ts'
 import type { LetterheadInput } from '../ir/Types/input.ts'
 import { markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
+import { InvoiceContext } from './invoice-context.ts'
 import { RegistryContext, type RenderRegistry } from './registry.ts'
 
 /** Marks the React components, so the own JSX runtime can name the mix-up. */
@@ -201,13 +203,27 @@ const documentFields = (
 /** The root of every document: metadata and `Page` children. */
 export const Document = /*#__PURE__*/ component<DocumentProps<ReactNode>>(
     'Document',
-    ({ children, ...attributes }, registry) =>
-        element(
+    ({ children, eInvoice, ...attributes }, registry) => {
+        if (eInvoice === undefined) {
+            return element(
+                registry,
+                'rpdf-document',
+                documentFields(registry, attributes),
+                children,
+            )
+        }
+        const prepared = prepareInvoiceDocument(attributes, eInvoice)
+        return element(
             registry,
             'rpdf-document',
-            documentFields(registry, attributes),
-            children,
-        ),
+            documentFields(registry, prepared.attributes),
+            React.createElement(
+                InvoiceContext.Provider,
+                { value: prepared.presentation },
+                children,
+            ),
+        )
+    },
 )
 
 /**

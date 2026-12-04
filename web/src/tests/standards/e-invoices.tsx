@@ -1,0 +1,176 @@
+import {
+    createInvoice,
+    Document,
+    InvoiceDate,
+    type InvoiceInput,
+    InvoiceLines,
+    InvoiceNotes,
+    InvoiceParty,
+    InvoicePaymentTerms,
+    type InvoiceTax,
+    InvoiceTotals,
+    Page,
+    Text,
+} from '@rentnerkev/pdf'
+
+const header = {
+    issueDate: '2026-12-01',
+    deliveryDate: '2026-11-30',
+    dueDate: '2026-12-15',
+    currency: 'EUR',
+    buyerReference: 'BUYER-2026-42',
+    seller: {
+        name: 'Example Seller',
+        address: {
+            line1: 'Example Street 1',
+            city: 'Berlin',
+            postalCode: '10115',
+            countryCode: 'DE',
+        },
+        vatId: 'DE123456789',
+        electronicAddress: { id: 'seller@example.com', scheme: 'EM' },
+        contact: {
+            name: 'Accounts Receivable',
+            telephone: '+49 30 12345678',
+            email: 'accounts@example.com',
+        },
+    },
+    buyer: {
+        name: 'Example Buyer',
+        address: {
+            line1: 'Example Street 2',
+            city: 'Hamburg',
+            postalCode: '20095',
+            countryCode: 'DE',
+        },
+        vatId: 'DE987654321',
+        electronicAddress: { id: 'buyer@example.com', scheme: 'EM' },
+    },
+    payment: { iban: 'DE02120300000000202051' },
+    paymentTerms: 'Pay by the due date.',
+} satisfies Omit<InvoiceInput, 'number' | 'lines'>
+
+const standardVat = { category: 'S', rate: '19' } satisfies InvoiceTax
+const reducedVat = { category: 'S', rate: '7' } satisfies InvoiceTax
+const service = {
+    name: 'Consulting',
+    unitCode: 'HUR',
+    quantity: '1.25',
+    unitPrice: '82.50',
+    tax: standardVat,
+}
+
+const cases: Readonly<Record<string, InvoiceInput>> = {
+    'multiple-vat-rates': {
+        ...header,
+        number: 'INV-2026-01',
+        lines: [
+            service,
+            {
+                name: 'Printed guide',
+                unitCode: 'C62',
+                quantity: '2',
+                unitPrice: '9.95',
+                tax: reducedVat,
+            },
+            {
+                name: 'Solar module',
+                unitCode: 'C62',
+                quantity: '1',
+                unitPrice: '117.00',
+                tax: { category: 'Z', rate: '0' },
+            },
+        ],
+    },
+    'reverse-charge': {
+        ...header,
+        number: 'INV-2026-02',
+        buyer: {
+            ...header.buyer,
+            address: {
+                ...header.buyer.address,
+                city: 'Vienna',
+                postalCode: '1010',
+                countryCode: 'AT',
+            },
+            vatId: 'ATU12345678',
+        },
+        lines: [
+            {
+                ...service,
+                tax: {
+                    category: 'AE',
+                    rate: '0',
+                    exemptionReason: 'Reverse charge',
+                    exemptionReasonCode: 'VATEX-EU-AE',
+                },
+            },
+        ],
+    },
+    'small-business-exemption': {
+        ...header,
+        number: 'INV-2026-03',
+        seller: {
+            id: 'SELLER-2026',
+            name: header.seller.name,
+            address: header.seller.address,
+            electronicAddress: header.seller.electronicAddress,
+            contact: header.seller.contact,
+            taxRegistrationId: '11234567890',
+        },
+        lines: [
+            {
+                ...service,
+                tax: {
+                    category: 'E',
+                    rate: '0',
+                    exemptionReason: 'Steuerbefreiung gemäß § 19 UStG',
+                },
+            },
+        ],
+    },
+    'credit-note': {
+        ...header,
+        number: 'CN-2026-04',
+        type: 'credit-note',
+        deliveryDate: undefined,
+        lines: [service],
+    },
+    'document-allowance': {
+        ...header,
+        number: 'INV-2026-05',
+        lines: [service],
+        allowances: [
+            { amount: '5.00', tax: standardVat, reason: 'Volume discount' },
+        ],
+    },
+}
+
+export function eInvoiceSamples() {
+    return Object.entries(cases).map(([name, input]) => {
+        const invoice = createInvoice(input)
+        const title = `${invoice.type === 'credit-note' ? 'Credit note' : 'Invoice'} ${invoice.number}`
+        const document = (
+            <Document
+                title={title}
+                lang="en"
+                creationDate="2026-12-01T09:30:00+01:00"
+                eInvoice={{ invoice, profile: 'EN 16931' }}
+            >
+                <Page size="A4" className="p-[20mm] text-[10pt]">
+                    <Text role="h1" className="mb-4 text-lg font-bold">
+                        {title}
+                    </Text>
+                    <InvoiceDate />
+                    <InvoiceParty party="seller" />
+                    <InvoiceParty party="buyer" />
+                    <InvoiceLines className="mt-4" />
+                    <InvoiceTotals className="mt-4 ml-auto w-[80mm]" />
+                    <InvoicePaymentTerms className="mt-4" />
+                    <InvoiceNotes />
+                </Page>
+            </Document>
+        )
+        return { name, invoice, document }
+    })
+}

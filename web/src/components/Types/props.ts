@@ -3,6 +3,7 @@
 // (`PdfNode` or `ReactNode`); all other props are identical, so switching
 // between the paths is an import change. The `…Attributes` types are the
 // props without children; the factories take them.
+import type { EInvoiceOptions } from '../../invoice/Types/presentation.ts'
 import type {
     Dir,
     FacturX,
@@ -656,6 +657,11 @@ export interface KeepAttributes extends ViewAttributes {
 }
 
 export interface DocumentProps<TNode> extends DocumentAttributes {
+    /**
+     * Embeds an EN 16931 or XRechnung invoice and supplies it to the invoice components.
+     * @experimental
+     */
+    readonly eInvoice?: EInvoiceOptions
     /** `Page` elements. */
     readonly children?: TNode
 }

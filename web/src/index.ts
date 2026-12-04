@@ -16,6 +16,15 @@ export {
     TotalPages,
     View,
 } from './components/components.ts'
+export {
+    InvoiceAmount,
+    InvoiceDate,
+    InvoiceLines,
+    InvoiceNotes,
+    InvoiceParty,
+    InvoicePaymentTerms,
+    InvoiceTotals,
+} from './components/invoice-components.ts'
 export type {
     AnchorAttributes,
     AnchorProps,
@@ -73,6 +82,37 @@ export type {
     ViewRole,
 } from './components/Types/props.ts'
 export { createEngine } from './engine/create-engine.ts'
+export { createInvoice } from './invoice/create-invoice.ts'
+export { invoiceToXml } from './invoice/invoice-to-xml.ts'
+export { validateInvoice } from './invoice/validation.ts'
+export type {
+    Invoice,
+    InvoiceAddress,
+    InvoiceAllowance,
+    InvoiceContact,
+    InvoiceElectronicAddress,
+    InvoiceInput,
+    InvoiceIssue,
+    InvoiceLine,
+    InvoiceLineInput,
+    InvoicePartyInput,
+    InvoicePaymentInput,
+    InvoiceProfile,
+    InvoiceTax,
+    InvoiceTaxCategory,
+    InvoiceTaxSubtotal,
+    InvoiceType,
+    InvoiceValidationOptions,
+    InvoiceXmlFormat,
+    InvoiceXmlOptions,
+} from './invoice/Types/invoice.ts'
+export type {
+    EInvoiceOptions,
+    InvoiceAmountProps,
+    InvoiceComponentProps,
+    InvoiceDateProps,
+    InvoicePartyProps,
+} from './invoice/Types/presentation.ts'
 export { RentnerPdfError } from './engine/errors.ts'
 export { render } from './engine/render.ts'
 export type { BackendChoice, BackendName } from './engine/Types/backend.ts'

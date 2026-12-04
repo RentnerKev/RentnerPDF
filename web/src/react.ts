@@ -21,6 +21,22 @@ export {
     TotalPages,
     View,
 } from './react/components.ts'
+export {
+    InvoiceAmount,
+    InvoiceDate,
+    InvoiceLines,
+    InvoiceNotes,
+    InvoiceParty,
+    InvoicePaymentTerms,
+    InvoiceTotals,
+} from './react/invoice-components.ts'
+export type {
+    EInvoiceOptions,
+    InvoiceAmountProps,
+    InvoiceComponentProps,
+    InvoiceDateProps,
+    InvoicePartyProps,
+} from './invoice/Types/presentation.ts'
 export { renderToPdf, renderToPdfDetailed } from './react/render.ts'
 export { PdfPreview } from './react/pdf-preview.ts'
 export { usePdf } from './react/use-pdf.ts'
