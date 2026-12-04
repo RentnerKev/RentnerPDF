@@ -425,13 +425,15 @@ describe('published report', () => {
                     image: 'ubuntu26',
                 },
             },
-            records: [{
-                library: 'jspdf',
-                scenario: 's13',
-                runtime: 'node',
-                server: server(550, 110),
-                gate: passed,
-            }],
+            records: [
+                {
+                    library: 'jspdf',
+                    scenario: 's13',
+                    runtime: 'node',
+                    server: server(550, 110),
+                    gate: passed,
+                },
+            ],
         } satisfies BenchmarkResults
         const hosted = {
             ...results,

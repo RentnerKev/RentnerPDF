@@ -311,10 +311,14 @@ const batchComparisons = (results: readonly BenchmarkResults[]): string[] =>
 const checkInvocations = (results: readonly BenchmarkResults[]): void => {
     const seen = new Set<string>()
     for (const { records } of results) {
-        const workloads = new Set(records.map(({ scenario, runtime }) => `${scenario}/${runtime}`))
+        const workloads = new Set(
+            records.map(({ scenario, runtime }) => `${scenario}/${runtime}`),
+        )
         for (const workload of workloads) {
             if (seen.has(workload)) {
-                throw new Error(`separate invocations for ${workload}; use one result file per scenario and runtime in each report section`)
+                throw new Error(
+                    `separate invocations for ${workload}; use one result file per scenario and runtime in each report section`,
+                )
             }
             seen.add(workload)
         }
@@ -336,8 +340,11 @@ export const publishedReport = (
     checkInvocations(results)
     checkInvocations(options.local ?? [])
     const quick = results.some((result) => result.environment.quick)
-    const workflowUrls = new Set(results.map(({ environment }) => environment.ci?.runUrl))
-    const runUrl = workflowUrls.size === 1 ? first.environment.ci?.runUrl : undefined
+    const workflowUrls = new Set(
+        results.map(({ environment }) => environment.ci?.runUrl),
+    )
+    const runUrl =
+        workflowUrls.size === 1 ? first.environment.ci?.runUrl : undefined
     const sharedRunners = results.every(
         ({ environment: { ci } }) =>
             ci !== undefined && ci.runner !== 'self-hosted',

@@ -35,10 +35,15 @@ const drawInvoice = (
         doc.setTextColor(muted).text(label, left + 280, y, top)
         doc.setTextColor('#000000').text(value, left + 370, y, top)
     })
-    doc.setFont('Roboto', 'bold').setFontSize(16).text(view.title, left, 192, top)
+    doc.setFont('Roboto', 'bold')
+        .setFontSize(16)
+        .text(view.title, left, 192, top)
 
     const rows = [view.columns.map(({ header }) => header), ...view.rows]
-    const totalWeight = view.columns.reduce((sum, column) => sum + column.weight, 0)
+    const totalWeight = view.columns.reduce(
+        (sum, column) => sum + column.weight,
+        0,
+    )
     const tableTop = 222
     const rowHeight = 16
     doc.setFontSize(9)
@@ -52,7 +57,7 @@ const drawInvoice = (
         doc.setFont('Roboto', index === 0 ? 'bold' : 'normal')
         let x = left
         view.columns.forEach(({ align, weight }, column) => {
-            const cellWidth = width * weight / totalWeight
+            const cellWidth = (width * weight) / totalWeight
             const text = row[column] ?? ''
             if (align === 'right') {
                 doc.text(text, x + cellWidth - 4, y + 3, topRight)
@@ -65,7 +70,10 @@ const drawInvoice = (
 
     const totalsTop = tableTop + rows.length * rowHeight + 12
     view.totals.forEach(([label, value], index) => {
-        doc.setFont('Roboto', index === view.totals.length - 1 ? 'bold' : 'normal')
+        doc.setFont(
+            'Roboto',
+            index === view.totals.length - 1 ? 'bold' : 'normal',
+        )
         const y = totalsTop + index * 13
         doc.text(label, right - 195, y, top)
         doc.text(value, right, y, topRight)
@@ -86,10 +94,18 @@ const drawCatalog = (doc: jsPDF, scenario: ImagesScenario): void => {
             row.forEach(({ kind, index, caption }, columnIndex) => {
                 const photo = kind === 'photo'
                 const bytes = (photo ? images.photos : images.icons)[index]
-                if (bytes === undefined) throw new Error(`Missing ${kind} ${index}`)
+                if (bytes === undefined)
+                    throw new Error(`Missing ${kind} ${index}`)
                 const x = 40 + columnIndex * (widthPt + columnGapPt)
                 const y = 40 + rowIndex * (heightPt + 14 + rowGapPt)
-                doc.addImage(bytes, photo ? 'JPEG' : 'PNG', x, y, widthPt, heightPt)
+                doc.addImage(
+                    bytes,
+                    photo ? 'JPEG' : 'PNG',
+                    x,
+                    y,
+                    widthPt,
+                    heightPt,
+                )
                 doc.text(caption, x, y + heightPt + 2, top)
             })
         })
@@ -114,7 +130,9 @@ export const jspdfAdapter: Adapter = {
                     doc.addFileToVFS('Roboto-Medium.ttf', medium)
                     doc.addFont('Roboto-Medium.ttf', 'Roboto', 'bold')
                 }
-                doc.setFont('Roboto', 'normal').setProperties({ title: scenario.title })
+                doc.setFont('Roboto', 'normal').setProperties({
+                    title: scenario.title,
+                })
                 switch (scenario.kind) {
                     case 'hello':
                         doc.setFontSize(12).text(scenario.text, 57, 42, top)
@@ -126,7 +144,9 @@ export const jspdfAdapter: Adapter = {
                         drawCatalog(doc, scenario)
                         break
                     default:
-                        throw new Error(`The jsPDF adapter does not implement ${scenario.id}`)
+                        throw new Error(
+                            `The jsPDF adapter does not implement ${scenario.id}`,
+                        )
                 }
                 return new Uint8Array(doc.output('arraybuffer'))
             },
