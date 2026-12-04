@@ -109,9 +109,8 @@ export const Table = /*#__PURE__*/ host<
 export const PageNumber = /*#__PURE__*/ host<PageNumberProps>('PageNumber')
 
 /** The page number of an anchor or a node with an id, inside a `Text`. */
-export const PageReference = /*#__PURE__*/ host<PageReferenceProps>(
-    'PageReference',
-)
+export const PageReference =
+    /*#__PURE__*/ host<PageReferenceProps>('PageReference')
 
 /** A clickable contents row with the destination's page number. */
 export function TocEntry(props: TocEntryProps): PdfElement {

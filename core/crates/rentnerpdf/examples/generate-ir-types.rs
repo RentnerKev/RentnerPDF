@@ -15,8 +15,8 @@ use rentnerpdf::ir::{
     PageNumberField, PageNumberFormat, PageNumbering, PageReferenceField, PageScope, PageSize,
     PageVariant, Placeholder, Relationship, RowChild, RowNode, RunningTotals, Standard, Style,
     StyleLength, SvgNode, TableChild, TableColumn, TableNode, TableTotals, TextAlign, TextContent,
-    TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign,
-    ViewNode, XmpProperty, XmpSchema, XmpValue,
+    TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField,
+    VerticalAlign, ViewNode, XmpProperty, XmpSchema, XmpValue,
 };
 use ts_rs::{Config, TS};
 

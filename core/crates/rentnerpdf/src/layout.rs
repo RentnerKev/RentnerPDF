@@ -273,7 +273,9 @@ fn run(
             if has_references && again {
                 return Err(Error::new(
                     ErrorCode::InvalidDocument,
-                    format!("pagination did not converge after {max_passes} passes while resolving page references"),
+                    format!(
+                        "pagination did not converge after {max_passes} passes while resolving page references"
+                    ),
                 ));
             }
             facts.validate_references(&tree)?;

@@ -195,10 +195,11 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     }
     for (path, target) in checker.references {
         if target.is_empty() {
-            return Err(
-                Error::new(ErrorCode::InvalidDocument, "a page reference needs a target id")
-                    .at(path),
-            );
+            return Err(Error::new(
+                ErrorCode::InvalidDocument,
+                "a page reference needs a target id",
+            )
+            .at(path));
         }
         if !checker.ids.contains_key(target) {
             return Err(Error::new(

@@ -11,7 +11,10 @@ type FieldPages = HashMap<BoxId, usize>;
 
 /// Finds the first page of each destination and field by following the
 /// same whole subtrees as painting, including hoisted boxes and table cells.
-pub(super) fn reference_pages(tree: &BoxTree, pagination: &Pagination) -> (AnchorPages, FieldPages) {
+pub(super) fn reference_pages(
+    tree: &BoxTree,
+    pagination: &Pagination,
+) -> (AnchorPages, FieldPages) {
     let mut placed = FirstPages {
         tree,
         anchors: HashMap::new(),

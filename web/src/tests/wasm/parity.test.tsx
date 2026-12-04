@@ -294,7 +294,10 @@ describe('WebAssembly backend', () => {
         const input = makeDocument({}, [
             page(pageProps, [
                 entry,
-                text(referenceStyle, ['See ', pageReference({ target: 'terms' })]),
+                text(referenceStyle, [
+                    'See ',
+                    pageReference({ target: 'terms' }),
+                ]),
                 spacer,
                 heading,
             ]),
