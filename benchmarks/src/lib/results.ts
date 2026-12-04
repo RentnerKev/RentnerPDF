@@ -48,8 +48,11 @@ const isLatency = (value: unknown): value is LatencySummary =>
 export const isMassPoint = (value: unknown): value is MassPoint =>
     isRecord(value) &&
     isNumber(value.workers) &&
-    (value.parallelism === 'workers' || value.parallelism === 'async') &&
+    (value.parallelism === 'workers' ||
+        value.parallelism === 'async' ||
+        value.parallelism === 'render-many') &&
     isNumber(value.documents) &&
+    isNumber(value.wallMs) &&
     isNumber(value.docsPerSecond) &&
     isNumber(value.cpuMsPerDocument) &&
     isNumber(value.maxRssBytes)

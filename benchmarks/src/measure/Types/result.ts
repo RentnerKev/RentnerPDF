@@ -71,11 +71,11 @@ export interface GateResult {
 }
 
 /** How a library renders in parallel in S8. */
-export type Parallelism = 'workers' | 'async'
+export type Parallelism = 'workers' | 'async' | 'render-many'
 
 /** One S8 batch in its own process. */
 export interface MassPoint {
-    /** Pool workers, or concurrent `render()` calls for `async`. */
+    /** Pool workers or in-flight renders, depending on `parallelism`. */
     readonly workers: number
     readonly parallelism: Parallelism
     readonly documents: number

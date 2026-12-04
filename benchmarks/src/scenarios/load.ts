@@ -6,17 +6,20 @@ import type {
     ServerScenario,
 } from './Types/load.ts'
 
+/** Fixed worker count and batch size for like-for-like timing and memory. */
+export const referenceMassRun = { workers: 4, documents: 1_000 } as const
+
 export const massScenario: MassScenario = {
     id: 's8',
     kind: 'mass',
     title: 'Mass generation: batches of 1,000 and 10,000 distinct S2 invoices',
     full: {
         workers: [1, 2, 4, 8, 16],
-        scalingBatch: 1_000,
+        scalingBatch: referenceMassRun.documents,
         largeBatch: 10_000,
     },
     quick: { workers: [1, 2], scalingBatch: 24 },
-    note: 'React-PDF, pdfmake and the WebAssembly engine run in a `worker_threads` pool (one engine per worker); the native engine keeps as many `render()` calls in flight on one engine, which renders off the event loop. The 10,000-invoice batch runs with one worker per logical core.',
+    note: 'Libraries that render on the calling thread run in a `worker_threads` pool (one engine per worker). The native engine measures concurrent `render()` calls and `renderMany()` on one engine. The 10,000-invoice batch runs with one worker per available CPU.',
 }
 
 export const concurrencyScenario: ConcurrencyScenario = {

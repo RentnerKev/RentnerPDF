@@ -13,6 +13,10 @@ import type {
     ViewProps,
 } from '../../../web/src/components/Types/props.ts'
 import type {
+    BatchOptions,
+    BatchRendered,
+} from '../../../web/src/engine/Types/render-options.ts'
+import type {
     Component,
     PdfElement,
     PdfNode,
@@ -50,6 +54,10 @@ interface RentnerPdf {
         backend?: Backend
     }): Promise<{
         render(element: PdfElement): Promise<Uint8Array>
+        renderMany(
+            elements: Iterable<PdfElement>,
+            options: BatchOptions & { readonly stopOnError: true },
+        ): AsyncIterable<BatchRendered>
     }>
     Document: Component<DocumentProps<PdfNode>>
     Page: Component<PageProps<PdfNode>>
@@ -339,8 +347,18 @@ const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
                     return runtime.jsx(Ledger, { scenario })
             }
         }
+        function* documents(
+            scenarios: Iterable<Scenario>,
+        ): Iterable<PdfElement> {
+            for (const scenario of scenarios) yield element(scenario)
+        }
         return {
             render: async (scenario) => engine.render(element(scenario)),
+            renderBatch: (scenarios, concurrency) =>
+                engine.renderMany(documents(scenarios), {
+                    concurrency,
+                    stopOnError: true,
+                }),
             ...(memory === undefined ? {} : { wasmMemoryBytes: memory }),
         }
     },

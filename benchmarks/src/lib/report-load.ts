@@ -1,6 +1,7 @@
 import type {
     LatencySummary,
     MassPoint,
+    Parallelism,
     RunRecord,
 } from '../measure/Types/result.ts'
 import {
@@ -70,6 +71,12 @@ export const scaling = (
     return `${speedup.toFixed(2)}× (${Math.round((speedup / point.workers) * 100)} %)`
 }
 
+const parallelismLabel: Record<Parallelism, string> = {
+    async: 'concurrent render()',
+    'render-many': 'renderMany()',
+    workers: 'worker_threads',
+}
+
 export const massSection = (records: readonly RunRecord[]): string => {
     const header = [
         'Library',
@@ -91,9 +98,7 @@ export const massSection = (records: readonly RunRecord[]): string => {
                   record.library,
                   record.runtime,
                   gateLabel(record),
-                  point.parallelism === 'async'
-                      ? 'concurrent render()'
-                      : 'worker_threads',
+                  parallelismLabel[point.parallelism],
                   String(point.workers),
                   point.documents.toLocaleString('en-US'),
                   formatRate(point.docsPerSecond),

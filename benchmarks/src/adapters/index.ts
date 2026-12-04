@@ -4,6 +4,7 @@ import {
     missingBuildMessage,
     missingWasmBuildMessage,
 } from '../lib/local-build.ts'
+import { scenarioIds } from '../scenarios/index.ts'
 import type { ScenarioId } from '../scenarios/Types/scenario.ts'
 import type { Library, LibraryId } from './Types/adapter.ts'
 
@@ -51,9 +52,20 @@ export const libraries: Record<LibraryId, Library> = {
         unavailable: () => (localBuild() ? undefined : missingBuildMessage),
         installSize: async () => localInstallSize('native'),
         heapProbe: true,
-        // Concurrent render() calls on the engine's render threads; moving
-        // S8 to `renderMany()` is a follow-up (Phase 4).
         parallelism: 'async',
+    },
+    'rentnerpdf-batch': {
+        id: 'rentnerpdf-batch',
+        packageName: '@rentnerkev/pdf',
+        load: async () => (await import('./rentnerpdf.ts')).rentnerPdfAdapter,
+        unsupported: Object.fromEntries(
+            scenarioIds
+                .filter((id) => id !== 's8')
+                .map((id) => [id, 'renderMany() comparison runs S8']),
+        ),
+        unavailable: () => (localBuild() ? undefined : missingBuildMessage),
+        installSize: async () => localInstallSize('native'),
+        parallelism: 'render-many',
     },
     'rentnerpdf-wasm': {
         id: 'rentnerpdf-wasm',
@@ -100,6 +112,7 @@ export const libraryIds: readonly LibraryId[] = [
     'react-pdf',
     'pdfmake',
     'rentnerpdf',
+    'rentnerpdf-batch',
     'rentnerpdf-wasm',
     'rentnerpdf-factories',
     'rentnerpdf-react',
