@@ -17,10 +17,9 @@ pub enum FontStyle {
 /// Horizontal alignment of lines, as CSS `text-align`.
 ///
 /// `Start` and `End` follow the base direction of each line's bidi paragraph.
-/// `Justify` stretches the word separators of every line to the line width,
-/// except the last line and lines that end in a forced break, which are
-/// start-aligned (CSS `text-align-last: auto`); letters are never spaced
-/// apart.
+/// `Justify` stretches word separators or eligible gaps between Han or kana
+/// clusters. The last line and lines that end in a forced break stay
+/// start-aligned (CSS `text-align-last: auto`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum TextAlign {
     #[default]

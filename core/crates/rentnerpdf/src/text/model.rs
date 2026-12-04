@@ -7,6 +7,7 @@ use std::ops::Range;
 use super::analysis::{BidiParagraph, ScriptTag};
 use super::discretionary::Discretionary;
 use super::fonts::{FontId, FontInstance, Variation};
+use super::justify::Spacing;
 use crate::ir::FontSynthesis;
 
 /// A positioned glyph. Lengths are per em, so they scale with the run's size.
@@ -130,6 +131,8 @@ pub struct Cluster {
     /// Soft wrap opportunity before this cluster: UAX #14, or a hyphenation
     /// opportunity when `hyphen` is set.
     pub(crate) break_before: bool,
+    /// Justification can widen the gap between this cluster and its predecessor.
+    pub(super) gap_before: bool,
     /// A forced line break (`\n`) follows this cluster; it is the `\n` itself.
     pub(crate) hard_break: bool,
     /// White space that hangs at a line end and does not count for its width.
@@ -303,9 +306,8 @@ pub struct Line {
     /// The line ends at a hyphenation point and draws a hyphen after its
     /// last cluster; `width` includes it.
     pub(crate) hyphenated: bool,
-    /// Extra space after every word separator of a justified line, in
-    /// points; `width` and the fragments include it.
-    pub(crate) word_spacing: f32,
+    /// Extra spacing included in the line and fragment widths.
+    pub(super) spacing: Spacing,
     /// Visible content in visual (left-to-right) order.
     pub(crate) fragments: Vec<LineFragment>,
 }
@@ -383,7 +385,7 @@ impl Line {
     /// points; `0.0` for other lines.
     #[must_use]
     pub fn word_spacing(&self) -> f32 {
-        self.word_spacing
+        self.spacing.word
     }
 
     /// Visible content in visual order.

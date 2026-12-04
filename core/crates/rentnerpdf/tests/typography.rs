@@ -199,6 +199,24 @@ fn cjk_locale_and_variation_forms_extract_as_the_written_characters() {
 }
 
 #[test]
+fn justified_han_gaps_extract_without_spaces_or_lost_variations() {
+    let engine = common::engine_with(
+        vec![
+            common::fixture("fonts/NotoSansSC-Subset.otf"),
+            common::fixture("fonts/NotoSansCJKjp-Subset.otf"),
+        ],
+        Vec::new(),
+    );
+    let ir = one_text(
+        "中邊\u{e0101}文，中文中文",
+        r#","lang":"zh-Hans","className":"w-[52pt] text-[12pt] text-justify""#,
+    );
+    let output = engine.render_detailed(ir.as_bytes()).expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(lines(&output.pdf), ["中邊\u{e0101}文，", "中文中文"]);
+}
+
+#[test]
 fn script_fallback_inherits_document_and_view_language_in_the_pdf() {
     let engine = rentnerpdf::Engine::new(common::script_fallback_options()).expect("engine");
     let output = engine

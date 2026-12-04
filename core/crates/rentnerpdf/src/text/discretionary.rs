@@ -219,6 +219,7 @@ pub(super) fn prepare(
                 advance: base_suffix_width,
                 run: run_index,
                 break_before: true,
+                gap_before: false,
                 hard_break: false,
                 hanging: false,
                 hyphen: true,

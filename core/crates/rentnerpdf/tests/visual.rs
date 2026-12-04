@@ -119,6 +119,36 @@ fn synthetic_faces_thicken_the_ink_and_slant_it_about_the_baseline() {
 }
 
 #[test]
+fn han_justification_moves_only_the_wrapped_lines_ink() {
+    let engine = documents_engine();
+    let paint = |alignment| {
+        let ir = format!(
+            r#"{{"v":1,"pages":[{{"size":{{"width":120,"height":96}},"className":"p-[8pt]",
+                "children":[{{"t":"text","lang":"zh-Hans","text":"中文没有空格每个",
+                "className":"text-[24pt] leading-[32pt] {alignment}"}}]}}]}}"#
+        );
+        let output = engine.render_detailed(ir.as_bytes()).expect("render");
+        assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+        rasterize(output.pdf).pop().expect("one page").1
+    };
+    let natural = paint("text-start");
+    let justified = paint("text-justify");
+    let first_line_end = 40;
+    let extent = |page: &Raster| {
+        let mut ink =
+            (0..page.width).filter(|&x| (0..first_line_end).any(|y| page.pixel(x, y)[0] < 128));
+        let left = ink.next().expect("first line's ink");
+        (left, ink.next_back().expect("first line's right edge"))
+    };
+    let (natural_left, natural_right) = extent(&natural);
+    let (justified_left, justified_right) = extent(&justified);
+    assert_eq!(natural_left, justified_left);
+    assert!(justified_right >= natural_right + 7);
+    let second_line = (first_line_end * natural.width * 3) as usize;
+    assert_eq!(natural.rgb[second_line..], justified.rgb[second_line..]);
+}
+
+#[test]
 fn mixed_direction_bands_paint_in_the_mirrored_content_area() {
     let engine = documents_engine();
     let pdf = engine

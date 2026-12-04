@@ -14,7 +14,9 @@ use std::sync::LazyLock;
 
 use super::bidi::resolve_levels;
 use super::style::TextDirection;
-use icu_properties::props::{DefaultIgnorableCodePoint, Script};
+use icu_properties::props::{
+    DefaultIgnorableCodePoint, GeneralCategory, GeneralCategoryGroup, Script,
+};
 use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesShortBorrowed};
 #[cfg(feature = "line-break-dictionaries")]
 use icu_segmenter::LineSegmenterBorrowed;
@@ -77,6 +79,40 @@ impl Analysis {
     /// Index of the character starting at byte `offset`, if any.
     pub(crate) fn char_at(&self, offset: usize) -> Option<usize> {
         self.offsets[..self.chars.len()].binary_search(&offset).ok()
+    }
+
+    /// A break between Han or kana letters can also take extra space.
+    /// Require the preceding cluster to contain its entire last grapheme.
+    pub(super) fn cjk_gap_before(&self, index: usize, previous_text_start: usize) -> bool {
+        if index == 0
+            || !matches!(&self.scripts[index], b"Hani" | b"Hira" | b"Kana")
+            || !self.break_before[index]
+            || !self.grapheme_start[index]
+            || self.levels[index] % 2 == 1
+            || self.levels[index - 1] != self.levels[index]
+        {
+            return false;
+        }
+        let Some(previous) = self.grapheme_start[..index]
+            .iter()
+            .rposition(|&start| start)
+        else {
+            return false;
+        };
+        let scripts = CodePointMapData::<Script>::new();
+        let categories = CodePointMapData::<GeneralCategory>::new();
+        let letter = |c| {
+            matches!(
+                scripts.get(c),
+                Script::Han | Script::Hiragana | Script::Katakana
+            ) && categories.get(c) == GeneralCategory::OtherLetter
+        };
+        self.offsets[previous] >= previous_text_start
+            && letter(self.chars[index])
+            && letter(self.chars[previous])
+            && self.chars[previous + 1..index]
+                .iter()
+                .all(|&c| GeneralCategoryGroup::Mark.contains(categories.get(c)))
     }
 
     fn analyze_bidi(&mut self, direction: TextDirection) {
@@ -154,4 +190,23 @@ fn boundary_chars(
 /// bidi controls, tags) never decide which font covers a grapheme.
 pub(crate) fn is_default_ignorable(c: char) -> bool {
     !c.is_ascii() && CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn han_and_kana_gaps_respect_graphemes_and_punctuation() {
+        let mut analysis = Analysis::default();
+        analysis.analyze("漢か\u{3099}字カ。漢", TextDirection::Auto);
+        let offsets = &analysis.offsets;
+        assert!(analysis.cjk_gap_before(1, offsets[0]));
+        assert!(!analysis.cjk_gap_before(2, offsets[1]));
+        assert!(analysis.cjk_gap_before(3, offsets[1]));
+        assert!(!analysis.cjk_gap_before(3, offsets[2]));
+        assert!(analysis.cjk_gap_before(4, offsets[3]));
+        assert!(!analysis.cjk_gap_before(5, offsets[4]));
+        assert!(!analysis.cjk_gap_before(6, offsets[5]));
+    }
 }
