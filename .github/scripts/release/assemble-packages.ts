@@ -10,7 +10,9 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { wasmTarget } from '../../../scripts/engine-inputs.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
+import { appendEngineNotices } from './engine-notices.ts'
 import {
     binaryFileName,
     checkedPackedArtifact,
@@ -18,6 +20,7 @@ import {
     legalFiles,
     nativeTarget,
     releasePackageManifest,
+    thirdPartyNoticesFile,
     validRootManifest,
     wasmFiles,
 } from './packages.ts'
@@ -123,7 +126,7 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
         const target = nativeTarget(triple)
         const file = binaryFileName(raw, target)
         const source = binaries.get(file)
-        if (source) return [{ file, source }]
+        if (source) return [{ file, source, triple }]
         if (options.requireAll)
             throw new Error(`Missing native binary for ${target.name}`)
         return []
@@ -164,6 +167,7 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
     const directory = join(options.outDirectory, 'stage', 'pdf')
     mkdirSync(directory, { recursive: true })
     for (const file of [...documentationFiles, ...legalFiles]) {
+        if (file === thirdPartyNoticesFile) continue
         mkdirSync(dirname(join(directory, file)), { recursive: true })
         copyFileSync(join(root, file), join(directory, file))
     }
@@ -174,14 +178,32 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
             !source.endsWith('.node') &&
             relative(dist, source) !== join('wasm', 'pkg'),
     })
-    for (const { file, source } of bundledBinaries)
-        copyFileSync(source, join(directory, 'dist/native', file))
+    const engines = bundledBinaries.map(({ file, source, triple }) => {
+        const binary = join(directory, 'dist/native', file)
+        copyFileSync(source, binary)
+        return { target: triple, binary, inputsDirectory: dirname(source) }
+    })
     if (bundledWasm.length > 0) {
         const wasm = join(directory, 'dist/wasm/pkg')
         mkdirSync(wasm, { recursive: true })
-        for (const { file, source } of bundledWasm)
-            copyFileSync(source, join(wasm, file))
+        for (const { file, source } of bundledWasm) {
+            const binary = join(wasm, file)
+            copyFileSync(source, binary)
+            if (file.endsWith('.wasm'))
+                engines.push({
+                    target: wasmTarget,
+                    binary,
+                    inputsDirectory: dirname(source),
+                })
+        }
     }
+    const notices = appendEngineNotices(
+        readFileSync(join(root, thirdPartyNoticesFile), 'utf8'),
+        join(root, 'core'),
+        engines,
+        options.requireAll,
+    )
+    writeFileSync(join(directory, thirdPartyNoticesFile), notices)
     writeManifest(directory, manifest)
     const { name, version } = raw
     const file = pack(directory, tarballs, { name, version })

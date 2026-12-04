@@ -65,7 +65,8 @@ export const npmPackageName = '@rentnerkev/pdf'
  * License files every package ships: the project license and the notices for
  * third-party material compiled into the engine (Tailwind's default theme).
  */
-export const legalFiles = ['LICENSE', 'THIRD_PARTY_NOTICES.md'] as const
+export const thirdPartyNoticesFile = 'THIRD_PARTY_NOTICES.md'
+export const legalFiles = ['LICENSE', thirdPartyNoticesFile] as const
 
 /**
  * Guides every package ships; the `/ai` entry reads exactly these files from

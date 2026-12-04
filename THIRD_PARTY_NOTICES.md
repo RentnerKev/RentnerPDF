@@ -2,6 +2,8 @@
 
 RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm package `@rentnerkev/pdf` ships this notice and the Noto Sans files. Its bundled engines include Tailwind's default theme, hyphenation patterns, tiny-skia-path and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
+The assembled npm tarball appends the Cargo dependency and license notices for the engine builds it contains.
+
 ## Noto Sans
 
 The default font family (D-21), shipped as unmodified files in `dist/fonts/` (source: `web/src/fonts/`) and registered unless `createEngine({ defaultFont: false })` is used.

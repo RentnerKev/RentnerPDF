@@ -11,6 +11,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import typescript from 'typescript/package.json' with { type: 'json' }
 
+import { engineInputsSuffix } from './engine-inputs.ts'
 import { rewriteDeclarations } from './rewrite-declarations.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -55,7 +56,10 @@ for (const file of readdirSync(resolve(source, 'native'))) {
 }
 const wasm = resolve(source, 'wasm/pkg')
 if (existsSync(wasm))
-    cpSync(wasm, resolve(output, 'wasm/pkg'), { recursive: true })
+    cpSync(wasm, resolve(output, 'wasm/pkg'), {
+        recursive: true,
+        filter: (file) => !file.endsWith(engineInputsSuffix),
+    })
 
 // Ship the default fonts, their license and their sources next to the loader.
 cpSync(resolve(source, 'fonts'), resolve(output, 'fonts'), { recursive: true })

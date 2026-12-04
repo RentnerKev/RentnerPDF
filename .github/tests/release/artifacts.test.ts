@@ -9,17 +9,23 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { wasmTarget } from '../../../scripts/engine-inputs.ts'
 import {
     inspectReleaseArtifacts,
     verifyReleaseArtifacts,
 } from '../../scripts/release/artifacts.ts'
-import { releasePackageManifest } from '../../scripts/release/packages.ts'
+import {
+    releasePackageManifest,
+    thirdPartyNoticesFile,
+    validRootManifest,
+} from '../../scripts/release/packages.ts'
 
 test('requires public exports, fonts, bindings and every bundled engine and rejects changes after testing', async () => {
     const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as Record<
         string,
         unknown
     >
+    assert.ok(validRootManifest(manifest))
     const commit = 'a'.repeat(40)
     const directory = mkdtempSync(join(tmpdir(), 'rentnerpdf-release-'))
     const tarballs = join(directory, 'tarballs')
@@ -36,7 +42,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'README.md',
             'docs/usage.md',
             'LICENSE',
-            'THIRD_PARTY_NOTICES.md',
+            thirdPartyNoticesFile,
             'dist/index.js',
             'dist/index.d.ts',
             'dist/jsx-runtime.js',
@@ -79,6 +85,22 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         const contents = Object.fromEntries(
             files.map((path) => [`package/${path}`, 'fixture']),
         )
+        const noticePath = `package/${thirdPartyNoticesFile}`
+        const manual = readFileSync(thirdPartyNoticesFile, 'utf8')
+        const notices = [
+            manual,
+            '## Bundled Cargo dependencies',
+            '',
+            ...manifest.napi.targets.map(
+                (target) => `| \`${target}\` | \`release\` |`,
+            ),
+            `| \`${wasmTarget}\` | \`wasm-release\` |`,
+            '',
+            '### Cargo license text 1',
+            '',
+            '    License text',
+        ].join('\n')
+        contents[noticePath] = notices
         contents['package/package.json'] = JSON.stringify(expected)
         writeFileSync(indexPath, JSON.stringify(index))
         for (const missing of [
@@ -92,6 +114,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm.d.ts',
             'dist/native/rentnerpdf.linux-arm64-musl.node',
+            thirdPartyNoticesFile,
         ]) {
             const { [`package/${missing}`]: _missing, ...incomplete } = contents
             // oxlint-disable-next-line no-await-in-loop -- test each incomplete version of the same bundle
@@ -100,6 +123,29 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                 inspectReleaseArtifacts(directory, commit, manifest),
             ).toThrow(`Missing release package file ${missing}`)
         }
+        await Bun.Archive.write(
+            bundle,
+            { ...contents, [noticePath]: manual },
+            { compress: 'gzip' },
+        )
+        expect(() =>
+            inspectReleaseArtifacts(directory, commit, manifest),
+        ).toThrow('Missing manual or generated third-party notices')
+        await Bun.Archive.write(
+            bundle,
+            {
+                ...contents,
+                [noticePath]: notices.replace(
+                    `| \`${wasmTarget}\` | \`wasm-release\` |`,
+                    '',
+                ),
+            },
+            { compress: 'gzip' },
+        )
+        expect(() =>
+            inspectReleaseArtifacts(directory, commit, manifest),
+        ).toThrow(`Missing packaged third-party notices for ${wasmTarget}`)
+
         await Bun.Archive.write(bundle, contents, { compress: 'gzip' })
         const { receipt } = inspectReleaseArtifacts(directory, commit, manifest)
         writeFileSync(

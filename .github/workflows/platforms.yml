@@ -156,7 +156,9 @@ jobs:
               with:
                   name: native-${{ matrix.target }}
                   overwrite: true
-                  path: web/src/native/rentnerpdf.*.node
+                  path: |
+                      web/src/native/rentnerpdf.*.node
+                      web/src/native/${{ matrix.target }}.cargo-inputs.json
                   if-no-files-found: error
                   retention-days: 7
 
@@ -239,6 +241,10 @@ jobs:
 
             - name: Install dependencies
               run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Install pinned Rust toolchain for Cargo license metadata
+              working-directory: core
+              run: rustup toolchain install
 
             - name: Build TypeScript package
               run: bun run build:ts
