@@ -16,6 +16,7 @@ import { Pagination } from './documents/pagination.tsx'
 import { S6Bidi } from './documents/s6-bidi.tsx'
 import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
+import { LongTables } from './documents/long-tables.tsx'
 import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
@@ -105,5 +106,10 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'data-table',
         covers: 'data-driven table with 10,000 rows from the columnar channel: repeated header, zebra rows, running totals on every page, totals footer, empty number cells (snapshots and baselines of selected pages)',
         element: <DataTable />,
+    },
+    {
+        name: 'long-tables',
+        covers: 'long tables and page layout: mirrored margins with odd/even headers, a running marker set by an image and tables, a data table with element header, month and footer rows, custom cells (badges, red negatives, an italic note row split across pages) and running totals, an element table with split and kept-together rows',
+        element: <LongTables />,
     },
 ]

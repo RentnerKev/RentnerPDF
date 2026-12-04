@@ -11,6 +11,10 @@ import type { TableColumnInput } from '../ir/Types/input.ts'
 export type ChannelRange = NonNullable<TableColumn['text']>
 export type DataChannel = NonNullable<Document['channel']>
 
+/** A data table column to encode; its custom cells as the IR has them. */
+export type DataColumn = Omit<TableColumnInput, 'cells'> &
+    Pick<TableColumn, 'cells'>
+
 let utf8: TextEncoder | undefined
 
 /** Typed arrays use the platform's byte order; the engine reads little-endian. */
@@ -87,7 +91,7 @@ export interface ChannelCells {
 }
 
 /** Whether a data table column holds numbers in minor units (`format` or `sum: true`). */
-const isNumberColumn = (column: TableColumnInput): boolean =>
+const isNumberColumn = (column: DataColumn): boolean =>
     column.format !== undefined || column.sum === true
 
 /**
@@ -97,7 +101,7 @@ const isNumberColumn = (column: TableColumnInput): boolean =>
  */
 export function encodeDataTable(
     data: unknown,
-    columns: readonly TableColumnInput[],
+    columns: readonly DataColumn[],
     cells: ChannelCells,
     path: string,
 ): { rows: number; columns: TableColumn[] } {

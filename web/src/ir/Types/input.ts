@@ -79,9 +79,12 @@ export type RowNodeInput = Omit<RowNode, 'children'> & {
 
 /**
  * A table column as the TypeScript API writes it; for data tables the
- * encoder adds where its cells are in the columnar channel.
+ * encoder adds where its cells are in the columnar channel. Custom `cells`
+ * may contain image nodes with bytes.
  */
-export type TableColumnInput = Omit<TableColumn, 'text' | 'values'>
+export type TableColumnInput = Omit<TableColumn, 'text' | 'values' | 'cells'> & {
+    cells?: readonly ({ t: 'cell' } & CellNodeInput)[]
+}
 
 /**
  * A table: element rows whose cells may contain image nodes with bytes,

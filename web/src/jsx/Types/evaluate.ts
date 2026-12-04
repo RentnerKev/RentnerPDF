@@ -59,6 +59,12 @@ export interface RegionItems {
     >
 }
 
+/**
+ * What the `cell` of a data table's columns returned, evaluated: by column
+ * index, the items of every row.
+ */
+export type CustomCellItems = ReadonlyMap<number, readonly Item[][]>
+
 /** State of one evaluation. */
 export interface Evaluation {
     /** `renderSync`: async components and promise children are errors. */

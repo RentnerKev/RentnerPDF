@@ -1,16 +1,20 @@
 import { describe, expect, test } from 'bun:test'
 import {
     Cell,
+    cell,
     createEngine,
     Document,
     document,
     Page,
     page,
     RentnerPdfError,
+    renderToIr,
     renderToIrSync,
     Row,
+    row as tableRow,
     Table,
     type TableColumn,
+    Text,
     table,
 } from '../../index.ts'
 
@@ -46,6 +50,10 @@ const totals = {
     broughtForwardLabel: 'Übertrag',
     className: 'font-bold',
 }
+
+/** The class of a negative amount's custom cell. */
+const negative = (booking: Booking): string | undefined =>
+    booking.cents !== null && booking.cents < 0 ? 'text-red-700' : undefined
 
 function Ledger({ rows }: { rows: readonly Booking[] }) {
     return (
@@ -135,19 +143,215 @@ describe('Table with data and columns', () => {
         expect(node).not.toHaveProperty('children')
     })
 
-    test('a data table takes no children', () => {
+    test('element rows and custom cells evaluate like the factory', async () => {
+        const rows = bookings.slice(0, 3)
+        const element = (
+            <Document>
+                <Page>
+                    <Table
+                        data={rows}
+                        columns={[
+                            { key: 'text' },
+                            {
+                                key: 'cents',
+                                sum: true,
+                                format,
+                                // An async renderer, and `undefined` for a plain cell.
+                                cell: async (booking, index) =>
+                                    index === 1 ? undefined : (
+                                        <Cell className={negative(booking)} />
+                                    ),
+                            },
+                        ]}
+                    >
+                        <Row header>
+                            <Cell colSpan={2}>Konto 4711</Cell>
+                        </Row>
+                        <Row before={1}>
+                            <Cell>Zwischensumme</Cell>
+                            <Cell value={0} />
+                        </Row>
+                    </Table>
+                </Page>
+            </Document>
+        )
+        expect(await renderToIr(element)).toEqual(
+            document({}, [
+                page({}, [
+                    table(
+                        {
+                            data: rows,
+                            columns: [
+                                { key: 'text' },
+                                {
+                                    key: 'cents',
+                                    sum: true,
+                                    format,
+                                    cell: (booking, index) =>
+                                        index === 1
+                                            ? undefined
+                                            : cell({
+                                                  className: negative(booking),
+                                              }),
+                                },
+                            ],
+                        },
+                        [
+                            tableRow({ header: true }, [
+                                cell({ colSpan: 2 }, 'Konto 4711'),
+                            ]),
+                            tableRow({ before: 1 }, [
+                                cell({}, 'Zwischensumme'),
+                                cell({ value: 0 }),
+                            ]),
+                        ],
+                    ),
+                ]),
+            ]),
+        )
+        expect(() => renderToIrSync(element)).toThrow(
+            'renderSync() cannot wait for a promise child',
+        )
+    })
+
+    test('a column cell renders one Cell', () => {
         expect(() =>
             renderToIrSync(
                 <Document>
                     <Page>
-                        {/* @ts-expect-error This verifies the runtime error for an invalid data table. */}
-                        <Table data={bookings} columns={columns}>
-                            <Row />
-                        </Table>
+                        <Table
+                            data={bookings}
+                            columns={[
+                                { key: 'text', cell: () => <Text>x</Text> },
+                            ]}
+                        />
                     </Page>
                 </Document>,
             ),
-        ).toThrow('<Table> has no children; found <Row>')
+        ).toThrow(
+            'The `cell` of a data table column returns one <Cell>; column 0 returned <Text>',
+        )
+    })
+
+    test('element rows and custom cells render like the element table', async () => {
+        const engine = await createEngine({ backend: 'native' })
+        const rows = bookings.slice(0, 60)
+        const custom = columns.map((column) =>
+            column.key === 'text'
+                ? {
+                      ...column,
+                      cell: (booking: Booking) => (
+                          <Cell className="italic">
+                              <Text>{booking.text}</Text>
+                          </Cell>
+                      ),
+                  }
+                : column,
+        )
+        const total = rows.reduce(
+            (sum, booking) => sum + (booking.cents ?? 0),
+            0,
+        )
+        const data = await engine.renderDetailed(
+            <Document>
+                <Page className="p-[15mm] text-[9pt]">
+                    <Table
+                        data={rows}
+                        columns={custom}
+                        cellClassName="px-1"
+                        headerClassName="font-bold border-b"
+                        totals={{ label: 'Summe', className: 'border-t' }}
+                        runningTotals={totals}
+                    >
+                        <Row header>
+                            <Cell colSpan={3}>Konto 4711</Cell>
+                        </Row>
+                        <Row before={30} className="bg-gray-100">
+                            <Cell colSpan={3}>Monatswechsel</Cell>
+                        </Row>
+                    </Table>
+                </Page>
+            </Document>,
+        )
+        const element = await engine.renderDetailed(
+            <Document>
+                <Page className="p-[15mm] text-[9pt]">
+                    <Table
+                        columns={columns.map((column) => ({
+                            width: column.width,
+                            align: column.align,
+                            sum: column.sum,
+                            format: column.format,
+                        }))}
+                        cellClassName="px-1"
+                        repeatFooter={false}
+                        runningTotals={totals}
+                    >
+                        <Row header>
+                            <Cell colSpan={3}>Konto 4711</Cell>
+                        </Row>
+                        <Row header className="font-bold border-b">
+                            <Cell>Datum</Cell>
+                            <Cell>Text</Cell>
+                            <Cell>Betrag</Cell>
+                        </Row>
+                        {rows.map((booking, index) => (
+                            <>
+                                {index === 30 && (
+                                    <Row className="bg-gray-100">
+                                        <Cell colSpan={3}>Monatswechsel</Cell>
+                                    </Row>
+                                )}
+                                <Row>
+                                    <Cell>{booking.date}</Cell>
+                                    <Cell className="text-gray-700 italic">
+                                        <Text>{booking.text}</Text>
+                                    </Cell>
+                                    {booking.cents === null ? (
+                                        <Cell />
+                                    ) : (
+                                        <Cell value={booking.cents} />
+                                    )}
+                                </Row>
+                            </>
+                        ))}
+                        <Row footer className="border-t">
+                            <Cell colSpan={2}>Summe</Cell>
+                            <Cell value={total} />
+                        </Row>
+                    </Table>
+                </Page>
+            </Document>,
+        )
+        expect(data.pageCount).toBeGreaterThan(1)
+        expect(data.warnings).toEqual([])
+        expect(data.pageCount).toBe(element.pageCount)
+        expect(Buffer.compare(data.pdf, element.pdf)).toBe(0)
+    })
+
+    test('reports custom cells with their path', async () => {
+        const engine = await createEngine({ backend: 'native' })
+        const result = await engine.renderDetailed(
+            <Document>
+                <Page>
+                    <Table
+                        data={bookings.slice(0, 1)}
+                        columns={[
+                            {
+                                key: 'text',
+                                cell: () => <Cell className="txt-red" />,
+                            },
+                        ]}
+                    />
+                </Page>
+            </Document>,
+        )
+        expect(result.warnings).toContainEqual(
+            expect.objectContaining({
+                code: 'UNKNOWN_CLASS',
+                path: 'pages[0].children[0].columns[0].cells[0]',
+            }),
+        )
     })
 
     test('renders like the equivalent element table, byte for byte', async () => {

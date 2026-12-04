@@ -30,6 +30,7 @@ import {
     Table,
     type TableColumn,
     type TableProps,
+    cell,
     table,
     Text,
     type TextProps,
@@ -349,12 +350,51 @@ export const summedText = [
 // @ts-expect-error -- dates are not cell values; format them as strings.
 export const dateColumn = [{ key: 'delivered' }] satisfies TableColumn<Item>[]
 
-export const dataWithChildren = (
-    // @ts-expect-error -- a data table's rows come from `data`, not children.
-    <Table data={items} columns={itemColumns}>
-        <Row />
+// Element rows mix into a data table; a column's `cell` renders a `Cell`.
+export const dataWithRowsAndCells = (
+    <Table
+        data={items}
+        columns={[
+            {
+                key: 'name',
+                cell: (item, index) => (
+                    <Cell className={index === 0 ? 'font-bold' : undefined}>
+                        {item.name} ({item.qty})
+                    </Cell>
+                ),
+            },
+            { key: 'amountCents', cell: () => null },
+        ]}
+        splitRows
+    >
+        <Row header>
+            <Cell colSpan={2}>Order 4711</Cell>
+        </Row>
+        <Row before={1}>
+            <Cell colSpan={2}>Subtotal</Cell>
+        </Row>
     </Table>
 )
+
+export const typedCellRenderer = [
+    // @ts-expect-error -- the renderer gets the row type.
+    { key: 'name', cell: (item: { other: string }) => item.other },
+] satisfies TableColumn<Item>[]
+
+export const factoryCellRenderer = table({
+    data: items,
+    columns: [
+        { key: 'name', cell: (item) => cell({ className: 'italic' }, item.name) },
+    ],
+})
+
+export const factoryCellRendererReturnsCells = table<Item>({
+    data: items,
+    columns: [
+        // @ts-expect-error -- with the factories, `cell` returns `cell()` nodes.
+        { key: 'name', cell: (item) => item.name },
+    ],
+})
 
 export const elementColumnsAreLayoutOnly = (
     // @ts-expect-error -- element table columns have no data keys.
@@ -393,8 +433,16 @@ export const templates = (
 // @ts-expect-error -- a view's marker needs a value; only text has one.
 export const viewMarkerWithoutValue = <View marker="chapter" />
 
-// @ts-expect-error -- tables set no markers.
+// Tables, images and SVGs set markers like views.
 export const tableMarker = <Table marker={{ name: 'a', value: 'b' }} />
+export const imageMarker = (
+    <Image src={new Uint8Array()} marker={[{ name: 'a', value: 'b' }]} />
+)
+
+// @ts-expect-error -- a table's marker needs a value, like a view's.
+export const tableMarkerWithoutValue = <Table marker="chapter" />
+
+export const mirroredPage = <Page mirrorMargins />
 
 // @ts-expect-error -- placeholders take no children.
 export const placeholderChildren = <PageNumber>1</PageNumber>

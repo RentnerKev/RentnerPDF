@@ -37,6 +37,31 @@ const pageProps = (props: Record<string, unknown>): Record<string, unknown> => {
     return converted
 }
 
+/** A data table's props with what the columns' `cell` returns converted. */
+const tableProps = (
+    props: Record<string, unknown>,
+): Record<string, unknown> => {
+    const { columns } = props
+    if (!Array.isArray(columns)) return { ...props }
+    const converted: unknown[] = []
+    for (const column of columns as unknown[]) {
+        const render: unknown =
+            typeof column === 'object' && column !== null
+                ? Reflect.get(column, 'cell')
+                : undefined
+        converted.push(
+            typeof render === 'function'
+                ? {
+                      ...(column as object),
+                      cell: (row: unknown, index: number) =>
+                          toReact(Reflect.apply(render, undefined, [row, index])),
+                  }
+                : column,
+        )
+    }
+    return { ...props, columns: converted }
+}
+
 /** The React tree of an own-runtime node. */
 export function toReact(node: unknown): ReactNode {
     if (
@@ -63,7 +88,12 @@ export function toReact(node: unknown): ReactNode {
     }
     const name = hostName(node.type)
     if (name !== undefined) {
-        const converted = name === 'Page' ? pageProps(props) : { ...props }
+        const converted =
+            name === 'Page'
+                ? pageProps(props)
+                : name === 'Table'
+                  ? tableProps(props)
+                  : { ...props }
         if ('children' in props) converted.children = children
         return createElement(
             reactHosts[name] as (props: object) => ReactNode,

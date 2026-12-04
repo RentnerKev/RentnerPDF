@@ -1,0 +1,1479 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Kontoauszug 2026",
+        "lang": "de-DE"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "pt-[12mm] pr-[12mm] pb-[12mm] pl-[25mm] text-[8pt]",
+            "mirrorMargins": true,
+            "header": {
+                "t": "view",
+                "className": "mb-2 flex justify-between border-b border-gray-400 pb-1 flex-row",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": [
+                            {
+                                "t": "marker",
+                                "name": "section"
+                            }
+                        ],
+                        "className": "font-bold"
+                    },
+                    {
+                        "t": "text",
+                        "text": [
+                            "Seite ",
+                            {
+                                "t": "pageNumber"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "even": {
+                "header": {
+                    "t": "view",
+                    "className": "mb-2 flex justify-between border-b border-gray-400 pb-1 flex-row-reverse",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": [
+                                {
+                                    "t": "marker",
+                                    "name": "section"
+                                }
+                            ],
+                            "className": "font-bold"
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "Seite ",
+                                {
+                                    "t": "pageNumber"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            },
+            "children": [
+                {
+                    "t": "image",
+                    "alt": "Logo",
+                    "className": "mb-2 h-[12mm] w-[12mm]",
+                    "markers": [
+                        {
+                            "name": "section",
+                            "value": "Kontoauszug"
+                        }
+                    ],
+                    "asset": 0
+                },
+                {
+                    "t": "text",
+                    "text": "Kontoauszug 2026",
+                    "className": "mb-2 text-[12pt] font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "table",
+                    "rowClassName": "odd:bg-gray-100",
+                    "headerClassName": "font-bold border-b border-gray-400",
+                    "totals": {
+                        "label": "Summe",
+                        "className": "font-bold border-t"
+                    },
+                    "cellClassName": "px-1 py-[1pt]",
+                    "runningTotals": {
+                        "carryForwardLabel": "Übertrag",
+                        "broughtForwardLabel": "Übertrag",
+                        "className": "font-semibold bg-gray-50"
+                    },
+                    "splitRows": true,
+                    "className": "mb-4",
+                    "markers": [
+                        {
+                            "name": "section",
+                            "value": "Buchungen"
+                        }
+                    ],
+                    "rows": 90,
+                    "columns": [
+                        {
+                            "key": "date",
+                            "header": "Datum",
+                            "width": "22mm",
+                            "text": {
+                                "at": 0,
+                                "len": 90
+                            }
+                        },
+                        {
+                            "key": "text",
+                            "header": "Buchungstext",
+                            "width": "1fr",
+                            "className": "text-gray-700",
+                            "cells": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Miete Büro"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Gutschrift Kunde"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Wartung Server"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Porto"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Lizenz"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Telefon"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Hosting"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Strom"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Miete Büro"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Gutschrift Kunde"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Wartung Server"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Porto"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Lizenz"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "italic"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Telefon"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Hosting"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Strom"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Miete Büro"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Gutschrift Kunde"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Wartung Server"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Porto"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Lizenz"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Telefon"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Hosting"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Strom"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Miete Büro"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Gutschrift Kunde"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Wartung Server"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Porto"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Lizenz"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-row items-center gap-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "LS",
+                                                    "className": "bg-gray-200 px-[2pt] text-[6pt] font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Telefon"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                }
+                            ],
+                            "text": {
+                                "at": 90,
+                                "len": 90
+                            }
+                        },
+                        {
+                            "key": "amount",
+                            "header": "Betrag",
+                            "width": "28mm",
+                            "align": "right",
+                            "sum": true,
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            },
+                            "cells": [
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-red-700"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell"
+                                }
+                            ],
+                            "values": {
+                                "at": 0,
+                                "len": 90
+                            }
+                        }
+                    ],
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "bg-gray-200 font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 3,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Konto 4711 · Geschäftskonto"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "before": 0,
+                            "className": "font-semibold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 3,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Januar 2026"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "before": 30,
+                            "className": "font-semibold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 3,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Februar 2026"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "before": 60,
+                            "className": "font-semibold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 3,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "März 2026"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "footer": true,
+                            "className": "text-[7pt] text-gray-600",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 3,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Alle Beträge in Euro, Lastschriften mit LS."
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "28mm"
+                        },
+                        {
+                            "width": "1fr"
+                        }
+                    ],
+                    "cellClassName": "px-1 py-[2pt] align-top",
+                    "splitRows": true,
+                    "markers": [
+                        {
+                            "name": "section",
+                            "value": "Anhang"
+                        }
+                    ],
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "font-bold border-b",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Position"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Erläuterung"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-b border-gray-200",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "font-semibold",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kontoführung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Gebühr 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt. Gebühr 2: Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt. Gebühr 3: Der Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt."
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-b border-gray-200",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "font-semibold",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zinsen"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Zins 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt. Zins 2: Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt. Zins 3: Der Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt. Zins 4: Der Beleg wurde geprüft, der Kostenstelle 121 zugeordnet und mit dem Vertrag abgestimmt. Zins 5: Der Beleg wurde geprüft, der Kostenstelle 128 zugeordnet und mit dem Vertrag abgestimmt. Zins 6: Der Beleg wurde geprüft, der Kostenstelle 135 zugeordnet und mit dem Vertrag abgestimmt. Zins 7: Der Beleg wurde geprüft, der Kostenstelle 142 zugeordnet und mit dem Vertrag abgestimmt. Zins 8: Der Beleg wurde geprüft, der Kostenstelle 149 zugeordnet und mit dem Vertrag abgestimmt. Zins 9: Der Beleg wurde geprüft, der Kostenstelle 156 zugeordnet und mit dem Vertrag abgestimmt. Zins 10: Der Beleg wurde geprüft, der Kostenstelle 163 zugeordnet und mit dem Vertrag abgestimmt. Zins 11: Der Beleg wurde geprüft, der Kostenstelle 170 zugeordnet und mit dem Vertrag abgestimmt. Zins 12: Der Beleg wurde geprüft, der Kostenstelle 177 zugeordnet und mit dem Vertrag abgestimmt. Zins 13: Der Beleg wurde geprüft, der Kostenstelle 184 zugeordnet und mit dem Vertrag abgestimmt. Zins 14: Der Beleg wurde geprüft, der Kostenstelle 191 zugeordnet und mit dem Vertrag abgestimmt. Zins 15: Der Beleg wurde geprüft, der Kostenstelle 198 zugeordnet und mit dem Vertrag abgestimmt. Zins 16: Der Beleg wurde geprüft, der Kostenstelle 205 zugeordnet und mit dem Vertrag abgestimmt. Zins 17: Der Beleg wurde geprüft, der Kostenstelle 212 zugeordnet und mit dem Vertrag abgestimmt. Zins 18: Der Beleg wurde geprüft, der Kostenstelle 219 zugeordnet und mit dem Vertrag abgestimmt. Zins 19: Der Beleg wurde geprüft, der Kostenstelle 226 zugeordnet und mit dem Vertrag abgestimmt. Zins 20: Der Beleg wurde geprüft, der Kostenstelle 233 zugeordnet und mit dem Vertrag abgestimmt. Zins 21: Der Beleg wurde geprüft, der Kostenstelle 240 zugeordnet und mit dem Vertrag abgestimmt. Zins 22: Der Beleg wurde geprüft, der Kostenstelle 247 zugeordnet und mit dem Vertrag abgestimmt. Zins 23: Der Beleg wurde geprüft, der Kostenstelle 254 zugeordnet und mit dem Vertrag abgestimmt. Zins 24: Der Beleg wurde geprüft, der Kostenstelle 261 zugeordnet und mit dem Vertrag abgestimmt. Zins 25: Der Beleg wurde geprüft, der Kostenstelle 268 zugeordnet und mit dem Vertrag abgestimmt. Zins 26: Der Beleg wurde geprüft, der Kostenstelle 275 zugeordnet und mit dem Vertrag abgestimmt. Zins 27: Der Beleg wurde geprüft, der Kostenstelle 282 zugeordnet und mit dem Vertrag abgestimmt. Zins 28: Der Beleg wurde geprüft, der Kostenstelle 289 zugeordnet und mit dem Vertrag abgestimmt. Zins 29: Der Beleg wurde geprüft, der Kostenstelle 296 zugeordnet und mit dem Vertrag abgestimmt. Zins 30: Der Beleg wurde geprüft, der Kostenstelle 303 zugeordnet und mit dem Vertrag abgestimmt. Zins 31: Der Beleg wurde geprüft, der Kostenstelle 310 zugeordnet und mit dem Vertrag abgestimmt. Zins 32: Der Beleg wurde geprüft, der Kostenstelle 317 zugeordnet und mit dem Vertrag abgestimmt. Zins 33: Der Beleg wurde geprüft, der Kostenstelle 324 zugeordnet und mit dem Vertrag abgestimmt. Zins 34: Der Beleg wurde geprüft, der Kostenstelle 331 zugeordnet und mit dem Vertrag abgestimmt. Zins 35: Der Beleg wurde geprüft, der Kostenstelle 338 zugeordnet und mit dem Vertrag abgestimmt. Zins 36: Der Beleg wurde geprüft, der Kostenstelle 345 zugeordnet und mit dem Vertrag abgestimmt. Zins 37: Der Beleg wurde geprüft, der Kostenstelle 352 zugeordnet und mit dem Vertrag abgestimmt. Zins 38: Der Beleg wurde geprüft, der Kostenstelle 359 zugeordnet und mit dem Vertrag abgestimmt. Zins 39: Der Beleg wurde geprüft, der Kostenstelle 366 zugeordnet und mit dem Vertrag abgestimmt. Zins 40: Der Beleg wurde geprüft, der Kostenstelle 373 zugeordnet und mit dem Vertrag abgestimmt."
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-b border-gray-200 break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "font-semibold",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Vereinbarung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Klausel 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt. Klausel 2: Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt. Klausel 3: Der Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt. Klausel 4: Der Beleg wurde geprüft, der Kostenstelle 121 zugeordnet und mit dem Vertrag abgestimmt. Klausel 5: Der Beleg wurde geprüft, der Kostenstelle 128 zugeordnet und mit dem Vertrag abgestimmt. Klausel 6: Der Beleg wurde geprüft, der Kostenstelle 135 zugeordnet und mit dem Vertrag abgestimmt. Klausel 7: Der Beleg wurde geprüft, der Kostenstelle 142 zugeordnet und mit dem Vertrag abgestimmt. Klausel 8: Der Beleg wurde geprüft, der Kostenstelle 149 zugeordnet und mit dem Vertrag abgestimmt. Klausel 9: Der Beleg wurde geprüft, der Kostenstelle 156 zugeordnet und mit dem Vertrag abgestimmt. Klausel 10: Der Beleg wurde geprüft, der Kostenstelle 163 zugeordnet und mit dem Vertrag abgestimmt. Klausel 11: Der Beleg wurde geprüft, der Kostenstelle 170 zugeordnet und mit dem Vertrag abgestimmt. Klausel 12: Der Beleg wurde geprüft, der Kostenstelle 177 zugeordnet und mit dem Vertrag abgestimmt."
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-b border-gray-200",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "font-semibold",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kündigung"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Frist 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt. Frist 2: Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt. Frist 3: Der Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt. Frist 4: Der Beleg wurde geprüft, der Kostenstelle 121 zugeordnet und mit dem Vertrag abgestimmt. Frist 5: Der Beleg wurde geprüft, der Kostenstelle 128 zugeordnet und mit dem Vertrag abgestimmt. Frist 6: Der Beleg wurde geprüft, der Kostenstelle 135 zugeordnet und mit dem Vertrag abgestimmt. Frist 7: Der Beleg wurde geprüft, der Kostenstelle 142 zugeordnet und mit dem Vertrag abgestimmt. Frist 8: Der Beleg wurde geprüft, der Kostenstelle 149 zugeordnet und mit dem Vertrag abgestimmt. Frist 9: Der Beleg wurde geprüft, der Kostenstelle 156 zugeordnet und mit dem Vertrag abgestimmt. Frist 10: Der Beleg wurde geprüft, der Kostenstelle 163 zugeordnet und mit dem Vertrag abgestimmt. Frist 11: Der Beleg wurde geprüft, der Kostenstelle 170 zugeordnet und mit dem Vertrag abgestimmt. Frist 12: Der Beleg wurde geprüft, der Kostenstelle 177 zugeordnet und mit dem Vertrag abgestimmt. Frist 13: Der Beleg wurde geprüft, der Kostenstelle 184 zugeordnet und mit dem Vertrag abgestimmt. Frist 14: Der Beleg wurde geprüft, der Kostenstelle 191 zugeordnet und mit dem Vertrag abgestimmt. Frist 15: Der Beleg wurde geprüft, der Kostenstelle 198 zugeordnet und mit dem Vertrag abgestimmt. Frist 16: Der Beleg wurde geprüft, der Kostenstelle 205 zugeordnet und mit dem Vertrag abgestimmt. Frist 17: Der Beleg wurde geprüft, der Kostenstelle 212 zugeordnet und mit dem Vertrag abgestimmt. Frist 18: Der Beleg wurde geprüft, der Kostenstelle 219 zugeordnet und mit dem Vertrag abgestimmt. Frist 19: Der Beleg wurde geprüft, der Kostenstelle 226 zugeordnet und mit dem Vertrag abgestimmt. Frist 20: Der Beleg wurde geprüft, der Kostenstelle 233 zugeordnet und mit dem Vertrag abgestimmt. Frist 21: Der Beleg wurde geprüft, der Kostenstelle 240 zugeordnet und mit dem Vertrag abgestimmt. Frist 22: Der Beleg wurde geprüft, der Kostenstelle 247 zugeordnet und mit dem Vertrag abgestimmt. Frist 23: Der Beleg wurde geprüft, der Kostenstelle 254 zugeordnet und mit dem Vertrag abgestimmt. Frist 24: Der Beleg wurde geprüft, der Kostenstelle 261 zugeordnet und mit dem Vertrag abgestimmt. Frist 25: Der Beleg wurde geprüft, der Kostenstelle 268 zugeordnet und mit dem Vertrag abgestimmt. Frist 26: Der Beleg wurde geprüft, der Kostenstelle 275 zugeordnet und mit dem Vertrag abgestimmt. Frist 27: Der Beleg wurde geprüft, der Kostenstelle 282 zugeordnet und mit dem Vertrag abgestimmt. Frist 28: Der Beleg wurde geprüft, der Kostenstelle 289 zugeordnet und mit dem Vertrag abgestimmt. Frist 29: Der Beleg wurde geprüft, der Kostenstelle 296 zugeordnet und mit dem Vertrag abgestimmt. Frist 30: Der Beleg wurde geprüft, der Kostenstelle 303 zugeordnet und mit dem Vertrag abgestimmt."
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "channel": {
+        "text": 1,
+        "ends": 2,
+        "values": 3
+    }
+}
