@@ -19,7 +19,7 @@ use super::paint::{Gradients, is_gradient_element, is_pattern};
 use super::path::{self, PathBuilder, TooManySegments};
 use super::style::{PaintSpec, Style};
 use super::transform::{
-    AspectRatio, Matrix, ViewBox, parse_aspect_ratio, parse_transform, parse_view_box,
+    AspectRatio, Matrix, ViewBox, parse_aspect_ratio, parse_view_box,
     view_box_transform,
 };
 use super::tree::{Tree, href, is_svg, local_id};
@@ -216,10 +216,8 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         view_box: Option<ViewBox>,
         aspect: AspectRatio,
     ) -> Result<Drawing, Error> {
-        let mut world = root
-            .attribute("transform")
-            .and_then(parse_transform)
-            .unwrap_or(Matrix::IDENTITY);
+        let style = self.tree.defined_style(root)?;
+        let mut world = self.transform(&style, Viewport { width, height });
         if world.to_affine().is_none() {
             return Ok(Drawing { ops: Vec::new() });
         }
@@ -305,7 +303,12 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             return Err(too_deep());
         }
         self.charge(1)?;
-        let style = Rc::new(self.tree.style(node, &parent)?);
+        // `root()` read the root's transform from the same style.
+        let style = if instance == Instance::Root {
+            self.tree.defined_style(node)?
+        } else {
+            Rc::new(self.tree.style(node, &parent)?)
+        };
         if !style.displayed || style.opacity <= 0.0 {
             return Ok(());
         }
@@ -392,9 +395,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         let mut transform = if instance == Instance::Root {
             Matrix::IDENTITY
         } else {
-            node.attribute("transform")
-                .and_then(parse_transform)
-                .unwrap_or(Matrix::IDENTITY)
+            self.transform(style, viewport)
         };
         // A nested viewport: its clip and its viewBox mapping.
         let mut viewport_clip = None;
@@ -655,6 +656,28 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 other => self.warn(&format!("{other} is not supported and ignored")),
             }
         }
+    }
+
+    /// The element's `transform` about its `transform-origin`, with
+    /// lengths in the viewport it is in (`transform-box: view-box`).
+    pub(super) fn transform(&self, style: &Style, viewport: Viewport) -> Matrix {
+        if style.transform.is_none() {
+            return Matrix::IDENTITY;
+        }
+        let point = |x, y| {
+            (
+                self.resolve(x, Axis::X, style, viewport),
+                self.resolve(y, Axis::Y, style, viewport),
+            )
+        };
+        let transform = style.transform.resolve(point);
+        let (x, y) = point(style.transform_origin.0, style.transform_origin.1);
+        if x == 0.0 && y == 0.0 {
+            return transform;
+        }
+        Matrix::translate(x, y)
+            .then(transform)
+            .then(Matrix::translate(-x, -y))
     }
 
     /// A length attribute in user units (`0` when missing or invalid).

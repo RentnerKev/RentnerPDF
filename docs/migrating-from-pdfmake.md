@@ -220,7 +220,7 @@ const brochure = document({ title: 'Brochure', lang: 'en' }, [
 | `headlineLevel` with a `pageBreakBefore` callback                                                                           | `keep({ withNext: true }, [...])` or `keep-with-next`                                                                              |
 | `absolutePosition`, `relativePosition`                                                                                      | `absolute` / `relative` with `top-*`, `left-*` (CSS positioning)                                                                   |
 | `margin: [l, t, r, b]`, `alignment`, `bold`, `italics`, `fontSize`, `color`, `lineHeight`, `characterSpacing`, `background` | `ml-*` `mt-*` `mr-*` `mb-*`, `text-right`, `font-bold`, `italic`, `text-[9pt]`, `text-gray-500`, `leading-*`, `tracking-*`, `bg-*` |
-| `decoration: 'underline'`                                                                                                   | `underline` is parsed; rendering is planned ([support matrix](tailwind-support.md))                                                |
+| `decoration: 'underline'`                                                                                                   | `underline`, `line-through` or `overline`; `decoration-*` sets the color. `decorationStyle` has no equivalent yet                  |
 
 ## Tables
 

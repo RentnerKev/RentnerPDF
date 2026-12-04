@@ -1,12 +1,15 @@
-//! Affine transforms: the `transform` attribute, viewBox mapping and the
-//! arithmetic the converter needs.
+//! Affine transforms: the `transform` property and attribute,
+//! `transform-origin`, viewBox mapping and the arithmetic the converter
+//! needs.
 //!
 //! Rotations and skews use [`sin_cos_degrees`], a polynomial of basic
 //! arithmetic instead of the platform's math library, so native and
 //! WebAssembly builds compute the same bits (the C libraries' `sin` and
 //! `cos` may differ in the last place).
 
-use super::number::Scanner;
+use std::sync::Arc;
+
+use super::number::{Length, Scanner, Unit, absolute_factor, parse_length};
 use crate::display::Affine;
 
 /// `[a b c d e f]` in `f64`: `(x, y)` maps to `(a·x + c·y + e, b·x + d·y + f)`.
@@ -85,48 +88,292 @@ impl Matrix {
     }
 }
 
-/// The `transform` attribute; `None` for invalid values (the element is
-/// then drawn untransformed, as browsers do).
+/// A transform attribute without relative lengths (`gradientTransform`);
+/// `None` for invalid values (the element is then drawn untransformed, as
+/// browsers do).
 pub(super) fn parse_transform(text: &str) -> Option<Matrix> {
+    let list = parse_transform_list(text).ok()?;
+    let mut absolute = true;
+    let matrix = list.resolve(|x, y| {
+        let user = |length: Length| absolute_factor(length.unit).map(|factor| length.value * factor);
+        match (user(x), user(y)) {
+            (Some(x), Some(y)) => (x, y),
+            _ => {
+                absolute = false;
+                (0.0, 0.0)
+            }
+        }
+    });
+    absolute.then_some(matrix)
+}
+
+/// The `transform` property with its lengths unresolved. SVG 2 makes the
+/// `transform` attribute its presentation attribute, so one value accepts
+/// both syntaxes: unitless numbers and `rotate(angle cx cy)` of the
+/// attribute, units and the `translateX()` family of CSS. An empty list is
+/// `none`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct TransformList(Arc<[Step]>);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Step {
+    Fixed(Matrix),
+    /// A translation that may depend on the font size or the view box.
+    Translate(Length, Length),
+}
+
+/// Why a `transform` value is not used; the earlier value then stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TransformError {
+    Invalid,
+    /// 3D functions, which a flat drawing cannot show.
+    ThreeD,
+}
+
+impl TransformList {
+    pub(super) fn is_none(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The matrix, with `length` resolving a translation to user units.
+    pub(super) fn resolve(&self, mut length: impl FnMut(Length, Length) -> (f64, f64)) -> Matrix {
+        self.0
+            .iter()
+            .fold(Matrix::IDENTITY, |matrix, step| match *step {
+                Step::Fixed(step) => matrix.then(step),
+                Step::Translate(x, y) => {
+                    let (x, y) = length(x, y);
+                    matrix.then(Matrix::translate(x, y))
+                }
+            })
+    }
+}
+
+/// Functions that need a third dimension.
+const THREE_D: [&str; 9] = [
+    "matrix3d",
+    "translate3d",
+    "translatez",
+    "scale3d",
+    "scalez",
+    "rotate3d",
+    "rotatex",
+    "rotatey",
+    "perspective",
+];
+
+/// A `transform` attribute or declaration.
+pub(super) fn parse_transform_list(text: &str) -> Result<TransformList, TransformError> {
+    if text.trim().eq_ignore_ascii_case("none") {
+        return Ok(TransformList::default());
+    }
     let mut scanner = Scanner::new(text);
-    let mut matrix = Matrix::IDENTITY;
+    let mut steps = Vec::new();
     scanner.skip_spaces();
     while !scanner.is_end() {
         let rest = scanner.rest();
-        let open = rest.find('(')?;
-        let name = rest.get(..open)?.trim();
+        let open = rest.find('(').ok_or(TransformError::Invalid)?;
+        let name = rest.get(..open).unwrap_or_default().trim().to_ascii_lowercase();
         for _ in 0..=open {
             scanner.advance();
         }
-        let mut values = [0.0; 6];
+        let mut arguments = [(0.0, ""); 6];
         let mut len = 0;
         scanner.skip_spaces();
-        while let Some(value) = scanner.number() {
-            *values.get_mut(len)? = value;
+        while let Some(argument) = argument(&mut scanner) {
+            *arguments.get_mut(len).ok_or(TransformError::Invalid)? = argument;
             len += 1;
             scanner.skip_separator();
         }
         if !scanner.eat(b')') {
-            return None;
+            return Err(TransformError::Invalid);
         }
-        let step = match (name, values.get(..len)?) {
-            ("matrix", &[a, b, c, d, e, f]) => Matrix::new(a, b, c, d, e, f),
-            ("translate", &[x]) => Matrix::translate(x, 0.0),
-            ("translate", &[x, y]) => Matrix::translate(x, y),
-            ("scale", &[x]) => Matrix::scale(x, x),
-            ("scale", &[x, y]) => Matrix::scale(x, y),
-            ("rotate", &[angle]) => Matrix::rotate(angle),
-            ("rotate", &[angle, x, y]) => Matrix::translate(x, y)
-                .then(Matrix::rotate(angle))
-                .then(Matrix::translate(-x, -y)),
-            ("skewX", &[angle]) => Matrix::new(1.0, 0.0, tan_degrees(angle)?, 1.0, 0.0, 0.0),
-            ("skewY", &[angle]) => Matrix::new(1.0, tan_degrees(angle)?, 0.0, 1.0, 0.0, 0.0),
-            _ => return None,
-        };
-        matrix = matrix.then(step);
+        if THREE_D.contains(&name.as_str()) {
+            return Err(TransformError::ThreeD);
+        }
+        function(&name, arguments.get(..len).unwrap_or_default(), &mut steps)
+            .ok_or(TransformError::Invalid)?;
         scanner.skip_separator();
     }
-    Some(matrix)
+    Ok(TransformList(Arc::from(steps)))
+}
+
+/// A number and its unit: letters or `%`, possibly empty.
+fn argument<'a>(scanner: &mut Scanner<'a>) -> Option<(f64, &'a str)> {
+    let value = scanner.number()?;
+    let rest = scanner.rest();
+    let len = rest
+        .bytes()
+        .take_while(|byte| byte.is_ascii_alphabetic() || *byte == b'%')
+        .count();
+    for _ in 0..len {
+        scanner.advance();
+    }
+    Some((value, rest.get(..len)?))
+}
+
+/// Appends the steps of one transform function.
+fn function(name: &str, arguments: &[(f64, &str)], steps: &mut Vec<Step>) -> Option<()> {
+    let skew = |x: f64, y: f64| Some(Matrix::new(1.0, tan_degrees(y)?, tan_degrees(x)?, 1.0, 0.0, 0.0));
+    let matrix = match (name, arguments) {
+        ("matrix", &[a, b, c, d, e, f]) => Matrix::new(
+            number(a)?,
+            number(b)?,
+            number(c)?,
+            number(d)?,
+            number(e)?,
+            number(f)?,
+        ),
+        ("scale", &[x]) => {
+            let x = factor(x)?;
+            Matrix::scale(x, x)
+        }
+        ("scale", &[x, y]) => Matrix::scale(factor(x)?, factor(y)?),
+        ("scalex", &[x]) => Matrix::scale(factor(x)?, 1.0),
+        ("scaley", &[y]) => Matrix::scale(1.0, factor(y)?),
+        ("rotate" | "rotatez", &[angle]) => Matrix::rotate(degrees(angle)?),
+        ("skew" | "skewx", &[x]) => skew(degrees(x)?, 0.0)?,
+        ("skew", &[x, y]) => skew(degrees(x)?, degrees(y)?)?,
+        ("skewy", &[y]) => skew(0.0, degrees(y)?)?,
+        ("translate" | "translatex", &[x]) => {
+            steps.push(Step::Translate(length(x)?, Length::ZERO));
+            return Some(());
+        }
+        ("translate", &[x, y]) => {
+            steps.push(Step::Translate(length(x)?, length(y)?));
+            return Some(());
+        }
+        ("translatey", &[y]) => {
+            steps.push(Step::Translate(Length::ZERO, length(y)?));
+            return Some(());
+        }
+        // The attribute's rotation about a center.
+        ("rotate", &[angle, x, y]) => {
+            let (angle, x, y) = (degrees(angle)?, length(x)?, length(y)?);
+            let negate = |length: Length| Length {
+                value: -length.value,
+                unit: length.unit,
+            };
+            steps.extend([
+                Step::Translate(x, y),
+                Step::Fixed(Matrix::rotate(angle)),
+                Step::Translate(negate(x), negate(y)),
+            ]);
+            return Some(());
+        }
+        _ => return None,
+    };
+    match steps.last_mut() {
+        Some(Step::Fixed(last)) => *last = last.then(matrix),
+        _ => steps.push(Step::Fixed(matrix)),
+    }
+    Some(())
+}
+
+fn number((value, unit): (f64, &str)) -> Option<f64> {
+    unit.is_empty().then_some(value)
+}
+
+/// A scale factor: a number or a percentage.
+fn factor((value, unit): (f64, &str)) -> Option<f64> {
+    match unit {
+        "" => Some(value),
+        "%" => Some(value / 100.0),
+        _ => None,
+    }
+}
+
+/// An angle in degrees; unitless numbers are degrees, as in the attribute.
+fn degrees((value, unit): (f64, &str)) -> Option<f64> {
+    const UNITS: [(&str, f64); 5] = [
+        ("", 1.0),
+        ("deg", 1.0),
+        ("grad", 0.9),
+        ("rad", 180.0 / std::f64::consts::PI),
+        ("turn", 360.0),
+    ];
+    let (_, factor) = UNITS
+        .iter()
+        .find(|(name, _)| unit.eq_ignore_ascii_case(name))?;
+    let degrees = value * factor;
+    degrees.is_finite().then_some(degrees)
+}
+
+/// A length; unitless numbers are user units, as in the attribute.
+fn length((value, unit): (f64, &str)) -> Option<Length> {
+    const UNITS: [(&str, Unit); 10] = [
+        ("", Unit::None),
+        ("px", Unit::Px),
+        ("pt", Unit::Pt),
+        ("pc", Unit::Pc),
+        ("mm", Unit::Mm),
+        ("cm", Unit::Cm),
+        ("in", Unit::In),
+        ("em", Unit::Em),
+        ("ex", Unit::Ex),
+        ("%", Unit::Percent),
+    ];
+    let (_, unit) = UNITS
+        .iter()
+        .find(|(name, _)| unit.eq_ignore_ascii_case(name))?;
+    Some(Length { value, unit: *unit })
+}
+
+/// `transform-origin`: the point a transform turns and scales about, in
+/// lengths of the reference box. A third (z) value is accepted and
+/// ignored, since the drawing is flat.
+pub(super) fn parse_origin(text: &str) -> Option<(Length, Length)> {
+    #[derive(Clone, Copy)]
+    enum Part {
+        X(Length),
+        Y(Length),
+        Center,
+        Length(Length),
+    }
+    let center = Length::percent(50.0);
+    let part = |text: &str| match text.to_ascii_lowercase().as_str() {
+        "left" => Some(Part::X(Length::percent(0.0))),
+        "right" => Some(Part::X(Length::percent(100.0))),
+        "top" => Some(Part::Y(Length::percent(0.0))),
+        "bottom" => Some(Part::Y(Length::percent(100.0))),
+        "center" => Some(Part::Center),
+        _ => parse_length(text).map(Part::Length),
+    };
+    let x = |part: Part| match part {
+        Part::X(length) | Part::Length(length) => Some(length),
+        Part::Center => Some(center),
+        Part::Y(_) => None,
+    };
+    let y = |part: Part| match part {
+        Part::Y(length) | Part::Length(length) => Some(length),
+        Part::Center => Some(center),
+        Part::X(_) => None,
+    };
+    let parts: Vec<&str> = text.split_ascii_whitespace().collect();
+    let (first, second) = match parts.as_slice() {
+        [one] => {
+            return match part(one)? {
+                Part::Y(length) => Some((center, length)),
+                Part::X(length) | Part::Length(length) => Some((length, center)),
+                Part::Center => Some((center, center)),
+            };
+        }
+        [first, second] => (part(first)?, part(second)?),
+        [first, second, depth] => {
+            parse_length(depth).filter(|depth| depth.unit != Unit::Percent)?;
+            (part(first)?, part(second)?)
+        }
+        _ => return None,
+    };
+    if let (Some(x), Some(y)) = (x(first), y(second)) {
+        return Some((x, y));
+    }
+    // Keywords may come in either order: `top left`.
+    let keyword = |part: Part| !matches!(part, Part::Length(_));
+    if keyword(first) && keyword(second) {
+        return Some((x(second)?, y(first)?));
+    }
+    None
 }
 
 fn tan_degrees(degrees: f64) -> Option<f64> {

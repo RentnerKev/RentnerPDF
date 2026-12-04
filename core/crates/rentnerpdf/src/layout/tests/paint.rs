@@ -1,0 +1,232 @@
+//! What the painter adds around boxes and lines: `overflow` clips (also of
+//! positioned descendants and of boxes split across pages), text decoration
+//! lines and numeric font variants. Shapes themselves are tested in
+//! `layout::paint::shapes`.
+
+use super::lay_out;
+use crate::display::{DisplayItem, DisplayList, Segment};
+
+fn text(text: &str, class: &str) -> String {
+    format!(r#"{{"t":"text","text":"{text}","className":"{class}"}}"#)
+}
+
+fn view(class: &str, children: &[String]) -> String {
+    format!(
+        r#"{{"t":"view","className":"{class}","children":[{}]}}"#,
+        children.join(",")
+    )
+}
+
+/// The display list of one page template 200 pt wide and `height` tall.
+fn paint(height: f32, children: &[String]) -> DisplayList {
+    lay_out(&format!(
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":{height}}},"children":[{}]}}]}}"#,
+        children.join(",")
+    ))
+    .display()
+}
+
+/// The text of each glyph run on `page` with the number of clips around it.
+fn clipped_texts(list: &DisplayList, page: usize) -> Vec<(String, usize)> {
+    let mut depth = 0_usize;
+    let mut texts = Vec::new();
+    for item in &list.pages[page].items {
+        match item {
+            DisplayItem::PushClip(_) => depth += 1,
+            DisplayItem::PopClip => depth = depth.checked_sub(1).expect("balanced clips"),
+            DisplayItem::Glyphs(run) => texts.push((run.text.clone(), depth)),
+            _ => {}
+        }
+    }
+    assert_eq!(depth, 0, "every clip ends on its page");
+    texts
+}
+
+fn depth_of(texts: &[(String, usize)], text: &str) -> usize {
+    texts
+        .iter()
+        .find(|(run, _)| run.contains(text))
+        .unwrap_or_else(|| panic!("no run of {text:?} in {texts:?}"))
+        .1
+}
+
+#[test]
+fn overflow_clips_to_the_rounded_padding_box() {
+    let list = paint(
+        200.0,
+        &[view(
+            "overflow-hidden rounded-[6pt] border-[2pt] p-[3pt] h-[30pt]",
+            &[text("Clipped", "")],
+        )],
+    );
+    let clip = list.pages[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            DisplayItem::PushClip(path) => Some(path),
+            _ => None,
+        })
+        .expect("a clip");
+    let points: Vec<(f32, f32)> = clip
+        .segments
+        .iter()
+        .filter_map(|segment| match *segment {
+            Segment::MoveTo(x, y) | Segment::LineTo(x, y) | Segment::CubicTo(.., x, y) => {
+                Some((x, y))
+            }
+            _ => None,
+        })
+        .collect();
+    let left = points.iter().map(|point| point.0).fold(f32::MAX, f32::min);
+    let right = points.iter().map(|point| point.0).fold(f32::MIN, f32::max);
+    let bottom = points.iter().map(|point| point.1).fold(f32::MIN, f32::max);
+    assert_eq!((left, right, bottom), (2.0, 198.0, 28.0));
+    assert!(
+        clip.segments
+            .iter()
+            .any(|segment| matches!(segment, Segment::CubicTo(..))),
+        "4pt inner radii round the clip"
+    );
+    assert_eq!(depth_of(&clipped_texts(&list, 0), "Clipped"), 1);
+}
+
+#[test]
+fn positioned_descendants_are_clipped_by_boxes_around_their_containing_block() {
+    let list = paint(
+        200.0,
+        &[
+            view(
+                "relative overflow-hidden h-[20pt]",
+                &[text("Inside", ""), text("Below", "absolute top-[40pt]")],
+            ),
+            // The page is the containing block: the clip does not apply.
+            view(
+                "overflow-hidden h-[20pt]",
+                &[text("Escapes", "absolute top-[100pt]")],
+            ),
+            view(
+                "overflow-hidden h-[20pt]",
+                &[view(
+                    "relative",
+                    &[text("Nested", "absolute top-[30pt]")],
+                )],
+            ),
+        ],
+    );
+    let texts = clipped_texts(&list, 0);
+    assert_eq!(depth_of(&texts, "Inside"), 1);
+    assert_eq!(depth_of(&texts, "Below"), 1);
+    assert_eq!(depth_of(&texts, "Escapes"), 0);
+    assert_eq!(depth_of(&texts, "Nested"), 1);
+}
+
+#[test]
+fn a_clipped_box_split_across_pages_clips_each_part() {
+    let lines: Vec<String> = (1..=8).map(|line| format!("Line{line}")).collect();
+    let list = paint(
+        60.0,
+        &[view(
+            "overflow-hidden rounded-[4pt] border-[1pt]",
+            &[text(&lines.join("\\n"), "")],
+        )],
+    );
+    assert!(list.pages.len() >= 3, "{} pages", list.pages.len());
+    for page in 0..list.pages.len() {
+        let texts = clipped_texts(&list, page);
+        assert!(!texts.is_empty(), "page {page}");
+        assert!(
+            texts.iter().all(|(_, depth)| *depth == 1),
+            "page {page}: {texts:?}"
+        );
+    }
+}
+
+#[test]
+fn decorations_reach_in_flow_descendants_with_the_decorating_color() {
+    let list = paint(
+        200.0,
+        &[
+            view(
+                "underline text-[#ff0000]",
+                &[
+                    text("Own", ""),
+                    text("Kept", "no-underline text-[#000000]"),
+                    text("Lifted", "absolute top-[150pt]"),
+                ],
+            ),
+            text("Struck", "line-through decoration-[#00ff00]"),
+            text("Plain", ""),
+        ],
+    );
+    let items = &list.pages[0].items;
+    let baseline = |word: &str| {
+        items
+            .iter()
+            .find_map(|item| match item {
+                DisplayItem::Glyphs(run) if run.text.contains(word) => Some(run.baseline),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no run of {word}"))
+    };
+    let lines: Vec<(f32, [f32; 3])> = items
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::Rect(rect) => Some((rect.y, [rect.fill.r, rect.fill.g, rect.fill.b])),
+            _ => None,
+        })
+        .collect();
+    let red = [1.0, 0.0, 0.0];
+    let below = |word: &str, color: [f32; 3]| {
+        let baseline = baseline(word);
+        lines
+            .iter()
+            .any(|&(y, fill)| fill == color && y > baseline && y < baseline + 3.0)
+    };
+    // `no-underline` and another color do not change the parent's line.
+    assert!(below("Own", red) && below("Kept", red));
+    assert!(!below("Lifted", red), "absolutely positioned boxes");
+    let struck = baseline("Struck");
+    assert!(
+        lines
+            .iter()
+            .any(|&(y, fill)| fill == [0.0, 1.0, 0.0] && y < struck && y > struck - 12.0)
+    );
+    assert_eq!(lines.len(), 3, "{lines:?}");
+}
+
+#[test]
+fn numeric_variants_combine_per_element_and_replace_inherited_ones() {
+    // Noto Sans has tabular figures by default and proportional ones with
+    // `pnum`.
+    let list = paint(
+        200.0,
+        &[
+            text("1111", ""),
+            text("1111", "proportional-nums"),
+            text("1111", "proportional-nums normal-nums"),
+            view(
+                "proportional-nums",
+                &[text("1111", ""), text("1111", "slashed-zero")],
+            ),
+        ],
+    );
+    // Advances per em.
+    let widths: Vec<f32> = list.pages[0]
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::Glyphs(run) => Some(run.glyphs.iter().map(|glyph| glyph.advance).sum()),
+            _ => None,
+        })
+        .collect();
+    let [default, proportional, reset, inherited, own] = widths[..] else {
+        panic!("five runs: {widths:?}")
+    };
+    assert!(proportional < default - 0.1, "{widths:?}");
+    assert_eq!(reset, default, "normal-nums resets the variants");
+    assert_eq!(inherited, proportional);
+    assert_eq!(
+        own, default,
+        "an element's own utilities replace the inherited ones"
+    );
+}

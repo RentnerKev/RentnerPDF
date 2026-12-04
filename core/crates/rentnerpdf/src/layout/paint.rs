@@ -6,14 +6,24 @@
 //! Texts with placeholders show the values of the page they are painted on
 //! (split paragraphs: the page they start on).
 //!
+//! Boxes with `overflow: hidden` or `clip` clip their content and the
+//! absolutely positioned boxes they contain to their padding box (rounded
+//! by their radii); a box split over pages clips the fragments of its
+//! content on every page. Images are clipped to their rounded content box.
+//!
 //! In tagged documents every item belongs to a [`MarkSpan`]: the content of
 //! a box (a leaf of the structure tree) or an artifact. Backgrounds,
 //! borders, the page background and letterhead, headers and footers,
 //! decorative subtrees, running totals and repeated table rows (an atomic
 //! box painted again) are artifacts.
 
+mod shapes;
+
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
+
+pub(crate) use shapes::BorderLine;
+use shapes::{Borders, Bounds, Radii};
 
 use super::fields::Facts;
 use super::image::ImageLeaf;
@@ -24,7 +34,7 @@ use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
     Anchor, ArtifactKind, Clip, DisplayItem, DisplayList, DisplayPage, Fill, FilledRect, ImageItem,
-    LinkArea, Mark, MarkSpan, OutlineEntry, PageLabel, PdfPageItem, Position,
+    LinkArea, Mark, MarkSpan, OutlineEntry, PageLabel, PdfPageItem, Position, VectorPath,
 };
 use crate::error::Error;
 use crate::table::TotalsContent;
@@ -68,6 +78,7 @@ pub(super) fn paint_subtree(
         tags: placement.tags,
         artifact: Some(placement.artifact),
         seen: &mut seen,
+        clips: Vec::new(),
     };
     painter.subtree(id, x, y);
     out.items = painter.items;
@@ -175,6 +186,7 @@ pub(super) fn paint(
             tags,
             artifact: None,
             seen: &mut seen,
+            clips: Vec::new(),
         };
         if let Some(background) = template.background {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
@@ -200,6 +212,7 @@ pub(super) fn paint(
         for fragment in &page.fragments {
             painter.fragment(fragment);
         }
+        painter.leave_clips(None);
         let (items, marks, links) = (painter.items, painter.marks, painter.links);
         let label = facts
             .pages
@@ -272,6 +285,9 @@ struct Painter<'t, 'f> {
     artifact: Option<ArtifactKind>,
     /// Atomic boxes painted before, on any page.
     seen: &'t mut HashSet<BoxId>,
+    /// Boxes whose overflow clip the page's fragments are inside, outermost
+    /// first; each pushed a clip.
+    clips: Vec<BoxId>,
 }
 
 impl Painter<'_, '_> {
@@ -374,6 +390,7 @@ impl Painter<'_, '_> {
     }
 
     fn fragment(&mut self, fragment: &Fragment) {
+        self.leave_clips(Some(fragment));
         match &fragment.kind {
             FragmentKind::Box { first, last } => {
                 self.navigate(
@@ -391,6 +408,16 @@ impl Painter<'_, '_> {
                     *first,
                     *last,
                 );
+                let bounds = Bounds {
+                    x: fragment.x,
+                    y: fragment.y,
+                    width: self.tree.node(fragment.node).layout.size.width,
+                    height: fragment.height,
+                };
+                if let Some(clip) = self.overflow_clip(fragment.node, bounds, *first, *last) {
+                    self.items.push(DisplayItem::PushClip(clip));
+                    self.clips.push(fragment.node);
+                }
             }
             FragmentKind::Lines { lines, .. } => {
                 self.navigate(
@@ -440,6 +467,101 @@ impl Painter<'_, '_> {
         }
     }
 
+    /// Pops the clips of the boxes `fragment` is not inside; all of them
+    /// without a fragment.
+    fn leave_clips(&mut self, fragment: Option<&Fragment>) {
+        while let Some(&clip) = self.clips.last() {
+            if fragment.is_some_and(|fragment| self.is_inside(clip, fragment)) {
+                break;
+            }
+            self.clips.pop();
+            self.items.push(DisplayItem::PopClip);
+        }
+    }
+
+    /// Whether `fragment` is content of box `clip`: its lines, or a
+    /// fragment of a descendant. An absolutely positioned box is inside the
+    /// boxes around its containing block, as CSS clips it.
+    fn is_inside(&self, clip: BoxId, fragment: &Fragment) -> bool {
+        let tree = self.tree;
+        let mut current = match fragment.kind {
+            FragmentKind::Lines { .. } => Some(fragment.node),
+            FragmentKind::Positioned => self.containing_block(fragment.node),
+            FragmentKind::Box { .. } | FragmentKind::Atomic { .. } | FragmentKind::Totals { .. } => {
+                tree.node(fragment.node).parent
+            }
+        };
+        while let Some(id) = current {
+            if id == clip {
+                return true;
+            }
+            current = tree.node(id).parent;
+        }
+        false
+    }
+
+    /// The box absolutely positioned box `id` is hoisted to.
+    fn containing_block(&self, id: BoxId) -> Option<BoxId> {
+        let tree = self.tree;
+        let mut current = tree.node(id).parent;
+        while let Some(ancestor) = current {
+            let node = tree.node(ancestor);
+            if node
+                .hoisted
+                .iter()
+                .any(|&hoisted| BoxId::from_node(hoisted) == id)
+            {
+                return Some(ancestor);
+            }
+            current = node.parent;
+        }
+        None
+    }
+
+    /// The corner radii of a fragment of box `id` `height` tall.
+    fn radii(&self, id: BoxId, first: bool, last: bool, height: f32) -> Radii {
+        let node = self.tree.node(id);
+        let Some(decoration) = node
+            .decoration
+            .as_deref()
+            .filter(|decoration| decoration.has_radius())
+        else {
+            return Radii::default();
+        };
+        let size = node.layout.size;
+        Radii::resolve(&decoration.radii, size.width, size.height, node.font_size)
+            .slice(first, last)
+            .fit(size.width, height)
+    }
+
+    /// The clip of the padding box of box `id`'s fragment `bounds` when
+    /// its overflow is hidden or clipped.
+    fn overflow_clip(
+        &self,
+        id: BoxId,
+        bounds: Bounds,
+        first: bool,
+        last: bool,
+    ) -> Option<VectorPath> {
+        let node = self.tree.node(id);
+        let overflow = node.style.overflow;
+        if overflow.x == taffy::Overflow::Visible && overflow.y == taffy::Overflow::Visible {
+            return None;
+        }
+        let border = node.layout.border;
+        let insets = [
+            if first { border.top } else { 0.0 },
+            border.right,
+            if last { border.bottom } else { 0.0 },
+            border.left,
+        ];
+        let radii = self.radii(id, first, last, bounds.height).inset(insets);
+        // A box without a padding box shows none of its content.
+        Some(bounds.inset(insets).map_or_else(VectorPath::default, |inner| {
+            shapes::rounded_path(inner, &radii)
+        }))
+    }
+
     /// A running-total row: its label and empty cells as built, its sum
     /// cells with the texts shaped for this page.
     fn totals(&mut self, row: BoxId, x: f32, y: f32, texts: Range<usize>) {
@@ -469,30 +591,41 @@ impl Painter<'_, '_> {
     /// border belongs to the first fragment, the bottom border to the last.
     fn decoration(&mut self, id: BoxId, x: f32, y: f32, height: f32, first: bool, last: bool) {
         let node = self.tree.node(id);
-        let Some(&decoration) = node.decoration.as_deref() else {
+        let Some(&decoration) = node
+            .decoration
+            .as_deref()
+            .filter(|decoration| decoration.is_visible())
+        else {
             return;
         };
         self.mark(Mark::Artifact(
             self.artifact.unwrap_or(ArtifactKind::Layout),
         ));
-        let width = node.layout.size.width;
+        let bounds = Bounds {
+            x,
+            y,
+            width: node.layout.size.width,
+            height,
+        };
         let border = node.layout.border;
+        let radii = self.radii(id, first, last, height);
         if let Some(background) = decoration.background {
-            self.rect(x, y, width, height, background);
+            shapes::background(&mut self.items, bounds, &radii, background);
         }
         let [top, right, bottom, left] = decoration.borders;
-        if let (Some(fill), true) = (top, first) {
-            self.rect(x, y, width, border.top, fill);
+        Borders {
+            bounds,
+            widths: [
+                if first { border.top } else { 0.0 },
+                border.right,
+                if last { border.bottom } else { 0.0 },
+                border.left,
+            ],
+            colors: [top.filter(|_| first), right, bottom.filter(|_| last), left],
+            line: decoration.line,
+            radii,
         }
-        if let (Some(fill), true) = (bottom, last) {
-            self.rect(x, y + height - border.bottom, width, border.bottom, fill);
-        }
-        if let Some(fill) = left {
-            self.rect(x, y, border.left, height, fill);
-        }
-        if let Some(fill) = right {
-            self.rect(x + width - border.right, y, border.right, height, fill);
-        }
+        .paint(&mut self.items);
     }
 
     /// Lines `range` of `leaf`, the text of box `id`, at `x`; `top` is the
@@ -513,6 +646,17 @@ impl Painter<'_, '_> {
                     .into_iter()
                     .map(DisplayItem::Glyphs),
             );
+            // Decorations span the line's content without hanging spaces,
+            // over the glyphs, as browsers paint them.
+            for decoration in leaf.decorations.as_deref().unwrap_or(&[]) {
+                self.rect(
+                    content_x + line.x,
+                    baseline + decoration.offset,
+                    line.width,
+                    decoration.thickness,
+                    decoration.fill,
+                );
+            }
         }
     }
 
@@ -536,6 +680,26 @@ impl Painter<'_, '_> {
         }
         let placement = leaf.placement(width, height);
         self.mark(self.content_mark(id));
+        // The content of a replaced element follows the curve of its
+        // content edge.
+        let radii = self.radii(id, true, true, layout.size.height).inset([
+            layout.border.top + layout.padding.top,
+            layout.border.right + layout.padding.right,
+            layout.border.bottom + layout.padding.bottom,
+            layout.border.left + layout.padding.left,
+        ]);
+        let round = !radii.is_zero();
+        if round {
+            let content = Bounds {
+                x: content_x,
+                y: content_y,
+                width,
+                height,
+            };
+            self.items.push(DisplayItem::PushClip(shapes::rounded_path(
+                content, &radii,
+            )));
+        }
         self.items.push(DisplayItem::Image(ImageItem {
             asset: leaf.asset,
             x: content_x + placement.x,
@@ -550,6 +714,9 @@ impl Painter<'_, '_> {
             }),
             path: self.tree.path(id),
         }));
+        if round {
+            self.items.push(DisplayItem::PopClip);
+        }
     }
 
     /// A whole box with its in-flow and positioned descendants; `x` and `y`
@@ -559,8 +726,20 @@ impl Painter<'_, '_> {
         if node.is_hidden() {
             return;
         }
-        self.navigate(id, x, y, node.layout.size.height, true);
-        self.decoration(id, x, y, node.layout.size.height, true, true);
+        let height = node.layout.size.height;
+        self.navigate(id, x, y, height, true);
+        self.decoration(id, x, y, height, true, true);
+        let bounds = Bounds {
+            x,
+            y,
+            width: node.layout.size.width,
+            height,
+        };
+        let clip = self.overflow_clip(id, bounds, true, true);
+        let clipped = clip.is_some();
+        if let Some(clip) = clip {
+            self.items.push(DisplayItem::PushClip(clip));
+        }
         match &node.kind {
             BoxKind::Text(leaf) => {
                 let top = y + node.flow.head;
@@ -625,6 +804,9 @@ impl Painter<'_, '_> {
             let child = BoxId::from_node(*hoisted);
             let location = self.tree.node(child).layout.location;
             self.subtree(child, x + location.x, y + location.y);
+        }
+        if clipped {
+            self.items.push(DisplayItem::PopClip);
         }
     }
 }

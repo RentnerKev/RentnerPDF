@@ -126,6 +126,99 @@ fn lists_have_items_labels_and_bodies() {
     );
 }
 
+/// The operators of a content stream in order, without their operands:
+/// strings, names, numbers and delimiters are skipped.
+fn operators(content: &[u8]) -> Vec<&str> {
+    let delimiter = |byte: u8| byte.is_ascii_whitespace() || b"()<>[]{}/%".contains(&byte);
+    let mut operators = Vec::new();
+    let mut index = 0;
+    while let Some(&byte) = content.get(index) {
+        let next = content.get(index + 1).copied();
+        match byte {
+            // A literal string with nested parentheses and escapes.
+            b'(' => {
+                let mut depth = 0_u32;
+                while let Some(&byte) = content.get(index) {
+                    match byte {
+                        b'\\' => index += 1,
+                        b'(' => depth += 1,
+                        b')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    index += 1;
+                }
+                index += 1;
+            }
+            b'<' | b'>' if next == Some(byte) => index += 2,
+            // A hex string.
+            b'<' => {
+                while content.get(index).is_some_and(|&byte| byte != b'>') {
+                    index += 1;
+                }
+                index += 1;
+            }
+            b'/' => {
+                index += 1;
+                while content.get(index).is_some_and(|&byte| !delimiter(byte)) {
+                    index += 1;
+                }
+            }
+            _ if delimiter(byte) => index += 1,
+            _ => {
+                let start = index;
+                while content.get(index).is_some_and(|&byte| !delimiter(byte)) {
+                    index += 1;
+                }
+                let token = std::str::from_utf8(&content[start..index]).unwrap_or_default();
+                if token.starts_with(|first: char| first.is_ascii_alphabetic()) {
+                    operators.push(token);
+                }
+            }
+        }
+    }
+    operators
+}
+
+/// Whether the graphics states (`q`/`Q`) and marked content
+/// (`BDC`/`BMC` … `EMC`) of a content stream nest.
+fn nests(content: &str) -> bool {
+    let mut open = Vec::new();
+    for operator in operators(content.as_bytes()) {
+        match operator {
+            "q" => open.push('q'),
+            "BDC" | "BMC" => open.push('m'),
+            "Q" if open.pop() != Some('q') => return false,
+            "EMC" if open.pop() != Some('m') => return false,
+            _ => {}
+        }
+    }
+    open.is_empty()
+}
+
+#[test]
+fn clips_end_and_resume_marked_content_of_the_same_element() {
+    let pdf = render_with_image(&tagged(&[&page(
+        r#"{"t":"view","className":"overflow-hidden rounded-lg border border-dashed h-16","children":[
+            {"t":"text","text":"Clipped","className":"underline"},
+            {"t":"image","asset":0,"alt":"Portrait","className":"size-8 rounded-full"},
+            {"t":"view","className":"overflow-hidden rounded-full size-8 bg-gray-200","children":[
+                {"t":"text","text":"Nested"}]}]}"#,
+    )]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(P(mc) Figure{Alt=Portrait}(mc) P(mc))"
+    );
+    let content = &page_contents(&pdf)[0];
+    assert!(nests(content), "{content}");
+    assert!(!nests("q/P<</MCID 0>>BDC Q EMC"), "the check sees crossings");
+    assert!(nests(r"q(Q\) EMC)Tj Q"), "strings are skipped");
+}
+
 #[test]
 fn images_are_figures_with_alt_text_and_decorative_ones_artifacts() {
     let pdf = render_with_image(&tagged(&[&page(

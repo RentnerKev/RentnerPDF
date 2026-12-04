@@ -29,7 +29,7 @@ use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
 use krilla::num::NormalizedF32;
 use krilla::outline::{Outline, OutlineNode};
 use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
-use krilla::paint::{Fill as PdfFill, FillRule};
+use krilla::paint::{Fill as PdfFill, FillRule, LineJoin, Stroke, StrokeDash};
 use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
 
@@ -37,7 +37,7 @@ use crate::assets::Assets;
 use crate::cancel::CancelToken;
 use crate::display::{
     DisplayItem, DisplayList, Fill, FilledRect, ImageItem, LinkArea, LinkTarget, OutlineEntry,
-    PageLabel, PdfPageItem, Position,
+    PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
@@ -142,12 +142,38 @@ pub(crate) fn write(
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
         let mut marker = tags::Marker::new(&page.marks, page.width, page.height);
+        // Clips pushed and not popped yet.
+        let mut clips = 0_usize;
         for (index, item) in page.items.iter().enumerate() {
+            let boundary = matches!(item, DisplayItem::PushClip(_) | DisplayItem::PopClip);
             if tagged {
-                marker.before(index, &mut surface, &mut leaves);
+                marker.before(index, boundary, &mut surface, &mut leaves);
             }
             match item {
                 DisplayItem::Rect(rect) => draw_rect(&mut surface, rect),
+                DisplayItem::Path(item) => {
+                    if let Some(path) = vector::build(&item.path) {
+                        let mut fill = pdf_fill(item.fill);
+                        fill.rule = vector::fill_rule(item.rule);
+                        surface.set_fill(Some(fill));
+                        surface.draw_path(&path);
+                    }
+                }
+                DisplayItem::Stroke(item) => draw_stroke(&mut surface, item),
+                DisplayItem::PushClip(path) => {
+                    match vector::build(path) {
+                        Some(path) => surface.push_clip_path(&path, &FillRule::NonZero),
+                        // Nothing is visible inside a clip without area.
+                        None => surface.push_opacity(NormalizedF32::ZERO),
+                    }
+                    clips += 1;
+                }
+                DisplayItem::PopClip => {
+                    if clips > 0 {
+                        surface.pop();
+                        clips -= 1;
+                    }
+                }
                 DisplayItem::Glyphs(run) => {
                     let font = pdf_fonts.get(&run.font)?;
                     surface.set_fill(Some(pdf_fill(run.fill)));
@@ -177,6 +203,9 @@ pub(crate) fn write(
             }
         }
         marker.end(&mut surface);
+        for _ in 0..clips {
+            surface.pop();
+        }
         surface.finish();
         for link in &page.links {
             if let Some(annotation) = link_annotation(link, &anchors) {
@@ -251,6 +280,28 @@ fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
         surface.set_fill(Some(pdf_fill(rect.fill)));
         surface.draw_path(&path);
     }
+}
+
+fn draw_stroke(surface: &mut Surface<'_>, item: &StrokedPath) {
+    let Some(path) = vector::build(&item.path) else {
+        return;
+    };
+    let fill = pdf_fill(item.fill);
+    surface.set_fill(None);
+    surface.set_stroke(Some(Stroke {
+        paint: fill.paint,
+        width: item.width,
+        miter_limit: 4.0,
+        line_cap: vector::line_cap(item.cap),
+        line_join: LineJoin::Miter,
+        opacity: fill.opacity,
+        dash: item.dash.as_ref().map(|(array, offset)| StrokeDash {
+            array: array.clone(),
+            offset: *offset,
+        }),
+    }));
+    surface.draw_path(&path);
+    surface.set_stroke(None);
 }
 
 fn draw_image(

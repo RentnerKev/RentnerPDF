@@ -35,9 +35,14 @@ impl Leaves {
     }
 }
 
-/// Opens and closes marked content along a page's items.
+/// Opens and closes marked content along a page's items. Marked content
+/// never spans a clip's push or pop, so it nests with the graphics state
+/// saves and restores: the marker ends it before a clip boundary and starts
+/// the same mark again before the next item that draws.
 pub(super) struct Marker<'a> {
     spans: std::iter::Peekable<std::slice::Iter<'a, MarkSpan>>,
+    /// The mark of the current span.
+    current: Option<Mark>,
     open: bool,
     /// The page box, the bounding box of background artifacts.
     page: Option<Rect>,
@@ -47,21 +52,36 @@ impl<'a> Marker<'a> {
     pub(super) fn new(spans: &'a [MarkSpan], width: f32, height: f32) -> Self {
         Self {
             spans: spans.iter().peekable(),
+            current: None,
             open: false,
             page: Rect::from_xywh(0.0, 0.0, width, height),
         }
     }
 
-    /// Starts the marked content of item `index`, if a span starts there.
-    pub(super) fn before(&mut self, index: usize, surface: &mut Surface<'_>, leaves: &mut Leaves) {
+    /// Starts the marked content of item `index`, if a span starts there or
+    /// its span was interrupted by a clip; ends it before a clip `boundary`.
+    pub(super) fn before(
+        &mut self,
+        index: usize,
+        boundary: bool,
+        surface: &mut Surface<'_>,
+        leaves: &mut Leaves,
+    ) {
         let mut start = None;
         while let Some(span) = self.spans.next_if(|span| span.start <= index) {
             start = Some(span.mark);
         }
-        let Some(mark) = start else {
+        if let Some(mark) = start {
+            self.end(surface);
+            self.current = Some(mark);
+        }
+        if boundary {
+            self.end(surface);
+            return;
+        }
+        let Some(mark) = self.current.filter(|_| !self.open) else {
             return;
         };
-        self.end(surface);
         let tag = match mark {
             Mark::Content(_) => ContentTag::Other,
             Mark::Artifact(kind) => ContentTag::Artifact(self.artifact(kind)),

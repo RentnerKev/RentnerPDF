@@ -16,8 +16,8 @@ use super::color::Rgba;
 use super::computed::{Cascade, ComputedStyle, Origin};
 use super::decl::{
     Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens,
-    LineHeight as SpecifiedLineHeight, TextAlign as SpecifiedTextAlign, TextTransform,
-    TextWrapStyle as SpecifiedTextWrapStyle,
+    LineHeight as SpecifiedLineHeight, Position, TextAlign as SpecifiedTextAlign,
+    TextDecorationLine, TextTransform, TextWrapStyle as SpecifiedTextWrapStyle,
 };
 use super::inline;
 use super::units::Length;
@@ -25,8 +25,8 @@ use super::variant::NodeContext;
 use crate::error::Error;
 use crate::ir::{Dir, Document, Node, RowChild, Style, TableChild};
 use crate::text::{
-    FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, ParagraphStyle, TextAlign,
-    TextDirection, TextWrapStyle, first_strong_direction, hyphenation_patterns,
+    FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, NumericVariants, ParagraphStyle,
+    TextAlign, TextDirection, TextWrapStyle, first_strong_direction, hyphenation_patterns,
 };
 use crate::warning::{Warning, WarningCode};
 
@@ -117,6 +117,24 @@ pub(crate) struct TextStyle {
     pub(crate) line_height: LineHeight,
     pub(crate) color: Rgba,
     pub(crate) text_transform: TextTransform,
+    pub(crate) decorations: TextDecorations,
+}
+
+/// The text decoration lines a text draws and their colors: its own and
+/// those its ancestors propagate to it (CSS Text Decoration 3, §2.1).
+/// A descendant cannot remove them (`no-underline` only stops its own);
+/// absolutely positioned boxes do not receive them.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct TextDecorations {
+    pub(crate) underline: Option<Rgba>,
+    pub(crate) overline: Option<Rgba>,
+    pub(crate) line_through: Option<Rgba>,
+}
+
+impl TextDecorations {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.underline.is_none() && self.overline.is_none() && self.line_through.is_none()
+    }
 }
 
 /// Inherited properties as CSS computes them: a unitless line height
@@ -148,6 +166,8 @@ struct Inherited {
     text_wrap_style: SpecifiedTextWrapStyle,
     widows: u16,
     orphans: u16,
+    numeric: NumericVariants,
+    decorations: TextDecorations,
     /// `lang` of the nearest node that sets one, or the document's; only
     /// checked against `hyphens: auto` here (layout passes it on itself).
     lang: Option<Arc<str>>,
@@ -227,6 +247,20 @@ impl Inherited {
         let color = style
             .color
             .map_or(self.color, |color| color.resolve(self.color));
+        let mut decorations = if style.position == Some(Position::Absolute) {
+            TextDecorations::default()
+        } else {
+            self.decorations
+        };
+        let line_color = style
+            .text_decoration_color
+            .map_or(color, |line| line.resolve(color));
+        match style.text_decoration_line {
+            Some(TextDecorationLine::Underline) => decorations.underline = Some(line_color),
+            Some(TextDecorationLine::Overline) => decorations.overline = Some(line_color),
+            Some(TextDecorationLine::LineThrough) => decorations.line_through = Some(line_color),
+            Some(TextDecorationLine::None) | None => {}
+        }
         Self {
             font_family: style
                 .font_family
@@ -256,6 +290,9 @@ impl Inherited {
             // `widows-0` is invalid CSS; the class parser only accepts counts from 1.
             widows: style.widows.unwrap_or(self.widows).max(1),
             orphans: style.orphans.unwrap_or(self.orphans).max(1),
+            // An element's own numeric utilities replace the inherited value.
+            numeric: style.numeric.unwrap_or(self.numeric),
+            decorations,
             lang: self.lang.clone(),
         }
     }
@@ -372,6 +409,7 @@ impl Inherited {
                 SpecifiedTextWrapStyle::Balance => TextWrapStyle::Balance,
                 SpecifiedTextWrapStyle::Pretty => TextWrapStyle::Pretty,
             },
+            numeric: self.numeric,
             ..ParagraphStyle::default()
         };
         TextStyle {
@@ -385,6 +423,7 @@ impl Inherited {
             },
             color: self.color,
             text_transform: self.text_transform,
+            decorations: self.decorations,
         }
     }
 }
@@ -424,6 +463,8 @@ pub(crate) fn style_document(
         text_wrap_style: SpecifiedTextWrapStyle::Auto,
         widows: DEFAULT_WIDOWS,
         orphans: DEFAULT_ORPHANS,
+        numeric: NumericVariants::default(),
+        decorations: TextDecorations::default(),
         lang: document.meta.lang.as_deref().map(Arc::from),
     };
     // The document's `dir` is the direction of every page.

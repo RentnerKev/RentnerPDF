@@ -1,0 +1,592 @@
+//! Box shapes (CSS Backgrounds 3): rounded rectangles, borders in every
+//! line style and the clip paths of `overflow` and rounded images. Lengths
+//! are points in page coordinates, `y` downwards.
+//!
+//! - Corner radii are elliptical: percentages refer to the border box's
+//!   width horizontally and its height vertically. Adjacent radii that do
+//!   not fit their side shrink together (§5.5), so `rounded-full` becomes a
+//!   pill or a circle. Inner edges (the padding box and the halves of
+//!   `double` borders) take the outer radii minus the border widths.
+//! - Solid borders without radii are rectangles, as before radii existed;
+//!   with radii they are the ring between the outer and the inner edge,
+//!   one fill when every side has the same color, else one fill per side,
+//!   clipped where the corners split diagonally.
+//! - `dashed` and `dotted` sides are strokes along the middle of the side
+//!   from corner to corner, with the dash pattern stretched so that a dash
+//!   or a dot ends at each corner (Chromium's 3:2 dashes below 3px, 2:1
+//!   from 3px; dots one width apart). `double` paints the outer and inner
+//!   third of each side; sides thinner than 3px stay solid.
+
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+
+use crate::display::{
+    DisplayItem, Fill, FillRule, FilledPath, FilledRect, LineCap, Segment, StrokedPath, VectorPath,
+};
+use crate::style::Length;
+
+/// Radii beyond this many points act like `calc(infinity * 1px)`.
+const MAX_RADIUS: f32 = 1.0e6;
+
+/// Three CSS pixels: thinner `double` borders stay solid, thinner dashed
+/// ones get longer dashes.
+const THREE_PX: f32 = 2.25;
+
+/// Length of a dot's dash: round caps turn it into a circle.
+const DOT: f32 = 0.01;
+
+/// A rectangle in page coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Bounds {
+    pub(super) x: f32,
+    pub(super) y: f32,
+    pub(super) width: f32,
+    pub(super) height: f32,
+}
+
+impl Bounds {
+    /// The rectangle `insets` (top, right, bottom, left) inside this one;
+    /// `None` when nothing is left.
+    pub(super) fn inset(self, [top, right, bottom, left]: [f32; 4]) -> Option<Self> {
+        let inner = Self {
+            x: self.x + left,
+            y: self.y + top,
+            width: self.width - left - right,
+            height: self.height - top - bottom,
+        };
+        (inner.width > 0.0 && inner.height > 0.0).then_some(inner)
+    }
+
+    fn corner(self, corner: usize) -> (f32, f32) {
+        let right = self.x + self.width;
+        let bottom = self.y + self.height;
+        match corner {
+            TOP_LEFT => (self.x, self.y),
+            TOP_RIGHT => (right, self.y),
+            BOTTOM_RIGHT => (right, bottom),
+            _ => (self.x, bottom),
+        }
+    }
+}
+
+const TOP_LEFT: usize = 0;
+const TOP_RIGHT: usize = 1;
+const BOTTOM_RIGHT: usize = 2;
+const BOTTOM_LEFT: usize = 3;
+
+/// Directions from a corner into the box.
+const INWARD: [(f32, f32); 4] = [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)];
+
+/// Corner radii (horizontal, vertical) in points: top left, top right,
+/// bottom right, bottom left. A corner with a zero radius on either axis
+/// is square and stored as `(0, 0)`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(super) struct Radii(pub(super) [(f32, f32); 4]);
+
+impl Radii {
+    /// The radii of a `width` × `height` border box: `specified` (top
+    /// left, top right, bottom right, bottom left) resolved and shrunk to
+    /// fit.
+    pub(super) fn resolve(
+        specified: &[Length; 4],
+        width: f32,
+        height: f32,
+        font_size: f32,
+    ) -> Self {
+        let clamp = |value: f32| {
+            if value.is_nan() || value <= 0.0 {
+                0.0
+            } else {
+                value.min(MAX_RADIUS)
+            }
+        };
+        let radii = specified.map(|length| {
+            let x = clamp(length.resolve(width, font_size));
+            let y = clamp(length.resolve(height, font_size));
+            if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+        });
+        Self(radii).fit(width, height)
+    }
+
+    pub(super) fn is_zero(&self) -> bool {
+        self.0.iter().all(|&(x, _)| x <= 0.0)
+    }
+
+    /// Shrinks all radii by the same factor until adjacent ones fit their
+    /// side of a `width` × `height` box (§5.5).
+    pub(super) fn fit(self, width: f32, height: f32) -> Self {
+        let [top_left, top_right, bottom_right, bottom_left] = self.0;
+        let factor = [
+            width / (top_left.0 + top_right.0),
+            height / (top_right.1 + bottom_right.1),
+            width / (bottom_right.0 + bottom_left.0),
+            height / (bottom_left.1 + top_left.1),
+        ]
+        .into_iter()
+        .filter(|factor| factor.is_finite())
+        .fold(1.0_f32, f32::min)
+        .max(0.0);
+        if factor >= 1.0 {
+            return self;
+        }
+        Self(self.0.map(|(x, y)| {
+            let (x, y) = (x * factor, y * factor);
+            if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+        }))
+    }
+
+    /// The radii of a fragment of a box split over pages: the top corners
+    /// belong to the first fragment, the bottom ones to the last.
+    pub(super) fn slice(self, first: bool, last: bool) -> Self {
+        let [top_left, top_right, bottom_right, bottom_left] = self.0;
+        let keep = |radius: (f32, f32), kept: bool| if kept { radius } else { (0.0, 0.0) };
+        Self([
+            keep(top_left, first),
+            keep(top_right, first),
+            keep(bottom_right, last),
+            keep(bottom_left, last),
+        ])
+    }
+
+    /// The radii of the edge `insets` (top, right, bottom, left) inside the
+    /// edge with these radii.
+    pub(super) fn inset(self, [top, right, bottom, left]: [f32; 4]) -> Self {
+        let shrink = |(x, y): (f32, f32), dx: f32, dy: f32| {
+            let (x, y) = (x - dx, y - dy);
+            if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+        };
+        let [top_left, top_right, bottom_right, bottom_left] = self.0;
+        Self([
+            shrink(top_left, left, top),
+            shrink(top_right, right, top),
+            shrink(bottom_right, right, bottom),
+            shrink(bottom_left, left, bottom),
+        ])
+    }
+}
+
+/// Appends `bounds` with corners `radii` as a closed subpath, clockwise
+/// from the top left.
+pub(super) fn rounded_rect(segments: &mut Vec<Segment>, bounds: Bounds, radii: &Radii) {
+    let Bounds {
+        x,
+        y,
+        width,
+        height,
+    } = bounds;
+    let (right, bottom) = (x + width, y + height);
+    let [top_left, top_right, bottom_right, bottom_left] = radii.0;
+    segments.push(Segment::MoveTo(x + top_left.0, y));
+    segments.push(Segment::LineTo(right - top_right.0, y));
+    corner_arc(segments, bounds, TOP_RIGHT, top_right);
+    segments.push(Segment::LineTo(right, bottom - bottom_right.1));
+    corner_arc(segments, bounds, BOTTOM_RIGHT, bottom_right);
+    segments.push(Segment::LineTo(x + bottom_left.0, bottom));
+    corner_arc(segments, bounds, BOTTOM_LEFT, bottom_left);
+    segments.push(Segment::LineTo(x, y + top_left.1));
+    corner_arc(segments, bounds, TOP_LEFT, top_left);
+    segments.push(Segment::Close);
+}
+
+/// The outline of `bounds` with corners `radii`.
+pub(super) fn rounded_path(bounds: Bounds, radii: &Radii) -> VectorPath {
+    let mut segments = Vec::with_capacity(10);
+    rounded_rect(&mut segments, bounds, radii);
+    VectorPath { segments }
+}
+
+/// The quarter ellipse of `corner` in clockwise direction, if it is round.
+fn corner_arc(segments: &mut Vec<Segment>, bounds: Bounds, corner: usize, radius: (f32, f32)) {
+    if radius.0 <= 0.0 {
+        return;
+    }
+    let (corner_x, corner_y) = bounds.corner(corner);
+    let (dx, dy) = INWARD[corner];
+    let center = (corner_x + dx * radius.0, corner_y + dy * radius.1);
+    let start = corner_start(corner);
+    arc(segments, center, radius, start, start + FRAC_PI_2);
+}
+
+/// The angle where `corner`'s quarter ellipse starts in clockwise order
+/// (`y` downwards): the left point for the top left corner.
+fn corner_start(corner: usize) -> f32 {
+    PI + FRAC_PI_2 * corner as f32
+}
+
+fn ellipse_point(center: (f32, f32), radius: (f32, f32), angle: f32) -> (f32, f32) {
+    let (sin, cos) = angle.sin_cos();
+    (center.0 + radius.0 * cos, center.1 + radius.1 * sin)
+}
+
+/// A cubic Bézier along the ellipse from `from` to `to` (at most a
+/// quarter turn).
+fn arc(segments: &mut Vec<Segment>, center: (f32, f32), radius: (f32, f32), from: f32, to: f32) {
+    let handle = 4.0 / 3.0 * ((to - from) / 4.0).tan();
+    let start = ellipse_point(center, radius, from);
+    let end = ellipse_point(center, radius, to);
+    let tangent = |angle: f32| {
+        let (sin, cos) = angle.sin_cos();
+        (-radius.0 * sin, radius.1 * cos)
+    };
+    let (start_tangent, end_tangent) = (tangent(from), tangent(to));
+    segments.push(Segment::CubicTo(
+        start.0 + handle * start_tangent.0,
+        start.1 + handle * start_tangent.1,
+        end.0 - handle * end_tangent.0,
+        end.1 - handle * end_tangent.1,
+        end.0,
+        end.1,
+    ));
+}
+
+/// The length of the ellipse from `from` to `to`, measured along a
+/// polyline.
+fn arc_length(radius: (f32, f32), from: f32, to: f32) -> f32 {
+    const STEPS: u8 = 8;
+    let mut length = 0.0;
+    let mut previous = ellipse_point((0.0, 0.0), radius, from);
+    for step in 1..=STEPS {
+        let angle = from + (to - from) * f32::from(step) / f32::from(STEPS);
+        let point = ellipse_point((0.0, 0.0), radius, angle);
+        length += (point.0 - previous.0).hypot(point.1 - previous.1);
+        previous = point;
+    }
+    length
+}
+
+/// A border's line style.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum BorderLine {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+    Double,
+}
+
+/// The borders of one box fragment.
+pub(super) struct Borders {
+    /// The border box.
+    pub(super) bounds: Bounds,
+    /// Top, right, bottom, left; zero for a side the fragment does not show.
+    pub(super) widths: [f32; 4],
+    /// Top, right, bottom, left; `None` paints nothing.
+    pub(super) colors: [Option<Fill>; 4],
+    pub(super) line: BorderLine,
+    pub(super) radii: Radii,
+}
+
+impl Borders {
+    /// Appends the display items that draw the borders.
+    pub(super) fn paint(&self, items: &mut Vec<DisplayItem>) {
+        let shown = |side: usize| self.widths[side] > 0.0 && self.colors[side].is_some();
+        if !(0..4).any(shown) {
+            return;
+        }
+        let double = self.line == BorderLine::Double
+            && (0..4)
+                .filter(|&side| shown(side))
+                .any(|side| self.widths[side] >= THREE_PX);
+        match self.line {
+            BorderLine::Solid | BorderLine::Double if !double => {
+                if self.radii.is_zero() {
+                    self.rects(items);
+                } else {
+                    self.band(items, [0.0; 4], self.widths);
+                }
+            }
+            BorderLine::Solid | BorderLine::Double => {
+                let third = self.widths.map(|width| width / 3.0);
+                let inner = [0, 1, 2, 3].map(|side| self.widths[side] - third[side]);
+                self.band(items, [0.0; 4], third);
+                self.band(items, inner, self.widths);
+            }
+            BorderLine::Dashed | BorderLine::Dotted => {
+                // Strokes ending at square corners overhang rounded ones.
+                let clip = !self.radii.is_zero();
+                if clip {
+                    items.push(DisplayItem::PushClip(rounded_path(
+                        self.bounds,
+                        &self.radii,
+                    )));
+                }
+                for side in (0..4).filter(|&side| shown(side)) {
+                    self.stroke(items, side);
+                }
+                if clip {
+                    items.push(DisplayItem::PopClip);
+                }
+            }
+        }
+    }
+
+    /// Square solid borders: the top and bottom sides span the box, the
+    /// left and right sides paint over them in the corners.
+    fn rects(&self, items: &mut Vec<DisplayItem>) {
+        let Bounds {
+            x,
+            y,
+            width,
+            height,
+        } = self.bounds;
+        let [top, right, bottom, left] = self.widths;
+        let mut rect = |x: f32, y: f32, width: f32, height: f32, fill: Option<Fill>| {
+            if let Some(fill) = fill
+                && width > 0.0
+                && height > 0.0
+            {
+                items.push(DisplayItem::Rect(FilledRect {
+                    x,
+                    y,
+                    width,
+                    height,
+                    fill,
+                }));
+            }
+        };
+        rect(x, y, width, top, self.colors[0]);
+        rect(x, y + height - bottom, width, bottom, self.colors[2]);
+        rect(x, y, left, height, self.colors[3]);
+        rect(x + width - right, y, right, height, self.colors[1]);
+    }
+
+    /// The edge `insets` inside the border box, with its radii.
+    fn edge(&self, insets: [f32; 4]) -> Option<(Bounds, Radii)> {
+        Some((self.bounds.inset(insets)?, self.radii.inset(insets)))
+    }
+
+    /// Fills the ring between the edges `outer` and `inner` (insets from
+    /// the border box) with each side's color.
+    fn band(&self, items: &mut Vec<DisplayItem>, outer: [f32; 4], inner: [f32; 4]) {
+        let Some((outer_bounds, outer_radii)) = self.edge(outer) else {
+            return;
+        };
+        let mut segments = Vec::with_capacity(20);
+        rounded_rect(&mut segments, outer_bounds, &outer_radii);
+        if let Some((inner_bounds, inner_radii)) = self.edge(inner) {
+            rounded_rect(&mut segments, inner_bounds, &inner_radii);
+        }
+        let path = VectorPath { segments };
+        let mut colors = (0..4)
+            .filter(|&side| self.widths[side] > 0.0)
+            .map(|side| self.colors[side]);
+        let first = colors.next().flatten();
+        if let Some(fill) = first
+            && colors.all(|color| color == Some(fill))
+        {
+            items.push(DisplayItem::Path(FilledPath {
+                path,
+                rule: FillRule::EvenOdd,
+                fill,
+            }));
+            return;
+        }
+        for side in 0..4 {
+            let Some(fill) = self.colors[side].filter(|_| self.widths[side] > 0.0) else {
+                continue;
+            };
+            items.push(DisplayItem::PushClip(self.side_area(side)));
+            items.push(DisplayItem::Path(FilledPath {
+                path: path.clone(),
+                rule: FillRule::EvenOdd,
+                fill,
+            }));
+            items.push(DisplayItem::PopClip);
+        }
+    }
+
+    /// The part of the border box that belongs to `side` (top, right,
+    /// bottom, left): split from its neighbors by lines from each outer
+    /// corner to the inner corner of the corner's area.
+    fn side_area(&self, side: usize) -> VectorPath {
+        let Bounds { width, height, .. } = self.bounds;
+        let [top, right, bottom, left] = self.widths;
+        let widths = [(left, top), (right, top), (right, bottom), (left, bottom)];
+        let mut areas: [(f32, f32); 4] =
+            std::array::from_fn(|corner| {
+                let (radius, (x, y)) = (self.radii.0[corner], widths[corner]);
+                (radius.0.max(x), radius.1.max(y))
+            });
+        // Corner areas that overlap shrink, so the sides do not cross.
+        let fit = |a: f32, b: f32, room: f32| {
+            if a + b > room && a + b > 0.0 {
+                room / (a + b)
+            } else {
+                1.0
+            }
+        };
+        let horizontal = [
+            fit(areas[0].0, areas[1].0, width),
+            fit(areas[3].0, areas[2].0, width),
+        ];
+        let vertical = [
+            fit(areas[0].1, areas[3].1, height),
+            fit(areas[1].1, areas[2].1, height),
+        ];
+        let scale_x = [horizontal[0], horizontal[0], horizontal[1], horizontal[1]];
+        let scale_y = [vertical[0], vertical[1], vertical[1], vertical[0]];
+        for corner in 0..4 {
+            areas[corner].0 *= scale_x[corner];
+            areas[corner].1 *= scale_y[corner];
+        }
+        let inner = |corner: usize| {
+            let (x, y) = self.bounds.corner(corner);
+            let (dx, dy) = INWARD[corner];
+            (x + dx * areas[corner].0, y + dy * areas[corner].1)
+        };
+        let (start, end) = (side, (side + 1) % 4);
+        let points = [
+            self.bounds.corner(start),
+            self.bounds.corner(end),
+            inner(end),
+            inner(start),
+        ];
+        let mut segments = Vec::with_capacity(5);
+        segments.push(Segment::MoveTo(points[0].0, points[0].1));
+        for &(x, y) in &points[1..] {
+            segments.push(Segment::LineTo(x, y));
+        }
+        segments.push(Segment::Close);
+        VectorPath { segments }
+    }
+
+    /// One dashed or dotted side: a stroke along the middle of the side,
+    /// from the middle of one corner to the middle of the next.
+    fn stroke(&self, items: &mut Vec<DisplayItem>, side: usize) {
+        let Some(fill) = self.colors[side] else {
+            return;
+        };
+        let width = self.widths[side];
+        let dotted = self.line == BorderLine::Dotted;
+        let [top, right, bottom, left] = self.widths;
+        // Per corner: the widths of its vertical and horizontal side.
+        let widths = [(left, top), (right, top), (right, bottom), (left, bottom)];
+        let horizontal = side.is_multiple_of(2);
+        // The middle line of corner `corner`'s quarter ellipse, if round.
+        let middle = |corner: usize| {
+            let radius = self.radii.0[corner];
+            let (vertical_width, horizontal_width) = widths[corner];
+            let line = (
+                radius.0 - vertical_width / 2.0,
+                radius.1 - horizontal_width / 2.0,
+            );
+            if radius.0 <= 0.0 || line.0 <= 0.0 || line.1 <= 0.0 {
+                return None;
+            }
+            let (x, y) = self.bounds.corner(corner);
+            let (dx, dy) = INWARD[corner];
+            Some(((x + dx * radius.0, y + dy * radius.1), line))
+        };
+        // Where the side's line meets a square corner: the middle of the
+        // corner square for dots, the outer edge for dashes.
+        let square = |corner: usize| {
+            let (x, y) = self.bounds.corner(corner);
+            let (dx, dy) = INWARD[corner];
+            let (vertical_width, horizontal_width) = widths[corner];
+            let (along_x, along_y) = if dotted {
+                (vertical_width / 2.0, horizontal_width / 2.0)
+            } else if horizontal {
+                (0.0, horizontal_width / 2.0)
+            } else {
+                (vertical_width / 2.0, 0.0)
+            };
+            (x + dx * along_x, y + dy * along_y)
+        };
+        let (start, end) = (side, (side + 1) % 4);
+        let mut segments = Vec::with_capacity(4);
+        let mut length = 0.0;
+        // The second half of the start corner's arc.
+        let from = match middle(start) {
+            Some((center, line)) => {
+                let angle = corner_start(start) + FRAC_PI_4;
+                let (x, y) = ellipse_point(center, line, angle);
+                segments.push(Segment::MoveTo(x, y));
+                arc(&mut segments, center, line, angle, angle + FRAC_PI_4);
+                length += arc_length(line, angle, angle + FRAC_PI_4);
+                ellipse_point(center, line, angle + FRAC_PI_4)
+            }
+            None => {
+                let (x, y) = square(start);
+                segments.push(Segment::MoveTo(x, y));
+                (x, y)
+            }
+        };
+        let end_arc = middle(end);
+        let to = match end_arc {
+            Some((center, line)) => ellipse_point(center, line, corner_start(end)),
+            None => square(end),
+        };
+        segments.push(Segment::LineTo(to.0, to.1));
+        length += (to.0 - from.0).hypot(to.1 - from.1);
+        if let Some((center, line)) = end_arc {
+            let angle = corner_start(end);
+            arc(&mut segments, center, line, angle, angle + FRAC_PI_4);
+            length += arc_length(line, angle, angle + FRAC_PI_4);
+        }
+        let (cap, dash) = if dotted {
+            (LineCap::Round, dots(width, length))
+        } else {
+            (LineCap::Butt, dashes(width, length))
+        };
+        items.push(DisplayItem::Stroke(StrokedPath {
+            path: VectorPath { segments },
+            width,
+            fill,
+            cap,
+            dash,
+        }));
+    }
+}
+
+/// The dash pattern of a dashed line `length` long and `width` wide: as
+/// many dashes as fit with at least the nominal gap, the first and last
+/// at the ends; `None` (solid) when only one fits.
+fn dashes(width: f32, length: f32) -> Option<(Vec<f32>, f32)> {
+    let (dash, gap) = if width < THREE_PX {
+        (3.0 * width, 2.0 * width)
+    } else {
+        (2.0 * width, width)
+    };
+    let count = ((length + gap) / (dash + gap)).floor();
+    if count.is_nan() || count < 2.0 || !count.is_finite() {
+        return None;
+    }
+    let gap = (length - count * dash) / (count - 1.0);
+    Some((vec![dash, gap], 0.0))
+}
+
+/// The pattern of a dotted line: dots of the line's width, one width
+/// apart, the first and last at the ends.
+fn dots(width: f32, length: f32) -> Option<(Vec<f32>, f32)> {
+    let intervals = (length / (2.0 * width)).round().max(1.0);
+    if !intervals.is_finite() || length.is_nan() || length <= 0.0 {
+        return Some((vec![DOT, 2.0 * width], DOT / 2.0));
+    }
+    let spacing = length / intervals;
+    Some((vec![DOT, (spacing - DOT).max(DOT)], DOT / 2.0))
+}
+
+/// The display items of a background `fill` behind the border box
+/// `bounds` with corners `radii`.
+pub(super) fn background(items: &mut Vec<DisplayItem>, bounds: Bounds, radii: &Radii, fill: Fill) {
+    if !(bounds.width > 0.0 && bounds.height > 0.0) {
+        return;
+    }
+    if radii.is_zero() {
+        items.push(DisplayItem::Rect(FilledRect {
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+            fill,
+        }));
+    } else {
+        items.push(DisplayItem::Path(FilledPath {
+            path: rounded_path(bounds, radii),
+            rule: FillRule::NonZero,
+            fill,
+        }));
+    }
+}
+
+#[cfg(test)]
+mod tests;
