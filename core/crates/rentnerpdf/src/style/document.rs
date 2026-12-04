@@ -23,7 +23,7 @@ use super::inline;
 use super::units::Length;
 use super::variant::NodeContext;
 use crate::error::Error;
-use crate::ir::{Dir, Document, Node, RowChild, Style, TableChild};
+use crate::ir::{Dir, Document, FontSynthesis, Node, RowChild, Style, TableChild};
 use crate::text::{
     FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, NumericVariants, ParagraphStyle,
     TextAlign, TextDirection, TextWrapStyle, first_strong_direction, hyphenation_patterns,
@@ -144,6 +144,7 @@ struct Inherited {
     font_family: Option<Arc<[Box<str>]>>,
     font_weight: u16,
     font_style: SpecifiedFontStyle,
+    font_synthesis: FontSynthesis,
     /// `font-stretch` percentage.
     font_stretch: f32,
     /// `font-variation-settings`; `None` is `normal`.
@@ -268,6 +269,7 @@ impl Inherited {
                 .or_else(|| self.font_family.clone()),
             font_weight: style.font_weight.unwrap_or(self.font_weight),
             font_style: style.font_style.unwrap_or(self.font_style),
+            font_synthesis: style.font_synthesis.unwrap_or(self.font_synthesis),
             font_stretch: style.font_stretch.unwrap_or(self.font_stretch),
             font_variations: style
                 .font_variation_settings
@@ -376,6 +378,7 @@ impl Inherited {
                 SpecifiedFontStyle::Normal => FontStyle::Normal,
                 SpecifiedFontStyle::Italic => FontStyle::Italic,
             },
+            font_synthesis: self.font_synthesis,
             font_stretch: self.font_stretch,
             font_variations: self
                 .font_variations
@@ -449,6 +452,7 @@ pub(crate) fn style_document(
         font_family: None,
         font_weight: 400,
         font_style: SpecifiedFontStyle::Normal,
+        font_synthesis: FontSynthesis::None,
         font_stretch: 100.0,
         font_variations: None,
         direction: None,

@@ -73,6 +73,39 @@ impl Raster {
 }
 
 #[test]
+fn synthetic_faces_thicken_the_ink_and_slant_it_about_the_baseline() {
+    let engine = common::engine();
+    let paint = |synthesis, color| {
+        let ir = format!(
+            r#"{{"v":1,"pages":[{{"size":{{"width":96,"height":96}},"style":{{"padding":16}},
+                "children":[{{"t":"text","className":"font-bold italic","text":"H",
+                "style":{{"fontSize":48,"fontSynthesis":"{synthesis}","color":"{color}"}}}}]}}]}}"#
+        );
+        let output = engine.render_detailed(ir.as_bytes()).expect("render");
+        assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+        rasterize(output.pdf).pop().expect("one page").1
+    };
+    let pixels = |page: &Raster, y| (0..page.width).filter(|&x| page.pixel(x, y)[0] < 128).collect::<Vec<_>>();
+    let regular = paint("none", "#000");
+    let bold = paint("weight", "#000");
+    let italic = paint("style", "#000");
+    let both = paint("weight style", "#000");
+    let ink_count = |page: &Raster| (0..page.height).map(|y| pixels(page, y).len()).sum::<usize>();
+    assert!(ink_count(&bold) > ink_count(&regular));
+    assert!(ink_count(&both) > ink_count(&italic));
+
+    let ink_rows: Vec<_> = (0..regular.height).filter(|&y| !pixels(&regular, y).is_empty()).collect();
+    let top = ink_rows[2];
+    let near_baseline = ink_rows[ink_rows.len() - 3];
+    assert!(pixels(&italic, top)[0] >= pixels(&regular, top)[0] + 5);
+    assert!(pixels(&italic, near_baseline)[0].abs_diff(pixels(&regular, near_baseline)[0]) <= 1);
+
+    let translucent = paint("weight style", "#0008");
+    let darkest = translucent.rgb.iter().min().copied().expect("pixels");
+    assert!((116..=122).contains(&darkest), "text opacity is applied once: {darkest}");
+}
+
+#[test]
 fn mixed_direction_bands_paint_in_the_mirrored_content_area() {
     let engine = documents_engine();
     let pdf = engine

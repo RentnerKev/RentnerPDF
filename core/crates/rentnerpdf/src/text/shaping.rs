@@ -21,6 +21,7 @@ use super::model::{Cluster, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::{NumericVariants, ParagraphStyle};
 use crate::error::{Error, ErrorCode};
+use crate::ir::FontSynthesis;
 
 /// Shape plans kept per render. A document with many languages could create
 /// many plans; beyond this bound plans are built per run instead of cached.
@@ -67,6 +68,7 @@ struct RunContext<'a> {
     runs: &'a RunCache,
     analysis: &'a Analysis,
     text: &'a str,
+    style: &'a ParagraphStyle,
     size: f32,
     language: Option<Language>,
     letter_spacing: f32,
@@ -97,6 +99,7 @@ impl Shaper {
             runs,
             analysis,
             text: &text,
+            style,
             size: style.font_size,
             language: style
                 .language
@@ -243,6 +246,7 @@ fn push_hard_break(
     paragraph.runs.push(Run {
         font: font.id,
         variation: font.variation.clone(),
+        synthesis: FontSynthesis::None,
         size: context.size,
         level: analysis.levels[index],
         script: COMMON,
@@ -366,6 +370,7 @@ fn shape_run(
     paragraph.runs.push(Run {
         font: font.id,
         variation: font.variation.clone(),
+        synthesis: face.synthesis(context.style),
         size: context.size,
         level: segment.level,
         script: segment.script,

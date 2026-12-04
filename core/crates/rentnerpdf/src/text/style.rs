@@ -3,6 +3,7 @@
 //! Layout fills them from the resolved `className` and typed styles.
 
 use crate::error::{Error, ErrorCode};
+use crate::ir::FontSynthesis;
 
 /// Font slant, as CSS `font-style`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -117,6 +118,8 @@ pub struct ParagraphStyle {
     /// CSS weight from 1 to 1000; 400 is normal, 700 bold.
     pub font_weight: u16,
     pub font_style: FontStyle,
+    /// Whether missing bold and italic faces may be synthesized at paint time.
+    pub font_synthesis: FontSynthesis,
     /// Width as a CSS `font-stretch` percentage from 50 to 200; 100 is
     /// normal. Selects condensed or expanded faces and sets the `wdth`
     /// axis of variable fonts.
@@ -153,6 +156,7 @@ impl Default for ParagraphStyle {
             font_family: Vec::new(),
             font_weight: 400,
             font_style: FontStyle::Normal,
+            font_synthesis: FontSynthesis::None,
             font_stretch: 100.0,
             font_variations: Vec::new(),
             // 16 px, the browser default font size.

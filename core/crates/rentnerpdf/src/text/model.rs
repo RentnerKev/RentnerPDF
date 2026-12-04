@@ -6,6 +6,7 @@ use std::ops::Range;
 
 use super::analysis::{BidiParagraph, ScriptTag};
 use super::fonts::{FontId, FontInstance, Variation};
+use crate::ir::FontSynthesis;
 
 /// A positioned glyph. Lengths are per em, so they scale with the run's size.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,6 +49,7 @@ pub struct Run {
     pub(crate) font: FontId,
     /// The variable font instance; empty for a static font.
     pub(crate) variation: Variation,
+    pub(crate) synthesis: FontSynthesis,
     pub(crate) size: f32,
     pub(crate) level: u8,
     pub(crate) script: ScriptTag,

@@ -12,6 +12,7 @@ use super::decl::{
     WhiteSpace, WordBreak,
 };
 use super::units::Length;
+use crate::ir::FontSynthesis;
 use crate::text::{
     FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants,
 };
@@ -123,6 +124,7 @@ pub(crate) struct ComputedStyle {
     pub(crate) font_size: Option<Length>,
     pub(crate) font_weight: Option<u16>,
     pub(crate) font_style: Option<FontStyle>,
+    pub(crate) font_synthesis: Option<FontSynthesis>,
     pub(crate) font_stretch: Option<f32>,
     pub(crate) font_variation_settings: Option<Arc<[FontVariation]>>,
     pub(crate) line_height: Option<LineHeight>,
@@ -196,6 +198,7 @@ impl ComputedStyle {
             Decl::FontSize(value) => self.font_size = Some(*value),
             Decl::FontWeight(value) => self.font_weight = Some(*value),
             Decl::FontStyle(value) => self.font_style = Some(*value),
+            Decl::FontSynthesis(value) => self.font_synthesis = Some(*value),
             Decl::FontStretch(value) => self.font_stretch = Some(*value),
             Decl::FontVariationSettings(value) => {
                 self.font_variation_settings = Some(Arc::clone(value));
