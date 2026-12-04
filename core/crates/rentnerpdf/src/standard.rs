@@ -1,18 +1,29 @@
-//! Output standards (PDF/A and PDF/UA-1, Phase 5): what a selected
-//! standard requires of the document before anything is laid out, krilla's
-//! configuration, and krilla's validation errors as `STANDARD_VIOLATION`
-//! with an IR path. PDF/UA-1's own requirements (title, language, alt
-//! text, no letterheads) are checked with the tagging (`crate::tagging`).
+//! Output standards (PDF/A-1 to PDF/A-4 and PDF/UA-1, Phase 5): what a
+//! selected standard requires of the document before anything is laid out,
+//! krilla's configuration, and krilla's validation errors as
+//! `STANDARD_VIOLATION` with an IR path. The requirements of PDF/UA-1 and
+//! the accessible PDF/A levels (title, language, alt text) are checked with
+//! the tagging (`crate::tagging`).
 //!
 //! Decided per feature (05 – API, "Standards and attachments"):
 //!
 //! - A creation date is required: PDF/A records it in the XMP history, and
 //!   the engine never reads the clock.
-//! - Letterheads (embedded PDF pages) are refused: krilla cannot verify
-//!   that another PDF's content conforms. Flattening them is a follow-up.
-//! - PDF/A-2 allows only PDF/A files as attachments, which the engine
-//!   cannot verify either, so it refuses every attachment; PDF/A-3 allows
-//!   any file with a MIME type and a description.
+//! - Letterheads are drawn again with krilla's drawing API instead of
+//!   embedded (`crate::pdf::letterhead`): krilla cannot verify another
+//!   PDF's content, but validates the redrawn page like the rest. Their
+//!   text becomes shapes, so a letterhead whose fonts are not embedded is
+//!   refused when it is loaded (`crate::assets::flatten`).
+//! - PDF/A-1 and PDF/A-4 (without `f` or `e`) forbid attachments. PDF/A-2
+//!   allows only PDF/A files as attachments, which the engine cannot verify
+//!   either, so it refuses every attachment. PDF/A-3, PDF/A-4f and
+//!   PDF/A-4e allow any file; the engine asks for a MIME type and a
+//!   description of each, which PDF/A-3 requires.
+//! - PDF/A-1 to PDF/A-3 need a description of every custom XMP property
+//!   for the PDF/A extension schema.
+//! - PDF/UA-1 needs PDF 1.7 features (table header scopes, header and
+//!   footer artifacts), so it cannot be combined with PDF/A-1 (PDF 1.4) or
+//!   PDF/A-4 (PDF 2.0).
 //! - What krilla finds while writing (a character without a glyph, a font
 //!   whose license forbids embedding, an SVG gradient that needs
 //!   PostScript, strings beyond the PDF limits) fails the render too. The
@@ -31,8 +42,8 @@ use crate::ir::{Document, Standard};
 /// # Errors
 ///
 /// [`ErrorCode::InvalidDocument`] for two standards of one family, a
-/// standard selected twice or a Factur-X descriptor without its attachment
-/// or a PDF/A-3 standard, and
+/// standard selected twice, PDF/UA-1 with PDF/A-1 or PDF/A-4, or a
+/// Factur-X descriptor without its attachment or a PDF/A-3 standard, and
 /// [`ErrorCode::StandardViolation`] for content the standard forbids.
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     let mut pdfa: Option<Standard> = None;
@@ -64,11 +75,32 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
             pdfa = Some(*standard);
         }
     }
+    if let Some(standard) = pdfa
+        && matches!(standard.pdfa_part(), Some(1 | 4))
+        && let Some(index) = document
+            .standards
+            .iter()
+            .position(|standard| *standard == Standard::PdfUa1)
+    {
+        let version = if standard.pdfa_part() == Some(1) {
+            "PDF 1.4"
+        } else {
+            "PDF 2.0"
+        };
+        return Err(Error::new(
+            ErrorCode::InvalidDocument,
+            format!(
+                "pdf-ua-1 cannot be combined with {}, which writes {version}; pdf-ua-1 needs PDF 1.7, so combine it with a PDF/A-2 or PDF/A-3 level",
+                standard.as_str()
+            ),
+        )
+        .at(format!("standards[{index}]")));
+    }
     if let Some(factur_x) = &document.factur_x {
         if !pdfa.is_some_and(|standard| standard.pdfa_part() == Some(3)) {
             return Err(Error::new(
                 ErrorCode::InvalidDocument,
-                "a Factur-X / ZUGFeRD invoice needs the standard pdf-a-3b or pdf-a-3u",
+                "a Factur-X / ZUGFeRD invoice needs a PDF/A-3 standard: pdf-a-3a, pdf-a-3b or pdf-a-3u",
             )
             .at("facturX"));
         }
@@ -99,23 +131,31 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
             "meta.creationDate",
         ));
     }
-    for (index, page) in document.pages.iter().enumerate() {
-        if let Some((path, _)) = page.letterheads(index).into_iter().next() {
-            return Err(violation(
-                format!(
-                    "{name} does not allow letterheads: the engine cannot verify that the embedded PDF page conforms"
-                ),
-                path,
-            ));
-        }
-    }
-    if standard.pdfa_part() == Some(2) && !document.attachments.is_empty() {
-        return Err(violation(
-            format!(
+    if !standard.allows_attachments() && !document.attachments.is_empty() {
+        let message = match standard.pdfa_part() {
+            Some(2) => format!(
                 "{name} allows only PDF/A files as attachments, which the engine cannot verify; use pdf-a-3b for attachments"
             ),
-            "attachments[0]",
-        ));
+            Some(4) => format!("{name} does not allow attachments; use pdf-a-4f for attachments"),
+            _ => format!("{name} does not allow attachments; use pdf-a-3b for attachments"),
+        };
+        return Err(violation(message, "attachments[0]"));
+    }
+    if matches!(standard.pdfa_part(), Some(1..=3)) {
+        for (index, schema) in document.meta.xmp.iter().enumerate() {
+            if let Some(property) = schema
+                .properties
+                .iter()
+                .position(|property| property.description.is_none())
+            {
+                return Err(violation(
+                    format!(
+                        "{name} needs a description of every custom XMP property, which it writes to the PDF/A extension schema"
+                    ),
+                    format!("meta.xmp[{index}].properties[{property}].description"),
+                ));
+            }
+        }
     }
     for (index, attachment) in document.attachments.iter().enumerate() {
         let path = format!("attachments[{index}]");
@@ -145,13 +185,21 @@ pub(crate) fn settings(standards: &[Standard]) -> Result<krilla::SerializeSettin
     let mut builder = ConfigurationBuilder::new();
     for standard in standards {
         builder = match standard {
+            Standard::PdfA1a => builder.with_archival_validator(Archival::A1_A),
+            Standard::PdfA1b => builder.with_archival_validator(Archival::A1_B),
+            Standard::PdfA2a => builder.with_archival_validator(Archival::A2_A),
             Standard::PdfA2b => builder.with_archival_validator(Archival::A2_B),
             Standard::PdfA2u => builder.with_archival_validator(Archival::A2_U),
+            Standard::PdfA3a => builder.with_archival_validator(Archival::A3_A),
             Standard::PdfA3b => builder.with_archival_validator(Archival::A3_B),
             Standard::PdfA3u => builder.with_archival_validator(Archival::A3_U),
+            Standard::PdfA4 => builder.with_archival_validator(Archival::A4),
+            Standard::PdfA4f => builder.with_archival_validator(Archival::A4F),
+            Standard::PdfA4e => builder.with_archival_validator(Archival::A4E),
             Standard::PdfUa1 => builder.with_accessibility_validator(Accessibility::UA1),
         };
     }
+    // `validate` refuses the combinations krilla cannot configure.
     let configuration = builder.finish().map_err(|error| {
         Error::new(
             ErrorCode::Internal,
@@ -213,7 +261,7 @@ pub(crate) fn violation_error<'a>(
             *location,
         ),
         ValidationError::Transparency(location) => (
-            "the standard does not allow transparency".to_owned(),
+            "PDF/A-1 does not allow transparency (opacity, soft masks, blend modes or images with an alpha channel); PDF/A-2 and later allow it".to_owned(),
             *location,
         ),
         ValidationError::ImageInterpolation(location) => (
@@ -244,6 +292,22 @@ pub(crate) fn violation_error<'a>(
         ),
         ValidationError::TooHighQNestingLevel => (
             "graphics are nested deeper than the 28 levels the standard allows".to_owned(),
+            None,
+        ),
+        ValidationError::TooLongArray => (
+            "an array has more than the 8,191 entries PDF/A-1 allows, for example the structure tree of a long tagged document: use pdf-a-2a or later".to_owned(),
+            None,
+        ),
+        ValidationError::TooLongDictionary => (
+            "a dictionary has more than the 4,095 entries PDF/A-1 allows".to_owned(),
+            None,
+        ),
+        ValidationError::TooLargeFloat => (
+            "a coordinate or another number is larger than the 32,767 PDF/A-1 allows".to_owned(),
+            None,
+        ),
+        ValidationError::TooManyIndirectObjects => (
+            "the document has more than the 8,388,607 objects the standard allows".to_owned(),
             None,
         ),
         ValidationError::MissingDocumentDate => (

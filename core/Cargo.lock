@@ -1240,6 +1240,7 @@ dependencies = [
  "gif",
  "harfrust",
  "hayro",
+ "hayro-interpret",
  "hayro-syntax",
  "hypher",
  "icu_properties",

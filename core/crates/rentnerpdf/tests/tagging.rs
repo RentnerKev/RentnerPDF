@@ -436,7 +436,7 @@ fn pdf_ua_1_combines_with_pdf_a() {
 }
 
 #[test]
-fn pdf_ua_1_needs_title_language_alt_text_and_no_letterhead() {
+fn pdf_ua_1_needs_title_language_and_alt_text() {
     let without = |meta: &str| {
         format!(
             r#"{{"v":1,"meta":{meta},"standards":["pdf-ua-1"],"pages":[{{"children":[{{"t":"text","text":"Hi"}}]}}]}}"#
@@ -460,15 +460,14 @@ fn pdf_ua_1_needs_title_language_alt_text_and_no_letterhead() {
     assert_eq!(error.code(), ErrorCode::StandardViolation);
     assert_eq!(error.path(), Some("pages[0].children[0].children[0]"));
 
+    // A letterhead is drawn again as an artifact (tests/letterhead_redraw.rs).
     let letterhead = r#"{"v":1,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"letterhead":{"asset":0}}]}"#;
-    let error = engine()
+    engine()
         .render(
             RenderInput::new(letterhead.as_bytes())
                 .with_assets(vec![fixture("pdf/letterhead.pdf")]),
         )
-        .expect_err("letterhead");
-    assert_eq!(error.code(), ErrorCode::StandardViolation);
-    assert_eq!(error.path(), Some("pages[0].letterhead"));
+        .expect("letterhead");
 }
 
 #[test]

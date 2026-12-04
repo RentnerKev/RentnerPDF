@@ -9,8 +9,11 @@
 //! becomes bookmarks. A document with a standard is validated by krilla
 //! while it is written (see [`crate::standard`]); attachments become
 //! embedded files. Tagged documents (`tags`) get marked content, tagged
-//! link annotations and the structure tree.
+//! link annotations and the structure tree. In a document with a standard,
+//! letterheads are drawn again with krilla's drawing API (`letterhead`)
+//! instead of embedded, because krilla cannot validate embedded pages.
 
+mod letterhead;
 mod tags;
 mod vector;
 
@@ -107,11 +110,15 @@ pub(crate) fn write(
     let mut asset_paths: Vec<&str> = Vec::new();
     // krilla fonts of variable font instances, made once per render.
     let mut pdf_fonts = vector::Fonts::new(fonts);
-    // PDF/A-3 requires a modification date of every attachment.
+    // Letterhead pages redrawn for the document's standard, once per page.
+    let standard = source.standards.first().map(|standard| standard.as_str());
+    let mut letterheads = letterhead::Letterheads::default();
+    // PDF/A-3 requires a modification date of every attachment; PDF/A-4
+    // gets one too.
     let file_date = source
         .standards
         .iter()
-        .any(|standard| standard.pdfa_part() == Some(3))
+        .any(|standard| matches!(standard.pdfa_part(), Some(3 | 4)))
         .then_some(source.meta.creation_date.as_deref())
         .flatten();
     for (attachment, path) in source.attachments.iter().zip(&attachment_paths) {
@@ -198,7 +205,12 @@ pub(crate) fn write(
                     let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
-                    draw_pdf_page(&mut surface, embedded, assets, location)?;
+                    match standard {
+                        Some(standard) => {
+                            letterheads.draw(&mut surface, embedded, assets, standard, location)?
+                        }
+                        None => draw_pdf_page(&mut surface, embedded, assets, location)?,
+                    }
                 }
             }
         }

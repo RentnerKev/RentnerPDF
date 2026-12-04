@@ -69,6 +69,7 @@ const meta = ({
     dir,
     creator,
     creationDate,
+    xmp,
 }: DocumentAttributes): Meta | undefined => {
     const result: Meta = {}
     if (title !== undefined) result.title = title
@@ -80,6 +81,18 @@ const meta = ({
     if (creator !== undefined) result.creator = creator
     if (creationDate !== undefined) {
         result.creationDate = isoDate(creationDate)
+    }
+    if (xmp !== undefined) {
+        result.xmp = xmp.map((schema) => ({
+            ...schema,
+            properties: schema.properties.map((property) => ({
+                ...property,
+                value:
+                    typeof property.value === 'object'
+                        ? [...property.value]
+                        : property.value,
+            })),
+        }))
     }
     return Object.keys(result).length === 0 ? undefined : result
 }

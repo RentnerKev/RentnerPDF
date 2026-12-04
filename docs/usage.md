@@ -86,7 +86,7 @@ What runs where and what the repository's CI checks for it, on every pull reques
 
 - **macOS** uses the bundled WebAssembly engine with `backend: 'auto'`. The project has no macOS CI job.
 - **Rendering:** each native consumer job renders a smoke PDF on its target platform. The Rust snapshot, visual and determinism suites run on Linux x64 and Windows x64, whose corpus PDFs must be byte-identical. The TanStack Start check renders its PDF route on both. Parity tests check that the WebAssembly engine renders the corpus to the same bytes as the native one.
-- **Output:** the corpus rendered as PDF/A-3b and as PDF/UA-1 passes veraPDF 1.30.4, and the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice passes Mustang 2.26.0 (Linux). PDF viewers are not checked automatically.
+- **Output:** the corpus with its letterheads and a letterhead sample with every drawing feature the engine redraws pass veraPDF 1.30.4 in every supported PDF/A level and in PDF/UA-1; under PDF/A-1 the engine refuses the documents that use transparency. The [ZUGFeRD recipe](recipes/zugferd.md)'s invoice on stationery passes Mustang 2.26.0 (Linux). PDF viewers are not checked automatically.
 - **Package managers:** pnpm 12 and Yarn 4 in CI.
 
 ### Frameworks and libraries
@@ -1013,7 +1013,7 @@ const report = (
 - `first`, `odd`, `even` and `last` override `header`, `footer` or `letterhead` on those pages; `null` removes them. A page takes each from `last`, `first`, `odd`/`even`, then the template.
 - `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`), and so does `marker={{ name, value }}` on a `View`, `Image`, `Svg` or `Table` where the box starts; `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
 - `mirrorMargins` mirrors the margins for double-sided printing: on even pages the left and right page padding swap places, so the wider inner (binding) margin is on the right. Headers, footers and content keep their width and move with it.
-- `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it.
+- `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it. With a `standard`, the engine draws the page again instead of embedding it ([PDF/A](#pdfa-and-attachments)).
 
 Every `Page` is a section. `numbering` restarts or restyles the page numbers (also as PDF page labels); `<TotalPages scope="section" />` counts the section's pages:
 
@@ -1214,7 +1214,20 @@ const terms = (
 
 ## PDF/A and attachments
 
-`standard` makes the PDF conform to PDF/A-2b, 2u, 3b or 3u (`'pdf-a-2b'` … `'pdf-a-3u'`; `'pdf-ua-1'` is [accessibility](#accessibility)): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, letterheads (pages of other PDFs), characters no font covers, attachments in PDF/A-2, attachments without `mimeType` or `description` in PDF/A-3. `attachments` embed files, in PDF/A-3 or without a standard:
+`standard` makes the PDF conform to a PDF/A level (`'pdf-ua-1'` is [accessibility](#accessibility)): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, characters no font covers, transparency in PDF/A-1, attachments the level does not allow or without `mimeType` or `description`.
+
+| Part    | `standard`                               | PDF | Notes                                                                                                                      |
+| ------- | ---------------------------------------- | --- | -------------------------------------------------------------------------------------------------------------------------- |
+| PDF/A-1 | `'pdf-a-1b'`, `'pdf-a-1a'`               | 1.4 | For archives that require it. No transparency (colors with alpha, images with an alpha channel, soft masks), no attachments |
+| PDF/A-2 | `'pdf-a-2b'`, `'pdf-a-2u'`, `'pdf-a-2a'` | 1.7 | No attachments: PDF/A-2 allows only PDF/A files, which the engine cannot verify                                            |
+| PDF/A-3 | `'pdf-a-3b'`, `'pdf-a-3u'`, `'pdf-a-3a'` | 1.7 | Attachments of any type; ZUGFeRD and Factur-X invoices                                                                     |
+| PDF/A-4 | `'pdf-a-4'`, `'pdf-a-4f'`, `'pdf-a-4e'`  | 2.0 | `4f` and `4e` allow attachments, `4` does not                                                                              |
+
+Level `b` keeps the visual appearance; `u` also requires Unicode text for every glyph, so text can be searched and copied (PDF/A-4 always does); `a` also writes a tagged PDF and needs `lang` and alt text like [PDF/UA-1](#accessibility). `pdf-ua-1` combines with the PDF/A-2 and PDF/A-3 levels, for example `standard={['pdf-a-3a', 'pdf-ua-1']}`; PDF/A-1 (PDF 1.4) and PDF/A-4 (PDF 2.0) cannot carry it (`INVALID_DOCUMENT`).
+
+**Letterheads** work in every level: the engine draws the letterhead page again with its own drawing operations (paths, images, shadings, patterns, soft masks, blend modes), so the standard covers it, and writes it once per document. Its text becomes vector outlines: it looks the same but cannot be searched or copied, and in tagged documents it is an artifact. A letterhead whose fonts are not embedded fails with `STANDARD_VIOLATION` at the letterhead: export the stationery with embedded fonts. In PDF/A-1, a letterhead with transparency fails like any other content.
+
+`attachments` embed files, in PDF/A-3, PDF/A-4f, PDF/A-4e or without a standard:
 
 <!-- snippet: web/src/tests/docs/usage/standards.tsx#standards -->
 
@@ -1242,7 +1255,49 @@ const archived = (
 )
 ```
 
-`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3; `modificationDate` is optional (PDF/A-3 falls back to `creationDate`, the engine never reads the clock). Attachments are embedded as opaque bytes; their names have at most 255 bytes and no slashes. For electronic invoices, `facturX={{ conformanceLevel: 'EN 16931' }}` adds the Factur-X / ZUGFeRD descriptor; see the [ZUGFeRD recipe](recipes/zugferd.md). The same props work with React and the `document()` factory.
+`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3 and PDF/A-4; `modificationDate` is optional (PDF/A-3 and PDF/A-4 fall back to `creationDate`, the engine never reads the clock). Attachments are embedded as opaque bytes; their names have at most 255 bytes and no slashes. For electronic invoices, `facturX={{ conformanceLevel: 'EN 16931' }}` adds the Factur-X / ZUGFeRD descriptor (PDF/A-3 only); see the [ZUGFeRD recipe](recipes/zugferd.md). The same props work with React and the `document()` factory.
+
+### Custom XMP metadata
+
+`xmp` adds properties of your own namespaces to the XMP metadata, for example the identifiers of a document management system:
+
+<!-- snippet: web/src/tests/docs/usage/standards.tsx#xmp -->
+
+```tsx
+const filed = (
+    <Document
+        title="Letter to Beispiel AG"
+        creationDate="2026-12-01T09:30:00+01:00"
+        standard="pdf-a-2b"
+        xmp={[
+            {
+                namespace: 'https://example.com/ns/archive/1.0/',
+                prefix: 'archive',
+                properties: [
+                    {
+                        name: 'recordId',
+                        value: 'R-2026-0042',
+                        description: 'The record in the archive',
+                    },
+                    {
+                        name: 'retentionYears',
+                        value: 10,
+                        description: 'How long the letter is kept',
+                    },
+                ],
+            },
+        ]}
+    >
+        <Page className="p-page">
+            <Text>Dear customer,</Text>
+        </Page>
+    </Document>
+)
+```
+
+- Values are text, numbers (written as `Integer` when whole, else `Real`), booleans or lists of text (`seq Text`).
+- PDF/A-1 to PDF/A-3 need a `description` of every property, which the engine writes to the PDF/A extension schema; a missing one fails with `STANDARD_VIOLATION`. PDF/A-4f and PDF/A-4e get a RELAX NG schema of the described properties as an associated file (`xmp-metadata.rng`).
+- The namespaces the engine writes itself (Dublin Core, XMP, Adobe PDF, PDF/A, PDF/UA, Factur-X and the other schemas of the XMP specification) and their prefixes are reserved: use `title`, `author` and the other `Document` props, or `facturX`. Namespaces and prefixes are unique in the document, property names in their schema; prefixes and names are XML names without a colon. Anything else fails with `INVALID_DOCUMENT` and the path.
 
 ## Accessibility
 
@@ -1306,7 +1361,7 @@ const report = (
 - **Tables:** header rows hold column headers; `<Cell role="th">` in a body row is a row header. `scope="col" | "row" | "both"` overrides that. `role="presentation"` on a `Table` that only arranges content leaves the table structure out.
 - **Artifacts:** headers, footers and their page numbers, page backgrounds, borders and backgrounds of boxes, header rows repeated on later pages and running totals are left out of the structure, as is anything with `role="artifact"`.
 - **Links** are described by their text (or the `alt` of their images); **`lang`** on any node marks text in another language.
-- **PDF/UA-1 needs** `title`, `lang`, alt text for every image that is not decorative and fonts that have every character; letterheads (embedded PDF pages) are not allowed. CI validates the output with veraPDF.
+- **PDF/UA-1 needs** `title`, `lang`, alt text for every image that is not decorative and fonts that have every character. The PDF/A `a` levels (`pdf-a-1a`, `pdf-a-2a`, `pdf-a-3a`) imply `tagged` and need the same except the title. Letterheads are drawn again as artifacts. CI validates the output with veraPDF.
 
 ## Browser preview
 
@@ -1614,7 +1669,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients (after 1.0)                                                                                            |
 | Pages         | Page references and tables of contents with page numbers; blank pages for `break-before-left` and `break-before-right`                                                                                                                                                                           |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                             |
-| Standards     | PDF/A-1, PDF/A-4, PDF/A-2a/3a, PDF/UA-2; letterheads in PDF/A and PDF/UA documents; PDF/A files as attachments in PDF/A-2                                                                                                                                                                        |
+| Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines) |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                     |
 | PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                                                   |
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                     |

@@ -92,7 +92,7 @@ The optional Cargo feature `hyphenation-dutch` builds and embeds `hyph-nl.tex` (
 
 ## sRGB ICC profiles
 
-PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The profiles come with krilla (`crates/krilla/icc/` at the pinned revision `e750d27`), which compiles them into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2 and PDF/A-3) and `sRGB-v2-magic.icc`, with the matching grey profiles.
+PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The profiles come with krilla (`crates/krilla/icc/` at the pinned revision `e750d27`), which compiles them into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
 
 | Item    | Value                                                                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

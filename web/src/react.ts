@@ -88,4 +88,7 @@ export type {
     StyleLength,
     TableTotals,
     TextAlign,
+    XmpProperty,
+    XmpSchema,
+    XmpValue,
 } from './ir/ir.generated.ts'

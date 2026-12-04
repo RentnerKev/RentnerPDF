@@ -11,8 +11,18 @@ use serde::Deserialize;
 /// PDF/A writes an output intent with an embedded sRGB ICC profile and
 /// the conformance level in the XMP metadata. Levels `b` (basic) keep the
 /// visual appearance; levels `u` also require every glyph to map to
-/// Unicode, so text can be searched and copied. PDF/A-2 allows only
-/// PDF/A files as attachments; PDF/A-3 allows any file.
+/// Unicode, so text can be searched and copied; levels `a` (accessible)
+/// also write a tagged PDF and need `meta.lang` and alt text, like
+/// PDF/UA-1. PDF/A-1 (PDF 1.4) forbids transparency and attachments;
+/// PDF/A-2 allows only PDF/A files as attachments, which the engine cannot
+/// verify, so it refuses them; PDF/A-3 allows any file. PDF/A-4 (PDF 2.0)
+/// requires Unicode text; `pdf-a-4f` and `pdf-a-4e` allow attachments,
+/// `pdf-a-4` does not. PDF/A-4 cannot be combined with PDF/UA-1, which
+/// needs PDF 1.7 or earlier.
+///
+/// Letterheads are drawn again with the engine's own drawing operations,
+/// so the standard applies to them too; their text becomes shapes, and
+/// their fonts must be embedded.
 ///
 /// PDF/UA-1 (ISO 14289-1) writes a tagged PDF (see `tagged`) whose title
 /// viewers show in their title bar, with the PDF/UA identification in the
@@ -21,14 +31,28 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum Standard {
+    #[serde(rename = "pdf-a-1a")]
+    PdfA1a,
+    #[serde(rename = "pdf-a-1b")]
+    PdfA1b,
+    #[serde(rename = "pdf-a-2a")]
+    PdfA2a,
     #[serde(rename = "pdf-a-2b")]
     PdfA2b,
     #[serde(rename = "pdf-a-2u")]
     PdfA2u,
+    #[serde(rename = "pdf-a-3a")]
+    PdfA3a,
     #[serde(rename = "pdf-a-3b")]
     PdfA3b,
     #[serde(rename = "pdf-a-3u")]
     PdfA3u,
+    #[serde(rename = "pdf-a-4")]
+    PdfA4,
+    #[serde(rename = "pdf-a-4f")]
+    PdfA4f,
+    #[serde(rename = "pdf-a-4e")]
+    PdfA4e,
     #[serde(rename = "pdf-ua-1")]
     PdfUa1,
 }
@@ -38,22 +62,52 @@ impl Standard {
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::PdfA1a => "pdf-a-1a",
+            Self::PdfA1b => "pdf-a-1b",
+            Self::PdfA2a => "pdf-a-2a",
             Self::PdfA2b => "pdf-a-2b",
             Self::PdfA2u => "pdf-a-2u",
+            Self::PdfA3a => "pdf-a-3a",
             Self::PdfA3b => "pdf-a-3b",
             Self::PdfA3u => "pdf-a-3u",
+            Self::PdfA4 => "pdf-a-4",
+            Self::PdfA4f => "pdf-a-4f",
+            Self::PdfA4e => "pdf-a-4e",
             Self::PdfUa1 => "pdf-ua-1",
         }
     }
 
-    /// The PDF/A part (2 or 3), for standards of the PDF/A family.
+    /// The PDF/A part (1 to 4), for standards of the PDF/A family.
     #[must_use]
     pub fn pdfa_part(self) -> Option<u8> {
         match self {
-            Self::PdfA2b | Self::PdfA2u => Some(2),
-            Self::PdfA3b | Self::PdfA3u => Some(3),
+            Self::PdfA1a | Self::PdfA1b => Some(1),
+            Self::PdfA2a | Self::PdfA2b | Self::PdfA2u => Some(2),
+            Self::PdfA3a | Self::PdfA3b | Self::PdfA3u => Some(3),
+            Self::PdfA4 | Self::PdfA4f | Self::PdfA4e => Some(4),
             Self::PdfUa1 => None,
         }
+    }
+
+    /// Whether the standard requires a tagged PDF with a language and alt
+    /// text: the accessible PDF/A levels and PDF/UA-1.
+    #[must_use]
+    pub fn requires_tagging(self) -> bool {
+        matches!(
+            self,
+            Self::PdfA1a | Self::PdfA2a | Self::PdfA3a | Self::PdfUa1
+        )
+    }
+
+    /// Whether the standard allows attachments the engine can write:
+    /// PDF/A-3, PDF/A-4f and PDF/A-4e allow any file; PDF/UA-1 does not
+    /// restrict them.
+    #[must_use]
+    pub fn allows_attachments(self) -> bool {
+        matches!(
+            self,
+            Self::PdfA3a | Self::PdfA3b | Self::PdfA3u | Self::PdfA4f | Self::PdfA4e | Self::PdfUa1
+        )
     }
 }
 
@@ -71,24 +125,26 @@ pub struct Attachment {
     /// `factur-x.xml`; unique in the document.
     pub name: String,
     /// MIME type, for example `text/xml` or `application/pdf`. Required by
-    /// PDF/A-3.
+    /// PDF/A-3 and PDF/A-4.
     #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "mimeType")]
     #[cfg_attr(feature = "typescript", ts(as = "_", rename = "mimeType"))]
     pub mime_type: Option<String>,
-    /// A description viewers show next to the file. Required by PDF/A-3.
+    /// A description viewers show next to the file. Required by PDF/A-3 and
+    /// PDF/A-4.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub description: Option<String>,
     /// How the file relates to the document (`/AFRelationship`); default
-    /// `Unspecified`. Written in PDF/A-3, whose associated files carry it;
-    /// other PDFs (PDF 1.7) have no associated files.
+    /// `Unspecified`. Written in PDF/A-3 and PDF/A-4 (PDF 2.0), whose
+    /// associated files carry it; other PDFs (PDF 1.7) have no associated
+    /// files.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub relationship: Option<Relationship>,
     /// The file's modification date, in the format of `meta.creationDate`.
     /// The engine never reads the clock: without it the file has no date,
-    /// except in PDF/A-3, which requires one and gets the document's
+    /// except in PDF/A-3 and PDF/A-4, which get the document's
     /// `creationDate`.
     #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "modificationDate")]

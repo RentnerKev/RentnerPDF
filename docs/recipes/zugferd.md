@@ -1,8 +1,8 @@
 # ZUGFeRD and Factur-X invoices
 
-A ZUGFeRD (2.1 and later) or Factur-X invoice is a PDF/A-3 file that shows the invoice and carries it as machine-readable XML (UN/CEFACT CII, for example the EN 16931 profile). RentnerPDF renders the visible invoice, embeds the XML your billing system created and writes the Factur-X descriptor into the XMP metadata. It does not create or check the XML.
+A ZUGFeRD (2.1 and later) or Factur-X invoice is a PDF/A-3 file that shows the invoice and carries it as machine-readable XML (UN/CEFACT CII, for example the EN 16931 profile). RentnerPDF renders the visible invoice, on your existing stationery if you like, embeds the XML your billing system created and writes the Factur-X descriptor into the XMP metadata. It does not create or check the XML.
 
-Verified in CI: the `Standards` workflow runs this recipe with the synthetic EN 16931 invoice in [`fixtures/zugferd/factur-x.xml`](../../fixtures/zugferd/factur-x.xml) and validates the PDF and its XML with Mustang 2.26.0.
+Verified in CI: the `Standards` workflow runs this recipe with the synthetic EN 16931 invoice in [`fixtures/zugferd/factur-x.xml`](../../fixtures/zugferd/factur-x.xml) on the stationery in [`fixtures/pdf/letterhead.pdf`](../../fixtures/pdf/letterhead.pdf) and validates the PDF and its XML with Mustang 2.26.0.
 
 ## The invoice
 
@@ -23,6 +23,9 @@ import {
 // The invoice XML from your billing system. RentnerPDF does not create or
 // check it; it embeds the bytes as they are.
 const xml = await readFile('factur-x.xml')
+// The company's stationery, exported from any program with its fonts
+// embedded. PDF/A draws it again with the engine's own operations.
+const stationery = await readFile('letterhead.pdf')
 
 interface Item {
     readonly description: string
@@ -77,7 +80,11 @@ const invoice = (
         ]}
         facturX={{ conformanceLevel: 'EN 16931' }}
     >
-        <Page size="A4" className="p-[20mm] text-[10pt]">
+        <Page
+            size="A4"
+            letterhead={{ src: stationery }}
+            className="px-[20mm] pt-[45mm] pb-[25mm] text-[10pt]"
+        >
             <Text className="text-[8pt] text-gray-600">
                 Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt
             </Text>
@@ -127,9 +134,11 @@ The same props work with `@rentnerkev/pdf/react` and with the `document()` facto
 
 | Prop                  | What it does                                                                                                                                                                                                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `standard="pdf-a-3b"` | PDF/A-3 is the container ZUGFeRD and Factur-X require (`pdf-a-3u` works too). The engine validates while writing and fails with `STANDARD_VIOLATION` instead of producing an invalid file. PDF/A needs `creationDate`; the engine never reads the clock.                      |
+| `standard="pdf-a-3b"` | PDF/A-3 is the container ZUGFeRD and Factur-X require (`pdf-a-3u` and the tagged `pdf-a-3a` work too, also together with `pdf-ua-1`). The engine validates while writing and fails with `STANDARD_VIOLATION` instead of producing an invalid file. PDF/A needs `creationDate`; the engine never reads the clock.                      |
 | `attachments`         | Embeds the XML as it is. ZUGFeRD 2.1+ and Factur-X name it `factur-x.xml` (the XRechnung profile in ZUGFeRD uses `xrechnung.xml`). PDF/A-3 needs `mimeType` and `description`; without `modificationDate` the file gets the document's `creationDate`.                        |
-| `facturX`             | Writes `fx:DocumentType` (`INVOICE`), `fx:DocumentFileName`, `fx:Version` (`1.0`) and `fx:ConformanceLevel` with their PDF/A extension schema. `conformanceLevel` is the XML's profile: `MINIMUM`, `BASIC WL`, `BASIC`, `EN 16931`, `EXTENDED` or `XRECHNUNG`. Needs PDF/A-3. |
+| `facturX`             | Writes `fx:DocumentType` (`INVOICE`), `fx:DocumentFileName`, `fx:Version` (`1.0`) and `fx:ConformanceLevel` with their PDF/A extension schema. `conformanceLevel` is the XML's profile: `MINIMUM`, `BASIC WL`, `BASIC`, `EN 16931`, `EXTENDED` or `XRECHNUNG`. For `XRECHNUNG`, set `documentFileName: 'xrechnung.xml'` and attach the XML under that name. Needs PDF/A-3. |
+
+The descriptor is the same in every ZUGFeRD version from 2.1 and every Factur-X 1.0x version: their XMP namespace (`urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`) and `fx:Version` `1.0` have not changed, so the version of your XML decides which ZUGFeRD version the file is.
 
 `relationship` is the file's `/AFRelationship`. ZUGFeRD uses `Alternative` for the invoice profiles such as EN 16931; check the specification of your profile for the others (`MINIMUM` and `BASIC WL` are not complete invoices).
 
@@ -146,4 +155,5 @@ In this repository, the first command downloads veraPDF and Mustang with verifie
 
 - The engine checks the PDF side only. Check the XML (schema, business rules, sums that match the visible invoice) in your billing system or with Mustang before rendering. Whether an invoice meets legal requirements, such as the German e-invoicing obligation, is outside what a PDF engine can check.
 - ZUGFeRD 1.0 and 2.0 (`zugferd-invoice.xml` and their own XMP namespaces) are not supported; use ZUGFeRD 2.1 or later.
-- PDF/A does not allow letterheads (pages of other PDFs): draw the stationery with components, images or SVG.
+- Stationery from other programs works: under PDF/A the engine draws the letterhead page again with its own drawing operations. Its text becomes vector outlines that cannot be searched or copied, which suits a letterhead, and its fonts must be embedded; export the stationery with embedded fonts, or a letterhead fails with `STANDARD_VIOLATION`.
+- Factur-X and ZUGFeRD require PDF/A-3: the engine refuses `facturX` with PDF/A-4. Order-X (purchase orders) is not supported.

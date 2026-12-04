@@ -1,16 +1,21 @@
 // Validates RentnerPDF's standards output with the reference validators:
-// renders every corpus document (fixtures/documents) with a standard and
-// checks it with veraPDF; with `--zugferd` it also renders the ZUGFeRD
-// recipe (docs/recipes/zugferd.md) and checks it with Mustang. CI runs it in
-// the Standards workflow; locally it needs Java 17 or later.
+// renders every corpus document (fixtures/documents) and a letterhead sample
+// with a standard and checks them with veraPDF; with `--zugferd` it also
+// renders the ZUGFeRD recipe (docs/recipes/zugferd.md) and checks it with
+// Mustang. CI runs it in the Standards workflow; locally it needs Java 17 or
+// later.
 //
 //     bun scripts/validate-pdf.ts --install                  # download the validators once
 //     bun scripts/validate-pdf.ts --flavour 3b --zugferd     # PDF/A-3b corpus and ZUGFeRD sample
 //     bun scripts/validate-pdf.ts --flavour ua1              # PDF/UA-1 corpus
+//     bun scripts/validate-pdf.ts --all --zugferd            # every supported flavour
 //
 // `--flavour` takes veraPDF's flavour names; repeat it to check several.
-// PDF/A and PDF/UA do not allow letterheads (embedded PDF pages), so they
-// are left out of the corpus documents.
+// Documents with a standard draw letterheads again, so the corpus keeps
+// them; the letterhead sample (fixtures/pdf/letterhead-features.pdf) adds
+// the drawing features of stationery from other programs and custom XMP
+// metadata. Some documents use what PDF/A-1 forbids: the engine must refuse
+// exactly those (`refusals`) with STANDARD_VIOLATION.
 import { spawnSync } from 'node:child_process'
 import {
     copyFileSync,
@@ -27,7 +32,7 @@ import { parseArgs } from 'node:util'
 import {
     createEngine,
     type DocumentInput,
-    type PageInput,
+    RentnerPdfError,
     type Standard,
 } from '../web/src/index.ts'
 import { corpusDocuments } from '../web/src/tests/corpus/documents.tsx'
@@ -42,13 +47,42 @@ import {
     verifiedTool,
 } from './standards/tools.ts'
 
-/** veraPDF flavours and the standard the corpus is rendered with. */
-const flavours: Readonly<Record<string, Standard>> = {
-    '2b': 'pdf-a-2b',
-    '2u': 'pdf-a-2u',
-    '3b': 'pdf-a-3b',
-    '3u': 'pdf-a-3u',
-    ua1: 'pdf-ua-1',
+/** veraPDF flavours and the standard the corpus is rendered with, in order. */
+const flavours: ReadonlyMap<string, Standard> = new Map([
+    ['1a', 'pdf-a-1a'],
+    ['1b', 'pdf-a-1b'],
+    ['2a', 'pdf-a-2a'],
+    ['2b', 'pdf-a-2b'],
+    ['2u', 'pdf-a-2u'],
+    ['3a', 'pdf-a-3a'],
+    ['3b', 'pdf-a-3b'],
+    ['3u', 'pdf-a-3u'],
+    ['4', 'pdf-a-4'],
+    ['4f', 'pdf-a-4f'],
+    ['4e', 'pdf-a-4e'],
+    ['ua1', 'pdf-ua-1'],
+])
+
+/**
+ * The documents the engine refuses with STANDARD_VIOLATION under a flavour,
+ * and why. A refusal of any other document fails the check, and so does a
+ * listed document that renders, so the list stays current.
+ */
+const transparency = 'PDF/A-1 forbids transparency'
+const pdfA1Refusals: Readonly<Record<string, string>> = {
+    'flex-grid': transparency,
+    graphics: transparency,
+    themes: transparency,
+    's6-fonts': transparency,
+    letterhead: transparency,
+}
+const refusals: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    '1a': {
+        ...pdfA1Refusals,
+        'data-table':
+            'its structure tree needs an array longer than PDF/A-1 allows',
+    },
+    '1b': pdfA1Refusals,
 }
 
 /** The corpus documents carry no date; PDF/A needs one (PDF/UA keeps it). */
@@ -59,6 +93,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const { values } = parseArgs({
     options: {
         flavour: { type: 'string', multiple: true },
+        all: { type: 'boolean', default: false },
         zugferd: { type: 'boolean', default: false },
         out: { type: 'string' },
         tools: { type: 'string' },
@@ -69,11 +104,13 @@ const { values } = parseArgs({
 })
 
 const toolsDirectory = resolve(values.tools ?? defaultToolsDirectory)
-const selected = values.flavour ?? (values.install ? [] : ['3b'])
+const selected = values.all
+    ? [...flavours.keys()]
+    : (values.flavour ?? (values.install ? [] : ['3b']))
 for (const flavour of selected) {
-    if (flavours[flavour] === undefined) {
+    if (!flavours.has(flavour)) {
         throw new Error(
-            `unknown flavour ${flavour}; known: ${Object.keys(flavours).join(', ')}`,
+            `unknown flavour ${flavour}; known: ${[...flavours.keys()].join(', ')}`,
         )
     }
 }
@@ -129,19 +166,6 @@ const out = resolve(
 )
 mkdirSync(out, { recursive: true })
 
-const withoutLetterheads = (page: PageInput): PageInput => {
-    const result: PageInput = { ...page }
-    delete result.letterhead
-    for (const key of ['first', 'odd', 'even', 'last'] as const) {
-        const variant = result[key]
-        if (variant?.letterhead !== undefined) {
-            const { letterhead: _, ...rest } = variant
-            result[key] = rest
-        }
-    }
-    return result
-}
-
 const withStandard = (
     document: DocumentInput,
     standard: Standard,
@@ -151,32 +175,107 @@ const withStandard = (
         ...document.meta,
         creationDate: document.meta?.creationDate ?? creationDate,
     },
-    pages: document.pages.map(withoutLetterheads),
     standards: [standard],
 })
+
+/**
+ * Two letter pages on stationery with every drawing feature the engine
+ * redraws, and an archive schema in the XMP metadata.
+ */
+const letterhead = readFileSync(
+    resolve(root, 'fixtures/pdf/letterhead-features.pdf'),
+)
+const letterheadSample: DocumentInput = {
+    meta: {
+        title: 'Letter on imported stationery',
+        lang: 'en',
+        xmp: [
+            {
+                namespace: 'https://example.com/ns/archive/1.0/',
+                prefix: 'archive',
+                name: 'Archive schema',
+                properties: [
+                    {
+                        name: 'recordId',
+                        value: 'R-2026-0042',
+                        description: 'The record in the archive',
+                    },
+                    {
+                        name: 'pages',
+                        value: 2,
+                        description: 'The number of pages',
+                    },
+                    {
+                        name: 'final',
+                        value: true,
+                        description: 'Whether the letter is final',
+                    },
+                    {
+                        name: 'tags',
+                        value: ['letter', 'customer'],
+                        description: 'Search tags',
+                    },
+                ],
+            },
+        ],
+    },
+    pages: ['Dear customer,', 'Kind regards'].map((text) => ({
+        letterhead: { src: letterhead },
+        className: 'p-[30mm]',
+        children: [{ t: 'text', text }],
+    })),
+}
+
+const samples: readonly { name: string; document: DocumentInput }[] = [
+    ...corpusDocuments.map(({ name }) => ({
+        name,
+        document: fixtureDocument(name, 'documents'),
+    })),
+    { name: 'letterhead', document: letterheadSample },
+]
 
 // The corpus engine: the S6 typography documents need the corpus fonts.
 const engine = await createEngine({ fonts: corpusFonts, theme: corpusTheme })
 let failed = false
 
 for (const flavour of selected) {
-    const standard = flavours[flavour] as Standard
+    const standard = flavours.get(flavour) as Standard
     const directory = join(out, flavour)
     mkdirSync(directory, { recursive: true })
+    const expected = refusals[flavour] ?? {}
     // oxlint-disable-next-line no-await-in-loop -- one flavour after another; its documents render in parallel
-    const files = await Promise.all(
-        corpusDocuments.map(async ({ name }) => {
-            const document = withStandard(
-                fixtureDocument(name, 'documents'),
-                standard,
-            )
-            const file = join(directory, `${name}.pdf`)
-            writeFileSync(file, await engine.render(document))
-            return file
+    const rendered = await Promise.all(
+        samples.map(async ({ name, document }) => {
+            const reason = expected[name]
+            try {
+                const pdf = await engine.render(withStandard(document, standard))
+                if (reason !== undefined) {
+                    failed = true
+                    console.error(
+                        `${name} renders as ${standard} now; remove it from the refusals (${reason})`,
+                    )
+                    return undefined
+                }
+                const file = join(directory, `${name}.pdf`)
+                writeFileSync(file, pdf)
+                return file
+            } catch (error) {
+                const violation =
+                    error instanceof RentnerPdfError &&
+                    error.code === 'STANDARD_VIOLATION'
+                if (reason !== undefined && violation) {
+                    console.log(`${name}: refused as ${standard}, ${reason}`)
+                } else {
+                    failed = true
+                    console.error(`${name} fails as ${standard}: ${String(error)}`)
+                }
+                return undefined
+            }
         }),
     )
+    const files = rendered.filter((file) => file !== undefined)
     console.log(
-        `veraPDF ${verapdf.version}, flavour ${flavour}: ${files.length} corpus documents`,
+        `veraPDF ${verapdf.version}, flavour ${flavour}: ${files.length} documents`,
     )
     const result = spawnSync(
         java,
@@ -221,11 +320,16 @@ for (const flavour of selected) {
 }
 
 if (mustangJar !== undefined) {
-    // Runs the recipe as the docs show it, in a directory with its XML.
+    // Runs the recipe as the docs show it, in a directory with its XML and
+    // stationery.
     const workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-zugferd-'))
     copyFileSync(
         resolve(root, 'fixtures/zugferd/factur-x.xml'),
         join(workspace, 'factur-x.xml'),
+    )
+    copyFileSync(
+        resolve(root, 'fixtures/pdf/letterhead.pdf'),
+        join(workspace, 'letterhead.pdf'),
     )
     const cwd = process.cwd()
     process.chdir(workspace)

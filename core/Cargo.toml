@@ -59,6 +59,12 @@ gif = "0.14.2"
 # miniz_oxide to inflate streams in bounded steps (the version flate2 uses).
 hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"] }
 miniz_oxide = "0.9.1"
+# Letterheads in documents with a standard (PDF/A, PDF/UA): krilla does not
+# embed PDF pages there, so the engine interprets the page and draws it
+# again with krilla's own drawing API, which krilla validates. The same
+# version as hayro-syntax and the visual suite's hayro. The embedded
+# standard fonts and CMaps stay off: the engine passes its own resolvers.
+hayro-interpret = { version = "0.9.0", default-features = false }
 # XML parser for the SVG converter. SVG documents disable DTD processing.
 roxmltree = "0.21.2"
 # Base64 `data:` URLs of images inside SVGs.

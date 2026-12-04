@@ -28,7 +28,7 @@ pub enum ErrorCode {
     /// The render was cancelled through its [`CancelToken`](crate::CancelToken).
     Aborted,
     /// The document uses something the standard it selects forbids, for
-    /// example a letterhead in PDF/A or a character without a glyph.
+    /// example an attachment in PDF/A-2 or a character without a glyph.
     StandardViolation,
     /// A bug in the engine or one of its dependencies.
     Internal,
