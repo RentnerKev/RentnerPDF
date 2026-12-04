@@ -28,6 +28,7 @@ use shapes::{Borders, Bounds, Radii};
 use super::fields::Facts;
 use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
+use super::placements::painted_children;
 use super::regions::RegionPaint;
 use super::structure::{Tagging, key};
 use super::text::TextLeaf;
@@ -758,18 +759,7 @@ impl Painter<'_, '_> {
                 self.lines(id, leaf, x, top, 0..leaf.lines.lines.len());
             }
             BoxKind::Image(leaf) => self.image(id, leaf, x, y),
-            BoxKind::Container => {
-                let content_y = y + node.content_offset;
-                for &child in &node.children {
-                    let child_node = self.tree.node(child);
-                    if child_node.is_out_of_flow() {
-                        continue;
-                    }
-                    let (dx, dy) = child_node.flow.offset;
-                    let location = child_node.layout.location;
-                    self.subtree(child, x + location.x + dx, content_y + location.y + dy);
-                }
-            }
+            BoxKind::Container => {}
             BoxKind::Table(table) => {
                 // Rows first, then cells, so cells spanning rows stay on top.
                 for row in &table.rows {
@@ -787,27 +777,9 @@ impl Painter<'_, '_> {
                         true,
                     );
                 }
-                for row in &table.rows {
-                    let row_node = self.tree.node(row.id);
-                    if row_node.is_hidden() {
-                        continue;
-                    }
-                    let row_x = x + row_node.layout.location.x;
-                    let row_y = y + row_node.layout.location.y;
-                    for cell in table.row_cells(row) {
-                        let cell_node = self.tree.node(cell.id);
-                        let (dx, dy) = cell_node.flow.offset;
-                        let location = cell_node.layout.location;
-                        self.subtree(cell.id, row_x + location.x + dx, row_y + location.y + dy);
-                    }
-                }
             }
         }
-        for hoisted in &node.hoisted {
-            let child = BoxId::from_node(*hoisted);
-            let location = self.tree.node(child).layout.location;
-            self.subtree(child, x + location.x, y + location.y);
-        }
+        painted_children(self.tree, id, x, y, |child, x, y| self.subtree(child, x, y));
         if clipped {
             self.items.push(DisplayItem::PopClip);
         }

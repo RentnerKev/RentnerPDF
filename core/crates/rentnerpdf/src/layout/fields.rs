@@ -9,12 +9,13 @@
 //! values; body text takes the values of the page it starts on, and a
 //! changed value lays the document out again (bounded, see `layout`).
 
-use crate::error::Error;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::paginate::{FragmentKind, Pagination};
+use super::placements::reference_pages;
 use super::tree::{BoxId, BoxKind, BoxTree};
+use crate::error::{Error, ErrorCode};
 use crate::ir::{MarkerSelect, PageNumberFormat, PageScope};
 
 /// A piece of text with placeholders, with marker names as indices into
@@ -24,6 +25,7 @@ pub(super) enum Segment {
     Text(String),
     /// The page's number; `None` takes its template's numbering format.
     PageNumber(Option<PageNumberFormat>),
+    PageReference(String, Option<PageNumberFormat>),
     TotalPages(PageScope, PageNumberFormat),
     Marker(usize, MarkerSelect),
 }
@@ -78,9 +80,10 @@ impl MarkerValues {
 /// The facts of every page.
 pub(super) struct Facts {
     pub(super) pages: Vec<PageFacts>,
-    /// Where each text with placeholders in the body starts: the page of
-    /// its first fragment.
+    /// Where each text with placeholders starts. Includes regions when
+    /// resolving page references.
     pub(super) first_pages: HashMap<BoxId, usize>,
+    anchor_pages: HashMap<String, usize>,
 }
 
 impl Facts {
@@ -113,7 +116,37 @@ impl Facts {
                     .get(name)
                     .map_or("", |values| values.select(select))
             },
+            |target| {
+                let page = *self.anchor_pages.get(target)?;
+                let facts = self.pages.get(page)?;
+                Some((facts.number, facts.format))
+            },
         )
+    }
+
+    /// A target may be absent from an intermediate pass when a variant is
+    /// inactive. Report unplaced targets of visible references once stable.
+    pub(super) fn validate_references(&self, tree: &BoxTree) -> Result<(), Error> {
+        for &id in &tree.reference_fields {
+            if !self.first_pages.contains_key(&id) {
+                continue;
+            }
+            let Some(fields) = tree.node(id).text().and_then(|leaf| leaf.fields.as_ref()) else {
+                continue;
+            };
+            for (index, segment) in fields.segments.iter().enumerate() {
+                if let Segment::PageReference(target, _) = segment
+                    && !self.anchor_pages.contains_key(target)
+                {
+                    return Err(Error::new(
+                        ErrorCode::InvalidDocument,
+                        format!("the page reference target #{target} has no placed destination"),
+                    )
+                    .at(format!("{}.text[{index}].target", tree.path(id))));
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -137,6 +170,7 @@ pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> Result<String, Erro
                 .and_then(Option::as_deref)
                 .unwrap_or("")
         },
+        |_| None,
     )
 }
 
@@ -147,6 +181,7 @@ fn fill_text<'a>(
     format: PageNumberFormat,
     count: impl Fn(PageScope) -> usize,
     marker: impl Fn(usize, MarkerSelect) -> &'a str,
+    reference: impl Fn(&str) -> Option<(u64, PageNumberFormat)>,
 ) -> Result<String, Error> {
     let mut text = String::new();
     for segment in segments {
@@ -161,6 +196,11 @@ fn fill_text<'a>(
         };
         match segment {
             Segment::PageNumber(own) => push_number(number, own.unwrap_or(format))?,
+            Segment::PageReference(target, own) => match reference(target) {
+                Some((number, format)) => push_number(number, own.unwrap_or(format))?,
+                // A provisional value for measuring unresolved references.
+                None => push_field(&mut text, "?", limit)?,
+            },
             Segment::TotalPages(scope, own) => push_number(count(*scope) as u64, *own)?,
             Segment::Text(literal) => push_field(&mut text, literal, limit)?,
             Segment::Marker(name, select) => push_field(&mut text, marker(*name, *select), limit)?,
@@ -241,10 +281,15 @@ struct Assignment<'t> {
     at_start: bool,
 }
 
-/// Collects the facts of every page: numbers, counts and markers.
+/// Collects each page's numbers, counts, markers and referenced destinations.
 pub(super) fn collect(tree: &BoxTree, pagination: &Pagination) -> Facts {
     let mut pages = Vec::with_capacity(pagination.pages.len());
-    let mut first_pages = HashMap::new();
+    let has_references = !tree.reference_fields.is_empty();
+    let (anchor_pages, mut first_pages) = if has_references {
+        reference_pages(tree, pagination)
+    } else {
+        Default::default()
+    };
     let mut current: Vec<Option<Arc<str>>> = vec![None; tree.marker_names.len()];
     let mut number: u64 = 0;
     for (index, page) in pagination.pages.iter().enumerate() {
@@ -260,13 +305,13 @@ pub(super) fn collect(tree: &BoxTree, pagination: &Pagination) -> Facts {
             _ => number + 1,
         };
         let mut assignments = Vec::new();
-        if tree.has_dynamic_content {
+        if tree.has_dynamic_content && (!has_references || !tree.marker_names.is_empty()) {
             let mut walker = Walker {
                 tree,
                 page: index,
                 content_seen: false,
                 assignments: &mut assignments,
-                first_pages: &mut first_pages,
+                first_pages: (!has_references).then_some(&mut first_pages),
             };
             for fragment in &page.fragments {
                 walker.fragment(fragment.node, &fragment.kind);
@@ -313,7 +358,11 @@ pub(super) fn collect(tree: &BoxTree, pagination: &Pagination) -> Facts {
         }
         start = end;
     }
-    Facts { pages, first_pages }
+    Facts {
+        pages,
+        first_pages,
+        anchor_pages,
+    }
 }
 
 /// Walks one page's fragments (and the subtrees of atomic ones) for
@@ -323,7 +372,7 @@ struct Walker<'t, 'a> {
     page: usize,
     content_seen: bool,
     assignments: &'a mut Vec<Assignment<'t>>,
-    first_pages: &'a mut HashMap<BoxId, usize>,
+    first_pages: Option<&'a mut HashMap<BoxId, usize>>,
 }
 
 impl<'t> Walker<'t, '_> {
@@ -361,10 +410,11 @@ impl<'t> Walker<'t, '_> {
                 at_start: !self.content_seen,
             });
         }
-        if let BoxKind::Text(leaf) = &node.kind
+        if let Some(first_pages) = self.first_pages.as_deref_mut()
+            && let BoxKind::Text(leaf) = &node.kind
             && leaf.fields.is_some()
         {
-            self.first_pages.entry(id).or_insert(self.page);
+            first_pages.entry(id).or_insert(self.page);
         }
     }
 

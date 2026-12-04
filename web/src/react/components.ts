@@ -5,6 +5,7 @@
 // the render's registry; the markup holds their indices.
 import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
+import { tocEntryParts } from '../components/toc-entry.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
     AnchorProps,
@@ -19,12 +20,14 @@ import type {
     MarkerProps,
     PageBreakProps,
     PageNumberProps,
+    PageReferenceProps,
     PageProps,
     PageVariantProps,
     RowProps,
     SvgProps,
     TableProps,
     TextProps,
+    TocEntryProps,
     TotalPagesProps,
     UntypedTableColumn,
     ViewProps,
@@ -44,6 +47,7 @@ import {
     page,
     pageBreak,
     pageNumber,
+    pageReference,
     row,
     svg,
     table,
@@ -295,9 +299,8 @@ export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
 )
 
 /**
- * A paragraph of text; its string and number children are concatenated,
- * and `PageNumber`, `TotalPages` and `Marker` placeholders are filled in
- * per page.
+ * A paragraph of text. The engine joins string and number children and
+ * resolves `PageNumber`, `PageReference`, `TotalPages` and `Marker` per page.
  */
 export const Text = /*#__PURE__*/ component<TextProps<ReactNode>>(
     'Text',
@@ -496,6 +499,30 @@ export const PageNumber = /*#__PURE__*/ component<PageNumberProps>(
         return element(registry, 'rpdf-page-number', pageNumber(props))
     },
 )
+
+/** The page number of a destination, inside a `Text`. */
+export const PageReference = /*#__PURE__*/ component<PageReferenceProps>(
+    'PageReference',
+    (props, registry) => {
+        noChildren('PageReference', props)
+        return element(registry, 'rpdf-page-reference', pageReference(props))
+    },
+)
+
+/** A clickable contents row with the destination's page number. */
+export function TocEntry(props: TocEntryProps): ReactElement {
+    const { link: linkProps, label, number, reference } = tocEntryParts(props)
+    return React.createElement(
+        Link,
+        linkProps,
+        React.createElement(Text, label),
+        React.createElement(
+            Text,
+            number,
+            React.createElement(PageReference, reference),
+        ),
+    )
+}
 
 /** The number of pages of the document (or of the page template with `scope="section"`). */
 export const TotalPages = /*#__PURE__*/ component<TotalPagesProps>(

@@ -17,10 +17,10 @@
 //!    keep and break rules and wrap diagnostics, in the content area its
 //!    header and footer leave.
 //! 5. `fields` and `regions`: the facts of every page (numbers, counts,
-//!    markers); headers and footers are filled with them and painted per
-//!    page. When a header or footer needs more room than was reserved, or a
-//!    text with placeholders in the content changes, the document is laid
-//!    out again with the new values (at most [`MAX_PASSES`] times).
+//!    markers and anchor pages); headers and footers are filled with them and
+//!    painted per page. When a header or footer needs more room than was
+//!    reserved, or a text with placeholders in the content changes, the
+//!    document is laid out again until stable or the pass limit is reached.
 //! 6. `paint`: page fragments become the display list; running sums of
 //!    tables are shaped for each page in between (`table`).
 //! 7. `structure`: tagged documents get a structure tree, built from the
@@ -33,6 +33,7 @@ mod image;
 mod paginate;
 mod paint;
 mod paint_style;
+mod placements;
 mod regions;
 mod sizing;
 mod structure;
@@ -47,7 +48,7 @@ use std::collections::HashSet;
 use crate::assets::Assets;
 use crate::diagnostic::WrapDiagnostic;
 use crate::display::DisplayList;
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 use crate::ir::Document;
 use crate::parallel::Parallel;
 use crate::style::DocumentStyles;
@@ -62,11 +63,13 @@ use structure::Tagging;
 use template::{Area, Place};
 use tree::BoxTree;
 
-/// How often a document is laid out at most: the first pass measures
-/// placeholders with estimates; later passes use the values the previous
-/// pass found. Values that still change in the last pass are painted
-/// anyway (a header may then overlap the content).
+/// The legacy cap for documents with only page numbers, counts or markers.
+/// These fields may still be filled when painting the last layout.
 const MAX_PASSES: usize = 3;
+
+/// References can move other targets when they wrap, so allow additional
+/// passes. A document with references must reach a fixed point before output.
+const MAX_REFERENCE_PASSES: usize = 8;
 
 pub(crate) struct LayoutOutput {
     pub(crate) display: DisplayList,
@@ -83,7 +86,8 @@ pub(crate) struct LayoutOutput {
 /// [`ErrorCode::LimitExceeded`](crate::ErrorCode::LimitExceeded) beyond
 /// `limits.max_pages` pages or `limits.max_text_bytes` in a text,
 /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) when a
-/// header and footer leave no room for content and
+/// header and footer leave no room for content, a visible page reference has
+/// no placed target or its layout does not converge, and
 /// [`ErrorCode::Aborted`](crate::ErrorCode::Aborted) once the render is
 /// cancelled (checked for every paragraph and page).
 pub(crate) fn layout(
@@ -181,7 +185,7 @@ struct Run {
 }
 
 /// Builds, sizes and paginates `document`, again while headers, footers or
-/// placeholders in the content change (bounded by [`MAX_PASSES`]). The
+/// placeholders in the content change (bounded by the pass limit). The
 /// computed styles are dropped once the box tree holds what layout needs:
 /// a large data table has a style per cell.
 fn run(
@@ -201,6 +205,12 @@ fn run(
     // The height kept for each header and footer; it only grows, so the
     // passes converge.
     let mut reserved = vec![0.0_f32; tree.regions.len()];
+    let has_references = !tree.reference_fields.is_empty();
+    let max_passes = if has_references {
+        MAX_REFERENCE_PASSES
+    } else {
+        MAX_PASSES
+    };
     let mut pass = 1;
     loop {
         // Sizing has no checks of its own; check around its steps.
@@ -259,7 +269,14 @@ fn run(
                 again = true;
             }
         }
-        if !again || pass >= MAX_PASSES {
+        if !again || pass == max_passes {
+            if has_references && again {
+                return Err(Error::new(
+                    ErrorCode::InvalidDocument,
+                    format!("pagination did not converge after {max_passes} passes while resolving page references"),
+                ));
+            }
+            facts.validate_references(&tree)?;
             tree.drop_caches();
             return Ok(Run {
                 tree,

@@ -19,8 +19,8 @@ use serde::de::{MapAccess, Unexpected, Visitor};
 use serde::{Deserialize, Deserializer};
 
 pub use fields::{
-    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat, PageScope,
-    Placeholder, TextContent, TextPart, TotalPagesField,
+    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat, PageReferenceField,
+    PageScope, Placeholder, TextContent, TextPart, TotalPagesField,
 };
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{

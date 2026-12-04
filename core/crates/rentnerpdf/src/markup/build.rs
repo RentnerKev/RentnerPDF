@@ -353,7 +353,7 @@ impl<'a> Builder<'a> {
                 }
                 (State::Cell(Box::new(cell), Box::default()), debug)
             }
-            Kind::PageNumber | Kind::TotalPages | Kind::Marker => {
+            Kind::PageNumber | Kind::PageReference | Kind::TotalPages | Kind::Marker => {
                 let (field, debug) = element::placeholder(kind, attributes).map_err(at)?;
                 (State::Field(field), debug)
             }
@@ -476,7 +476,7 @@ impl<'a> Builder<'a> {
                 Ok(Segment::TextPart(parts.next_index()))
             }
             (State::Text(..), _) => misplaced(format!(
-                "<Text> children must be strings, numbers and the placeholders <PageNumber>, <TotalPages> and <Marker>; nested elements such as {} are not supported yet",
+                "<Text> accepts strings, numbers and placeholders. Found {}.",
                 kind.component()
             )),
             (State::Cell(_, content), _) if kind.is_placeholder() => {

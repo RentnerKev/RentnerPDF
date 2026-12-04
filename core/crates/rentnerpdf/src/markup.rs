@@ -17,8 +17,9 @@
 //! - Elements `rpdf-document`, `rpdf-page`, `rpdf-slot` (a page's `header`,
 //!   `footer`, `first.header` … `last.footer`), `rpdf-view`, `rpdf-text`,
 //!   `rpdf-image`, `rpdf-svg`, `rpdf-table`, `rpdf-row`, `rpdf-cell` and the
-//!   placeholders `rpdf-page-number`, `rpdf-total-pages`, `rpdf-marker`; any
-//!   other element is an error. Attributes are the IR fields in kebab case
+//!   placeholders `rpdf-page-number`, `rpdf-page-reference`, `rpdf-total-pages`
+//!   and `rpdf-marker`. Any other element is an error. Attributes are the IR
+//!   fields in kebab case
 //!   (`class` for `className`, `style-json` for `style`, `cell-class-name`,
 //!   …): strings as they are, booleans as `""`/`"true"`/`"false"`, integers
 //!   in decimal, structured values as JSON read with the JSON IR's rules.

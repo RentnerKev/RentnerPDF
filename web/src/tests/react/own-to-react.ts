@@ -6,6 +6,7 @@
 import { createElement, Fragment as ReactFragment, type ReactNode } from 'react'
 import { hostName } from '../../components/host.ts'
 import type { HostName } from '../../components/Types/host.ts'
+import { TocEntry, type TocEntryProps } from '../../index.ts'
 import { pageVariantNames } from '../../ir/page-variants.ts'
 import { Fragment, isElement } from '../../jsx/element.ts'
 import * as components from '../../react/components.ts'
@@ -88,6 +89,9 @@ export function toReact(node: unknown): ReactNode {
     const children = toReact(props.children)
     if (node.type === Fragment) {
         return createElement(ReactFragment, null, children)
+    }
+    if (node.type === TocEntry) {
+        return createElement(components.TocEntry, node.props as TocEntryProps)
     }
     const name = hostName(node.type)
     if (name !== undefined) {

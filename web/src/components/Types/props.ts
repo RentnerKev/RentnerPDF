@@ -354,6 +354,20 @@ export interface PageNumberProps {
     readonly format?: PageNumberFormat
 }
 
+/** A page number from an internal destination. */
+export interface PageReferenceProps {
+    /** The destination node's `id`. */
+    readonly target: string
+    /** Defaults to the destination page's numbering format. */
+    readonly format?: PageNumberFormat
+}
+
+/** A linked row for a table of contents. */
+export interface TocEntryProps
+    extends Omit<LinkAttributes, 'href'>, PageReferenceProps {
+    readonly label: string
+}
+
 /** The number of pages of the document, or of the page template (`'section'`). */
 export interface TotalPagesProps {
     /** Default `'document'`. */
@@ -668,12 +682,12 @@ export interface DocumentProps<TNode> extends DocumentAttributes {
 
 export interface PageProps<TNode>
     extends PageAttributes, PageRegionProps<TNode> {
-    /** Content elements: `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak`, `Keep`. */
+    /** Content elements such as `View`, `Text`, `Table`, `Link`, `Anchor` and `TocEntry`. */
     readonly children?: TNode
 }
 
 export interface ViewProps<TNode> extends ViewAttributes {
-    /** Content elements: `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak`, `Keep`. */
+    /** Content elements such as `View`, `Text`, `Table`, `Link`, `Anchor` and `TocEntry`. */
     readonly children?: TNode
 }
 
@@ -731,7 +745,7 @@ export interface KeepProps<TNode> extends KeepAttributes {
 export interface TextProps<TNode> extends TextAttributes {
     /**
      * Strings and numbers, concatenated, and the placeholders `PageNumber`,
-     * `TotalPages` and `Marker`; components inside `Text` may return them
+     * `PageReference`, `TotalPages` and `Marker`; components inside `Text` may return them
      * too. Nested elements such as `View` or a nested `Text` are not part of
      * the IR and fail with `INVALID_DOCUMENT`.
      */

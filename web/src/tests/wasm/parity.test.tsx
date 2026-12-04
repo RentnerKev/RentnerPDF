@@ -5,22 +5,38 @@ import { createElement as createReactElement } from 'react'
 import {
     createEngine,
     Document,
+    document as makeDocument,
     type DocumentInput,
     type Engine,
     Image,
     Keep,
     Page,
+    page,
     PageBreak,
+    PageReference,
+    pageReference,
     RentnerPdfError,
+    renderToIrSync,
     Svg,
     Text,
+    text,
+    TocEntry,
+    tocEntry,
     View,
+    view,
 } from '../../index.ts'
 import { internalsOf } from '../../engine/markup.ts'
 import { renderToPdf } from '../../react.ts'
 import { corpusDocuments } from '../corpus/documents.tsx'
 import { corpusFonts, corpusTheme } from '../corpus/theme.ts'
-import { fixture, fixtureDocument, notoSans, pageCount } from '../fixtures.ts'
+import {
+    fixture,
+    fixtureDocument,
+    notoSans,
+    pageCount,
+    pdfText,
+} from '../fixtures.ts'
+import { toReact } from '../react/own-to-react.ts'
 import { Invoice as ReactInvoice } from '../react/scenarios/invoice.react.tsx'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
@@ -243,6 +259,79 @@ describe('WebAssembly backend', () => {
             expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
         })
     }
+
+    test('resolves a moving contents destination in factories, JSX and React', async () => {
+        const [native, wasm] = await engines()
+        const entryProps = {
+            target: 'terms',
+            label: 'Terms & conditions',
+            format: 'decimal',
+        } as const
+        const pageProps = {
+            size: { width: 120, height: 56 },
+            numbering: { start: 12, format: 'upper-roman' },
+            className: 'text-[10pt] leading-[10pt]',
+        } as const
+        const referenceStyle = { className: 'w-[27pt]' }
+        const spacerStyle = { className: 'h-[25pt]' }
+        const element = (
+            <Document>
+                <Page {...pageProps}>
+                    <TocEntry {...entryProps} />
+                    <Text {...referenceStyle}>
+                        See <PageReference target="terms" />
+                    </Text>
+                    <View {...spacerStyle} />
+                    <Text id="terms" role="h1">
+                        Terms
+                    </Text>
+                </Page>
+            </Document>
+        )
+        const entry = tocEntry(entryProps)
+        const spacer = view(spacerStyle)
+        const heading = text({ id: 'terms', role: 'h1' }, 'Terms')
+        const input = makeDocument({}, [
+            page(pageProps, [
+                entry,
+                text(referenceStyle, ['See ', pageReference({ target: 'terms' })]),
+                spacer,
+                heading,
+            ]),
+        ])
+        expect(renderToIrSync(element)).toEqual(input)
+
+        const [label, number] = entry.children
+        const withNumbers = (entryNumber: string, referenceText: string) =>
+            makeDocument({}, [
+                page(pageProps, [
+                    {
+                        ...entry,
+                        children: [label, { ...number, text: entryNumber }],
+                    },
+                    text(referenceStyle, referenceText),
+                    spacer,
+                    heading,
+                ]),
+            ])
+        const firstPass = native.renderSync(withNumbers('?', 'See ?'))
+        expect(pageCount(firstPass)).toBe(1)
+        const expected = native.renderSync(withNumbers('13', 'See XIII'))
+        const results = await Promise.all([
+            native.render(input),
+            native.render(element),
+            wasm.render(element),
+            renderToPdf(toReact(element), { engine: native }),
+            renderToPdf(toReact(element), { engine: wasm }),
+        ])
+        for (const pdf of results) {
+            expect(Buffer.compare(pdf, expected)).toBe(0)
+        }
+        expect(pageCount(expected)).toBe(2)
+        expect(pdfText(expected)).toContain('/Dest(terms)')
+        expect(pdfText(expected)).toContain('/Dests<</Names[(terms)')
+        expect(pdfText(expected)).toContain('/Title(Terms)')
+    })
 
     test('renders the React path like the native backend', async () => {
         const [native, wasm] = await engines()

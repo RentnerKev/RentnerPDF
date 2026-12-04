@@ -236,6 +236,8 @@ pub(super) struct BoxTree {
     pub(super) max_text_bytes: usize,
     /// Texts with placeholders in the content (not in headers or footers).
     pub(super) body_fields: Vec<BoxId>,
+    /// Texts with page references, including those in page regions.
+    pub(super) reference_fields: Vec<BoxId>,
     /// Whether the content sets markers or has texts with placeholders.
     pub(super) has_dynamic_content: bool,
     /// Taffy's measurement cache of every box, by box index, while the
@@ -282,6 +284,7 @@ impl BoxTree {
                 marker_first_values: Vec::new(),
                 max_text_bytes: text.limits.max_text_bytes,
                 body_fields: Vec::new(),
+                reference_fields: Vec::new(),
                 has_dynamic_content: false,
                 caches: Vec::new(),
             },
@@ -673,6 +676,9 @@ impl Builder<'_> {
                 TextPart::Field(Placeholder::PageNumber(field)) => {
                     Segment::PageNumber(field.format)
                 }
+                TextPart::Field(Placeholder::PageReference(field)) => {
+                    Segment::PageReference(field.target.clone(), field.format)
+                }
                 TextPart::Field(Placeholder::TotalPages(field)) => Segment::TotalPages(
                     field.scope.unwrap_or_default(),
                     field.format.unwrap_or_default(),
@@ -788,6 +794,11 @@ impl Builder<'_> {
                     let mut leaf =
                         TextLeaf::unshaped(self.fonts, text_style, text.lang.as_deref().or(lang));
                     let has_fields = segments.is_some();
+                    let has_references = segments.as_ref().is_some_and(|segments| {
+                        segments
+                            .iter()
+                            .any(|segment| matches!(segment, Segment::PageReference(..)))
+                    });
                     leaf.fields = segments.map(|segments| {
                         Box::new(FieldText {
                             segments,
@@ -821,6 +832,9 @@ impl Builder<'_> {
                                 self.mark_dynamic(id);
                             }
                         }
+                    }
+                    if has_references {
+                        self.tree.reference_fields.push(id);
                     }
                     self.markers(id, &text.markers, Some(&text.text));
                     id
