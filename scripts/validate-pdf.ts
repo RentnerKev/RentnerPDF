@@ -248,7 +248,9 @@ for (const flavour of selected) {
         samples.map(async ({ name, document }) => {
             const reason = expected[name]
             try {
-                const pdf = await engine.render(withStandard(document, standard))
+                const pdf = await engine.render(
+                    withStandard(document, standard),
+                )
                 if (reason !== undefined) {
                     failed = true
                     console.error(
@@ -267,7 +269,9 @@ for (const flavour of selected) {
                     console.log(`${name}: refused as ${standard}, ${reason}`)
                 } else {
                     failed = true
-                    console.error(`${name} fails as ${standard}: ${String(error)}`)
+                    console.error(
+                        `${name} fails as ${standard}: ${String(error)}`,
+                    )
                 }
                 return undefined
             }

@@ -114,7 +114,7 @@ const confirmation = document(
 | `background`                                                 | `letterhead: { src: pdfBytes }` draws a page of an existing PDF behind every page; drawn backgrounds have no equivalent         |
 | `watermark`, `patterns`                                      | No equivalent                                                                                                                   |
 | `pageBreakBefore` callback                                   | No callback: `keep()`, `keep({ withNext: true })`, `widows-*`/`orphans-*`; `renderDetailed()` explains every break it made      |
-| `subset: 'PDF/A-3b'`, `version`                              | `standard: 'pdf-a-3b'` (PDF/A-1 to PDF/A-4, for example `'pdf-a-2b'` or `'pdf-a-4f'`) ([PDF/A](usage.md#pdfa-and-attachments))        |
+| `subset: 'PDF/A-3b'`, `version`                              | `standard: 'pdf-a-3b'` (PDF/A-1 to PDF/A-4, for example `'pdf-a-2b'` or `'pdf-a-4f'`) ([PDF/A](usage.md#pdfa-and-attachments))  |
 | `subset: 'PDF/UA'`, `tagged`, `displayTitle`                 | `standard: 'pdf-ua-1'` or `tagged: true`; the structure tree comes from roles ([accessibility](usage.md#accessibility))         |
 | `files`, `attachments`, the `attachment` node                | `attachments` on the document, with `mimeType`, `description` and `relationship`; no file-attachment annotations                |
 | `compress`, `userPassword`, `ownerPassword`, `permissions`   | Always compressed; encryption is not on the roadmap                                                                             |
