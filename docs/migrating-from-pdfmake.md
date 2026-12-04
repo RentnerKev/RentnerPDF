@@ -303,16 +303,16 @@ const order = document({ title: 'Order', lang: 'en' }, [
 ])
 ```
 
-| pdfmake                                                    | RentnerPDF                                                                                                              |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `widths: ['*', 'auto', 80, '25%']`                         | `columns: [{ width: '1fr' }, { width: 'auto' }, { width: 80 }, { width: '25%' }]`; also `'30mm'`, `'min-content'`       |
-| `headerRows: 1`                                            | `row({ header: true })`, repeated on every page; `row({ footer: true })` for footer rows, also repeated                 |
-| `colSpan`, `rowSpan` with empty placeholder cells          | `cell({ colSpan: 2 })`, `cell({ rowSpan: 2 })` without placeholders                                                     |
-| `dontBreakRows`                                            | Always: rows never split, tables break between rows                                                                     |
-| `keepWithHeaderRows`                                       | Header rows always stay with the first body row                                                                         |
-| `layout` callbacks (`hLineWidth`, `fillColor`, `padding*`) | Classes: `border-b` on a row, `odd:`/`even:` row backgrounds (counted per section), `cellClassName="px-[4pt] py-[2pt]"` |
-| `layout: 'noBorders'`, `'lightHorizontalLines'`            | No borders unless a class sets them; `border-b border-gray-200` on rows                                                 |
-| Long `body` arrays                                         | Data tables: `table({ data, columns })` with typed `TableColumn`s, sums, running totals and a totals row                |
+| pdfmake                                                    | RentnerPDF                                                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `widths: ['*', 'auto', 80, '25%']`                         | `columns: [{ width: '1fr' }, { width: 'auto' }, { width: 80 }, { width: '25%' }]`; also `'30mm'`, `'min-content'`          |
+| `headerRows: 1`                                            | `row({ header: true })`, repeated on every page; `row({ footer: true })` for footer rows, also repeated                    |
+| `colSpan`, `rowSpan` with empty placeholder cells          | `cell({ colSpan: 2 })`, `cell({ rowSpan: 2 })` without placeholders                                                        |
+| `dontBreakRows`                                            | The default: rows stay whole, tables break between rows; `splitRows` splits tall rows like pdfmake without `dontBreakRows` |
+| `keepWithHeaderRows`                                       | Header rows always stay with the first body row                                                                            |
+| `layout` callbacks (`hLineWidth`, `fillColor`, `padding*`) | Classes: `border-b` on a row, `odd:`/`even:` row backgrounds (counted per section), `cellClassName="px-[4pt] py-[2pt]"`    |
+| `layout: 'noBorders'`, `'lightHorizontalLines'`            | No borders unless a class sets them; `border-b border-gray-200` on rows                                                    |
+| Long `body` arrays                                         | Data tables: `table({ data, columns })` with typed `TableColumn`s, sums, running totals and a totals row                   |
 
 ## Fonts
 

@@ -17,10 +17,12 @@ use crate::channel::{END_BYTES, VALUE_BYTES};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
     ChannelRange, DataChannel, Document, IR_VERSION, MAX_NUMBERING_START, MarkerSet, Node,
-    PageSize, Placeholder, RegionKind, TableChild, TableNode, TextContent, TextPart,
+    PageSize, Placeholder, RegionKind, RowChild, TableChild, TableNode, TextContent, TextPart,
 };
 use crate::limits::Limits;
-use crate::table::{MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, TableGrid, row_cells};
+use crate::table::{
+    MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, Section, TableGrid, row_cells,
+};
 
 /// The most columns a table has, as wide as the widest column span.
 const MAX_TABLE_COLUMNS: usize = MAX_COL_SPAN as usize;
@@ -342,11 +344,13 @@ fn check_node(
             check_class_name(image.class_name.as_deref(), path, limits)?;
             check_style(image.style.as_ref(), path, limits)?;
             check_asset(image.asset, path, bounds)?;
+            check_markers(&image.markers, false, path, bounds, nodes)?;
         }
         Node::Svg(svg) => {
             check_class_name(svg.class_name.as_deref(), path, limits)?;
             check_style(svg.style.as_ref(), path, limits)?;
             check_asset(svg.asset, path, bounds)?;
+            check_markers(&svg.markers, false, path, bounds, nodes)?;
         }
         Node::Table(table) => check_table(table, path, depth, nodes, bounds)?,
     }
@@ -583,6 +587,7 @@ fn check_table(
     let limits = bounds.limits;
     check_class_name(table.class_name.as_deref(), path, limits)?;
     check_style(table.style.as_ref(), path, limits)?;
+    check_markers(&table.markers, false, path, bounds, nodes)?;
     check_classes(
         table.cell_class_name.as_deref(),
         || format!("{path}.cellClassName"),
@@ -721,10 +726,11 @@ fn check_table(
     Ok(())
 }
 
-/// Validates what is particular to data-driven tables: no children, cells
-/// in the channel within its buffers, one data kind per column, the rows
-/// and cells against the node limit. Element tables must not use the data
-/// fields.
+/// Validates what is particular to data-driven tables: cells in the
+/// channel within its buffers, one data kind per column, element rows
+/// without row spans placed within the data rows, one custom cell per row,
+/// the rows and cells against the node limit. Element tables must not use
+/// the data fields.
 fn check_data_fields(
     table: &TableNode,
     path: &dyn Display,
@@ -736,13 +742,8 @@ fn check_data_fields(
     let Some(rows) = table.rows else {
         return check_element_fields(table, path);
     };
-    if !table.children.is_empty() {
-        return Err(invalid(
-            "a data-driven table (`rows`) has no children; its rows come from the channel",
-            format!("{path}.children"),
-        ));
-    }
     let rows_count = usize::try_from(rows).unwrap_or(usize::MAX);
+    check_element_rows(table, rows, path)?;
     check_classes(
         table.row_class_name.as_deref(),
         || format!("{path}.rowClassName"),
@@ -794,6 +795,7 @@ fn check_data_fields(
                 }
             }
         }
+        check_custom_cells(column, rows_count, column_path, depth, nodes, bounds)?;
     }
     // The header row, the body rows and the totals row with their cells
     // count like element rows, before anything is allocated for them.
@@ -824,6 +826,84 @@ fn check_data_fields(
     Ok(())
 }
 
+/// Element rows of a data table: `before` places body rows within the
+/// data rows, and row spans would cross data rows.
+fn check_element_rows(table: &TableNode, rows: u32, path: &dyn Display) -> Result<(), Error> {
+    for (index, TableChild::Row(row)) in table.children.iter().enumerate() {
+        let row_path = format_args!("{path}.children[{index}]");
+        if let Some(before) = row.before {
+            if Section::of(row) != Section::Body {
+                return Err(invalid(
+                    "`before` places body rows; header and footer rows keep their sections",
+                    format!("{row_path}.before"),
+                ));
+            }
+            if before > rows {
+                return Err(invalid(
+                    format!("before is {before}, the table has {rows} data rows"),
+                    format!("{row_path}.before"),
+                ));
+            }
+        }
+        for (cell_index, cell) in row_cells(row).enumerate() {
+            if cell.row_span.is_some_and(|span| span > 1) {
+                return Err(invalid(
+                    "cells of the element rows of a data table span one row",
+                    format!("{row_path}.children[{cell_index}].rowSpan"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A column's custom cells: one per data row, placed and filled by the
+/// column; their content counts like element content.
+fn check_custom_cells(
+    column: &crate::ir::TableColumn,
+    rows: usize,
+    column_path: &dyn Display,
+    depth: usize,
+    nodes: &mut usize,
+    bounds: &Bounds<'_>,
+) -> Result<(), Error> {
+    if column.cells.is_empty() {
+        return Ok(());
+    }
+    let limits = bounds.limits;
+    if column.cells.len() != rows {
+        return Err(invalid(
+            format!(
+                "the column has {} cells, the table has {rows} rows",
+                column.cells.len()
+            ),
+            format!("{column_path}.cells"),
+        ));
+    }
+    for (row, RowChild::Cell(cell)) in column.cells.iter().enumerate() {
+        let cell_path = &format_args!("{column_path}.cells[{row}]");
+        check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
+        check_style(cell.style.as_ref(), cell_path, limits)?;
+        let field = [
+            ("colSpan", cell.col_span.is_some()),
+            ("rowSpan", cell.row_span.is_some()),
+            ("value", cell.value.is_some()),
+        ]
+        .into_iter()
+        .find_map(|(field, set)| set.then_some(field));
+        if let Some(field) = field {
+            return Err(invalid(
+                format!(
+                    "the cells of a data table column take no `{field}`; the column places them and holds their values"
+                ),
+                format!("{cell_path}.{field}"),
+            ));
+        }
+        count_nodes(&cell.children, cell_path, depth + 3, nodes, bounds)?;
+    }
+    Ok(())
+}
+
 /// The first field of a column that only number cells can have.
 fn number_field(column: &crate::ir::TableColumn) -> Option<&'static str> {
     if column.sum == Some(true) {
@@ -850,12 +930,21 @@ fn check_element_fields(table: &TableNode, path: &dyn Display) -> Result<(), Err
             format!("{path}.{field}"),
         ));
     }
+    for (index, TableChild::Row(row)) in table.children.iter().enumerate() {
+        if row.before.is_some() {
+            return Err(invalid(
+                "`before` places rows among the data rows of data-driven tables, which have `rows`",
+                format!("{path}.children[{index}].before"),
+            ));
+        }
+    }
     for (index, column) in table.columns.iter().enumerate() {
         let field = [
             ("header", column.header.is_some()),
             ("className", column.class_name.is_some()),
             ("text", column.text.is_some()),
             ("values", column.values.is_some()),
+            ("cells", !column.cells.is_empty()),
         ]
         .into_iter()
         .find_map(|(field, set)| set.then_some(field));

@@ -21,7 +21,9 @@ import type {
     SvgAttributes,
     RowAttributes,
     TableAttributes,
+    TableCellInput,
     TextAttributes,
+    UntypedTableColumn,
     TotalPagesProps,
     ViewAttributes,
 } from '../components/Types/props.ts'
@@ -56,6 +58,7 @@ import { formatSource, hasSource, sourceOf } from './source.ts'
 import type { Scope } from './Types/context.ts'
 import type { PdfElement, SourceLocation } from './Types/element.ts'
 import type {
+    CustomCellItems,
     Evaluated,
     Evaluation,
     Item,
@@ -331,22 +334,127 @@ function buildHost(
 ): Item | Promise<Item> {
     const children = evaluateNode(childrenOf(element), scope, evaluation)
     let regions: RegionItems | Promise<RegionItems> | undefined
+    let cells: CustomCellItems | Promise<CustomCellItems> | undefined
     try {
-        regions =
-            name === 'Page'
-                ? evaluateRegions(element, scope, evaluation)
-                : undefined
+        if (name === 'Page') {
+            regions = evaluateRegions(element, scope, evaluation)
+        } else if (name === 'Table') {
+            cells = evaluateCustomCells(element, scope, evaluation)
+        }
     } catch (error) {
         // Pending children must not reject unobserved.
         if (children instanceof Promise) void children.catch(ignore)
         throw error
     }
-    if (children instanceof Promise || regions instanceof Promise) {
-        return Promise.all([children, regions]).then(([items, evaluated]) =>
-            build(name, element, items, evaluation, evaluated),
+    if (
+        children instanceof Promise ||
+        regions instanceof Promise ||
+        cells instanceof Promise
+    ) {
+        return Promise.all([children, regions, cells]).then(
+            ([items, evaluatedRegions, evaluatedCells]) =>
+                build(
+                    name,
+                    element,
+                    items,
+                    evaluation,
+                    evaluatedRegions,
+                    evaluatedCells,
+                ),
         )
     }
-    return build(name, element, children, evaluation, regions)
+    return build(name, element, children, evaluation, regions, cells)
+}
+
+/**
+ * Calls the `cell` of a data table's columns for every row and evaluates
+ * what it returns like children; `undefined` without such columns.
+ */
+function evaluateCustomCells(
+    element: PdfElement,
+    scope: Scope | null,
+    evaluation: Evaluation,
+): CustomCellItems | Promise<CustomCellItems> | undefined {
+    const data: unknown = Reflect.get(element.props, 'data')
+    const columns: unknown = Reflect.get(element.props, 'columns')
+    // Without arrays, the encoder reports `data` and `columns`.
+    if (!isList(data) || !isList(columns)) return undefined
+    const result = new Map<number, Item[][]>()
+    const pending: Promise<unknown>[] = []
+    try {
+        for (const [column, input] of columns.entries()) {
+            const render: unknown =
+                typeof input === 'object' && input !== null
+                    ? Reflect.get(input, 'cell')
+                    : undefined
+            if (typeof render !== 'function') continue
+            const rows: Item[][] = []
+            result.set(column, rows)
+            for (const [index, item] of data.entries()) {
+                // Renderers are user code like components: none runs after an abort.
+                throwIfAborted(evaluation.signal)
+                const value: unknown = runInScope(scope, () =>
+                    Reflect.apply(render, undefined, [item, index]),
+                )
+                const items = evaluateNode(value, scope, evaluation)
+                if (items instanceof Promise) {
+                    pending.push(
+                        items.then((settled) => (rows[index] = settled)),
+                    )
+                } else {
+                    rows[index] = items
+                }
+            }
+        }
+    } catch (error) {
+        // Cells evaluated before must not reject unobserved.
+        for (const part of pending) void part.catch(ignore)
+        throw error
+    }
+    if (result.size === 0) return undefined
+    return pending.length === 0
+        ? result
+        : Promise.all(pending).then(() => result)
+}
+
+/** A custom cell from its evaluated items: one `Cell`, or none. */
+const customCellOf = (
+    items: readonly Item[],
+    column: number,
+    parent: PdfElement,
+): TableCellInput => {
+    const content = items.filter(
+        (item) => item.kind !== 'text' || !isBlank(item.value),
+    )
+    const [first] = content
+    if (first === undefined) return undefined
+    if (content.length === 1 && first.kind === 'cell') return first.value
+    throw invalid(
+        `The \`cell\` of a data table column returns one <Cell>; column ${column} returned ${content.slice(0, 3).map(describeItem).join(', ')}`,
+        (first.kind === 'text' ? undefined : sourceOf(first.element)) ??
+            sourceOf(parent),
+    )
+}
+
+/** A data table's attributes with every `cell` giving its evaluated cell. */
+const withCustomCells = (
+    attributes: DataTableAttributes<object, unknown>,
+    cells: CustomCellItems | undefined,
+    parent: PdfElement,
+): DataTableAttributes<object> => {
+    if (cells === undefined) return attributes as DataTableAttributes<object>
+    const input = attributes.columns as readonly UntypedTableColumn<unknown>[]
+    const columns: UntypedTableColumn[] = []
+    for (const [column, entry] of input.entries()) {
+        const rows = cells.get(column)
+        if (rows === undefined) {
+            columns.push(entry as UntypedTableColumn)
+            continue
+        }
+        const built = rows.map((items) => customCellOf(items, column, parent))
+        columns.push({ ...entry, cell: (_item, index) => built[index] })
+    }
+    return { ...attributes, columns } as unknown as DataTableAttributes<object>
 }
 
 /**
@@ -468,6 +576,7 @@ function build(
     items: readonly Item[],
     evaluation: Evaluation,
     regions?: RegionItems,
+    cells?: CustomCellItems,
 ): Item {
     // JSX and jsx() type-checked the props against the component's props.
     const { props } = element
@@ -560,11 +669,17 @@ function build(
             break
         case 'Table':
             if ((props as TableAttributes).data !== undefined) {
-                // A data table's rows come from `data`.
-                noChildren(items, element)
+                // Element rows mix into the rows from `data`.
                 item = {
                     kind: 'node',
-                    value: table(props as DataTableAttributes<object>),
+                    value: table(
+                        withCustomCells(
+                            props as DataTableAttributes<object, unknown>,
+                            cells,
+                            element,
+                        ),
+                        collectChildren('row', items, element),
+                    ),
                     element,
                 }
                 break

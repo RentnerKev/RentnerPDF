@@ -489,3 +489,121 @@ fn diagnostics_of_content_under_a_header_name_the_content() {
     let fixed = laid.node("pages[0].children[1]");
     assert!(laid.has_diagnostic(fixed, WrapReason::DoesNotFit));
 }
+
+#[test]
+fn tables_and_svgs_set_markers_with_a_value() {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#;
+    // A header row and seven rows of 18 pt do not fit the 102 pt area.
+    let rows: Vec<String> = (1..=7)
+        .map(|row| {
+            format!(r#"{{"t":"row","children":[{{"t":"cell","children":[{{"t":"text","text":"Row {row}"}}]}}]}}"#)
+        })
+        .collect();
+    let table = format!(
+        r#"{{"t":"table","className":"break-before-page","markers":[{{"name":"section","value":"Prices"}}],"children":[
+        {{"t":"row","header":true,"children":[{{"t":"cell","children":[{{"t":"text","text":"Item"}}]}}]}},
+        {}
+    ]}}"#,
+        rows.join(",")
+    );
+    let json = document(
+        120.0,
+        &format!(
+            r#","header":{}"#,
+            field(r#""Section: ",{"t":"marker","name":"section"}"#)
+        ),
+        &[
+            r#"{"t":"svg","asset":0,"markers":[{"name":"section","value":"Logo"}]}"#.to_owned(),
+            table.replace('\n', ""),
+        ],
+    );
+    let mut laid = super::try_lay_out_with_assets(&json, vec![svg.into()], &Limits::default())
+        .expect("layout");
+    let texts = page_texts(&mut laid);
+    assert_eq!(texts.len(), 3, "{texts:?}");
+    assert!(texts[0].starts_with("Section: Logo"), "{texts:?}");
+    assert!(texts[1].starts_with("Section: Prices"), "{texts:?}");
+    // The table continues: its marker is still the one in effect.
+    assert!(texts[2].starts_with("Section: Prices"), "{texts:?}");
+}
+
+/// The left edge of every glyph run showing `text`, per page.
+fn glyph_x(list: &crate::display::DisplayList, text: &str) -> Vec<(usize, f32)> {
+    let mut found = Vec::new();
+    for (index, page) in list.pages.iter().enumerate() {
+        for item in &page.items {
+            if let DisplayItem::Glyphs(run) = item
+                && run.text.trim() == text
+            {
+                found.push((index, run.x));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn mirrored_margins_swap_the_side_margins_on_even_pages() {
+    // 30 pt inner margin on the left of odd pages; 10 pt lines, 12 pt high.
+    let page = |children: &str, mirror: bool| {
+        format!(
+            r#"{{"size":{{"width":200,"height":100}},"className":"pl-[30pt] pr-[10pt] text-[10pt] leading-[12pt]","mirrorMargins":{mirror},"header":{{"t":"text","text":"Head"}},"children":[{children}]}}"#
+        )
+    };
+    let lines: Vec<String> = (1..=10).map(|line| format!("Line {line}")).collect();
+    let content = format!(
+        r#"{{"t":"view","className":"absolute left-0 top-0 w-[5pt]","children":[{{"t":"text","text":"L"}}]}},
+        {{"t":"view","className":"absolute w-[5pt]","children":[{{"t":"text","text":"S"}}]}},
+        {{"t":"view","className":"flex flex-wrap","dir":"rtl","children":[
+            {{"t":"view","className":"w-[40pt]","children":[{{"t":"text","text":"A"}}]}},
+            {{"t":"view","className":"w-[40pt]","children":[{{"t":"text","text":"B"}}]}}
+        ]}},
+        {{"t":"text","text":"{}"}}"#,
+        lines.join("\\n")
+    );
+    let json = format!(
+        r#"{{"v":1,"pages":[{},{}]}}"#,
+        page(r#"{"t":"text","text":"Cover"}"#, false),
+        page(&content, true),
+    )
+    .replace('\n', "");
+    let mut laid = lay_out(&json);
+    assert_eq!(laid.page_count(), 3);
+    assert_close(laid.pagination.pages[0].shift, 0.0);
+    assert_close(laid.pagination.pages[1].shift, -20.0);
+    assert_close(laid.pagination.pages[2].shift, 0.0);
+    // The second template starts on page 2, an even page: its content and
+    // header move 20 pt to the left, the content box spans 10 to 170 pt.
+    let list = laid.display();
+    let head = glyph_x(&list, "Head");
+    assert_eq!(head.len(), 3);
+    assert_close(head[0].1, 30.0);
+    assert_close(head[1].1, 10.0);
+    assert_close(head[2].1, 30.0);
+    let line_1 = glyph_x(&list, "Line 1");
+    assert_eq!(line_1[0].0, 1);
+    assert_close(line_1[0].1, 10.0);
+    // The rest continues on an odd page.
+    let line_10 = glyph_x(&list, "Line 10");
+    assert_eq!(line_10[0].0, 2);
+    assert_close(line_10[0].1, 30.0);
+    // A box with a `left` inset is placed against the page and stays; one
+    // at its static position moves with the content.
+    let l = glyph_x(&list, "L");
+    assert_eq!(l, [(1, 0.0)]);
+    let s = glyph_x(&list, "S");
+    assert_eq!(s.len(), 1);
+    assert_close(s[0].1, 10.0);
+    // The right-to-left row starts at the content box's right edge.
+    let row = |index: usize| {
+        let id = laid.node(&format!("pages[1].children[2].children[{index}]"));
+        laid.pagination.pages[1]
+            .fragments
+            .iter()
+            .find(|fragment| fragment.node == id)
+            .map(|fragment| fragment.x)
+            .expect("placed on the second page")
+    };
+    assert_close(row(0), 130.0);
+    assert_close(row(1), 90.0);
+}

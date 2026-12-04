@@ -128,6 +128,11 @@ enum Segment {
     TextPart(usize),
     /// A placeholder in a text-only cell: `.children[0].text[k]`.
     CellTextPart(usize),
+    /// A custom cell of a data table: `.columns[c].cells[r]`.
+    ColumnCell {
+        column: usize,
+        row: usize,
+    },
 }
 
 struct Frame {
@@ -207,6 +212,9 @@ impl<'a> Builder<'a> {
                 Segment::TextPart(index) => path.push_str(&format!(".text[{index}]")),
                 Segment::CellTextPart(index) => {
                     path.push_str(&format!(".children[0].text[{index}]"));
+                }
+                Segment::ColumnCell { column, row } => {
+                    path.push_str(&format!(".columns[{column}].cells[{row}]"));
                 }
             }
         }
@@ -336,7 +344,13 @@ impl<'a> Builder<'a> {
                 (State::Row(Box::new(row)), debug)
             }
             Kind::Cell => {
-                let (cell, debug) = element::cell(attributes).map_err(at)?;
+                let (cell, column, debug) = element::cell(attributes).map_err(at)?;
+                if column.is_some() != matches!(segment, Segment::ColumnCell { .. }) {
+                    return Err(at(Error::new(
+                        ErrorCode::InvalidDocument,
+                        "`column` places a custom cell directly inside a data table (`rows`); cells of a <Row> have none",
+                    )));
+                }
                 (State::Cell(Box::new(cell), Box::default()), debug)
             }
             Kind::PageNumber | Kind::TotalPages | Kind::Marker => {
@@ -400,7 +414,7 @@ impl<'a> Builder<'a> {
                 parent.kind.component()
             ));
         }
-        if kind == Kind::Cell && parent.kind != Kind::Row {
+        if kind == Kind::Cell && !matches!(parent.kind, Kind::Row | Kind::Table) {
             return misplaced(format!(
                 "<Cell> must be a direct child of <Row>; found it inside {}",
                 parent.kind.component()
@@ -428,6 +442,27 @@ impl<'a> Builder<'a> {
                 Ok(Segment::Slot(name))
             }
             (State::Table(table), Kind::Row) => Ok(Segment::Child(table.children.len())),
+            (State::Table(table), Kind::Cell) if table.rows.is_some() => {
+                // The segment needs the cell's column; `start` reads the
+                // attributes again for the cell.
+                let column = element::cell(self.lexer.attributes())
+                    .map_err(|error| self.locate(error))?
+                    .1
+                    .and_then(|column| usize::try_from(column).ok());
+                let Some(column) = column else {
+                    return misplaced(
+                        "a <Cell> directly inside a data table needs `column`, the column it fills"
+                            .to_owned(),
+                    );
+                };
+                let Some(cells) = table.columns.get(column).map(|column| column.cells.len()) else {
+                    return misplaced(format!(
+                        "the custom cell's column {column} is not one of the table's {} columns",
+                        table.columns.len()
+                    ));
+                };
+                Ok(Segment::ColumnCell { column, row: cells })
+            }
             (State::Table(_), _) => misplaced(format!(
                 "<Table> children are <Row> elements; found {}",
                 kind.component()
@@ -555,9 +590,19 @@ impl<'a> Builder<'a> {
                 _ => return Err(misfit()),
             },
             State::Cell(cell, content) => {
+                let column = match frame.segment {
+                    Segment::ColumnCell { column, .. } => Some(column),
+                    _ => None,
+                };
                 let cell = self.finish_cell(*cell, *content, frame.segment)?;
-                match self.parent()? {
-                    State::Row(row) => row.children.push(RowChild::Cell(cell)),
+                match (self.parent()?, column) {
+                    (State::Row(row), None) => row.children.push(RowChild::Cell(cell)),
+                    (State::Table(table), Some(column)) => table
+                        .columns
+                        .get_mut(column)
+                        .ok_or_else(misfit)?
+                        .cells
+                        .push(RowChild::Cell(cell)),
                     _ => return Err(misfit()),
                 }
             }

@@ -291,6 +291,14 @@ pub struct Page {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
     pub numbering: Option<PageNumbering>,
+    /// Mirrors the margins for double-sided printing: on even pages of the
+    /// document, the left and right padding of the page swap places, so the
+    /// inner (binding) margin is on the right; headers, footers and content
+    /// keep their width and move with it. Default `false`.
+    #[serde(default, with = "crate::ir::present")]
+    #[serde(rename = "mirrorMargins")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
+    pub mirror_margins: Option<bool>,
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Node>>", optional))]
     pub children: Vec<Node>,
@@ -601,6 +609,11 @@ pub struct ImageNode {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<BookmarkSetting>,
+    /// Running markers set where the image starts (`{ name, value }`),
+    /// shown by `marker` placeholders in headers and footers.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<MarkerSet>>", optional))]
+    pub markers: Vec<MarkerSet>,
 }
 
 /// An SVG drawn as vectors, laid out like an image: an atomic replaced box
@@ -640,4 +653,9 @@ pub struct SvgNode {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<BookmarkSetting>,
+    /// Running markers set where the SVG starts (`{ name, value }`),
+    /// shown by `marker` placeholders in headers and footers.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<MarkerSet>>", optional))]
+    pub markers: Vec<MarkerSet>,
 }

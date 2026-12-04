@@ -53,9 +53,19 @@ pub struct TableNode {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub running_totals: Option<RunningTotals>,
+    /// Lets a body row taller than the space left on a page split across
+    /// pages: the content of each cell breaks like a block's and the row
+    /// continues below the repeated header. Rows with `break-inside-avoid`
+    /// stay whole when they fit on a page; rows that row spans join never
+    /// split. Default `false`: such a row moves to the next page whole.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub split_rows: Option<bool>,
     /// Makes this a data-driven table with this many body rows, whose
     /// cells the columns reference in the document's columnar channel
-    /// (`text` and `values`). A data table has no `children`.
+    /// (`text` and `values`). Its `children` are element rows mixed in:
+    /// header rows before the header row built from the columns, body rows
+    /// where their `before` says, footer rows after the `totals` row.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub rows: Option<u32>,
@@ -104,6 +114,14 @@ pub struct TableNode {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(type = "false | Bookmark", optional))]
     pub bookmark: Option<super::BookmarkSetting>,
+    /// Running markers set where the table starts (`{ name, value }`),
+    /// shown by `marker` placeholders in headers and footers.
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(as = "Option<Vec<super::MarkerSet>>", optional)
+    )]
+    pub markers: Vec<super::MarkerSet>,
 }
 
 /// A table child; `t` selects the kind.
@@ -189,6 +207,14 @@ pub struct TableColumn {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub values: Option<ChannelRange>,
+    /// Data tables: the column's body cells as element cells, one per body
+    /// row, for content of their own (custom cell rendering). A cell
+    /// without children shows the column's text or value; cells take no
+    /// `colSpan`, `rowSpan` or `value`. Without `cells`, the column builds
+    /// text cells.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<RowChild>>", optional))]
+    pub cells: Vec<RowChild>,
 }
 
 /// Cells in the columnar channel: `len` consecutive entries from `at`.
@@ -288,6 +314,12 @@ pub struct RowNode {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub style: Option<Style>,
+    /// Data tables: a body row goes before data row `before` (0 to
+    /// `rows`); without it, after the last data row. Rows with the same
+    /// place keep their order.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub before: Option<u32>,
 }
 
 /// A row child; `t` selects the kind.

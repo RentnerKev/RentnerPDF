@@ -149,6 +149,151 @@ impl TableGrid {
     }
 }
 
+/// A row of a data table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DataRow {
+    /// Element row `children[index]`.
+    Element(usize),
+    /// The header row built from the columns' `header`s.
+    Header,
+    /// Body row `index` of the channel.
+    Data(usize),
+    /// The `totals` row.
+    Totals,
+}
+
+/// Where a row of a data table sits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DataPlace {
+    pub(crate) row: DataRow,
+    pub(crate) section: Section,
+    /// Position and count within the section, for `first:`, `odd:`, ….
+    pub(crate) index_in_section: usize,
+    pub(crate) section_len: usize,
+}
+
+/// The rows of a data table in visual order: element header rows, the
+/// header row built from the columns, the data rows with each element body
+/// row before data row `before` (after the last without it), the totals
+/// row, element footer rows. Styling and layout both walk it.
+pub(crate) struct DataRows {
+    header: Vec<usize>,
+    /// Element body rows by place, stable: `(before, child)`.
+    body: Vec<(usize, usize)>,
+    footer: Vec<usize>,
+    columns_header: bool,
+    rows: usize,
+    totals: bool,
+    /// The widest row: the columns, or an element row spanning more.
+    columns: usize,
+}
+
+impl DataRows {
+    pub(crate) fn new(table: &TableNode) -> Self {
+        let rows = table
+            .rows
+            .and_then(|rows| usize::try_from(rows).ok())
+            .unwrap_or(0);
+        let mut plan = Self {
+            header: Vec::new(),
+            body: Vec::new(),
+            footer: Vec::new(),
+            columns_header: table.columns.iter().any(|column| column.header.is_some()),
+            rows,
+            totals: table.totals.is_some(),
+            columns: table.columns.len(),
+        };
+        for (child, TableChild::Row(row)) in table.children.iter().enumerate() {
+            match Section::of(row) {
+                Section::Header => plan.header.push(child),
+                Section::Footer => plan.footer.push(child),
+                Section::Body => {
+                    let before = row
+                        .before
+                        .and_then(|before| usize::try_from(before).ok())
+                        .map_or(rows, |before| before.min(rows));
+                    plan.body.push((before, child));
+                }
+            }
+            let width = row_cells(row)
+                .map(|cell| usize::from(cell.col_span.unwrap_or(1).max(1)))
+                .fold(0_usize, usize::saturating_add);
+            plan.columns = plan.columns.max(width.min(GRID_GUARD));
+        }
+        plan.body.sort_by_key(|&(before, _)| before);
+        plan
+    }
+
+    /// The column count of the table's grid.
+    pub(crate) fn columns(&self) -> usize {
+        self.columns
+    }
+
+    /// Whether element rows are mixed in.
+    pub(crate) fn has_elements(&self) -> bool {
+        !(self.header.is_empty() && self.body.is_empty() && self.footer.is_empty())
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = DataPlace> + '_ {
+        let header = self
+            .header
+            .iter()
+            .map(|&child| DataRow::Element(child))
+            .chain(self.columns_header.then_some(DataRow::Header));
+        let body = (0..=self.rows).flat_map(move |row| {
+            let start = self.body.partition_point(|&(before, _)| before < row);
+            let end = self.body.partition_point(|&(before, _)| before <= row);
+            self.body
+                .get(start..end)
+                .unwrap_or(&[])
+                .iter()
+                .map(|&(_, child)| DataRow::Element(child))
+                .chain((row < self.rows).then_some(DataRow::Data(row)))
+        });
+        let footer = self
+            .totals
+            .then_some(DataRow::Totals)
+            .into_iter()
+            .chain(self.footer.iter().map(|&child| DataRow::Element(child)));
+        let place = |section: Section, len: usize| {
+            move |(index_in_section, row): (usize, DataRow)| DataPlace {
+                row,
+                section,
+                index_in_section,
+                section_len: len,
+            }
+        };
+        let header_len = self.header.len() + usize::from(self.columns_header);
+        let body_len = self.rows.saturating_add(self.body.len());
+        let footer_len = self.footer.len() + usize::from(self.totals);
+        header
+            .enumerate()
+            .map(place(Section::Header, header_len))
+            .chain(body.enumerate().map(place(Section::Body, body_len)))
+            .chain(footer.enumerate().map(place(Section::Footer, footer_len)))
+    }
+}
+
+/// The places of the cells of an element row of a data table: next to
+/// each other, one row high.
+pub(crate) fn data_row_places(
+    row: &RowNode,
+    visual: usize,
+) -> impl Iterator<Item = CellPlace> + '_ {
+    let mut col = 0_usize;
+    row_cells(row).map(move |cell| {
+        let col_span = usize::from(cell.col_span.unwrap_or(1).max(1));
+        let place = CellPlace {
+            row: visual,
+            col,
+            row_span: 1,
+            col_span,
+        };
+        col = col.saturating_add(col_span);
+        place
+    })
+}
+
 /// The cells of a row in document order.
 pub(crate) fn row_cells(row: &RowNode) -> impl ExactSizeIterator<Item = &CellNode> {
     row.children.iter().map(|RowChild::Cell(cell)| cell)
@@ -336,34 +481,76 @@ pub(crate) struct DataSums {
     pub(crate) widest: Vec<Option<String>>,
 }
 
-/// Sums the number cells of a data table's `sum` columns.
-pub(crate) fn data_sums(table: &TableNode, channel: &Channel) -> DataSums {
-    let rows = table
-        .rows
-        .and_then(|rows| usize::try_from(rows).ok())
-        .unwrap_or(0);
-    let mut totals = vec![0_i128; table.columns.len()];
-    let mut widest = vec![None; table.columns.len()];
-    for (col, column) in table.columns.iter().enumerate() {
-        let Some(range) = column.values.filter(|_| column.sum == Some(true)) else {
-            continue;
-        };
-        let mut running = 0_i128;
-        let mut largest = 0_u128;
-        let mut negative = false;
-        for row in 0..rows {
-            if let Some(value) = channel.value(range, row) {
-                running += i128::from(value);
-                largest = largest.max(running.unsigned_abs());
-                negative |= running < 0;
+/// Sums the number cells of a data table's `sum` columns: the data rows'
+/// and the `value`s of element body rows, in the order of `plan`.
+pub(crate) fn data_sums(table: &TableNode, plan: &DataRows, channel: &Channel) -> DataSums {
+    let count = table.columns.len();
+    let summed: Vec<usize> = (0..count)
+        .filter(|&col| table.columns[col].sum == Some(true))
+        .collect();
+    let mut running = vec![0_i128; count];
+    let mut largest = vec![0_u128; count];
+    let mut negative = vec![false; count];
+    let mut add = |col: usize, value: i64| {
+        if let Some(sum) = running.get_mut(col) {
+            *sum += i128::from(value);
+            largest[col] = largest[col].max(sum.unsigned_abs());
+            negative[col] |= *sum < 0;
+        }
+    };
+    if plan.body.is_empty() {
+        // Column by column: the common case reads each buffer in order.
+        for &col in &summed {
+            if let Some(range) = table.columns[col].values {
+                for row in 0..plan.rows {
+                    if let Some(value) = channel.value(range, row) {
+                        add(col, value);
+                    }
+                }
             }
         }
-        let magnitude = i128::try_from(largest).unwrap_or(i128::MAX);
-        let value = if negative { -magnitude } else { magnitude };
-        totals[col] = running;
-        widest[col] = Some(format_value(value, column.format.as_ref()));
+    } else {
+        for place in plan.iter().filter(|place| place.section == Section::Body) {
+            match place.row {
+                DataRow::Data(row) => {
+                    for &col in &summed {
+                        if let Some(value) = table.columns[col]
+                            .values
+                            .and_then(|range| channel.value(range, row))
+                        {
+                            add(col, value);
+                        }
+                    }
+                }
+                DataRow::Element(child) => {
+                    let TableChild::Row(row) = &table.children[child];
+                    for (cell, place) in row_cells(row).zip(data_row_places(row, 0)) {
+                        if let Some(value) = cell.value
+                            && summed.contains(&place.col)
+                        {
+                            add(place.col, value);
+                        }
+                    }
+                }
+                DataRow::Header | DataRow::Totals => {}
+            }
+        }
     }
-    DataSums { totals, widest }
+    let widest = (0..count)
+        .map(|col| {
+            let column = &table.columns[col];
+            if column.sum != Some(true) {
+                return None;
+            }
+            let magnitude = i128::try_from(largest[col]).unwrap_or(i128::MAX);
+            let value = if negative[col] { -magnitude } else { magnitude };
+            Some(format_value(value, column.format.as_ref()))
+        })
+        .collect();
+    DataSums {
+        totals: running,
+        widest,
+    }
 }
 
 #[cfg(test)]

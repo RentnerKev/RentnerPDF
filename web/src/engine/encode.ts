@@ -21,11 +21,12 @@ import type {
     NodeInput,
     PageInput,
     PageVariantInput,
+    TableColumnInput,
     TableNodeInput,
 } from '../ir/Types/input.ts'
 import { IR_VERSION } from '../ir/version.ts'
 import { Assets, isAttachmentSource, isImageSource } from './assets.ts'
-import { ColumnarChannel, encodeDataTable } from './channel.ts'
+import { ColumnarChannel, type DataColumn, encodeDataTable } from './channel.ts'
 import { engineError } from './errors.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
@@ -176,10 +177,11 @@ class DocumentEncoder {
             }
             case 'table': {
                 if (node.data !== undefined) return this.#dataTable(node)
+                // Element tables have no custom cells.
                 const rows = this.#rows(node.children)
-                return rows === node.children
-                    ? (node as Node)
-                    : { ...node, children: rows }
+                return (
+                    rows === node.children ? node : { ...node, children: rows }
+                ) as Node
             }
             default:
                 return node
@@ -189,21 +191,50 @@ class DocumentEncoder {
     /**
      * A data-driven table: its rows' cells go into the channel, column by
      * column; the JSON keeps the row count and each column's cell range.
+     * Element rows and custom cells stay in the JSON.
      */
     #dataTable({
         data,
         columns = [],
+        children,
         ...rest
     }: { t: 'table' } & TableNodeInput): Node {
-        const encoded = encodeDataTable(
-            data,
-            columns,
-            this.channel,
-            this.#pathText(),
+        const path = this.#pathText()
+        const withCells = columns.map(
+            ({ cells, ...column }, index): DataColumn =>
+                cells === undefined
+                    ? column
+                    : {
+                          ...column,
+                          cells: this.#customCells(
+                              cells,
+                              `${path}.columns[${index}].cells`,
+                          ),
+                      },
         )
-        // `rest` keeps `t` as the first key; element rows are not allowed
-        // here and the engine rejects them.
-        return { ...rest, ...encoded } as Node
+        const encoded = encodeDataTable(data, withCells, this.channel, path)
+        // `rest` keeps `t` as the first key.
+        const rows = this.#rows(children)
+        return (
+            rows === undefined
+                ? { ...rest, ...encoded }
+                : { ...rest, ...encoded, children: rows }
+        ) as Node
+    }
+
+    /** The custom cells of a data table column, at `path`. */
+    #customCells(
+        cells: NonNullable<TableColumnInput['cells']>,
+        path: string,
+    ): RowChild[] {
+        return cells.map((cell, index) => {
+            const children = this.#at(`${path}[${index}]`, () =>
+                this.#nodes(cell.children),
+            )
+            return children === cell.children
+                ? (cell as RowChild)
+                : { ...cell, children }
+        })
     }
 
     #rows(rows: TableNodeInput['children']): TableChild[] | undefined {

@@ -10,15 +10,12 @@ import {
     type ChannelRange,
     ColumnarChannel,
     type DataChannel,
+    type DataColumn,
     encodeDataTable,
 } from '../engine/channel.ts'
 import { engineError } from '../engine/errors.ts'
 import type { TableColumn } from '../ir/ir.generated.ts'
-import type {
-    AttachmentSource,
-    SvgSource,
-    TableColumnInput,
-} from '../ir/Types/input.ts'
+import type { AttachmentSource, SvgSource } from '../ir/Types/input.ts'
 
 /** What crosses into the engine next to the markup. */
 export interface RegisteredAssets {
@@ -86,7 +83,7 @@ export class RenderRegistry {
      */
     dataTable(
         data: unknown,
-        columns: readonly TableColumnInput[],
+        columns: readonly DataColumn[],
     ): { rows: number; columns: TableColumn[] } {
         this.#open()
         return encodeDataTable(data, columns, this.#cells, 'Table')
