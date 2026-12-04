@@ -104,6 +104,7 @@ impl Paginator<'_> {
             return Step::Wrap;
         }
 
+        let top = self.y + self.shift;
         let box_index = self.open_box(id, x, fresh);
         self.y += head;
         if let Some(header) = header {
@@ -166,7 +167,7 @@ impl Paginator<'_> {
             index += 1;
         };
 
-        match split {
+        let step = match split {
             None => {
                 if let Some(footer) = &table.footer {
                     self.y += gap;
@@ -188,7 +189,13 @@ impl Paginator<'_> {
                 self.close_box(box_index, false);
                 Step::Split(Cont::Table { next, sums })
             }
+        };
+        // Absolutely positioned boxes whose containing block is the table
+        // go with its first fragment, like those of other boxes.
+        if fresh {
+            self.place_hoisted(id, x, top);
         }
+        step
     }
 
     /// Where the page breaks when body block `index` does not fit: before

@@ -25,7 +25,8 @@
 
 use taffy::{
     AvailableSpace, LayoutInput, LayoutOutput, LayoutPartialTree, Line, MaybeMath, MaybeResolve,
-    NodeId, Point, RequestedAxis, ResolveOrZero, RunMode, Size, SizingMode,
+    NodeId, OofCandidates, OofPositioningArea, Point, RequestedAxis, ResolveOrZero, RunMode, Size,
+    SizingMode,
 };
 
 use super::TableBox;
@@ -280,6 +281,9 @@ impl Layout {
 
         // Final layout: rows relative to the table, cells relative to their row.
         table.row_gap = self.row_gap;
+        // Absolutely positioned boxes in cells that are no containing block
+        // themselves, relative to the table.
+        let mut candidates = OofCandidates::new();
         for (index, row) in table.rows.iter().enumerate() {
             set_layout(
                 tree,
@@ -309,7 +313,7 @@ impl Layout {
                 height: (bottom - top).max(natural[index]),
             };
             let x = cell_x(place.col, place.col_span);
-            place_cell(
+            let mut unclaimed = place_cell(
                 tree,
                 cell.id,
                 parent_size,
@@ -323,6 +327,14 @@ impl Layout {
                     align: cell.align,
                 },
             );
+            if !unclaimed.is_empty() {
+                let offset = tree.node(cell.id).content_offset;
+                unclaimed.translate(Point {
+                    x: insets.left + x,
+                    y: first_top + row_top_inset[place.row] + offset,
+                });
+                candidates.append(&mut unclaimed);
+            }
         }
         if let Some(totals) = &table.totals {
             for row in [&totals.carried, &totals.brought] {
@@ -356,6 +368,7 @@ impl Layout {
                         width,
                         height: inner,
                     };
+                    // Generated cells hold one text: nothing to position.
                     place_cell(
                         tree,
                         cell.id,
@@ -370,7 +383,19 @@ impl Layout {
                 }
             }
         }
-        LayoutOutput::from_outer_size(size)
+        let mut output = LayoutOutput::from_outer_size(size);
+        output.oof_candidates = candidates;
+        output.oof_positioning_area = Some(OofPositioningArea {
+            size: Size {
+                width: size.width - self.border.left - self.border.right,
+                height: size.height - self.border.top - self.border.bottom,
+            },
+            offset: Point {
+                x: self.border.left,
+                y: self.border.top,
+            },
+        });
+        output
     }
 }
 
@@ -703,15 +728,22 @@ struct CellLayout {
     align: f32,
 }
 
-/// Lays out a cell at its final size and records where its content sits.
-fn place_cell(tree: &mut BoxTree, id: BoxId, parent_size: Size<Option<f32>>, cell: CellLayout) {
+/// Lays out a cell at its final size and records where its content sits;
+/// returns the absolutely positioned boxes inside whose containing block
+/// is outside the cell, relative to the cell.
+fn place_cell(
+    tree: &mut BoxTree,
+    id: BoxId,
+    parent_size: Size<Option<f32>>,
+    cell: CellLayout,
+) -> OofCandidates {
     let CellLayout {
         position: Point { x, y },
         size,
         natural_height,
         align,
     } = cell;
-    child_layout(
+    let output = child_layout(
         tree,
         id,
         RunMode::PerformLayout,
@@ -732,4 +764,5 @@ fn place_cell(tree: &mut BoxTree, id: BoxId, parent_size: Size<Option<f32>>, cel
     } else {
         0.0
     };
+    output.oof_candidates
 }
