@@ -19,6 +19,7 @@ core/target/
 # Local engine builds. The release bundles all platform binaries in @rentnerkev/pdf.
 *.node
 *.wasm
+web/src/native/*.cargo-inputs.json
 # wasm-bindgen output of `bun run build:wasm`; included in the same npm package.
 web/src/wasm/pkg/
 

@@ -2,6 +2,12 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, readFileSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+    cargoMessages,
+    collectCargoInputs,
+    wasmTarget,
+    writeCargoInputs,
+} from './engine-inputs.ts'
 
 // Builds the WebAssembly engine (core/crates/rentnerpdf-wasm) and its
 // wasm-bindgen glue for `--target web`, the one output that loads in
@@ -23,8 +29,8 @@ import { fileURLToPath } from 'node:url'
 //   cargo install wasm-bindgen-cli --version <version> --locked
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const core = resolve(root, 'core')
 const debug = process.argv.includes('--debug')
-const profile = debug ? 'debug' : 'wasm-release'
 
 const lockedVersion = (): string => {
     const lock = readFileSync(resolve(root, 'core/Cargo.lock'), 'utf8')
@@ -53,19 +59,21 @@ if (installed !== `wasm-bindgen ${version}`) {
     )
 }
 
-execFileSync(
+const messages = execFileSync(
     'cargo',
     [
         'build',
         '--locked',
-        ...(debug ? [] : ['--profile', profile]),
+        ...(debug ? [] : ['--profile', 'wasm-release']),
         '-p',
         'rentnerpdf-wasm',
         '--target',
-        'wasm32-unknown-unknown',
+        wasmTarget,
+        cargoMessages,
     ],
-    { cwd: resolve(root, 'core'), stdio: 'inherit' },
+    { cwd: core, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
 )
+const inputs = collectCargoInputs(core, messages, 'rentnerpdf_wasm')
 
 const output = resolve(root, 'web/src/wasm/pkg')
 rmSync(output, { recursive: true, force: true })
@@ -82,14 +90,17 @@ execFileSync(
             : ['--remove-name-section', '--remove-producers-section']),
         '--out-dir',
         output,
-        resolve(
-            root,
-            `core/target/wasm32-unknown-unknown/${profile}/rentnerpdf_wasm.wasm`,
-        ),
+        inputs.binary,
     ],
     { stdio: 'inherit' },
 )
 copyFileSync(
     resolve(output, 'rentnerpdf_wasm.d.ts'),
     resolve(root, 'web/src/wasm/binding.generated.d.ts'),
+)
+writeCargoInputs(
+    core,
+    output,
+    inputs,
+    resolve(output, 'rentnerpdf_wasm_bg.wasm'),
 )

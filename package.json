@@ -70,8 +70,8 @@
     },
     "scripts": {
         "build": "bun run build:native && bun run build:ts",
-        "build:native": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts --release",
-        "build:native:debug": "napi build --cwd core --platform --no-js --manifest-path crates/rentnerpdf-napi/Cargo.toml --package-json-path ../package.json --output-dir ../web/src/native --dts binding.generated.d.ts",
+        "build:native": "bun scripts/build-native.ts",
+        "build:native:debug": "bun scripts/build-native.ts --debug",
         "build:ts": "bun scripts/build-dist.ts",
         "build:wasm": "bun scripts/build-wasm.ts",
         "build:wasm:debug": "bun scripts/build-wasm.ts --debug",

@@ -4,13 +4,16 @@ import {
     fstatSync,
     lstatSync,
     openSync,
+    readFileSync,
     readdirSync,
     writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+import { wasmTarget } from '../../../scripts/engine-inputs.ts'
 import { readRegularDescriptor, readRegularFile } from '../lib/regularFile.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
+import { verifyEngineNotices } from './engine-notices.ts'
 import type { ExpectedArtifact } from './Types/registry.types.ts'
 import {
     binaryFileName,
@@ -18,6 +21,7 @@ import {
     legalFiles,
     nativeTarget,
     releasePackageManifest,
+    thirdPartyNoticesFile,
     validPackageIndex,
     validRootManifest,
     wasmFiles,
@@ -89,6 +93,7 @@ function verifyTarball(
     tarball: string,
     manifest: Record<string, unknown>,
     engineFiles: readonly string[],
+    engineTargets: readonly string[],
 ): void {
     // List and inspect the archive as data, without unpacking it to the runner.
     const paths = command('tar', ['-tzf', tarball]).split(/\r?\n/)
@@ -144,6 +149,14 @@ function verifyTarball(
         throw new Error(
             'Packed manifest differs from the committed package configuration',
         )
+    verifyEngineNotices(
+        command('tar', ['-xOzf', tarball, `package/${thirdPartyNoticesFile}`]),
+        readFileSync(
+            new URL(`../../../${thirdPartyNoticesFile}`, import.meta.url),
+            'utf8',
+        ),
+        engineTargets,
+    )
 }
 
 function isFileList(value: unknown): value is string[] {
@@ -193,7 +206,10 @@ export function inspectReleaseArtifacts(
     ]
     const tarball = resolve(tarballs, file)
     const integrity = artifactIntegrity(readArtifact(tarball, maxTarballBytes))
-    verifyTarball(tarball, expected, engineFiles)
+    verifyTarball(tarball, expected, engineFiles, [
+        ...manifest.napi.targets,
+        wasmTarget,
+    ])
     const identity = { name, version, integrity }
     const packages: ReleaseArtifact[] = [{ ...identity, tarball }]
     const indexSha256 = createHash('sha256').update(indexBytes).digest('hex')
