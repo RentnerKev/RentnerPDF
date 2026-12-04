@@ -113,7 +113,7 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<ShapedText, Error> {
-        self.shape_with(text, white_space::collapse, style)
+        self.shape_with(text, white_space::collapse, style, false)
     }
 
     /// Shapes `text` as it is, without white space processing, and lays it
@@ -124,7 +124,30 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<(ShapedText, Line), Error> {
-        let shaped = self.shape_with(text, |text| text.replace(['\n', '\r'], " "), style)?;
+        self.shape_unbroken(text, style, false)
+    }
+
+    /// Shapes an upright vertical SVG text chunk with the font's vertical metrics.
+    pub(crate) fn shape_vertical_line(
+        &mut self,
+        text: &str,
+        style: &ParagraphStyle,
+    ) -> Result<(ShapedText, Line), Error> {
+        self.shape_unbroken(text, style, true)
+    }
+
+    fn shape_unbroken(
+        &mut self,
+        text: &str,
+        style: &ParagraphStyle,
+        vertical: bool,
+    ) -> Result<(ShapedText, Line), Error> {
+        let shaped = self.shape_with(
+            text,
+            |text| text.replace(['\n', '\r'], " "),
+            style,
+            vertical,
+        )?;
         let line = lines::unbroken(&shaped, style);
         Ok((shaped, line))
     }
@@ -135,6 +158,7 @@ impl<'a> Typesetter<'a> {
         text: &str,
         white_space: impl FnOnce(&str) -> String,
         style: &ParagraphStyle,
+        vertical: bool,
     ) -> Result<ShapedText, Error> {
         // Paragraph granularity of cancellation (concurrency model).
         self.context.cancel.check()?;
@@ -152,10 +176,12 @@ impl<'a> Typesetter<'a> {
                 "no font is registered; pass font files to the engine",
             ));
         };
-        let mut paragraph = self
-            .shaper
-            .shape(fonts, self.context.runs, text, &chain, style)?;
-        hyphenation::prepare(&mut paragraph, fonts, style);
+        let mut paragraph =
+            self.shaper
+                .shape(fonts, self.context.runs, text, &chain, style, vertical)?;
+        if !vertical {
+            hyphenation::prepare(&mut paragraph, fonts, style);
+        }
         let face = fonts
             .face(primary)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;

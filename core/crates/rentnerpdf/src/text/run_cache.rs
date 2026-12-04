@@ -54,7 +54,7 @@ pub(super) struct RawGlyph {
     pub(super) id: u32,
     /// Byte offset of the glyph's cluster in the run's text.
     pub(super) cluster: u32,
-    pub(super) x_advance: i32,
+    pub(super) advance: i32,
     pub(super) x_offset: i32,
     pub(super) y_offset: i32,
 }
@@ -66,6 +66,7 @@ pub(super) struct RunKey<'a> {
     /// The variable font instance; empty for a static font.
     pub(super) variation: &'a Variation,
     pub(super) rtl: bool,
+    pub(super) vertical: bool,
     pub(super) script: ScriptTag,
     pub(super) language: Option<&'a Language>,
     pub(super) ligatures: bool,
@@ -89,7 +90,9 @@ impl RunKey<'_> {
             hasher.write(&value.tag);
             hasher.write_u32(value.value.to_bits());
         }
-        hasher.write_u8(u8::from(self.rtl) | (u8::from(self.ligatures) << 1));
+        hasher.write_u8(
+            u8::from(self.rtl) | (u8::from(self.ligatures) << 1) | (u8::from(self.vertical) << 2),
+        );
         hasher.write_u8(self.numeric.bits());
         hasher.write(&self.script);
         hasher.write(self.language.map_or("", Language::as_str).as_bytes());
@@ -105,6 +108,7 @@ impl RunKey<'_> {
         self.font == stored.font
             && *self.variation == stored.variation
             && self.rtl == stored.rtl
+            && self.vertical == stored.vertical
             && self.ligatures == stored.ligatures
             && self.numeric == stored.numeric
             && self.script == stored.script
@@ -129,6 +133,7 @@ impl RunKey<'_> {
             font: self.font,
             variation: self.variation.clone(),
             rtl: self.rtl,
+            vertical: self.vertical,
             ligatures: self.ligatures,
             numeric: self.numeric,
             script: self.script,
@@ -145,6 +150,7 @@ struct StoredKey {
     font: FontId,
     variation: Variation,
     rtl: bool,
+    vertical: bool,
     ligatures: bool,
     numeric: NumericVariants,
     script: ScriptTag,

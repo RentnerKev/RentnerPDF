@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="64"
+     font-family="Noto Sans CJK JP" font-size="20" xml:lang="ja">
+  <text x="74" y="8" writing-mode="vertical-rl" fill="#c00000">漢<tspan>字</tspan></text>
+  <text x="32" y="48" style="writing-mode: vertical-rl; text-anchor: end" fill="#0000c0">骨字</text>
+</svg>

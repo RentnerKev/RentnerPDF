@@ -164,6 +164,35 @@ fn cjk_language_and_variation_selectors_paint_distinct_forms() {
 }
 
 #[test]
+fn vertical_svg_paints_and_extracts_japanese_columns() {
+    let output = common::cjk_engine()
+        .render_detailed(
+            rentnerpdf::RenderInput::new(
+                br#"{"v":1,"pages":[{"size":{"width":100,"height":64},"style":{"padding":0},
+                    "children":[{"t":"svg","asset":0,"style":{"width":100,"height":64}}]}]}"#,
+            )
+            .with_assets(vec![common::fixture("text/vertical-cjk.svg")]),
+        )
+        .expect("vertical SVG");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    let text = common::extract::lines(&output.pdf).join("");
+    assert_eq!(text.split_whitespace().collect::<String>(), "漢字骨字");
+
+    let pages = rasterize(output.pdf);
+    assert_eq!(pages.len(), 1);
+    let page = &pages[0].1;
+    let ink = |x: std::ops::Range<u32>, y: std::ops::Range<u32>, color: usize| {
+        y.flat_map(|row| x.clone().map(move |column| page.pixel(column, row)))
+            .filter(|pixel| pixel[color] < 224 && pixel[1] < 128 && pixel[color] > pixel[2 - color])
+            .count()
+    };
+    for rows in [9..28, 29..48] {
+        assert!(ink(64..84, rows.clone(), 0) > 20, "right column {rows:?}");
+        assert!(ink(22..42, rows.clone(), 2) > 20, "left column {rows:?}");
+    }
+}
+
+#[test]
 fn script_fallback_paints_localized_han_and_the_configured_latin_family() {
     let document = common::fixture("text/script-font-fallback.json");
     let options = common::script_fallback_options();

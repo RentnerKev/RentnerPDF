@@ -64,6 +64,7 @@ pub(super) struct Style {
     pub(super) font_weight: u16,
     pub(super) font_style: FontStyle,
     pub(super) text_anchor: TextAnchor,
+    pub(super) vertical_text: bool,
     pub(super) letter_spacing: f64,
     pub(super) markers: bool,
     pub(super) preserve_space: bool,
@@ -108,6 +109,7 @@ impl Default for Style {
             font_weight: 400,
             font_style: FontStyle::Normal,
             text_anchor: TextAnchor::Start,
+            vertical_text: false,
             letter_spacing: 0.0,
             markers: false,
             preserve_space: false,
@@ -317,11 +319,11 @@ impl Style {
                     self.unsupported.push("paint-order");
                 }
             }
-            "writing-mode" => {
-                if !matches!(value, "horizontal-tb" | "lr" | "lr-tb" | "rl" | "rl-tb") {
-                    self.unsupported.push("vertical text");
-                }
-            }
+            "writing-mode" => match value {
+                "vertical-rl" => self.vertical_text = true,
+                "horizontal-tb" | "lr" | "lr-tb" | "rl" | "rl-tb" => self.vertical_text = false,
+                _ => self.unsupported.push("vertical text"),
+            },
             "text-decoration" if value != "none" => self.unsupported.push("text-decoration"),
             _ => {}
         }
@@ -348,6 +350,7 @@ impl Style {
             "font-weight" => self.font_weight = parent.font_weight,
             "font-style" => self.font_style = parent.font_style,
             "text-anchor" => self.text_anchor = parent.text_anchor,
+            "writing-mode" => self.vertical_text = parent.vertical_text,
             "opacity" => self.opacity = parent.opacity,
             "display" => self.displayed = parent.displayed,
             "clip-path" => self.clip_path.clone_from(&parent.clip_path),
