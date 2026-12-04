@@ -23,7 +23,9 @@ export function readDecimal(
     }
 
     const [, whole = '0', fraction = ''] = match
-    const significant = fraction.replace(/0+$/u, '')
+    let precision = fraction.length
+    while (fraction[precision - 1] === '0') precision--
+    const significant = fraction.slice(0, precision)
     if (significant.length > maximumScale) {
         throw invoiceError(
             'INVOICE_INPUT',
