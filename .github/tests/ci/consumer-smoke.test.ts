@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import {
     installCommand,
     registryConfig,
+    runtimeCommand,
     smokeSource,
 } from '../../scripts/ci/consumer-smoke.ts'
 
@@ -59,4 +60,25 @@ test('both smokes check Engine.version against the package version', () => {
     expect(wasm).toContain('const actual = engine.version')
     expect(wasm).toContain('actual !== process.argv[2]')
     expect(wasm).toContain('worker.version !== actual')
+})
+
+test('Deno runs the smoke with only the permissions the engine needs', () => {
+    expect(runtimeCommand('node', false)).toEqual(['node', 'smoke.mjs'])
+    expect(runtimeCommand('bun', true)).toEqual(['bun', 'smoke.mjs'])
+    expect(runtimeCommand('deno', false)).toEqual([
+        'deno',
+        'run',
+        '--allow-read',
+        '--allow-env',
+        '--allow-ffi',
+        'smoke.mjs',
+    ])
+    expect(runtimeCommand('deno', true)).not.toContain('--allow-ffi')
+    for (const wasm of [false, true]) {
+        const source = smokeSource(wasm)
+        expect(source).toContain("import process from 'node:process'")
+        expect(source).toContain("import.meta.resolve('@rentnerkev/pdf')")
+        expect(source).toContain("entry.endsWith('/dist/index.js')")
+    }
+    expect(smokeSource(true)).toContain("import { Buffer } from 'node:buffer'")
 })

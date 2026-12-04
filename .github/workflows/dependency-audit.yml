@@ -42,6 +42,9 @@ jobs:
             - name: Audit Next.js fixture dependencies
               working-directory: .github/fixtures/nextjs
               run: bun audit --audit-level=high
+            - name: Audit Cloudflare Workers fixture dependencies
+              working-directory: .github/fixtures/cloudflare-workers
+              run: bun audit --audit-level=high
 
     cargo:
         name: Cargo deny (${{ matrix.workspace }})

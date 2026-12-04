@@ -1,4 +1,4 @@
-# Node.js and Bun services
+# Node.js, Bun and Deno services
 
 Services without React use the own JSX runtime: no React, no build plugin, no configuration besides the JSX setting. Verified locally on Windows with Node.js 25 and Bun 1.4.5: `node:http`, Express 5.3, Fastify 5.12 and Hono 4.13 on Node.js, and `Bun.serve`, all five returning byte-identical PDFs.
 
@@ -163,6 +163,16 @@ Bun.serve({
 ```
 
 **The pitfall:** the same `jsxImportSource` setting as on Node.js. Deploy the service with its `node_modules` (or in a container image built on the target platform): the engine loads its native addon and the bundled fonts from the installed package.
+
+## Deno
+
+Deno 2.9+ runs the package from the project's `node_modules`, installed with npm, pnpm, Yarn or Bun. The engine reads its fonts and engine files and the environment; the native addon also needs FFI:
+
+```sh
+deno run --allow-read --allow-env --allow-ffi --allow-net server.ts
+```
+
+Without `--allow-ffi`, create the engine with `backend: 'wasm'`. CI runs the native and the WebAssembly smoke test as plain ES modules on Linux x64 (Deno 2.9.8). Deno's `npm:` imports without a `node_modules` directory and Deno's own JSX settings are not tested.
 
 ## With React
 
