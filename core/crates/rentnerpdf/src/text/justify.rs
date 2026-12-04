@@ -39,7 +39,7 @@ pub(crate) fn separators(paragraph: &ShapedParagraph, range: Range<usize>) -> us
 /// Separators hanging at the line end do not count.
 pub(crate) fn word_spacing(
     paragraph: &ShapedParagraph,
-    measure: &Measure,
+    measure: &Measure<'_>,
     line: &Range<usize>,
     box_width: f32,
 ) -> f32 {

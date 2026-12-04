@@ -1,4 +1,4 @@
-use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle};
+use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextWrapStyle};
 
 use crate::common::{engine, line_text};
 
@@ -228,15 +228,126 @@ fn an_unbroken_soft_hyphen_stays_invisible() {
 }
 
 #[test]
-fn ligature_clusters_keep_their_inner_points_unused() {
-    // `of|fice` falls inside Noto Sans' `ffi` ligature: no point there.
-    let paragraph = layout("office", &auto("en", f32::INFINITY));
-    let ffi = paragraph
+fn hyphenation_reshapes_a_ligature_at_the_chosen_break() {
+    let unbroken = layout("office", &auto("en", f32::INFINITY));
+    let ffi = unbroken
         .clusters()
         .iter()
-        .find(|cluster| &paragraph.text()[cluster.text()] == "ffi");
-    assert!(ffi.is_some(), "Noto Sans ligates ffi");
-    assert_eq!(points(&paragraph), "office");
+        .find(|cluster| &unbroken.text()[cluster.text()] == "ffi")
+        .expect("Noto Sans ligates ffi when the word fits");
+    assert_eq!(unbroken.cluster_glyphs(ffi).len(), 1);
+
+    // The English patterns allow `of|fice`, inside `ffi`. Each side must
+    // fit with the glyphs it uses at the break, including the drawn hyphen.
+    let plain = ParagraphStyle::default();
+    let first = layout("of", &plain);
+    let first_with_hyphen = layout("of\u{2010}", &plain);
+    let second = layout("fice", &plain);
+    let max_width = first_with_hyphen.width().max(second.width());
+    assert!(max_width < unbroken.width());
+
+    for text_wrap_style in [
+        TextWrapStyle::Auto,
+        TextWrapStyle::Balance,
+        TextWrapStyle::Pretty,
+    ] {
+        let wrapped = layout(
+            "office",
+            &ParagraphStyle {
+                text_wrap_style,
+                ..auto("en", max_width)
+            },
+        );
+        assert_eq!(wrapped.lines().len(), 2, "{text_wrap_style:?}");
+        assert!(wrapped.lines()[0].is_hyphenated());
+        assert!(!wrapped.lines()[1].is_hyphenated());
+        for (line, reference, width) in [
+            (&wrapped.lines()[0], &first, first_with_hyphen.width()),
+            (&wrapped.lines()[1], &second, second.width()),
+        ] {
+            assert_eq!(line_text(&wrapped, line), reference.text());
+            assert!((line.width() - width).abs() < 1e-3);
+            let glyphs = wrapped.clusters()[line.clusters()]
+                .iter()
+                .flat_map(|cluster| wrapped.cluster_glyphs(cluster));
+            assert!(glyphs.eq(reference.glyphs()));
+        }
+    }
+
+    // Both words offer a break inside a ligature. Only the longer word
+    // needs it, and replacing that word must preserve the first line.
+    let mixed = layout("office\ntraffic", &auto("en", unbroken.width() + 0.01));
+    let lines: Vec<_> = mixed
+        .lines()
+        .iter()
+        .map(|line| line_text(&mixed, line))
+        .collect();
+    assert_eq!(lines, ["office", "traf", "fic"]);
+    assert_eq!(&mixed.text()[mixed.lines()[0].text()], "office\n");
+    assert!(
+        mixed
+            .clusters()
+            .iter()
+            .any(|cluster| &mixed.text()[cluster.text()] == "ffi")
+    );
+
+    // A word in a larger shaping run can interact with its neighbors via
+    // font lookups. Its original ligature is kept in this case.
+    let neighboring = layout("X office", &auto("en", max_width));
+    assert_eq!(
+        neighboring
+            .lines()
+            .iter()
+            .map(|line| line_text(&neighboring, line))
+            .collect::<Vec<_>>(),
+        ["X", "office"]
+    );
+    assert!(neighboring.lines().iter().all(|line| !line.is_hyphenated()));
+}
+
+#[test]
+fn a_soft_hyphen_inside_a_ligature_keeps_its_text_range() {
+    let text = "of\u{AD}fice";
+    let narrow = ParagraphStyle {
+        max_width: 25.0,
+        ..ParagraphStyle::default()
+    };
+    let paragraph = layout(text, &narrow);
+    let [first, second] = paragraph.lines() else {
+        panic!("expected two lines for {text:?}");
+    };
+    assert_eq!(line_text(&paragraph, first), "of\u{AD}");
+    assert_eq!(line_text(&paragraph, second), "fice");
+    assert!(first.is_hyphenated());
+    assert_eq!(
+        &paragraph.text()[paragraph.clusters()[first.clusters().end - 1].text()],
+        "\u{AD}"
+    );
+    assert!(paragraph.width() <= narrow.max_width);
+
+    let unbroken = layout(text, &ParagraphStyle::default());
+    assert!(
+        unbroken
+            .clusters()
+            .iter()
+            .any(|cluster| &text[cluster.text()] == "f\u{AD}fi")
+    );
+    let disabled = layout(
+        text,
+        &ParagraphStyle {
+            hyphens: Hyphens::None,
+            ..narrow.clone()
+        },
+    );
+    assert_eq!(disabled.lines().len(), 1);
+    assert_eq!(disabled.glyphs(), unbroken.glyphs());
+    let competing_points = layout("of\u{AD}f\u{AD}ice", &narrow);
+    assert_eq!(competing_points.lines().len(), 1);
+    assert!(!competing_points.lines()[0].is_hyphenated());
+
+    let long = layout(&("of\u{AD}fice".to_owned() + &"x".repeat(256)), &narrow);
+    assert_eq!(long.lines().len(), 1);
+    assert!(!long.lines()[0].is_hyphenated());
 }
 
 #[test]

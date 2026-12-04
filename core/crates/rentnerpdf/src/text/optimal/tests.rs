@@ -189,7 +189,7 @@ proptest! {
             "found {found}, optimum {optimum}"
         );
         // Greedy breaking is one of the candidates.
-        let greedy = breaking::break_lines(&paragraph, &measure, max_width);
+        let greedy = breaking::break_lines(&measure, max_width);
         let greedy = demerits(&segment, &greedy).expect("greedy breaks are valid");
         prop_assert!(found <= greedy * (1.0 + 1e-9) + 1e-9);
     }
@@ -220,7 +220,7 @@ fn a_hyphen_that_does_not_fit_does_not_end_the_line() {
     assert!(measure.line_width(0, 6) <= width);
     // One line: the whole paragraph.
     let one_line = std::iter::once(0..6).collect::<Vec<_>>();
-    assert_eq!(breaking::break_lines(&paragraph, &measure, width), one_line);
+    assert_eq!(breaking::break_lines(&measure, width), one_line);
     for justify in [false, true] {
         assert_eq!(
             break_lines(&paragraph, &measure, width, &Options { justify }),
@@ -228,10 +228,7 @@ fn a_hyphen_that_does_not_fit_does_not_end_the_line() {
         );
     }
     // Without room for the last word, the line ends before it.
-    assert_eq!(
-        breaking::break_lines(&paragraph, &measure, 185.0),
-        [0..4, 4..6]
-    );
+    assert_eq!(breaking::break_lines(&measure, 185.0), [0..4, 4..6]);
 }
 
 #[test]
@@ -244,7 +241,7 @@ fn a_syllable_whose_hyphen_sticks_out_overflows_less_than_the_word() {
     let measure = Measure::new(&paragraph);
     // 20 fits 22, its hyphen does not; the word overflows by more.
     for lines in [
-        breaking::break_lines(&paragraph, &measure, 22.0),
+        breaking::break_lines(&measure, 22.0),
         break_lines(&paragraph, &measure, 22.0, &Options { justify: false }),
     ] {
         assert_eq!(lines, [0..1, 1..2]);

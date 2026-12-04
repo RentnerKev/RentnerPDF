@@ -174,6 +174,7 @@ impl Converter<'_, '_, '_> {
                 opacity: 1.0,
             };
             let items: Vec<TextItem> = shaped
+                .paragraph
                 .glyph_runs(&line, 0.0, 0.0, black)
                 .into_iter()
                 .map(|mut run| {

@@ -8,7 +8,8 @@
 
 use std::ops::Range;
 
-use super::model::ShapedParagraph;
+use super::discretionary::Discretionary;
+use super::model::{Cluster, ShapedParagraph};
 
 /// Widths may exceed the line width by this much (in points) and still fit,
 /// so a line measured from the same advances never wraps through rounding.
@@ -25,7 +26,9 @@ const BALANCE_PRECISION: f32 = 0.01;
 const MAX_BALANCE_STEPS: u32 = 64;
 
 /// Prefix sums over the clusters of a paragraph.
-pub(crate) struct Measure {
+pub(crate) struct Measure<'a> {
+    pub(super) clusters: &'a [Cluster],
+    pub(super) discretionary: Option<&'a Discretionary>,
     /// `advance[i]`: width of clusters `0..i`.
     advance: Vec<f32>,
     /// `visible[i]`: end of `0..i` without its trailing hanging clusters.
@@ -35,9 +38,16 @@ pub(crate) struct Measure {
     hyphen: Vec<Option<f32>>,
 }
 
-impl Measure {
-    pub(crate) fn new(paragraph: &ShapedParagraph) -> Self {
-        let clusters = &paragraph.clusters;
+impl<'a> Measure<'a> {
+    pub(crate) fn new(paragraph: &'a ShapedParagraph) -> Self {
+        Self::with_discretionary(paragraph, None)
+    }
+
+    pub(super) fn with_discretionary(
+        paragraph: &'a ShapedParagraph,
+        discretionary: Option<&'a Discretionary>,
+    ) -> Self {
+        let clusters = discretionary.map_or(paragraph.clusters.as_slice(), |words| &words.clusters);
         let mut advance = Vec::with_capacity(clusters.len() + 1);
         let mut visible = Vec::with_capacity(clusters.len() + 1);
         advance.push(0.0);
@@ -56,13 +66,18 @@ impl Measure {
         } else {
             (0..clusters.len())
                 .map(|index| {
-                    let point = index > 0 && clusters[index].break_before && clusters[index].hyphen;
-                    let glyph = point.then(|| paragraph.hyphen_after(index - 1)).flatten()?;
-                    Some(glyph.advance * paragraph.runs[clusters[index - 1].run].size)
+                    if index == 0 || !clusters[index].break_before || !clusters[index].hyphen {
+                        return None;
+                    }
+                    let run = clusters[index - 1].run;
+                    let glyph = paragraph.hyphens.get(run).copied().flatten()?;
+                    Some(glyph.advance * paragraph.runs[run].size)
                 })
                 .collect()
         };
         Self {
+            clusters,
+            discretionary,
             advance,
             visible,
             hyphen,
@@ -81,7 +96,21 @@ impl Measure {
 
     /// Width of `start..end` without trailing hanging clusters.
     pub(crate) fn width(&self, start: usize, end: usize) -> f32 {
-        self.advance[self.visible_end(start, end)] - self.advance[start]
+        let visible_end = self.visible_end(start, end);
+        let width = self.advance(start, visible_end);
+        if visible_end > start {
+            // A line starting at a discretionary point uses its suffix's
+            // shaped advance. The correction stays fixed at all later
+            // endpoints, so content widths still grow monotonically.
+            width
+                + self
+                    .discretionary
+                    .and_then(|words| words.start_adjustments.get(start))
+                    .copied()
+                    .unwrap_or(0.0)
+        } else {
+            width
+        }
     }
 
     /// Width of the hyphen a line ending before cluster `end` draws.
@@ -111,12 +140,8 @@ impl Measure {
 /// is skipped, as a later opportunity may still fit. When nothing fits, the
 /// line overflows to its first opportunity: an overlong word, or a syllable
 /// whose hyphen sticks out.
-pub(crate) fn break_lines(
-    paragraph: &ShapedParagraph,
-    measure: &Measure,
-    max_width: f32,
-) -> Vec<Range<usize>> {
-    let clusters = &paragraph.clusters;
+pub(crate) fn break_lines(measure: &Measure<'_>, max_width: f32) -> Vec<Range<usize>> {
+    let clusters = measure.clusters;
     let count = clusters.len();
     let limit = max_width + TOLERANCE;
     let mut lines = Vec::new();
@@ -151,12 +176,8 @@ pub(crate) fn break_lines(
 /// Balanced breaking (CSS `text-wrap-style: balance`): the greedy lines at
 /// the narrowest width that does not need more lines than greedy breaking
 /// at `max_width`, found by bisection.
-pub(crate) fn break_balanced(
-    paragraph: &ShapedParagraph,
-    measure: &Measure,
-    max_width: f32,
-) -> Vec<Range<usize>> {
-    let greedy = break_lines(paragraph, measure, max_width);
+pub(crate) fn break_balanced(measure: &Measure<'_>, max_width: f32) -> Vec<Range<usize>> {
+    let greedy = break_lines(measure, max_width);
     if greedy.len() < 2 || !max_width.is_finite() {
         return greedy;
     }
@@ -180,7 +201,7 @@ pub(crate) fn break_balanced(
             // `low` and `high` are neighbouring floats.
             break;
         }
-        let lines = break_lines(paragraph, measure, middle);
+        let lines = break_lines(measure, middle);
         if lines.len() <= count {
             high = widest(&lines).min(middle);
             best = lines;

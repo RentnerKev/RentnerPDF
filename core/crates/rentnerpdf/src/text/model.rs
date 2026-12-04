@@ -5,6 +5,7 @@
 use std::ops::Range;
 
 use super::analysis::{BidiParagraph, ScriptTag};
+use super::discretionary::Discretionary;
 use super::fonts::{FontId, FontInstance, Variation};
 use crate::ir::FontSynthesis;
 
@@ -229,6 +230,7 @@ impl ShapedParagraph {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct ShapedText {
     pub(crate) paragraph: ShapedParagraph,
+    pub(super) discretionary: Option<Box<Discretionary>>,
     /// Ascent and descent of the paragraph's primary font per em: the strut
     /// every line box encloses.
     pub(crate) strut_ascent: f32,
@@ -239,6 +241,8 @@ pub(crate) struct ShapedText {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct LineLayout {
     pub(crate) lines: Vec<Line>,
+    /// Alternate glyphs and clusters if a discretionary break was taken.
+    pub(crate) paragraph: Option<Box<ShapedParagraph>>,
     /// Width of the widest line without hanging white space.
     pub(crate) width: f32,
     /// Sum of the line heights.
@@ -307,6 +311,10 @@ pub struct Line {
 }
 
 impl ShapedText {
+    pub(crate) fn has_discretionary_breaks(&self) -> bool {
+        self.discretionary.is_some()
+    }
+
     /// Characters no font of the fallback chain covers.
     pub(crate) fn missing(&self) -> &[char] {
         &self.paragraph.missing
@@ -397,7 +405,7 @@ pub struct Paragraph {
 impl Paragraph {
     pub(crate) fn new(shaped: ShapedParagraph, layout: LineLayout) -> Self {
         Self {
-            shaped,
+            shaped: layout.paragraph.map_or(shaped, |paragraph| *paragraph),
             lines: layout.lines,
             width: layout.width,
             height: layout.height,

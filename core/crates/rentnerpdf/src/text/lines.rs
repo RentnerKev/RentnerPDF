@@ -19,7 +19,11 @@ use super::style::{ParagraphStyle, TextAlign, TextWrapStyle};
 /// `font_size`, `line_height`, `text_align` and `text_wrap_style` of `style`
 /// matter here; the rest went into shaping.
 pub(crate) fn lay_out(text: &ShapedText, style: &ParagraphStyle, max_width: f32) -> LineLayout {
-    let measure = Measure::new(&text.paragraph);
+    let discretionary = text
+        .discretionary
+        .as_deref()
+        .filter(|_| max_width.is_finite());
+    let measure = Measure::with_discretionary(&text.paragraph, discretionary);
     lay_out_measured(text, style, max_width, &measure)
 }
 
@@ -27,13 +31,24 @@ fn lay_out_measured(
     text: &ShapedText,
     style: &ParagraphStyle,
     max_width: f32,
-    measure: &Measure,
+    measure: &Measure<'_>,
 ) -> LineLayout {
-    let shaped = &text.paragraph;
     let line_height = style.line_height.resolve(style.font_size);
     let strut = strut_box(text, style, line_height);
     let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
-    let ranges = line_ranges(shaped, style.text_wrap_style, measure, max_width, justify);
+    let mut ranges = line_ranges(
+        &text.paragraph,
+        style.text_wrap_style,
+        measure,
+        max_width,
+        justify,
+    );
+    let paragraph = measure
+        .discretionary
+        .and_then(|words| words.materialize(&text.paragraph, &mut ranges));
+    let shaped = paragraph.as_deref().unwrap_or(&text.paragraph);
+    let actual_measure = measure.discretionary.map(|_| Measure::new(shaped));
+    let measure = actual_measure.as_ref().unwrap_or(measure);
     let count = ranges.len();
     let mut lines: Vec<Line> = ranges
         .into_iter()
@@ -70,6 +85,7 @@ fn lay_out_measured(
     }
     LineLayout {
         lines,
+        paragraph,
         width: widest,
         height: top,
     }
@@ -78,22 +94,31 @@ fn lay_out_measured(
 /// Intrinsic widths and max-content height computed with the same advances.
 pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
     let shaped = &text.paragraph;
-    let measure = Measure::new(shaped);
+    let original = Measure::new(shaped);
+    let discretionary = text
+        .discretionary
+        .as_deref()
+        .map(|words| Measure::with_discretionary(shaped, Some(words)));
+    let measure = discretionary.as_ref().unwrap_or(&original);
     // At zero width the widest line is the widest unbreakable segment.
-    let min = break_lines(shaped, &measure, 0.0)
+    let min = break_lines(measure, 0.0)
         .into_iter()
         .map(|clusters| measure.line_width(clusters.start, clusters.end))
         .fold(0.0, f32::max);
     // The lines sum their fragment widths in visual order. Keep that sum
     // for the max-content width so its rounding matches the painted lines.
-    let max = lay_out_measured(text, style, f32::INFINITY, &measure);
+    let max = lay_out_measured(text, style, f32::INFINITY, &original);
     (min, max.width, max.height)
 }
 
 /// Height with the same line breaks and visible font metrics as `lay_out`.
 pub(super) fn height_at(text: &ShapedText, style: &ParagraphStyle, max_width: f32) -> f32 {
     let shaped = &text.paragraph;
-    let measure = Measure::new(shaped);
+    let discretionary = text
+        .discretionary
+        .as_deref()
+        .filter(|_| max_width.is_finite());
+    let measure = Measure::with_discretionary(shaped, discretionary);
     let line_height = style.line_height.resolve(style.font_size);
     let strut = strut_box(text, style, line_height);
     let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
@@ -103,11 +128,18 @@ pub(super) fn height_at(text: &ShapedText, style: &ParagraphStyle, max_width: f3
         let (mut above, mut below) = strut;
         let mut index = clusters.start;
         while index < visible_end {
-            let run = &shaped.runs[shaped.clusters[index].run];
+            let run_index = measure.clusters[index].run;
+            let run = &shaped.runs[run_index];
             let (run_above, run_below) = half_leading_box(run.ascent, run.descent, line_height);
             above = above.max(run_above);
             below = below.max(run_below);
-            index = run.clusters.end.min(visible_end);
+            index = if discretionary.is_some() {
+                index
+                    + measure.clusters[index..visible_end]
+                        .partition_point(|cluster| cluster.run == run_index)
+            } else {
+                run.clusters.end.min(visible_end)
+            };
         }
         height += above + below;
     }
@@ -117,13 +149,13 @@ pub(super) fn height_at(text: &ShapedText, style: &ParagraphStyle, max_width: f3
 fn line_ranges(
     paragraph: &ShapedParagraph,
     wrap: TextWrapStyle,
-    measure: &Measure,
+    measure: &Measure<'_>,
     max_width: f32,
     justify: bool,
 ) -> Vec<Range<usize>> {
     match wrap {
-        TextWrapStyle::Auto => break_lines(paragraph, measure, max_width),
-        TextWrapStyle::Balance => break_balanced(paragraph, measure, max_width),
+        TextWrapStyle::Auto => break_lines(measure, max_width),
+        TextWrapStyle::Balance => break_balanced(measure, max_width),
         TextWrapStyle::Pretty => {
             optimal::break_lines(paragraph, measure, max_width, &optimal::Options { justify })
         }
@@ -160,7 +192,7 @@ fn half_leading_box(ascent: f32, descent: f32, line_height: f32) -> (f32, f32) {
 /// extra space after every word separator of a justified line.
 fn assemble(
     paragraph: &ShapedParagraph,
-    measure: &Measure,
+    measure: &Measure<'_>,
     clusters: Range<usize>,
     strut: (f32, f32),
     line_height: f32,
@@ -181,7 +213,7 @@ fn assemble(
 /// [`assemble`] with the clusters from `visible_end` on left out.
 fn assemble_until(
     paragraph: &ShapedParagraph,
-    measure: &Measure,
+    measure: &Measure<'_>,
     clusters: Range<usize>,
     visible_end: usize,
     strut: (f32, f32),
@@ -305,6 +337,7 @@ mod tests {
     use super::*;
     use crate::cancel::CancelToken;
     use crate::limits::Limits;
+    use crate::text::breaking::TOLERANCE;
     use crate::text::{
         DEFAULT_MAX_RUNS, FontOrigin, FontRegistry, RunCache, TextContext, Typesetter,
     };
@@ -346,12 +379,15 @@ mod tests {
             let style = ParagraphStyle {
                 text_align: TextAlign::Justify,
                 text_wrap_style: wrap,
+                hyphens: crate::text::Hyphens::Auto,
+                language: Some("en".to_owned()),
                 ..ParagraphStyle::default()
             };
             for input in [
                 "",
                 "\n\n",
                 "word مرحبا hy\u{AD}phen\n\nمرحبا space tail  \n",
+                "office\nof\u{AD}fice",
             ] {
                 let shaped = typesetter.shape(input, &style).unwrap();
                 for width in [0.0, 25.0, 50.0, 100.0, f32::INFINITY] {
@@ -361,10 +397,16 @@ mod tests {
                         layout.height.to_bits()
                     );
                 }
-                let (_, width, height) = shaped.intrinsic_sizes(&style);
+                let (minimum, width, height) = shaped.intrinsic_sizes(&style);
                 let layout = shaped.lines_at(&style, f32::INFINITY);
                 assert_eq!(width.to_bits(), layout.width.to_bits());
                 assert_eq!(height.to_bits(), layout.height.to_bits());
+                if input.starts_with("office") {
+                    assert!((minimum - shaped.lines_at(&style, 0.0).width).abs() < TOLERANCE);
+                    assert!(minimum < width);
+                    assert!(shaped.lines_at(&style, 25.0).paragraph.is_some());
+                    assert!(layout.paragraph.is_none());
+                }
             }
         }
     }

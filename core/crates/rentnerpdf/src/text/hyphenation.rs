@@ -6,11 +6,10 @@
 //! the words of the paragraph's language. Breaking treats a point like any other
 //! opportunity, with the width of the hyphen added to the line.
 //!
-//! A point only exists at a cluster boundary: one inside a ligature or
-//! another multi-character cluster (`of|fice` with an `ffi` ligature) needs
-//! the line-end fragment reshaped and is skipped for now. Right-to-left runs
-//! and fonts without a hyphen glyph get no hyphen; their soft hyphens stay
-//! plain break opportunities.
+//! Points on cluster boundaries use the original glyphs. A short Latin word
+//! in its own shaping run can also have one discretionary point inside a
+//! ligature. Right-to-left runs and fonts without a hyphen glyph get no
+//! hyphen; their soft hyphens stay plain break opportunities.
 
 mod patterns;
 
@@ -51,7 +50,7 @@ pub(crate) fn prepare(
     paragraph: &mut ShapedParagraph,
     fonts: &FontRegistry,
     style: &ParagraphStyle,
-) {
+) -> Vec<(std::ops::Range<usize>, usize)> {
     let ShapedParagraph {
         text,
         runs,
@@ -72,13 +71,14 @@ pub(crate) fn prepare(
             }
         }
     }
+    let mut interior = Vec::new();
     if style.hyphens == Hyphens::Auto
         && let Some(lang) = style.language.as_deref().and_then(patterns)
     {
-        points |= hyphenate_words(text, clusters, lang);
+        points |= hyphenate_words(text, clusters, lang, &mut interior);
     }
     if !points {
-        return;
+        return interior;
     }
 
     let mut glyphs: Vec<(FontId, Option<Glyph>)> = Vec::new();
@@ -104,6 +104,7 @@ pub(crate) fn prepare(
             }
         }
     }
+    interior
 }
 
 fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
@@ -111,22 +112,36 @@ fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
 }
 
 /// The hyphen glyph of a font, with its advance per em.
-fn hyphen_glyph(fonts: &FontRegistry, font: FontId) -> Option<Glyph> {
+pub(super) fn hyphen_character(fonts: &FontRegistry, font: FontId) -> Option<(char, Glyph)> {
     let face = fonts.face(font)?;
     let charmap = face.shaper.charmap();
-    let id = HYPHENS.iter().find_map(|&c| charmap.map_unicode(c))?;
-    Some(Glyph {
-        id: id.to_u32(),
-        advance: face.shaper.glyph_metrics().h_advance(id) / face.units_per_em,
-        x_offset: 0.0,
-        y_offset: 0.0,
-    })
+    let (character, id) = HYPHENS
+        .iter()
+        .find_map(|&c| charmap.map_unicode(c).map(|id| (c, id)))?;
+    Some((
+        character,
+        Glyph {
+            id: id.to_u32(),
+            advance: face.shaper.glyph_metrics().h_advance(id) / face.units_per_em,
+            x_offset: 0.0,
+            y_offset: 0.0,
+        },
+    ))
+}
+
+fn hyphen_glyph(fonts: &FontRegistry, font: FontId) -> Option<Glyph> {
+    hyphen_character(fonts, font).map(|(_, glyph)| glyph)
 }
 
 /// Adds the pattern hyphenation points of every word: the letters between
 /// white space, split at other characters (`E-Mail`, `l'information`). A
 /// word with a soft hyphen breaks only there (CSS Text 3, `hyphens: auto`).
-fn hyphenate_words(text: &str, clusters: &mut [Cluster], lang: Language) -> bool {
+fn hyphenate_words(
+    text: &str,
+    clusters: &mut [Cluster],
+    lang: Language,
+    interior: &mut Vec<(std::ops::Range<usize>, usize)>,
+) -> bool {
     let mut added = false;
     let mut word_start = None;
     for (offset, c) in text.char_indices().chain([(text.len(), ' ')]) {
@@ -146,30 +161,37 @@ fn hyphenate_words(text: &str, clusters: &mut [Cluster], lang: Language) -> bool
             if c.is_alphabetic() {
                 letters_start.get_or_insert(index);
             } else if let Some(letters) = letters_start.take() {
-                added |= hyphenate(text, clusters, lang, start + letters..start + index);
+                let part = start + letters..start + index;
+                let only_word = part == (start..offset);
+                added |= hyphenate(text, clusters, lang, part, only_word, interior);
             }
         }
     }
     added
 }
 
-/// Adds the hyphenation points of the letters at `range` of `text` that
-/// fall on a cluster boundary.
+/// Marks cluster-boundary points and keeps a lone interior point of a word
+/// for discretionary shaping.
 fn hyphenate(
     text: &str,
     clusters: &mut [Cluster],
     lang: Language,
     range: std::ops::Range<usize>,
+    only_word: bool,
+    interior: &mut Vec<(std::ops::Range<usize>, usize)>,
 ) -> bool {
     let letters = &text[range.clone()];
     if letters.chars().nth(MIN_WORD - 1).is_none() {
         return false;
     }
     let mut added = false;
-    for point in lang.points(letters, lang.left.max(MIN_SIDE), lang.right.max(MIN_SIDE)) {
+    let points = lang.points(letters, lang.left.max(MIN_SIDE), lang.right.max(MIN_SIDE));
+    for &point in &points {
         let split = range.start + point;
         let Ok(index) = clusters.binary_search_by_key(&split, |cluster| cluster.text.start) else {
-            // Inside a ligature or another multi-character cluster.
+            if only_word && points.len() == 1 {
+                interior.push((range.clone(), split));
+            }
             continue;
         };
         let cluster = &mut clusters[index];

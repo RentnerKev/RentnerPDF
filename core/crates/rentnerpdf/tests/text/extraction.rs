@@ -190,6 +190,14 @@ fn soft_hyphens_in_the_text_extract_where_the_line_breaks() {
 }
 
 #[test]
+fn soft_hyphens_reshaped_inside_ligatures_extract_once() {
+    let engine = default_engine();
+    let lines = extract(render(&engine, "w-[25pt] text-[12pt]", "of\u{AD}fice"));
+    assert_eq!(lines, ["of\u{AD}", "fice"]);
+    assert_eq!(join(&lines), "office");
+}
+
+#[test]
 fn pretty_and_balanced_lines_extract_every_word() {
     let engine = default_engine();
     for class_name in [
