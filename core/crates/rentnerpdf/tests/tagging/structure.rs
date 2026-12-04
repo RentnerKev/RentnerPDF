@@ -55,6 +55,35 @@ pub fn all(pdf: &[u8], kind: &str) -> Vec<String> {
         .collect()
 }
 
+/// Structure element dictionaries of the given role in object order.
+pub fn dictionaries<'a>(text: &'a str, kind: &str) -> Vec<&'a str> {
+    objects(text)
+        .into_iter()
+        .map(|(_, body)| body)
+        .filter(|body| {
+            body.starts_with("<</Type/StructElem") && name_after(body, "/S/").as_deref() == Some(kind)
+        })
+        .collect()
+}
+
+/// Resolves a named destination to its physical page index.
+pub fn destination_page(text: &str, name: &str) -> Option<usize> {
+    let (_, names) = text.split_once("/Dests<</Names[")?;
+    let (_, destination) = names.split_once(&format!("({name})"))?;
+    let (destination, _) = destination.split_once(" 0 R")?;
+    let destination = destination.trim().parse::<u32>().ok()?;
+    let (_, body) = objects(text).into_iter().find(|(id, _)| *id == destination)?;
+    let (page, _) = body.trim_start().strip_prefix('[')?.split_once(" 0 R")?;
+    let id = page.trim().parse::<u32>().ok()?;
+    objects(text)
+        .into_iter()
+        .filter(|(_, body)| {
+            body.strip_prefix("<</Type/Page")
+                .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphabetic()))
+        })
+        .position(|(page, _)| page == id)
+}
+
 fn write(elements: &HashMap<u32, Element>, kid: Kid, out: &mut String) {
     match kid {
         Kid::Content => out.push_str("mc "),

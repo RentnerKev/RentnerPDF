@@ -3,6 +3,8 @@
 
 mod vector;
 
+use krilla::tagging::ListNumbering;
+
 pub(crate) use vector::{
     Affine, Clip as VectorClip, Drawing, FillRule, Gradient, GradientKind,
     ImageItem as VectorImage, LineCap, LineJoin, Paint, PathItem, Segment, Spread, Stop, TextItem,
@@ -10,6 +12,7 @@ pub(crate) use vector::{
 };
 
 use crate::ir::{HeaderScope, PageNumberFormat};
+use crate::tagging::StandardRole;
 use crate::text::{FontInstance, ShapedGlyph};
 
 /// A fill color: gamma-encoded sRGB channels and opacity, each `0.0..=1.0`.
@@ -114,7 +117,7 @@ pub(crate) enum Kid {
 }
 
 /// The standard structure types RentnerPDF writes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum ElementKind {
     Part,
     Section,
@@ -129,12 +132,12 @@ pub(crate) enum ElementKind {
         title: String,
     },
     Code,
-    Span,
-    List,
+    Standard(StandardRole),
+    List(ListNumbering),
     ListItem,
-    Label,
+    Label(String),
     ListBody,
-    Figure,
+    Figure(Option<FigureBounds>),
     Table,
     TableHead,
     TableBody,
@@ -144,12 +147,22 @@ pub(crate) enum ElementKind {
         scope: HeaderScope,
         row_span: u32,
         col_span: u32,
+        has_id: bool,
+        headers: Option<Box<[usize]>>,
     },
     DataCell {
         row_span: u32,
         col_span: u32,
+        headers: Option<Box<[usize]>>,
     },
     Link,
+}
+
+/// A figure's content rectangle on a single page, in display coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FigureBounds {
+    pub(crate) page: usize,
+    pub(crate) edges: [f32; 4],
 }
 
 /// The number a PDF viewer shows for a page.
