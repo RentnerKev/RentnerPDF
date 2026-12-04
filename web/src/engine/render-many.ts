@@ -153,7 +153,7 @@ export async function* renderBatch(
             }
             // oxlint-disable-next-line no-await-in-loop -- results are yielded in input order
             const item = await head
-            window.shift()
+            void window.shift()
             slot.notify()
             throwIfAborted(signal)
             if (!item.ok && stopOnError) throw item.error

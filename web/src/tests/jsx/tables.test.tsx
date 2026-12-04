@@ -249,7 +249,7 @@ describe('Table, Row and Cell', () => {
         expect(error).toHaveProperty('path', 'pages[0].children[0].children[0]')
         expect(error).toHaveProperty('source.fileName')
         expect(
-            String((error as { source: { fileName: string } }).source.fileName),
+            (error as { source: { fileName: string } }).source.fileName,
         ).toContain('tables.test.tsx')
     })
 })

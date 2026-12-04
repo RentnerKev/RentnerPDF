@@ -25,7 +25,7 @@ const recordRow = (record: RunRecord): string[] => {
         gateLabel(record),
         formatMs(warm?.warm.medianMs),
         formatMs(warm?.warm.p95Ms),
-        warm ? `${warm.throughput.docsPerSecond.toFixed(1)}` : '–',
+        warm ? warm.throughput.docsPerSecond.toFixed(1) : '–',
         formatMs(record.cold?.medianMs),
         formatMs(warm?.firstRenderMs),
         formatBytes(warm?.memory.maxRssBytes),

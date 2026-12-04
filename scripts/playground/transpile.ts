@@ -26,6 +26,7 @@ const toError = (value: unknown): TranspileError => {
     }
     const { message, position } = value as BuildMessageLike
     return {
+        // oxlint-disable-next-line typescript/no-base-to-string -- Bun build messages stringify to their text
         message: typeof message === 'string' ? message : String(value),
         ...(typeof position?.line === 'number' ? { line: position.line } : {}),
         ...(typeof position?.column === 'number'

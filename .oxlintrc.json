@@ -27,9 +27,37 @@
             }
         ],
         "import/no-cycle": "off",
-        "unicorn/filename-case": "off"
+        "unicorn/filename-case": "off",
+        // Type-aware rules (`--type-aware`, oxlint-tsgolint) that are noise here.
+        // Assertions narrow values validated at runtime or typed loosely by
+        // their source (dynamic imports, JSON, bindings, JSX props, test doubles).
+        "typescript/no-unsafe-type-assertion": "off",
+        // Exhaustive switches over unions return on every path; tsc checks it.
+        "typescript/consistent-return": "off",
+        // Explicit type arguments are the API of host<P>() and the type-equality
+        // helpers in the type tests.
+        "typescript/no-unnecessary-type-parameters": "off",
+        // Record<never, never> deliberately means "no props" and "no intrinsic
+        // elements".
+        "typescript/no-generated-empty-object-type": "off"
     },
     "overrides": [
+        {
+            // bun:test types `expect().rejects` matchers and React types the
+            // synchronous act() overload as void; both return a thenable that
+            // the tests must await.
+            "files": ["web/src/tests/**", ".github/tests/**"],
+            "rules": {
+                "typescript/await-thenable": "off"
+            }
+        },
+        {
+            // Type tests are compiled, never run; `void` marks values as used.
+            "files": ["web/src/tests/types/**"],
+            "rules": {
+                "typescript/no-meaningless-void-operator": "off"
+            }
+        },
         {
             "files": [
                 "web/playground/src/**",

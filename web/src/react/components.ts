@@ -106,7 +106,8 @@ const describe = (node: ReactNode): string => {
     }
     return typeof node === 'string'
         ? `text ${JSON.stringify(node)}`
-        : String(node)
+        : // oxlint-disable-next-line typescript/no-base-to-string -- describes any other node in the error message
+          String(node)
 }
 
 /** `Image`, `Svg`, `Anchor`, `PageBreak` and the placeholders render no children. */

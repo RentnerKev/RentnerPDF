@@ -448,7 +448,7 @@ export function table(
         result.columns = attributes.columns.map((column) => ({ ...column }))
     }
     if (attributes.data !== undefined) {
-        const data = attributes as DataTableAttributes<object>
+        const data = attributes
         result.data = data.data
         if (data.rowClassName !== undefined) {
             result.rowClassName = data.rowClassName
@@ -520,9 +520,7 @@ export function cell(
     if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang
     if (attributes.dir !== undefined) result.dir = attributes.dir
-    const children = isTextInput(content)
-        ? [text(content)]
-        : [...(content as readonly NodeInput[])]
+    const children = isTextInput(content) ? [text(content)] : [...content]
     if (children.length > 0) result.children = children
     return result
 }

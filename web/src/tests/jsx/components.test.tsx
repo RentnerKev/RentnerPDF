@@ -70,7 +70,7 @@ describe('Image, PageBreak and Keep', () => {
     test('Image and PageBreak take no children', () => {
         for (const element of [
             jsx(Image, { src: logo, children: 'caption' } as never),
-            jsx(PageBreak, { children: <Text>x</Text> } as never),
+            jsx(PageBreak, { children: <Text>x</Text> }),
         ]) {
             const error = (() => {
                 try {

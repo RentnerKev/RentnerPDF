@@ -8,22 +8,15 @@ import { hostName } from '../components/host.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
     AnchorAttributes,
-    CellAttributes,
     DataTableAttributes,
-    DocumentAttributes,
     ImageAttributes,
-    KeepAttributes,
     LinkAttributes,
     MarkerProps,
     PageAttributes,
-    PageNumberProps,
     PageVariantProps,
     SvgAttributes,
-    RowAttributes,
     TableAttributes,
     TextAttributes,
-    TotalPagesProps,
-    ViewAttributes,
 } from '../components/Types/props.ts'
 import { raceAbort, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
@@ -94,6 +87,7 @@ class Collector {
     result(): Items {
         if (this.#parts === undefined) return this.#items
         this.#parts.push(this.#items)
+        // oxlint-disable-next-line typescript/await-thenable -- synchronous parts keep their place in document order
         return Promise.all(this.#parts).then((parts) => parts.flat())
     }
 }
@@ -459,7 +453,7 @@ const pageRegions = (
         }
         attributes[key] = variant
     }
-    return attributes as Parameters<typeof page>[0]
+    return attributes
 }
 
 function build(
@@ -476,10 +470,7 @@ function build(
         case 'Document':
             item = {
                 kind: 'document',
-                value: document(
-                    props as DocumentAttributes,
-                    collectChildren('page', items, element),
-                ),
+                value: document(props, collectChildren('page', items, element)),
                 element,
             }
             break
@@ -487,7 +478,7 @@ function build(
             item = {
                 kind: 'page',
                 value: page(
-                    pageRegions(props as PageAttributes, regions, element),
+                    pageRegions(props, regions, element),
                     collectChildren('node', items, element),
                 ),
                 element,
@@ -496,10 +487,7 @@ function build(
         case 'View':
             item = {
                 kind: 'node',
-                value: view(
-                    props as ViewAttributes,
-                    collectChildren('node', items, element),
-                ),
+                value: view(props, collectChildren('node', items, element)),
                 element,
             }
             break
@@ -551,10 +539,7 @@ function build(
         case 'Keep':
             item = {
                 kind: 'node',
-                value: keep(
-                    props as KeepAttributes,
-                    collectChildren('node', items, element),
-                ),
+                value: keep(props, collectChildren('node', items, element)),
                 element,
             }
             break
@@ -581,20 +566,14 @@ function build(
         case 'Row':
             item = {
                 kind: 'row',
-                value: row(
-                    props as RowAttributes,
-                    collectChildren('cell', items, element),
-                ),
+                value: row(props, collectChildren('cell', items, element)),
                 element,
             }
             break
         case 'Cell':
             item = {
                 kind: 'cell',
-                value: cell(
-                    props as CellAttributes,
-                    cellContentOf(items, element),
-                ),
+                value: cell(props, cellContentOf(items, element)),
                 element,
             }
             break
@@ -602,7 +581,7 @@ function build(
             noChildren(items, element)
             item = {
                 kind: 'field',
-                value: pageNumber(props as PageNumberProps),
+                value: pageNumber(props),
                 element,
             }
             break
@@ -610,7 +589,7 @@ function build(
             noChildren(items, element)
             item = {
                 kind: 'field',
-                value: totalPages(props as TotalPagesProps),
+                value: totalPages(props),
                 element,
             }
             break
@@ -624,7 +603,9 @@ function build(
             break
         default: {
             const unreachable: never = name
-            throw new TypeError(`Unknown built-in component ${unreachable}`)
+            throw new TypeError(
+                `Unknown built-in component ${String(unreachable)}`,
+            )
         }
     }
     if (hasSource(element)) {

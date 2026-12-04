@@ -76,7 +76,7 @@ class DocumentEncoder {
                 result[key] = this.#variant(variant, `${root}.${key}`)
             }
         }
-        return result as Page
+        return result
     }
 
     #variant(variant: PageVariantInput, root: string): PageVariant {

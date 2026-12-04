@@ -150,7 +150,7 @@ describe('encodeDocument', () => {
             document({}, [
                 page({}, [
                     svg({ src: markup, alt: 'Dot' }),
-                    svg({ src: `${markup}` }),
+                    svg({ src: markup }),
                     svg({ src: file, className: 'w-4' }),
                 ]),
             ]),

@@ -82,7 +82,8 @@ const factoryBuild =
                     attributes,
                     Array.isArray(children)
                         ? (children as (string | Placeholder)[])
-                        : String(children ?? ''),
+                        : // oxlint-disable-next-line typescript/no-base-to-string -- the scenarios pass strings or numbers
+                          String(children ?? ''),
                 )
             case 'Image':
                 return pdf.image(attributes)
@@ -93,6 +94,7 @@ const factoryBuild =
             case 'Row':
                 return pdf.row(attributes, list(children) as Cell[])
             case 'Cell':
+                // oxlint-disable-next-line typescript/no-base-to-string -- the scenarios pass strings or numbers
                 return pdf.cell(attributes, String(children ?? ''))
             case 'PageNumber':
                 return pdf.pageNumber(attributes)
