@@ -209,6 +209,39 @@ fn factur_x_takes_another_file_name() {
     ));
 }
 
+/// With the `letterhead-redraw` feature (the native binding) letterheads
+/// are drawn again for a standard (tests/letterhead_redraw.rs); without it
+/// (the WebAssembly module) they are refused with their path, before
+/// anything is written. Documents without a standard embed them either way.
+#[test]
+fn letterheads_in_standards_need_the_redraw() {
+    let letter = |fields: &str| {
+        format!(
+            r#"{{"v":1,{fields}"pages":[{{"children":[{{"t":"text","text":"Dear customer"}}]}},{{"first":{{"letterhead":{{"asset":0}}}},"children":[{{"t":"text","text":"Page"}}]}}]}}"#
+        )
+    };
+    let stationery = || vec![fixture("pdf/letterhead.pdf")];
+    let plain = render(&letter(""), stationery()).expect("no standard");
+    assert_eq!(page_count(&plain), 2);
+    for standard in ["pdf-a-1b", "pdf-a-2u", "pdf-a-3b", "pdf-a-4f"] {
+        let json = letter(&format!(r#"{}"standards":["{standard}"],"#, meta("")));
+        let result = render(&json, stationery());
+        if cfg!(feature = "letterhead-redraw") {
+            let pdf = result.expect("redrawn");
+            assert_eq!(page_count(&pdf), 2, "{standard}");
+        } else {
+            let failure = error(result);
+            assert_error(
+                &failure,
+                ErrorCode::UnsupportedLetterhead,
+                "pages[1].first.letterhead",
+            );
+            assert!(failure.message().starts_with(standard), "{failure}");
+            assert!(failure.message().contains("native engine"), "{failure}");
+        }
+    }
+}
+
 #[test]
 fn pdf_a_needs_a_creation_date() {
     let json = document(r#""meta":{"title":"Invoice"},"standards":["pdf-a-2b"],"#);

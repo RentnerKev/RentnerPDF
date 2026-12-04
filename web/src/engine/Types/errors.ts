@@ -4,6 +4,9 @@ import type { RentnerPdfWarningCode } from './render-result.ts'
 /**
  * Stable error codes shared with the Rust engine (`rentnerpdf::ErrorCode`).
  * `ENGINE_CLOSED` is a call to an engine after its `close()`.
+ * `UNSUPPORTED_LETTERHEAD` comes from the WebAssembly engine only: a
+ * letterhead in a document with a `standard`, which only the native engine
+ * draws.
  */
 export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'
@@ -15,6 +18,7 @@ export type RentnerPdfErrorCode =
     | 'INCOMPLETE_RENDER'
     | 'ABORTED'
     | 'STANDARD_VIOLATION'
+    | 'UNSUPPORTED_LETTERHEAD'
     | 'INTERNAL'
     | 'ENGINE_CLOSED'
 

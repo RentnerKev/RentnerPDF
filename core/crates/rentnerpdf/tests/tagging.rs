@@ -460,14 +460,19 @@ fn pdf_ua_1_needs_title_language_and_alt_text() {
     assert_eq!(error.code(), ErrorCode::StandardViolation);
     assert_eq!(error.path(), Some("pages[0].children[0].children[0]"));
 
-    // A letterhead is drawn again as an artifact (tests/letterhead_redraw.rs).
+    // A letterhead is drawn again as an artifact (tests/letterhead_redraw.rs);
+    // without the `letterhead-redraw` feature (WebAssembly) it is refused.
     let letterhead = r#"{"v":1,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"letterhead":{"asset":0}}]}"#;
-    engine()
-        .render(
-            RenderInput::new(letterhead.as_bytes())
-                .with_assets(vec![fixture("pdf/letterhead.pdf")]),
-        )
-        .expect("letterhead");
+    let result = engine().render(
+        RenderInput::new(letterhead.as_bytes()).with_assets(vec![fixture("pdf/letterhead.pdf")]),
+    );
+    if cfg!(feature = "letterhead-redraw") {
+        result.expect("letterhead");
+    } else {
+        let error = result.expect_err("no redraw");
+        assert_eq!(error.code(), ErrorCode::UnsupportedLetterhead);
+        assert_eq!(error.path(), Some("pages[0].letterhead"));
+    }
 }
 
 #[test]

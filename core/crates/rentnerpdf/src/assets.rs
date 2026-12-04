@@ -16,7 +16,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 pub(crate) use cache::{AssetCache, DEFAULT_MAX_BYTES};
-pub(crate) use pdf::{PdfAsset, flatten};
+pub(crate) use pdf::PdfAsset;
+#[cfg(feature = "letterhead-redraw")]
+pub(crate) use pdf::flatten;
 pub(crate) use raster::{RasterImage, read_embedded as read_embedded_raster};
 pub(crate) use svg::SvgImage;
 
@@ -210,7 +212,8 @@ struct Loader<'a> {
     remaining_letterhead_work: u64,
     letterhead_pages: HashSet<(u32, usize)>,
     /// The first standard of a document with one: its letterheads are
-    /// drawn again instead of embedded ([`flatten`]).
+    /// drawn again instead of embedded (`flatten`), or refused without the
+    /// `letterhead-redraw` feature.
     redraw: Option<&'static str>,
 }
 
@@ -292,6 +295,7 @@ impl Loader<'_> {
     /// Counts what redrawing a letterhead page writes against the
     /// letterhead and image budgets; refuses pages whose content the
     /// redraw would lose.
+    #[cfg(feature = "letterhead-redraw")]
     fn redraw(&mut self, pdf: &PdfAsset, page: usize, standard: &str) -> Result<(), Error> {
         let limits = self.context.limits;
         let facts = pdf.redraw_facts(
@@ -319,6 +323,19 @@ impl Loader<'_> {
         )?;
         self.remaining_pixels -= facts.pixels;
         Ok(())
+    }
+
+    /// Without the `letterhead-redraw` feature (the WebAssembly module), a
+    /// letterhead cannot be drawn again for a standard, and krilla refuses
+    /// every embedded PDF page under PDF/A and PDF/UA.
+    #[cfg(not(feature = "letterhead-redraw"))]
+    fn redraw(&mut self, _pdf: &PdfAsset, _page: usize, standard: &str) -> Result<(), Error> {
+        Err(Error::new(
+            ErrorCode::UnsupportedLetterhead,
+            format!(
+                "{standard}: the WebAssembly engine cannot draw letterheads in documents with a                  standard; render this document with the native engine, which draws the                  letterhead again so the standard covers it"
+            ),
+        ))
     }
 
     /// Counts `pixels` against the render's image pixel budget.

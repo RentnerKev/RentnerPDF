@@ -86,7 +86,7 @@ What runs where and what the repository's CI checks for it, on every pull reques
 
 - **macOS** uses the bundled WebAssembly engine with `backend: 'auto'`. The project has no macOS CI job.
 - **Rendering:** each native consumer job renders a smoke PDF on its target platform. The Rust snapshot, visual and determinism suites run on Linux x64 and Windows x64, whose corpus PDFs must be byte-identical. The TanStack Start check renders its PDF route on both. Parity tests check that the WebAssembly engine renders the corpus to the same bytes as the native one.
-- **Output:** the corpus with its letterheads and a letterhead sample with every drawing feature the engine redraws pass veraPDF 1.30.4 in every supported PDF/A level and in PDF/UA-1; under PDF/A-1 the engine refuses the documents that use transparency. The [ZUGFeRD recipe](recipes/zugferd.md)'s invoice on stationery passes Mustang 2.26.0 (Linux). PDF viewers are not checked automatically.
+- **Output:** the corpus with its letterheads and a letterhead sample with every drawing feature the native engine redraws pass veraPDF 1.30.4 in every supported PDF/A level and in PDF/UA-1; under PDF/A-1 the engine refuses the documents that use transparency. The [ZUGFeRD recipe](recipes/zugferd.md)'s invoice on stationery passes Mustang 2.26.0 (Linux). PDF viewers are not checked automatically.
 - **Package managers:** pnpm 12 and Yarn 4 in CI.
 
 ### Frameworks and libraries
@@ -412,7 +412,7 @@ const sameBytes: Uint8Array = engine.renderSync(letter)
 
 `render(element)` from `@rentnerkev/pdf` creates a default engine (bundled fonts, default options) on first use and reuses it; use your own engine for fonts, themes or `strict`.
 
-**Backends.** Both render the same input to the same bytes. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works. If its module crashes, the call rejects with `INTERNAL` (a bug in RentnerPDF) and the engine starts the module again for the next call; it registers the same font buffers again, so leave them unchanged.
+**Backends.** Both render the same input to the same bytes, except letterheads in documents with a `standard`: only the native engine draws them ([PDF/A](#pdfa-and-attachments)), the WebAssembly engine fails with `UNSUPPORTED_LETTERHEAD`. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works. If its module crashes, the call rejects with `INTERNAL` (a bug in RentnerPDF) and the engine starts the module again for the next call; it registers the same font buffers again, so leave them unchanged.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#backend -->
 
@@ -1013,7 +1013,7 @@ const report = (
 - `first`, `odd`, `even` and `last` override `header`, `footer` or `letterhead` on those pages; `null` removes them. A page takes each from `last`, `first`, `odd`/`even`, then the template.
 - `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`), and so does `marker={{ name, value }}` on a `View`, `Image`, `Svg` or `Table` where the box starts; `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
 - `mirrorMargins` mirrors the margins for double-sided printing: on even pages the left and right page padding swap places, so the wider inner (binding) margin is on the right. Headers, footers and content keep their width and move with it.
-- `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it. With a `standard`, the engine draws the page again instead of embedding it ([PDF/A](#pdfa-and-attachments)).
+- `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it. With a `standard`, the native engine draws the page again instead of embedding it, and the WebAssembly engine refuses it ([PDF/A](#pdfa-and-attachments)).
 
 Every `Page` is a section. `numbering` restarts or restyles the page numbers (also as PDF page labels); `<TotalPages scope="section" />` counts the section's pages:
 
@@ -1225,7 +1225,9 @@ const terms = (
 
 Level `b` keeps the visual appearance; `u` also requires Unicode text for every glyph, so text can be searched and copied (PDF/A-4 always does); `a` also writes a tagged PDF and needs `lang` and alt text like [PDF/UA-1](#accessibility). `pdf-ua-1` combines with the PDF/A-2 and PDF/A-3 levels, for example `standard={['pdf-a-3a', 'pdf-ua-1']}`; PDF/A-1 (PDF 1.4) and PDF/A-4 (PDF 2.0) cannot carry it (`INVALID_DOCUMENT`).
 
-**Letterheads** work in every level: the engine draws the letterhead page again with its own drawing operations (paths, images, shadings, patterns, soft masks, blend modes), so the standard covers it, and writes it once per document. Its text becomes vector outlines: it looks the same but cannot be searched or copied, and in tagged documents it is an artifact. A letterhead whose fonts are not embedded fails with `STANDARD_VIOLATION` at the letterhead: export the stationery with embedded fonts. In PDF/A-1, a letterhead with transparency fails like any other content.
+**Letterheads** work in every level with the native engine: it draws the letterhead page again with its own drawing operations (paths, images, shadings, patterns, soft masks, blend modes), so the standard covers it, and writes it once per document. Its text becomes vector outlines: it looks the same but cannot be searched or copied, and in tagged documents it is an artifact. A letterhead whose fonts are not embedded fails with `STANDARD_VIOLATION` at the letterhead: export the stationery with embedded fonts. In PDF/A-1, a letterhead with transparency fails like any other content.
+
+The WebAssembly engine (browsers, Cloudflare Workers, macOS and `backend: 'wasm'`) does not include this redraw, which would make its module about 3 MB larger, and PDF/A and PDF/UA do not allow embedding the page as it is. A letterhead in a document with a `standard` fails there with `UNSUPPORTED_LETTERHEAD` at the letterhead's path, for example `pages[0].letterhead`: render such documents with the native engine on a server (Node.js, Bun or Deno on Linux or Windows). Documents without a standard embed letterheads on both engines.
 
 `attachments` embed files, in PDF/A-3, PDF/A-4f, PDF/A-4e or without a standard:
 
@@ -1531,6 +1533,7 @@ try {
 | `ABORTED`            | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it   |
 | `ENGINE_CLOSED`      | A method of an engine that [`close()`](#fonts-later-and-closing) released                    |
 | `STANDARD_VIOLATION` | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
+| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments) |
 | `INTERNAL`           | A bug in RentnerPDF; please report it                                                        |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
@@ -1669,7 +1672,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients (after 1.0)                                                                                            |
 | Pages         | Page references and tables of contents with page numbers; blank pages for `break-before-left` and `break-before-right`                                                                                                                                                                           |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                             |
-| Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines)                                                                 |
+| Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine                                                                 |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                     |
 | PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                                                   |
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                     |

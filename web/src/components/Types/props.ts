@@ -221,7 +221,9 @@ export interface PageAttributes extends BoxAttributes {
     /**
      * Stationery: `{ src: pdfBytes, page: 0 }` draws that page of an existing
      * PDF behind the content of every page this template creates, at its own
-     * size from the top left corner (above `bg-*`, below the content).
+     * size from the top left corner (above `bg-*`, below the content). In a
+     * document with a `standard`, only the native engine draws it; the
+     * WebAssembly engine fails with `UNSUPPORTED_LETTERHEAD`.
      */
     readonly letterhead?: LetterheadInput
     /**

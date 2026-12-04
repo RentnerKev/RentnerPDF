@@ -10,9 +10,12 @@
 //! while it is written (see [`crate::standard`]); attachments become
 //! embedded files. Tagged documents (`tags`) get marked content, tagged
 //! link annotations and the structure tree. In a document with a standard,
-//! letterheads are drawn again with krilla's drawing API (`letterhead`)
-//! instead of embedded, because krilla cannot validate embedded pages.
+//! letterheads are drawn again with krilla's drawing API (`letterhead`, with
+//! the `letterhead-redraw` feature) instead of embedded, because krilla
+//! cannot validate embedded pages; without the feature, reading the assets
+//! refuses them.
 
+#[cfg(feature = "letterhead-redraw")]
 mod letterhead;
 mod tags;
 mod vector;
@@ -112,6 +115,7 @@ pub(crate) fn write(
     let mut pdf_fonts = vector::Fonts::new(fonts);
     // Letterhead pages redrawn for the document's standard, once per page.
     let standard = source.standards.first().map(|standard| standard.as_str());
+    #[cfg(feature = "letterhead-redraw")]
     let mut letterheads = letterhead::Letterheads::default();
     // PDF/A-3 requires a modification date of every attachment; PDF/A-4
     // gets one too.
@@ -206,8 +210,17 @@ pub(crate) fn write(
                         .ok()
                         .and_then(NonZeroU64::new);
                     match standard {
+                        #[cfg(feature = "letterhead-redraw")]
                         Some(standard) => {
                             letterheads.draw(&mut surface, embedded, assets, standard, location)?
+                        }
+                        // Refused while the assets were read.
+                        #[cfg(not(feature = "letterhead-redraw"))]
+                        Some(_) => {
+                            return Err(Error::new(
+                                ErrorCode::Internal,
+                                "a letterhead in a document with a standard was not refused",
+                            ));
                         }
                         None => draw_pdf_page(&mut surface, embedded, assets, location)?,
                     }

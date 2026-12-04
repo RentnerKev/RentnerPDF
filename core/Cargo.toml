@@ -61,10 +61,23 @@ hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"]
 miniz_oxide = "0.9.1"
 # Letterheads in documents with a standard (PDF/A, PDF/UA): krilla does not
 # embed PDF pages there, so the engine interprets the page and draws it
-# again with krilla's own drawing API, which krilla validates. The same
-# version as hayro-syntax and the visual suite's hayro. The embedded
-# standard fonts and CMaps stay off: the engine passes its own resolvers.
+# again with krilla's own drawing API, which krilla validates. Only the
+# native binding links it (rentnerpdf's `letterhead-redraw` feature): it
+# always enables hayro-syntax's `images` and `unsafe` features and moxcms,
+# which add about 3 MB. The same version as hayro-syntax and the visual
+# suite's hayro. Both default features stay off and the engine passes
+# resolvers that find nothing: `embed-fonts` would substitute fonts the
+# letterhead does not embed, which changes its look and which PDF/A
+# forbids in the source, so such letterheads are refused instead;
+# `embed-cmaps` would add the predefined CJK CMaps (Identity-H and
+# Identity-V are built into hayro-font), so letterheads whose fonts use
+# another predefined CMap are refused like a font that is not embedded.
 hayro-interpret = { version = "0.9.0", default-features = false }
+# flate2's zlib-rs backend in both engines. krilla and hayro-write compress
+# with flate2; hayro-interpret selects zlib-rs through hayro-syntax's `unsafe`
+# feature in the native binding only, and the WebAssembly module must write
+# the same bytes, so the engine selects it too.
+flate2 = { version = "1.1.11", features = ["zlib-rs"] }
 # XML parser for the SVG converter. SVG documents disable DTD processing.
 roxmltree = "0.21.2"
 # Base64 `data:` URLs of images inside SVGs.

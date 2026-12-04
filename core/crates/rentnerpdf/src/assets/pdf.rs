@@ -8,11 +8,12 @@
 //! measured first ([`model`]) and counted against
 //! `Limits::max_letterhead_parse_bytes`, together with the content of every
 //! page a render embeds ([`content`]). Documents with a standard draw the
-//! page again instead of embedding it ([`flatten`]); what that writes is
-//! counted too.
+//! page again instead of embedding it (`flatten`, with the
+//! `letterhead-redraw` feature); what that writes is counted too.
 
 mod content;
 mod decode;
+#[cfg(feature = "letterhead-redraw")]
 pub(crate) mod flatten;
 mod lexer;
 mod meter;
@@ -41,6 +42,7 @@ pub(crate) struct PdfAsset {
     /// against the engine's budget.
     content: Mutex<HashMap<usize, u64>>,
     /// What redrawing a page writes, by page index, measured on first use.
+    #[cfg(feature = "letterhead-redraw")]
     redraws: Mutex<HashMap<usize, flatten::Facts>>,
 }
 
@@ -89,6 +91,7 @@ impl PdfAsset {
     /// # Errors
     ///
     /// [`ErrorCode::LimitExceeded`] beyond the remaining parse budget.
+    #[cfg(feature = "letterhead-redraw")]
     pub(crate) fn redraw_facts(
         &self,
         index: usize,
@@ -121,6 +124,7 @@ impl PdfAsset {
     }
 
     /// The parsed file, for redrawing its pages.
+    #[cfg(feature = "letterhead-redraw")]
     pub(crate) fn source(&self) -> &Pdf {
         &self.pdf
     }
@@ -163,6 +167,7 @@ pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<P
         parse_work,
         pdf,
         content: Mutex::new(HashMap::new()),
+        #[cfg(feature = "letterhead-redraw")]
         redraws: Mutex::new(HashMap::new()),
     })
 }

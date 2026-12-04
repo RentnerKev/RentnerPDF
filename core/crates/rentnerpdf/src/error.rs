@@ -30,6 +30,10 @@ pub enum ErrorCode {
     /// The document uses something the standard it selects forbids, for
     /// example an attachment in PDF/A-2 or a character without a glyph.
     StandardViolation,
+    /// A letterhead in a document with a standard, in an engine built
+    /// without the `letterhead-redraw` feature (the WebAssembly module):
+    /// only the native engine draws such letterheads again.
+    UnsupportedLetterhead,
     /// A bug in the engine or one of its dependencies.
     Internal,
     /// A binding's engine was used after `close()`. The Rust engine has no
@@ -52,6 +56,7 @@ impl ErrorCode {
             Self::IncompleteRender => "INCOMPLETE_RENDER",
             Self::Aborted => "ABORTED",
             Self::StandardViolation => "STANDARD_VIOLATION",
+            Self::UnsupportedLetterhead => "UNSUPPORTED_LETTERHEAD",
             Self::Internal => "INTERNAL",
             Self::EngineClosed => "ENGINE_CLOSED",
         }
