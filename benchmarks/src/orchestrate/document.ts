@@ -75,6 +75,7 @@ export const measureDocument = async (
         new Uint8Array(await readFile(out)),
         out,
         scenarios[scenario],
+        library,
     )
     const coldRuns =
         sampling === undefined

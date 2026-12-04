@@ -42,7 +42,7 @@ describe.each(libraryIds)('%s adapter', (id) => {
                 const scenario = scenarios[scenarioId]
                 await scenario.prepare?.()
                 const bytes = await renderer.render(scenario)
-                const gate = await runGate(bytes, '', scenario)
+                const gate = await runGate(bytes, '', scenario, id)
                 const failed = gate.checks.filter(
                     (entry) => entry.required && entry.status === 'failed',
                 )

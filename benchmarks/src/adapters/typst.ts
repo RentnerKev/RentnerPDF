@@ -79,6 +79,23 @@ const invoice = `
 ))
 `
 
+const typography = `
+#set page(paper: "a4", margin: 40pt)
+#set text(size: 12pt)
+#text(size: 18pt, weight: "medium", data.title)
+#v(12pt)
+#block(width: 110pt)[
+  #set par(justify: true)
+  #text(lang: "de", hyphenate: true, data.latin)
+]
+#v(12pt)
+#text(font: "Noto Naskh Arabic", lang: "ar", dir: rtl, data.arabic)
+
+#text(font: "Noto Sans SC", lang: "zh", region: "CN", data.chinese)
+
+#text(font: "Noto Color Emoji", data.emoji)
+`
+
 const gallery = `
 #set page(paper: "a4", margin: data.margin * 1pt)
 #for (page, rows) in data.pages.enumerate() {
@@ -219,15 +236,16 @@ const galleryFixture = (compiler: NodeCompiler, scenario: Gallery) => {
 }
 
 export const typstAdapter: Adapter = {
-    setup: async ({ fonts, logo }) => {
+    setup: async ({ fonts, logo, typographyFonts }) => {
         const compiler = NodeCompiler.create({
             workspace: harnessRoot,
             fontArgs: [
                 {
                     fontBlobs: [
-                        Buffer.from(fonts.regular.bytes),
-                        Buffer.from(fonts.bold.bytes),
-                    ],
+                        fonts.regular.bytes,
+                        fonts.bold.bytes,
+                        ...(typographyFonts ?? []),
+                    ].map((font) => Buffer.from(font)),
                 },
             ],
         })
@@ -294,8 +312,13 @@ export const typstAdapter: Adapter = {
                         }
                         return render(gallery, lastGallery.fixture)
                     }
-                    case 'typography':
-                        throw new Error('The Typst adapter does not support S6')
+                    case 'typography': {
+                        const { title, latin, arabic, chinese, emoji } = scenario
+                        return render(
+                            typography,
+                            JSON.stringify({ title, latin, arabic, chinese, emoji }),
+                        )
+                    }
                 }
             },
         }
