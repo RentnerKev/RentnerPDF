@@ -7,6 +7,9 @@
 //! failed; decoding turns that position into its IR path
 //! (`pages[0].children[1].className`). An object with `t` further back is
 //! buffered as before and reports its errors where it ends.
+//!
+//! Both ways read the fields with the same deserializer type, so the node
+//! decoders exist once in the binary.
 
 use std::fmt;
 use std::marker::PhantomData;
@@ -69,7 +72,45 @@ impl<'de, T: Tagged> Visitor<'de> for TaggedVisitor<T> {
         }
         let kind = kind.ok_or_else(|| de::Error::missing_field("t"))?;
         // Read before the object ends, so the error is reported at it.
-        T::read(kind, Value::Object(fields)).map_err(de::Error::custom)
+        reread(kind, &fields).map_err(de::Error::custom)
+    }
+}
+
+/// Reads the buffered fields of an object whose `t` came later. They are
+/// written back as JSON text and read like the fields after a leading `t`,
+/// so both ways share one copy of the node decoders in the binary; reading
+/// the `Value`s themselves would compile every node decoder a second time.
+/// An error keeps its message without its position in that text.
+fn reread<T: Tagged>(kind: T::Kind, fields: &Map<String, Value>) -> Result<T, String> {
+    let text = serde_json::to_vec(fields).map_err(|error| error.to_string())?;
+    let mut deserializer = serde_json::Deserializer::from_slice(&text);
+    (&mut deserializer)
+        .deserialize_map(Fields::<T>(kind))
+        .map_err(|error| message(&error))
+}
+
+/// Reads the fields of an object whose kind is known.
+struct Fields<T: Tagged>(T::Kind);
+
+impl<'de, T: Tagged> Visitor<'de> for Fields<T> {
+    type Value = T;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(T::EXPECTING)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
+        T::read(self.0, MapAccessDeserializer::new(map))
+    }
+}
+
+/// The text of `error` without the position serde_json appends to it.
+fn message(error: &serde_json::Error) -> String {
+    let text = error.to_string();
+    let position = format!(" at line {} column {}", error.line(), error.column());
+    match text.strip_suffix(&position) {
+        Some(message) => message.to_owned(),
+        None => text,
     }
 }
 
