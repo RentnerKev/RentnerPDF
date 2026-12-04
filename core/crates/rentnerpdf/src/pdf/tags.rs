@@ -14,8 +14,8 @@ use std::num::{NonZeroU16, NonZeroU32};
 use krilla::geom::Rect;
 use krilla::surface::Surface;
 use krilla::tagging::{
-    Artifact, ArtifactType, BBox, ContentTag, Identifier, Node, TableHeaderScope, Tag,
-    TagGroup, TagId, TagKind, TagTree,
+    Artifact, ArtifactType, BBox, ContentTag, Identifier, Node, TableHeaderScope, Tag, TagGroup,
+    TagId, TagKind, TagTree,
 };
 
 use crate::display::{ArtifactKind, ContentKey, ElementKind, Kid, Mark, MarkSpan, Structure};

@@ -16,8 +16,20 @@
                             "t": "row",
                             "header": true,
                             "children": [
-                                { "t": "cell", "rowSpan": 3, "children": [{ "t": "text", "text": "Item" }] },
-                                { "t": "cell", "colSpan": 2, "children": [{ "t": "text", "text": "Volume" }] }
+                                {
+                                    "t": "cell",
+                                    "rowSpan": 3,
+                                    "children": [
+                                        { "t": "text", "text": "Item" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "children": [
+                                        { "t": "text", "text": "Volume" }
+                                    ]
+                                }
                             ]
                         },
                         {
@@ -25,39 +37,95 @@
                             "header": true,
                             "className": "hidden",
                             "children": [
-                                { "t": "cell", "children": [{ "t": "text", "text": "Hidden Q1" }] },
-                                { "t": "cell", "children": [{ "t": "text", "text": "Hidden Q2" }] }
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden Q1" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden Q2" }
+                                    ]
+                                }
                             ]
                         },
                         {
                             "t": "row",
                             "header": true,
                             "children": [
-                                { "t": "cell", "children": [{ "t": "text", "text": "Q1" }] },
-                                { "t": "cell", "children": [{ "t": "text", "text": "Q2" }] }
+                                {
+                                    "t": "cell",
+                                    "children": [{ "t": "text", "text": "Q1" }]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [{ "t": "text", "text": "Q2" }]
+                                }
                             ]
                         },
                         {
                             "t": "row",
                             "className": "hidden",
                             "children": [
-                                { "t": "cell", "role": "th", "children": [{ "t": "text", "text": "Hidden item" }] },
-                                { "t": "cell", "children": [{ "t": "text", "text": "Hidden value" }] }
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden item" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Hidden value" }
+                                    ]
+                                }
                             ]
                         },
                         {
                             "t": "row",
                             "children": [
-                                { "t": "cell", "role": "th", "children": [{ "t": "text", "text": "Paper" }] },
-                                { "t": "cell", "children": [{ "t": "text", "text": "Jan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar" }] },
-                                { "t": "cell", "children": [{ "t": "text", "text": "Total" }] }
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [
+                                        { "t": "text", "text": "Paper" }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Jan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar\nJan\nFeb\nMar"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        { "t": "text", "text": "Total" }
+                                    ]
+                                }
                             ]
                         },
                         {
                             "t": "row",
                             "children": [
-                                { "t": "cell", "role": "th", "children": [{ "t": "text", "text": "Ink" }] },
-                                { "t": "cell", "colSpan": 2, "children": [{ "t": "text", "text": "Combined" }] }
+                                {
+                                    "t": "cell",
+                                    "role": "th",
+                                    "children": [{ "t": "text", "text": "Ink" }]
+                                },
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "children": [
+                                        { "t": "text", "text": "Combined" }
+                                    ]
+                                }
                             ]
                         }
                     ]
@@ -85,8 +153,18 @@
                         }
                     ]
                 },
-                { "t": "text", "role": "note", "id": "note", "text": "1. Orders are provisional." },
-                { "t": "text", "role": "formula", "alt": "E equals m c squared", "text": "E = mc²" },
+                {
+                    "t": "text",
+                    "role": "note",
+                    "id": "note",
+                    "text": "1. Orders are provisional."
+                },
+                {
+                    "t": "text",
+                    "role": "formula",
+                    "alt": "E equals m c squared",
+                    "text": "E = mc²"
+                },
                 {
                     "t": "view",
                     "role": "list",
@@ -115,13 +193,25 @@
                     "t": "view",
                     "role": "figure",
                     "alt": "Color swatch",
-                    "children": [{ "t": "image", "asset": 0, "className": "w-[24pt] h-[12pt]" }]
+                    "children": [
+                        {
+                            "t": "image",
+                            "asset": 0,
+                            "className": "w-[24pt] h-[12pt]"
+                        }
+                    ]
                 },
                 {
                     "t": "view",
                     "role": "figure",
                     "alt": "",
-                    "children": [{ "t": "image", "asset": 0, "className": "w-[12pt] h-[12pt]" }]
+                    "children": [
+                        {
+                            "t": "image",
+                            "asset": 0,
+                            "className": "w-[12pt] h-[12pt]"
+                        }
+                    ]
                 }
             ]
         }

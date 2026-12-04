@@ -160,12 +160,7 @@ export interface AttachmentAttributes {
 export type HeadingRole = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 
 type TextStructureRole =
-    | 'span'
-    | 'em'
-    | 'strong'
-    | 'note'
-    | 'reference'
-    | 'formula'
+    'span' | 'em' | 'strong' | 'note' | 'reference' | 'formula'
 
 /**
  * Structure roles of a `Text` in tagged PDF include paragraphs, headings,

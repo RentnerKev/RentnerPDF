@@ -106,11 +106,9 @@ fn reading_order_link_descriptions_and_destinations_use_the_final_pages() {
 
 #[test]
 fn region_links_use_the_fields_of_each_painted_page() {
-    let pdf = render(&tagged(&[
-        r#"{"size":{"width":300,"height":200},
+    let pdf = render(&tagged(&[r#"{"size":{"width":300,"height":200},
             "footer":{"t":"view","href":"https://example.com","children":[{"t":"text","text":["Page ",{"t":"pageNumber"}]}]},
-            "children":[{"t":"text","text":"First","className":"break-after-page"},{"t":"text","text":"Second"}]}"#,
-    ]));
+            "children":[{"t":"text","text":"First","className":"break-after-page"},{"t":"text","text":"Second"}]}"#]));
     assert_eq!(
         outline(&pdf),
         "Document{Lang=en}(P(mc) P(mc) Link{Alt=Page 1}(annot annot))"
@@ -362,7 +360,10 @@ fn hidden_rows_leave_no_tags_and_split_cells_keep_their_visible_headers() {
     let check = |dictionary: &str, expected: &[usize]| {
         let (_, rest) = dictionary.split_once("/Headers[").expect("headers array");
         let (actual, _) = rest.split_once(']').expect("headers end");
-        let expected = expected.iter().map(|&index| ids[index].as_str()).collect::<String>();
+        let expected = expected
+            .iter()
+            .map(|&index| ids[index].as_str())
+            .collect::<String>();
         assert_eq!(actual, expected);
     };
     check(headers[2], &[1]); // Q1 belongs to Volume.

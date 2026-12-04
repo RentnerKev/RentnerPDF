@@ -64,9 +64,10 @@ pub(super) fn numbering(elements: &[Element], kids: &[Kid]) -> ListNumbering {
 }
 
 fn alpha(label: &str, case: fn(&u8) -> bool) -> bool {
-    label.as_bytes().split_first().is_some_and(|(first, rest)| {
-        case(first) && rest.iter().all(|byte| byte == first)
-    })
+    label
+        .as_bytes()
+        .split_first()
+        .is_some_and(|(first, rest)| case(first) && rest.iter().all(|byte| byte == first))
 }
 
 fn roman(label: &str, format: PageNumberFormat) -> bool {

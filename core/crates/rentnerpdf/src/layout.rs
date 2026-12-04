@@ -103,19 +103,11 @@ pub(crate) fn layout(
         regions,
         final_fields,
     } = run(document, styles, text, parallel, assets)?;
-    let tagging = document.is_tagged().then(|| {
-        structure::build(&tree, document.meta.lang.as_deref(), final_fields, &regions)
-    });
+    let tagging = document
+        .is_tagged()
+        .then(|| structure::build(&tree, document.meta.lang.as_deref(), final_fields, &regions));
     let texts = table::shape_totals(&tree, &mut pagination, text)?;
-    let display = paint(
-        &tree,
-        &pagination,
-        &texts,
-        regions,
-        &facts,
-        text,
-        tagging,
-    )?;
+    let display = paint(&tree, &pagination, &texts, regions, &facts, text, tagging)?;
     let diagnostics = pagination
         .diagnostics
         .iter()
@@ -254,13 +246,7 @@ fn run(
         }
         let facts = fields::collect(&tree, &pagination);
         let pending = tree.pending_body_fields(&facts)?;
-        let regions = paint_regions(
-            &mut tree,
-            &pagination,
-            &facts,
-            &mut typesetter,
-            tagged,
-        )?;
+        let regions = paint_regions(&mut tree, &pagination, &facts, &mut typesetter, tagged)?;
         let mut again = !pending.is_empty();
         for (height, needed) in reserved.iter_mut().zip(&regions.heights) {
             if *needed > *height + EPSILON {

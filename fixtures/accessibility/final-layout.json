@@ -19,7 +19,13 @@
                                 {
                                     "t": "text",
                                     "className": "w-[27pt]",
-                                    "text": ["See ", { "t": "pageReference", "target": "chapter" }]
+                                    "text": [
+                                        "See ",
+                                        {
+                                            "t": "pageReference",
+                                            "target": "chapter"
+                                        }
+                                    ]
                                 }
                             ]
                         }

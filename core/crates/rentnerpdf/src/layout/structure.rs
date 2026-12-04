@@ -403,7 +403,12 @@ impl<'t> Builder<'t> {
             out.push(Kid::Content(key(id)));
         } else {
             let content = vec![Kid::Content(key(id))];
-            out.push(self.element(ElementKind::Standard(StandardRole::Span), lang, alt, content));
+            out.push(self.element(
+                ElementKind::Standard(StandardRole::Span),
+                lang,
+                alt,
+                content,
+            ));
         }
     }
 
@@ -581,7 +586,6 @@ impl<'t> Builder<'t> {
             stack.extend(children);
         }
     }
-
 }
 /// What a link says: its text, else the alt text of its images, else its
 /// target. Region text has already been filled when the painter calls this.

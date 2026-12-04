@@ -61,7 +61,8 @@ pub fn dictionaries<'a>(text: &'a str, kind: &str) -> Vec<&'a str> {
         .into_iter()
         .map(|(_, body)| body)
         .filter(|body| {
-            body.starts_with("<</Type/StructElem") && name_after(body, "/S/").as_deref() == Some(kind)
+            body.starts_with("<</Type/StructElem")
+                && name_after(body, "/S/").as_deref() == Some(kind)
         })
         .collect()
 }
@@ -72,7 +73,9 @@ pub fn destination_page(text: &str, name: &str) -> Option<usize> {
     let (_, destination) = names.split_once(&format!("({name})"))?;
     let (destination, _) = destination.split_once(" 0 R")?;
     let destination = destination.trim().parse::<u32>().ok()?;
-    let (_, body) = objects(text).into_iter().find(|(id, _)| *id == destination)?;
+    let (_, body) = objects(text)
+        .into_iter()
+        .find(|(id, _)| *id == destination)?;
     let (page, _) = body.trim_start().strip_prefix('[')?.split_once(" 0 R")?;
     let id = page.trim().parse::<u32>().ok()?;
     objects(text)
