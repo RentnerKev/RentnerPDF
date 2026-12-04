@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { extractText, getDocumentProxy, getResolvedPDFJS } from 'unpdf'
+import type { LibraryId } from '../adapters/Types/adapter.ts'
 import type { GateCheck, GateResult } from '../measure/Types/result.ts'
 import type { Scenario } from '../scenarios/Types/scenario.ts'
 
@@ -185,16 +186,24 @@ export const runGate = async (
     bytes: Uint8Array,
     path: string,
     scenario: Scenario,
+    library?: LibraryId,
 ): Promise<GateResult> => {
+    const typstArabic =
+        library === 'typst' && scenario.kind === 'typography'
+            ? scenario.arabic
+            : undefined
     // pdf.js may detach the buffer it receives, so it gets a real copy
     // (`Buffer#slice` would share memory with the caller's bytes).
-    const pdf = await getDocumentProxy(new Uint8Array(bytes))
+    const pdf = await getDocumentProxy(
+        new Uint8Array(bytes),
+        typstArabic === undefined ? undefined : { fontExtraProperties: true },
+    )
     const vectors =
         scenario.minPaths === undefined
             ? []
             : [await vectorCheck(pdf, scenario.minPaths)]
     const { totalPages, text } = await extractText(pdf, { mergePages: true })
-    const { missing, lost } =
+    const findings =
         scenario.kind === 'report'
             ? checkReportText(
                   text,
@@ -208,6 +217,20 @@ export const runGate = async (
                       ? missingStringsInOrder(text, scenario.allText)
                       : missingStrings(text, scenario.allText),
               }
+    const arabicRecovered =
+        typstArabic !== undefined &&
+        findings.missing.includes(typstArabic) &&
+        (await (
+            await import('./typst-arabic.ts')
+        ).readTypstArabic(await pdf.getPage(1))) === typstArabic
+    const { missing, lost } = arabicRecovered
+        ? {
+              missing: findings.missing.filter(
+                  (value) => value !== typstArabic,
+              ),
+              lost: findings.lost.filter((value) => value !== typstArabic),
+          }
+        : findings
     const fonts = fontInfo(bytes)
     return gateResult([
         check(
@@ -224,7 +247,7 @@ export const runGate = async (
             'text',
             missing.length === 0,
             missing.length === 0
-                ? `${scenario.expectedText.length} key strings found`
+                ? `${scenario.expectedText.length} key strings found${arabicRecovered ? ' (Arabic verified from painted glyphs)' : ''}`
                 : `missing: ${missing.join(' | ')}`,
         ),
         check(

@@ -17,6 +17,12 @@ const fontFile = async (name: string): Promise<FontFile> => {
     return { path, bytes: new Uint8Array(await readFile(path)) }
 }
 
+const fixtureFont = (name: string): Promise<Uint8Array> =>
+    readFile(new URL(`../../../fixtures/fonts/${name}`, import.meta.url))
+
+export const loadArabicFont = (): Promise<Uint8Array> =>
+    fixtureFont('NotoNaskhArabic-Regular.ttf')
+
 const logoPng = (): Uint8Array =>
     encodeRgbPng(240, 72, (x, y) => {
         if (x >= 24 && x < 72 && y >= 18 && y < 54) return [255, 255, 255]
@@ -28,20 +34,11 @@ export const loadAssets = async (scenario?: ScenarioId): Promise<Assets> => {
         fontFile('Roboto-Regular.ttf'),
         fontFile('Roboto-Medium.ttf'),
         scenario === 's6'
-            ? Promise.all(
-                  [
-                      'NotoNaskhArabic-Regular.ttf',
-                      'NotoSansSC-Subset.otf',
-                      'NotoColorEmoji-COLRv1-Subset.ttf',
-                  ].map(async (name) =>
-                      readFile(
-                          new URL(
-                              `../../../fixtures/fonts/${name}`,
-                              import.meta.url,
-                          ),
-                      ),
-                  ),
-              )
+            ? Promise.all([
+                  loadArabicFont(),
+                  fixtureFont('NotoSansSC-Subset.otf'),
+                  fixtureFont('NotoColorEmoji-COLRv1-Subset.ttf'),
+              ])
             : undefined,
     ])
     return {

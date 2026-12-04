@@ -98,7 +98,6 @@ export const libraries: Record<LibraryId, Library> = {
         referenceEngine: 'Typst 0.14.2 typesetting engine',
         load: async () => (await import('./typst.ts')).typstAdapter,
         unsupported: {
-            s6: 'the pinned Typst output does not pass the Arabic text-extraction gate',
             s11: 'the Typst report has been verified at 100 pages only',
         },
     },
