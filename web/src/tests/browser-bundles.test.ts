@@ -54,8 +54,9 @@ const selections = [
     {
         entry: 'index',
         symbol: 'createEngine',
-        // 1.1.0: signals also stop component evaluation.
-        budget: 41 * 1024,
+        // 1.1.0: signals also stop component evaluation; data tables take
+        // element rows and custom cells.
+        budget: 43 * 1024,
         excluded: ['wasm/node-path'],
     },
 ]

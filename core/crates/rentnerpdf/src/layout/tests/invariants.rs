@@ -499,25 +499,35 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
     let mut body_extent: HashMap<usize, (f32, f32)> = HashMap::new();
     for row in table.rows.iter().filter(|row| row.section == Section::Body) {
         let positions = row_positions(laid, row.id);
-        let [(page, y)] = positions.as_slice() else {
-            return Err(format!(
-                "{} placed {} times",
-                laid.tree.path(row.id),
-                positions.len()
-            ));
-        };
+        // Once, or in parts on consecutive pages where rows split.
+        let consecutive = positions.windows(2).all(|pair| pair[1].0 == pair[0].0 + 1);
         ensure!(
-            *page > previous.0 || (*page == previous.0 && *y >= previous.1),
-            "{} placed before the row above it",
-            laid.tree.path(row.id)
+            positions.len() == 1 || (positions.len() > 1 && table.split_rows && consecutive),
+            "{} placed {} times on pages {:?}",
+            laid.tree.path(row.id),
+            positions.len(),
+            positions.iter().map(|(page, _)| page).collect::<Vec<_>>()
         );
-        previous = (*page, *y);
-        if body_pages.last() != Some(page) {
-            body_pages.push(*page);
+        for (index, &(page, y)) in positions.iter().enumerate() {
+            ensure!(
+                page > previous.0 || (page == previous.0 && y >= previous.1),
+                "{} placed before the row above it",
+                laid.tree.path(row.id)
+            );
+            // A continued part opens the page's body rows.
+            ensure!(
+                index == 0 || !body_extent.contains_key(&page),
+                "{} continues below other rows on page {page}",
+                laid.tree.path(row.id)
+            );
+            previous = (page, y);
+            if body_pages.last() != Some(&page) {
+                body_pages.push(page);
+            }
+            let extent = body_extent.entry(page).or_insert((f32::MAX, f32::MIN));
+            extent.0 = extent.0.min(y);
+            extent.1 = extent.1.max(y);
         }
-        let extent = body_extent.entry(*page).or_insert((f32::MAX, f32::MIN));
-        extent.0 = extent.0.min(*y);
-        extent.1 = extent.1.max(*y);
     }
     let (Some(&first), Some(&last)) = (body_pages.first(), body_pages.last()) else {
         return Ok(());

@@ -538,20 +538,20 @@ let closedCode = ''
 
 The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `View`, `Text`, `Image`, `Svg`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
-| Component                            | Props (besides `className`, `style`)                                                                                                                                            | Children                                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                              | `Page`s                                                |
-| `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead` | content                                                |
-| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                        | content                                                |
-| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                     | strings, numbers, `PageNumber`, `TotalPages`, `Marker` |
-| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`                                                                                                                                  | –                                                      |
-| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`                                                                                                                        | –                                                      |
-| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                                                           | `Row`s, `Cell`s, content                               |
-| `Link`                               | `href` (`#id`, `https:`, `http:`, `mailto:`, `tel:`) and the `View` props                                                                                                       | content                                                |
-| `Anchor`                             | `id`, `bookmark`                                                                                                                                                                | –                                                      |
-| `PageBreak`                          | –                                                                                                                                                                               | –                                                      |
-| `Keep`                               | `withNext` and the `View` props                                                                                                                                                 | content                                                |
-| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                 | –                                                      |
+| Component                            | Props (besides `className`, `style`)                                                                                                                                                             | Children                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                                               | `Page`s                                                |
+| `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                |
+| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                                         | content                                                |
+| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                                      | strings, numbers, `PageNumber`, `TotalPages`, `Marker` |
+| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                                         | –                                                      |
+| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                               | –                                                      |
+| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                                                                            | `Row`s, `Cell`s, content                               |
+| `Link`                               | `href` (`#id`, `https:`, `http:`, `mailto:`, `tel:`) and the `View` props                                                                                                                        | content                                                |
+| `Anchor`                             | `id`, `bookmark`                                                                                                                                                                                 | –                                                      |
+| `PageBreak`                          | –                                                                                                                                                                                                | –                                                      |
+| `Keep`                               | `withNext` and the `View` props                                                                                                                                                                  | content                                                |
+| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                                  | –                                                      |
 
 "Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored. Nested elements inside `Text` (inline bold, inline links) are not supported yet.
 
@@ -851,7 +851,8 @@ const items = (
 
 - `columns[i]`: `width` (points, `'auto'` (default), `'1fr'`, `'30mm'`, `'25%'`, `'min-content'`, `'max-content'`), `align`, and for number columns `sum` and `format`.
 - `<Cell value={cents} />` shows an integer in minor units with the column's `format` (`{ minorUnits, decimal, group, prefix, suffix }`); keep money in cents, never floats.
-- `cellClassName` applies to every cell first. `colSpan` and `rowSpan` span cells; `align-top`/`align-middle`/`align-bottom` place cell content. Rows never split; a table breaks between rows and starts on the next page when its header and first row do not fit.
+- `cellClassName` applies to every cell first. `colSpan` and `rowSpan` span cells; `align-top`/`align-middle`/`align-bottom` place cell content. A table breaks between rows and starts on the next page when its header and first row do not fit.
+- Rows stay whole by default. With `splitRows`, a body row taller than the space left on a page splits: its cells' content breaks like a block's and the row continues below the repeated header rows. Rows with `break-inside-avoid` stay whole when they fit on a page; rows joined by `rowSpan` never split.
 - `odd:`/`even:` count rows within their section, so `odd:bg-gray-50` stripes the body from its first row.
 - `runningTotals={{ carryForwardLabel, broughtForwardLabel }}` adds carried-forward and brought-forward rows with the sums of the `sum` columns where the table breaks.
 
@@ -909,7 +910,65 @@ const ledger = (
 
 - `satisfies TableColumn<Row>[]` checks `key` against the row type; `format` and `sum` are only allowed on number properties. Columns with `format` or `sum` hold integer minor units; others show strings and `String(number)`.
 - `rowClassName` (body rows), `headerClassName` (header row from the columns' `header`s), a column's `className` (its body cells), `totals: { label, className }`, a totals row with the grand totals once after the last row (`repeatFooter` repeats it on every page).
-- Custom cell components and element rows inside a data table are not supported yet.
+
+`Row` children and custom cells mix into a data table:
+
+<!-- snippet: web/src/tests/docs/usage/tables.tsx#data-table-rows -->
+
+```tsx
+import { Text } from '@rentnerkev/pdf'
+
+const statementColumns = [
+    { key: 'date', header: 'Date', width: '25mm' },
+    {
+        key: 'text',
+        header: 'Text',
+        width: '1fr',
+        cell: (booking) => (
+            <Cell>
+                <Text className="font-bold">{booking.text}</Text>
+                <Text className="text-gray-500">Booked {booking.date}</Text>
+            </Cell>
+        ),
+    },
+    {
+        key: 'cents',
+        header: 'Amount',
+        width: '30mm',
+        align: 'right',
+        sum: true,
+        format: euro,
+        // `null` keeps the plain cell; a cell without children restyles it.
+        cell: (booking) =>
+            booking.cents < 0 ? <Cell className="text-red-700" /> : null,
+    },
+] satisfies TableColumn<Booking>[]
+
+const statement = (
+    <Table
+        data={bookings.slice(0, 100)}
+        columns={statementColumns}
+        cellClassName="px-2 py-0.5"
+        headerClassName="font-bold"
+        totals={{ label: 'Total', className: 'border-t font-bold' }}
+        splitRows
+    >
+        <Row header className="bg-gray-100">
+            <Cell colSpan={3}>Account 4711</Cell>
+        </Row>
+        <Row before={50} className="italic">
+            <Cell colSpan={3}>Second half</Cell>
+        </Row>
+        <Row footer>
+            <Cell colSpan={3}>All amounts in euros.</Cell>
+        </Row>
+    </Table>
+)
+```
+
+- `header` rows go above the header row built from the columns, `footer` rows below the totals row, and body rows before the item of `data` at index `before` (after the last item without it). `odd:`/`even:` count body rows together with the data rows; their `value` cells add to the sums.
+- A column's `cell(row, index)` returns a `Cell` for every item of `data`; `null` or `undefined` keeps the plain cell. The cell gets the table's `cellClassName` and the column's `className` first; without children it shows the column's value. `colSpan`, `rowSpan` and `value` are not allowed. With the factories, `cell` returns `cell()` nodes.
+- Custom cells travel as elements, not as compact columns: for very long tables, prefer column classes where a cell needs no content of its own.
 
 ## Page templates and placeholders
 
@@ -952,7 +1011,8 @@ const report = (
 
 - `header` and `footer` repeat on every page the template creates, inside the page padding; the content takes the space between them.
 - `first`, `odd`, `even` and `last` override `header`, `footer` or `letterhead` on those pages; `null` removes them. A page takes each from `last`, `first`, `odd`/`even`, then the template.
-- `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`); `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
+- `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`), and so does `marker={{ name, value }}` on a `View`, `Image`, `Svg` or `Table` where the box starts; `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
+- `mirrorMargins` mirrors the margins for double-sided printing: on even pages the left and right page padding swap places, so the wider inner (binding) margin is on the right. Headers, footers and content keep their width and move with it.
 - `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it.
 
 Every `Page` is a section. `numbering` restarts or restyles the page numbers (also as PDF page labels); `<TotalPages scope="section" />` counts the section's pages:
@@ -1552,8 +1612,8 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Emoji         | COLR and CBDT color fonts are tested; sbix and SVG-in-OpenType fonts are untested                                                                                                                                                                                                                |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                           |
 | Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients (after 1.0)                                                                                            |
-| Pages         | Page references and tables of contents with page numbers; mirrored margins for odd and even pages; blank pages for `break-before-left` and `break-before-right`; markers on tables and images                                                                                                    |
-| Tables        | Custom cell components and element rows inside data tables; header associations for irregular tables (`Headers`)                                                                                                                                                                                 |
+| Pages         | Page references and tables of contents with page numbers; blank pages for `break-before-left` and `break-before-right`                                                                                                     |
+| Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                 |
 | Standards     | PDF/A-1, PDF/A-4, PDF/A-2a/3a, PDF/UA-2; letterheads in PDF/A and PDF/UA documents; PDF/A files as attachments in PDF/A-2                                                                                                                                                                        |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                     |
 | PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                                                   |

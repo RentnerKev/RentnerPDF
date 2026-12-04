@@ -288,6 +288,7 @@ pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a
         even: None,
         last: None,
         numbering: None,
+        mirror_margins: None,
         children: Vec::new(),
     };
     let debug = read(Kind::Page, attributes, |name, value| {
@@ -304,6 +305,7 @@ pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a
             "odd" => set(&mut page.odd, variant(value)),
             "even" => set(&mut page.even, variant(value)),
             "last" => set(&mut page.last, variant(value)),
+            "mirror-margins" => set(&mut page.mirror_margins, values::boolean(value)),
             _ => return None,
         })
     })?;
@@ -388,6 +390,7 @@ struct Replaced {
     role: Option<String>,
     id: Option<String>,
     bookmark: Option<crate::ir::BookmarkSetting>,
+    markers: Vec<crate::ir::MarkerSet>,
 }
 
 fn replaced<'a>(
@@ -404,6 +407,7 @@ fn replaced<'a>(
             "role" => set(&mut node.role, values::string(value)),
             "id" => set(&mut node.id, values::string(value)),
             "bookmark" => set(&mut node.bookmark, values::json(value)),
+            "markers" => values::json(value).map(|markers| node.markers = markers),
             _ => return None,
         })
     })?;
@@ -422,6 +426,7 @@ pub(super) fn image<'a>(attributes: Attributes<'a, '_>) -> Result<(ImageNode, De
             role: node.role,
             id: node.id,
             bookmark: node.bookmark,
+            markers: node.markers,
         },
         debug,
     ))
@@ -438,6 +443,7 @@ pub(super) fn svg<'a>(attributes: Attributes<'a, '_>) -> Result<(SvgNode, Debug<
             role: node.role,
             id: node.id,
             bookmark: node.bookmark,
+            markers: node.markers,
         },
         debug,
     ))
@@ -454,10 +460,12 @@ pub(super) fn table<'a>(attributes: Attributes<'a, '_>) -> Result<(TableNode, De
             "dir" => set(&mut table.dir, values::keyword(value)),
             "id" => set(&mut table.id, values::string(value)),
             "bookmark" => set(&mut table.bookmark, values::json(value)),
+            "markers" => values::json(value).map(|markers| table.markers = markers),
             "columns" => values::json(value).map(|columns| table.columns = columns),
             "cell-class-name" => set(&mut table.cell_class_name, values::string(value)),
             "repeat-header" => set(&mut table.repeat_header, values::boolean(value)),
             "repeat-footer" => set(&mut table.repeat_footer, values::boolean(value)),
+            "split-rows" => set(&mut table.split_rows, values::boolean(value)),
             "running-totals" => set(&mut table.running_totals, values::json(value)),
             "rows" => set(&mut table.rows, values::integer(value, false)),
             "row-class-name" => set(&mut table.row_class_name, values::string(value)),
@@ -477,16 +485,23 @@ pub(super) fn row<'a>(attributes: Attributes<'a, '_>) -> Result<(RowNode, Debug<
             "footer" => set(&mut row.footer, values::boolean(value)),
             "class" => set(&mut row.class_name, values::string(value)),
             "style-json" => set(&mut row.style, values::json(value)),
+            "before" => set(&mut row.before, values::integer(value, false)),
             _ => return None,
         })
     })?;
     Ok((row, debug))
 }
 
-pub(super) fn cell<'a>(attributes: Attributes<'a, '_>) -> Result<(CellNode, Debug<'a>), Error> {
+/// A cell and, for a custom cell directly inside a data table, its
+/// `column`.
+pub(super) fn cell<'a>(
+    attributes: Attributes<'a, '_>,
+) -> Result<(CellNode, Option<u32>, Debug<'a>), Error> {
     let mut cell = CellNode::default();
+    let mut column = None;
     let debug = read(Kind::Cell, attributes, |name, value| {
         Some(match name {
+            "column" => set(&mut column, values::integer(value, false)),
             "col-span" => set(&mut cell.col_span, values::integer(value, false)),
             "row-span" => set(&mut cell.row_span, values::integer(value, false)),
             "value" => set(&mut cell.value, values::integer(value, true)),
@@ -499,7 +514,7 @@ pub(super) fn cell<'a>(attributes: Attributes<'a, '_>) -> Result<(CellNode, Debu
             _ => return None,
         })
     })?;
-    Ok((cell, debug))
+    Ok((cell, column, debug))
 }
 
 pub(super) fn placeholder<'a>(

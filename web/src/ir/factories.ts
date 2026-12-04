@@ -20,6 +20,7 @@ import type {
     SvgAttributes,
     RowAttributes,
     TableAttributes,
+    UntypedTableColumn,
     TextAttributes,
     TextMarkerAssignment,
     TextValue,
@@ -47,6 +48,7 @@ import type {
     PageVariantInput,
     SvgNodeInput,
     RowNodeInput,
+    TableColumnInput,
     TableNodeInput,
     ViewNodeInput,
 } from './Types/input.ts'
@@ -246,6 +248,9 @@ export function page(
     if (attributes.numbering !== undefined) {
         result.numbering = { ...attributes.numbering }
     }
+    if (attributes.mirrorMargins !== undefined) {
+        result.mirrorMargins = attributes.mirrorMargins
+    }
     if (attributes.header !== undefined) result.header = attributes.header
     if (attributes.footer !== undefined) result.footer = attributes.footer
     for (const key of pageVariantNames) {
@@ -357,6 +362,8 @@ export function image(attributes: ImageAttributes): {
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     navigation(result, attributes)
+    const markers = markersOf(attributes.marker)
+    if (markers !== undefined) result.markers = markers
     return result
 }
 
@@ -378,6 +385,8 @@ export function svg(attributes: SvgAttributes): {
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     navigation(result, attributes)
+    const markers = markersOf(attributes.marker)
+    if (markers !== undefined) result.markers = markers
     return result
 }
 
@@ -425,15 +434,34 @@ export function keep(
 }
 
 /**
+ * A data table column with its custom cells: `cell` rendered for every
+ * row, `null` and `undefined` as plain cells.
+ */
+const dataColumnOf = (
+    { cell: render, ...column }: UntypedTableColumn,
+    rows: unknown,
+): TableColumnInput => {
+    // Without an array of rows, the encoder reports `data`.
+    if (render === undefined || !Array.isArray(rows)) return column
+    const cells = (rows as readonly object[]).map(
+        (item, index) => render(item, index) ?? { t: 'cell' as const },
+    )
+    return { ...column, cells }
+}
+
+/**
  * Builds a table from its rows: `table({ columns: [{ width: '1fr' },
  * { width: '30mm', align: 'right' }] }, [row({ header: true }, [...]),
  * ...])`. Header rows come first and footer rows last.
  *
  * With `data` it builds a data-driven table instead: `table({ data: items,
  * columns: [{ key: 'name', header: 'Item' }, ...] })`, one row per item.
+ * Its `rows` mix in: header and footer rows, and body rows placed with
+ * `before`; a column's `cell` renders its cells with `cell()`.
  */
 export function table<Row extends object>(
     attributes: DataTableAttributes<Row>,
+    rows?: readonly ({ t: 'row' } & RowNodeInput)[],
 ): { t: 'table' } & TableNodeInput
 export function table(
     attributes?: TableAttributes,
@@ -444,11 +472,15 @@ export function table(
     rows: readonly ({ t: 'row' } & RowNodeInput)[] = [],
 ): { t: 'table' } & TableNodeInput {
     const result: { t: 'table' } & TableNodeInput = { t: 'table' }
-    if (attributes.columns !== undefined) {
-        result.columns = attributes.columns.map((column) => ({ ...column }))
-    }
     if (attributes.data !== undefined) {
         const data = attributes
+        // Without columns, the encoder reports the missing keys.
+        if (data.columns !== undefined) {
+            const columns = data.columns as readonly UntypedTableColumn[]
+            result.columns = columns.map((column) =>
+                dataColumnOf(column, data.data),
+            )
+        }
         result.data = data.data
         if (data.rowClassName !== undefined) {
             result.rowClassName = data.rowClassName
@@ -457,6 +489,8 @@ export function table(
             result.headerClassName = data.headerClassName
         }
         if (data.totals !== undefined) result.totals = { ...data.totals }
+    } else if (attributes.columns !== undefined) {
+        result.columns = attributes.columns.map((column) => ({ ...column }))
     }
     if (attributes.cellClassName !== undefined) {
         result.cellClassName = attributes.cellClassName
@@ -470,6 +504,9 @@ export function table(
     if (attributes.runningTotals !== undefined) {
         result.runningTotals = { ...attributes.runningTotals }
     }
+    if (attributes.splitRows !== undefined) {
+        result.splitRows = attributes.splitRows
+    }
     if (attributes.className !== undefined) {
         result.className = attributes.className
     }
@@ -478,11 +515,16 @@ export function table(
     if (attributes.lang !== undefined) result.lang = attributes.lang
     if (attributes.dir !== undefined) result.dir = attributes.dir
     navigation(result, attributes)
+    const markers = markersOf(attributes.marker)
+    if (markers !== undefined) result.markers = markers
     if (rows.length > 0) result.children = [...rows]
     return result
 }
 
-/** Builds a table row from its cells; `header` and `footer` mark the section. */
+/**
+ * Builds a table row from its cells; `header` and `footer` mark the
+ * section, and `before` places a body row among a data table's rows.
+ */
 export function row(
     attributes: RowAttributes = {},
     cells: readonly ({ t: 'cell' } & CellNodeInput)[] = [],
@@ -490,6 +532,7 @@ export function row(
     const result: { t: 'row' } & RowNodeInput = { t: 'row' }
     if (attributes.header !== undefined) result.header = attributes.header
     if (attributes.footer !== undefined) result.footer = attributes.footer
+    if (attributes.before !== undefined) result.before = attributes.before
     if (attributes.className !== undefined) {
         result.className = attributes.className
     }

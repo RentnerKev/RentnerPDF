@@ -25,7 +25,10 @@ interface WireNode {
     readonly asset?: number
     readonly children?: readonly WireNode[]
     readonly rows?: number
-    readonly columns?: readonly (TableColumn & { key?: string })[]
+    readonly columns?: readonly (Omit<TableColumn, 'cells'> & {
+        key?: string
+        cells?: readonly WireNode[]
+    })[]
 }
 
 /** The cells of a document's columnar channel, read back from its buffers. */
@@ -64,9 +67,16 @@ const channelCells = (
     }
 }
 
-/** A data table with its rows rebuilt from the channel as `data`. */
-const withData = (node: WireNode, cells: ChannelCells): NodeInput => {
-    const { rows = 0, columns = [], ...rest } = node
+/**
+ * A data table with its rows rebuilt from the channel as `data`; element
+ * rows and custom cells get their sources.
+ */
+const withData = (
+    node: WireNode,
+    assets: readonly Uint8Array[],
+    cells: ChannelCells,
+): NodeInput => {
+    const { rows = 0, columns = [], children, ...rest } = node
     const data = Array.from({ length: rows }, (_, row) => {
         const item: Record<string, string | number | null> = {}
         for (const { key, text, values } of columns) {
@@ -76,12 +86,20 @@ const withData = (node: WireNode, cells: ChannelCells): NodeInput => {
         }
         return item
     })
+    const rowsWithSources = withSources(children, assets, cells)
     return {
         ...rest,
-        columns: columns.map(
-            ({ text: _text, values: _values, ...column }) => column,
-        ),
+        columns: columns.map(({ text: _text, values: _values, ...column }) => {
+            if (column.cells !== undefined) {
+                // `column` is a copy; its custom cells get their sources.
+                Object.assign(column, {
+                    cells: withSources(column.cells, assets, cells),
+                })
+            }
+            return column
+        }),
         data,
+        ...(rowsWithSources === undefined ? {} : { children: rowsWithSources }),
     } as NodeInput
 }
 
@@ -118,7 +136,7 @@ const withSources = (
             return { ...rest, src } as NodeInput
         }
         if (node.t === 'table' && node.rows !== undefined) {
-            return withData(node, cells)
+            return withData(node, assets, cells)
         }
         const children = withSources(node.children, assets, cells)
         return (

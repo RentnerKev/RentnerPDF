@@ -7,24 +7,28 @@
 //! then each row in document order with its cells and their content, then
 //! the carried-forward and the brought-forward row.
 //!
-//! Data-driven tables push the header row (if a column has a `header`),
-//! every body row and the footer row (with `footer`), each with one cell
-//! and one text style per column (the footer: per generated cell), then
+//! Data-driven tables push their rows in visual order (`DataRows`): the
+//! header row (if a column has a `header`), every body row and the totals
+//! row, each with one cell and one text style per column (the totals row:
+//! per generated cell), element rows like those of element tables, then
 //! the running-total rows. Body rows that differ only in their index get
 //! the same styles, so they are computed once per set of `first:`,
-//! `last:`, `odd:` and `even:` conditions.
+//! `last:`, `odd:` and `even:` conditions; a column's custom cells
+//! (`cells`) are styled one by one, with their content.
 
 use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::{Inherited, NodeStyle, Styler, UNSTYLED};
 use crate::error::Error;
-use crate::ir::{self, StyleLength, TableChild, TableNode};
+use crate::ir::{self, CellNode, RowNode, StyleLength, TableChild, TableNode};
 use crate::style::decl::{TextAlign, Track, TrackBreadth};
 use crate::style::units::Length;
 use crate::style::utilities::parse_track_list;
 use crate::style::variant::{Conditions, NodeContext};
-use crate::table::{TableGrid, TotalsRow, row_cells, totals_cells, value_text};
+use crate::table::{
+    DataRow, DataRows, TableGrid, TotalsRow, data_row_places, row_cells, totals_cells, value_text,
+};
 use crate::warning::{Warning, WarningCode};
 
 /// What layout needs from a table's own description.
@@ -55,6 +59,27 @@ struct RowStyle<'a> {
     class_name: Option<&'a str>,
     context: &'a NodeContext,
     path: &'a str,
+}
+
+/// Where a cell sits and what it shows.
+struct CellAt<'a> {
+    path: &'a str,
+    col: usize,
+    /// Position and count among the row's cells.
+    index: usize,
+    count: usize,
+    /// The column's classes, between the table's and the cell's own.
+    column_classes: Option<&'a str>,
+    /// One generated text instead of the cell's children.
+    text: bool,
+}
+
+/// The styles of a data row for one set of conditions, and what its cells
+/// inherit.
+struct SharedRow {
+    conditions: Conditions,
+    styles: Vec<NodeStyle>,
+    inherited: Inherited,
 }
 
 impl Styler<'_> {
@@ -92,54 +117,96 @@ impl Styler<'_> {
                     NodeContext::new(place.index_in_section, place.section_len, direction)
                 })
                 .with_direction(direction);
-            let style = self.node(
-                row.class_name.as_deref(),
-                row.style.as_ref(),
-                &context,
+            let cols = grid.cells.get(index).map_or(&[][..], Vec::as_slice);
+            self.element_row(
+                table,
+                row,
                 &row_path,
+                &context,
+                cols.iter().map(|place| place.col),
+                inherited,
+                nodes,
             )?;
-            let row_inherited = inherited.child(&style);
-            nodes.push(row_inherited.node_style(style, None));
-            let count = row.children.len();
-            for (cell_index, cell) in row_cells(row).enumerate() {
-                let cell_path = format!("{row_path}.children[{cell_index}]");
-                let col = grid
-                    .cells
-                    .get(index)
-                    .and_then(|cells| cells.get(cell_index))
-                    .map_or(0, |place| place.col);
-                let class_name =
-                    joined(table.cell_class_name.as_deref(), cell.class_name.as_deref());
-                let cell_direction =
-                    row_inherited.resolve_dir(cell.dir, || super::auto_direction(&cell.children));
-                let style = self.node(
-                    class_name.as_deref(),
-                    cell.style.as_ref(),
-                    &NodeContext::new(cell_index, count, cell_direction.layout()),
-                    &cell_path,
-                )?;
-                let cell_inherited = column_parent(&row_inherited, table, col)
-                    .child(&style)
-                    .with_direction(cell_direction)
-                    .with_lang(cell.lang.as_deref());
-                nodes.push(cell_inherited.node_style(style, None));
-                let format = table
-                    .columns
-                    .get(col)
-                    .and_then(|column| column.format.as_ref());
-                if value_text(cell, format).is_some() {
-                    let text = cell_inherited.text_style();
-                    nodes.push(cell_inherited.node_style(Arc::clone(&UNSTYLED), Some(text)));
-                } else {
-                    self.children(&cell.children, &cell_path, &cell_inherited, nodes)?;
-                }
-            }
         }
         self.running_totals(table, grid.columns, path, inherited, nodes)?;
         Ok(TableStyle {
             columns: columns.into_boxed_slice(),
             grid: Some(grid),
         })
+    }
+
+    /// Styles element row `row` and its cells, whose columns are `cols`.
+    #[allow(clippy::too_many_arguments)]
+    fn element_row(
+        &mut self,
+        table: &TableNode,
+        row: &RowNode,
+        row_path: &str,
+        context: &NodeContext,
+        mut cols: impl Iterator<Item = usize>,
+        inherited: &Inherited,
+        nodes: &mut Vec<NodeStyle>,
+    ) -> Result<(), Error> {
+        let style = self.node(
+            row.class_name.as_deref(),
+            row.style.as_ref(),
+            context,
+            row_path,
+        )?;
+        let row_inherited = inherited.child(&style);
+        nodes.push(row_inherited.node_style(style, None));
+        let count = row.children.len();
+        for (index, cell) in row_cells(row).enumerate() {
+            let col = cols.next().unwrap_or(0);
+            let format = table
+                .columns
+                .get(col)
+                .and_then(|column| column.format.as_ref());
+            let at = CellAt {
+                path: &format!("{row_path}.children[{index}]"),
+                col,
+                index,
+                count,
+                column_classes: None,
+                text: value_text(cell, format).is_some(),
+            };
+            self.cell(table, cell, &at, &row_inherited, nodes)?;
+        }
+        Ok(())
+    }
+
+    /// Styles a cell and its content: its children, or the one text it
+    /// shows.
+    fn cell(
+        &mut self,
+        table: &TableNode,
+        cell: &CellNode,
+        at: &CellAt<'_>,
+        row_inherited: &Inherited,
+        nodes: &mut Vec<NodeStyle>,
+    ) -> Result<(), Error> {
+        let own = joined(at.column_classes, cell.class_name.as_deref());
+        let class_name = joined(table.cell_class_name.as_deref(), own.as_deref());
+        let cell_direction =
+            row_inherited.resolve_dir(cell.dir, || super::auto_direction(&cell.children));
+        let style = self.node(
+            class_name.as_deref(),
+            cell.style.as_ref(),
+            &NodeContext::new(at.index, at.count, cell_direction.layout()),
+            at.path,
+        )?;
+        let cell_inherited = column_parent(row_inherited, table, at.col)
+            .child(&style)
+            .with_direction(cell_direction)
+            .with_lang(cell.lang.as_deref());
+        nodes.push(cell_inherited.node_style(style, None));
+        if at.text {
+            let text = cell_inherited.text_style();
+            nodes.push(cell_inherited.node_style(Arc::clone(&UNSTYLED), Some(text)));
+        } else {
+            self.children(&cell.children, at.path, &cell_inherited, nodes)?;
+        }
+        Ok(())
     }
 
     /// Styles the carried-forward and brought-forward rows of `table`.
@@ -212,77 +279,150 @@ impl Styler<'_> {
         inherited: &Inherited,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<TableStyle, Error> {
-        let count = table.columns.len();
+        let plan = DataRows::new(table);
+        let count = plan.columns();
         let mut columns = Vec::with_capacity(count);
         for col in 0..count {
             columns.push(self.column_width(table, col, path)?);
         }
-        if table.columns.iter().any(|column| column.header.is_some()) {
-            let row_path = format!("{path}.headerClassName");
-            let header = self.data_row(
-                table,
-                RowStyle {
-                    class_name: table.header_class_name.as_deref(),
-                    context: &NodeContext::new(0, 1, inherited.layout_direction()),
-                    path: &row_path,
-                },
-                path,
-                inherited,
-                false,
-            )?;
-            nodes.extend(header);
-        }
         let rows = usize::try_from(rows).unwrap_or(usize::MAX);
-        // The body rows, then at most a footer and two running-total rows:
-        // a push past the reservation would double a large table's styles.
-        nodes.reserve(rows.saturating_add(3).saturating_mul(2 * count + 1));
+        // The body rows, then at most a header, a footer and two
+        // running-total rows: a push past the reservation would double a
+        // large table's styles.
+        nodes.reserve(
+            rows.saturating_add(4)
+                .saturating_mul(2 * table.columns.len() + 1),
+        );
+        let direction = inherited.layout_direction();
+        let custom = table.columns.iter().any(|column| !column.cells.is_empty());
         let row_path = format!("{path}.rowClassName");
-        let mut shared: Vec<(Conditions, Vec<NodeStyle>)> = Vec::new();
-        for row in 0..rows {
-            let context = NodeContext::new(row, rows, inherited.layout_direction());
-            let conditions = context.conditions();
-            let index = match shared.iter().position(|(other, _)| *other == conditions) {
-                Some(index) => index,
-                None => {
-                    let styles = self.data_row(
+        let mut shared: Vec<SharedRow> = Vec::new();
+        for place in plan.iter() {
+            let context = NodeContext::new(place.index_in_section, place.section_len, direction);
+            match place.row {
+                DataRow::Element(child) => {
+                    let Some(TableChild::Row(row)) = table.children.get(child) else {
+                        continue;
+                    };
+                    self.element_row(
+                        table,
+                        row,
+                        &format!("{path}.children[{child}]"),
+                        &context,
+                        data_row_places(row, 0).map(|place| place.col),
+                        inherited,
+                        nodes,
+                    )?;
+                }
+                DataRow::Header => {
+                    let row_path = format!("{path}.headerClassName");
+                    let header = self.data_row(
                         table,
                         RowStyle {
-                            class_name: table.row_class_name.as_deref(),
+                            class_name: table.header_class_name.as_deref(),
                             context: &context,
                             path: &row_path,
                         },
                         path,
                         inherited,
-                        true,
+                        false,
                     )?;
-                    shared.push((conditions, styles));
-                    shared.len() - 1
+                    nodes.extend(header.styles);
                 }
-            };
-            if let Some((_, styles)) = shared.get(index) {
-                nodes.extend(styles.iter().cloned());
+                DataRow::Data(row) => {
+                    let conditions = context.conditions();
+                    let index = match shared
+                        .iter()
+                        .position(|other| other.conditions == conditions)
+                    {
+                        Some(index) => index,
+                        None => {
+                            let mut row = self.data_row(
+                                table,
+                                RowStyle {
+                                    class_name: table.row_class_name.as_deref(),
+                                    context: &context,
+                                    path: &row_path,
+                                },
+                                path,
+                                inherited,
+                                true,
+                            )?;
+                            row.conditions = conditions;
+                            shared.push(row);
+                            shared.len() - 1
+                        }
+                    };
+                    let Some(styles) = shared.get(index) else {
+                        continue;
+                    };
+                    if custom {
+                        self.custom_row(table, row, styles, path, nodes)?;
+                    } else {
+                        nodes.extend(styles.styles.iter().cloned());
+                    }
+                }
+                DataRow::Totals => {
+                    if let Some(totals) = &table.totals {
+                        self.generated_row(
+                            table,
+                            count,
+                            RowStyle {
+                                class_name: totals.class_name.as_deref(),
+                                context: &context,
+                                path: &format!("{path}.totals"),
+                            },
+                            &format!("{path}.cellClassName"),
+                            inherited,
+                            nodes,
+                        )?;
+                    }
+                }
             }
-        }
-        if let Some(totals) = &table.totals {
-            self.generated_row(
-                table,
-                count,
-                RowStyle {
-                    class_name: totals.class_name.as_deref(),
-                    // The only row of the footer section, like an element row.
-                    context: &NodeContext::new(0, 1, inherited.layout_direction()),
-                    path: &format!("{path}.totals"),
-                },
-                &format!("{path}.cellClassName"),
-                inherited,
-                nodes,
-            )?;
         }
         self.running_totals(table, count, path, inherited, nodes)?;
         Ok(TableStyle {
             columns: columns.into_boxed_slice(),
             grid: None,
         })
+    }
+
+    /// The styles of data row `row` of a table with custom cells: the
+    /// shared ones, a custom cell's own instead of its column's.
+    fn custom_row(
+        &mut self,
+        table: &TableNode,
+        row: usize,
+        shared: &SharedRow,
+        path: &str,
+        nodes: &mut Vec<NodeStyle>,
+    ) -> Result<(), Error> {
+        nodes.extend(shared.styles.first().cloned());
+        let count = table.columns.len();
+        for (col, column) in table.columns.iter().enumerate() {
+            match column.cells.get(row) {
+                Some(ir::RowChild::Cell(cell)) => {
+                    let at = CellAt {
+                        path: &format!("{path}.columns[{col}].cells[{row}]"),
+                        col,
+                        index: col,
+                        count,
+                        column_classes: column.class_name.as_deref(),
+                        text: cell.children.is_empty(),
+                    };
+                    self.cell(table, cell, &at, &shared.inherited, nodes)?;
+                }
+                None => nodes.extend(
+                    shared
+                        .styles
+                        .get(1 + 2 * col..3 + 2 * col)
+                        .unwrap_or(&[])
+                        .iter()
+                        .cloned(),
+                ),
+            }
+        }
+        Ok(())
     }
 
     /// The styles of one row of a data table: the row, then a cell and a
@@ -295,7 +435,7 @@ impl Styler<'_> {
         path: &str,
         inherited: &Inherited,
         body: bool,
-    ) -> Result<Vec<NodeStyle>, Error> {
+    ) -> Result<SharedRow, Error> {
         let count = table.columns.len();
         let mut styles = Vec::with_capacity(2 * count + 1);
         let style = self.node(row.class_name, None, row.context, row.path)?;
@@ -319,7 +459,11 @@ impl Styler<'_> {
             let text = cell_inherited.text_style();
             styles.push(cell_inherited.node_style(Arc::clone(&UNSTYLED), Some(text)));
         }
-        Ok(styles)
+        Ok(SharedRow {
+            conditions: row.context.conditions(),
+            styles,
+            inherited: row_inherited,
+        })
     }
 
     /// The width of column `col`; an invalid width is an `INVALID_VALUE`

@@ -151,7 +151,13 @@ impl BoxTree {
             let entry = tree.by_node(node);
             let display = entry.style.display;
             if matches!(entry.kind, BoxKind::Table(_)) && display != taffy::Display::None {
-                return compute_table_layout(tree, node, inputs);
+                let mut output = compute_table_layout(tree, node, inputs);
+                // Absolutely positioned boxes in cells that are no
+                // containing block themselves.
+                if inputs.run_mode == RunMode::PerformLayout {
+                    compute_oof_layout(tree, node, &mut output);
+                }
+                return output;
             }
             let mut output = match (display, has_children) {
                 (taffy::Display::None, _) => compute_hidden_layout(tree, node),

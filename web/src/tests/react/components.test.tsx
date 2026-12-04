@@ -275,6 +275,70 @@ describe('React components', () => {
         expect(rendered.markup.byteLength).toBeLessThan(2048)
     })
 
+    test('element rows and custom cells of data tables', async () => {
+        interface Item {
+            readonly name: string
+            readonly cents: number
+        }
+        const items: Item[] = [
+            { name: 'A', cents: 100 },
+            { name: 'B', cents: -5 },
+        ]
+        const markup = await pageMarkup(
+            <Table
+                data={items}
+                columns={[
+                    {
+                        key: 'name',
+                        // A plain cell for nothing; rows inside a custom
+                        // cell keep their row cells.
+                        cell: (item) =>
+                            item.cents < 0 ? (
+                                <Cell className="text-red-700">
+                                    <Table>
+                                        <Row>
+                                            <Cell>{item.name}</Cell>
+                                        </Row>
+                                    </Table>
+                                </Cell>
+                            ) : null,
+                    },
+                    { key: 'cents', sum: true },
+                ]}
+                splitRows
+                marker={{ name: 'section', value: 'Items' }}
+            >
+                <Row before={1}>
+                    <Cell colSpan={2}>Sub</Cell>
+                </Row>
+            </Table>,
+        )
+        expect(markup).toStartWith(
+            '<rpdf-table split-rows="" markers="[{&quot;name&quot;:&quot;section&quot;,&quot;value&quot;:&quot;Items&quot;}]" rows="2" columns="',
+        )
+        expect(markup).toEndWith(
+            '<rpdf-row before="1"><rpdf-cell col-span="2">Sub</rpdf-cell></rpdf-row><rpdf-cell column="0"></rpdf-cell><rpdf-cell class="text-red-700" column="0"><rpdf-table><rpdf-row><rpdf-cell>B</rpdf-cell></rpdf-row></rpdf-table></rpdf-cell></rpdf-table>',
+        )
+        // The renderers stay out of the columns.
+        expect(markup).not.toContain('cell&quot;')
+    })
+
+    test('markers on images and mirrored margins are attributes', async () => {
+        const markup = await markupOf(
+            <Document>
+                <Page mirrorMargins>
+                    <Image
+                        src={logo}
+                        marker={{ name: 'section', value: 'Logo' }}
+                    />
+                </Page>
+            </Document>,
+        )
+        expect(markup).toBe(
+            '<rpdf-document><rpdf-page mirror-margins=""><rpdf-image markers="[{&quot;name&quot;:&quot;section&quot;,&quot;value&quot;:&quot;Logo&quot;}]" asset="0"></rpdf-image></rpdf-page></rpdf-document>',
+        )
+    })
+
     test('components without children reject them', async () => {
         await expect(
             renderToMarkup(

@@ -84,12 +84,64 @@ const ledger = (
 )
 // #endregion data-table
 
+// #region data-table-rows
+import { Text } from '@rentnerkev/pdf'
+
+const statementColumns = [
+    { key: 'date', header: 'Date', width: '25mm' },
+    {
+        key: 'text',
+        header: 'Text',
+        width: '1fr',
+        cell: (booking) => (
+            <Cell>
+                <Text className="font-bold">{booking.text}</Text>
+                <Text className="text-gray-500">Booked {booking.date}</Text>
+            </Cell>
+        ),
+    },
+    {
+        key: 'cents',
+        header: 'Amount',
+        width: '30mm',
+        align: 'right',
+        sum: true,
+        format: euro,
+        // `null` keeps the plain cell; a cell without children restyles it.
+        cell: (booking) =>
+            booking.cents < 0 ? <Cell className="text-red-700" /> : null,
+    },
+] satisfies TableColumn<Booking>[]
+
+const statement = (
+    <Table
+        data={bookings.slice(0, 100)}
+        columns={statementColumns}
+        cellClassName="px-2 py-0.5"
+        headerClassName="font-bold"
+        totals={{ label: 'Total', className: 'border-t font-bold' }}
+        splitRows
+    >
+        <Row header className="bg-gray-100">
+            <Cell colSpan={3}>Account 4711</Cell>
+        </Row>
+        <Row before={50} className="italic">
+            <Cell colSpan={3}>Second half</Cell>
+        </Row>
+        <Row footer>
+            <Cell colSpan={3}>All amounts in euros.</Cell>
+        </Row>
+    </Table>
+)
+// #endregion data-table-rows
+
 const engine = await createEngine()
 const result = await engine.renderDetailed(
     <Document>
         <Page size="A4" className="p-page">
             {items}
             {ledger}
+            {statement}
         </Page>
     </Document>,
 )

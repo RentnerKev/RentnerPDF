@@ -150,7 +150,14 @@ last?: PageVariant,
 /**
  * Restarts or restyles the page numbers from this template on.
  */
-numbering?: PageNumbering, children?: ReadonlyArray<Node>, };
+numbering?: PageNumbering, 
+/**
+ * Mirrors the margins for double-sided printing: on even pages of the
+ * document, the left and right padding of the page swap places, so the
+ * inner (binding) margin is on the right; headers, footers and content
+ * keep their width and move with it. Default `false`.
+ */
+mirrorMargins?: boolean, children?: ReadonlyArray<Node>, };
 
 export type PageVariant = { 
 /**
@@ -364,7 +371,12 @@ role?: string,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: false | Bookmark, };
+id?: string, bookmark?: false | Bookmark, 
+/**
+ * Running markers set where the image starts (`{ name, value }`),
+ * shown by `marker` placeholders in headers and footers.
+ */
+markers?: ReadonlyArray<MarkerSet>, };
 
 export type SvgNode = { 
 /**
@@ -393,7 +405,12 @@ role?: string,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: false | Bookmark, };
+id?: string, bookmark?: false | Bookmark, 
+/**
+ * Running markers set where the SVG starts (`{ name, value }`),
+ * shown by `marker` placeholders in headers and footers.
+ */
+markers?: ReadonlyArray<MarkerSet>, };
 
 export type Bookmark = { 
 /**
@@ -437,9 +454,19 @@ repeatFooter?: boolean,
  */
 runningTotals?: RunningTotals, 
 /**
+ * Lets a body row taller than the space left on a page split across
+ * pages: the content of each cell breaks like a block's and the row
+ * continues below the repeated header. Rows with `break-inside-avoid`
+ * stay whole when they fit on a page; rows that row spans join never
+ * split. Default `false`: such a row moves to the next page whole.
+ */
+splitRows?: boolean, 
+/**
  * Makes this a data-driven table with this many body rows, whose
  * cells the columns reference in the document's columnar channel
- * (`text` and `values`). A data table has no `children`.
+ * (`text` and `values`). Its `children` are element rows mixed in:
+ * header rows before the header row built from the columns, body rows
+ * where their `before` says, footer rows after the `totals` row.
  */
 rows?: number, 
 /**
@@ -483,7 +510,12 @@ dir?: Dir,
  * Anchor name that links (`#id`) and the outline point to; unique in
  * the document.
  */
-id?: string, bookmark?: false | Bookmark, };
+id?: string, bookmark?: false | Bookmark, 
+/**
+ * Running markers set where the table starts (`{ name, value }`),
+ * shown by `marker` placeholders in headers and footers.
+ */
+markers?: ReadonlyArray<MarkerSet>, };
 
 export type TableChild = { "t": "row" } & RowNode;
 
@@ -529,7 +561,15 @@ text?: ChannelRange,
  * Data tables: the column's number cells in integer minor units,
  * `len` consecutive entries of the channel's `values` from `at`.
  */
-values?: ChannelRange, };
+values?: ChannelRange, 
+/**
+ * Data tables: the column's body cells as element cells, one per body
+ * row, for content of their own (custom cell rendering). A cell
+ * without children shows the column's text or value; cells take no
+ * `colSpan`, `rowSpan` or `value`. Without `cells`, the column builds
+ * text cells.
+ */
+cells?: ReadonlyArray<RowChild>, };
 
 export type NumberFormat = { 
 /**
@@ -584,7 +624,13 @@ className?: string,
 /**
  * Typed style properties; they win over `className` like inline styles.
  */
-style?: Style, };
+style?: Style, 
+/**
+ * Data tables: a body row goes before data row `before` (0 to
+ * `rows`); without it, after the last data row. Rows with the same
+ * place keep their order.
+ */
+before?: number, };
 
 export type RowChild = { "t": "cell" } & CellNode;
 

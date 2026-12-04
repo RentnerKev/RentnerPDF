@@ -79,10 +79,15 @@ interface Item {
     readonly amountCents: number | null
 }
 
-// Tables are generic over the row type in both paths.
-export const sharedTable: Equal<
-    NonNode<Parameters<typeof react.Table<Item>>[0]>,
-    NonNode<Parameters<typeof own.Table<Item>>[0]>
+// Tables are generic over the row type in both paths; the columns'
+// `cell` returns the path's nodes.
+export const reactTable: Equal<
+    Parameters<typeof react.Table<Item>>[0],
+    own.TableProps<ReactNode> | own.DataTableProps<Item, ReactNode>
+> = true
+export const ownTable: Equal<
+    Parameters<typeof own.Table<Item>>[0],
+    own.TableProps<own.PdfNode> | own.DataTableProps<Item, own.PdfNode>
 > = true
 
 export const regionNodes: Equal<
@@ -187,9 +192,19 @@ export const wrongProps = (
     <react.Text className={1}>x</react.Text>
 )
 
-export const dataWithChildren = (
-    // @ts-expect-error -- a data table's rows come from `data`, not children.
-    <react.Table data={[] as Item[]} columns={invoiceColumns}>
-        <react.Row />
+export const dataWithRowsAndCells = (
+    <react.Table
+        data={[] as Item[]}
+        columns={[
+            ...invoiceColumns,
+            {
+                key: 'name',
+                cell: (item) => <react.Cell>{item.name}</react.Cell>,
+            },
+        ]}
+    >
+        <react.Row before={0}>
+            <react.Cell colSpan={3}>Carried over</react.Cell>
+        </react.Row>
     </react.Table>
 )

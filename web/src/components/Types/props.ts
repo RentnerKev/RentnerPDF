@@ -25,6 +25,7 @@ import type {
 } from '../../ir/ir.generated.ts'
 import type {
     AttachmentSource,
+    CellNodeInput,
     ImageSource,
     LetterheadInput,
     SvgSource,
@@ -216,6 +217,13 @@ export interface PageAttributes extends BoxAttributes {
      * page labels show the same numbers.
      */
     readonly numbering?: PageNumbering
+    /**
+     * Mirrors the margins for double-sided printing: on even pages of the
+     * document, the left and right padding swap places, so the inner
+     * (binding) margin is on the right. Headers, footers and content keep
+     * their width and move with it. Default `false`.
+     */
+    readonly mirrorMargins?: boolean
 }
 
 /**
@@ -365,6 +373,12 @@ export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
     readonly alt?: string
     /** Structure role for tagged PDF: `figure` (default) or `artifact` for decoration. */
     readonly role?: ImageRole
+    /**
+     * Sets running markers where the image starts, like `marker` on a
+     * `View`: `<Marker name="section" />` in a header or footer shows the
+     * value on every page.
+     */
+    readonly marker?: MarkerAssignment | readonly MarkerAssignment[]
 }
 
 export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
@@ -382,6 +396,12 @@ export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
     readonly alt?: string
     /** Structure role for tagged PDF: `figure` (default) or `artifact` for decoration. */
     readonly role?: ImageRole
+    /**
+     * Sets running markers where the SVG starts, like `marker` on a
+     * `View`: `<Marker name="section" />` in a header or footer shows the
+     * value on every page.
+     */
+    readonly marker?: MarkerAssignment | readonly MarkerAssignment[]
 }
 
 /**
@@ -396,12 +416,12 @@ export type TableColumnLayout = Pick<
 >
 
 /**
- * Props of both element and data-driven tables. Tables set no markers; a
- * `View` around the table can.
+ * Props of both element and data-driven tables; `marker` sets running
+ * markers where the table starts.
  */
 export interface TableBaseAttributes extends Omit<
     ViewAttributes,
-    'marker' | 'role' | 'alt'
+    'role' | 'alt'
 > {
     /** Structure role for tagged PDF: `table` (default) or `presentation` for layout. */
     readonly role?: TableRole
@@ -420,6 +440,15 @@ export interface TableBaseAttributes extends Omit<
      * `sum` columns at every page break of the table.
      */
     readonly runningTotals?: RunningTotals
+    /**
+     * Lets a body row taller than the space left on a page split across
+     * pages: its cells' content breaks like a block's, and the row
+     * continues below the repeated header rows. Rows with
+     * `break-inside-avoid` stay whole when they fit on a page; rows joined
+     * by `rowSpan` never split. Default `false`: such a row moves to the
+     * next page whole.
+     */
+    readonly splitRows?: boolean
 }
 
 export interface TableAttributes extends TableBaseAttributes {
@@ -443,8 +472,16 @@ export type TableColumnKey<Row extends object> = {
         : never
 }[keyof Row & string]
 
-/** What every column of a data-driven table has. */
-export interface TableColumnBase<Key extends string> {
+/**
+ * What every column of a data-driven table has. `Row` is the type of the
+ * rows and `TCell` what `cell` returns: a `Cell` element, or with the
+ * factories a `cell()` node.
+ */
+export interface TableColumnBase<
+    Key extends string,
+    Row = never,
+    TCell = unknown,
+> {
     /** The row property the column shows. */
     readonly key: Key
     /** The text of the column's header cell. */
@@ -455,12 +492,24 @@ export interface TableColumnBase<Key extends string> {
     readonly align?: TextAlign
     /** Classes of the column's body cells, after the table's `cellClassName`. */
     readonly className?: string
+    /**
+     * Renders the column's body cells with content of their own: called
+     * with every item of `data` and its index there, it returns a `Cell`
+     * (`null` or `undefined` keeps the plain cell). The cell gets the
+     * table's `cellClassName` and the column's `className` before its own
+     * classes; without children it shows the column's value, so
+     * `(row) => <Cell className={row.late ? 'text-red-700' : undefined} />`
+     * only restyles it. `colSpan`, `rowSpan` and `value` are not allowed.
+     */
+    readonly cell?: (row: Row, index: number) => TCell
 }
 
 /** A text column: strings, and numbers written with `String()`. */
 export interface TextTableColumn<
     Key extends string,
-> extends TableColumnBase<Key> {
+    Row = never,
+    TCell = unknown,
+> extends TableColumnBase<Key, Row, TCell> {
     readonly sum?: false
     readonly format?: undefined
 }
@@ -471,7 +520,9 @@ export interface TextTableColumn<
  */
 export interface NumberTableColumn<
     Key extends string,
-> extends TableColumnBase<Key> {
+    Row = never,
+    TCell = unknown,
+> extends TableColumnBase<Key, Row, TCell> {
     /** Add the column's values in the running totals and the totals row. */
     readonly sum?: boolean
     /** How the values and sums are written, for example `1.234,56 €`. */
@@ -481,7 +532,8 @@ export interface NumberTableColumn<
 /**
  * A column of `<Table data columns>`: which property of the rows it shows,
  * its header, width, alignment and classes. Columns with `format` or
- * `sum` hold numbers in integer minor units; the others show text.
+ * `sum` hold numbers in integer minor units; the others show text. `cell`
+ * renders a column's cells with content of their own.
  *
  * ```ts
  * const columns = [
@@ -491,25 +543,45 @@ export interface NumberTableColumn<
  * ] satisfies TableColumn<Item>[]
  * ```
  */
-export type TableColumn<Row extends object = Record<string, TableCellValue>> = {
+export type TableColumn<
+    Row extends object = Record<string, TableCellValue>,
+    TCell = unknown,
+> = {
     [Key in TableColumnKey<Row>]: [Row[Key]] extends [number | null | undefined]
-        ? NumberTableColumn<Key>
-        : TextTableColumn<Key>
+        ? NumberTableColumn<Key, Row, TCell>
+        : TextTableColumn<Key, Row, TCell>
 }[TableColumnKey<Row>]
+
+/** What the `cell` of a data table column returns with the factories. */
+export type TableCellInput = ({ t: 'cell' } & CellNodeInput) | null | undefined
+
+/**
+ * A data table column without its row type, as the factories and
+ * components handle it.
+ */
+export interface UntypedTableColumn<
+    TCell = TableCellInput,
+> extends TableColumnBase<string, object, TCell> {
+    readonly sum?: boolean
+    readonly format?: NumberFormat
+}
 
 /**
  * A data-driven table (D-09): one row per item of `data`, one cell per
  * column. The rows travel to the engine as columns of compact data and are
  * laid out like `Row`/`Cell` tables, with repeated header rows, zebra rows
  * (`rowClassName="odd:bg-gray-50"`), running totals and a totals row.
+ * Element rows mix in: header rows above the columns' header row, body
+ * rows where their `before` says, footer rows below the totals row.
  */
 export interface DataTableAttributes<
     Row extends object,
+    TCell = TableCellInput,
 > extends TableBaseAttributes {
     /** The rows: objects whose `key` properties the columns show. */
     readonly data: readonly Row[]
     /** The columns, typed with `satisfies TableColumn<Row>[]`. */
-    readonly columns: readonly TableColumn<Row>[]
+    readonly columns: readonly TableColumn<Row, TCell>[]
     /** Classes of every body row; `odd:`/`even:` count the body rows. */
     readonly rowClassName?: string
     /** Classes of the header row built from the columns' `header`s. */
@@ -526,6 +598,13 @@ export interface RowAttributes extends BoxAttributes {
     readonly header?: boolean
     /** A footer row: last in the table and repeated on every page. */
     readonly footer?: boolean
+    /**
+     * Data tables: a body row goes before the item of `data` with this
+     * index (`data.length` or none: after the last one). Rows with the
+     * same place keep their order; `odd:`/`even:` count them with the data
+     * rows, and their `value` cells add to the sums.
+     */
+    readonly before?: number
 }
 
 export interface CellAttributes extends BoxAttributes {
@@ -584,9 +663,13 @@ export interface TableProps<TNode> extends TableAttributes {
 
 export interface DataTableProps<
     Row extends object,
-> extends DataTableAttributes<Row> {
-    /** A data table's rows come from `data`. */
-    readonly children?: undefined
+    TNode = unknown,
+> extends DataTableAttributes<Row, TNode> {
+    /**
+     * `Row` elements mixed into the rows from `data`: header rows, body
+     * rows placed with `before`, and footer rows.
+     */
+    readonly children?: TNode
 }
 
 export interface RowProps<TNode> extends RowAttributes {
