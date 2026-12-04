@@ -71,7 +71,7 @@ export interface WorkerEngineOptions extends Omit<
  * transferred, without a copy.
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
- * `@rentnerkev/pdf/worker`.
+ * the render worker API and its protocol.
  */
 export interface WorkerEngine {
     /** The backend the worker renders with. */

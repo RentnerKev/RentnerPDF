@@ -10,8 +10,7 @@ import type {
 
 /**
  * What `usePdf` renders with: an engine from `createWorkerEngine()`
- * (`@rentnerkev/pdf/worker`, keeps the page responsive) or from
- * `createEngine()`.
+ * (keeps the page responsive) or from `createEngine()`.
  */
 export interface PdfRenderer {
     renderDetailed(

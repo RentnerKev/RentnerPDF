@@ -79,13 +79,18 @@ test('TypeScript 5.7 consumes the emitted declarations in NodeNext and Bundler',
             file,
             [
                 ...imports,
-                "import { createEngine, document, page, text } from '@rentnerkev/pdf'",
-                "import { createWorkerEngine } from '@rentnerkev/pdf/worker'",
+                "import { createEngine, createWorkerEngine, document, isLineCount, page, rentnerPdfMergeConfig, serveRenderWorker, text, type RentnerPdfClassGroupId, type RentnerPdfMergeConfig, type WorkerEngine, type WorkerEngineOptions } from '@rentnerkev/pdf'",
+                "import * as worker from '@rentnerkev/pdf/worker'",
+                "import * as tailwindMerge from '@rentnerkev/pdf/tailwind-merge'",
                 "import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'",
                 'const doc = document({}, [page({}, [text("TypeScript 5.7")])])',
                 'const engine = await createEngine({ backend: "wasm" })',
                 'const typed: Uint8Array = await engine.render(doc)',
-                'export { createWorkerEngine, PdfPreview, typed, usePdf }',
+                // The root and its aliases export the same declarations.
+                'const aliases: [typeof worker.createWorkerEngine, typeof worker.serveRenderWorker, typeof tailwindMerge.isLineCount, tailwindMerge.RentnerPdfMergeConfig] = [createWorkerEngine, serveRenderWorker, isLineCount, rentnerPdfMergeConfig]',
+                'type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false',
+                'const sameTypes: [Same<worker.WorkerEngine, WorkerEngine>, Same<worker.WorkerEngineOptions, WorkerEngineOptions>, Same<tailwindMerge.RentnerPdfClassGroupId, RentnerPdfClassGroupId>, Same<tailwindMerge.RentnerPdfMergeConfig, RentnerPdfMergeConfig>] = [true, true, true, true]',
+                'export { aliases, PdfPreview, sameTypes, typed, usePdf }',
             ].join('\n'),
         )
         for (const [module, moduleResolution] of [

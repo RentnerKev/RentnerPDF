@@ -1,7 +1,7 @@
 // The steps every engine takes before a backend renders: `createEngine`
 // options are validated and converted once, and each render input becomes
 // an IR document (elements are evaluated, IR documents pass through). The
-// Web Worker engine (`@rentnerkev/pdf/worker`) shares them with
+// Web Worker engine (`createWorkerEngine()`) shares them with
 // `createEngine`.
 import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'

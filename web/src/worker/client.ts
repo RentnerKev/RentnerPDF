@@ -90,8 +90,8 @@ async function renderInWorker<T>(
  * const pdf = await engine.render(<Invoice invoice={invoice} />, { signal })
  * ```
  *
- * @experimental Exempt from SemVer in 1.x until promoted: the API of
- * `@rentnerkev/pdf/worker` and its protocol may change in a minor release.
+ * @experimental Exempt from SemVer in 1.x until promoted: the render
+ * worker API and its protocol may change in a minor release.
  */
 export async function createWorkerEngine({
     worker,

@@ -170,6 +170,14 @@ export { createContext, useContext } from './jsx/context.ts'
 export { Fragment, isElement } from './jsx/element.ts'
 export { renderToIr, renderToIrSync } from './jsx/evaluate.ts'
 export type { Context, Provider, ProviderProps } from './jsx/Types/context.ts'
+// The tailwind-merge config, also at `@rentnerkev/pdf/tailwind-merge`.
+export { isLineCount, rentnerPdfMergeConfig } from './tailwind/merge-config.ts'
+export type {
+    ClassDefinition,
+    ClassValidator,
+    RentnerPdfClassGroupId,
+    RentnerPdfMergeConfig,
+} from './tailwind/Types/merge-config.ts'
 export { DEFAULT_THEME_SCOPES, themeFromCss } from './theme/theme-from-css.ts'
 export type {
     Theme,
@@ -186,3 +194,13 @@ export type {
     SourceLocation,
 } from './jsx/Types/element.ts'
 export type { WasmModuleSource } from './wasm/loader.ts'
+// The render worker, also at `@rentnerkev/pdf/worker`. Experimental: its API
+// and protocol are exempt from SemVer in 1.x until promoted.
+export { createWorkerEngine } from './worker/client.ts'
+export { serveRenderWorker } from './worker/serve.ts'
+export type {
+    RenderWorkerEvent,
+    RenderWorkerPort,
+    WorkerEngine,
+    WorkerEngineOptions,
+} from './worker/Types/worker-engine.ts'

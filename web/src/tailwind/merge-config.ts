@@ -15,7 +15,7 @@ export function isLineCount(classPart: string): boolean {
  * import {
  *     rentnerPdfMergeConfig,
  *     type RentnerPdfClassGroupId,
- * } from '@rentnerkev/pdf/tailwind-merge'
+ * } from '@rentnerkev/pdf'
  *
  * export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
  *     rentnerPdfMergeConfig,

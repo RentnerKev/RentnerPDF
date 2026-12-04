@@ -1,4 +1,5 @@
-// The messages between the page and a render worker (`@rentnerkev/pdf/worker`):
+// The messages between the page and a render worker (`createWorkerEngine()`
+// and `serveRenderWorker()`):
 // requests carry an id that the answer repeats, and only plain data crosses.
 // Buffers the encoder creates and the PDF are transferred. The caller's
 // buffers are copied, so they stay usable.
