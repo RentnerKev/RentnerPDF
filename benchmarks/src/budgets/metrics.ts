@@ -208,7 +208,11 @@ export const metricValue = (
         for (const result of results) {
             const numerator = recordValue([result], metric.numerator)
             const denominator = recordValue([result], metric.denominator)
-            if (numerator !== undefined && denominator !== undefined && denominator > 0) {
+            if (
+                numerator !== undefined &&
+                denominator !== undefined &&
+                denominator > 0
+            ) {
                 return numerator / denominator
             }
         }

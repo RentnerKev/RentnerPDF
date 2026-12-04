@@ -26,7 +26,8 @@ export const fontInfo = (bytes: Uint8Array): FontInfo => {
 
 // Text extraction can interleave control codes for shaped glyphs and
 // discretionary hyphens at line breaks. Neither is part of the wording.
-const compact = (value: string): string => value.replace(/[\s\p{Cc}\u00ad]+/gu, '')
+const compact = (value: string): string =>
+    value.replace(/[\s\p{Cc}\u00ad]+/gu, '')
 
 /** Strings from `expected` that the extracted text does not contain, ignoring whitespace. */
 export const missingStrings = (
@@ -165,9 +166,10 @@ export const runGate = async (
     // pdf.js may detach the buffer it receives, so it gets a real copy
     // (`Buffer#slice` would share memory with the caller's bytes).
     const pdf = await getDocumentProxy(new Uint8Array(bytes))
-    const vectors = scenario.minPaths === undefined
-        ? []
-        : [await vectorCheck(pdf, scenario.minPaths)]
+    const vectors =
+        scenario.minPaths === undefined
+            ? []
+            : [await vectorCheck(pdf, scenario.minPaths)]
     const { totalPages, text } = await extractText(pdf, { mergePages: true })
     const missing = missingStrings(text, scenario.expectedText)
     const lost = scenario.textInOrder

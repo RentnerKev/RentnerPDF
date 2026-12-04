@@ -40,7 +40,10 @@ const drawInvoice = (
     // The invoice's one-page table has fixed positions. PDFKit's table
     // measures each cell again at the computed text width, which can wrap
     // and clip the last word even when it fits the column.
-    const totalWeight = view.columns.reduce((sum, column) => sum + column.weight, 0)
+    const totalWeight = view.columns.reduce(
+        (sum, column) => sum + column.weight,
+        0,
+    )
     const tableTop = 222
     const rowHeight = 16
     const rows = [view.columns.map(({ header }) => header), ...view.rows]
@@ -48,18 +51,21 @@ const drawInvoice = (
     rows.forEach((row, index) => {
         const y = tableTop + index * rowHeight
         if (index === 0) {
-            doc.moveTo(left, y + rowHeight).lineTo(left + width, y + rowHeight).stroke()
+            doc.moveTo(left, y + rowHeight)
+                .lineTo(left + width, y + rowHeight)
+                .stroke()
         } else if (index % 2 === 0) {
             doc.rect(left, y, width, rowHeight).fill('#f3f4f6')
         }
         doc.font(index === 0 ? 'Medium' : 'Regular').fillColor('#000000')
         let x = left
         view.columns.forEach(({ align, weight }, column) => {
-            const cellWidth = width * weight / totalWeight
+            const cellWidth = (width * weight) / totalWeight
             const value = row[column] ?? ''
-            const textX = align === 'left'
-                ? x + 4
-                : x + cellWidth - 4 - doc.widthOfString(value)
+            const textX =
+                align === 'left'
+                    ? x + 4
+                    : x + cellWidth - 4 - doc.widthOfString(value)
             doc.text(value, textX, y + 3, { lineBreak: false })
             x += cellWidth
         })
@@ -76,12 +82,20 @@ const drawInvoice = (
     doc.font('Regular').fontSize(7).fillColor('#6b7280')
     doc.text(view.footerLine, left, footerTop, { lineBreak: false })
     const pageLabel = reportPageLabel(1, 1)
-    doc.text(pageLabel, left + width - doc.widthOfString(pageLabel), footerTop, {
-        lineBreak: false,
-    })
+    doc.text(
+        pageLabel,
+        left + width - doc.widthOfString(pageLabel),
+        footerTop,
+        {
+            lineBreak: false,
+        },
+    )
 }
 
-const drawCatalog = (doc: PDFKit.PDFDocument, scenario: ImagesScenario): void => {
+const drawCatalog = (
+    doc: PDFKit.PDFDocument,
+    scenario: ImagesScenario,
+): void => {
     const images = scenario.images()
     const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
     for (const rows of scenario.pageRows) {
@@ -90,19 +104,36 @@ const drawCatalog = (doc: PDFKit.PDFDocument, scenario: ImagesScenario): void =>
             row.forEach((cell, columnIndex) => {
                 const x = 40 + columnIndex * (widthPt + columnGapPt)
                 const y = 40 + rowIndex * (heightPt + 14 + rowGapPt)
-                const bytes = (cell.kind === 'photo' ? images.photos : images.icons)[cell.index]
-                if (bytes === undefined) throw new Error(`Missing ${cell.kind} ${cell.index}`)
-                doc.image(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), x, y, {
-                    width: widthPt,
-                    height: heightPt,
+                const bytes = (
+                    cell.kind === 'photo' ? images.photos : images.icons
+                )[cell.index]
+                if (bytes === undefined)
+                    throw new Error(`Missing ${cell.kind} ${cell.index}`)
+                doc.image(
+                    Buffer.from(
+                        bytes.buffer,
+                        bytes.byteOffset,
+                        bytes.byteLength,
+                    ),
+                    x,
+                    y,
+                    {
+                        width: widthPt,
+                        height: heightPt,
+                    },
+                )
+                doc.text(cell.caption, x, y + heightPt + 2, {
+                    lineBreak: false,
                 })
-                doc.text(cell.caption, x, y + heightPt + 2, { lineBreak: false })
             })
         })
     }
 }
 
-const drawCharts = (doc: PDFKit.PDFDocument, scenario: ChartsScenario): void => {
+const drawCharts = (
+    doc: PDFKit.PDFDocument,
+    scenario: ChartsScenario,
+): void => {
     const { width, height, margin, gap, captionHeight, fontSize } = chartLayout
     for (const rows of scenario.pageRows) {
         doc.addPage().fontSize(fontSize)
@@ -112,15 +143,23 @@ const drawCharts = (doc: PDFKit.PDFDocument, scenario: ChartsScenario): void => 
                 const y = margin + rowIndex * (height + captionHeight + gap)
                 doc.save().translate(x, y)
                 for (const trace of chart.traces) {
-                    doc.path(trace.d).lineWidth(trace.strokeWidth).stroke(trace.stroke)
+                    doc.path(trace.d)
+                        .lineWidth(trace.strokeWidth)
+                        .stroke(trace.stroke)
                 }
-                doc.restore().text(chart.caption, x, y + height, { lineBreak: false })
+                doc.restore().text(chart.caption, x, y + height, {
+                    lineBreak: false,
+                })
             })
         })
     }
 }
 
-const draw = (doc: PDFKit.PDFDocument, scenario: Scenario, logo: Buffer): void => {
+const draw = (
+    doc: PDFKit.PDFDocument,
+    scenario: Scenario,
+    logo: Buffer,
+): void => {
     switch (scenario.kind) {
         case 'hello':
             doc.fontSize(12).text(scenario.text)
@@ -135,7 +174,9 @@ const draw = (doc: PDFKit.PDFDocument, scenario: Scenario, logo: Buffer): void =
             drawCharts(doc, scenario)
             break
         default:
-            throw new Error(`The PDFKit adapter does not implement ${scenario.id}`)
+            throw new Error(
+                `The PDFKit adapter does not implement ${scenario.id}`,
+            )
     }
 }
 
@@ -148,11 +189,15 @@ export const pdfkitAdapter: Adapter = {
             render: async (scenario) => {
                 const doc = new PdfKitDocument({
                     size: 'A4',
-                    autoFirstPage: scenario.kind !== 'charts' && scenario.kind !== 'images',
+                    autoFirstPage:
+                        scenario.kind !== 'charts' &&
+                        scenario.kind !== 'images',
                     margins: { top: 42, left: 57, right: 57, bottom: 64 },
                     info: { Title: scenario.title },
                 })
-                doc.registerFont('Regular', regular).registerFont('Medium', medium).font('Regular')
+                doc.registerFont('Regular', regular)
+                    .registerFont('Medium', medium)
+                    .font('Regular')
                 draw(doc, scenario, logoBytes)
                 const bytes = buffer(doc)
                 doc.end()

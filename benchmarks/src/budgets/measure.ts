@@ -44,10 +44,13 @@ export const measureBudgets = async (
                 `${repeat}-${run.scenario}-${run.runtime}.json`,
             )
             const batch = run.scenario === 's8'
-            const libraries = batch && repeat % 2 === 0
-                ? run.libraries.toReversed()
-                : run.libraries
-            log(`repeat ${repeat}/${repeats}: ${run.scenario} ${run.runtime} ${libraries.join(',')}`)
+            const libraries =
+                batch && repeat % 2 === 0
+                    ? run.libraries.toReversed()
+                    : run.libraries
+            log(
+                `repeat ${repeat}/${repeats}: ${run.scenario} ${run.runtime} ${libraries.join(',')}`,
+            )
             // oxlint-disable-next-line no-await-in-loop -- clear last run's result before reusing its path
             await rm(out, { force: true })
             // oxlint-disable-next-line no-await-in-loop -- measurements must never overlap

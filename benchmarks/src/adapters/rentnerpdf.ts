@@ -309,12 +309,19 @@ const typographyComponent = (
                 size: 'A4',
                 className: 'p-[40pt] text-base',
                 children: [
-                    jsx(Text, { className: 'mb-4 text-2xl font-bold', children: scenario.title }),
+                    jsx(Text, {
+                        className: 'mb-4 text-2xl font-bold',
+                        children: scenario.title,
+                    }),
                     jsx(Text, {
                         className: 'mb-4 w-[110pt] hyphens-auto text-justify',
                         children: scenario.latin,
                     }),
-                    jsx(Text, { lang: 'ar', dir: 'rtl', children: scenario.arabic }),
+                    jsx(Text, {
+                        lang: 'ar',
+                        dir: 'rtl',
+                        children: scenario.arabic,
+                    }),
                     jsx(Text, { lang: 'zh-CN', children: scenario.chinese }),
                     jsx(Text, { children: scenario.emoji }),
                 ],
@@ -327,7 +334,8 @@ const chartsComponent = (
     { jsx }: JsxRuntime,
 ): Component<{ scenario: ChartsScenario }> =>
     function Charts({ scenario }) {
-        const { width, height, margin, gap, captionHeight, fontSize } = chartLayout
+        const { width, height, margin, gap, captionHeight, fontSize } =
+            chartLayout
         return jsx(Document, {
             title: scenario.title,
             children: scenario.pageRows.map((rows) =>

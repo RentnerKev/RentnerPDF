@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process'
-import { arch, availableParallelism, cpus, platform, release, totalmem } from 'node:os'
+import {
+    arch,
+    availableParallelism,
+    cpus,
+    platform,
+    release,
+    totalmem,
+} from 'node:os'
 import type { CiRun, Environment, Runtime } from '../measure/Types/result.ts'
 
 const output = (command: string, args: readonly string[]): string | null => {
@@ -36,7 +43,9 @@ export const ciRun = (
         provider: 'github-actions',
         runUrl: `${server}/${repository}/actions/runs/${runId}`,
         ...(image ? { image } : {}),
-        ...(runner === 'github-hosted' || runner === 'self-hosted' ? { runner } : {}),
+        ...(runner === 'github-hosted' || runner === 'self-hosted'
+            ? { runner }
+            : {}),
         ...(env.GITHUB_RUN_ATTEMPT ? { attempt: env.GITHUB_RUN_ATTEMPT } : {}),
         ...(env.GITHUB_JOB ? { job: env.GITHUB_JOB } : {}),
     }

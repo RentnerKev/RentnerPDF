@@ -421,21 +421,46 @@ const chartsDocument = (scenario: ChartsScenario): PdfDocument => {
         ...scenario.pageRows.map((rows, page) =>
             h(
                 Page,
-                { key: page, size: 'A4', style: { padding: margin, fontFamily: 'Roboto', fontSize } },
+                {
+                    key: page,
+                    size: 'A4',
+                    style: { padding: margin, fontFamily: 'Roboto', fontSize },
+                },
                 ...rows.map((row, index) =>
                     h(
                         View,
-                        { key: index, style: { flexDirection: 'row', gap, marginBottom: gap } },
+                        {
+                            key: index,
+                            style: {
+                                flexDirection: 'row',
+                                gap,
+                                marginBottom: gap,
+                            },
+                        },
                         ...row.map((chart) =>
                             h(
                                 View,
                                 { key: chart.caption, style: { width } },
                                 h(
                                     Svg,
-                                    { width, height, viewBox: `0 0 ${width} ${height}` },
-                                    ...chart.traces.map((trace) => h(Path, { key: trace.d, ...trace, fill: 'none' })),
+                                    {
+                                        width,
+                                        height,
+                                        viewBox: `0 0 ${width} ${height}`,
+                                    },
+                                    ...chart.traces.map((trace) =>
+                                        h(Path, {
+                                            key: trace.d,
+                                            ...trace,
+                                            fill: 'none',
+                                        }),
+                                    ),
                                 ),
-                                h(Text, { style: { height: captionHeight } }, chart.caption),
+                                h(
+                                    Text,
+                                    { style: { height: captionHeight } },
+                                    chart.caption,
+                                ),
                             ),
                         ),
                     ),

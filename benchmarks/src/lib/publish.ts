@@ -322,8 +322,9 @@ export const publishedReport = (
     }
     const quick = results.some((result) => result.environment.quick)
     const runUrl = first.environment.ci?.runUrl
-    const sharedRunners = results.every(({ environment: { ci } }) =>
-        ci !== undefined && ci.runner !== 'self-hosted',
+    const sharedRunners = results.every(
+        ({ environment: { ci } }) =>
+            ci !== undefined && ci.runner !== 'self-hosted',
     )
     const date = first.environment.date.slice(0, 10)
     const lost = losses(records, mergedLibraries(results))

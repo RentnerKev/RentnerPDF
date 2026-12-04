@@ -85,7 +85,9 @@ const batchChart = (
     unit: string,
     bars: readonly { library: string; value: number }[],
 ): string => {
-    const upperBound = Math.ceil(Math.max(...bars.map(({ value }) => value)) * 1.1)
+    const upperBound = Math.ceil(
+        Math.max(...bars.map(({ value }) => value)) * 1.1,
+    )
     const labels = bars.map(({ library }) => JSON.stringify(library)).join(', ')
     return [
         '```mermaid',
@@ -99,7 +101,9 @@ const batchChart = (
 }
 
 /** Fixed batch comparisons within a single benchmark invocation. */
-export const referenceBatchComparison = (records: readonly RunRecord[]): string => {
+export const referenceBatchComparison = (
+    records: readonly RunRecord[],
+): string => {
     const entries = records.flatMap((record) => {
         if (record.scenario !== 's8' || gateLabel(record) !== 'pass') return []
         const point = referenceMassPoint(record)
@@ -107,21 +111,35 @@ export const referenceBatchComparison = (records: readonly RunRecord[]): string 
     })
     if (entries.length === 0) return ''
     const baseline = new Map(
-        entries.filter(({ record }) => record.library === 'rentnerpdf')
+        entries
+            .filter(({ record }) => record.library === 'rentnerpdf')
             .map(({ record, point }) => [record.runtime, point]),
     )
-    const nodeEntries = entries.filter(({ record }) => record.runtime === 'node')
-    const charts = nodeEntries.length < 2 ? [] : [
-        batchChart('Node.js batch throughput', 'Invoices per second', nodeEntries.map(({ record, point }) => ({
-            library: record.library,
-            value: point.docsPerSecond,
-        }))),
-        '',
-        batchChart('Node.js batch peak RSS', 'MiB', nodeEntries.map(({ record, point }) => ({
-            library: record.library,
-            value: point.maxRssBytes / 1024 ** 2,
-        }))),
-    ]
+    const nodeEntries = entries.filter(
+        ({ record }) => record.runtime === 'node',
+    )
+    const charts =
+        nodeEntries.length < 2
+            ? []
+            : [
+                  batchChart(
+                      'Node.js batch throughput',
+                      'Invoices per second',
+                      nodeEntries.map(({ record, point }) => ({
+                          library: record.library,
+                          value: point.docsPerSecond,
+                      })),
+                  ),
+                  '',
+                  batchChart(
+                      'Node.js batch peak RSS',
+                      'MiB',
+                      nodeEntries.map(({ record, point }) => ({
+                          library: record.library,
+                          value: point.maxRssBytes / 1024 ** 2,
+                      })),
+                  ),
+              ]
     const { workers, documents } = referenceMassRun
     return [
         `### S8 fixed batch · ${documents.toLocaleString('en-US')} invoices, ${workers} workers`,
@@ -129,7 +147,15 @@ export const referenceBatchComparison = (records: readonly RunRecord[]): string 
         'Ratios use concurrent RentnerPDF `render()` as the baseline within each runtime. Peak RSS includes setup and all workers.',
         '',
         table(
-            ['Library', 'Runtime', 'Docs/s', 'Throughput ratio', 'Peak RSS', 'Peak RSS ratio', 'RSS before batch'],
+            [
+                'Library',
+                'Runtime',
+                'Docs/s',
+                'Throughput ratio',
+                'Peak RSS',
+                'Peak RSS ratio',
+                'RSS before batch',
+            ],
             entries.map(({ record, point }) => {
                 const base = baseline.get(record.runtime)
                 return [

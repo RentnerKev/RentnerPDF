@@ -395,7 +395,12 @@ describe('budget metrics', () => {
             library: 'rentnerpdf-batch',
             mass: [
                 { ...point, parallelism: 'render-many', documents: 10_000 },
-                { ...point, parallelism: 'render-many', wallMs: 1_100, maxRssBytes: 200 },
+                {
+                    ...point,
+                    parallelism: 'render-many',
+                    wallMs: 1_100,
+                    maxRssBytes: 200,
+                },
             ],
         }
         const metric = {
@@ -411,8 +416,15 @@ describe('budget metrics', () => {
             denominator: { ...metric, library: 'rentnerpdf' },
         } as const
         expect(metricValue([results([base, batch])], ratio)).toBeCloseTo(1.1)
-        expect(metricValue([results([base]), results([batch])], ratio)).toBeUndefined()
-        expect(metricValue([results([batch])], { ...metric, field: 'batch-peak-rss' })).toBe(200)
+        expect(
+            metricValue([results([base]), results([batch])], ratio),
+        ).toBeUndefined()
+        expect(
+            metricValue([results([batch])], {
+                ...metric,
+                field: 'batch-peak-rss',
+            }),
+        ).toBe(200)
     })
 
     test('group record budgets into one harness run per scenario and runtime', () => {

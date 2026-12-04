@@ -21,7 +21,8 @@ export const chartSvg = ({ traces }: Chart): string => {
 const chart = (index: number): Chart => {
     const points = Array.from({ length: 10 }, (_, month) => {
         const x = 14 + month * 22
-        const y = 81 - month * 4 - ((index * 17 + month * 13 + index * month) % 31)
+        const y =
+            81 - month * 4 - ((index * 17 + month * 13 + index * month) % 31)
         return `${month === 0 ? 'M' : 'L'}${x} ${y}`
     }).join(' ')
     return {
@@ -49,6 +50,8 @@ export const chartsScenario: ChartsScenario = {
     pageRows,
     expectedText: captions,
     allText: captions,
-    minPaths: pageRows.flat(2).reduce((total, entry) => total + entry.traces.length, 0),
+    minPaths: pageRows
+        .flat(2)
+        .reduce((total, entry) => total + entry.traces.length, 0),
     note: 'The adapters share plot coordinates, strokes, captions and page layout. The gate checks every caption and vector paths in the output.',
 }

@@ -75,9 +75,9 @@ describe('parseRunArgs', () => {
             s8Reference: true,
             scenarios: ['s8'],
         })
-        expect(() => parseRunArgs(['--s8-reference', '--quick'], ['bun'])).toThrow(
-            'cannot be combined',
-        )
+        expect(() =>
+            parseRunArgs(['--s8-reference', '--quick'], ['bun']),
+        ).toThrow('cannot be combined')
     })
 })
 

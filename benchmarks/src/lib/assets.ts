@@ -34,7 +34,12 @@ export const loadAssets = async (scenario?: ScenarioId): Promise<Assets> => {
                       'NotoSansSC-Subset.otf',
                       'NotoColorEmoji-COLRv1-Subset.ttf',
                   ].map(async (name) =>
-                      readFile(new URL(`../../../fixtures/fonts/${name}`, import.meta.url)),
+                      readFile(
+                          new URL(
+                              `../../../fixtures/fonts/${name}`,
+                              import.meta.url,
+                          ),
+                      ),
                   ),
               )
             : undefined,

@@ -133,12 +133,22 @@ describe('load report', () => {
         }
         const section = referenceBatchComparison([
             base,
-            { ...base, library: 'rentnerpdf-batch', mass: [{ ...point(4, 250), maxRssBytes: 2 * 1024 ** 2 }] },
+            {
+                ...base,
+                library: 'rentnerpdf-batch',
+                mass: [{ ...point(4, 250), maxRssBytes: 2 * 1024 ** 2 }],
+            },
             { ...base, library: 'pdfkit', mass: [point(2, 100)] },
-            { ...base, library: 'pdfmake', gate: { passed: false, checks: [] } },
+            {
+                ...base,
+                library: 'pdfmake',
+                gate: { passed: false, checks: [] },
+            },
             { ...base, library: 'react-pdf', runtime: 'bun' },
         ])
-        expect(section).toContain('| rentnerpdf-batch | node | 250.0 | 0.50× | 2.0 MiB | 2.00× |')
+        expect(section).toContain(
+            '| rentnerpdf-batch | node | 250.0 | 0.50× | 2.0 MiB | 2.00× |',
+        )
         expect(section).toContain('| react-pdf | bun | 500.0 | – |')
         expect(section).toContain('bar [500.00, 250.00]')
         expect(section).toContain('bar [1.00, 2.00]')

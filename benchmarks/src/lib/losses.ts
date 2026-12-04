@@ -7,9 +7,15 @@ import { formatBytes, formatMs, formatRate, known } from './format.ts'
 
 /** RentnerPDF's engines measured against the other libraries. */
 const ours: ReadonlySet<LibraryId> = new Set([
-    'rentnerpdf', 'rentnerpdf-wasm', 'rentnerpdf-batch',
+    'rentnerpdf',
+    'rentnerpdf-wasm',
+    'rentnerpdf-batch',
 ])
-const theirs: ReadonlySet<LibraryId> = new Set(['react-pdf', 'pdfmake', 'pdfkit'])
+const theirs: ReadonlySet<LibraryId> = new Set([
+    'react-pdf',
+    'pdfmake',
+    'pdfkit',
+])
 
 interface Comparison {
     readonly label: string
