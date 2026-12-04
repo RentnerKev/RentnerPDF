@@ -213,13 +213,21 @@ export const scenarioSections = (records: readonly RunRecord[]): string[] => {
 
 export const librariesTable = (libraries: readonly LibraryInfo[]): string =>
     table(
-        ['Library', 'Package', 'Version', 'Install size', 'Packages'],
+        [
+            'Library',
+            'Package',
+            'Version',
+            'Install size',
+            'Packages',
+            'Reference engine',
+        ],
         libraries.map((library) => [
             library.id,
             library.packageName,
             library.version,
             formatBytes(library.installBytes),
             String(library.installPackages),
+            library.referenceEngine ?? '–',
         ]),
     )
 

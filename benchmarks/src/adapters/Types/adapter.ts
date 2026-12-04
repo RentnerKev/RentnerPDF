@@ -12,7 +12,9 @@ export type LibraryId =
     | 'react-pdf'
     | 'jspdf'
     | 'pdfkit'
+    | 'pdf-lib'
     | 'pdfmake'
+    | 'typst'
     | 'rentnerpdf'
     | 'rentnerpdf-batch'
     | 'rentnerpdf-wasm'
@@ -55,6 +57,10 @@ export interface Library {
     readonly id: LibraryId
     /** npm package whose version and install size are reported. */
     readonly packageName: string
+    /** Additional packages required by this adapter and counted in its install size. */
+    readonly requiredPackages?: readonly string[]
+    /** Upstream version of a separately categorized reference engine. */
+    readonly referenceEngine?: string
     /** Loads only this library, so a child process never pays for the others. */
     load(): Promise<Adapter>
     /** Scenarios the library cannot render yet, with the reason for the report. */
