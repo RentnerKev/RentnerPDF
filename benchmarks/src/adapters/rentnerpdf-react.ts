@@ -38,8 +38,8 @@ interface RentnerPdf {
 
 /** `react/jsx-runtime`: `jsxs` for static children arrays. */
 interface ReactJsxRuntime {
-    jsx(type: unknown, props: object): ReactElement
-    jsxs(type: unknown, props: object): ReactElement
+    readonly jsx: (type: unknown, props: object) => ReactElement
+    readonly jsxs: (type: unknown, props: object) => ReactElement
 }
 
 const load = async (): Promise<{

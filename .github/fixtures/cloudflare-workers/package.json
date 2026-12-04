@@ -10,5 +10,8 @@
     "devDependencies": {
         "typescript": "7.0.2",
         "wrangler": "4.170.0"
+    },
+    "overrides": {
+        "ws": "8.23.1"
     }
 }

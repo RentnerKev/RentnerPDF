@@ -5,7 +5,16 @@
 all-features = true
 
 [advisories]
-# RustSec advisories, including unmaintained and unsound crates, fail the check.
+# Release gate (.github/workflows/npm-publish.yml): every RustSec advisory in
+# the locked graph fails the check, transitive crates included. Unmaintained
+# crates count because the engine parses untrusted fonts, images and SVG, and
+# an unmaintained parser gets no fixes. Yanked versions count because upstream
+# yanks often precede an advisory. Accept a finding only with a reviewed
+# `ignore` entry: the advisory ID or `crate@version`, the reason, and the
+# condition for removing it.
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
 ignore = []
 
 [licenses]

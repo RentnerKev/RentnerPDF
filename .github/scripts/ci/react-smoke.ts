@@ -25,10 +25,10 @@ interface PdfReact {
     readonly Page: Host
     readonly Text: Host
     readonly Table: Host
-    renderToPdf(
+    readonly renderToPdf: (
         element: ReactNode,
         options?: { readonly timeoutMs?: number },
-    ): Promise<Uint8Array>
+    ) => Promise<Uint8Array>
 }
 
 // A variable specifier: the typecheck does not need a build in dist/.

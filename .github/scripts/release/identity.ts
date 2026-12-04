@@ -34,8 +34,8 @@ export function validRelease(release: ReleaseMetadata, tag: string): boolean {
         Number.isSafeInteger(release.id) &&
         release.id > 0 &&
         release.tag_name === tag &&
-        release.draft === false &&
-        release.prerelease === false &&
+        !release.draft &&
+        !release.prerelease &&
         typeof release.published_at === 'string' &&
         Number.isFinite(Date.parse(release.published_at))
     )

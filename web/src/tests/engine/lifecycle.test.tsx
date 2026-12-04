@@ -107,7 +107,7 @@ test('native and WebAssembly render a registered font to the same bytes', async 
         native!.render(mixed),
         wasm!.render(mixed),
     ])
-    expect(Buffer.compare(a!, b!)).toBe(0)
+    expect(Buffer.compare(a, b)).toBe(0)
     await Promise.all([native!.close(), wasm!.close()])
 })
 

@@ -67,7 +67,7 @@ export async function withReactRoot(
     })
     let root: Root | undefined
     try {
-        root = createRoot(container as unknown as Element)
+        root = createRoot(container)
         await run(root, container)
     } finally {
         try {

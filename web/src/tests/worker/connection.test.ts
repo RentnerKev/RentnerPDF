@@ -147,9 +147,9 @@ describe('worker connection', () => {
         const second = settle(connection.request(render, []))
         port.fail('Uncaught SyntaxError in pdf.worker.js')
         for (const outcome of [await first, await second]) {
-            expect(
-                String((outcome as { error: Error }).error.message),
-            ).toContain('Uncaught SyntaxError in pdf.worker.js')
+            expect((outcome as { error: Error }).error.message).toContain(
+                'Uncaught SyntaxError in pdf.worker.js',
+            )
         }
         const later = await settle(connection.request(render, []))
         expect(later).toHaveProperty('error')
@@ -168,9 +168,9 @@ describe('worker connection', () => {
             },
         })
         expect(prevented).toBe(1)
-        expect(
-            String(((await pending) as { error: Error }).error.message),
-        ).toContain('worker setup failed')
+        expect(((await pending) as { error: Error }).error.message).toContain(
+            'worker setup failed',
+        )
     })
 
     test('close rejects pending requests with its reason', async () => {

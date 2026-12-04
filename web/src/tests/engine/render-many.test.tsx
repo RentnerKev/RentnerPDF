@@ -52,6 +52,7 @@ async function* slowDocuments(count: number): AsyncGenerator<DocumentInput> {
 }
 
 const pdfOf = (item: BatchResult | undefined): Uint8Array => {
+    // oxlint-disable-next-line typescript/no-base-to-string -- any value describes the failure
     if (item?.ok !== true) throw new Error(`not rendered: ${String(item)}`)
     return item.pdf
 }
