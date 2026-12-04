@@ -133,14 +133,14 @@ struct Stretch {
 /// like [`breaking::break_lines`].
 pub(crate) fn break_lines(
     paragraph: &ShapedParagraph,
-    measure: &Measure,
+    measure: &Measure<'_>,
     max_width: f32,
     options: &Options,
 ) -> Vec<Range<usize>> {
     if !max_width.is_finite() {
-        return breaking::break_lines(paragraph, measure, max_width);
+        return breaking::break_lines(measure, max_width);
     }
-    let clusters = &paragraph.clusters;
+    let clusters = measure.clusters;
     let mut lines = Vec::new();
     let mut start = 0;
     while start < clusters.len() {
@@ -164,7 +164,7 @@ pub(crate) fn break_lines(
 /// The clusters up to and including a forced break (or the paragraph end).
 struct Segment<'a> {
     paragraph: &'a ShapedParagraph,
-    measure: &'a Measure,
+    measure: &'a Measure<'a>,
     max_width: f32,
     options: &'a Options,
     range: Range<usize>,
@@ -173,7 +173,7 @@ struct Segment<'a> {
 impl Segment<'_> {
     fn break_lines(&self) -> Vec<Range<usize>> {
         let (start, end) = (self.range.start, self.range.end);
-        let clusters = &self.paragraph.clusters;
+        let clusters = self.measure.clusters;
         let mut nodes = vec![Node {
             position: start,
             fitness: Fitness::Decent,
@@ -330,7 +330,7 @@ impl Segment<'_> {
             let visible_end = self.measure.visible_end(start, end);
             let paragraph = self.paragraph;
             let separators = |range: std::ops::Range<usize>, sum: f32| {
-                paragraph.clusters[range]
+                self.measure.clusters[range]
                     .iter()
                     .filter(|cluster| {
                         justify::is_word_separator(&paragraph.text[cluster.text.clone()])
@@ -363,7 +363,7 @@ impl Segment<'_> {
     fn ends_with_hyphen(&self, breakpoint: usize) -> bool {
         let paragraph = self.paragraph;
         breakpoint.checked_sub(1).is_some_and(|last| {
-            paragraph.text[paragraph.clusters[last].text.clone()].ends_with(['-', '\u{2010}'])
+            paragraph.text[self.measure.clusters[last].text.clone()].ends_with(['-', '\u{2010}'])
         })
     }
 }

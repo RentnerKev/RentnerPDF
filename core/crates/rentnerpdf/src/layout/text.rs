@@ -259,6 +259,7 @@ impl TextLeaf {
         // Without an internal breakpoint, a single line can only change its
         // alignment. Even a narrower box still holds the full line.
         if self.lines.lines.len() == 1
+            && !self.shaped.has_discretionary_breaks()
             && clusters
                 .windows(2)
                 .all(|pair| !pair[0].hard_break && !pair[1].break_before)

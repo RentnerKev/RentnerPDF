@@ -28,6 +28,7 @@
 mod analysis;
 mod bidi;
 mod breaking;
+mod discretionary;
 mod fallback;
 mod fonts;
 mod hyphenation;
@@ -81,6 +82,13 @@ pub(crate) struct Typesetter<'a> {
     shaper: Shaper,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShapingMode {
+    Wrap,
+    Unwrapped,
+    Vertical,
+}
+
 impl<'a> Typesetter<'a> {
     pub(crate) fn new(context: TextContext<'a>) -> Self {
         Self {
@@ -101,7 +109,16 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<Paragraph, Error> {
-        let shaped = self.shape(text, style)?;
+        let shaped = self.shape_with(
+            text,
+            white_space::collapse,
+            style,
+            if style.max_width.is_finite() {
+                ShapingMode::Wrap
+            } else {
+                ShapingMode::Unwrapped
+            },
+        )?;
         let layout = shaped.lines(style);
         Ok(Paragraph::new(shaped.paragraph, layout))
     }
@@ -113,7 +130,7 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<ShapedText, Error> {
-        self.shape_with(text, white_space::collapse, style, false)
+        self.shape_with(text, white_space::collapse, style, ShapingMode::Wrap)
     }
 
     /// Shapes `text` as it is, without white space processing, and lays it
@@ -124,7 +141,7 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<(ShapedText, Line), Error> {
-        self.shape_unbroken(text, style, false)
+        self.shape_unbroken(text, style, ShapingMode::Unwrapped)
     }
 
     /// Shapes an upright vertical SVG text chunk with the font's vertical metrics.
@@ -133,21 +150,16 @@ impl<'a> Typesetter<'a> {
         text: &str,
         style: &ParagraphStyle,
     ) -> Result<(ShapedText, Line), Error> {
-        self.shape_unbroken(text, style, true)
+        self.shape_unbroken(text, style, ShapingMode::Vertical)
     }
 
     fn shape_unbroken(
         &mut self,
         text: &str,
         style: &ParagraphStyle,
-        vertical: bool,
+        mode: ShapingMode,
     ) -> Result<(ShapedText, Line), Error> {
-        let shaped = self.shape_with(
-            text,
-            |text| text.replace(['\n', '\r'], " "),
-            style,
-            vertical,
-        )?;
+        let shaped = self.shape_with(text, |text| text.replace(['\n', '\r'], " "), style, mode)?;
         let line = lines::unbroken(&shaped, style);
         Ok((shaped, line))
     }
@@ -158,7 +170,7 @@ impl<'a> Typesetter<'a> {
         text: &str,
         white_space: impl FnOnce(&str) -> String,
         style: &ParagraphStyle,
-        vertical: bool,
+        mode: ShapingMode,
     ) -> Result<ShapedText, Error> {
         // Paragraph granularity of cancellation (concurrency model).
         self.context.cancel.check()?;
@@ -176,17 +188,32 @@ impl<'a> Typesetter<'a> {
                 "no font is registered; pass font files to the engine",
             ));
         };
+        let vertical = mode == ShapingMode::Vertical;
         let mut paragraph =
             self.shaper
                 .shape(fonts, self.context.runs, text, &chain, style, vertical)?;
-        if !vertical {
-            hyphenation::prepare(&mut paragraph, fonts, style);
-        }
+        let discretionary = if vertical {
+            None
+        } else {
+            let points = hyphenation::prepare(&mut paragraph, fonts, style);
+            if mode == ShapingMode::Wrap {
+                discretionary::prepare(
+                    self.context,
+                    &mut paragraph,
+                    &mut self.shaper,
+                    style,
+                    points,
+                )?
+            } else {
+                None
+            }
+        };
         let face = fonts
             .face(primary)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;
         Ok(ShapedText {
             paragraph,
+            discretionary,
             strut_ascent: face.ascent,
             strut_descent: face.descent,
         })

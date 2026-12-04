@@ -17,7 +17,7 @@
 use std::ops::Range;
 
 use super::justify::is_word_separator;
-use super::model::{Cluster, Glyph, Line, LineFragment, Run, ShapedParagraph, ShapedText};
+use super::model::{Cluster, Glyph, Line, LineFragment, Run, ShapedParagraph};
 use crate::display::{Fill, GlyphRun};
 
 /// The text of an inserted hyphen: PDF represents a hyphen added at a line
@@ -35,7 +35,7 @@ pub(crate) struct ShapedGlyph {
     pub(crate) y_offset: f32,
 }
 
-impl ShapedText {
+impl ShapedParagraph {
     /// The glyph runs of `line` (a line of this text) in logical order,
     /// with the paragraph's left edge at `x`, the line's baseline at
     /// `baseline` and the text color `fill`. Every run carries the text of
@@ -48,7 +48,7 @@ impl ShapedText {
         baseline: f32,
         fill: Fill,
     ) -> Vec<GlyphRun> {
-        let shaped = &self.paragraph;
+        let shaped = self;
         let mut sorted: Vec<&LineFragment>;
         let single;
         let fragments = match line.fragments.as_slice() {

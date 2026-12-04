@@ -687,6 +687,11 @@ impl Painter<'_, '_> {
         };
         self.mark(self.content_mark(id));
         let figure = self.figure(id);
+        let paragraph = leaf
+            .lines
+            .paragraph
+            .as_deref()
+            .unwrap_or(&leaf.shaped().paragraph);
         for line in lines.get(range).unwrap_or(&[]) {
             let line_top = top + (line.top - first_top);
             let baseline = line_top + line.baseline;
@@ -698,7 +703,7 @@ impl Painter<'_, '_> {
                 );
             }
             self.items.extend(
-                leaf.shaped()
+                paragraph
                     .glyph_runs(line, content_x, baseline, leaf.fill)
                     .into_iter()
                     .map(DisplayItem::Glyphs),

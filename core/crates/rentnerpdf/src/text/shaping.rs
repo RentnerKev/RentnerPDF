@@ -77,6 +77,74 @@ struct RunContext<'a> {
 }
 
 impl Shaper {
+    /// An interior discretionary break must be between graphemes and the
+    /// word must not already have another ICU break inside it.
+    pub(super) fn permits_discretionary(
+        &self,
+        word: Range<usize>,
+        split: usize,
+        manual: bool,
+    ) -> bool {
+        let analysis = &self.analysis;
+        let Some(first) = analysis.char_at(word.start) else {
+            return false;
+        };
+        let Some(split) = analysis.char_at(split) else {
+            return false;
+        };
+        let end = analysis
+            .offsets
+            .partition_point(|&offset| offset < word.end);
+        analysis.grapheme_start[split]
+            && analysis.break_before[split] == manual
+            && analysis.break_before[first + 1..end]
+                .iter()
+                .enumerate()
+                .all(|(index, &point)| !point || first + 1 + index == split)
+    }
+
+    /// Shapes a piece in the original run's font, script and direction.
+    pub(super) fn discretionary_run(
+        &mut self,
+        fonts: &FontRegistry,
+        runs: &RunCache,
+        analysis: &mut Analysis,
+        text: &str,
+        style: &ParagraphStyle,
+        run: &Run,
+    ) -> Result<ShapedParagraph, Error> {
+        analysis.analyze(text, style.direction);
+        let context = RunContext {
+            fonts,
+            runs,
+            analysis,
+            text,
+            style,
+            size: run.size,
+            language: style
+                .language
+                .as_deref()
+                .and_then(|language| Language::from_str(language).ok()),
+            letter_spacing: style.letter_spacing,
+            numeric: style.numeric,
+            vertical: false,
+        };
+        let mut shaped = ShapedParagraph::default();
+        shape_run(
+            &context,
+            &mut self.scratch,
+            &mut shaped,
+            &run.instance(),
+            0..analysis.chars.len(),
+            &Segment {
+                level: run.level,
+                script: run.script,
+                input_line: 0..text.len(),
+            },
+        )?;
+        Ok(shaped)
+    }
+
     /// Shapes `text` (already white-space processed) with the fallback
     /// chain; `chain` must not be empty.
     pub(crate) fn shape(
