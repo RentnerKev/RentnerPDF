@@ -13,12 +13,14 @@ import type {
 
 /**
  * The parts of the events a render worker channel delivers that the
- * protocol reads: `MessageEvent.data` and `ErrorEvent.message`.
+ * protocol reads: `MessageEvent.data` and `ErrorEvent.message`, and
+ * `preventDefault()`, which marks a worker's error as handled.
  */
 export interface RenderWorkerEvent {
     readonly type?: string
     readonly data?: unknown
     readonly message?: unknown
+    preventDefault?(): void
 }
 
 /**

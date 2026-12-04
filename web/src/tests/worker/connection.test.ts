@@ -156,6 +156,23 @@ describe('worker connection', () => {
         expect(port.posted).toHaveLength(1)
     })
 
+    test('marks a worker error as handled; the requests report it', async () => {
+        const port = recordingPort()
+        const connection = connectWorker(port)
+        const pending = settle(connection.request(render, []))
+        let prevented = 0
+        port.dispatch('error', {
+            message: 'worker setup failed',
+            preventDefault: () => {
+                prevented += 1
+            },
+        })
+        expect(prevented).toBe(1)
+        expect(
+            String(((await pending) as { error: Error }).error.message),
+        ).toContain('worker setup failed')
+    })
+
     test('close rejects pending requests with its reason', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)

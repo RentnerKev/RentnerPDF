@@ -127,6 +127,8 @@ export interface RecordingPort extends RenderWorkerPort {
     deliver(data: unknown): void
     /** Fires the worker's `error` event. */
     fail(message: string): void
+    /** Delivers an event of `type` to the page's listeners. */
+    dispatch(type: string, event: RenderWorkerEvent): void
 }
 
 export function recordingPort(): RecordingPort {
@@ -158,6 +160,9 @@ export function recordingPort(): RecordingPort {
         },
         fail: (message) => {
             for (const listener of on('error')) listener({ message })
+        },
+        dispatch: (type, event) => {
+            for (const listener of on(type)) listener(event)
         },
     }
 }

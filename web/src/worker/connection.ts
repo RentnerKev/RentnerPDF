@@ -93,7 +93,10 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
 
     // A worker that cannot load its script, throws outside a request or
     // sends a message that cannot be read leaves its requests unanswered.
+    // The engine reports the error through its requests, so the browser
+    // need not report it on the page as well (Firefox does by default).
     const onFailure = (event: RenderWorkerEvent): void => {
+        event.preventDefault?.()
         close(new Error(failureMessage(event)))
     }
 

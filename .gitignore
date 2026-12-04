@@ -33,3 +33,5 @@ benchmarks/results/
 .github/fixtures/*/.nitro/
 .github/fixtures/*/.tanstack/
 .github/fixtures/*/src/routeTree.gen.ts
+.github/fixtures/*/test-results/
+.github/fixtures/*/playwright-report/

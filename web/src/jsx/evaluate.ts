@@ -1,7 +1,9 @@
 // Evaluates lazy JSX elements to the IR. Components run here, inside
 // `render()`, so they may be `async` and may read context. Evaluation stays
 // synchronous until a component returns a promise; async siblings then run
-// concurrently and their results keep document order.
+// concurrently and their results keep document order. An aborted signal
+// stops the traversal before the next component runs, and the evaluation
+// rejects with `ABORTED` at once instead of waiting for pending components.
 import { hostName } from '../components/host.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
@@ -23,7 +25,9 @@ import type {
     TotalPagesProps,
     ViewAttributes,
 } from '../components/Types/props.ts'
+import { raceAbort, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
+import type { RenderOptions } from '../engine/Types/render-options.ts'
 import {
     anchor,
     cell,
@@ -134,9 +138,18 @@ const invalid = (
         source === undefined ? undefined : { source },
     )
 
-/** Appends the element to the error's component stack, innermost first. */
+/** Whether `error` is the `ABORTED` error of a cancelled evaluation. */
+const isAborted = (error: unknown): boolean =>
+    error instanceof RentnerPdfError && error.code === 'ABORTED'
+
+/**
+ * Appends the element to the error's component stack, innermost first.
+ * `ABORTED` errors stay unchanged: they can be the caller's abort reason.
+ */
 const withFrame = (error: unknown, element: PdfElement): unknown => {
-    if (typeof error !== 'object' || error === null) return error
+    if (typeof error !== 'object' || error === null || isAborted(error)) {
+        return error
+    }
     const previous =
         'componentStack' in error && typeof error.componentStack === 'string'
             ? error.componentStack
@@ -274,6 +287,8 @@ function collectElement(
                 sourceOf(element),
             )
         }
+        // Traversal stops before the next component runs.
+        throwIfAborted(evaluation.signal)
         // JSX and jsx() type-checked the props against the component.
         const result: unknown = runInScope(scope, () =>
             Reflect.apply(type, undefined, [element.props]),
@@ -788,15 +803,33 @@ const finish = (items: readonly Item[], evaluation: Evaluation): Evaluated => {
           }
 }
 
-/** Evaluates an element tree; components may be `async`. */
-export async function evaluate(element: PdfElement): Promise<Evaluated> {
-    const evaluation: Evaluation = { sync: false, elements: undefined }
-    return finish(await evaluateNode(element, null, evaluation), evaluation)
+/**
+ * Evaluates an element tree; components may be `async`. When `signal`
+ * aborts, no further component runs and the promise rejects with `ABORTED`
+ * at once; components already running are not interrupted, and what they
+ * return is discarded.
+ */
+export async function evaluate(
+    element: PdfElement,
+    signal?: AbortSignal,
+): Promise<Evaluated> {
+    const evaluation: Evaluation = { sync: false, elements: undefined, signal }
+    // An aborted signal stops the first component; `raceAbort` rejects
+    // trees without one and those still waiting for async components.
+    const items = await raceAbort(
+        Promise.resolve(evaluateNode(element, null, evaluation)),
+        signal,
+    )
+    return finish(items, evaluation)
 }
 
 /** Evaluates an element tree synchronously; async components are errors. */
 export function evaluateSync(element: PdfElement): Evaluated {
-    const evaluation: Evaluation = { sync: true, elements: undefined }
+    const evaluation: Evaluation = {
+        sync: true,
+        elements: undefined,
+        signal: undefined,
+    }
     const items = evaluateNode(element, null, evaluation)
     if (items instanceof Promise) {
         void items.catch(ignore)
@@ -812,9 +845,14 @@ export function evaluateSync(element: PdfElement): Evaluated {
  * Evaluates a JSX element tree to the IR document the engine renders, for
  * logging, snapshots or caching. Components may be `async`. Image and SVG
  * nodes carry their content in `src`; the engine sends it next to the JSON.
+ * `signal` stops the evaluation like a render's: no further component runs
+ * and the promise rejects with `ABORTED`.
  */
-export async function renderToIr(element: PdfElement): Promise<DocumentInput> {
-    return (await evaluate(element)).document
+export async function renderToIr(
+    element: PdfElement,
+    options?: RenderOptions,
+): Promise<DocumentInput> {
+    return (await evaluate(element, options?.signal)).document
 }
 
 /** Like {@link renderToIr}, for synchronous component trees. */

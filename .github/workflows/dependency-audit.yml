@@ -36,6 +36,9 @@ jobs:
             - name: Audit framework fixture dependencies
               working-directory: .github/fixtures/tanstack-start
               run: bun audit --audit-level=high
+            - name: Audit browser fixture dependencies
+              working-directory: .github/fixtures/vite-preview
+              run: bun audit --audit-level=high
 
     cargo:
         name: Cargo deny (${{ matrix.workspace }})
