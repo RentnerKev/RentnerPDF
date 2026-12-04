@@ -300,7 +300,11 @@ describe('WebAssembly backend', () => {
         const document = (
             <Document lang="ja">
                 <Page>
-                    <Svg src={new TextDecoder().decode(fixture('text/vertical-cjk.svg'))} />
+                    <Svg
+                        src={new TextDecoder().decode(
+                            fixture('text/vertical-cjk.svg'),
+                        )}
+                    />
                 </Page>
             </Document>
         )
