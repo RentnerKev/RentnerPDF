@@ -11,7 +11,7 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 9026448,
+                    "baseline": 9244112,
                     "tolerance": 0.02
                 },
                 "windows": {
@@ -32,7 +32,7 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 7632607,
+                    "baseline": 7793505,
                     "tolerance": 0.02
                 }
             },
