@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include `@rentnerkev/pdf/worker` (API and protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -63,13 +63,13 @@ What runs where and what the repository's CI checks for it, on every pull reques
 
 ### Runtimes
 
-| Runtime                           | Engine                                                 | Status                                                                               | Checked in CI                                                                                                                                                                                                                                          |
-| --------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Node.js 22.14+                    | Native; WebAssembly when the native binary cannot load | Supported                                                                            | Node.js 24: installs of the packed `@rentnerkev/pdf` on all six native targets, a separate WebAssembly render with the same package, the React smoke test, the TanStack Start `node-server` output. Node.js 22 and 26 do not run in CI                 |
-| Bun 1.4+                          | Native; WebAssembly when the native binary cannot load | Supported                                                                            | Bun 1.4.5: the whole test suite (Linux x64), installs on glibc Linux and Windows (x64, arm64), the TanStack Start `bun` output and `vite dev`. Not on musl                                                                                             |
-| Browsers                          | WebAssembly in a Web Worker                            | Preview helpers; the engine files are served explicitly ([details](#browser-assets)) | No browser runs: the worker protocol is tested over a `MessageChannel` and in a Bun `Worker`, `@rentnerkev/pdf/worker` is bundled for browsers without React or the native addon, and the packed `@rentnerkev/pdf` renders through the worker protocol |
-| Deno                              | –                                                      | Not tested                                                                           | –                                                                                                                                                                                                                                                      |
-| Cloudflare Workers, edge runtimes | –                                                      | Not supported yet ([recipe](recipes/cloudflare-workers.md))                          | –                                                                                                                                                                                                                                                      |
+| Runtime                           | Engine                                                 | Status                                                                               | Checked in CI                                                                                                                                                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 22.14+                    | Native; WebAssembly when the native binary cannot load | Supported                                                                            | Node.js 24: installs of the packed `@rentnerkev/pdf` on all six native targets, a separate WebAssembly render with the same package, the React smoke test, the TanStack Start `node-server` output. Node.js 22 and 26 do not run in CI                                          |
+| Bun 1.4+                          | Native; WebAssembly when the native binary cannot load | Supported                                                                            | Bun 1.4.5: the whole test suite (Linux x64), installs on glibc Linux and Windows (x64, arm64), the TanStack Start `bun` output and `vite dev`. Not on musl                                                                                                                      |
+| Browsers                          | WebAssembly in a Web Worker                            | Preview helpers; the engine files are served explicitly ([details](#browser-assets)) | No browser runs: the worker protocol is tested over a `MessageChannel` and in a Bun `Worker`, `createWorkerEngine()` and `serveRenderWorker()` are bundled for browsers without React or the native addon, and the packed `@rentnerkev/pdf` renders through the worker protocol |
+| Deno                              | –                                                      | Not tested                                                                           | –                                                                                                                                                                                                                                                                               |
+| Cloudflare Workers, edge runtimes | –                                                      | Not supported yet ([recipe](recipes/cloudflare-workers.md))                          | –                                                                                                                                                                                                                                                                               |
 
 ### Platforms
 
@@ -496,7 +496,7 @@ export const download = (): Response =>
 
 `engine.registerFont(bytes)` adds a font while the engine runs. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
 
-`engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `@rentnerkev/pdf/worker` has the same `registerFont()` and `close()`.
+`engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `createWorkerEngine()` has the same `registerFont()` and `close()`.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#lifecycle -->
 
@@ -791,7 +791,7 @@ import { extendTailwindMerge } from 'tailwind-merge'
 import {
     rentnerPdfMergeConfig,
     type RentnerPdfClassGroupId,
-} from '@rentnerkev/pdf/tailwind-merge'
+} from '@rentnerkev/pdf'
 
 // twMerge that also knows the print utilities: 'widows-2 widows-3' → 'widows-3'
 export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
@@ -1245,9 +1245,9 @@ const report = (
 
 ## Browser preview
 
-In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `@rentnerkev/pdf/worker` connects the page and the worker; `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` keep a live preview in a React app.
+In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two; `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` keep a live preview in a React app.
 
-**Experimental:** `@rentnerkev/pdf/worker` (its API and protocol), `usePdf()` and `<PdfPreview>` are exempt from SemVer in 1.x until promoted. A worker engine reports its engine's version in `version`, like `Engine.version`.
+**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()` and `<PdfPreview>` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
 The worker module:
 
@@ -1255,7 +1255,7 @@ The worker module:
 
 ```ts
 // pdf.worker.ts runs in the Web Worker and renders with WebAssembly.
-import { serveRenderWorker } from '@rentnerkev/pdf/worker'
+import { serveRenderWorker } from '@rentnerkev/pdf'
 
 serveRenderWorker()
 ```
@@ -1294,8 +1294,8 @@ The preview in the React app:
 <!-- snippet: web/src/tests/docs/usage/preview/preview.tsx#preview -->
 
 ```tsx
+import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
 import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
-import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf/worker'
 import { invoiceDocument, type Draft } from './invoice-document.tsx'
 
 // One worker engine per page, created on first use, so server rendering

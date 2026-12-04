@@ -244,10 +244,10 @@ React-PDF renders in the page. RentnerPDF renders in the browser with the WebAss
 | `PDFViewer`                       | `<PdfPreview document={…} engine={…} />` from `@rentnerkev/pdf/react`: the browser's viewer in an `<iframe>`                 |
 | `usePDF`, `BlobProvider`          | `usePdf(document, { engine })`: `state.status`, `state.pdf`, `state.url`, `state.pageCount`, `state.warnings`, `state.error` |
 | `PDFDownloadLink`                 | `<a href={state.url} download="invoice.pdf">` with the URL from `usePdf()`                                                   |
-| `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine({ worker })` from `@rentnerkev/pdf/worker`, then `new Blob([await engine.render(doc)])`                  |
+| `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine({ worker })` from `@rentnerkev/pdf`, then `new Blob([await engine.render(doc)])`                         |
 
 - The engine renders after the document stayed unchanged for `debounceMs` (200) and keeps the previous PDF while a newer one renders.
-- Previews take documents written with the own JSX runtime or the factories; components from `@rentnerkev/pdf/react` render on the server only in this release. The bundler does not copy the WebAssembly engine and the fonts yet: serve them next to the worker as the [playground](usage.md#playground) does.
+- Previews take documents written with the own JSX runtime or the factories; components from `@rentnerkev/pdf/react` render on the server only in this release. Bundlers do not copy the WebAssembly engine and the fonts: serve them and pass their location as `assetBaseUrl` ([browser assets](usage.md#browser-assets)).
 
 ## Standards, accessibility and languages
 

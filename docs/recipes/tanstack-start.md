@@ -43,7 +43,7 @@ The plugin also checks what `vite build` puts into the client bundle: when `crea
 import {
     rentnerPdfMergeConfig,
     type RentnerPdfClassGroupId,
-} from '@rentnerkev/pdf/tailwind-merge'
+} from '@rentnerkev/pdf'
 import { clsx, type ClassValue } from 'clsx'
 import { extendTailwindMerge } from 'tailwind-merge'
 

@@ -31,18 +31,26 @@ const selections = [
         budget: 4 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
     },
-    {
-        entry: 'worker',
-        symbol: 'createWorkerEngine',
-        budget: 40 * 1024,
-        excluded: [...engineModules, 'worker/serve'],
-    },
-    {
-        entry: 'worker',
-        symbol: 'serveRenderWorker',
-        budget: 8 * 1024,
-        excluded: ['jsx/evaluate', 'engine/encode', 'worker/client'],
-    },
+    ...['index', 'worker'].flatMap((entry) => [
+        {
+            entry,
+            symbol: 'createWorkerEngine',
+            budget: 40 * 1024,
+            excluded: [...engineModules, 'worker/serve'],
+        },
+        {
+            entry,
+            symbol: 'serveRenderWorker',
+            budget: 8 * 1024,
+            excluded: ['jsx/evaluate', 'engine/encode', 'worker/client'],
+        },
+    ]),
+    ...['index', 'tailwind-merge'].map((entry) => ({
+        entry,
+        symbol: 'rentnerPdfMergeConfig',
+        budget: 1024,
+        excluded: ['engine/', 'native/', 'wasm/', 'jsx/', 'components/'],
+    })),
     {
         entry: 'index',
         symbol: 'createEngine',
@@ -52,7 +60,7 @@ const selections = [
 ]
 
 for (const { entry, symbol, budget, excluded } of selections) {
-    test(`bundles only the browser code needed for ${symbol}`, async () => {
+    test(`bundles only the browser code needed for ${symbol} from ${entry}`, async () => {
         const entryPath = fileURLToPath(
             new URL(`../../../dist/${entry}.js`, import.meta.url),
         )

@@ -44,7 +44,6 @@ const packageSources: Readonly<Record<string, string>> = {
     '@rentnerkev/pdf/jsx-runtime': 'jsx-runtime.ts',
     '@rentnerkev/pdf/jsx-dev-runtime': 'jsx-dev-runtime.ts',
     '@rentnerkev/pdf/react': 'react.ts',
-    '@rentnerkev/pdf/worker': 'worker.ts',
 }
 
 const packageSource: BunPlugin = {

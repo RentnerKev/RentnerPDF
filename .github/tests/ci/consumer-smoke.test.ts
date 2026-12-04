@@ -36,9 +36,14 @@ test('routes only the @rentnerkev scope to the local registry', () => {
     )
 })
 
-test('the WebAssembly smoke also renders through the worker subpath', () => {
+test('the WebAssembly smoke also renders through the worker from the root', () => {
     const wasm = smokeSource(true)
-    expect(wasm).toContain("from '@rentnerkev/pdf/worker'")
+    expect(wasm).toContain(
+        "import { createEngine, createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf'",
+    )
+    expect(wasm).toContain(
+        "import * as workerAlias from '@rentnerkev/pdf/worker'",
+    )
     expect(wasm).toContain('createWorkerEngine({ worker: channel.port1,')
     expect(wasm).toContain('await worker.close()')
     expect(wasm).toContain("error.code !== 'ENGINE_CLOSED'")

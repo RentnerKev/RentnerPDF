@@ -22,6 +22,6 @@ bun run playground:build    # static build into web/playground/dist (git-ignored
 | Library entries  | `dist/lib/index.js`, `jsx-runtime.js`, `jsx-dev-runtime.js` from `web/src` | `@rentnerkev/pdf` for the editor's module, through the import map                                                      |
 | Server and build | `scripts/playground.ts`, `scripts/playground/`                             | Bun's bundler (one build, shared chunks); `127.0.0.1` only; `POST /api/transpile` turns the editor's TSX into a module |
 
-One build with code splitting gives the app, the worker and the library entries shared modules, so the import map in `index.html` hands the editor's module the app's `@rentnerkev/pdf` instance. The server only transpiles (`Bun.Transpiler`); the module is evaluated on the page and rendered in the worker (`createWorkerEngine` from `@rentnerkev/pdf/worker`), so the editor stays responsive during large renders.
+One build with code splitting gives the app, the worker and the library entries shared modules, so the import map in `index.html` hands the editor's module the app's `@rentnerkev/pdf` instance. The server only transpiles (`Bun.Transpiler`); the module is evaluated on the page and rendered in the worker (`createWorkerEngine` from `@rentnerkev/pdf`), so the editor stays responsive during large renders.
 
 Limitations of the alpha: a plain textarea editor, no JSX source locations (problems show IR paths and component stacks), no `@rentnerkev/pdf/react` documents in the editor, and static hosting would need a transpiler in the browser.

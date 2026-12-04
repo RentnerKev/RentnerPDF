@@ -317,7 +317,7 @@ fn matrix() -> String {
     coverage_section(&mut out, &system);
     variants_section(&mut out);
     utilities_section(&mut out, &system);
-    out.push_str("## RentnerPDF print utilities\n\n`keep-with-next` (an alias of `break-after-avoid`), `widows-*`, `orphans-*` and `repeat-header`, registered for IntelliSense and browsers by `@rentnerkev/pdf/tailwind.css` and for tailwind-merge by `@rentnerkev/pdf/tailwind-merge`, next to Tailwind's `break-before-*`, `break-after-*`, `break-inside-*` and `hyphens-*`. Arbitrary properties of the same kind work too: `[orphans:3]`, `[break-inside:avoid]`.\n");
+    out.push_str("## RentnerPDF print utilities\n\n`keep-with-next` (an alias of `break-after-avoid`), `widows-*`, `orphans-*` and `repeat-header`, registered for IntelliSense and browsers by `@rentnerkev/pdf/tailwind.css` and for tailwind-merge by `rentnerPdfMergeConfig` from `@rentnerkev/pdf`, next to Tailwind's `break-before-*`, `break-after-*`, `break-inside-*` and `hyphens-*`. Arbitrary properties of the same kind work too: `[orphans:3]`, `[break-inside:avoid]`.\n");
     out
 }
 
