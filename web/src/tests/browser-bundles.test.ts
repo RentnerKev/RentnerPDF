@@ -127,6 +127,9 @@ for (const { entry, symbol, budget, excluded } of selections) {
     })
 }
 
+/** Stands in for a `@vite-ignore` comment once comments are blanked. */
+const viteIgnore = '__vite_ignore__'
+
 /**
  * Vite's pattern for files it copies into client output: it emits each file
  * a client module names in `new URL('<literal>', import.meta.url)` while it
@@ -134,12 +137,15 @@ for (const { entry, symbol, budget, excluded } of selections) {
  * unless `@vite-ignore` precedes the literal.
  */
 const assetReference =
-    /\bnew\s+URL\s*\(((?:\s|\/\*[^]*?\*\/)*)('[^']+'|"[^"]+"|`[^`]+`)\s*,\s*import\.meta\.url\s*(?:,\s*)?\)/g
+    /\bnew\s+URL\s*\(\s*(__vite_ignore__\s*)?('[^']+'|"[^"]+"|`[^`]+`)\s*,\s*import\.meta\.url\s*(?:,\s*)?\)/g
 
-/** Blanks block comments other than `@vite-ignore`, as Vite skips comments. */
+/**
+ * Blanks block comments, as Vite skips them, and marks `@vite-ignore`
+ * comments with `viteIgnore`.
+ */
 const withoutComments = (code: string): string =>
     code.replace(/\/\*[^]*?\*\//g, (comment) =>
-        comment.includes('@vite-ignore') ? comment : ' '.repeat(comment.length),
+        comment.includes('@vite-ignore') ? ` ${viteIgnore} ` : ' ',
     )
 
 test('no module of the package makes bundlers copy its files into client output', () => {
@@ -160,9 +166,7 @@ test('no module of the package makes bundlers copy its files into client output'
                     readFileSync(join(dist, file), 'utf8'),
                 ).matchAll(assetReference),
             ]
-                .filter(
-                    ([, comments = '']) => !comments.includes('@vite-ignore'),
-                )
+                .filter(([, ignored]) => ignored === undefined)
                 .map(([, , literal]) => `${file}: ${literal}`),
         )
     expect(copied).toEqual([])
