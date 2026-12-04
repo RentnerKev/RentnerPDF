@@ -163,6 +163,7 @@ impl Builder<'_> {
             repeat_header,
             repeat_footer: table.repeat_footer != Some(false),
             totals,
+            split_rows: table.split_rows == Some(true),
             row_gap: 0.0,
         }));
         Ok(id)
@@ -379,6 +380,7 @@ impl Builder<'_> {
             // The totals row holds the grand totals: once, unless asked.
             repeat_footer: table.repeat_footer == Some(true),
             totals,
+            split_rows: table.split_rows == Some(true),
             row_gap: 0.0,
         }));
         Ok(())

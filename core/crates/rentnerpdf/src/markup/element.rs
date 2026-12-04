@@ -465,6 +465,7 @@ pub(super) fn table<'a>(attributes: Attributes<'a, '_>) -> Result<(TableNode, De
             "cell-class-name" => set(&mut table.cell_class_name, values::string(value)),
             "repeat-header" => set(&mut table.repeat_header, values::boolean(value)),
             "repeat-footer" => set(&mut table.repeat_footer, values::boolean(value)),
+            "split-rows" => set(&mut table.split_rows, values::boolean(value)),
             "running-totals" => set(&mut table.running_totals, values::json(value)),
             "rows" => set(&mut table.rows, values::integer(value, false)),
             "row-class-name" => set(&mut table.row_class_name, values::string(value)),

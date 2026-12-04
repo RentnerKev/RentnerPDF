@@ -119,8 +119,14 @@ enum Cont {
     Lines { next: usize },
     /// A flex row or grid: the next band.
     Bands { next: usize },
-    /// A table: the next body row block and the running sum per column.
-    Table { next: usize, sums: Box<[i128]> },
+    /// A table: the next body row block, the running sum per column and,
+    /// when that block is a row split across pages, where each of its
+    /// cells continues.
+    Table {
+        next: usize,
+        sums: Box<[i128]>,
+        row: Option<Box<[table::CellState]>>,
+    },
 }
 
 enum Step {

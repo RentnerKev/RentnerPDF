@@ -19,10 +19,38 @@
 //! moves back over `break-after-avoid` / `break-before-avoid` rows
 //! (`KeepWithNext`), and `break-before-page` / `break-after-page` rows
 //! force one.
+//!
+//! In a `splitRows` table, a body row of its own that does not fit splits
+//! instead: its cells are placed side by side, each breaking like a block,
+//! and the row continues on the next page below the header and the
+//! brought-forward row. Every part of the row ends where its tallest cell
+//! does, at the page's limit where the row continues, and stretches its
+//! cells to that height; vertical alignment applies only to whole rows.
 
 use super::{Checkpoint, Cont, Fragment, FragmentKind, Paginator, Step, WrapReason};
+use crate::layout::flow::{EPSILON, Mode};
 use crate::layout::table::{RowBlock, TableBox, TableFlow};
 use crate::layout::tree::{BoxId, Break};
+
+/// Where a cell of a row split across pages continues.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum CellState {
+    /// Nothing of the cell is placed yet.
+    Fresh,
+    /// The cell's content continues here.
+    Open(Cont),
+    /// The cell's content ended; its box goes on with the row.
+    Finished,
+}
+
+/// How a row split across pages went on the current page.
+enum RowStep {
+    Done,
+    /// The row continues with these cells.
+    Split(Box<[CellState]>),
+    /// Nothing of a fresh row fits.
+    Wrap,
+}
 
 /// A body block placed on the current page, to move back to.
 struct Placed {
@@ -48,8 +76,8 @@ impl Paginator<'_> {
             return self.place_atomic(id, x, tail);
         };
         let flow = &node.flow;
-        let (start, mut sums, fresh) = match cont {
-            Some(Cont::Table { next, sums }) => (next, sums, false),
+        let (start, mut sums, fresh, mut resume) = match cont {
+            Some(Cont::Table { next, sums, row }) => (next, sums, false, row),
             _ => (
                 0,
                 if structure.totals.is_some() {
@@ -58,6 +86,7 @@ impl Paginator<'_> {
                     Box::default()
                 },
                 true,
+                None,
             ),
         };
         let gap = table.gap;
@@ -99,11 +128,18 @@ impl Paginator<'_> {
         } else {
             after_end
         };
-        if !page_empty && !self.fits(head + leading + first.height() + after_first) {
+        // A row that splits needs room for its first part only.
+        let first_height = if self.splits(structure, first) {
+            0.0
+        } else {
+            first.height()
+        };
+        if !page_empty && !self.fits(head + leading + first_height + after_first) {
             self.note(block_row(structure, first, id), WrapReason::DoesNotFit);
             return Step::Wrap;
         }
 
+        let start_checkpoint = self.checkpoint();
         let top = self.y + self.shift;
         let box_index = self.open_box(id, x, fresh);
         self.y += head;
@@ -128,14 +164,53 @@ impl Paginator<'_> {
                 && previous.break_after.max(block.break_before) == Break::Page
             {
                 self.forced_break = true;
-                break Some(index);
+                break Some((index, None));
             }
-            let after = if index + 1 < table.body.len() {
-                after_continue
-            } else {
-                after_end
-            };
+            let last = index + 1 == table.body.len();
+            let after = if last { after_end } else { after_continue };
             let fits = self.fits(gap_before + block.height() + after);
+            let cells = resume.take();
+            if cells.is_some() || (!fits && self.splits(structure, block)) {
+                let checkpoint = self.checkpoint();
+                let continued = cells.is_some();
+                let row = block_row(structure, block, id);
+                if !continued && self.tree.node(row).breaks.avoid_inside {
+                    self.note(row, WrapReason::KeepTogetherTooTall);
+                }
+                // Below the row: what follows it where the table continues
+                // and, after the last row, where the table ends.
+                let reserve = if last {
+                    after_continue.max(after_end)
+                } else {
+                    after_continue
+                };
+                self.y += gap_before;
+                let limit = self.bottom - reserve;
+                match self.place_split_row(structure, block, x, cells, limit) {
+                    RowStep::Wrap => self.retreat(checkpoint),
+                    step => {
+                        placed.push(Placed {
+                            index,
+                            checkpoint,
+                            sums: sums.clone(),
+                        });
+                        if !continued && !sums.is_empty() {
+                            add_sums(structure, block, &mut sums);
+                        }
+                        if let RowStep::Split(cells) = step {
+                            break Some((index, Some(cells)));
+                        }
+                        index += 1;
+                        continue;
+                    }
+                }
+                if placed.is_empty() && !page_empty {
+                    // Not even part of the first row fits.
+                    self.retreat(start_checkpoint);
+                    self.note(row, WrapReason::DoesNotFit);
+                    return Step::Wrap;
+                }
+            }
             if !fits {
                 let row = block_row(structure, block, id);
                 if let Some(target) = self.break_before(structure, table, &placed, index, row) {
@@ -144,7 +219,7 @@ impl Paginator<'_> {
                     {
                         sums = restored.sums;
                     }
-                    break Some(target);
+                    break Some((target, None));
                 }
                 // The first block of the page is placed anyway.
                 self.note(row, WrapReason::ForcedOversize);
@@ -177,7 +252,7 @@ impl Paginator<'_> {
                 self.close_box(box_index, true);
                 Step::Done
             }
-            Some(next) => {
+            Some((next, row)) => {
                 if let Some(totals) = &structure.totals {
                     self.y += gap;
                     self.place_totals(totals.carried.id, x, &sums);
@@ -187,7 +262,7 @@ impl Paginator<'_> {
                     self.place_rows(structure, footer, x, false);
                 }
                 self.close_box(box_index, false);
-                Step::Split(Cont::Table { next, sums })
+                Step::Split(Cont::Table { next, sums, row })
             }
         };
         // Absolutely positioned boxes whose containing block is the table
@@ -233,6 +308,154 @@ impl Paginator<'_> {
             self.retreat(done.checkpoint);
         }
         Some(target)
+    }
+
+    /// Whether body block `block` splits across pages when it does not
+    /// fit: a single row of a `splitRows` table, unless
+    /// `break-inside-avoid` keeps it whole and it fits on a page.
+    fn splits(&self, structure: &TableBox, block: &RowBlock) -> bool {
+        if !structure.split_rows || block.rows.len() != 1 {
+            return false;
+        }
+        structure.rows.get(block.rows.start).is_some_and(|row| {
+            !self.tree.node(row.id).breaks.avoid_inside
+                || block.height() > self.bottom - self.top + EPSILON
+        })
+    }
+
+    /// Places body block `block`, a single row, or its rest (`cells`) at
+    /// the current position: its cells side by side, each breaking like a
+    /// block above `limit`. This part of the row ends below the tallest
+    /// cell if every cell ends, else at `limit`; its cells stretch to it.
+    fn place_split_row(
+        &mut self,
+        structure: &TableBox,
+        block: &RowBlock,
+        x: f32,
+        cells: Option<Box<[CellState]>>,
+        limit: f32,
+    ) -> RowStep {
+        let tree = self.tree;
+        let Some(row) = structure.rows.get(block.rows.start) else {
+            return RowStep::Done;
+        };
+        let row_cells = structure.row_cells(row);
+        let first = cells.is_none();
+        let mut states = cells.map_or_else(
+            || vec![CellState::Fresh; row_cells.len()],
+            <[CellState]>::into_vec,
+        );
+        let row_x = x + tree.node(row.id).layout.location.x;
+        let top = self.y;
+        let row_fragment = self.fragments.len();
+        self.fragments.push(Fragment {
+            node: row.id,
+            x: row_x,
+            y: top + self.shift,
+            height: 0.0,
+            kind: FragmentKind::Box { first, last: false },
+        });
+        let bottom = std::mem::replace(&mut self.bottom, limit);
+        // Every cell starts with the page as the row found it.
+        let before = self.placed;
+        let mut progress = 0;
+        let mut continues = false;
+        let mut end = top;
+        // The cells' box fragments on this page and their tops.
+        let mut boxes: Vec<(usize, f32)> = Vec::new();
+        for (cell, state) in row_cells.iter().zip(states.iter_mut()) {
+            let node = tree.node(cell.id);
+            if node.is_hidden() {
+                *state = CellState::Finished;
+                continue;
+            }
+            let (dx, dy) = node.flow.offset;
+            let cell_x = row_x + node.layout.location.x;
+            let cell_top = top + node.layout.location.y;
+            let edges = |first: bool, shift: f32| Fragment {
+                node: cell.id,
+                x: cell_x + dx,
+                y: cell_top + shift + dy,
+                height: 0.0,
+                kind: FragmentKind::Box { first, last: false },
+            };
+            self.y = cell_top;
+            self.placed = before;
+            let start = self.fragments.len();
+            let fresh = *state == CellState::Fresh;
+            let cont = match std::mem::replace(state, CellState::Finished) {
+                CellState::Finished => {
+                    // The content ended on an earlier page; the box goes on.
+                    self.fragments.push(edges(false, self.shift));
+                    boxes.push((start, cell_top));
+                    continue;
+                }
+                CellState::Fresh => None,
+                CellState::Open(cont) => Some(cont),
+            };
+            match self.place(cell.id, cell_x, cont, 0.0) {
+                Step::Done => {}
+                Step::Split(rest) => {
+                    *state = CellState::Open(rest);
+                    continues = true;
+                }
+                Step::Wrap => {
+                    // Nothing of the content fits: the cell's box starts
+                    // here, its content on the next page.
+                    self.fragments.truncate(start);
+                    self.y = cell_top;
+                    self.placed = before;
+                    continues = true;
+                    *state = match &node.flow.mode {
+                        Mode::Children(_) => CellState::Open(Cont::Children {
+                            index: 0,
+                            child: None,
+                        }),
+                        Mode::Bands(_) => CellState::Open(Cont::Bands { next: 0 }),
+                        _ => CellState::Fresh,
+                    };
+                    if matches!(state, CellState::Open(_)) {
+                        self.fragments.push(edges(fresh, self.shift));
+                        if fresh {
+                            self.place_hoisted(cell.id, cell_x + dx, cell_top + self.shift + dy);
+                        }
+                    }
+                }
+            }
+            if self.fragments.get(start).is_some_and(|fragment| {
+                fragment.node == cell.id && matches!(fragment.kind, FragmentKind::Box { .. })
+            }) {
+                boxes.push((start, cell_top));
+            }
+            end = end.max(self.y);
+            progress += self.placed - before;
+        }
+        self.bottom = bottom;
+        self.placed = before + progress;
+        // A fresh row splits only when content of it fits; one with none
+        // (or only empty cells) moves on whole.
+        if first && progress == 0 {
+            self.fragments.truncate(row_fragment);
+            self.y = top;
+            return RowStep::Wrap;
+        }
+        if continues {
+            end = end.max(limit);
+        }
+        for (index, from) in std::iter::once((row_fragment, top)).chain(boxes) {
+            if let Some(fragment) = self.fragments.get_mut(index) {
+                fragment.height = (end - from).max(0.0);
+                if let FragmentKind::Box { last, .. } = &mut fragment.kind {
+                    *last = !continues;
+                }
+            }
+        }
+        self.y = end;
+        if continues {
+            RowStep::Split(states.into_boxed_slice())
+        } else {
+            RowStep::Done
+        }
     }
 
     /// Places the rows of `block` at the current position: the rows'

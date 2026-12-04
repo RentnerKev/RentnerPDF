@@ -53,6 +53,14 @@ pub struct TableNode {
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub running_totals: Option<RunningTotals>,
+    /// Lets a body row taller than the space left on a page split across
+    /// pages: the content of each cell breaks like a block's and the row
+    /// continues below the repeated header. Rows with `break-inside-avoid`
+    /// stay whole when they fit on a page; rows that row spans join never
+    /// split. Default `false`: such a row moves to the next page whole.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub split_rows: Option<bool>,
     /// Makes this a data-driven table with this many body rows, whose
     /// cells the columns reference in the document's columnar channel
     /// (`text` and `values`). A data table has no `children`.

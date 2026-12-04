@@ -117,7 +117,9 @@ impl BoxTree {
             offset: self.relative_offset(index),
             ..Flow::default()
         };
-        if node.is_hidden() || self.is_table_part(index) {
+        // Cells of rows that split across pages break like blocks.
+        let split_cell = self.is_split_cell(index);
+        if node.is_hidden() || (self.is_table_part(index) && !split_cell) {
             return flow;
         }
         let definite_height =
@@ -159,7 +161,17 @@ impl BoxTree {
                         !child.is_hidden() && !child.is_out_of_flow()
                     })
                     .collect();
-                if children.is_empty() || (definite_height && !is_root) {
+                if definite_height && !is_root {
+                    return flow;
+                }
+                if children.is_empty() {
+                    if !split_cell {
+                        return flow;
+                    }
+                    // An empty cell is only its edges, stretched to the row.
+                    flow.mode = Mode::Children(Box::default());
+                    flow.tail = layout.padding.bottom + layout.border.bottom;
+                    flow.height = head + flow.tail;
                     return flow;
                 }
                 let vertical_flow = match node.style.display {
@@ -196,7 +208,12 @@ impl BoxTree {
                 }
             }
         };
-        if !is_root {
+        if split_cell {
+            // The row stretches its cells; split, a cell ends below its
+            // content and the segment of the row stretches it instead.
+            flow.tail = layout.padding.bottom + layout.border.bottom;
+            flow.height = content_end + flow.tail;
+        } else if !is_root {
             flow.tail = (height - content_end).max(0.0);
         }
         flow
@@ -208,6 +225,15 @@ impl BoxTree {
         let is_table = |id: Option<BoxId>| id.is_some_and(|id| self.node(id).table().is_some());
         let parent = self.nodes[index].parent;
         is_table(parent) || is_table(parent.and_then(|parent| self.node(parent).parent))
+    }
+
+    /// Cells of tables whose body rows split across pages (`splitRows`).
+    fn is_split_cell(&self, index: usize) -> bool {
+        self.nodes[index]
+            .parent
+            .and_then(|row| self.node(row).parent)
+            .and_then(|table| self.node(table).table())
+            .is_some_and(|table| table.split_rows)
     }
 
     /// Groups the items of a flex row or grid (in layout order) into bands
