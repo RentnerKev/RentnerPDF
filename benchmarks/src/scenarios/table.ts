@@ -31,13 +31,13 @@ export const tableScenario: TableScenario = {
 
 const statementRows = ledgerRows(24_000, 1226)
 const total = statementRows.reduce((sum, row) => sum + row.amountCents, 0)
-const firstPage = statementRows
-    .slice(0, 49)
+const firstPageBookings = ledgerLayout.rowsPerPage - 1
+const firstPageTotal = statementRows
+    .slice(0, firstPageBookings)
     .reduce((sum, row) => sum + row.amountCents, 0)
 
 // S12-style statement: 24,000 rows with carried-forward and brought-forward
-// rows ("Übertrag") at each of the 499 page breaks. Only RentnerPDF has
-// running totals; the other libraries would need their own pagination.
+// rows ("Übertrag") at each of the 499 page breaks.
 export const statementScenario: TableScenario = {
     id: 's12',
     kind: 'table',
@@ -49,10 +49,12 @@ export const statementScenario: TableScenario = {
         ...headers,
         ledgerLayout.carryForwardLabel,
         // The carried-forward sum at the bottom of the first page.
-        formatLedgerCents(firstPage),
+        formatLedgerCents(firstPageTotal),
+        statementRows[firstPageBookings - 1]?.voucher ?? '',
+        statementRows[firstPageBookings]?.voucher ?? '',
         statementRows.at(-1)?.voucher ?? '',
     ],
     allText: [...headers, ...ledgerSample(statementRows, 211)],
-    note: `Only RentnerPDF has running totals; the sum of all rows is ${formatLedgerCents(total)}.`,
+    note: `RentnerPDF and Typst render the carried totals. The sum of all rows is ${formatLedgerCents(total)}.`,
     sampling: { minSamples: 3, batch: 3, coldRuns: 3 },
 }

@@ -1,6 +1,10 @@
 import { NodeCompiler } from '@myriaddreamin/typst-ts-node-compiler'
 import { resolve } from 'node:path'
-import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
+import {
+    ledgerCells,
+    ledgerLayout,
+    ledgerStatementPages,
+} from '../lib/ledger.ts'
 import { reportPageLabel } from '../lib/text-report.ts'
 import { harnessRoot } from '../orchestrate/paths.ts'
 import { chartLayout, chartSvg } from '../scenarios/charts.ts'
@@ -128,7 +132,13 @@ const ledger = `
   top: margins.top * 1pt, bottom: margins.bottom * 1pt,
 ), footer: ${pageNumber})
 #set text(size: layout.fontSize * 1pt)
-#table(
+#let carry-row(label, total) = if total == none { () } else {
+  (
+    table.cell(colspan: layout.columns.len() - 1, fill: none, text(weight: "bold", label)),
+    table.cell(fill: none, text(weight: "bold", total)),
+  )
+}
+#let ledger-table(rows, brought: none, carried: none) = table(
   columns: layout.columns.map(column => if column.width == none { 1fr } else { column.width * 1pt }),
   rows: layout.rowHeight * 1pt,
   inset: (x: layout.cellPaddingX * 1pt, y: 0pt),
@@ -136,8 +146,21 @@ const ledger = `
   stroke: none,
   fill: (x, y) => if y == 0 { rgb(layout.headerFill) } else if calc.even(y) { rgb(layout.zebraFill) },
   table.header(..layout.columns.map(column => text(weight: "medium", column.header))),
-  ..data.rows.flatten().map(text),
+  ..carry-row(layout.broughtForwardLabel, brought),
+  ..rows.flatten().map(text),
+  ..carry-row(layout.carryForwardLabel, carried),
 )
+`
+
+const table = `${ledger}
+#ledger-table(data.rows)
+`
+
+const statement = `${ledger}
+#for (index, page) in data.pages.enumerate() {
+  if index > 0 { pagebreak() }
+  ledger-table(page.rows, brought: page.broughtForward, carried: page.carryForward)
+}
 `
 
 type Gallery = ImagesScenario | ChartsScenario
@@ -244,19 +267,20 @@ export const typstAdapter: Adapter = {
                         )
                     case 'report':
                         return render(report, JSON.stringify(scenario.report))
-                    case 'table':
-                        if (scenario.runningTotals)
-                            throw new Error(
-                                'The Typst adapter does not implement carried totals',
-                            )
+                    case 'table': {
+                        const { rows, runningTotals, title } = scenario
+                        const fixture = runningTotals
+                            ? { pages: ledgerStatementPages(rows) }
+                            : { rows: rows.map(ledgerCells) }
                         return render(
-                            ledger,
+                            runningTotals ? statement : table,
                             JSON.stringify({
-                                title: scenario.title,
-                                rows: scenario.rows.map(ledgerCells),
+                                title,
                                 layout: ledgerLayout,
+                                ...fixture,
                             }),
                         )
+                    }
                     case 'images':
                     case 'charts': {
                         if (lastGallery?.scenario !== scenario) {

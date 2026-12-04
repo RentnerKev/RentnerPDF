@@ -80,6 +80,8 @@ export const ledgerLayout = {
     margins: { top: 42, right: 57, bottom: 78, left: 57 },
     fontSize: 8,
     rowHeight: 14,
+    /** Row slots below the repeated header, including any carry rows. */
+    rowsPerPage: 50,
     cellPaddingX: 3,
     headerFill: '#e5e7eb',
     zebraFill: '#f3f4f6',
@@ -103,6 +105,39 @@ export const ledgerCells = (row: LedgerRow): readonly string[] => [
     row.account,
     row.amount,
 ]
+
+interface LedgerStatementPage {
+    readonly rows: readonly (readonly string[])[]
+    readonly broughtForward: string | null
+    readonly carryForward: string | null
+}
+
+/** Use one row for each transfer that crosses a page boundary. */
+export const ledgerStatementPages = (
+    rows: readonly LedgerRow[],
+): LedgerStatementPage[] => {
+    const pages: LedgerStatementPage[] = []
+    let start = 0
+    let runningCents = 0
+    do {
+        const broughtForward = pages.at(-1)?.carryForward ?? null
+        const availableRows =
+            ledgerLayout.rowsPerPage - (broughtForward === null ? 0 : 1)
+        const lastPage = rows.length - start <= availableRows
+        const pageRows = rows.slice(
+            start,
+            start + availableRows - (lastPage ? 0 : 1),
+        )
+        for (const row of pageRows) runningCents += row.amountCents
+        pages.push({
+            rows: pageRows.map(ledgerCells),
+            broughtForward,
+            carryForward: lastPage ? null : formatLedgerCents(runningCents),
+        })
+        start += pageRows.length
+    } while (start < rows.length)
+    return pages
+}
 
 /** Strings of every `step`-th row and the last one, for text fidelity. */
 export const ledgerSample = (
