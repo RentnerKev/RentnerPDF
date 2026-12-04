@@ -251,6 +251,9 @@ pub(crate) fn write(
             source.meta.lang.as_deref(),
         ));
     }
+    // Never `finish_relaxed`: it writes the PDF without the conformance
+    // metadata of a failed standard. A requested standard is met, or the
+    // render fails with the violation.
     document.finish().map_err(|error| {
         let at = |location: &Option<Location>| {
             location
