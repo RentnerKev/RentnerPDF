@@ -78,6 +78,31 @@ export const libraries: Record<LibraryId, Library> = {
             s12: 'the jsPDF adapter covers the one-page fixtures and image catalog',
         },
     },
+    'pdf-lib': {
+        id: 'pdf-lib',
+        packageName: 'pdf-lib',
+        requiredPackages: ['@pdf-lib/fontkit'],
+        load: async () => (await import('./pdf-lib.ts')).pdfLibAdapter,
+        unsupported: {
+            s3: 'the pdf-lib adapter uses positioned pages and has no flowing report layout',
+            s4: 'the pdf-lib adapter has no paginated table layout',
+            s6: 'the pdf-lib adapter has no equivalent bidi, hyphenation and color-emoji layout',
+            s11: 'the pdf-lib adapter uses positioned pages and has no flowing report layout',
+            s12: 'the pdf-lib adapter has no paginated ledger with carried totals',
+        },
+    },
+    typst: {
+        id: 'typst',
+        packageName: '@myriaddreamin/typst-ts-node-compiler',
+        // Embedded Typst version from the binding's v0.7.0 Cargo.lock.
+        referenceEngine: 'Typst 0.14.2 typesetting engine',
+        load: async () => (await import('./typst.ts')).typstAdapter,
+        unsupported: {
+            s6: 'the pinned Typst output does not pass the Arabic text-extraction gate',
+            s11: 'the Typst report has been verified at 100 pages only',
+            s12: 'the Typst reference does not implement the ledger with carried totals',
+        },
+    },
     rentnerpdf: {
         id: 'rentnerpdf',
         packageName: '@rentnerkev/pdf',
@@ -146,6 +171,8 @@ export const competitorIds: readonly LibraryId[] = [
     'pdfmake',
     'pdfkit',
     'jspdf',
+    'pdf-lib',
+    'typst',
 ]
 
 export const libraryIds: readonly LibraryId[] = [

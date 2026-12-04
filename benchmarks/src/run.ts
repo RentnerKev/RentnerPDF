@@ -40,14 +40,15 @@ const main = async (): Promise<void> => {
     const libraryInfo: LibraryInfo[] = await Promise.all(
         args.libraries.map(async (id) => {
             const library = libraries[id]
-            const { packageName } = library
+            const { packageName, referenceEngine } = library
             const size = library.installSize
                 ? await library.installSize().catch(() => undefined)
-                : await installSize(harnessRoot, packageName)
+                : await installSize(harnessRoot, packageName, library.requiredPackages)
             return {
                 id,
                 packageName,
                 version: size?.version ?? 'not built',
+                ...(referenceEngine === undefined ? {} : { referenceEngine }),
                 installBytes: size?.bytes ?? Number.NaN,
                 installPackages: size?.packages ?? 0,
             }

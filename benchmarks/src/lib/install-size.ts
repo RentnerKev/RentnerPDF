@@ -60,11 +60,17 @@ export const resolvePackageDir = async (
 export const installSize = async (
     from: string,
     packageName: string,
+    requiredPackages: readonly string[] = [],
 ): Promise<InstallSize> => {
     const root = await resolvePackageDir(from, packageName)
     if (!root) throw new Error(`${packageName} is not installed`)
-    const seen = new Set<string>([root])
-    let level = [root]
+    const additionalRoots = await Promise.all(requiredPackages.map(async (name) => {
+        const path = await resolvePackageDir(from, name)
+        if (path === undefined) throw new Error(`${name} is not installed`)
+        return path
+    }))
+    const seen = new Set([root, ...additionalRoots])
+    let level = [...seen]
     let bytes = 0
     while (level.length > 0) {
         const current = level

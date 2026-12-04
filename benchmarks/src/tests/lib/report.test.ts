@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
     authoringSection,
+    librariesTable,
     markdownReport,
     unsupportedNotes,
 } from '../../lib/report.ts'
@@ -9,6 +10,8 @@ import type {
     RunRecord,
     WarmResult,
 } from '../../measure/Types/result.ts'
+import { installSize } from '../../lib/install-size.ts'
+import { harnessRoot } from '../../orchestrate/paths.ts'
 
 const unsupported: RunRecord = {
     library: 'rentnerpdf',
@@ -16,6 +19,32 @@ const unsupported: RunRecord = {
     runtime: 'bun',
     unsupported: 'needs tables',
 }
+
+describe('library metadata', () => {
+    test('labels the Typst engine version separately from its binding', () => {
+        const table = librariesTable([{
+            id: 'typst',
+            packageName: '@myriaddreamin/typst-ts-node-compiler',
+            version: '0.7.0',
+            referenceEngine: 'Typst 0.14.2 typesetting engine',
+            installBytes: 1024,
+            installPackages: 2,
+        }])
+        expect(table).toContain('Reference engine')
+        expect(table).toContain('| typst | @myriaddreamin/typst-ts-node-compiler | 0.7.0 | 1.0 KiB | 2 | Typst 0.14.2 typesetting engine |')
+    })
+
+    test('counts the pdf-lib adapter font package once', async () => {
+        const [plain, withFont, duplicate] = await Promise.all([
+            installSize(harnessRoot, 'pdf-lib'),
+            installSize(harnessRoot, 'pdf-lib', ['@pdf-lib/fontkit']),
+            installSize(harnessRoot, 'pdf-lib', ['@pdf-lib/fontkit', '@pdf-lib/fontkit']),
+        ])
+        expect(withFont.bytes).toBeGreaterThan(plain.bytes)
+        expect(withFont.packages).toBeGreaterThan(plain.packages)
+        expect(duplicate).toEqual(withFont)
+    })
+})
 
 describe('unsupported scenarios', () => {
     test('are listed once per library', () => {
