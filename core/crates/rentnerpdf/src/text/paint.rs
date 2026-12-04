@@ -10,13 +10,13 @@
 //! with a mark, a ligature) becomes a run of its own, which krilla writes
 //! with `/ActualText`.
 //!
-//! Word separators of a justified line carry the extra space in either
-//! direction; a hyphenated line ends with the hyphen glyph, which replaces a
-//! soft hyphen's invisible glyph or maps to an appended U+00AD.
+//! The last glyph of a justified separator or of a cluster before an
+//! expanded gap carries the extra advance. A hyphenated line ends with the
+//! hyphen glyph, replacing a soft hyphen or mapping to an appended U+00AD.
 
 use std::ops::Range;
 
-use super::justify::is_word_separator;
+use super::justify::Spacing;
 use super::model::{Cluster, Glyph, Line, LineFragment, Run, ShapedParagraph};
 use crate::display::{Fill, GlyphRun};
 
@@ -63,6 +63,7 @@ impl ShapedParagraph {
                 &sorted
             }
         };
+        let visible_end = fragments.last().map_or(0, |fragment| fragment.clusters.end);
         let mut runs = Vec::with_capacity(fragments.len());
         for &fragment in fragments {
             let Some(run) = shaped.runs.get(fragment.run) else {
@@ -76,7 +77,8 @@ impl ShapedParagraph {
                 run,
                 baseline,
                 fill,
-                word_spacing: line.word_spacing,
+                spacing: line.spacing,
+                visible_end,
             };
             let left = x + line.x + fragment.x;
             if !run.is_rtl() {
@@ -126,27 +128,20 @@ struct Paint<'a> {
     run: &'a Run,
     baseline: f32,
     fill: Fill,
-    /// Extra space per word separator of a justified line, in points.
-    word_spacing: f32,
+    spacing: Spacing,
+    visible_end: usize,
 }
 
 impl Paint<'_> {
-    fn is_separator(&self, cluster: &Cluster) -> bool {
-        is_word_separator(&self.shaped.text[cluster.text.clone()])
-    }
-
     /// The painted width of `clusters` and of a hyphen after them, in
     /// points (a soft hyphen's advance moves to the hyphen glyph).
     fn width(&self, clusters: Range<usize>, hyphen: Option<Glyph>) -> f32 {
-        let width: f32 = self.shaped.clusters[clusters]
-            .iter()
-            .map(|cluster| {
-                let spacing = if self.word_spacing != 0.0 && self.is_separator(cluster) {
-                    self.word_spacing
-                } else {
-                    0.0
-                };
-                cluster.advance + spacing
+        let width: f32 = clusters
+            .map(|index| {
+                self.shaped.clusters[index].advance
+                    + self
+                        .spacing
+                        .extra_after(self.shaped, index, self.visible_end)
             })
             .sum();
         width + hyphen.map_or(0.0, |hyphen| hyphen.advance * self.run.size)
@@ -161,10 +156,10 @@ impl Paint<'_> {
         let last = shaped.clusters.get(clusters.end.checked_sub(1)?)?;
         let mut text = shaped.text[first.text.start..last.text.end].to_owned();
         let rtl = self.run.is_rtl();
-        let spacing = self.word_spacing / self.run.size;
         let glyph_count = last.glyphs.end - first.glyphs.start;
         let mut glyphs = Vec::with_capacity(glyph_count + usize::from(hyphen.is_some()));
-        let mut push_cluster = |cluster: &Cluster| {
+        let mut push_cluster = |index: usize| {
+            let cluster = &shaped.clusters[index];
             let range = cluster.text.start - first.text.start..cluster.text.end - first.text.start;
             let start = glyphs.len();
             glyphs.extend(
@@ -179,18 +174,17 @@ impl Paint<'_> {
                         y_offset: glyph.y_offset,
                     }),
             );
-            if spacing != 0.0
-                && self.is_separator(cluster)
+            let spacing = self.spacing.extra_after(shaped, index, self.visible_end);
+            if spacing > 0.0
                 && let Some(glyph) = glyphs[start..].last_mut()
             {
-                glyph.advance += spacing;
+                glyph.advance += spacing / self.run.size;
             }
         };
-        let clusters = &shaped.clusters[clusters];
         if rtl {
-            clusters.iter().rev().for_each(&mut push_cluster);
+            clusters.rev().for_each(&mut push_cluster);
         } else {
-            clusters.iter().for_each(&mut push_cluster);
+            clusters.for_each(&mut push_cluster);
         }
         if let Some(hyphen) = hyphen {
             // A soft hyphen's invisible glyph (with any letter spacing)

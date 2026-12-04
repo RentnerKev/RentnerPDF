@@ -310,6 +310,7 @@ fn push_hard_break(
         advance: 0.0,
         run,
         break_before: analysis.break_before[index],
+        gap_before: false,
         hard_break: true,
         hanging: true,
         hyphen: false,
@@ -428,12 +429,18 @@ fn shape_run(
                     format!("shaping returned an invalid cluster {start}..{end}"),
                 )
             })?;
+        let gap_before = paragraph.clusters.last().is_some_and(|previous| {
+            previous.text.end == start
+                && !previous.glyphs.is_empty()
+                && analysis.cjk_gap_before(first_char, previous.text.start)
+        });
         paragraph.clusters.push(Cluster {
             text: start..end,
             glyphs: glyph_start..paragraph.glyphs.len(),
             advance: advance * context.size + spacing,
             run,
             break_before: analysis.break_before[first_char],
+            gap_before,
             hard_break: false,
             hanging: text[start..end].chars().all(is_hanging_space),
             hyphen: false,

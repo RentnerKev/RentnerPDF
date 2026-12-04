@@ -13,7 +13,7 @@ use std::ops::Range;
 
 use proptest::prelude::*;
 
-use super::{Fitness, Node, Options, Segment, break_lines};
+use super::{Fitness, Node, Options, Segment, Stretch, break_lines};
 use crate::text::FontId;
 use crate::text::breaking::{self, Measure, TOLERANCE};
 use crate::text::fonts::Variation;
@@ -36,6 +36,7 @@ fn cluster(text: Range<usize>, advance: f32, break_before: bool) -> Cluster {
         advance,
         run: 0,
         break_before,
+        gap_before: false,
         hard_break: false,
         hanging: false,
         hyphen: false,
@@ -193,6 +194,49 @@ proptest! {
         let greedy = demerits(&segment, &greedy).expect("greedy breaks are valid");
         prop_assert!(found <= greedy * (1.0 + 1e-9) + 1e-9);
     }
+}
+
+#[test]
+fn pretty_scoring_counts_cjk_gaps_only_inside_the_visible_line() {
+    let mut paragraph = paragraph(
+        &[Word {
+            width: 12.0,
+            split: None,
+        }],
+        4.0,
+    );
+    paragraph.text = "甲乙 丙".to_owned();
+    paragraph.clusters = vec![
+        cluster(0..3, 12.0, false),
+        Cluster {
+            gap_before: true,
+            ..cluster(3..6, 12.0, true)
+        },
+        Cluster {
+            hanging: true,
+            ..cluster(6..7, 4.0, false)
+        },
+        cluster(7..10, 12.0, true),
+    ];
+    paragraph.runs[0].clusters = 0..4;
+    paragraph.runs[0].size = 12.0;
+    let measure = Measure::new(&paragraph);
+    let options = Options { justify: true };
+    let segment = Segment {
+        paragraph: &paragraph,
+        measure: &measure,
+        options: &options,
+        max_width: 48.0,
+        range: 0..4,
+    };
+    let mut running = Stretch::default();
+    assert_eq!(segment.ratio(Some(&mut running), 0, 1, 12.0), None);
+    assert_eq!(segment.ratio(Some(&mut running), 0, 2, 24.0), Some(8.0));
+    // At a trailing space the previously counted gap is still the only one.
+    assert_eq!(segment.ratio(Some(&mut running), 0, 3, 24.0), Some(8.0));
+    // An interior space takes priority when the line continues.
+    assert_eq!(segment.ratio(Some(&mut running), 0, 4, 40.0), Some(4.0));
+    assert_eq!(segment.ratio(None, 0, 4, 40.0), Some(4.0));
 }
 
 #[test]

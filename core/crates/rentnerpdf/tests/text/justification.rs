@@ -1,4 +1,6 @@
-use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextAlign, TextDirection};
+use rentnerpdf::text::{
+    Hyphens, Paragraph, ParagraphStyle, TextAlign, TextDirection, TextWrapStyle,
+};
 
 use crate::common::{corpus, corpus_engine, engine, line_text};
 
@@ -141,6 +143,72 @@ fn justified_hyphenated_lines_fill_the_width_with_their_hyphen() {
             );
         }
     }
+}
+
+#[test]
+fn han_gaps_fill_wrapped_lines_without_word_spacing() {
+    let engine = crate::common::documents_engine();
+    let text = "中文没有\n中文没有空格每个字之间都\n中文没有";
+    let max_width = 53.0;
+    for text_wrap_style in [
+        TextWrapStyle::Auto,
+        TextWrapStyle::Balance,
+        TextWrapStyle::Pretty,
+    ] {
+        let paragraph = engine
+            .layout_paragraph(
+                text,
+                &ParagraphStyle {
+                    text_wrap_style,
+                    language: Some("zh-Hans".to_owned()),
+                    ..justified(max_width)
+                },
+            )
+            .expect("layout");
+        let (last, wrapped) = paragraph.lines().split_last().expect("lines");
+        let mut expanded = 0;
+        for line in wrapped {
+            assert_eq!(line.word_spacing(), 0.0);
+            let line_text = &paragraph.text()[line.text()];
+            let width = if line_text.ends_with('\n') {
+                line_text.trim_end().chars().count() as f32 * 12.0
+            } else {
+                expanded += 1;
+                max_width
+            };
+            assert!(
+                (line.width() - width).abs() < 1e-3,
+                "{text_wrap_style:?}: {line_text}"
+            );
+        }
+        assert!(
+            expanded > 0,
+            "{text_wrap_style:?}: no wrapped line was justified"
+        );
+        assert!((last.width() - 48.0).abs() < 1e-3);
+        assert_eq!(last.word_spacing(), 0.0);
+    }
+}
+
+#[test]
+fn visible_spaces_take_priority_over_han_gaps() {
+    let engine = crate::common::documents_engine();
+    let style = justified(55.0);
+    let justified = engine
+        .layout_paragraph("中文 没有空格每个", &style)
+        .expect("layout");
+    let natural = engine
+        .layout_paragraph(
+            "中文 没有空格每个",
+            &ParagraphStyle {
+                text_align: TextAlign::Start,
+                ..style
+            },
+        )
+        .expect("layout");
+    let line = &justified.lines()[0];
+    assert_eq!(line_text(&justified, line), "中文 没有");
+    assert!((line.word_spacing() - (55.0 - natural.lines()[0].width())).abs() < 1e-3);
 }
 
 #[test]

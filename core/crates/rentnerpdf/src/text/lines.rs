@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use super::bidi::visual_order;
 use super::breaking::{Measure, break_balanced, break_lines};
-use super::justify;
+use super::justify::Spacing;
 use super::model::{Line, LineFragment, LineLayout, ShapedParagraph, ShapedText};
 use super::optimal;
 use super::style::{ParagraphStyle, TextAlign, TextWrapStyle};
@@ -62,9 +62,9 @@ fn lay_out_measured(
                     .checked_sub(1)
                     .is_some_and(|end| shaped.clusters[end].hard_break);
             let spacing = if justify && !last {
-                justify::word_spacing(shaped, measure, &clusters, max_width)
+                Spacing::for_line(shaped, measure, &clusters, max_width)
             } else {
-                0.0
+                Spacing::default()
             };
             assemble(shaped, measure, clusters, strut, line_height, spacing)
         })
@@ -171,7 +171,15 @@ pub(crate) fn unbroken(text: &ShapedText, style: &ParagraphStyle) -> Line {
     let line_height = style.line_height.resolve(style.font_size);
     let strut = strut_box(text, style, line_height);
     let end = shaped.clusters.len();
-    assemble_until(shaped, &measure, 0..end, end, strut, line_height, 0.0)
+    assemble_until(
+        shaped,
+        &measure,
+        0..end,
+        end,
+        strut,
+        line_height,
+        Spacing::default(),
+    )
 }
 
 fn strut_box(text: &ShapedText, style: &ParagraphStyle, line_height: f32) -> (f32, f32) {
@@ -196,7 +204,7 @@ fn assemble(
     clusters: Range<usize>,
     strut: (f32, f32),
     line_height: f32,
-    spacing: f32,
+    spacing: Spacing,
 ) -> Line {
     let visible_end = measure.visible_end(clusters.start, clusters.end);
     assemble_until(
@@ -218,7 +226,7 @@ fn assemble_until(
     visible_end: usize,
     strut: (f32, f32),
     line_height: f32,
-    spacing: f32,
+    spacing: Spacing,
 ) -> Line {
     let hyphenated = measure.is_hyphenated(clusters.end);
     // Split the visible clusters into run fragments, in logical order.
@@ -228,10 +236,8 @@ fn assemble_until(
         let run_index = paragraph.clusters[index].run;
         let end = paragraph.runs[run_index].clusters.end.min(visible_end);
         // Spaces between words count; only the line end trims them.
-        let mut width = measure.advance(index, end);
-        if spacing > 0.0 {
-            width += spacing * justify::separators(paragraph, index..end) as f32;
-        }
+        let mut width = measure.advance(index, end)
+            + spacing.extra_for_range(paragraph, index..end, visible_end);
         if hyphenated && end == visible_end {
             width += measure.hyphen(clusters.end);
         }
@@ -293,7 +299,7 @@ fn assemble_until(
         baseline: above,
         rtl,
         hyphenated,
-        word_spacing: spacing,
+        spacing,
         fragments: visual,
     }
 }
@@ -341,6 +347,97 @@ mod tests {
     use crate::text::{
         DEFAULT_MAX_RUNS, FontOrigin, FontRegistry, RunCache, TextContext, Typesetter,
     };
+
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        reason = "bundled font fixtures and test inputs are valid"
+    )]
+    fn justified_han_gaps_position_glyphs_across_fallback_runs() {
+        let mut fonts = FontRegistry::default();
+        for font in [
+            include_bytes!("../../../../../fixtures/fonts/NotoSansSC-Subset.otf").as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf").as_slice(),
+        ] {
+            fonts.register(font.to_vec(), FontOrigin::User).unwrap();
+        }
+        let limits = Limits::default();
+        let cancel = CancelToken::new();
+        let cache = RunCache::new(DEFAULT_MAX_RUNS);
+        let mut typesetter = Typesetter::new(TextContext {
+            fonts: &fonts,
+            runs: &cache,
+            limits: &limits,
+            cancel: &cancel,
+        });
+        let style = ParagraphStyle {
+            max_width: 52.0,
+            ..ParagraphStyle::default()
+        };
+        let text = typesetter
+            .shape("中邊\u{e0101}文，中文中文", &style)
+            .unwrap();
+        let glyph_runs = |text_align| {
+            let layout = text.lines(&ParagraphStyle {
+                text_align,
+                ..style.clone()
+            });
+            let line = &layout.lines[0];
+            assert_eq!(&text.paragraph.text[line.text()], "中邊\u{e0101}文，");
+            text.paragraph.glyph_runs(
+                line,
+                0.0,
+                0.0,
+                crate::display::Fill {
+                    r: 0.0,
+                    g: 0.0,
+                    b: 0.0,
+                    opacity: 1.0,
+                },
+            )
+        };
+        let natural = glyph_runs(TextAlign::Start);
+        let expanded = glyph_runs(TextAlign::Justify);
+        assert_eq!(
+            expanded
+                .iter()
+                .map(|run| run.text.as_str())
+                .collect::<Vec<_>>(),
+            ["中", "邊\u{e0101}", "文，"]
+        );
+        assert_eq!(natural.len(), expanded.len());
+        // The two gaps bridge fallback runs. No extra advance belongs to
+        // the comma, and the preceding ideograph and comma stay together.
+        let natural_width: f32 = natural
+            .iter()
+            .map(|run| run.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * run.size)
+            .sum();
+        let gap = (style.max_width - natural_width) / 2.0;
+        assert!(gap > TOLERANCE);
+        for ((base, wide), (offset, added_advance)) in
+            natural
+                .iter()
+                .zip(&expanded)
+                .zip([(0.0, gap), (gap, gap), (2.0 * gap, 0.0)])
+        {
+            assert_eq!(base.glyphs.len(), wide.glyphs.len());
+            assert!((wide.x - base.x - offset).abs() < TOLERANCE);
+            for (index, (base, wide_glyph)) in base.glyphs.iter().zip(&wide.glyphs).enumerate() {
+                let added = if index + 1 == wide.glyphs.len() {
+                    added_advance
+                } else {
+                    0.0
+                };
+                assert_eq!(base.id, wide_glyph.id);
+                assert_eq!(base.text, wide_glyph.text);
+                assert_eq!(base.x_offset, wide_glyph.x_offset);
+                assert_eq!(base.y_offset, wide_glyph.y_offset);
+                assert!(
+                    ((wide_glyph.advance - base.advance) * wide.size - added).abs() < TOLERANCE
+                );
+            }
+        }
+    }
 
     #[test]
     #[allow(

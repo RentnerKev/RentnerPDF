@@ -4,9 +4,10 @@
 //! Every break opportunity is a feasible breakpoint; dynamic programming
 //! over the active breakpoints finds the breaks with the fewest total
 //! demerits. A line's badness grows with the cube of its adjustment ratio:
-//! its free space divided by its stretchability, which is half the width of
-//! its word separators when justified and a third of the line width when
-//! ragged. Lines are never compressed, so no line exceeds the line width
+//! its free space divided by its stretchability. Justified lines stretch
+//! by half the width of their word separators, or a quarter em per Han or
+//! kana gap. Ragged lines stretch by a third of the line width. Lines are
+//! never compressed, so no line exceeds the line width
 //! unless it holds a single unbreakable segment (it overflows, as with
 //! greedy breaking).
 //!
@@ -44,13 +45,15 @@ const FINAL_HYPHEN_DEMERITS: f64 = 90_000.0;
 /// `\adjdemerits`).
 const ADJACENT_DEMERITS: f64 = 10_000.0;
 /// The badness of a line that has free space but cannot stretch: a
-/// justified line without word separators.
+/// justified line without expansion opportunities.
 const INFINITE_BADNESS: f64 = 1e6;
 /// The demerits of a line that overflows the line width; any other choice
 /// is better, but a segment wider than the line leaves none.
 const OVERFLOW_DEMERITS: f64 = 1e15;
 /// A justified line stretches by this part of its word separators' width.
 const SEPARATOR_STRETCH: f32 = 0.5;
+/// Stretchability used to score an eligible Han or kana gap, in em.
+const CJK_GAP_STRETCH: f32 = 0.25;
 /// A ragged line stretches by this part of the line width.
 const RAGGED_STRETCH: f32 = 1.0 / 3.0;
 /// Active nodes kept at most, the newest ones. A line of ordinary text
@@ -67,7 +70,7 @@ const LAST_LINE_STRETCH: f32 = 1.0 / 4.0;
 
 /// What the breaker needs to know about the paragraph's alignment.
 pub(crate) struct Options {
-    /// Justified lines stretch their word separators; other lines are
+    /// Justified lines stretch separators or Han/kana gaps; other lines are
     /// ragged.
     pub(crate) justify: bool,
 }
@@ -118,14 +121,14 @@ struct Active {
     first: bool,
 }
 
-/// The stretchability of the word separators on a justified line from a
-/// node, summed up to `end` and extended as later breakpoints need it: the
-/// same additions in the same order as summing the line from scratch, so
-/// the result is identical, but each cluster is added once per node.
+/// Stretchability of justified lines from one node. Later breakpoints
+/// extend both sums in cluster order, visiting each cluster once per node.
 #[derive(Clone, Copy, Default)]
 struct Stretch {
     end: usize,
-    sum: f32,
+    has_separator: bool,
+    separators: f32,
+    gaps: f32,
 }
 
 /// Breaks the paragraph into lines of at most `max_width` points with the
@@ -187,7 +190,7 @@ impl Segment<'_> {
         }];
         let mut stretches = vec![Stretch {
             end: start,
-            sum: 0.0,
+            ..Stretch::default()
         }];
         let breakpoints = (start + 1..end)
             .filter(|&index| clusters[index].break_before)
@@ -232,7 +235,7 @@ impl Segment<'_> {
                 });
                 stretches.push(Stretch {
                     end: node.position,
-                    sum: 0.0,
+                    ..Stretch::default()
                 });
                 nodes.push(node);
             }
@@ -328,24 +331,29 @@ impl Segment<'_> {
         let free = (self.max_width - width).max(0.0);
         let stretch = if self.options.justify {
             let visible_end = self.measure.visible_end(start, end);
-            let paragraph = self.paragraph;
-            let separators = |range: std::ops::Range<usize>, sum: f32| {
-                self.measure.clusters[range]
-                    .iter()
-                    .filter(|cluster| {
-                        justify::is_word_separator(&paragraph.text[cluster.text.clone()])
-                    })
-                    .map(|cluster| cluster.advance * SEPARATOR_STRETCH)
-                    .fold(sum, |sum, stretch| sum + stretch)
+            // The visible range only grows at later breakpoints from this node.
+            let mut initial = Stretch {
+                end: start,
+                ..Stretch::default()
             };
-            match running {
-                // `visible_end` only grows with later breakpoints.
-                Some(running) if running.end <= visible_end && running.end >= start => {
-                    running.sum = separators(running.end..visible_end, running.sum);
-                    running.end = visible_end;
-                    running.sum
+            let running = running
+                .filter(|running| (start..=visible_end).contains(&running.end))
+                .unwrap_or(&mut initial);
+            for index in running.end..visible_end {
+                let cluster = &self.measure.clusters[index];
+                if justify::is_word_separator(&self.paragraph.text[cluster.text.clone()]) {
+                    running.has_separator = true;
+                    running.separators += cluster.advance * SEPARATOR_STRETCH;
                 }
-                _ => separators(start..visible_end, 0.0),
+                if index > start && cluster.gap_before {
+                    running.gaps += self.paragraph.runs[cluster.run].size * CJK_GAP_STRETCH;
+                }
+            }
+            running.end = visible_end;
+            if running.has_separator {
+                running.separators
+            } else {
+                running.gaps
             }
         } else {
             self.max_width * RAGGED_STRETCH
