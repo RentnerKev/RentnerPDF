@@ -743,13 +743,16 @@ impl NativeEngine {
                 }
                 strict = options.strict.unwrap_or(false);
                 theme = options.theme;
-                font_fallback = options.font_fallback.unwrap_or_default().into_iter().map(|rule| {
-                    rentnerpdf::FontFallbackRule {
+                font_fallback = options
+                    .font_fallback
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|rule| rentnerpdf::FontFallbackRule {
                         script: rule.script,
                         language: rule.language,
                         families: rule.families,
-                    }
-                }).collect();
+                    })
+                    .collect();
             }
             let engine = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
                 fonts: copy(&fonts),

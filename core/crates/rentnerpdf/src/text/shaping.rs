@@ -139,9 +139,12 @@ impl Shaper {
             let candidates = script_chains
                 .as_mut()
                 .and_then(|chains| {
-                    chains.entry(script).or_insert_with(|| {
-                        fonts.script_chain(chain, script, style.language.as_deref())
-                    }).as_deref()
+                    chains
+                        .entry(script)
+                        .or_insert_with(|| {
+                            fonts.script_chain(chain, script, style.language.as_deref())
+                        })
+                        .as_deref()
                 })
                 .unwrap_or(&chain.faces);
             let fallback = Fallback::new(fonts, candidates);

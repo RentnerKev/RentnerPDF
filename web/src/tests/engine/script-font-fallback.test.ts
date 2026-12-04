@@ -36,7 +36,11 @@ describe('script font fallback', () => {
         ])
         expect(reference.warnings).toEqual([])
         expect(reference.pageCount).toBe(1)
-        for (const name of ['+NotoSansCJKjp-Regular', '+NotoSansCJKsc-Regular', '+OpenSans-Regular']) {
+        for (const name of [
+            '+NotoSansCJKjp-Regular',
+            '+NotoSansCJKsc-Regular',
+            '+OpenSans-Regular',
+        ]) {
             expect(pdfText(reference.pdf)).toContain(name)
         }
         for (const result of results) {
@@ -53,7 +57,11 @@ describe('script font fallback', () => {
                     backend,
                     defaultFont: false,
                     fontFallback: [
-                        { script: 'Hani', language: 'ja_JP', families: ['Noto Sans CJK JP'] },
+                        {
+                            script: 'Hani',
+                            language: 'ja_JP',
+                            families: ['Noto Sans CJK JP'],
+                        },
                     ],
                 }),
             ).rejects.toMatchObject({

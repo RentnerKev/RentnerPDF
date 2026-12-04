@@ -81,11 +81,17 @@ impl FontRegistry {
         script: ScriptTag,
         language: Option<&str>,
     ) -> Option<Vec<FontInstance>> {
-        let mut preferred = self.fallback.iter()
+        let mut preferred = self
+            .fallback
+            .iter()
             .filter(|rule| rule.matches(script, language))
             .flat_map(|rule| &rule.families)
             .filter_map(|name| self.family(name))
-            .filter_map(|family| chain.faces[chain.explicit..].iter().find(|face| family.faces.contains(&face.id)))
+            .filter_map(|family| {
+                chain.faces[chain.explicit..]
+                    .iter()
+                    .find(|face| family.faces.contains(&face.id))
+            })
             .peekable();
         preferred.peek()?;
         let mut faces = Vec::with_capacity(chain.faces.len());

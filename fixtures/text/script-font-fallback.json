@@ -11,8 +11,17 @@
                     "t": "view",
                     "lang": "zh-Hans-CN",
                     "children": [
-                        { "t": "text", "className": "h-[36pt]", "text": "Bold 骨漢字" },
-                        { "t": "text", "className": "h-[36pt]", "lang": "JA-jp", "text": "Bold 骨漢字" }
+                        {
+                            "t": "text",
+                            "className": "h-[36pt]",
+                            "text": "Bold 骨漢字"
+                        },
+                        {
+                            "t": "text",
+                            "className": "h-[36pt]",
+                            "lang": "JA-jp",
+                            "text": "Bold 骨漢字"
+                        }
                     ]
                 },
                 {

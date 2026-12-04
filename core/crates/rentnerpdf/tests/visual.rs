@@ -126,7 +126,10 @@ fn script_fallback_paints_localized_han_and_the_configured_latin_family() {
         rasterize(engine.render(document.as_slice()).expect("render"))
     };
     let configured = render(options.clone());
-    let defaults = render(rentnerpdf::EngineOptions { font_fallback: Vec::new(), ..options });
+    let defaults = render(rentnerpdf::EngineOptions {
+        font_fallback: Vec::new(),
+        ..options
+    });
     assert_eq!(configured.len(), 1);
     let pixels = |page: &Raster, row: u32, x: std::ops::Range<u32>| {
         let top = 8 + row * 36;
@@ -138,9 +141,18 @@ fn script_fallback_paints_localized_han_and_the_configured_latin_family() {
     };
     let page = &configured[0].1;
     let japanese = pixels(page, 0, 65..144);
-    assert!(japanese != pixels(page, 1, 65..144), "Chinese inherits the view language");
-    assert!(japanese == pixels(page, 2, 65..144), "a text language overrides its view");
-    assert!(pixels(page, 0, 8..49) != pixels(&defaults[0].1, 0, 8..49), "different Latin glyphs");
+    assert!(
+        japanese != pixels(page, 1, 65..144),
+        "Chinese inherits the view language"
+    );
+    assert!(
+        japanese == pixels(page, 2, 65..144),
+        "a text language overrides its view"
+    );
+    assert!(
+        pixels(page, 0, 8..49) != pixels(&defaults[0].1, 0, 8..49),
+        "different Latin glyphs"
+    );
 }
 
 #[test]

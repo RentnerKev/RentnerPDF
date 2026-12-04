@@ -182,7 +182,11 @@ fn script_fallback_inherits_document_and_view_language_in_the_pdf() {
         .render_detailed(&common::fixture("text/script-font-fallback.json"))
         .expect("render");
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
-    for face in ["+NotoSansCJKjp-Regular", "+NotoSansCJKsc-Regular", "+OpenSans-Regular"] {
+    for face in [
+        "+NotoSansCJKjp-Regular",
+        "+NotoSansCJKsc-Regular",
+        "+OpenSans-Regular",
+    ] {
         assert!(common::contains(&output.pdf, face), "embedded face {face}");
     }
     assert_eq!(lines(&output.pdf), ["Bold 骨漢字"; 4]);

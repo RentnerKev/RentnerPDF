@@ -204,7 +204,11 @@ impl EngineOptions {
         families: Vec<String>,
         language: Option<String>,
     ) {
-        self.font_fallback.push(rentnerpdf::FontFallbackRule { script, language, families });
+        self.font_fallback.push(rentnerpdf::FontFallbackRule {
+            script,
+            language,
+            families,
+        });
     }
 
     /// Sets one resource limit (D-14) by its TypeScript name, such as

@@ -35,18 +35,29 @@ impl FontFallbackRule {
                 .get_loose(script)
                 .filter(|_| script.len() == 4 && script.bytes().all(|c| c.is_ascii_alphabetic()))
                 .and_then(|script| names.get_locale_script(script))
-                .ok_or_else(|| invalid("script", "expected a Unicode Script short name such as Hani"))?;
+                .ok_or_else(|| {
+                    invalid(
+                        "script",
+                        "expected a Unicode Script short name such as Hani",
+                    )
+                })?;
             rule.script = tag.as_str().to_owned();
 
             if let Some(language) = &rule.language
                 && !is_language_range(language)
             {
-                return Err(invalid("language", "expected a language range such as ja or zh-Hant"));
+                return Err(invalid(
+                    "language",
+                    "expected a language range such as ja or zh-Hant",
+                ));
             }
             for (family_index, family) in rule.families.iter_mut().enumerate() {
                 let name = family.trim();
                 if name.is_empty() {
-                    return Err(invalid(&format!("families[{family_index}]"), "expected a font family name"));
+                    return Err(invalid(
+                        &format!("families[{family_index}]"),
+                        "expected a font family name",
+                    ));
                 }
                 *family = name.to_ascii_lowercase();
             }

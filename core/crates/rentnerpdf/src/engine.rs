@@ -24,8 +24,8 @@ use crate::parallel::Parallel;
 use crate::pdf::write;
 use crate::style::{StyleSystem, ThemeOptions, style_document};
 use crate::text::{
-    DEFAULT_MAX_RUNS, FaceInfo, FontFallbackRule, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, RunCache,
-    TextContext, Typesetter,
+    DEFAULT_MAX_RUNS, FaceInfo, FontFallbackRule, FontOrigin, FontRegistry, Paragraph,
+    ParagraphStyle, RunCache, TextContext, Typesetter,
 };
 use crate::warning::Warning;
 #[cfg(not(target_arch = "wasm32"))]
