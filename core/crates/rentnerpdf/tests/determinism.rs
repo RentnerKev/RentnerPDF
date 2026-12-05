@@ -119,6 +119,47 @@ fn threads(count: usize) -> Threads {
     Threads::Count(NonZeroUsize::new(count).expect("at least one thread"))
 }
 
+#[test]
+fn reusable_svg_resources_follow_placement_order() {
+    let svg = |separation| {
+        let paths: String = (0..64)
+            .map(|index| {
+                let x = index % 8 * separation;
+                let y = index / 8 * 12;
+                format!(r#"<path d="M{x} {y}l2 0 2 7 -4 -1Z"/>"#)
+            })
+            .collect();
+        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">{paths}</svg>"#)
+            .into_bytes()
+    };
+    let assets = [svg(10), svg(12)];
+    let page = r#"{"children":[{"t":"svg","asset":1},{"t":"svg","asset":0}]}"#;
+    let run = |engine: &Engine, pages: &[&str]| {
+        let json = format!(r#"{{"v":1,"pages":[{}]}}"#, pages.join(","));
+        engine
+            .render(RenderInput::new(json.as_bytes()).with_assets(assets.to_vec()))
+            .expect("render repeated SVGs")
+    };
+    let forms = |pdf: &[u8]| {
+        String::from_utf8_lossy(pdf)
+            .matches("/Subtype/Form")
+            .count()
+    };
+    let reference = documents_engine_with(threads(1), CacheOptions::default());
+    assert_eq!(forms(&run(&reference, &[page])), 0);
+    let pages = [page; 4];
+    let expected = run(&reference, &pages);
+    assert_eq!(forms(&expected), 2);
+    for count in 2..=8 {
+        let engine = documents_engine_with(threads(count), CacheOptions::default());
+        assert!(run(&engine, &pages) == expected, "thread count {count}");
+        assert!(
+            run(&engine, &pages) == expected,
+            "warm thread count {count}"
+        );
+    }
+}
+
 /// The corpus documents and a long document whose paragraphs are shaped in
 /// parallel, as `(name, IR, assets)`.
 fn inputs() -> Vec<(String, Vec<u8>, Vec<Vec<u8>>)> {

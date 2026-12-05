@@ -122,6 +122,15 @@ impl Assets {
         }
     }
 
+    pub(crate) fn svgs(&self) -> impl Iterator<Item = (u32, &SvgImage)> {
+        self.slots.iter().enumerate().filter_map(|(index, asset)| {
+            let Asset::Svg(svg) = asset.as_ref()? else {
+                return None;
+            };
+            Some((u32::try_from(index).ok()?, svg.as_ref()))
+        })
+    }
+
     pub(crate) fn pdf(&self, index: u32) -> Option<&PdfAsset> {
         match self.get(index)? {
             Asset::Pdf(pdf) => Some(pdf),

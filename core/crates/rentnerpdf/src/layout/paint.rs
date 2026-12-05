@@ -41,6 +41,82 @@ use crate::error::Error;
 use crate::table::TotalsContent;
 use crate::text::{TextContext, Typesetter};
 
+/// Count up to two emitted placements per candidate without materializing
+/// the display pages. Regions whose geometry can change per page are left
+/// to the ordinary inline path unless another part proves the repetition.
+pub(super) fn count_images(
+    tree: &BoxTree,
+    pagination: &Pagination,
+    candidates: &mut std::collections::BTreeMap<u32, u8>,
+    cancel: &crate::cancel::CancelToken,
+) -> Result<(), Error> {
+    if candidates.is_empty() {
+        return Ok(());
+    }
+    let mut unconfirmed = candidates.len();
+    let mut pending = Vec::new();
+    for (index, page) in pagination.pages.iter().enumerate() {
+        cancel.check()?;
+        pending.extend(page.fragments.iter().filter_map(|fragment| {
+            matches!(
+                fragment.kind,
+                FragmentKind::Atomic { .. } | FragmentKind::Positioned
+            )
+            .then_some((fragment.node, fragment.x, fragment.y))
+        }));
+        for region in [page.look.header, page.look.footer].into_iter().flatten() {
+            let entry = &tree.regions[region];
+            if !entry.dynamic
+                && let Some((at, _)) = super::regions::placement(tree, region, page, index)
+            {
+                pending.push((entry.root, at.x, at.y));
+            }
+        }
+        while let Some((id, x, y)) = pending.pop() {
+            let node = tree.node(id);
+            if node.is_hidden() {
+                continue;
+            }
+            if let BoxKind::Image(leaf) = &node.kind
+                && let Some(count) = candidates.get_mut(&leaf.asset)
+                && *count < 2
+                && let Some((width, height)) = image_content_size(&node.layout)
+            {
+                let placement = leaf.placement(width, height);
+                if placement.width.is_normal()
+                    && placement.width > 0.0
+                    && placement.height.is_normal()
+                    && placement.height > 0.0
+                {
+                    *count += 1;
+                    if *count == 2 {
+                        unconfirmed -= 1;
+                        if unconfirmed == 0 {
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+            painted_children(tree, id, x, y, |child, x, y| pending.push((child, x, y)));
+        }
+    }
+    Ok(())
+}
+
+fn image_content_size(layout: &taffy::Layout) -> Option<(f32, f32)> {
+    let width = layout.size.width
+        - layout.border.left
+        - layout.border.right
+        - layout.padding.left
+        - layout.padding.right;
+    let height = layout.size.height
+        - layout.border.top
+        - layout.border.bottom
+        - layout.padding.top
+        - layout.padding.bottom;
+    (width > 0.0 && height > 0.0).then_some((width, height))
+}
+
 /// Drawing items, their marks and clickable areas of one page.
 #[derive(Clone, Default)]
 pub(super) struct PagePaint {
@@ -717,19 +793,9 @@ impl Painter<'_, '_> {
         let layout = &self.tree.node(id).layout;
         let content_x = x + layout.border.left + layout.padding.left;
         let content_y = y + layout.border.top + layout.padding.top;
-        let width = layout.size.width
-            - layout.border.left
-            - layout.border.right
-            - layout.padding.left
-            - layout.padding.right;
-        let height = layout.size.height
-            - layout.border.top
-            - layout.border.bottom
-            - layout.padding.top
-            - layout.padding.bottom;
-        if !(width > 0.0 && height > 0.0) {
+        let Some((width, height)) = image_content_size(layout) else {
             return;
-        }
+        };
         let placement = leaf.placement(width, height);
         let image_x = content_x + placement.x;
         let image_y = content_y + placement.y;
