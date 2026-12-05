@@ -209,6 +209,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn glyphs_share_a_prepared_slice_with_distinct_colors_and_full_charges() {
+        let markup = b"<svg xmlns='http://www.w3.org/2000/svg'><path id='glyph1' fill='currentColor' d='M0 0h8v8Z'/><path id='glyph2' fill='currentColor' d='M10 10h8v8Z'/></svg>";
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+        encoder.write_all(markup).expect("encode SVG");
+        let encoded = encoder.finish().expect("gzip");
+        let charge = encoded.len() + markup.len();
+        let initial_elements = 64;
+        let pointers = encoded.as_ptr_range();
+        let mut state = State {
+            sources: std::iter::once(pointers.start.addr()..pointers.end.addr()).collect(),
+            limits: Limits::default(),
+            cancel: CancelToken::new(),
+            bytes: 2 * charge,
+            work: GlyphBudget {
+                elements: initial_elements,
+                pixels: 0,
+            },
+            prepared: HashMap::new(),
+            cache_bytes: 0,
+            error: None,
+        };
+        let fills = [(1, [1.0, 0.0, 0.0]), (2, [0.0, 0.0, 1.0])];
+        for (id, color) in fills {
+            let glyph = Glyph {
+                id,
+                em: (100.0, 100.0),
+                color,
+            };
+            let drawing = state.convert(&encoded, glyph).expect("draw glyph");
+            let fill = drawing.ops.iter().find_map(|op| match op {
+                crate::display::VectorOp::Path(path) => path.fill.as_ref(),
+                _ => None,
+            });
+            assert_eq!(
+                fill.map(|fill| &fill.paint),
+                Some(&crate::display::Paint::Color(color))
+            );
+            assert_eq!(state.prepared.len(), 1);
+        }
+        assert_eq!(state.bytes, 0);
+        assert_eq!(state.work.elements, initial_elements - 6);
+    }
+
+    #[test]
     fn opentype_svg_bounds_encoded_and_decoded_bytes() {
         let markup = b"<svg xmlns='http://www.w3.org/2000/svg'><g id='glyph1'/></svg>";
         let cancel = CancelToken::new();
