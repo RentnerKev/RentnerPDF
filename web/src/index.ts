@@ -178,6 +178,8 @@ export type {
     Dir,
     FacturX,
     FacturXLevel,
+    FormField,
+    FormRect,
     HeaderScope,
     MarkerSelect,
     NumberFormat,

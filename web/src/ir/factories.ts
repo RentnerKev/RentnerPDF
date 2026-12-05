@@ -63,21 +63,13 @@ const isoDate = (date: Date | string): string =>
         ? String(date)
         : date.toISOString()
 
-const meta = ({
-    title,
-    author,
-    subject,
-    keywords,
-    lang,
-    dir,
-    creator,
-    creationDate,
-    xmp,
-}: DocumentAttributes): Meta | undefined => {
+const meta = (attributes: DocumentAttributes): Meta | undefined => {
+    const { keywords, lang, dir, creator, creationDate, xmp } = attributes
     const result: Meta = {}
-    if (title !== undefined) result.title = title
-    if (author !== undefined) result.author = author
-    if (subject !== undefined) result.subject = subject
+    for (const key of ['title', 'author', 'subject'] as const) {
+        const value = attributes[key]
+        if (value !== undefined) result[key] = value
+    }
     if (keywords !== undefined) result.keywords = [...keywords]
     if (lang !== undefined) result.lang = lang
     if (dir !== undefined) result.dir = dir
@@ -86,7 +78,7 @@ const meta = ({
         result.creationDate = isoDate(creationDate)
     }
     if (xmp !== undefined) {
-        result.xmp = xmp.map((schema) => ({
+        result.xmp = Array.from(xmp, (schema) => ({
             ...schema,
             properties: schema.properties.map((property) => ({
                 ...property,
@@ -97,7 +89,7 @@ const meta = ({
             })),
         }))
     }
-    return Object.keys(result).length === 0 ? undefined : result
+    return Object.keys(result).length ? result : undefined
 }
 
 const bookmarkOf = (input: BookmarkInput): false | Bookmark => {
@@ -216,11 +208,12 @@ export function document(
     pages: readonly PageInput[] = [],
 ): DocumentInput & { v: number } {
     const documentMeta = meta(attributes)
-    const result: DocumentInput & { v: number } =
-        documentMeta === undefined
-            ? { v: IR_VERSION, pages: [...pages] }
-            : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
-    const { standard, attachments, facturX, tagged } = attributes
+    const result: DocumentInput & { v: number } = {
+        v: IR_VERSION,
+        ...(documentMeta && { meta: documentMeta }),
+        pages: [...pages],
+    }
+    const { standard, attachments, formFields, facturX, tagged } = attributes
     if (standard !== undefined) {
         result.standards =
             typeof standard === 'string' ? [standard] : [...standard]
@@ -229,6 +222,12 @@ export function document(
         result.attachments = attachments.map(attachmentOf)
     }
     if (facturX !== undefined) result.facturX = { ...facturX }
+    if (formFields !== undefined) {
+        result.formFields = Array.from(formFields, (field) => ({
+            ...field,
+            rect: { ...field.rect },
+        }))
+    }
     if (tagged !== undefined) result.tagged = tagged
     return result
 }

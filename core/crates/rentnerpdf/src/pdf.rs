@@ -15,6 +15,7 @@
 //! cannot validate embedded pages; without the feature, reading the assets
 //! refuses them.
 
+mod forms;
 #[cfg(feature = "letterhead-redraw")]
 mod letterhead;
 mod svg_glyph;
@@ -41,15 +42,13 @@ use krilla::surface::{Location, Surface};
 use krilla::text::{Font, GlyphId};
 
 use crate::assets::Assets;
-use crate::cancel::CancelToken;
 use crate::display::{
     DisplayItem, DisplayList, Fill, FilledRect, GlyphRun, ImageItem, LinkArea, LinkTarget,
     OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, PageNumberFormat};
-use crate::limits::Limits;
-use crate::text::{FontRegistry, ShapedGlyph};
+use crate::text::{ShapedGlyph, TextContext, Typesetter};
 
 impl krilla::text::Glyph for ShapedGlyph {
     fn glyph_id(&self) -> GlyphId {
@@ -80,13 +79,26 @@ impl krilla::text::Glyph for ShapedGlyph {
 /// (fonts, images, page streams), which cannot be interrupted.
 pub(crate) fn write(
     list: &DisplayList,
-    fonts: &FontRegistry,
+    text: TextContext<'_>,
     assets: &Assets,
     source: &Document,
-    limits: &Limits,
-    cancel: &CancelToken,
 ) -> Result<Vec<u8>, Error> {
+    let TextContext {
+        fonts,
+        limits,
+        cancel,
+        ..
+    } = text;
     let mut settings = crate::standard::settings(&source.standards)?;
+    if !source.form_fields.is_empty() {
+        settings.enable_tagging = source.is_tagged();
+    }
+    let mut fields = forms::placements(&source.form_fields, &list.pages)?
+        .into_iter()
+        .peekable();
+    let mut field_tree = krilla::form::FieldTree::new();
+    let mut form_tags = Vec::new();
+    let mut form_typesetter = None;
     let svg_glyphs = svg_glyph::Scope::new(fonts, assets, limits, cancel);
     if svg_glyphs.is_some() {
         settings.render_svg_glyph_fn = svg_glyph::render;
@@ -147,7 +159,7 @@ pub(crate) fn write(
             .embed_file(file)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate attachment name"))?;
     }
-    for page in &list.pages {
+    for (page_index, page) in list.pages.iter().enumerate() {
         cancel.check()?;
         let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
@@ -230,6 +242,13 @@ pub(crate) fn write(
         for _ in 0..clips {
             surface.pop();
         }
+        let mut widgets = Vec::new();
+        while let Some((_, field)) = fields.next_if(|(index, _)| *index == page_index) {
+            cancel.check()?;
+            let typesetter = form_typesetter.get_or_insert_with(|| Typesetter::new(text));
+            let widget = forms::widget(field, &mut surface, typesetter, &mut pdf_fonts)?;
+            widgets.push((widget, field.placement().1));
+        }
         surface.finish();
         for link in &page.links {
             if let Some(annotation) = link_annotation(link, &anchors) {
@@ -241,14 +260,26 @@ pub(crate) fn write(
                 }
             }
         }
+        for (widget, label) in widgets {
+            let id = widget.attach(&mut pdf_page, &mut field_tree);
+            if tagged {
+                form_tags.push((id, label));
+            }
+        }
         pdf_page.finish();
     }
     if let Some(structure) = &list.structure {
-        document.set_tag_tree(tags::tag_tree(
-            structure,
-            leaves,
-            source.meta.lang.as_deref(),
-        ));
+        let mut tree = tags::tag_tree(structure, leaves, source.meta.lang.as_deref());
+        for (id, label) in form_tags {
+            tree.push(krilla::tagging::TagGroup::with_children(
+                krilla::tagging::Tag::Form.with_alt_text(Some(label.to_owned())),
+                vec![krilla::tagging::Node::Leaf(id)],
+            ));
+        }
+        document.set_tag_tree(tree);
+    }
+    if !source.form_fields.is_empty() {
+        document.set_field_tree(field_tree);
     }
     // Never `finish_relaxed`: it writes the PDF without the conformance
     // metadata of a failed standard. A requested standard is met, or the

@@ -7,6 +7,7 @@ import type { EInvoiceOptions } from '../../invoice/Types/presentation.ts'
 import type {
     Dir,
     FacturX,
+    FormField,
     HeaderScope,
     TableColumn as IrTableColumn,
     MarkerSelect,
@@ -116,7 +117,8 @@ export interface DocumentAttributes {
      * headings, paragraphs, lists, tables and their header cells, figures
      * with alt text and links, and headers, footers, page numbers and
      * decoration marked as artifacts, so screen readers and reflow work.
-     * Default `false`; `'pdf-ua-1'` and the PDF/A `a` levels imply it.
+     * Defaults to true for documents with form fields and false otherwise.
+     * `'pdf-ua-1'` and the PDF/A `a` levels imply it.
      */
     readonly tagged?: boolean
     /**
@@ -125,6 +127,15 @@ export interface DocumentAttributes {
      * description: 'Factur-X invoice', relationship: 'Alternative' }`.
      */
     readonly attachments?: readonly AttachmentAttributes[]
+    /**
+     * Interactive fields on 1-based physical output pages, positioned in points
+     * from the top left. Within each page, the PDF records fields after links
+     * in array order. Arrange boxes in reading order for viewers such as
+     * PDF.js that use their positions for keyboard navigation.
+     * Fields enable tagging by default. PDF/A and PDF/UA profiles currently
+     * reject interactive fields.
+     */
+    readonly formFields?: readonly FormField[]
     /**
      * The Factur-X / ZUGFeRD descriptor in the XMP metadata, for an
      * invoice XML attached as `factur-x.xml` (needs a PDF/A-3 standard):

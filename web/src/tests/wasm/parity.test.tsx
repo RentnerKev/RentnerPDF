@@ -199,6 +199,48 @@ const verticalSvg = (writingMode: string) => (
 )
 
 describe('WebAssembly backend', () => {
+    test('interactive form fields render identically through factories, JSX and React', async () => {
+        const [native, wasm] = await engines()
+        const rect = { x: 16, y: 22, width: 96, height: 18 }
+        const formFields = [
+            {
+                type: 'text',
+                page: 1,
+                name: 'name',
+                label: 'Your name',
+                rect,
+                value: 'Ada',
+            },
+            {
+                type: 'checkbox',
+                page: 1,
+                name: 'agree',
+                label: 'I agree',
+                rect: { ...rect, y: 50 },
+                checked: true,
+            },
+        ] as const
+        const element = (
+            <Document formFields={formFields}>
+                <Page />
+            </Document>
+        )
+        const input = makeDocument({ formFields }, [page({})])
+        expect(renderToIrSync(element)).toEqual(input)
+        const expected = await native.render(input)
+        try {
+            const results = await Promise.all([
+                native.render(element),
+                wasm.render(element),
+                renderToPdf(toReact(element), { engine: native }),
+                renderToPdf(toReact(element), { engine: wasm }),
+            ])
+            for (const result of results)
+                expect(Buffer.compare(expected, result)).toBe(0)
+        } finally {
+            await Promise.all([native.close(), wasm.close()])
+        }
+    })
     for (const { name, fonts, pages } of typographyFixtures) {
         test(`renders typography fixture ${name} like the native backend`, async () => {
             const [native, wasm] = await engines({ fonts })
