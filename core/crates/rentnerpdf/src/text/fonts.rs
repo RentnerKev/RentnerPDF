@@ -395,6 +395,10 @@ impl Face {
         }
     }
 
+    pub(super) fn data_len(&self) -> usize {
+        self.data.len()
+    }
+
     /// Whether the font maps every character; joiners, variation selectors
     /// and other default-ignorable characters do not count.
     pub(crate) fn covers(&self, chars: &[char]) -> bool {

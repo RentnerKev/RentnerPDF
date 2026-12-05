@@ -169,38 +169,32 @@ impl BoxTree {
                 (taffy::Display::Grid, true) => compute_grid_layout(tree, node, inputs),
                 (_, false) => {
                     let calc = &tree.calc;
-                    let entry = tree.by_node(node);
+                    let entry = &mut tree.nodes[usize::from(node)];
+                    let style = &*entry.style;
                     let resolve = |handle, basis| calc.resolve(handle, basis);
-                    match &entry.kind {
+                    match &mut entry.kind {
                         // Taffy passes no known size to the measure function when
                         // it performs layout, so a known width was shrunk to fit
                         // and clamped to the min-content width. Lines break at the
                         // box's final width (a word wider than the box overflows
                         // it), so the height must be measured at that width too.
-                        BoxKind::Text(leaf) => compute_leaf_layout(
-                            inputs,
-                            &*entry.style,
-                            resolve,
-                            |known, available| {
+                        BoxKind::Text(leaf) => {
+                            compute_leaf_layout(inputs, style, resolve, |known, available| {
                                 leaf.measure(known.or(inputs.known_dimensions), available)
-                            },
-                        ),
+                            })
+                        }
                         // A replaced box: its own used size becomes the known size.
                         BoxKind::Image(leaf) => {
-                            let size = leaf.size(&entry.style, &inputs, resolve);
+                            let size = leaf.size(style, &inputs, resolve);
                             let inputs = LayoutInput {
                                 known_dimensions: size.map(Some),
                                 ..inputs
                             };
-                            compute_leaf_layout(inputs, &*entry.style, resolve, |_, _| {
-                                taffy::Size::ZERO
-                            })
+                            compute_leaf_layout(inputs, style, resolve, |_, _| taffy::Size::ZERO)
                         }
                         // An empty box is as large as its padding, borders and sizes.
                         BoxKind::Container | BoxKind::Table(_) => {
-                            compute_leaf_layout(inputs, &*entry.style, resolve, |_, _| {
-                                taffy::Size::ZERO
-                            })
+                            compute_leaf_layout(inputs, style, resolve, |_, _| taffy::Size::ZERO)
                         }
                     }
                 }

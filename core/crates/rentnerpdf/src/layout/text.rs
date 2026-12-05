@@ -11,8 +11,8 @@ use crate::display::Fill;
 use crate::error::Error;
 use crate::style::{LineHeight, TextDecorations, TextStyle, TextTransform};
 use crate::text::{
-    FontChain, FontRegistry, LineHeight as TextLineHeight, LineLayout, ParagraphStyle, ShapedText,
-    Typesetter,
+    FontChain, FontRegistry, LineHeight as TextLineHeight, LineLayout, MeasuredLines,
+    ParagraphStyle, ShapedText, Typesetter,
 };
 
 /// Underline and strikeout of fonts without `post` or `OS/2` values: the
@@ -91,6 +91,7 @@ pub(crate) struct TextLeaf {
     /// The lines at the final content width, set after sizing.
     pub(super) lines: LineLayout,
     line_width: Option<f32>,
+    measured_lines: Option<MeasuredLines>,
     /// Placeholders of the text and the text it is shaped with.
     pub(super) fields: Option<Box<FieldText>>,
 }
@@ -154,6 +155,7 @@ impl TextLeaf {
             max_content_height: 0.0,
             lines: LineLayout::default(),
             line_width: None,
+            measured_lines: None,
             fields: None,
         }
     }
@@ -195,6 +197,7 @@ impl TextLeaf {
         self.max_content_height = shaped.max_content_height;
         self.lines = LineLayout::default();
         self.line_width = None;
+        self.measured_lines = None;
     }
 
     /// Shapes `text` in place of the current text, with the same style;
@@ -232,6 +235,7 @@ impl TextLeaf {
             max_content_height: 0.0,
             lines: LineLayout::default(),
             line_width: None,
+            measured_lines: None,
             fields: None,
         };
         leaf.apply(shaped);
@@ -248,7 +252,7 @@ impl TextLeaf {
     /// box but the available space of the content box, so with a known width
     /// the content width is the available one.
     pub(super) fn measure(
-        &self,
+        &mut self,
         known: taffy::Size<Option<f32>>,
         available: taffy::Size<AvailableSpace>,
     ) -> taffy::Size<f32> {
@@ -265,17 +269,26 @@ impl TextLeaf {
         taffy::Size { width, height }
     }
 
-    fn height_at(&self, width: f32) -> f32 {
+    fn height_at(&mut self, width: f32) -> f32 {
         if width + WIDTH_TOLERANCE >= self.max_content {
-            self.max_content_height
-        } else {
-            self.shaped.height_at(&self.paragraph.style, width)
+            self.measured_lines = None;
+            return self.max_content_height;
         }
+        if let Some(measured) = &self.measured_lines
+            && measured.matches_width(width)
+        {
+            return measured.height;
+        }
+        let measured = self.shaped.measure_lines(&self.paragraph.style, width);
+        let height = measured.height;
+        self.measured_lines = Some(measured);
+        height
     }
 
     /// Breaks the lines for the final content width.
     pub(super) fn set_width(&mut self, width: f32) {
         let width = width.max(0.0);
+        let measured = self.measured_lines.take();
         if self
             .line_width
             .is_some_and(|previous| previous.to_bits() == width.to_bits())
@@ -293,7 +306,7 @@ impl TextLeaf {
         {
             self.lines.realign_single_line(&self.paragraph.style, width);
         } else {
-            self.lines = self.shaped.lines_at(&self.paragraph.style, width);
+            self.lines = self.shaped.lines_at(&self.paragraph.style, width, measured);
         }
         self.line_width = Some(width);
     }

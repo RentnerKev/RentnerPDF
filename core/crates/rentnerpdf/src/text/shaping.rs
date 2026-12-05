@@ -8,6 +8,7 @@
 //! neighbors as shaping context. A variable font is shaped at the instance
 //! font matching chose.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{HashMap, hash_map::Entry};
 use std::hash::BuildHasher;
@@ -29,6 +30,9 @@ use crate::ir::FontSynthesis;
 const MAX_PLANS: usize = 256;
 
 const MAX_INSTANCES: usize = 256;
+/// Variable instances retain the underlying font file. Charging the full
+/// file per cached instance also bounds files retained after an engine drops.
+const MAX_INSTANCE_FONT_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(PartialEq, Eq, Hash)]
 struct PlanKey<F, L> {
@@ -73,6 +77,7 @@ impl BorrowedPlanKey<'_> {
 /// Keep typical text scratch across renders. An unusually large paragraph
 /// uses temporary scratch so every thread's resident memory stays bounded.
 const MAX_REUSABLE_TEXT_BYTES: usize = 8 * 1024;
+const MAX_REUSABLE_LANGUAGE_BYTES: usize = 128;
 
 thread_local! {
     static SHAPER: RefCell<Option<(FontSnapshot, Box<Shaper>)>> = const { RefCell::new(None) };
@@ -95,6 +100,7 @@ struct Scratch {
     /// harfrust's view of variable font instances; the default instance is
     /// the face's own font.
     instances: HashMap<FontInstance, harfrust::Font>,
+    instance_font_bytes: usize,
     buffer: Buffer,
     glyphs: Vec<RawGlyph>,
 }
@@ -117,12 +123,12 @@ impl Shaper {
     pub(super) fn with<T>(
         fonts: &FontRegistry,
         text_bytes: usize,
+        language: Option<&str>,
         shape: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let Some(snapshot) = fonts
-            .snapshot()
-            .filter(|_| text_bytes <= MAX_REUSABLE_TEXT_BYTES)
-        else {
+        let reusable = text_bytes <= MAX_REUSABLE_TEXT_BYTES
+            && language.is_none_or(|tag| tag.len() <= MAX_REUSABLE_LANGUAGE_BYTES);
+        let Some(snapshot) = fonts.snapshot().filter(|_| reusable) else {
             return shape(&mut Self::default());
         };
         SHAPER.with(|slot| {
@@ -132,6 +138,7 @@ impl Shaper {
                     if previous != snapshot {
                         shaper.scratch.plans.clear();
                         shaper.scratch.instances.clear();
+                        shaper.scratch.instance_font_bytes = 0;
                     }
                     shaper
                 }
@@ -227,7 +234,7 @@ impl Shaper {
         &mut self,
         fonts: &FontRegistry,
         runs: &RunCache,
-        text: String,
+        text: Cow<'_, str>,
         chain: &FontChain,
         style: &ParagraphStyle,
         vertical: bool,
@@ -356,7 +363,7 @@ impl Shaper {
         }
         paragraph.missing.sort_unstable();
         paragraph.missing.dedup();
-        paragraph.text = text;
+        paragraph.text = text.into_owned();
         Ok(paragraph)
     }
 }
@@ -571,16 +578,20 @@ fn shape_with_harfrust(
     let Scratch {
         plans,
         instances,
+        instance_font_bytes,
         buffer,
         glyphs,
     } = scratch;
     let uncached_instance;
     let shaper: &harfrust::Font = if font.variation.is_default() {
         &face.shaper
-    } else if instances.len() < MAX_INSTANCES {
-        instances
-            .entry(font.clone())
-            .or_insert_with(|| font.variation.instance(&face.shaper))
+    } else if instances.len() < MAX_INSTANCES
+        && face.data_len() <= MAX_INSTANCE_FONT_BYTES - *instance_font_bytes
+    {
+        instances.entry(font.clone()).or_insert_with(|| {
+            *instance_font_bytes += face.data_len();
+            font.variation.instance(&face.shaper)
+        })
     } else {
         match instances.get(font) {
             Some(instance) => instance,

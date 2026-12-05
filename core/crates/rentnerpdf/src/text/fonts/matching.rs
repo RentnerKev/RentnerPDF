@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use super::variation::{ITALIC, SLANT, WEIGHT};
 use super::{
-    Face, Family, FontInstance, FontOrigin, FontRegistry, FontSnapshot, GlyphColor, Variation,
+    Face, Family, FontId, FontInstance, FontOrigin, FontRegistry, FontSnapshot, GlyphColor,
+    Variation,
 };
 use crate::ir::FontSynthesis;
 use crate::text::analysis::ScriptTag;
@@ -35,6 +36,7 @@ const GENERIC_FAMILIES: [&str; 13] = [
 // A small hot set covers repeated table/body styles without retaining arbitrary
 // user input or sharing a cache lock between render threads.
 const MAX_CHAINS: usize = 16;
+const MAX_CACHED_FAMILIES: usize = 64;
 
 thread_local! {
     static FONT_CHAINS: RefCell<ChainCache> = const { RefCell::new(ChainCache {
@@ -145,7 +147,8 @@ impl FontRegistry {
         let Some(snapshot) = self.snapshot() else {
             return uncached();
         };
-        if style.font_family.len() > 16
+        if self.families.len() > MAX_CACHED_FAMILIES
+            || style.font_family.len() > 16
             || style.font_variations.len() > 16
             || style.font_family.iter().any(|name| name.len() > 128)
         {
@@ -186,10 +189,14 @@ impl FontRegistry {
     fn build_font_chain(&self, style: &ParagraphStyle) -> FontChain {
         let mut faces: Vec<FontInstance> = Vec::new();
         let push = |faces: &mut Vec<FontInstance>, family: Option<&Family>| {
-            if let Some(instance) = family.and_then(|family| self.match_face(family, style))
-                && !faces.iter().any(|known| known.id == instance.id)
+            if let Some((id, face, slant)) =
+                family.and_then(|family| self.match_face(family, style))
+                && !faces.iter().any(|known| known.id == id)
             {
-                faces.push(instance);
+                faces.push(FontInstance {
+                    id,
+                    variation: Variation::for_style(&face.axes, style, slant),
+                });
             }
         };
         let default = self.default_family();
@@ -281,9 +288,12 @@ impl FontRegistry {
 
     /// CSS font matching within one family: the closest stretch first, then
     /// the closest slant, then the closest weight; the first registered face
-    /// wins a tie. A variable face becomes the instance at the requested
-    /// values, clamped to its axes.
-    fn match_face(&self, family: &Family, style: &ParagraphStyle) -> Option<FontInstance> {
+    /// wins a tie. The chosen slant is used to instantiate variable axes.
+    fn match_face(
+        &self,
+        family: &Family,
+        style: &ParagraphStyle,
+    ) -> Option<(FontId, &Face, FontStyle)> {
         let slant_order = match style.font_style {
             FontStyle::Normal => [FontStyle::Normal, FontStyle::Oblique, FontStyle::Italic],
             FontStyle::Italic => [FontStyle::Italic, FontStyle::Oblique, FontStyle::Normal],
@@ -311,10 +321,7 @@ impl FontRegistry {
                 a.0.total_cmp(&b.0)
                     .then_with(|| (a.1, a.2, a.3).cmp(&(b.1, b.2, b.3)))
             })?;
-        Some(FontInstance {
-            id,
-            variation: Variation::for_style(&face.axes, style, slant),
-        })
+        Some((id, face, slant))
     }
 }
 
