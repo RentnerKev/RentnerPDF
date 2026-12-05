@@ -42,12 +42,13 @@ use crate::table::TotalsContent;
 use crate::text::{TextContext, Typesetter};
 
 /// Count up to two emitted placements per candidate without materializing
-/// the display pages. Regions whose geometry can change per page are left
-/// to the ordinary inline path unless another part proves the repetition.
+/// the display pages. Candidates are sorted by asset slot. Regions whose
+/// geometry can change per page stay on the inline path unless another
+/// part proves the repetition.
 pub(super) fn count_images(
     tree: &BoxTree,
     pagination: &Pagination,
-    candidates: &mut std::collections::BTreeMap<u32, u8>,
+    candidates: &mut [(u32, u8)],
     cancel: &crate::cancel::CancelToken,
 ) -> Result<(), Error> {
     if candidates.is_empty() {
@@ -78,8 +79,8 @@ pub(super) fn count_images(
                 continue;
             }
             if let BoxKind::Image(leaf) = &node.kind
-                && let Some(count) = candidates.get_mut(&leaf.asset)
-                && *count < 2
+                && let Ok(index) = candidates.binary_search_by_key(&leaf.asset, |&(asset, _)| asset)
+                && candidates[index].1 < 2
                 && let Some((width, height)) = image_content_size(&node.layout)
             {
                 let placement = leaf.placement(width, height);
@@ -88,6 +89,7 @@ pub(super) fn count_images(
                     && placement.height.is_normal()
                     && placement.height > 0.0
                 {
+                    let count = &mut candidates[index].1;
                     *count += 1;
                     if *count == 2 {
                         unconfirmed -= 1;

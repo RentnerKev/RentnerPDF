@@ -596,8 +596,8 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                         })
                     })
                 };
-                let mut fill = self.fill(style, bbox, viewport)?;
-                let mut stroke = self.stroke(style, bbox, viewport)?;
+                let mut fill = self.fill(style, &bbox, viewport)?;
+                let mut stroke = self.stroke(style, &bbox, viewport)?;
                 // One paint: the opacity applies to it directly.
                 match (&mut fill, &mut stroke) {
                     (Some(fill), None) => {
@@ -863,12 +863,13 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     }
 
     /// A paint for an element with the bounding box `bbox`: the paint and
-    /// the alpha of its color.
-    pub(super) fn paint(
+    /// the alpha of its color. Shapes and text use the same paint resolver.
+    #[inline(never)]
+    fn paint(
         &mut self,
         spec: &PaintSpec,
         style: &Style,
-        bbox: impl FnOnce() -> Option<Rect>,
+        bbox: &dyn Fn() -> Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<(Paint, f32)>, Error> {
         match spec {
@@ -909,7 +910,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     pub(super) fn fill(
         &mut self,
         style: &Style,
-        bbox: impl FnOnce() -> Option<Rect>,
+        bbox: &dyn Fn() -> Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<VectorFill>, Error> {
         let Some((paint, alpha)) = self.paint(&style.fill, style, bbox, viewport)? else {
@@ -926,7 +927,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     pub(super) fn stroke(
         &mut self,
         style: &Style,
-        bbox: impl FnOnce() -> Option<Rect>,
+        bbox: &dyn Fn() -> Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<VectorStroke>, Error> {
         let width = self.resolve(style.stroke_width, Axis::Diagonal, style, viewport) as f32;

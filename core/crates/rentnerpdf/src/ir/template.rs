@@ -146,6 +146,52 @@ impl RegionSlot {
     }
 }
 
+struct Regions<'a> {
+    page: &'a Page,
+    index: usize,
+}
+
+impl<'a> Iterator for Regions<'a> {
+    type Item = (RegionSlot, &'a Node);
+
+    #[inline(never)]
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.index < 2 * (1 + VariantKind::ALL.len()) {
+            let index = self.index;
+            self.index += 1;
+            let kind = if index.is_multiple_of(2) {
+                RegionKind::Header
+            } else {
+                RegionKind::Footer
+            };
+            let variant = index
+                .checked_sub(2)
+                .map(|offset| VariantKind::ALL[offset / 2]);
+            let node = match variant {
+                Some(variant) => {
+                    let Some(page) = self.page.variant(variant) else {
+                        continue;
+                    };
+                    match kind {
+                        RegionKind::Header => page.header.get(),
+                        RegionKind::Footer => page.footer.get(),
+                    }
+                    .flatten()
+                    .map(Box::as_ref)
+                }
+                None => match kind {
+                    RegionKind::Header => self.page.header.as_deref(),
+                    RegionKind::Footer => self.page.footer.as_deref(),
+                },
+            };
+            if let Some(node) = node {
+                return Some((RegionSlot { variant, kind }, node));
+            }
+        }
+        None
+    }
+}
+
 impl Page {
     /// The variant of `kind`, if the template has one.
     pub(crate) fn variant(&self, kind: VariantKind) -> Option<&PageVariant> {
@@ -161,25 +207,10 @@ impl Page {
     /// fixed order: the template's header and footer, then those of `first`,
     /// `odd`, `even` and `last`.
     pub(crate) fn regions(&self) -> impl Iterator<Item = (RegionSlot, &Node)> {
-        let template = [
-            (None, RegionKind::Header, self.header.as_deref()),
-            (None, RegionKind::Footer, self.footer.as_deref()),
-        ];
-        let variants = VariantKind::ALL
-            .into_iter()
-            .filter_map(|kind| Some((kind, self.variant(kind)?)))
-            .flat_map(|(kind, variant)| {
-                let header = variant.header.get().flatten().map(Box::as_ref);
-                let footer = variant.footer.get().flatten().map(Box::as_ref);
-                [
-                    (Some(kind), RegionKind::Header, header),
-                    (Some(kind), RegionKind::Footer, footer),
-                ]
-            });
-        template
-            .into_iter()
-            .chain(variants)
-            .filter_map(|(variant, kind, node)| Some((RegionSlot { variant, kind }, node?)))
+        Regions {
+            page: self,
+            index: 0,
+        }
     }
 
     /// Every letterhead of the template and its variants with its IR path.

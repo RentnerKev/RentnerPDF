@@ -87,6 +87,8 @@ impl Error {
     /// An error of `code` without a path, for hosts such as the bindings
     /// that report failures of their own with the engine's codes.
     #[must_use]
+    #[cold]
+    #[inline(never)]
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
         Self(Box::new(ErrorInner {
             code,
@@ -98,6 +100,8 @@ impl Error {
 
     /// The `strict` mode error for a warning of `warning`'s code (see
     /// [`WarningCode::is_strict_error`]).
+    #[cold]
+    #[inline(never)]
     pub(crate) fn strict(warning: WarningCode, message: impl Into<String>) -> Self {
         debug_assert!(
             warning.is_strict_error(),
@@ -115,6 +119,8 @@ impl Error {
         error
     }
 
+    #[cold]
+    #[inline(never)]
     pub(crate) fn at(mut self, path: impl Into<String>) -> Self {
         self.0.path = Some(path.into());
         self

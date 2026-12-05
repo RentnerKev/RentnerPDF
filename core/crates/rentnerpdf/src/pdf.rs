@@ -22,7 +22,7 @@ mod svg_glyph;
 mod tags;
 mod vector;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::Range;
 use std::sync::Arc;
@@ -165,7 +165,8 @@ pub(crate) fn write(
     let mut asset_paths = Vec::new();
     // krilla fonts of variable font instances, made once per render.
     let mut pdf_fonts = vector::Fonts::new(fonts);
-    let mut svg_counts: BTreeMap<_, _> = assets
+    // Asset slots are already visited in index order for both lookups.
+    let mut svg_counts: Vec<_> = assets
         .svgs()
         .filter(|(_, svg)| vector::can_reuse(svg))
         .map(|(index, _)| (index, 0))
@@ -173,7 +174,7 @@ pub(crate) fn write(
     list.svg_placements(&mut svg_counts, cancel)?;
     // Counts only determine eligibility. Forms and their resources are first
     // registered when the normal page painter reaches that placement.
-    let mut svg_forms: BTreeMap<_, _> = svg_counts
+    let mut svg_forms: Vec<_> = svg_counts
         .into_iter()
         .filter_map(|(index, count)| (count >= 2).then_some((index, None)))
         .collect();
@@ -258,14 +259,11 @@ pub(crate) fn write(
                     let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
-                    draw_image(
-                        &mut surface,
-                        image,
-                        assets,
-                        location,
-                        &mut pdf_fonts,
-                        svg_forms.get_mut(&image.asset),
-                    )?;
+                    let form = svg_forms
+                        .binary_search_by_key(&image.asset, |(asset, _)| *asset)
+                        .ok()
+                        .map(|index| &mut svg_forms[index].1);
+                    draw_image(&mut surface, image, assets, location, &mut pdf_fonts, form)?;
                 }
                 DisplayItem::PdfPage(embedded) => {
                     asset_paths.push(embedded.path.clone());

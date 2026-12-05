@@ -403,6 +403,7 @@ struct Analysis {
     glyph_text: bool,
 }
 
+#[inline(never)]
 fn analyze(
     document: &Document<'_>,
     limits: &Limits,
@@ -516,6 +517,7 @@ fn markup_warning(warnings: &mut Vec<&'static str>, warning: &'static str) {
     }
 }
 
+#[inline(never)]
 fn match_styles<'a>(
     document: &Document<'_>,
     analysis: &'a Analysis,
@@ -527,6 +529,7 @@ fn match_styles<'a>(
     Ok((sheet.match_all(document, analysis.depth)?, sheet.skipped))
 }
 
+#[inline(never)]
 fn draw(
     document: &Document<'_>,
     analysis: &Analysis,

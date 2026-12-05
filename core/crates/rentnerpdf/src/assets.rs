@@ -220,12 +220,15 @@ pub(crate) fn load(
         redraw: document.standards.first().map(|standard| standard.as_str()),
         pngs: Vec::new(),
         png_pixels: 0,
+        #[cfg(not(target_arch = "wasm32"))]
         svgs: Vec::new(),
+        #[cfg(not(target_arch = "wasm32"))]
         svg_bytes: 0,
     };
     let visited = loader.pages(document);
     // An earlier queued decode may fail before the traversal's own error.
     loader.flush_pngs()?;
+    #[cfg(not(target_arch = "wasm32"))]
     loader.flush_svgs()?;
     visited?;
     for (index, attachment) in document.attachments.iter().enumerate() {
@@ -253,7 +256,9 @@ struct Loader<'a> {
     redraw: Option<&'static str>,
     pngs: Vec<PngJob>,
     png_pixels: u64,
+    #[cfg(not(target_arch = "wasm32"))]
     svgs: Vec<SvgJob>,
+    #[cfg(not(target_arch = "wasm32"))]
     svg_bytes: usize,
 }
 
@@ -262,7 +267,9 @@ struct Loader<'a> {
 const MIN_BATCH_PNG_PIXELS: u64 = 4_096;
 const MAX_BATCH_PNG_PIXELS: u64 = 2_000_000;
 const MAX_BATCH_PNGS: usize = 24;
+#[cfg(not(target_arch = "wasm32"))]
 const MAX_BATCH_SVG_BYTES: usize = 256 * 1024;
+#[cfg(not(target_arch = "wasm32"))]
 const MAX_BATCH_SVGS: usize = 8;
 
 struct PngJob {
@@ -273,6 +280,7 @@ struct PngJob {
     key: Option<cache::Key>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct SvgJob {
     slot: usize,
     path: String,
@@ -467,6 +475,7 @@ impl Loader<'_> {
             self.flush_pngs()?;
         }
         let slot = usize::try_from(index).unwrap_or(usize::MAX);
+        #[cfg(not(target_arch = "wasm32"))]
         if kind != Kind::Svg || self.svgs.iter().any(|job| job.slot == slot) {
             self.flush_svgs()?;
         }
@@ -498,6 +507,7 @@ impl Loader<'_> {
         if kind == Kind::Raster {
             return self.raster(slot, bytes);
         }
+        #[cfg(not(target_arch = "wasm32"))]
         let bytes = if kind == Kind::Svg {
             let Some(bytes) = self.queue_svg(slot, bytes)? else {
                 return Ok(());
@@ -567,6 +577,7 @@ impl Loader<'_> {
 
     /// Vector-only documents have no raster pixel charge shared with earlier
     /// assets. An XML name cannot hide "image" or "text" in an entity.
+    #[cfg(not(target_arch = "wasm32"))]
     fn queue_svg(&mut self, slot: usize, bytes: Vec<u8>) -> Result<Option<Vec<u8>>, Error> {
         let context = self.context;
         if !(1024..=MAX_BATCH_SVG_BYTES).contains(&bytes.len())
@@ -601,6 +612,7 @@ impl Loader<'_> {
         Ok(None)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn flush_svgs(&mut self) -> Result<(), Error> {
         if self.svgs.is_empty() {
             return Ok(());

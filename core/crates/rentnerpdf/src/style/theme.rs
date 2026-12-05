@@ -72,8 +72,10 @@ struct BuiltInColor {
 /// A custom theme can reuse a built-in color when its final resolved value
 /// exactly matches the built-in literal. Resets and variable resolution still
 /// run before this lookup, and the cache contains only built-in tokens.
-static BUILT_IN_COLORS: LazyLock<HashMap<&str, BuiltInColor>> = LazyLock::new(|| {
+static BUILT_IN_COLORS: LazyLock<Vec<(&str, BuiltInColor)>> = LazyLock::new(|| {
     let source = &BUILT_IN.0;
+    // Theme names are already sorted. Stripping their common prefix preserves
+    // that order for the lookups during classification.
     source
         .theme_names()
         .into_iter()
@@ -90,6 +92,13 @@ static BUILT_IN_COLORS: LazyLock<HashMap<&str, BuiltInColor>> = LazyLock::new(||
         })
         .collect()
 });
+
+fn built_in_color(name: &str) -> Option<&'static BuiltInColor> {
+    let index = BUILT_IN_COLORS
+        .binary_search_by(|(token, _)| token.cmp(&name))
+        .ok()?;
+    Some(&BUILT_IN_COLORS[index].1)
+}
 
 /// A `--text-*` token with its paired properties.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -287,7 +296,7 @@ impl Theme {
             return true;
         };
         if let Some(color) = key.strip_prefix("color-") {
-            let parsed = match BUILT_IN_COLORS.get(color) {
+            let parsed = match built_in_color(color) {
                 Some(built_in) if value == built_in.value => {
                     *built_in.parsed.get_or_init(|| parse_color(value).ok())
                 }

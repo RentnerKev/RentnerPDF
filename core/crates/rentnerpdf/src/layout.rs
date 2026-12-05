@@ -87,7 +87,7 @@ pub(crate) struct Prepared {
 impl Prepared {
     pub(crate) fn svg_placements(
         &self,
-        candidates: &mut std::collections::BTreeMap<u32, u8>,
+        candidates: &mut [(u32, u8)],
         cancel: &crate::cancel::CancelToken,
     ) -> Result<(), Error> {
         paint::count_images(&self.tree, &self.pagination, candidates, cancel)

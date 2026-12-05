@@ -71,11 +71,11 @@ fn invalid(text: &str) -> ColorError {
     ColorError::Invalid(text.to_owned())
 }
 
-fn lowercase<'a>(text: &str, buffer: &'a mut [u8]) -> Option<&'a str> {
+fn lowercase<'a>(text: &str, buffer: &'a mut [u8]) -> Option<&'a [u8]> {
     let bytes = buffer.get_mut(..text.len())?;
     bytes.copy_from_slice(text.as_bytes());
     bytes.make_ascii_lowercase();
-    std::str::from_utf8(bytes).ok()
+    Some(bytes)
 }
 
 fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
@@ -88,22 +88,25 @@ fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
         });
     }
     if let Some(open) = text.find('(') {
+        let function = text.get(..open).ok_or_else(|| invalid(text))?;
         let mut buffer = [0; "light-dark".len()];
-        let name = lowercase(text.get(..open).unwrap_or_default(), &mut buffer)
-            .ok_or_else(|| invalid(text))?;
-        let arguments = function_arguments(text, name).ok_or_else(|| invalid(text))?;
+        let name = lowercase(function, &mut buffer).ok_or_else(|| invalid(text))?;
+        let arguments = function_arguments(text, function).ok_or_else(|| invalid(text))?;
         return match name {
-            "rgb" | "rgba" => parse_rgb(arguments).ok_or_else(|| invalid(text)),
-            "hsl" | "hsla" => parse_hsl(arguments).ok_or_else(|| invalid(text)),
-            "oklch" => parse_oklch(arguments).ok_or_else(|| invalid(text)),
-            "oklab" => parse_oklab(arguments).ok_or_else(|| invalid(text)),
-            "color-mix" if depth < MAX_MIX_DEPTH => parse_mix(arguments, depth + 1),
-            "color-mix" => Err(ColorError::Unsupported(
+            b"rgb" | b"rgba" => parse_rgb(arguments).ok_or_else(|| invalid(text)),
+            b"hsl" | b"hsla" => parse_hsl(arguments).ok_or_else(|| invalid(text)),
+            b"oklch" => parse_oklch(arguments).ok_or_else(|| invalid(text)),
+            b"oklab" => parse_oklab(arguments).ok_or_else(|| invalid(text)),
+            b"color-mix" if depth < MAX_MIX_DEPTH => parse_mix(arguments, depth + 1),
+            b"color-mix" => Err(ColorError::Unsupported(
                 "color-mix() nested too deeply".into(),
             )),
-            "lab" | "lch" | "hwb" | "color" | "light-dark" | "url" | "var" => Err(
-                ColorError::Unsupported(format!("{name}() is not supported in PDF colors")),
-            ),
+            b"lab" | b"lch" | b"hwb" | b"color" | b"light-dark" | b"url" | b"var" => {
+                let name = function.to_ascii_lowercase();
+                Err(ColorError::Unsupported(format!(
+                    "{name}() is not supported in PDF colors"
+                )))
+            }
             _ => Err(invalid(text)),
         };
     }
@@ -141,12 +144,12 @@ fn component(text: &str) -> Option<Component> {
     let value = f64::from(value);
     let mut buffer = [0; "grad".len()];
     Some(match lowercase(unit, &mut buffer)? {
-        "" => Component::Number(value),
-        "%" => Component::Percent(value),
-        "deg" => Component::Angle(value),
-        "rad" => Component::Angle(value.to_degrees()),
-        "grad" => Component::Angle(value * 0.9),
-        "turn" => Component::Angle(value * 360.0),
+        b"" => Component::Number(value),
+        b"%" => Component::Percent(value),
+        b"deg" => Component::Angle(value),
+        b"rad" => Component::Angle(value.to_degrees()),
+        b"grad" => Component::Angle(value * 0.9),
+        b"turn" => Component::Angle(value * 360.0),
         _ => return None,
     })
 }
@@ -299,10 +302,10 @@ fn parse_mix(arguments: &str, depth: usize) -> Result<Parsed, ColorError> {
     };
     let mut buffer = [0; "srgb-linear".len()];
     let space = match lowercase(name, &mut buffer) {
-        Some("srgb") => MixSpace::Srgb,
-        Some("srgb-linear") => MixSpace::SrgbLinear,
-        Some("oklab") => MixSpace::Oklab,
-        Some("oklch") => MixSpace::Oklch,
+        Some(b"srgb") => MixSpace::Srgb,
+        Some(b"srgb-linear") => MixSpace::SrgbLinear,
+        Some(b"oklab") => MixSpace::Oklab,
+        Some(b"oklch") => MixSpace::Oklch,
         _ => {
             let name = name.to_ascii_lowercase();
             return Err(ColorError::Unsupported(format!(

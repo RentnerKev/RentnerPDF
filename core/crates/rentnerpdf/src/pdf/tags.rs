@@ -8,7 +8,7 @@
 //! marks; keys it does not place (none, by construction) are appended to the
 //! document element instead of failing the export.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::mem;
 use std::num::{NonZeroU16, NonZeroU32};
 
@@ -182,7 +182,7 @@ pub(super) fn tag_tree(structure: &Structure, leaves: Leaves, lang: Option<&str>
     let mut builder = TreeBuilder {
         structure,
         leaves,
-        header_ids: HashMap::new(),
+        header_ids: HeaderIds::default(),
     };
     for kid in &structure.roots {
         builder.append(*kid, &mut tree.children);
@@ -196,7 +196,7 @@ pub(super) fn tag_tree(structure: &Structure, leaves: Leaves, lang: Option<&str>
 struct TreeBuilder<'a> {
     structure: &'a Structure,
     leaves: Leaves,
-    header_ids: HashMap<usize, TagId>,
+    header_ids: HeaderIds,
 }
 
 impl TreeBuilder<'_> {
@@ -251,12 +251,7 @@ fn span(value: u32) -> Option<NonZeroU32> {
 }
 
 /// krilla's tag for an element kind.
-fn tag_kind(
-    index: usize,
-    kind: &ElementKind,
-    alt: Option<&str>,
-    ids: &mut HashMap<usize, TagId>,
-) -> TagKind {
+fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>, ids: &mut HeaderIds) -> TagKind {
     match kind {
         ElementKind::Part => Tag::Part.into(),
         ElementKind::Section => Tag::Section.into(),
@@ -309,7 +304,7 @@ fn tag_kind(
                 HeaderScope::Both => TableHeaderScope::Both,
             };
             Tag::TH(scope)
-                .with_id(has_id.then(|| header_id(ids, index)))
+                .with_id(has_id.then(|| ids.get(index)))
                 .with_headers(headers.as_deref().map(|headers| header_ids(ids, headers)))
                 .with_row_span(span(*row_span))
                 .with_col_span(span(*col_span))
@@ -328,17 +323,36 @@ fn tag_kind(
     }
 }
 
-fn header_id(ids: &mut HashMap<usize, TagId>, index: usize) -> TagId {
-    ids.entry(index)
-        .or_insert_with(|| TagId::from(format!("TH{index}").into_bytes()))
-        .clone()
+#[derive(Default)]
+struct HeaderIds {
+    // Consecutive rows often link to the same header IDs. Recompute on a
+    // collision so the cache stays bounded independently of document size.
+    slots: Vec<Option<(usize, TagId)>>,
+}
+
+impl HeaderIds {
+    fn get(&mut self, index: usize) -> TagId {
+        const SLOTS: usize = 64;
+        if self.slots.is_empty() {
+            self.slots.resize_with(SLOTS, || None);
+        }
+        let slot = &mut self.slots[(index ^ (index >> 6)) % SLOTS];
+        if let Some((cached, id)) = slot
+            && *cached == index
+        {
+            return id.clone();
+        }
+        let id = TagId::from(format!("TH{index}").into_bytes());
+        *slot = Some((index, id.clone()));
+        id
+    }
 }
 
 fn header_ids<'a>(
-    ids: &'a mut HashMap<usize, TagId>,
+    ids: &'a mut HeaderIds,
     headers: &'a [usize],
 ) -> impl Iterator<Item = TagId> + 'a {
-    headers.iter().map(move |&index| header_id(ids, index))
+    headers.iter().map(move |&index| ids.get(index))
 }
 
 #[cfg(test)]

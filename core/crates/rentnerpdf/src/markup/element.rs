@@ -179,12 +179,16 @@ fn invalid(message: String) -> Error {
     Error::new(ErrorCode::InvalidDocument, message)
 }
 
+type AttributeResult = Option<Result<(), ValueError>>;
+
 /// Reads an element's attributes: `field` sets the IR field of a known
-/// name and returns `None` for unknown names. Duplicates are errors.
+/// name and returns `None` for unknown names. Share duplicate and error
+/// handling across all element types.
+#[inline(never)]
 fn read<'a>(
     kind: Kind,
     attributes: Attributes<'a, '_>,
-    mut field: impl FnMut(&str, &'a str) -> Option<Result<(), ValueError>>,
+    field: &mut dyn FnMut(&str, &'a str) -> AttributeResult,
 ) -> Result<Debug<'a>, Error> {
     let tag = kind.tag();
     let mut debug = None;
@@ -236,7 +240,7 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
         factur_x: None,
         tagged: None,
     };
-    let debug = read(Kind::Document, attributes, |name, value| {
+    let debug = read(Kind::Document, attributes, &mut |name, value| {
         Some(match name {
             "tagged" => set(&mut document.tagged, values::boolean(value)),
             "hyphenation" => set(&mut document.hyphenation, values::json(value)),
@@ -303,7 +307,7 @@ pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a
         mirror_margins: None,
         children: Vec::new(),
     };
-    let debug = read(Kind::Page, attributes, |name, value| {
+    let debug = read(Kind::Page, attributes, &mut |name, value| {
         Some(match name {
             "size" => page_size(value).map(|size| page.size = size),
             "orientation" => {
@@ -326,7 +330,7 @@ pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a
 
 pub(super) fn slot(attributes: Attributes<'_, '_>) -> Result<SlotName, Error> {
     let mut slot = None;
-    read(Kind::Slot, attributes, |name, value| {
+    read(Kind::Slot, attributes, &mut |name, value| {
         Some(match name {
             "name" => SlotName::parse(value)
                 .map(|name| slot = Some(name))
@@ -344,7 +348,7 @@ pub(super) fn slot(attributes: Attributes<'_, '_>) -> Result<SlotName, Error> {
 
 pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debug<'a>), Error> {
     let mut view = ViewNode::default();
-    let debug = read(Kind::View, attributes, |name, value| {
+    let debug = read(Kind::View, attributes, &mut |name, value| {
         Some(match name {
             "class" => set(&mut view.class_name, values::string(value)),
             "style-json" => set(&mut view.style, values::json(value)),
@@ -375,7 +379,7 @@ pub(super) fn text<'a>(attributes: Attributes<'a, '_>) -> Result<(TextNode, Debu
         bookmark: None,
         markers: Vec::new(),
     };
-    let debug = read(Kind::Text, attributes, |name, value| {
+    let debug = read(Kind::Text, attributes, &mut |name, value| {
         Some(match name {
             "class" => set(&mut text.class_name, values::string(value)),
             "style-json" => set(&mut text.style, values::json(value)),
@@ -410,7 +414,7 @@ fn replaced<'a>(
     attributes: Attributes<'a, '_>,
 ) -> Result<(Replaced, Debug<'a>), Error> {
     let mut node = Replaced::default();
-    let debug = read(kind, attributes, |name, value| {
+    let debug = read(kind, attributes, &mut |name, value| {
         Some(match name {
             "asset" => set(&mut node.asset, values::integer(value, false)),
             "alt" => set(&mut node.alt, values::string(value)),
@@ -463,7 +467,7 @@ pub(super) fn svg<'a>(attributes: Attributes<'a, '_>) -> Result<(SvgNode, Debug<
 
 pub(super) fn table<'a>(attributes: Attributes<'a, '_>) -> Result<(TableNode, Debug<'a>), Error> {
     let mut table = TableNode::default();
-    let debug = read(Kind::Table, attributes, |name, value| {
+    let debug = read(Kind::Table, attributes, &mut |name, value| {
         Some(match name {
             "class" => set(&mut table.class_name, values::string(value)),
             "style-json" => set(&mut table.style, values::json(value)),
@@ -491,7 +495,7 @@ pub(super) fn table<'a>(attributes: Attributes<'a, '_>) -> Result<(TableNode, De
 
 pub(super) fn row<'a>(attributes: Attributes<'a, '_>) -> Result<(RowNode, Debug<'a>), Error> {
     let mut row = RowNode::default();
-    let debug = read(Kind::Row, attributes, |name, value| {
+    let debug = read(Kind::Row, attributes, &mut |name, value| {
         Some(match name {
             "header" => set(&mut row.header, values::boolean(value)),
             "footer" => set(&mut row.footer, values::boolean(value)),
@@ -511,7 +515,7 @@ pub(super) fn cell<'a>(
 ) -> Result<(CellNode, Option<u32>, Debug<'a>), Error> {
     let mut cell = CellNode::default();
     let mut column = None;
-    let debug = read(Kind::Cell, attributes, |name, value| {
+    let debug = read(Kind::Cell, attributes, &mut |name, value| {
         Some(match name {
             "column" => set(&mut column, values::integer(value, false)),
             "col-span" => set(&mut cell.col_span, values::integer(value, false)),
@@ -536,7 +540,7 @@ pub(super) fn placeholder<'a>(
     match kind {
         Kind::PageNumber => {
             let mut field = PageNumberField::default();
-            let debug = read(kind, attributes, |name, value| {
+            let debug = read(kind, attributes, &mut |name, value| {
                 Some(match name {
                     "format" => set(&mut field.format, values::keyword(value)),
                     _ => return None,
@@ -546,7 +550,7 @@ pub(super) fn placeholder<'a>(
         }
         Kind::PageReference => {
             let (mut reference_target, mut format) = (None, None);
-            let debug = read(kind, attributes, |name, value| {
+            let debug = read(kind, attributes, &mut |name, value| {
                 Some(match name {
                     "target" => set(&mut reference_target, values::string(value)),
                     "format" => set(&mut format, values::keyword(value)),
@@ -561,7 +565,7 @@ pub(super) fn placeholder<'a>(
         }
         Kind::TotalPages => {
             let mut field = TotalPagesField::default();
-            let debug = read(kind, attributes, |name, value| {
+            let debug = read(kind, attributes, &mut |name, value| {
                 Some(match name {
                     "scope" => set(&mut field.scope, values::keyword(value)),
                     "format" => set(&mut field.format, values::keyword(value)),
@@ -572,7 +576,7 @@ pub(super) fn placeholder<'a>(
         }
         _ => {
             let (mut marker_name, mut select) = (None, None);
-            let debug = read(kind, attributes, |name, value| {
+            let debug = read(kind, attributes, &mut |name, value| {
                 Some(match name {
                     "name" => set(&mut marker_name, values::string(value)),
                     "select" => set(&mut select, values::keyword(value)),

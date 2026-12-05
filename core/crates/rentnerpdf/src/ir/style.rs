@@ -39,26 +39,48 @@ pub enum FontStretch {
 
 impl<'de> Deserialize<'de> for StyleLength {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(StyleValue("StyleLength", Self::Points, Self::Css))
+        Ok(match read_style_scalar(deserializer, "StyleLength")? {
+            StyleScalar::Number(value) => Self::Points(value),
+            StyleScalar::Css(value) => Self::Css(value),
+        })
     }
 }
 
 impl<'de> Deserialize<'de> for LineHeight {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(StyleValue("LineHeight", Self::Multiplier, Self::Css))
+        Ok(match read_style_scalar(deserializer, "LineHeight")? {
+            StyleScalar::Number(value) => Self::Multiplier(value),
+            StyleScalar::Css(value) => Self::Css(value),
+        })
     }
 }
 
 impl<'de> Deserialize<'de> for FontStretch {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(StyleValue("FontStretch", Self::Percent, Self::Css))
+        Ok(match read_style_scalar(deserializer, "FontStretch")? {
+            StyleScalar::Number(value) => Self::Percent(value),
+            StyleScalar::Css(value) => Self::Css(value),
+        })
     }
 }
 
-/// Reads the scalar directly without buffering it to try both variants.
-struct StyleValue<T>(&'static str, fn(f32) -> T, fn(String) -> T);
+enum StyleScalar {
+    Number(f32),
+    Css(String),
+}
 
-impl<T> StyleValue<T> {
+/// Share the scalar decoding and error paths across the three style types.
+#[inline(never)]
+fn read_style_scalar<'de, D: Deserializer<'de>>(
+    deserializer: D,
+    name: &'static str,
+) -> Result<StyleScalar, D::Error> {
+    deserializer.deserialize_any(StyleValue(name))
+}
+
+struct StyleValue(&'static str);
+
+impl StyleValue {
     fn invalid<E: Error>(&self) -> E {
         E::custom(format_args!(
             "data did not match any variant of untagged enum {}",
@@ -67,66 +89,66 @@ impl<T> StyleValue<T> {
     }
 }
 
-impl<'de, T> Visitor<'de> for StyleValue<T> {
-    type Value = T;
+impl<'de> Visitor<'de> for StyleValue {
+    type Value = StyleScalar;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("a number or a string")
     }
 
-    fn visit_f32<E: Error>(self, value: f32) -> Result<T, E> {
-        Ok((self.1)(value))
+    fn visit_f32<E: Error>(self, value: f32) -> Result<Self::Value, E> {
+        Ok(StyleScalar::Number(value))
     }
 
-    fn visit_f64<E: Error>(self, value: f64) -> Result<T, E> {
+    fn visit_f64<E: Error>(self, value: f64) -> Result<Self::Value, E> {
         self.visit_f32(value as f32)
     }
 
-    fn visit_i64<E: Error>(self, value: i64) -> Result<T, E> {
+    fn visit_i64<E: Error>(self, value: i64) -> Result<Self::Value, E> {
         self.visit_f32(value as f32)
     }
 
-    fn visit_u64<E: Error>(self, value: u64) -> Result<T, E> {
+    fn visit_u64<E: Error>(self, value: u64) -> Result<Self::Value, E> {
         self.visit_f32(value as f32)
     }
 
-    fn visit_str<E: Error>(self, value: &str) -> Result<T, E> {
+    fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
         self.visit_string(value.to_owned())
     }
 
-    fn visit_string<E: Error>(self, value: String) -> Result<T, E> {
-        Ok((self.2)(value))
+    fn visit_string<E: Error>(self, value: String) -> Result<Self::Value, E> {
+        Ok(StyleScalar::Css(value))
     }
 
-    fn visit_char<E: Error>(self, _: char) -> Result<T, E> {
+    fn visit_char<E: Error>(self, _: char) -> Result<Self::Value, E> {
         Err(self.invalid())
     }
 
-    fn visit_bytes<E: Error>(self, value: &[u8]) -> Result<T, E> {
+    fn visit_bytes<E: Error>(self, value: &[u8]) -> Result<Self::Value, E> {
         let value = std::str::from_utf8(value).map_err(|_| self.invalid())?;
         self.visit_str(value)
     }
 
-    fn visit_byte_buf<E: Error>(self, value: Vec<u8>) -> Result<T, E> {
+    fn visit_byte_buf<E: Error>(self, value: Vec<u8>) -> Result<Self::Value, E> {
         let value = String::from_utf8(value).map_err(|_| self.invalid())?;
         self.visit_string(value)
     }
 
-    fn visit_bool<E: Error>(self, _: bool) -> Result<T, E> {
+    fn visit_bool<E: Error>(self, _: bool) -> Result<Self::Value, E> {
         Err(self.invalid())
     }
 
-    fn visit_unit<E: Error>(self) -> Result<T, E> {
+    fn visit_unit<E: Error>(self) -> Result<Self::Value, E> {
         Err(self.invalid())
     }
 
-    fn visit_seq<A: SeqAccess<'de>>(self, mut values: A) -> Result<T, A::Error> {
+    fn visit_seq<A: SeqAccess<'de>>(self, mut values: A) -> Result<Self::Value, A::Error> {
         // Keep malformed-value errors and the position after a valid array.
         while values.next_element::<IgnoredAny>()?.is_some() {}
         Err(self.invalid())
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut values: A) -> Result<T, A::Error> {
+    fn visit_map<A: MapAccess<'de>>(self, mut values: A) -> Result<Self::Value, A::Error> {
         while values.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
         Err(self.invalid())
     }

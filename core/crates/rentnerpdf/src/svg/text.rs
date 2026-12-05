@@ -270,8 +270,8 @@ impl Converter<'_, '_, '_> {
                 )
             } else {
                 (
-                    self.fill(&style, || Some(bounds), viewport)?,
-                    self.stroke(&style, || Some(bounds), viewport)?,
+                    self.fill(&style, &|| Some(bounds), viewport)?,
+                    self.stroke(&style, &|| Some(bounds), viewport)?,
                 )
             };
             if fill.is_none() && stroke.is_none() {
