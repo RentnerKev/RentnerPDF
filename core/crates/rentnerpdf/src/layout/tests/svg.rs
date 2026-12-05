@@ -3,7 +3,7 @@
 //! `object-fit` or `object-position` say otherwise.
 
 use super::try_lay_out_with_assets;
-use crate::display::{DisplayItem, ImageItem};
+use crate::display::DisplayItem;
 use crate::limits::Limits;
 
 /// The image item of a page 200 pt wide with one SVG node.
@@ -18,18 +18,16 @@ fn place(class: &str, svg: &str) -> (f32, f32, f32, f32, bool) {
         .expect("layout");
     let display = laid.display();
     let page = display.pages.first().expect("one page");
-    let Some(DisplayItem::Image(ImageItem {
-        x,
-        y,
-        width,
-        height,
-        clip,
-        ..
-    })) = page.items.first()
-    else {
+    let Some(DisplayItem::Image(image)) = page.items.first() else {
         panic!("one image item");
     };
-    (*x, *y, *width, *height, clip.is_some())
+    (
+        image.x,
+        image.y,
+        image.width,
+        image.height,
+        image.clip.is_some(),
+    )
 }
 
 fn assert_place(actual: (f32, f32, f32, f32, bool), expected: (f32, f32, f32, f32, bool)) {

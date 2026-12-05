@@ -20,7 +20,7 @@ use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, Sh
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fallback::Fallback;
 use super::fonts::{Face, FontChain, FontInstance, FontRegistry, FontSnapshot};
-use super::model::{Cluster, Glyph, Run, ShapedParagraph};
+use super::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::{NumericVariants, ParagraphStyle};
 use crate::error::{Error, ErrorCode};
@@ -416,17 +416,16 @@ fn push_hard_break(
     let run = paragraph.runs.len();
     let cluster = paragraph.clusters.len();
     let glyph = paragraph.glyphs.len();
-    paragraph.clusters.push(Cluster {
-        text: analysis.offsets[index]..analysis.offsets[index + 1],
-        glyphs: glyph..glyph,
-        advance: 0.0,
+    let flags = ClusterFlags::HARD_BREAK
+        .with(ClusterFlags::HANGING, true)
+        .with(ClusterFlags::BREAK_BEFORE, analysis.break_before[index]);
+    paragraph.clusters.push(Cluster::new(
+        analysis.offsets[index]..analysis.offsets[index + 1],
+        glyph..glyph,
         run,
-        break_before: analysis.break_before[index],
-        gap_before: false,
-        hard_break: true,
-        hanging: true,
-        hyphen: false,
-    });
+        0.0,
+        flags,
+    ));
     paragraph.runs.push(Run {
         font: font.id,
         variation: font.variation.clone(),
@@ -549,25 +548,30 @@ fn shape_run(
             ));
         }
         let gap_before = paragraph.clusters.last().is_some_and(|previous| {
-            previous.text.end == start
-                && !previous.glyphs.is_empty()
-                && analysis.expansion_gap_before(char_index, previous.text.start)
+            let previous_text = previous.text();
+            previous_text.end == start
+                && !previous.glyphs().is_empty()
+                && analysis.expansion_gap_before(char_index, previous_text.start)
         });
-        paragraph.clusters.push(Cluster {
-            text: start..end,
-            glyphs: glyph_start..paragraph.glyphs.len(),
-            advance: advance * context.size + spacing,
+        let hanging = if analysis.ascii {
+            text.as_bytes()[start..end].iter().all(|&byte| byte == b' ')
+        } else {
+            text[start..end].chars().all(is_hanging_space)
+        };
+        let flags = ClusterFlags::default()
+            .with(
+                ClusterFlags::BREAK_BEFORE,
+                analysis.break_before[char_index],
+            )
+            .with(ClusterFlags::GAP_BEFORE, gap_before)
+            .with(ClusterFlags::HANGING, hanging);
+        paragraph.clusters.push(Cluster::new(
+            start..end,
+            glyph_start..paragraph.glyphs.len(),
             run,
-            break_before: analysis.break_before[char_index],
-            gap_before,
-            hard_break: false,
-            hanging: if analysis.ascii {
-                text.as_bytes()[start..end].iter().all(|&byte| byte == b' ')
-            } else {
-                text[start..end].chars().all(is_hanging_space)
-            },
-            hyphen: false,
-        });
+            advance * context.size + spacing,
+            flags,
+        ));
     }
     paragraph.runs.push(Run {
         font: font.id,

@@ -47,7 +47,7 @@ use std::collections::HashSet;
 
 use crate::assets::Assets;
 use crate::diagnostic::WrapDiagnostic;
-use crate::display::DisplayList;
+use crate::display::{Anchor, DisplayPage, OutlineEntry, Structure};
 use crate::error::{Error, ErrorCode};
 use crate::ir::Document;
 use crate::parallel::Parallel;
@@ -58,7 +58,7 @@ use fields::Facts;
 use flow::EPSILON;
 use paginate::{Pagination, paginate};
 use paint::paint;
-use regions::{RegionPaint, paint_regions};
+use regions::{RegionMeasurements, measure_regions};
 use template::{Area, Place};
 use tree::BoxTree;
 
@@ -70,32 +70,57 @@ const MAX_PASSES: usize = 3;
 /// passes. A document with references must reach a fixed point before output.
 const MAX_REFERENCE_PASSES: usize = 8;
 
-pub(crate) struct LayoutOutput {
-    pub(crate) display: DisplayList,
+/// Final layout. The writer consumes it while painting, releasing the tree,
+/// pagination and text before krilla serializes the finished document.
+pub(crate) struct Prepared {
+    tree: BoxTree,
+    pagination: Pagination,
+    facts: Facts,
+    tags: Option<structure::Tagging>,
+    totals: Vec<text::TextLeaf>,
+    pub(crate) anchors: Vec<Anchor>,
+    pub(crate) outline: Vec<OutlineEntry>,
     pub(crate) diagnostics: Vec<WrapDiagnostic>,
-    /// `MISSING_GLYPH` warnings, in document order.
     pub(crate) warnings: Vec<Warning>,
 }
 
-/// Lays out and paginates `document`.
-///
-/// # Errors
-///
-/// Font errors of text nodes (with their IR path),
-/// [`ErrorCode::LimitExceeded`](crate::ErrorCode::LimitExceeded) beyond
-/// `limits.max_pages` pages or `limits.max_text_bytes` in a text,
-/// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) when a
-/// header and footer leave no room for content, a visible page reference has
-/// no placed target or its layout does not converge, and
-/// [`ErrorCode::Aborted`](crate::ErrorCode::Aborted) once the render is
-/// cancelled (checked for every paragraph and page).
-pub(crate) fn layout(
+impl Prepared {
+    pub(crate) fn page_count(&self) -> usize {
+        self.pagination.pages.len()
+    }
+
+    pub(crate) fn page_size(&self, index: usize) -> Option<(f32, f32)> {
+        let template = self
+            .tree
+            .templates
+            .get(self.pagination.pages.get(index)?.template)?;
+        Some((template.width, template.height))
+    }
+
+    pub(crate) fn paint(
+        mut self,
+        text: TextContext<'_>,
+        emit: impl FnMut(usize, DisplayPage),
+    ) -> Result<Option<Structure>, Error> {
+        paint(
+            &mut self.tree,
+            &self.pagination,
+            &self.totals,
+            &self.facts,
+            text,
+            self.tags,
+            emit,
+        )
+    }
+}
+
+pub(crate) fn prepare(
     document: &Document,
     styles: DocumentStyles,
     text: TextContext<'_>,
     parallel: Parallel<'_>,
     assets: &Assets,
-) -> Result<LayoutOutput, Error> {
+) -> Result<Prepared, Error> {
     let Run {
         tree,
         mut pagination,
@@ -103,11 +128,12 @@ pub(crate) fn layout(
         regions,
         final_fields,
     } = run(document, styles, text, parallel, assets)?;
-    let tagging = document
+    let tags = document
         .is_tagged()
-        .then(|| structure::build(&tree, document.meta.lang.as_deref(), final_fields, &regions));
-    let texts = table::shape_totals(&tree, &mut pagination, text)?;
-    let display = paint(&tree, &pagination, &texts, regions, &facts, text, tagging)?;
+        .then(|| structure::build(&tree, document.meta.lang.as_deref(), final_fields));
+    let totals = table::shape_totals(&tree, &mut pagination, text, parallel)?;
+    let (anchors, outline) =
+        placements::navigation(&tree, &pagination, regions.positions, text.cancel)?;
     let diagnostics = pagination
         .diagnostics
         .iter()
@@ -119,10 +145,44 @@ pub(crate) fn layout(
             )
         })
         .collect();
-    Ok(LayoutOutput {
-        display,
+    let warnings = missing_glyphs(&tree);
+    Ok(Prepared {
+        tree,
+        pagination,
+        facts,
+        tags,
+        totals,
+        anchors,
+        outline,
         diagnostics,
-        warnings: missing_glyphs(&tree),
+        warnings,
+    })
+}
+
+#[cfg(test)]
+struct LayoutOutput {
+    display: crate::display::DisplayList,
+}
+
+#[cfg(test)]
+fn layout(
+    document: &Document,
+    styles: DocumentStyles,
+    text: TextContext<'_>,
+    parallel: Parallel<'_>,
+    assets: &Assets,
+) -> Result<LayoutOutput, Error> {
+    let mut layout = prepare(document, styles, text, parallel, assets)?;
+    let anchors = std::mem::take(&mut layout.anchors);
+    let outline = std::mem::take(&mut layout.outline);
+    let mut pages = Vec::new();
+    layout.paint(text, |_, page| pages.push(page))?;
+    Ok(LayoutOutput {
+        display: crate::display::DisplayList {
+            pages,
+            anchors,
+            outline,
+        },
     })
 }
 
@@ -167,12 +227,12 @@ fn missing_glyphs(tree: &BoxTree) -> Vec<Warning> {
     warnings
 }
 
-/// A paginated document with its headers and footers painted.
+/// A paginated document with the final measurements of its headers and footers.
 struct Run {
     tree: BoxTree,
     pagination: Pagination,
     facts: Facts,
-    regions: RegionPaint,
+    regions: RegionMeasurements,
     /// Values painted on the last layout when the legacy pass limit is reached.
     final_fields: Vec<(tree::BoxId, String)>,
 }
@@ -191,7 +251,6 @@ fn run(
     let mut tree = BoxTree::build(document, &styles, text, parallel, assets)?;
     drop(styles);
     tree.create_caches();
-    let tagged = document.is_tagged();
     let mut typesetter = Typesetter::new(text);
     // The height kept for each header and footer; it only grows, so the
     // passes converge.
@@ -246,7 +305,7 @@ fn run(
         }
         let facts = fields::collect(&tree, &pagination);
         let pending = tree.pending_body_fields(&facts)?;
-        let regions = paint_regions(&mut tree, &pagination, &facts, &mut typesetter, tagged)?;
+        let regions = measure_regions(&mut tree, &pagination, &facts, &mut typesetter)?;
         let mut again = !pending.is_empty();
         for (height, needed) in reserved.iter_mut().zip(&regions.heights) {
             if *needed > *height + EPSILON {

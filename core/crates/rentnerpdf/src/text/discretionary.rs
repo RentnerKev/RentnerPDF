@@ -8,7 +8,7 @@ use std::ops::Range;
 use super::TextContext;
 use super::analysis::Analysis;
 use super::hyphenation::hyphen_character;
-use super::model::{Cluster, Glyph, ShapedParagraph};
+use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::run_cache::MAX_CACHED_RUN_BYTES;
 use super::shaping::Shaper;
 use super::style::{Hyphens, ParagraphStyle};
@@ -42,11 +42,15 @@ struct Fragment {
 
 impl Fragment {
     fn new(mut shaped: ShapedParagraph, offset: usize, first: &Cluster) -> Self {
-        shaped.clusters[0].break_before = first.break_before;
-        shaped.clusters[0].hyphen = first.hyphen;
+        shaped.clusters[0].set_flag(ClusterFlags::BREAK_BEFORE, first.break_before());
+        shaped.clusters[0].set_flag(ClusterFlags::HYPHEN, first.is_hyphenation_point());
         for cluster in &mut shaped.clusters {
-            cluster.text = offset + cluster.text.start..offset + cluster.text.end;
-            cluster.run = first.run;
+            let text = cluster.text();
+            *cluster = cluster.relocate(
+                offset + text.start..offset + text.end,
+                cluster.glyphs(),
+                first.run(),
+            );
         }
         Self {
             clusters: shaped.clusters,
@@ -115,14 +119,14 @@ pub(super) fn prepare(
         let before = &base.text[word.start..split];
         let manual = before.ends_with(SOFT_HYPHEN);
         let original = &base.clusters[first..end];
-        let run_index = original[0].run;
+        let run_index = original[0].run();
         let run = &base.runs[run_index];
         if run.is_rtl()
             || run.script != *b"Latn"
             // Within a larger run, the selected break could also change
             // neighboring glyphs via contextual lookups or kerning.
             || run.clusters != (first..end)
-            || original[1..].iter().any(|cluster| cluster.break_before)
+            || original[1..].iter().any(|cluster| cluster.break_before())
             || !shaper.permits_discretionary(word.clone(), split, manual)
         {
             continue;
@@ -143,8 +147,8 @@ pub(super) fn prepare(
                 .iter()
                 .zip(original)
                 .all(|(independent, paragraph)| {
-                    independent.text.start + word.start == paragraph.text.start
-                        && independent.text.end + word.start == paragraph.text.end
+                    independent.text().start + word.start == paragraph.text().start
+                        && independent.text().end + word.start == paragraph.text().end
                         && independent.advance == paragraph.advance
                         && whole.cluster_glyphs(independent) == base.cluster_glyphs(paragraph)
                 })
@@ -161,17 +165,21 @@ pub(super) fn prepare(
         // The break reuses the normal painted hyphen. Keep combinations in
         // which shaping chose that same standalone glyph and placement.
         let glyphs = prefix.cluster_glyphs(&separator);
-        if separator.text.start != prefix_text.len()
+        if separator.text().start != prefix_text.len()
             || !matches!(glyphs, [shaped] if shaped.id == glyph.id
                 && shaped.x_offset == glyph.x_offset && shaped.y_offset == glyph.y_offset
                 && ((shaped.advance - glyph.advance) * run.size).abs() <= 1e-4)
         {
             continue;
         }
-        prefix.glyphs.truncate(separator.glyphs.start);
+        prefix.glyphs.truncate(separator.glyphs().start);
         if manual {
-            separator.text.end = before.len();
-            separator.glyphs.end = separator.glyphs.start;
+            let glyph = separator.glyphs().start;
+            separator = separator.relocate(
+                separator.text().start..before.len(),
+                glyph..glyph,
+                separator.run(),
+            );
             separator.advance = 0.0;
             prefix.clusters.push(separator);
         }
@@ -183,11 +191,11 @@ pub(super) fn prepare(
         if prefix
             .clusters
             .first()
-            .is_none_or(|cluster| cluster.text.start != 0)
+            .is_none_or(|cluster| cluster.text().start != 0)
             || suffix
                 .clusters
                 .first()
-                .is_none_or(|cluster| cluster.text.start != 0)
+                .is_none_or(|cluster| cluster.text().start != 0)
             || ![prefix_width, suffix_width, whole_width]
                 .into_iter()
                 .all(f32::is_finite)
@@ -206,24 +214,18 @@ pub(super) fn prepare(
             .clusters
             .extend_from_slice(&base.clusters[original_end..first]);
         let boundary = output.clusters.len() + 1;
+        let mut prefix_cluster = original[0].relocate(word.start..split, 0..0, run_index);
+        prefix_cluster.advance = prefix_width;
+        let suffix_flags = ClusterFlags::BREAK_BEFORE.with(ClusterFlags::HYPHEN, true);
         output.clusters.extend([
-            Cluster {
-                text: word.start..split,
-                glyphs: 0..0,
-                advance: prefix_width,
-                ..original[0].clone()
-            },
-            Cluster {
-                text: split..word.end,
-                glyphs: 0..0,
-                advance: base_suffix_width,
-                run: run_index,
-                break_before: true,
-                gap_before: false,
-                hard_break: false,
-                hanging: false,
-                hyphen: true,
-            },
+            prefix_cluster,
+            Cluster::new(
+                split..word.end,
+                0..0,
+                run_index,
+                base_suffix_width,
+                suffix_flags,
+            ),
         ]);
         output.start_adjustments.resize(boundary, 0.0);
         output
@@ -257,7 +259,7 @@ fn boundary(paragraph: &ShapedParagraph, offset: usize) -> Result<usize, usize> 
     } else {
         paragraph
             .clusters
-            .binary_search_by_key(&offset, |cluster| cluster.text.start)
+            .binary_search_by_key(&offset, |cluster| cluster.text().start)
     }
 }
 
@@ -299,7 +301,7 @@ impl Discretionary {
                 while output
                     .clusters
                     .get(end)
-                    .is_some_and(|cluster| cluster.run == index)
+                    .is_some_and(|cluster| cluster.run() == index)
                 {
                     end += 1;
                 }
@@ -312,10 +314,10 @@ impl Discretionary {
             let offset = self
                 .clusters
                 .get(virtual_index)
-                .map_or(base.text.len(), |cluster| cluster.text.start);
+                .map_or(base.text.len(), |cluster| cluster.text().start);
             actual
                 .clusters
-                .partition_point(|cluster| cluster.text.start < offset)
+                .partition_point(|cluster| cluster.text().start < offset)
         };
         for range in ranges {
             *range = index(range.start)..index(range.end);
@@ -328,12 +330,12 @@ impl ShapedParagraph {
     fn append_clusters(&mut self, clusters: &[Cluster], glyphs: &[Glyph]) {
         for cluster in clusters {
             let start = self.glyphs.len();
-            self.glyphs
-                .extend_from_slice(&glyphs[cluster.glyphs.clone()]);
-            self.clusters.push(Cluster {
-                glyphs: start..self.glyphs.len(),
-                ..cluster.clone()
-            });
+            self.glyphs.extend_from_slice(&glyphs[cluster.glyphs()]);
+            self.clusters.push(cluster.relocate(
+                cluster.text(),
+                start..self.glyphs.len(),
+                cluster.run(),
+            ));
         }
     }
 }

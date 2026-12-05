@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::{lay_out, try_lay_out};
-use crate::display::{DisplayItem, DisplayList, LinkTarget};
+use crate::display::{DisplayList, LinkTarget};
 use crate::error::ErrorCode;
 use crate::limits::Limits;
 
@@ -28,12 +28,8 @@ fn moving_target(start: u32, width: u32, reference: Value) -> String {
 
 fn page_texts(display: &DisplayList, page: usize) -> Vec<&str> {
     display.pages[page]
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            DisplayItem::Glyphs(run) => Some(run.text.trim()),
-            _ => None,
-        })
+        .glyph_runs()
+        .map(|run| run.text.trim())
         .collect()
 }
 

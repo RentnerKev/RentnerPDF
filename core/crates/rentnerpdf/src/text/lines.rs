@@ -78,7 +78,7 @@ pub(crate) fn lay_out(
                 || clusters
                     .end
                     .checked_sub(1)
-                    .is_some_and(|end| shaped.clusters[end].hard_break);
+                    .is_some_and(|end| shaped.clusters[end].is_hard_break());
             let spacing = if justify && !last {
                 Spacing::for_line(shaped, measure, &clusters, max_width)
             } else {
@@ -177,13 +177,13 @@ fn intrinsic_streamed(
     let mut line_box = strut;
     let mut visible_box = strut;
     for (index, cluster) in paragraph.clusters.iter().enumerate() {
-        if run != Some(cluster.run) {
+        if run != Some(cluster.run()) {
             if run.is_some() {
                 preceding_fragments += (advance - fragment_start) + 0.0;
             }
             fragment_start = advance;
-            run = Some(cluster.run);
-            line_box = extend_line_box(line_box, &paragraph.runs[cluster.run], line_height);
+            run = Some(cluster.run());
+            line_box = extend_line_box(line_box, &paragraph.runs[cluster.run()], line_height);
         }
         advance += cluster.advance;
         // The general breaker also defines behavior for extreme inputs whose
@@ -195,14 +195,14 @@ fn intrinsic_streamed(
             end: index + 1,
             advance,
         };
-        if !cluster.hanging {
+        if !cluster.is_hanging() {
             visible = end;
             visible_box = line_box;
             line_width = preceding_fragments + ((advance - fragment_start) + 0.0);
         }
         let next = paragraph.clusters.get(end.end);
-        let forced = cluster.hard_break || next.is_none();
-        if forced || next.is_some_and(|cluster| cluster.break_before) {
+        let forced = cluster.is_hard_break() || next.is_none();
+        if forced || next.is_some_and(|cluster| cluster.break_before()) {
             minimum.opportunity(end, visible, forced);
         }
         if forced {
@@ -311,13 +311,13 @@ pub(super) fn measure_lines(
         let (mut above, mut below) = strut;
         let mut index = clusters.start;
         while index < visible_end {
-            let run_index = measure.clusters[index].run;
+            let run_index = measure.clusters[index].run();
             let run = &shaped.runs[run_index];
             (above, below) = extend_line_box((above, below), run, line_height);
             index = if discretionary.is_some() {
                 index
                     + measure.clusters[index..visible_end]
-                        .partition_point(|cluster| cluster.run == run_index)
+                        .partition_point(|cluster| cluster.run() == run_index)
             } else {
                 run.clusters.end.min(visible_end)
             };
@@ -394,7 +394,7 @@ fn visible_runs(
         if clusters.is_empty() {
             return None;
         }
-        let run = paragraph.clusters[clusters.start].run;
+        let run = paragraph.clusters[clusters.start].run();
         let end = paragraph.runs[run].clusters.end.min(clusters.end);
         let range = clusters.start..end;
         clusters.start = end;
@@ -478,12 +478,12 @@ fn assemble_until(
     let text_start = paragraph
         .clusters
         .get(clusters.start)
-        .map_or(0, |cluster| cluster.text.start);
+        .map_or(0, |cluster| cluster.text().start);
     let text_end = clusters
         .end
         .checked_sub(1)
         .and_then(|last| paragraph.clusters.get(last))
-        .map_or(text_start, |cluster| cluster.text.end);
+        .map_or(text_start, |cluster| cluster.text().end);
     let paragraph_index = paragraph
         .paragraphs
         .partition_point(|bidi| bidi.text.end <= text_start);
@@ -555,7 +555,7 @@ mod tests {
         clippy::unwrap_used,
         reason = "bundled font fixtures and test inputs are valid"
     )]
-    fn justified_han_gaps_position_glyphs_across_fallback_runs() {
+    fn justified_han_gaps_position_glyphs_across_fallback_runs() -> Result<(), crate::Error> {
         let mut fonts = FontRegistry::default();
         for font in [
             include_bytes!("../../../../../fixtures/fonts/NotoSansSC-Subset.otf").as_slice(),
@@ -599,8 +599,8 @@ mod tests {
                 },
             )
         };
-        let natural = glyph_runs(TextAlign::Start);
-        let expanded = glyph_runs(TextAlign::Justify);
+        let natural = glyph_runs(TextAlign::Start)?;
+        let expanded = glyph_runs(TextAlign::Justify)?;
         assert_eq!(
             expanded
                 .iter()
@@ -632,7 +632,7 @@ mod tests {
                     0.0
                 };
                 assert_eq!(base.id, wide_glyph.id);
-                assert_eq!(base.text, wide_glyph.text);
+                assert_eq!(base.text(), wide_glyph.text());
                 assert_eq!(base.x_offset, wide_glyph.x_offset);
                 assert_eq!(base.y_offset, wide_glyph.y_offset);
                 assert!(
@@ -640,6 +640,7 @@ mod tests {
                 );
             }
         }
+        Ok(())
     }
 
     #[cfg(feature = "line-break-dictionaries")]
@@ -648,7 +649,7 @@ mod tests {
         clippy::unwrap_used,
         reason = "bundled font fixture and test inputs are valid"
     )]
-    fn thai_justification_adds_advance_only_before_eligible_clusters() {
+    fn thai_justification_adds_advance_only_before_eligible_clusters() -> Result<(), crate::Error> {
         let mut fonts = FontRegistry::default();
         fonts
             .register(
@@ -690,25 +691,27 @@ mod tests {
                 b: 0.0,
                 opacity: 1.0,
             };
-            shaped
-                .paragraph
-                .glyph_runs(line, 0.0, 0.0, fill)
-                .pop()
-                .unwrap()
+            Ok::<_, crate::Error>(
+                shaped
+                    .paragraph
+                    .glyph_runs(line, 0.0, 0.0, fill)?
+                    .pop()
+                    .unwrap(),
+            )
         };
-        let base = paint(&natural.lines[0]);
-        let wide = paint(line);
+        let base = paint(&natural.lines[0])?;
+        let wide = paint(line)?;
         assert_eq!(base.x, wide.x);
         assert_eq!(base.glyphs.len(), wide.glyphs.len());
         let positions = ["ภาษา".len(), "ภาษาไทย".len()];
         let extra = (style.max_width - natural.lines[0].width()) / positions.len() as f32;
         for (index, (base, wide_glyph)) in base.glyphs.iter().zip(&wide.glyphs).enumerate() {
             assert_eq!(base.id, wide_glyph.id);
-            assert_eq!(base.text, wide_glyph.text);
+            assert_eq!(base.text(), wide_glyph.text());
             assert_eq!(base.x_offset, wide_glyph.x_offset);
             assert_eq!(base.y_offset, wide_glyph.y_offset);
             let added = if wide.glyphs.get(index + 1).is_some_and(|next| {
-                next.text.start == wide_glyph.text.end && positions.contains(&next.text.start)
+                next.text().start == wide_glyph.text().end && positions.contains(&next.text().start)
             }) {
                 extra
             } else {
@@ -716,6 +719,7 @@ mod tests {
             };
             assert!(((wide_glyph.advance - base.advance) * wide.size - added).abs() < TOLERANCE);
         }
+        Ok(())
     }
 
     #[test]

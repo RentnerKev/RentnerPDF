@@ -175,7 +175,7 @@ impl Converter<'_, '_, '_> {
             };
             let items: Vec<TextItem> = shaped
                 .paragraph
-                .glyph_runs(&line, 0.0, 0.0, black)
+                .glyph_runs(&line, 0.0, 0.0, black)?
                 .into_iter()
                 .map(|mut run| {
                     let offset = f64::from(run.x) * scale;

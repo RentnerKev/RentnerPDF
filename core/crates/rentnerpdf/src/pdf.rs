@@ -43,19 +43,20 @@ use krilla::text::{Font, GlyphId};
 
 use crate::assets::Assets;
 use crate::display::{
-    DisplayItem, DisplayList, Fill, FilledRect, GlyphRun, ImageItem, LinkArea, LinkTarget,
+    DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem, LinkArea, LinkTarget,
     OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, PageNumberFormat};
+use crate::ir::{Attachment, Document, FacturX, FormField, Meta, PageNumberFormat, Standard};
+use crate::layout::Prepared;
 use crate::text::{ShapedGlyph, TextContext, Typesetter};
 
 impl krilla::text::Glyph for ShapedGlyph {
     fn glyph_id(&self) -> GlyphId {
-        GlyphId::new(self.id)
+        GlyphId::new(u32::from(self.id))
     }
     fn text_range(&self) -> Range<usize> {
-        self.text.clone()
+        self.text()
     }
     fn x_advance(&self, size: f32) -> f32 {
         self.advance * size
@@ -74,14 +75,39 @@ impl krilla::text::Glyph for ShapedGlyph {
     }
 }
 
+/// The document fields used after layout. Moving them out releases all
+/// source pages and table data before the first PDF page is opened.
+pub(crate) struct WriteDocInfo {
+    meta: Meta,
+    standards: Vec<Standard>,
+    factur_x: Option<FacturX>,
+    attachments: Vec<Attachment>,
+    form_fields: Vec<FormField>,
+    tagged: bool,
+}
+
+impl From<Document> for WriteDocInfo {
+    fn from(document: Document) -> Self {
+        let tagged = document.is_tagged();
+        Self {
+            meta: document.meta,
+            standards: document.standards,
+            factur_x: document.factur_x,
+            attachments: document.attachments,
+            form_fields: document.form_fields,
+            tagged,
+        }
+    }
+}
+
 /// Writes the PDF of `source`, laid out as `list`; `cancel` is checked for
 /// every page. krilla serializes the whole document in its final step
 /// (fonts, images, page streams), which cannot be interrupted.
 pub(crate) fn write(
-    list: &DisplayList,
+    mut list: Prepared,
     text: TextContext<'_>,
     assets: &Assets,
-    source: &Document,
+    source: &WriteDocInfo,
 ) -> Result<Vec<u8>, Error> {
     let TextContext {
         fonts,
@@ -90,14 +116,21 @@ pub(crate) fn write(
         ..
     } = text;
     let mut settings = crate::standard::settings(&source.standards)?;
-    settings.enable_tagging = source.is_tagged();
+    settings.enable_tagging = source.tagged;
     settings.xmp_metadata = !source.standards.is_empty()
         || !source.meta.xmp.is_empty()
         || source.factur_x.is_some()
         || source.meta.creation_date.is_some();
-    let mut fields = forms::placements(&source.form_fields, &list.pages)?
-        .into_iter()
-        .peekable();
+    let mut fields = match forms::placements(&source.form_fields, list.page_count(), |index| {
+        list.page_size(index)
+    }) {
+        Ok(fields) => fields.into_iter().peekable(),
+        Err(error) => {
+            // Layout/field errors take precedence over invalid form geometry.
+            list.paint(text, |_, _| {})?;
+            return Err(error);
+        }
+    };
     let mut field_tree = krilla::form::FieldTree::new();
     let mut form_tags = Vec::new();
     let mut form_typesetter = None;
@@ -110,29 +143,26 @@ pub(crate) fn write(
         &source.meta,
         source.factur_x.as_ref(),
     ));
-    let tagged = list.structure.is_some();
+    let tagged = source.tagged;
     let mut leaves = tags::Leaves::default();
     // Every anchor is a named destination, so `file.pdf#id` links from
     // other documents reach it too.
     let mut anchors = HashMap::with_capacity(list.anchors.len());
-    for anchor in &list.anchors {
+    for anchor in std::mem::take(&mut list.anchors) {
         let destination = NamedDestination::new(anchor.name.clone(), xyz(anchor.position));
         document
             .register_named_destination(destination.clone())
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate anchor at write time"))?;
-        anchors.insert(anchor.name.as_str(), destination);
+        anchors.insert(anchor.name, destination);
     }
     // PDF/UA needs an outline, even an empty one.
-    if !list.outline.is_empty() || source.is_pdfua() {
+    if !list.outline.is_empty() || source.standards.contains(&Standard::PdfUa1) {
         document.set_outline(outline(&list.outline));
     }
     // IR paths of attachments, drawn images and letterheads; krilla reports
     // their errors with a location, which is the index into this list plus
     // one.
-    let attachment_paths: Vec<String> = (0..source.attachments.len())
-        .map(|index| format!("attachments[{index}]"))
-        .collect();
-    let mut asset_paths: Vec<&str> = Vec::new();
+    let mut asset_paths = Vec::new();
     // krilla fonts of variable font instances, made once per render.
     let mut pdf_fonts = vector::Fonts::new(fonts);
     // Letterhead pages redrawn for the document's standard, once per page.
@@ -147,11 +177,11 @@ pub(crate) fn write(
         .any(|standard| matches!(standard.pdfa_part(), Some(3 | 4)))
         .then_some(source.meta.creation_date.as_deref())
         .flatten();
-    for (attachment, path) in source.attachments.iter().zip(&attachment_paths) {
+    for (index, attachment) in source.attachments.iter().enumerate() {
         let data = assets
             .file(attachment.asset)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "attachment missing at write time"))?;
-        asset_paths.push(path);
+        asset_paths.push(format!("attachments[{index}]"));
         let location = u64::try_from(asset_paths.len())
             .ok()
             .and_then(NonZeroU64::new);
@@ -161,7 +191,7 @@ pub(crate) fn write(
             .embed_file(file)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate attachment name"))?;
     }
-    for (page_index, page) in list.pages.iter().enumerate() {
+    let mut write_page = |page_index: usize, page: DisplayPage| -> Result<(), Error> {
         cancel.check()?;
         let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
@@ -175,6 +205,7 @@ pub(crate) fn write(
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
         let mut marker = tags::Marker::new(&page.marks, page.width, page.height);
+        let mut page_fonts: Vec<Option<Font>> = vec![None; page.glyphs.font_count()];
         // Clips pushed and not popped yet.
         let mut clips = 0_usize;
         for (index, item) in page.items.iter().enumerate() {
@@ -208,17 +239,27 @@ pub(crate) fn write(
                     }
                 }
                 DisplayItem::Glyphs(run) => {
-                    draw_glyph_run(&mut surface, run, pdf_fonts.get(&run.font)?);
+                    let slot = &mut page_fonts[run.font_index()];
+                    let run = page.glyphs.get(run);
+                    let font = match slot {
+                        Some(font) => font.clone(),
+                        None => {
+                            let font = pdf_fonts.get(run.font)?;
+                            *slot = Some(font.clone());
+                            font
+                        }
+                    };
+                    draw_glyph_run(&mut surface, &run, font);
                 }
                 DisplayItem::Image(image) => {
-                    asset_paths.push(&image.path);
+                    asset_paths.push(image.path.clone());
                     let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
                     draw_image(&mut surface, image, assets, location, &mut pdf_fonts)?;
                 }
                 DisplayItem::PdfPage(embedded) => {
-                    asset_paths.push(&embedded.path);
+                    asset_paths.push(embedded.path.clone());
                     let location = u64::try_from(asset_paths.len())
                         .ok()
                         .and_then(NonZeroU64::new);
@@ -269,8 +310,16 @@ pub(crate) fn write(
             }
         }
         pdf_page.finish();
-    }
-    if let Some(structure) = &list.structure {
+        Ok(())
+    };
+    let mut write_result = Ok(());
+    let structure = list.paint(text, |index, page| {
+        if write_result.is_ok() {
+            write_result = write_page(index, page);
+        }
+    })?;
+    write_result?;
+    if let Some(structure) = &structure {
         let mut tree = tags::tag_tree(structure, leaves, source.meta.lang.as_deref());
         for (id, label) in form_tags {
             tree.push(krilla::tagging::TagGroup::with_children(
@@ -291,7 +340,7 @@ pub(crate) fn write(
             location
                 .and_then(|location| usize::try_from(location.get()).ok())
                 .and_then(|index| asset_paths.get(index.wrapping_sub(1)))
-                .copied()
+                .map(String::as_str)
         };
         if let KrillaError::Validation(report) = &error {
             let errors: Vec<_> = report.iter().map(|(error, _)| error.clone()).collect();
@@ -333,7 +382,7 @@ fn pdf_fill(fill: Fill) -> PdfFill {
     }
 }
 
-fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRun, font: Font) {
+fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRunRef<'_>, font: Font) {
     let bold = run.synthesis.weight();
     let oblique = run.synthesis.style();
     let mut fill = pdf_fill(run.fill);
@@ -366,9 +415,9 @@ fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRun, font: Font) {
     surface.set_fill(Some(fill));
     surface.draw_glyphs(
         Point::from_xy(run.x, run.baseline),
-        &run.glyphs,
+        run.glyphs,
         font,
-        &run.text,
+        run.text,
         run.size,
         false,
     );
@@ -500,7 +549,7 @@ fn xyz(position: Position) -> XyzDestination {
 /// for a link to a node that is not drawn (`display: none`).
 fn link_annotation(
     link: &LinkArea,
-    anchors: &HashMap<&str, NamedDestination>,
+    anchors: &HashMap<String, NamedDestination>,
 ) -> Option<Annotation> {
     let rect = Rect::from_xywh(link.x, link.y, link.width, link.height)?;
     let target = match &link.target {

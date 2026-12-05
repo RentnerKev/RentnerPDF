@@ -277,7 +277,7 @@ impl TextLeaf {
             && !self.shaped.has_discretionary_breaks()
             && clusters
                 .windows(2)
-                .all(|pair| !pair[0].hard_break && !pair[1].break_before)
+                .all(|pair| !pair[0].is_hard_break() && !pair[1].break_before())
         {
             self.lines.realign_single_line(&self.paragraph.style, width);
         } else {

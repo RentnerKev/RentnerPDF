@@ -17,7 +17,6 @@ use std::collections::{BTreeMap, HashMap};
 
 use krilla::tagging::ListNumbering;
 
-use super::regions::RegionPaint;
 use super::tree::{BoxId, BoxKind, BoxNode, BoxTree};
 use crate::display::{ContentKey, Element, ElementKind, FigureBounds, Kid, LinkTarget, Structure};
 use crate::ir::{CellNode, HeaderScope, Node};
@@ -90,11 +89,24 @@ impl Tagging {
     pub(super) fn into_structure(
         mut self,
         bounds: HashMap<usize, Option<FigureBounds>>,
+        region_links: BTreeMap<ContentKey, Option<String>>,
     ) -> Structure {
         for (index, bounds) in bounds {
             if let ElementKind::Figure(figure) = &mut self.structure.elements[index].kind {
                 *figure = bounds;
             }
+        }
+        // Repeated region links use their first painted label, in box order.
+        for (key, alt) in region_links {
+            self.structure
+                .roots
+                .push(Kid::Element(self.structure.elements.len()));
+            self.structure.elements.push(Element {
+                kind: ElementKind::Link,
+                lang: None,
+                alt,
+                kids: vec![Kid::Annotations(key)],
+            });
         }
         self.structure
     }
@@ -110,7 +122,6 @@ pub(super) fn build(
     tree: &BoxTree,
     lang: Option<&str>,
     final_fields: Vec<(BoxId, String)>,
-    regions: &RegionPaint,
 ) -> Tagging {
     let mut builder = Builder {
         tree,
@@ -134,20 +145,6 @@ pub(super) fn build(
         for child in builder.children(template.root) {
             builder.walk(child, scope, &mut roots);
         }
-    }
-    // Region drawing is an artifact. Its links follow body content in box
-    // order, with the text of the first annotation placed for each box.
-    let mut region_links = BTreeMap::new();
-    for link in regions.pages.iter().flat_map(|page| &page.links) {
-        region_links.entry(link.key).or_insert(&link.alt);
-    }
-    for (key, alt) in region_links {
-        roots.push(builder.element(
-            ElementKind::Link,
-            None,
-            alt.clone(),
-            vec![Kid::Annotations(key)],
-        ));
     }
     Tagging {
         artifact: builder.artifact,
@@ -226,7 +223,7 @@ impl<'t> Builder<'t> {
 
     /// The role of a box: its node's, or its kind's default.
     fn role_of(node: &BoxNode) -> Role {
-        match (&node.tag, &node.kind) {
+        match (node.tag(), &node.kind) {
             (Some(tag), _) => tag.role,
             (None, BoxKind::Text(_)) => Role::Text,
             (None, BoxKind::Image(_)) => Role::Figure,
@@ -271,7 +268,7 @@ impl<'t> Builder<'t> {
         if node.is_hidden() {
             return;
         }
-        let tag = node.tag.as_deref();
+        let tag = node.tag();
         let role = Self::role_of(node);
         if role == Role::Artifact {
             self.artifact_subtree(id, out);
@@ -281,7 +278,7 @@ impl<'t> Builder<'t> {
             lang: tag.and_then(|tag| tag.lang.as_deref()).or(scope.lang),
             ..scope
         };
-        if let Some(target) = node.nav.as_ref().and_then(|nav| nav.link.as_ref()) {
+        if let Some(target) = node.nav().and_then(|nav| nav.link.as_ref()) {
             let alt = link_alt(self.tree, id, target, Some(&self.final_fields));
             self.links.insert(id, alt.clone());
             let mut kids = Vec::new();
@@ -330,7 +327,7 @@ impl<'t> Builder<'t> {
         scope: Scope<'t>,
         out: &mut Vec<Kid>,
     ) {
-        let alt = node.tag.as_deref().and_then(|tag| tag.alt.clone());
+        let alt = node.tag().and_then(|tag| tag.alt.clone());
         match &node.kind {
             BoxKind::Text(_) => self.text(id, role, alt, scope, out),
             BoxKind::Image(_) => {
@@ -574,7 +571,7 @@ impl<'t> Builder<'t> {
             if let Some(flag) = self.artifact.get_mut(current.index()) {
                 *flag = true;
             }
-            if let Some(target) = node.nav.as_ref().and_then(|nav| nav.link.as_ref()) {
+            if let Some(target) = node.nav().and_then(|nav| nav.link.as_ref()) {
                 let alt = link_alt(self.tree, current, target, Some(&self.final_fields));
                 self.links.insert(current, alt.clone());
                 let annotations = vec![Kid::Annotations(key(current))];
@@ -602,7 +599,7 @@ pub(super) fn link_alt(
     let mut alts = Vec::new();
     collect(tree, id, &mut |_, node| {
         if matches!(node.kind, BoxKind::Image(_))
-            && let Some(alt) = node.tag.as_deref().and_then(|tag| tag.alt.as_deref())
+            && let Some(alt) = node.tag().and_then(|tag| tag.alt.as_deref())
             && !alt.trim().is_empty()
         {
             alts.push(alt.trim());

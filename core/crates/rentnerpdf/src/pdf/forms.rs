@@ -11,31 +11,32 @@ use krilla::surface::Surface;
 use krilla::tagging::Identifier;
 
 use super::{draw_glyph_run, vector::Fonts};
-use crate::display::{DisplayPage, Fill as TextFill};
+use crate::display::Fill as TextFill;
 use crate::error::{Error, ErrorCode};
 use crate::ir::FormField as Field;
 use crate::text::{ParagraphStyle, Typesetter};
 
 /// Validate the actual output geometry and preserve declaration order within each page.
-pub(super) fn placements<'a>(
-    fields: &'a [Field],
-    pages: &[DisplayPage],
-) -> Result<Vec<(usize, &'a Field)>, Error> {
+pub(super) fn placements(
+    fields: &[Field],
+    page_count: usize,
+    page_size: impl Fn(usize) -> Option<(f32, f32)>,
+) -> Result<Vec<(usize, &Field)>, Error> {
     let mut placed = Vec::with_capacity(fields.len());
     for (index, field) in fields.iter().enumerate() {
         let (_, _, number, rect) = field.placement();
         let page_index = (number - 1) as usize;
-        let Some(page) = pages.get(page_index) else {
+        let Some((width, height)) = page_size(page_index) else {
             return Err(Error::new(
                 ErrorCode::InvalidDocument,
                 format!(
                     "physical page {number} does not exist in the {}-page output",
-                    pages.len()
+                    page_count
                 ),
             )
             .at(format!("formFields[{index}].page")));
         };
-        if rect.x + rect.width > page.width || rect.y + rect.height > page.height {
+        if rect.x + rect.width > width || rect.y + rect.height > height {
             return Err(Error::new(
                 ErrorCode::InvalidDocument,
                 "field rectangle extends beyond its physical page",
@@ -111,7 +112,7 @@ pub(super) fn widget(
                 };
                 shaped
                     .paragraph
-                    .glyph_runs(&line, (bounds.width() * 0.1).min(3.0), baseline, fill)
+                    .glyph_runs(&line, (bounds.width() * 0.1).min(3.0), baseline, fill)?
                     .into_iter()
                     .map(|run| Ok((fonts.get(&run.font)?, run)))
                     .collect::<Result<Vec<_>, Error>>()?
@@ -119,7 +120,7 @@ pub(super) fn widget(
             let stream = appearance(surface, bounds, |inner| {
                 inner.start_variable_text();
                 for (font, run) in runs {
-                    draw_glyph_run(inner, &run, font);
+                    draw_glyph_run(inner, &run.as_ref(), font);
                 }
                 inner.end_variable_text();
             });

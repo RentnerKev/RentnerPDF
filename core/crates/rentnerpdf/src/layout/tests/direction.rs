@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-use crate::display::{DisplayItem, DisplayList, GlyphRun};
+use crate::display::{DisplayList, GlyphRunRef};
 use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
@@ -48,14 +48,11 @@ fn display_document(json: &str) -> DisplayList {
         .display
 }
 
-fn page_runs(list: &DisplayList, page: usize) -> impl Iterator<Item = &GlyphRun> {
-    list.pages[page].items.iter().filter_map(|item| match item {
-        DisplayItem::Glyphs(run) => Some(run),
-        _ => None,
-    })
+fn page_runs(list: &DisplayList, page: usize) -> impl Iterator<Item = GlyphRunRef<'_>> {
+    list.pages[page].glyph_runs()
 }
 
-fn runs(list: &DisplayList) -> Vec<&GlyphRun> {
+fn runs(list: &DisplayList) -> Vec<GlyphRunRef<'_>> {
     page_runs(list, 0).collect()
 }
 
@@ -111,11 +108,12 @@ fn mixed_direction_runs_keep_their_band_and_glyph_order_across_a_page_break() {
         };
         assert_eq!(font.family(), family);
         let mut previous = None;
-        for glyph in &run.glyphs {
+        for glyph in run.glyphs {
             assert_ne!(glyph.id, 0, "{family}: missing glyph");
-            if previous != Some(&glyph.text) {
-                painted.push_str(&run.text[glyph.text.clone()]);
-                previous = Some(&glyph.text);
+            let range = glyph.text();
+            if previous.as_ref() != Some(&range) {
+                painted.push_str(&run.text[range.clone()]);
+                previous = Some(range);
             }
         }
     }
@@ -137,8 +135,8 @@ fn the_visible_rtl_soft_hyphen_is_at_the_left_of_the_line() {
         .filter(|run| (run.baseline - first_baseline).abs() < super::EPSILON)
     {
         let mut x = run.x;
-        for glyph in &run.glyphs {
-            positions.push((&run.text[glyph.text.clone()], glyph.id, x));
+        for glyph in run.glyphs {
+            positions.push((&run.text[glyph.text()], glyph.id, x));
             x += glyph.advance * run.size;
         }
     }
@@ -256,7 +254,7 @@ fn rtl_and_ltr_variants_follow_dir() {
 }
 
 /// Right edge of a glyph run, in points.
-fn right_of(run: &GlyphRun) -> f32 {
+fn right_of(run: GlyphRunRef<'_>) -> f32 {
     run.x + run.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * run.size
 }
 
@@ -282,7 +280,7 @@ fn justified_rtl_lines_fill_the_width_word_by_word() {
         .expect("run");
     assert_eq!(first_line.text, "שלום");
     for baseline in &baselines[..baselines.len() - 1] {
-        let mut line: Vec<&GlyphRun> = runs
+        let mut line: Vec<GlyphRunRef<'_>> = runs
             .iter()
             .copied()
             .filter(|run| (run.baseline - baseline).abs() < 0.01)
@@ -292,7 +290,7 @@ fn justified_rtl_lines_fill_the_width_word_by_word() {
         assert!((line[0].x - left_edge).abs() < 0.05, "starts at the left");
         let last = line.last().expect("run");
         assert!(
-            (right_of(last) - right_edge).abs() < 0.05,
+            (right_of(*last) - right_edge).abs() < 0.05,
             "ends at the right"
         );
         for pair in line.windows(2) {

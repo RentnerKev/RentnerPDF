@@ -4,6 +4,7 @@
 
 mod fonts;
 
+use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
@@ -18,10 +19,10 @@ use crate::decode::{decode, decode_markup};
 use crate::diagnostic::WrapDiagnostic;
 use crate::error::{Error, ErrorCode};
 use crate::ir::DataChannel;
-use crate::layout::layout;
+use crate::layout::prepare;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
-use crate::pdf::write;
+use crate::pdf::{WriteDocInfo, write};
 use crate::style::{StyleSystem, ThemeOptions, style_document};
 use crate::text::{
     DEFAULT_MAX_RUNS, FaceInfo, FontFallbackRule, FontOrigin, FontRegistry, Paragraph,
@@ -151,7 +152,7 @@ pub struct EngineStats {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderInput<'a> {
-    ir: &'a [u8],
+    ir: Cow<'a, [u8]>,
     assets: Vec<Vec<u8>>,
     format: InputFormat,
     channel: Option<DataChannel>,
@@ -175,7 +176,7 @@ impl<'a> RenderInput<'a> {
     #[must_use]
     pub fn new(ir: &'a [u8]) -> Self {
         Self {
-            ir,
+            ir: Cow::Borrowed(ir),
             assets: Vec::new(),
             format: InputFormat::Json,
             channel: None,
@@ -190,6 +191,17 @@ impl<'a> RenderInput<'a> {
         Self {
             format: InputFormat::Markup,
             ..Self::new(markup)
+        }
+    }
+
+    /// Takes ownership of the document buffer. Bindings use this to release
+    /// their copy as soon as the JSON or markup has been decoded.
+    #[must_use]
+    pub fn owned(bytes: Vec<u8>, format: InputFormat) -> RenderInput<'static> {
+        RenderInput {
+            ir: Cow::Owned(bytes),
+            format,
+            ..RenderInput::new(&[])
         }
     }
 
@@ -236,7 +248,7 @@ impl<'a> RenderInput<'a> {
     /// The document bytes: IR JSON or markup, see [`RenderInput::format`].
     #[must_use]
     pub fn ir(&self) -> &[u8] {
-        self.ir
+        &self.ir
     }
 
     #[must_use]
@@ -609,9 +621,10 @@ impl Engine {
                     "the columnar channel of a JSON document belongs into its `channel` field",
                 ));
             }
-            InputFormat::Json => decode(ir, &assets, &self.limits)?,
-            InputFormat::Markup => decode_markup(ir, channel, &assets, &self.limits)?,
+            InputFormat::Json => decode(&ir, &assets, &self.limits)?,
+            InputFormat::Markup => decode_markup(&ir, channel, &assets, &self.limits)?,
         };
+        drop(ir);
         let hyphenation = document
             .hyphenation
             .as_ref()
@@ -644,7 +657,8 @@ impl Engine {
             hyphenation: hyphenation.as_ref(),
             ..self.text_context(fonts.registry(), &cancel)
         };
-        let output = layout(&document, styles, text, parallel, &assets)?;
+        let mut output = prepare(&document, styles, text, parallel, &assets)?;
+        let source = WriteDocInfo::from(document);
         if self.strict
             && let Some(missing) = output.warnings.first()
         {
@@ -652,16 +666,18 @@ impl Engine {
             if let Some(path) = missing.path() {
                 error = error.at(path);
             }
+            output.paint(text, |_, _| {})?;
             return Err(error);
         }
-        warnings.extend(output.warnings);
-        let page_count = output.display.pages.len();
-        let pdf = write(&output.display, text, &assets, &document)?;
+        warnings.append(&mut output.warnings);
+        let page_count = output.page_count();
+        let diagnostics = std::mem::take(&mut output.diagnostics);
+        let pdf = write(output, text, &assets, &source)?;
         Ok(RenderOutput {
             pdf,
             page_count,
             warnings,
-            diagnostics: output.diagnostics,
+            diagnostics,
         })
     }
 }

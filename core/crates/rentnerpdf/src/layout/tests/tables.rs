@@ -96,6 +96,93 @@ fn columns_take_fixed_fr_and_auto_widths() {
 }
 
 #[test]
+fn simple_cells_match_the_taffy_layout_bit_for_bit() {
+    let cell = |cell_class: &str, text_class: &str, text: &str| {
+        json!({
+            "t": "cell", "className": cell_class,
+            "children": [{ "t": "text", "className": text_class, "text": text }]
+        })
+    };
+    let ir = document(
+        201.25,
+        160.0,
+        vec![json!({
+            "t": "table",
+            "columns": [{ "width": 55 }, { "width": "1fr" }, { "width": "max-content" }],
+            "children": [
+                row(vec![
+                    cell("px-[4.25pt] py-[1.25pt] align-bottom", "text-right", "word word word word"),
+                    cell("px-[2pt]", "", "A followed by שלום"),
+                    cell("px-[3pt]", "", " ")
+                ]),
+                row(vec![
+                    cell("px-[10%]", "", "padding"),
+                    cell("border border-solid", "", "border"),
+                    cell("", "w-min", "intrinsic text")
+                ]),
+                row(vec![
+                    cell("px-[calc(10%_+_1pt)]", "", "calculated padding"),
+                    cell("", "absolute", "out of flow"),
+                    cell("h-[30pt]", "", "definite height"),
+                ])
+            ]
+        })],
+    );
+    let limits = Limits::default();
+    let document = decode(ir.as_bytes(), &[], &limits).expect("document");
+    let assets = load_assets(&document, Vec::new(), &FONTS, &limits).expect("assets");
+    let (styles, _) = style_document(&document, &STYLES, false).expect("styles");
+    let build = |fast| {
+        let mut tree = BoxTree::build(
+            &document,
+            &styles,
+            text_context(FONTS.registry(), &limits),
+            Parallel::default(),
+            &assets,
+        )
+        .expect("box tree");
+        tree.caches = tree.table_layout_caches(fast);
+        tree.compute_page_sizes(&[]);
+        tree
+    };
+    let fast = build(true);
+    let generic = build(false);
+    let skipped = fast
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| fast.caches.is_skipped(*index))
+        .count();
+    assert_eq!(skipped, 6, "only the first row's cells and text leaves");
+    for (index, (fast, generic)) in fast.nodes.iter().zip(&generic.nodes).enumerate() {
+        assert_eq!(fast.layout, generic.layout, "layout at node {index}");
+        assert_eq!(
+            fast.layout.size.width.to_bits(),
+            generic.layout.size.width.to_bits()
+        );
+        assert_eq!(
+            fast.layout.size.height.to_bits(),
+            generic.layout.size.height.to_bits()
+        );
+        assert_eq!(
+            fast.layout.location.x.to_bits(),
+            generic.layout.location.x.to_bits()
+        );
+        assert_eq!(
+            fast.layout.location.y.to_bits(),
+            generic.layout.location.y.to_bits()
+        );
+        assert_eq!(
+            fast.content_offset.to_bits(),
+            generic.content_offset.to_bits()
+        );
+        if let (Some(fast), Some(generic)) = (fast.text(), generic.text()) {
+            assert_eq!(fast.lines, generic.lines, "lines at node {index}");
+        }
+    }
+}
+
+#[test]
 fn a_column_is_never_narrower_than_its_longest_word() {
     let json = document(
         400.0,
@@ -330,6 +417,41 @@ fn running_totals_carry_the_sums_to_the_next_page() {
 }
 
 #[test]
+fn running_totals_restore_sums_before_a_keep_with_next_chain() {
+    let source = long_table(
+        20,
+        json!({ "runningTotals": { "carryForwardLabel": "Carry", "broughtForwardLabel": "Brought" } }),
+    );
+    let mut ir: Value = serde_json::from_str(&source).expect("document");
+    let rows = ir["pages"][0]["children"][0]["children"]
+        .as_array_mut()
+        .expect("rows");
+    // The first page would fit body rows 1–7. Rows 6 and 7 must
+    // both move with row 8; a later forced break takes precedence.
+    rows[6]["className"] = json!("keep-with-next");
+    rows[7]["className"] = json!("keep-with-next");
+    rows[10]["className"] = json!("keep-with-next");
+    rows[11]["className"] = json!("break-before-page");
+    let laid = lay_out(&ir.to_string());
+    let first_carry = laid.totals().first().map(|(_, _, sums)| sums[1]);
+    assert_eq!(first_carry, Some(1_500));
+    for page in 0..laid.page_count().saturating_sub(1) {
+        let expected = (1..=20)
+            .filter(|row| {
+                let id = laid.node(&format!("pages[0].children[0].children[{row}]"));
+                laid.fragment_pages(id)[0] <= page
+            })
+            .map(|row| 100 * row as i128)
+            .sum::<i128>();
+        let totals = laid.totals();
+        let carried = totals.iter().rev().find(|(index, _, _)| *index == page);
+        let brought = totals.iter().find(|(index, _, _)| *index == page + 1);
+        assert_eq!(carried.map(|(_, _, sums)| sums[1]), Some(expected));
+        assert_eq!(brought.map(|(_, _, sums)| sums[1]), Some(expected));
+    }
+}
+
+#[test]
 fn rows_taller_than_a_page_are_forced() {
     let tall = "word ".repeat(200);
     let json = document(
@@ -392,7 +514,7 @@ fn text_of(laid: &Laid, id: BoxId) -> String {
 #[test]
 fn value_cells_and_running_totals_show_formatted_numbers() {
     let mut laid = lay_out(&long_table(
-        20,
+        240,
         json!({ "runningTotals": { "carryForwardLabel": "Übertrag", "broughtForwardLabel": "Vortrag" } }),
     ));
     let cell = laid.node("pages[0].children[0].children[1].children[1]");
@@ -407,8 +529,29 @@ fn value_cells_and_running_totals_show_formatted_numbers() {
         &laid.tree,
         &mut laid.pagination,
         super::text_context(super::FONTS.registry(), &crate::limits::Limits::default()),
+        Parallel::default(),
     )
     .expect("shaped");
+    assert!(texts.len() >= 64, "enough sum cells to use the pool");
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(4)
+            .build()
+            .expect("pool");
+        let parallel = shape_totals(
+            &laid.tree,
+            &mut laid.pagination,
+            text_context(FONTS.registry(), &Limits::default()),
+            Parallel::new(Some(&pool)),
+        )
+        .expect("shaped in parallel");
+        assert_eq!(texts.len(), parallel.len());
+        for (serial, parallel) in texts.iter().zip(&parallel) {
+            assert_eq!(serial.shaped(), parallel.shaped());
+            assert_eq!(serial.lines, parallel.lines);
+        }
+    }
     let fragments: Vec<(BoxId, Vec<i128>, std::ops::Range<usize>)> = laid
         .pagination
         .pages

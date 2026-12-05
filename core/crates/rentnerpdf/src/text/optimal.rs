@@ -148,7 +148,7 @@ pub(crate) fn break_lines(
     let mut start = 0;
     while start < clusters.len() {
         let mut end = start + 1;
-        while end < clusters.len() && !clusters[end - 1].hard_break {
+        while end < clusters.len() && !clusters[end - 1].is_hard_break() {
             end += 1;
         }
         let segment = Segment {
@@ -193,7 +193,7 @@ impl Segment<'_> {
             ..Stretch::default()
         }];
         let breakpoints = (start + 1..end)
-            .filter(|&index| clusters[index].break_before)
+            .filter(|&index| clusters[index].break_before())
             .chain([end]);
         let mut kept = Vec::new();
         for breakpoint in breakpoints {
@@ -342,12 +342,12 @@ impl Segment<'_> {
                 .unwrap_or(&mut initial);
             for index in running.end..visible_end {
                 let cluster = &self.measure.clusters[index];
-                if justify::is_word_separator(&self.paragraph.text[cluster.text.clone()]) {
+                if justify::is_word_separator(&self.paragraph.text[cluster.text()]) {
                     running.has_separator = true;
                     running.separators += cluster.advance * SEPARATOR_STRETCH;
                 }
-                if index > start && cluster.gap_before {
-                    running.gaps += self.paragraph.runs[cluster.run].size * INTER_CLUSTER_STRETCH;
+                if index > start && cluster.gap_before() {
+                    running.gaps += self.paragraph.runs[cluster.run()].size * INTER_CLUSTER_STRETCH;
                 }
             }
             running.end = visible_end;
@@ -372,7 +372,7 @@ impl Segment<'_> {
     fn ends_with_hyphen(&self, breakpoint: usize) -> bool {
         let paragraph = self.paragraph;
         breakpoint.checked_sub(1).is_some_and(|last| {
-            paragraph.text[self.measure.clusters[last].text.clone()].ends_with(['-', '\u{2010}'])
+            paragraph.text[self.measure.clusters[last].text()].ends_with(['-', '\u{2010}'])
         })
     }
 }

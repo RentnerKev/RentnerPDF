@@ -25,7 +25,7 @@ use patterns::Language;
 use super::analysis::Analysis;
 
 use super::fonts::{FontId, FontRegistry};
-use super::model::{Cluster, Glyph, ShapedParagraph};
+use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::style::{Hyphens, ParagraphStyle};
 
 const SOFT_HYPHEN: &str = "\u{AD}";
@@ -70,10 +70,10 @@ pub(crate) fn prepare(
                 continue;
             }
             match style.hyphens {
-                Hyphens::None => clusters[index].break_before = false,
+                Hyphens::None => clusters[index].set_flag(ClusterFlags::BREAK_BEFORE, false),
                 Hyphens::Manual | Hyphens::Auto => {
-                    let run = &runs[clusters[index - 1].run];
-                    let can_break = clusters[index].break_before;
+                    let run = &runs[clusters[index - 1].run()];
+                    let can_break = clusters[index].break_before();
                     let eligible = if run.is_rtl() {
                         // ICU's baked rules can suppress SHY between Hebrew
                         // letters. A standalone author-supplied SHY is an
@@ -89,7 +89,7 @@ pub(crate) fn prepare(
                     if !eligible {
                         continue;
                     }
-                    clusters[index].hyphen = true;
+                    clusters[index].set_flag(ClusterFlags::HYPHEN, true);
                     points = true;
                 }
             }
@@ -119,18 +119,18 @@ pub(crate) fn prepare(
     // hyphen glyph, a soft hyphen stays a plain opportunity and an automatic
     // point disappears.
     for index in 1..clusters.len() {
-        if !clusters[index].hyphen {
+        if !clusters[index].is_hyphenation_point() {
             continue;
         }
-        let run = clusters[index - 1].run;
+        let run = clusters[index - 1].run();
         let manual = is_soft_hyphen(text, &clusters[index - 1]);
         if hyphens[run].is_none() || (runs[run].is_rtl() && !manual) {
-            clusters[index].hyphen = false;
+            clusters[index].set_flag(ClusterFlags::HYPHEN, false);
             if !manual {
-                clusters[index].break_before = false;
+                clusters[index].set_flag(ClusterFlags::BREAK_BEFORE, false);
             }
         } else {
-            clusters[index].break_before = true;
+            clusters[index].set_flag(ClusterFlags::BREAK_BEFORE, true);
         }
     }
     interior
@@ -143,14 +143,14 @@ fn is_within_rtl_word(text: &str, clusters: &[Cluster], index: usize) -> bool {
         return false;
     };
     let after = &clusters[index];
-    let run = clusters[index - 1].run;
+    let run = clusters[index - 1].run();
     [before, after].iter().all(|cluster| {
-        cluster.run == run && text[cluster.text.clone()].starts_with(char::is_alphabetic)
+        cluster.run() == run && text[cluster.text()].starts_with(char::is_alphabetic)
     })
 }
 
 fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
-    text.get(cluster.text.clone()) == Some(SOFT_HYPHEN)
+    text.get(cluster.text()) == Some(SOFT_HYPHEN)
 }
 
 /// The hyphen glyph of a font, with its advance per em.
@@ -267,16 +267,17 @@ fn mark_points(
     let mut added = false;
     for &point in points {
         let split = range.start + point;
-        let Ok(index) = clusters.binary_search_by_key(&split, |cluster| cluster.text.start) else {
+        let Ok(index) = clusters.binary_search_by_key(&split, |cluster| cluster.text().start)
+        else {
             if only_word && points.len() == 1 {
                 interior.push((range.clone(), split));
             }
             continue;
         };
         let cluster = &mut clusters[index];
-        if index > 0 && !cluster.break_before {
-            cluster.break_before = true;
-            cluster.hyphen = true;
+        if index > 0 && !cluster.break_before() {
+            cluster.set_flag(ClusterFlags::BREAK_BEFORE, true);
+            cluster.set_flag(ClusterFlags::HYPHEN, true);
             added = true;
         }
     }

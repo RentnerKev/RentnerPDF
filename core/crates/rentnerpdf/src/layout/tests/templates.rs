@@ -6,7 +6,6 @@
 use super::super::fields::MarkerValues;
 use super::super::paginate::WrapReason;
 use super::{Laid, assert_close, lay_out, try_lay_out};
-use crate::display::DisplayItem;
 use crate::error::ErrorCode;
 use crate::limits::Limits;
 
@@ -37,12 +36,8 @@ fn page_texts(laid: &mut Laid) -> Vec<String> {
         .pages
         .iter()
         .map(|page| {
-            page.items
-                .iter()
-                .filter_map(|item| match item {
-                    DisplayItem::Glyphs(run) => Some(run.text.trim().to_owned()),
-                    _ => None,
-                })
+            page.glyph_runs()
+                .map(|run| run.text.trim().to_owned())
                 .collect::<Vec<_>>()
                 .join("|")
         })
@@ -87,6 +82,55 @@ fn footers_show_page_x_of_y_on_every_page() {
 }
 
 #[test]
+fn reshaped_right_aligned_footers_match_full_layout_across_a_digit_boundary() {
+    // Wrapping the same text in a block forces full region layout. The
+    // extra wrapper has no style or geometry of its own.
+    let footer = r#"{"t":"text","className":"pt-[3pt] text-right","text":["Page ",{"t":"pageNumber"}," of ",{"t":"totalPages"}]}"#;
+    let geometries = |region: &str| {
+        let json = document(65.0, &format!(r#","footer":{region}"#), &[lines(30)]);
+        let mut laid = lay_out(&json);
+        laid.display()
+            .pages
+            .into_iter()
+            .map(|page| {
+                page.glyph_runs()
+                    .map(|run| (run.text.to_owned(), run.x.to_bits(), run.baseline.to_bits()))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+    };
+    let direct = geometries(footer);
+    assert!(direct.len() >= 10);
+    assert_eq!(
+        direct,
+        geometries(&format!(r#"{{"t":"view","children":[{footer}]}}"#))
+    );
+}
+
+#[test]
+fn footer_relayouts_when_taffy_and_paint_round_the_content_width_differently() {
+    let json = document(
+        100.0,
+        r#","numbering":{"start":8,"format":"upper-roman"},"footer":{"t":"text","className":"pl-[2.111pt] pr-[168.502pt] text-right","text":["1 ",{"t":"pageNumber"}]}"#,
+        &[
+            r#"{"t":"text","text":"Hi"}"#.to_owned(),
+            r#"{"t":"text","className":"break-before-page","text":"Hi"}"#.to_owned(),
+        ],
+    );
+    let mut laid = lay_out(&json);
+    let display = laid.display();
+    let footers: Vec<_> = display
+        .pages
+        .iter()
+        .flat_map(|page| page.glyph_runs().filter(|run| run.text.starts_with("1 ")))
+        .collect();
+    assert_eq!(footers.len(), 2);
+    assert_eq!(footers[0].text, "1 VIII");
+    assert_eq!(footers[1].text, "1 IX");
+    assert_close(footers[1].baseline - footers[0].baseline, 18.0);
+}
+
+#[test]
 fn the_footer_sits_at_the_bottom_of_the_content_box() {
     let json = document(
         200.0,
@@ -96,12 +140,9 @@ fn the_footer_sits_at_the_bottom_of_the_content_box() {
     let mut laid = lay_out(&json);
     let display = laid.display();
     let baselines: Vec<f32> = display.pages[0]
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            DisplayItem::Glyphs(run) if run.text.contains("Footer") => Some(run.baseline),
-            _ => None,
-        })
+        .glyph_runs()
+        .filter(|run| run.text.contains("Footer"))
+        .map(|run| run.baseline)
         .collect();
     // The footer line spans 172–190 pt; its baseline is inside it.
     assert_eq!(baselines.len(), 1);
@@ -454,6 +495,28 @@ fn links_in_footers_are_clickable_on_every_page() {
 }
 
 #[test]
+fn forward_destinations_use_the_first_drawn_mirrored_footer_geometry() {
+    let extra = r#","className":"pl-[30pt] pr-[10pt]","mirrorMargins":true,
+        "first":{"footer":null},
+        "footer":{"t":"view","className":"pl-[3pt]","children":[
+            {"t":"view","id":"contact","href":"https://example.com","children":[
+                {"t":"text","text":["Page ",{"t":"pageNumber"}]}]}]}"#;
+    let link = r##"{"t":"view","href":"#contact","children":[{"t":"text","text":"Contact"}]}"##;
+    let mut laid = lay_out(&document(100.0, extra, &[link.to_owned(), lines(16)]));
+    let display = laid.display();
+    let target = &display
+        .anchors
+        .iter()
+        .find(|anchor| anchor.name == "contact")
+        .expect("footer destination")
+        .position;
+    assert_eq!(target.page, 1);
+    let footer_link = &display.pages[1].links[0];
+    assert_eq!((target.x, target.y), (footer_link.x, footer_link.y));
+    assert_close(target.x, 13.0);
+}
+
+#[test]
 fn a_header_that_leaves_no_room_is_an_error() {
     let json = document(60.0, &format!(r#","header":{}"#, lines(4)), &[lines(1)]);
     let Err(error) = try_lay_out(&json, &Limits::default()) else {
@@ -531,10 +594,8 @@ fn tables_and_svgs_set_markers_with_a_value() {
 fn glyph_x(list: &crate::display::DisplayList, text: &str) -> Vec<(usize, f32)> {
     let mut found = Vec::new();
     for (index, page) in list.pages.iter().enumerate() {
-        for item in &page.items {
-            if let DisplayItem::Glyphs(run) = item
-                && run.text.trim() == text
-            {
+        for run in page.glyph_runs() {
+            if run.text.trim() == text {
                 found.push((index, run.x));
             }
         }

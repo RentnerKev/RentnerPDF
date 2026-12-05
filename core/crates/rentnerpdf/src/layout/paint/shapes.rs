@@ -399,11 +399,11 @@ impl Borders {
         if let Some(fill) = first
             && colors.all(|color| color == Some(fill))
         {
-            items.push(DisplayItem::Path(FilledPath {
+            items.push(DisplayItem::Path(Box::new(FilledPath {
                 path,
                 rule: FillRule::EvenOdd,
                 fill,
-            }));
+            })));
             return;
         }
         for side in 0..4 {
@@ -411,11 +411,11 @@ impl Borders {
                 continue;
             };
             items.push(DisplayItem::PushClip(self.side_area(side)));
-            items.push(DisplayItem::Path(FilledPath {
+            items.push(DisplayItem::Path(Box::new(FilledPath {
                 path: path.clone(),
                 rule: FillRule::EvenOdd,
                 fill,
-            }));
+            })));
             items.push(DisplayItem::PopClip);
         }
     }
@@ -552,13 +552,13 @@ impl Borders {
         } else {
             (LineCap::Butt, dashes(width, length))
         };
-        items.push(DisplayItem::Stroke(StrokedPath {
+        items.push(DisplayItem::Stroke(Box::new(StrokedPath {
             path: VectorPath { segments },
             width,
             fill,
             cap,
             dash,
-        }));
+        })));
     }
 }
 
@@ -605,11 +605,11 @@ pub(super) fn background(items: &mut Vec<DisplayItem>, bounds: Bounds, radii: &R
             fill,
         }));
     } else {
-        items.push(DisplayItem::Path(FilledPath {
+        items.push(DisplayItem::Path(Box::new(FilledPath {
             path: rounded_path(bounds, radii),
             rule: FillRule::NonZero,
             fill,
-        }));
+        })));
     }
 }
 

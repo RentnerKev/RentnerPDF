@@ -29,23 +29,23 @@ use super::fields::Facts;
 use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::placements::painted_children;
-use super::regions::RegionPaint;
+use super::regions::RegionCache;
 use super::structure::{Tagging, key, link_alt};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
-    Anchor, ArtifactKind, Clip, DisplayItem, DisplayList, DisplayPage, FigureBounds, Fill,
-    FilledRect, ImageItem, LinkArea, Mark, MarkSpan, OutlineEntry, PageLabel, PdfPageItem,
-    Position, VectorPath,
+    ArtifactKind, Clip, DisplayItem, DisplayPage, FigureBounds, Fill, FilledRect, ImageItem,
+    LinkArea, Mark, MarkSpan, PageGlyphs, PageLabel, PdfPageItem, Position, Structure, VectorPath,
 };
 use crate::error::Error;
 use crate::table::TotalsContent;
 use crate::text::{TextContext, Typesetter};
 
 /// Drawing items, their marks and clickable areas of one page.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct PagePaint {
     pub(super) items: Vec<DisplayItem>,
+    glyphs: PageGlyphs,
     pub(super) marks: Vec<MarkSpan>,
     pub(super) links: Vec<LinkArea>,
 }
@@ -57,23 +57,22 @@ pub(super) struct SubtreePlacement {
     pub(super) artifact: ArtifactKind,
 }
 
-/// Paints box `id` with its subtree into `out`.
+/// Paints a header or footer subtree at its final page coordinates.
 pub(super) fn paint_subtree(
     tree: &BoxTree,
     id: BoxId,
     placement: SubtreePlacement,
-    positions: &mut BTreeMap<BoxId, Position>,
-    out: &mut PagePaint,
-) {
+) -> Result<PagePaint, Error> {
     let Position { page, x, y } = placement.position;
     let mut seen = HashSet::new();
     let mut painter = Painter {
         tree,
         page,
-        items: std::mem::take(&mut out.items),
-        marks: std::mem::take(&mut out.marks),
-        links: std::mem::take(&mut out.links),
-        positions,
+        items: Vec::new(),
+        glyphs: PageGlyphs::default(),
+        marks: Vec::new(),
+        links: Vec::new(),
+        error: None,
         texts: &[],
         overrides: Vec::new(),
         fields: None,
@@ -85,16 +84,21 @@ pub(super) fn paint_subtree(
         clips: Vec::new(),
     };
     painter.subtree(id, x, y);
-    out.items = painter.items;
-    out.marks = painter.marks;
-    out.links = painter.links;
+    if let Some(error) = painter.error {
+        return Err(error);
+    }
+    Ok(PagePaint {
+        items: painter.items,
+        glyphs: painter.glyphs,
+        marks: painter.marks,
+        links: painter.links,
+    })
 }
 
 /// Reshapes texts with placeholders for the page they are painted on.
 struct FieldPaint<'f> {
     typesetter: Typesetter<'f>,
     facts: &'f Facts,
-    error: Option<Error>,
 }
 
 impl FieldPaint<'_> {
@@ -106,20 +110,15 @@ impl FieldPaint<'_> {
         id: BoxId,
         leaf: &TextLeaf,
         page: usize,
-    ) -> Option<TextLeaf> {
-        let fields = leaf.fields.as_ref()?;
-        let text = match self
-            .facts
-            .resolve(&fields.segments, page, tree.max_text_bytes)
-        {
-            Ok(text) => text,
-            Err(error) => {
-                self.error.get_or_insert_with(|| error.at(tree.path(id)));
-                return None;
-            }
+    ) -> Result<Option<TextLeaf>, Error> {
+        let Some(fields) = leaf.fields.as_ref() else {
+            return Ok(None);
         };
+        let text = self
+            .facts
+            .resolve(&fields.segments, page, tree.max_text_bytes)?;
         if text == fields.current {
-            return None;
+            return Ok(None);
         }
         let layout = &tree.node(id).layout;
         let width = layout.size.width
@@ -127,17 +126,11 @@ impl FieldPaint<'_> {
             - layout.padding.right
             - layout.border.left
             - layout.border.right;
-        match leaf.with_text(&mut self.typesetter, &text, width) {
-            Ok(leaf) => Some(leaf),
-            Err(error) => {
-                self.error.get_or_insert_with(|| error.at(tree.path(id)));
-                None
-            }
-        }
+        leaf.with_text(&mut self.typesetter, &text, width).map(Some)
     }
 }
 
-/// Paints `pagination` with the pages' headers and footers in `regions`;
+/// Paints each paginated page, including its headers and footers;
 /// `texts` are the shaped running sums that [`FragmentKind::Totals`]
 /// fragments index, `facts` the values of placeholders per page. Tagged
 /// documents get marks and bounds for their single-page figures.
@@ -146,17 +139,17 @@ impl FieldPaint<'_> {
 ///
 /// Font errors of texts with placeholders, with their IR path.
 pub(super) fn paint(
-    tree: &BoxTree,
+    tree: &mut BoxTree,
     pagination: &Pagination,
     texts: &[TextLeaf],
-    regions: RegionPaint,
     facts: &Facts,
     text: TextContext<'_>,
     tags: Option<Tagging>,
-) -> Result<DisplayList, Error> {
-    // The first fragment of every box with an anchor or outline entry; box
-    // ids follow document order.
-    let mut positions = regions.positions;
+    mut emit: impl FnMut(usize, DisplayPage),
+) -> Result<Option<Structure>, Error> {
+    let mut regions = RegionCache::default();
+    let mut region_typesetter = Typesetter::new(text);
+    let mut region_links = BTreeMap::new();
     let labeled = tree
         .templates
         .iter()
@@ -164,28 +157,32 @@ pub(super) fn paint(
     let mut fields = FieldPaint {
         typesetter: Typesetter::new(text),
         facts,
-        error: None,
     };
-    let mut region_pages = regions.pages.into_iter();
-    let mut pages = Vec::with_capacity(pagination.pages.len());
     // Atomic boxes painted so far: painted again, they are repeated rows.
     let mut seen = HashSet::new();
     let mut figures = HashMap::new();
-    for page in &pagination.pages {
+    for (index, page) in pagination.pages.iter().enumerate() {
         text.cancel.check()?;
-        let region = region_pages.next().unwrap_or_default();
+        let paints = regions.paint(
+            tree,
+            page,
+            index,
+            facts,
+            &mut region_typesetter,
+            tags.is_some(),
+        )?;
         let Some(template) = tree.templates.get(page.template) else {
             continue;
         };
-        let index = pages.len();
         let mut painter = Painter {
             tree,
             page: index,
             items: Vec::new(),
+            glyphs: PageGlyphs::default(),
             marks: Vec::new(),
             links: Vec::new(),
-            positions: &mut positions,
             texts,
+            error: None,
             overrides: Vec::new(),
             fields: Some(&mut fields),
             tagged: tags.is_some(),
@@ -205,22 +202,35 @@ pub(super) fn paint(
             .and_then(|letterhead| tree.letterheads.get(letterhead))
         {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
-            painter.items.push(DisplayItem::PdfPage(PdfPageItem {
-                asset: letterhead.asset,
-                page: letterhead.page,
-                x: 0.0,
-                y: 0.0,
-                width: letterhead.width,
-                height: letterhead.height,
-                path: letterhead.path.clone(),
-            }));
+            painter
+                .items
+                .push(DisplayItem::PdfPage(Box::new(PdfPageItem {
+                    asset: letterhead.asset,
+                    page: letterhead.page,
+                    x: 0.0,
+                    y: 0.0,
+                    width: letterhead.width,
+                    height: letterhead.height,
+                    path: letterhead.path.clone(),
+                })));
         }
-        painter.extend(region);
+        for region in paints.into_iter().flatten() {
+            if tags.is_some() {
+                for link in &region.links {
+                    region_links
+                        .entry(link.key)
+                        .or_insert_with(|| link.alt.clone());
+                }
+            }
+            painter.extend(region)?;
+        }
         for fragment in &page.fragments {
             painter.fragment(fragment);
         }
         painter.leave_clips(None);
-        let (items, marks, links) = (painter.items, painter.marks, painter.links);
+        if let Some(error) = painter.error {
+            return Err(error);
+        }
         let label = facts
             .pages
             .get(index)
@@ -229,55 +239,32 @@ pub(super) fn paint(
                 style: facts.format,
                 number: facts.number,
             });
-        pages.push(DisplayPage {
-            width: template.width,
-            height: template.height,
-            items,
-            marks,
-            links,
-            label,
-        });
+        emit(
+            index,
+            DisplayPage {
+                width: template.width,
+                height: template.height,
+                items: painter.items,
+                glyphs: painter.glyphs,
+                marks: painter.marks,
+                links: painter.links,
+                label,
+            },
+        );
     }
-    if let Some(error) = fields.error {
-        return Err(error);
-    }
-    let mut anchors = Vec::new();
-    let mut outline = Vec::new();
-    for (id, position) in positions {
-        let Some(nav) = &tree.node(id).nav else {
-            continue;
-        };
-        if let Some(name) = &nav.id {
-            anchors.push(Anchor {
-                name: name.clone(),
-                position,
-            });
-        }
-        if let Some(mark) = &nav.bookmark {
-            outline.push(OutlineEntry {
-                title: mark.title.clone(),
-                level: mark.level,
-                position,
-            });
-        }
-    }
-    Ok(DisplayList {
-        pages,
-        anchors,
-        outline,
-        structure: tags.map(|tags| tags.into_structure(figures)),
-    })
+    Ok(tags.map(|tags| tags.into_structure(figures, region_links)))
 }
 
 struct Painter<'t, 'f> {
     tree: &'t BoxTree,
+    error: Option<Error>,
     /// Index of the page in the output.
     page: usize,
     items: Vec<DisplayItem>,
+    glyphs: PageGlyphs,
     /// Tagged documents: the marks of `items`.
     marks: Vec<MarkSpan>,
     links: Vec<LinkArea>,
-    positions: &'t mut BTreeMap<BoxId, Position>,
     texts: &'t [TextLeaf],
     /// Text boxes painted with another text while painting a running-total
     /// row: the box and the index of its text in `texts`.
@@ -370,7 +357,8 @@ impl Painter<'_, '_> {
 
     /// Appends items painted elsewhere, such as a page's header and footer,
     /// with their marks.
-    fn extend(&mut self, paint: PagePaint) {
+    fn extend(&mut self, mut paint: PagePaint) -> Result<(), Error> {
+        self.glyphs.append(paint.glyphs, &mut paint.items)?;
         let offset = self.items.len();
         let count = paint.items.len();
         for (index, span) in paint.marks.iter().enumerate() {
@@ -382,14 +370,13 @@ impl Painter<'_, '_> {
         }
         self.items.extend(paint.items);
         self.links.extend(paint.links);
+        Ok(())
     }
 
-    /// Records what a box fragment at `x`, `y` adds to navigation: the
-    /// clickable area of a link and, for the box's first fragment, where
-    /// its anchor and outline entry point.
-    fn navigate(&mut self, id: BoxId, x: f32, y: f32, height: f32, first: bool) {
+    /// Records the clickable area of this link fragment.
+    fn navigate(&mut self, id: BoxId, x: f32, y: f32, height: f32) {
         let node = self.tree.node(id);
-        let Some(nav) = &node.nav else {
+        let Some(nav) = node.nav() else {
             return;
         };
         let width = node.layout.size.width;
@@ -412,13 +399,6 @@ impl Painter<'_, '_> {
                 alt,
             });
         }
-        if first && (nav.id.is_some() || nav.bookmark.is_some()) {
-            self.positions.entry(id).or_insert(Position {
-                page: self.page,
-                x,
-                y,
-            });
-        }
     }
 
     fn rect(&mut self, x: f32, y: f32, width: f32, height: f32, fill: Fill) {
@@ -437,13 +417,7 @@ impl Painter<'_, '_> {
         self.leave_clips(Some(fragment));
         match &fragment.kind {
             FragmentKind::Box { first, last } => {
-                self.navigate(
-                    fragment.node,
-                    fragment.x,
-                    fragment.y,
-                    fragment.height,
-                    *first,
-                );
+                self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
                 self.decoration(
                     fragment.node,
                     fragment.x,
@@ -464,13 +438,7 @@ impl Painter<'_, '_> {
                 }
             }
             FragmentKind::Lines { lines, .. } => {
-                self.navigate(
-                    fragment.node,
-                    fragment.x,
-                    fragment.y,
-                    fragment.height,
-                    lines.start == 0,
-                );
+                self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
                 let tree = self.tree;
                 if let Some(leaf) = tree.node(fragment.node).text() {
                     // A split paragraph keeps the values of its first page,
@@ -551,7 +519,7 @@ impl Painter<'_, '_> {
         while let Some(ancestor) = current {
             let node = tree.node(ancestor);
             if node
-                .hoisted
+                .hoisted()
                 .iter()
                 .any(|&hoisted| BoxId::from_node(hoisted) == id)
             {
@@ -632,7 +600,13 @@ impl Painter<'_, '_> {
     /// whose values differ from those it was laid out with.
     fn field_text(&mut self, id: BoxId, leaf: &TextLeaf, page: usize) -> Option<TextLeaf> {
         let tree = self.tree;
-        self.fields.as_mut()?.text(tree, id, leaf, page)
+        match self.fields.as_mut()?.text(tree, id, leaf, page) {
+            Ok(leaf) => leaf,
+            Err(error) => {
+                self.error.get_or_insert_with(|| error.at(tree.path(id)));
+                None
+            }
+        }
     }
 
     /// Background and borders of a box fragment `height` tall; the top
@@ -702,12 +676,19 @@ impl Painter<'_, '_> {
                     [left, line_top, left + line.width, line_top + line.height],
                 );
             }
-            self.items.extend(
-                paragraph
-                    .glyph_runs(line, content_x, baseline, leaf.fill)
-                    .into_iter()
-                    .map(DisplayItem::Glyphs),
-            );
+            let runs = paragraph
+                .glyph_runs(line, content_x, baseline, leaf.fill)
+                .and_then(|runs| {
+                    for run in runs {
+                        self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
+                    }
+                    Ok(())
+                });
+            if let Err(error) = runs {
+                self.error
+                    .get_or_insert_with(|| error.at(self.tree.path(id)));
+                return;
+            }
             // Decorations span the line's content without hanging spaces,
             // over the glyphs, as browsers paint them.
             for decoration in leaf.decorations.as_deref().unwrap_or(&[]) {
@@ -778,7 +759,7 @@ impl Painter<'_, '_> {
             self.items
                 .push(DisplayItem::PushClip(shapes::rounded_path(content, &radii)));
         }
-        self.items.push(DisplayItem::Image(ImageItem {
+        self.items.push(DisplayItem::Image(Box::new(ImageItem {
             asset: leaf.asset,
             x: image_x,
             y: image_y,
@@ -791,7 +772,7 @@ impl Painter<'_, '_> {
                 height,
             }),
             path: self.tree.path(id),
-        }));
+        })));
         if round {
             self.items.push(DisplayItem::PopClip);
         }
@@ -805,7 +786,7 @@ impl Painter<'_, '_> {
             return;
         }
         let height = node.layout.size.height;
-        self.navigate(id, x, y, height, true);
+        self.navigate(id, x, y, height);
         self.decoration(id, x, y, height, true, true);
         let bounds = Bounds {
             x,

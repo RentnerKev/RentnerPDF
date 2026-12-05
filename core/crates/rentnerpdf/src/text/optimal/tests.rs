@@ -17,7 +17,7 @@ use super::{Fitness, Node, Options, Segment, Stretch, break_lines};
 use crate::text::FontId;
 use crate::text::breaking::{self, Measure, TOLERANCE};
 use crate::text::fonts::Variation;
-use crate::text::model::{Cluster, Glyph, Run, ShapedParagraph};
+use crate::text::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
 
 const HYPHEN: f32 = 4.0;
 
@@ -30,17 +30,13 @@ struct Word {
 }
 
 fn cluster(text: Range<usize>, advance: f32, break_before: bool) -> Cluster {
-    Cluster {
-        text,
-        glyphs: 0..0,
-        advance,
-        run: 0,
-        break_before,
-        gap_before: false,
-        hard_break: false,
-        hanging: false,
-        hyphen: false,
-    }
+    let flags = ClusterFlags::default().with(ClusterFlags::BREAK_BEFORE, break_before);
+    Cluster::new(text, 0..0, 0, advance, flags)
+}
+
+fn flagged(mut cluster: Cluster, flag: ClusterFlags) -> Cluster {
+    cluster.set_flag(flag, true);
+    cluster
 }
 
 /// Words separated by spaces of `space` points, one cluster per word part.
@@ -51,10 +47,10 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
         if index > 0 {
             let start = text.len();
             text.push(' ');
-            clusters.push(Cluster {
-                hanging: true,
-                ..cluster(start..start + 1, space, false)
-            });
+            clusters.push(flagged(
+                cluster(start..start + 1, space, false),
+                ClusterFlags::HANGING,
+            ));
         }
         let start = text.len();
         text.push('x');
@@ -62,10 +58,10 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
             Some(split) => {
                 text.push('x');
                 clusters.push(cluster(start..start + 1, word.width * split, index > 0));
-                clusters.push(Cluster {
-                    hyphen: true,
-                    ..cluster(start + 1..start + 2, word.width * (1.0 - split), true)
-                });
+                clusters.push(flagged(
+                    cluster(start + 1..start + 2, word.width * (1.0 - split), true),
+                    ClusterFlags::HYPHEN,
+                ));
             }
             None => clusters.push(cluster(start..start + 1, word.width, index > 0)),
         }
@@ -109,7 +105,7 @@ fn demerits(segment: &Segment<'_>, lines: &[Range<usize>]) -> Option<f64> {
     for line in lines {
         let width = segment.measure.line_width(line.start, line.end);
         let fits = width <= segment.max_width + TOLERANCE;
-        let inner = (line.start + 1..line.end).any(|index| clusters[index].break_before);
+        let inner = (line.start + 1..line.end).any(|index| clusters[index].break_before());
         if !fits && inner {
             return None;
         }
@@ -124,7 +120,7 @@ fn demerits(segment: &Segment<'_>, lines: &[Range<usize>]) -> Option<f64> {
 fn brute_force(segment: &Segment<'_>) -> f64 {
     let (start, end) = (segment.range.start, segment.range.end);
     let breakpoints: Vec<usize> = (start + 1..end)
-        .filter(|&index| segment.paragraph.clusters[index].break_before)
+        .filter(|&index| segment.paragraph.clusters[index].break_before())
         .collect();
     let mut best = f64::INFINITY;
     for mask in 0u32..1 << breakpoints.len() {
@@ -208,14 +204,8 @@ fn pretty_scoring_counts_cjk_gaps_only_inside_the_visible_line() {
     paragraph.text = "甲乙 丙".to_owned();
     paragraph.clusters = vec![
         cluster(0..3, 12.0, false),
-        Cluster {
-            gap_before: true,
-            ..cluster(3..6, 12.0, true)
-        },
-        Cluster {
-            hanging: true,
-            ..cluster(6..7, 4.0, false)
-        },
+        flagged(cluster(3..6, 12.0, true), ClusterFlags::GAP_BEFORE),
+        flagged(cluster(6..7, 4.0, false), ClusterFlags::HANGING),
         cluster(7..10, 12.0, true),
     ];
     paragraph.runs[0].clusters = 0..4;
