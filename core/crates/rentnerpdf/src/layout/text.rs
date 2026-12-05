@@ -74,7 +74,7 @@ fn decoration_lines(
 const WIDTH_TOLERANCE: f32 = 1e-3;
 
 pub(super) struct PreparedParagraph {
-    style: Arc<ParagraphStyle>,
+    style: ParagraphStyle,
     chain: Arc<FontChain>,
 }
 
@@ -109,31 +109,6 @@ impl TextLeaf {
     /// A leaf with the style of a text node and no text yet: the tree
     /// builder shapes all texts afterwards, in parallel
     /// ([`TextLeaf::shape`], [`TextLeaf::apply`]).
-    pub(super) fn unshaped(
-        fonts: &FontRegistry,
-        text_style: &TextStyle,
-        language: Option<&str>,
-    ) -> Self {
-        Self::unshaped_with_prepared(
-            fonts,
-            text_style,
-            prepare_paragraph(text_style, language, fonts),
-        )
-    }
-
-    pub(super) fn unshaped_with_paragraph(
-        fonts: &FontRegistry,
-        text_style: &TextStyle,
-        style: Arc<ParagraphStyle>,
-    ) -> Self {
-        let chain = fonts.font_chain(&style);
-        Self::unshaped_with_prepared(
-            fonts,
-            text_style,
-            Arc::new(PreparedParagraph { style, chain }),
-        )
-    }
-
     pub(super) fn unshaped_with_prepared(
         fonts: &FontRegistry,
         text_style: &TextStyle,
@@ -346,31 +321,11 @@ fn transform(text: &str, transform: TextTransform) -> Option<String> {
 /// The text pipeline's style for a text node: its class and typed styles plus
 /// the language. `line-height: normal` uses the ascent and descent of the
 /// paragraph's primary font, as browsers do.
-pub(super) fn paragraph_style(
-    text: &TextStyle,
-    language: Option<&str>,
-    fonts: &FontRegistry,
-) -> ParagraphStyle {
-    resolve_paragraph_style(text, language, fonts).0
-}
-
 pub(super) fn prepare_paragraph(
     text: &TextStyle,
     language: Option<&str>,
     fonts: &FontRegistry,
 ) -> Arc<PreparedParagraph> {
-    let (style, chain) = resolve_paragraph_style(text, language, fonts);
-    Arc::new(PreparedParagraph {
-        style: Arc::new(style),
-        chain,
-    })
-}
-
-fn resolve_paragraph_style(
-    text: &TextStyle,
-    language: Option<&str>,
-    fonts: &FontRegistry,
-) -> (ParagraphStyle, Arc<FontChain>) {
     let mut style = ParagraphStyle {
         language: language.map(str::to_owned),
         ..text.paragraph.clone()
@@ -385,5 +340,5 @@ fn resolve_paragraph_style(
                 TextLineHeight::Points((face.ascent + face.descent) * style.font_size)
             }),
     };
-    (style, chain)
+    Arc::new(PreparedParagraph { style, chain })
 }
