@@ -1,70 +1,46 @@
 name: Benchmark report
-
-# The full benchmark run behind docs/benchmarks.md (06 – Performance,
-# publication): every scenario, library and runtime with full statistics on
-# GitHub-hosted Linux runners, until the dedicated machine of D-12 exists.
-# The libraries of one scenario always share a runner; the scenario groups
-# run in parallel jobs. The `benchmark-report` artifact holds the generated
-# report and its raw data; a maintainer commits them (see
-# .github/AUTOMATION.md). Runs weekly, on demand and on a pull request when
-# a maintainer adds the `benchmark-report` label.
+run-name: README comparison cbe94c1 to bc9e057
 
 on:
-    schedule:
-        - cron: '17 3 * * 1'
     workflow_dispatch:
-    pull_request:
-        branches: [main]
-        types: [labeled]
-
-concurrency:
-    group: benchmark-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-    cancel-in-progress: true
 
 permissions:
     contents: read
 
 env:
+    BASELINE_SHA: cbe94c1bf2f4b588b42b3cd8719bb72bc1a5de0a
+    CANDIDATE_SHA: bc9e0573e09f77512f6b17520a50c926461b2d6e
     BUN_VERSION: 1.4.5
     NODE_VERSION: '24.22.3'
     CARGO_TERM_COLOR: always
 
 jobs:
     measure:
-        if: github.event_name != 'pull_request' || github.event.label.name == 'benchmark-report'
-        name: measure ${{ matrix.group }}
+        name: README ${{ matrix.scenario }}
         runs-on: ubuntu-latest
-        # React-PDF needs minutes per S4 and S11 render; GitHub stops jobs at 6 hours.
-        timeout-minutes: 350
+        timeout-minutes: 60
         strategy:
             fail-fast: false
             matrix:
-                include:
-                    - group: documents
-                      scenarios: s1,s2,s3,s5
-                    - group: typography-charts
-                      scenarios: s6,s7
-                    - group: s4
-                      scenarios: s4
-                    # S11 runs alone: a library that runs out of memory on
-                    # 5,000 pages can take hours to fail.
-                    - group: s11
-                      scenarios: s11
-                    - group: s12
-                      scenarios: s12
-                    - group: load
-                      scenarios: s8,s9
-                    - group: server
-                      scenarios: s13
+                scenario: [s3, s8, s12, s13]
+        env:
+            SCENARIO: ${{ matrix.scenario }}
         defaults:
             run:
                 shell: bash
         steps:
-            - name: Checkout
+            - name: Checkout the README baseline
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  # The pull request's head commit, so the report names a real commit.
-                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  ref: ${{ env.BASELINE_SHA }}
+                  path: baseline
+                  persist-credentials: false
+
+            - name: Checkout current main
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ env.CANDIDATE_SHA }}
+                  path: candidate
                   persist-credentials: false
 
             - name: Set up Node.js
@@ -80,94 +56,76 @@ jobs:
             - name: Install qpdf for the correctness gate
               run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf
 
-            - name: Install pinned Rust toolchain
-              working-directory: core
+            - name: Install the pinned Rust toolchain
+              working-directory: baseline/core
               run: rustup toolchain install
 
-            - name: Cache Cargo dependencies and build outputs
+            - name: Verify the runner and both sources
+              run: |
+                  test "$RUNNER_OS" = Linux
+                  test "$RUNNER_ARCH" = X64
+                  test "$ImageOS" = ubuntu26
+                  test "$(nproc)" -eq 4
+                  test "$(node -p 'require("node:os").availableParallelism()')" -eq 4
+                  test "$(bun -e 'console.log(require("node:os").availableParallelism())')" -eq 4
+                  test "$(node --version)" = "v$NODE_VERSION"
+                  test "$(bun --version)" = "$BUN_VERSION"
+                  test "$(git -C baseline rev-parse HEAD)" = "$BASELINE_SHA"
+                  test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+                  cmp baseline/core/rust-toolchain.toml candidate/core/rust-toolchain.toml
+                  mkdir -p "$RUNNER_TEMP/readme-pair"
+                  {
+                      printf 'Image: %s %s\n' "$ImageOS" "$ImageVersion"
+                      printf 'Scenario: %s\n' "$SCENARIO"
+                      printf 'Baseline: %s\nCandidate: %s\n' "$BASELINE_SHA" "$CANDIDATE_SHA"
+                      uname -sr
+                      lscpu | grep -E '^[[:space:]]*(CPU\(s\)|Model name):'
+                      node --version
+                      bun --version
+                      (cd baseline/core && rustc --version)
+                      qpdf --version
+                  } | tee "$RUNNER_TEMP/readme-pair/runner.txt"
+
+            - name: Cache the Rust build dependencies
               uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
-                  workspaces: core
+                  workspaces: |
+                      baseline/core -> target
+                      candidate/core -> target
                   cache-bin: false
+                  save-if: false
+                  shared-key: readme-paired-native
 
-            - name: Install package dependencies
-              run: bun install --frozen-lockfile --ignore-scripts
-
-            - name: Build RentnerPDF
-              run: bun run build
-
-            - name: Install verified wasm-bindgen
-              run: bash .github/scripts/ci/install-wasm-bindgen.sh
-
-            - name: Build WebAssembly engine
-              env:
-                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
-              run: bun run build:wasm
-
-            - name: Install harness dependencies
-              working-directory: benchmarks
-              run: bun install --frozen-lockfile --ignore-scripts
-
-            - name: Run the benchmarks
-              # Errors and crashes are results too (S11 stability); the
-              # report lists them. The harness writes partial results after
-              # every record, so a step timeout still leaves a result file.
-              timeout-minutes: 320
-              env:
-                  GROUP: ${{ matrix.group }}
-                  SCENARIOS: ${{ matrix.scenarios }}
+            - name: Build both native engines
               run: |
-                  bun run bench --scenario "$SCENARIOS" --runtime bun,node --out "results/report-$GROUP.json" \
-                    || echo "::warning::Some $GROUP runs reported errors or gate failures; see the report."
+                  (cd baseline && bun install --frozen-lockfile --ignore-scripts && bun run build)
+                  (cd candidate && bun install --frozen-lockfile --ignore-scripts && bun run build)
 
-            - name: Upload results
+            - name: Install the identical historical benchmark harness for both builds
+              run: |
+                  mv candidate/benchmarks "$RUNNER_TEMP/candidate-benchmarks"
+                  git -C baseline archive HEAD benchmarks | tar -xf - -C candidate
+                  cmp baseline/benchmarks/bun.lock candidate/benchmarks/bun.lock
+                  (cd baseline/benchmarks && bun install --frozen-lockfile --ignore-scripts)
+                  (cd candidate/benchmarks && bun install --frozen-lockfile --ignore-scripts)
+
+            - name: Measure the original build and comparison libraries
+              working-directory: baseline/benchmarks
+              run: >-
+                  bun run bench --scenario "$SCENARIO" --library react-pdf,pdfmake,rentnerpdf
+                  --runtime bun,node --out "$RUNNER_TEMP/readme-pair/baseline.json"
+
+            - name: Measure the current build on the same runner
+              working-directory: candidate/benchmarks
+              run: >-
+                  bun run bench --scenario "$SCENARIO" --library rentnerpdf
+                  --runtime bun,node --out "$RUNNER_TEMP/readme-pair/candidate.json"
+
+            - name: Upload benchmark measurements and runner identity
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: benchmark-results-${{ matrix.group }}
-                  path: benchmarks/results/report-${{ matrix.group }}.json
+                  name: readme-pair-${{ matrix.scenario }}
+                  path: ${{ runner.temp }}/readme-pair
                   if-no-files-found: error
-                  retention-days: 90
-
-    publish:
-        name: publish
-        needs: measure
-        if: ${{ !cancelled() && needs.measure.result != 'skipped' }}
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-        steps:
-            - name: Checkout
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
-                  persist-credentials: false
-
-            - name: Set up Bun
-              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-              with:
-                  bun-version: ${{ env.BUN_VERSION }}
-
-            - name: Install harness dependencies
-              working-directory: benchmarks
-              run: bun install --frozen-lockfile --ignore-scripts
-
-            - name: Download results
-              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              with:
-                  pattern: benchmark-results-*
-                  path: benchmarks/results/report
-                  merge-multiple: true
-
-            - name: Generate docs/benchmarks.md
-              # Absolute paths: the script runs in benchmarks/.
-              shell: bash
-              run: bun run bench:publish "$GITHUB_WORKSPACE"/benchmarks/results/report/*.json
-
-            - name: Upload the report
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: benchmark-report
-                  path: |
-                      docs/benchmarks.md
-                      docs/benchmark-results.json
                   retention-days: 90
