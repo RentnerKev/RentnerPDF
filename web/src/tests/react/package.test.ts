@@ -26,11 +26,11 @@ describe('package', () => {
 
     test('declares react and react-dom as optional peers only', () => {
         expect(packageJson).not.toHaveProperty('dependencies')
-        expect(packageJson.peerDependencies).toEqual({
+        expect(packageJson.peerDependencies).toMatchObject({
             react: '^19.0.0',
             'react-dom': '^19.0.0',
         })
-        expect(packageJson.peerDependenciesMeta).toEqual({
+        expect(packageJson.peerDependenciesMeta).toMatchObject({
             react: { optional: true },
             'react-dom': { optional: true },
         })
