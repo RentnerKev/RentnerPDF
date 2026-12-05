@@ -48,6 +48,9 @@ const ROOT_LINE_HEIGHT: f32 = 1.5;
 const DEFAULT_WIDOWS: u16 = 2;
 const DEFAULT_ORPHANS: u16 = 2;
 
+/// Large documents can provide unique class lists on many individual nodes.
+const MAX_RENDER_CLASS_LISTS: usize = 4_096;
+
 /// What layout needs from styling, per page in document order.
 pub(crate) struct DocumentStyles {
     pub(crate) pages: Vec<PageStyle>,
@@ -711,7 +714,7 @@ impl Styler<'_> {
                 return class.resolve(context, &mut self.styles);
             }
         }
-        if let Some(name) = class_name
+        let transient = if let Some(name) = class_name
             && !self.class_lists.contains_key(name)
         {
             let list = self.system.class_list(name);
@@ -721,10 +724,17 @@ impl Styler<'_> {
                     .with_suggestion(issue.suggestion.clone());
                 self.report(warning, issue.class.as_ref(), path)?;
             }
-            let computed = vec![None; list.memo_len()].into_boxed_slice();
-            self.class_lists
-                .insert(name.into(), LocalClassEntry { list, computed });
-        }
+            if self.class_lists.len() < MAX_RENDER_CLASS_LISTS {
+                let computed = vec![None; list.memo_len()].into_boxed_slice();
+                self.class_lists
+                    .insert(name.into(), LocalClassEntry { list, computed });
+                None
+            } else {
+                Some(list)
+            }
+        } else {
+            None
+        };
         let inline = match style {
             Some(style) => {
                 let (decls, issues) = inline::declarations(style, self.system.theme());
@@ -740,6 +750,14 @@ impl Styler<'_> {
             }
             None => Vec::new(),
         };
+        if let Some(list) = transient {
+            let computed = if inline.is_empty() {
+                list.resolve_at(context, list.context_index(context))
+            } else {
+                Arc::new(list.compute(context, &inline))
+            };
+            return self.styles.add_computed(computed);
+        }
         let class = class_name.and_then(|name| self.class_lists.get_mut(name));
         Ok(match (class, inline.is_empty()) {
             (Some(class), true) => class.resolve(context, &mut self.styles)?,
