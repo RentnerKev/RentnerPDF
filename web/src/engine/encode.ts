@@ -54,7 +54,7 @@ class DocumentEncoder {
 
     #page(page: PageInput, root: string): Page {
         const { letterhead, ...rest } = page
-        const result: Record<string, unknown> = { ...rest }
+        const result: Record<string, unknown> = rest
         const children = this.#at(root, () => this.#nodes(page.children))
         if (children !== undefined) result.children = children
         if (letterhead !== undefined) {
