@@ -216,6 +216,32 @@ fn justified_han_gaps_extract_without_spaces_or_lost_variations() {
     assert_eq!(lines(&output.pdf), ["中邊\u{e0101}文，", "中文中文"]);
 }
 
+#[cfg(feature = "line-break-dictionaries")]
+#[test]
+fn thai_justification_extracts_each_cluster_without_inserting_spaces() {
+    use rentnerpdf::text::ParagraphStyle;
+
+    let engine = documents_engine();
+    let first = "ภาษาไทยไม่มี";
+    let rest = "การ";
+    let style = ParagraphStyle {
+        language: Some("th".to_owned()),
+        ..ParagraphStyle::default()
+    };
+    let width = engine
+        .layout_paragraph(first, &style)
+        .expect("layout")
+        .width()
+        + 5.0;
+    let ir = one_text(
+        &format!("{first}{rest}"),
+        &format!(r#","lang":"th","className":"w-[{width}pt] text-[12pt] text-justify""#),
+    );
+    let output = engine.render_detailed(ir.as_bytes()).expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(lines(&output.pdf), [first, rest]);
+}
+
 #[test]
 fn script_fallback_inherits_document_and_view_language_in_the_pdf() {
     let engine = rentnerpdf::Engine::new(common::script_fallback_options()).expect("engine");

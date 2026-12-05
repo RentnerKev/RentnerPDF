@@ -439,6 +439,81 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "line-break-dictionaries")]
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        reason = "bundled font fixture and test inputs are valid"
+    )]
+    fn thai_justification_adds_advance_only_before_eligible_clusters() {
+        let mut fonts = FontRegistry::default();
+        fonts
+            .register(
+                include_bytes!("../../../../../fixtures/fonts/NotoSansThai-Regular.ttf").to_vec(),
+                FontOrigin::Default,
+            )
+            .unwrap();
+        let limits = Limits::default();
+        let cancel = CancelToken::new();
+        let cache = RunCache::new(DEFAULT_MAX_RUNS);
+        let mut typesetter = Typesetter::new(TextContext {
+            fonts: &fonts,
+            runs: &cache,
+            limits: &limits,
+            cancel: &cancel,
+        });
+        let mut style = ParagraphStyle {
+            language: Some("th".to_owned()),
+            ..ParagraphStyle::default()
+        };
+        let first = "ภาษาไทยไม่มี";
+        let natural_width = typesetter.paragraph(first, &style).unwrap().width();
+        style.max_width = natural_width + 5.0;
+        let shaped = typesetter.shape("ภาษาไทยไม่มีการ", &style).unwrap();
+        let natural = shaped.lines(&style);
+        style.text_align = TextAlign::Justify;
+        let expanded = shaped.lines(&style);
+        let line = &expanded.lines[0];
+        assert_eq!(&shaped.paragraph.text[line.text()], first);
+        assert_eq!(line.text(), natural.lines[0].text());
+        assert_eq!(line.word_spacing(), 0.0);
+        assert!((line.width() - style.max_width).abs() < TOLERANCE);
+
+        let paint = |line: &Line| {
+            let fill = crate::display::Fill {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                opacity: 1.0,
+            };
+            shaped
+                .paragraph
+                .glyph_runs(line, 0.0, 0.0, fill)
+                .pop()
+                .unwrap()
+        };
+        let base = paint(&natural.lines[0]);
+        let wide = paint(line);
+        assert_eq!(base.x, wide.x);
+        assert_eq!(base.glyphs.len(), wide.glyphs.len());
+        let positions = ["ภาษา".len(), "ภาษาไทย".len()];
+        let extra = (style.max_width - natural.lines[0].width()) / positions.len() as f32;
+        for (index, (base, wide_glyph)) in base.glyphs.iter().zip(&wide.glyphs).enumerate() {
+            assert_eq!(base.id, wide_glyph.id);
+            assert_eq!(base.text, wide_glyph.text);
+            assert_eq!(base.x_offset, wide_glyph.x_offset);
+            assert_eq!(base.y_offset, wide_glyph.y_offset);
+            let added = if wide.glyphs.get(index + 1).is_some_and(|next| {
+                next.text.start == wide_glyph.text.end && positions.contains(&next.text.start)
+            }) {
+                extra
+            } else {
+                0.0
+            };
+            assert!(((wide_glyph.advance - base.advance) * wide.size - added).abs() < TOLERANCE);
+        }
+    }
+
     #[test]
     #[allow(
         clippy::unwrap_used,

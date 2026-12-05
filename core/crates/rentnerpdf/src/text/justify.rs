@@ -1,7 +1,7 @@
 //! Justification (CSS `text-align: justify` with `text-justify: auto`).
 //!
 //! A justified line stretches its word separators equally. On lines without
-//! word separators, eligible gaps between Han or kana clusters can stretch.
+//! word separators, eligible gaps between Han, kana or Thai clusters can stretch.
 //! Lines without either opportunity stay start-aligned.
 
 use std::ops::Range;
