@@ -1,8 +1,8 @@
 // The columnar channel (D-06): the cells of data-driven tables travel as
 // three buffers next to the IR JSON instead of inside it. Text cells are
-// joined and UTF-8 encoded, with their UTF-16 end offsets
-// in a `Uint32Array`; number cells (integer minor units) go into a
-// `Float64Array`, NaN for empty cells. Columns reference their cells as
+// written as UTF-8 with their UTF-16 end offsets as little-endian u32s;
+// number cells (integer minor units) go into little-endian f64s, NaN for
+// empty cells. Columns reference their cells as
 // `{ at, len }`. Rust validates everything again; the checks here give
 // errors with the row and key instead of a channel offset.
 import type { Document, TableColumn } from '../ir/ir.generated.ts'
@@ -18,9 +18,6 @@ export type DataColumn = Omit<TableColumnInput, 'cells'> &
 
 let utf8: TextEncoder | undefined
 
-/** Typed arrays use the platform's byte order; the engine reads little-endian. */
-let littleEndian: boolean | undefined
-
 const invalid = (message: string, path: string): Error =>
     engineError('INVALID_DOCUMENT', message, path)
 
@@ -35,52 +32,26 @@ const describe = (value: unknown): string =>
               ? 'a function'
               : `a ${typeof value}`
 
-type NumericCells = Uint32Array<ArrayBuffer> | Float64Array<ArrayBuffer>
+type Bytes = Uint8Array<ArrayBuffer>
 
-/** Reserve a complete column while keeping growth amortized across tables. */
-function reserve<T extends NumericCells>(
-    array: T,
-    length: number,
-    allocate: (length: number) => T,
-): T {
-    if (array.length >= length) return array
-    const next = allocate(Math.max(length, array.length * 2))
-    next.set(array)
+/** Reserve UTF-8 bytes while keeping growth amortized across cells. */
+function reserve(bytes: Bytes, length: number): Bytes {
+    if (bytes.length >= length) return bytes
+    const next = new Uint8Array(Math.max(length, bytes.length * 2))
+    next.set(bytes)
     return next
 }
 
-const endOffsets = (length: number): Uint32Array<ArrayBuffer> =>
-    new Uint32Array(length)
-const minorUnits = (length: number): Float64Array<ArrayBuffer> =>
-    new Float64Array(length)
-
-/** The exact bytes of a typed array, little-endian on every platform. */
-const bytesOf = (
-    array: NumericCells,
-    length: number,
-    write: (view: DataView, offset: number, value: number) => void,
-): Uint8Array<ArrayBuffer> => {
-    if (
-        (littleEndian ??= new Uint8Array(new Uint32Array([1]).buffer)[0] === 1)
-    ) {
-        const exact = array.length === length ? array : array.slice(0, length)
-        return new Uint8Array(exact.buffer)
+/** Copy complete columns into a transferable buffer of the exact size. */
+function combine(columns: readonly Bytes[], length: number): Bytes {
+    const first = columns[0]
+    if (first?.length === length) return first
+    const bytes = new Uint8Array(length)
+    let offset = 0
+    for (const column of columns) {
+        bytes.set(column, offset)
+        offset += column.length
     }
-    const bytes = new Uint8Array(length * array.BYTES_PER_ELEMENT)
-    const view = new DataView(bytes.buffer)
-    for (const [index, value] of array.subarray(0, length).entries()) {
-        write(view, index * array.BYTES_PER_ELEMENT, value)
-    }
-    return bytes
-}
-
-function encodeText(text: string): Uint8Array<ArrayBuffer> {
-    const encoder = (utf8 ??= new TextEncoder())
-    if (/\P{ASCII}/u.test(text)) return encoder.encode(text)
-    // An ASCII code unit takes exactly one byte. Encode directly into the
-    // buffer the worker will transfer.
-    const bytes = new Uint8Array(text.length)
-    encoder.encodeInto(text, bytes)
     return bytes
 }
 
@@ -129,9 +100,11 @@ export function encodeDataTable(
 
 /** Collects the cells of a document's data tables. */
 export class ColumnarChannel implements ChannelCells {
-    readonly #texts: string[] = []
-    #ends = endOffsets(0)
-    #values = minorUnits(0)
+    #bytes = new Uint8Array(0)
+    #byteLength = 0
+    #utf16Length = 0
+    #ends: Bytes[] = []
+    #values: Bytes[] = []
     #textCells = 0
     #numberCells = 0
 
@@ -146,21 +119,16 @@ export class ColumnarChannel implements ChannelCells {
         this.#used = true
         const at = this.#textCells
         const length = rows.length
-        const ends = (this.#ends = reserve(this.#ends, at + length, endOffsets))
-        const texts = this.#texts
-        let end = ends[at - 1] ?? 0
+        const ends = new Uint8Array(length * 4)
+        const view = new DataView(ends.buffer)
+        let bytes = this.#bytes
+        let byte = this.#byteLength
+        let end = this.#utf16Length
         for (let index = 0; index < length; index++) {
             const value = (rows[index] as Record<string, unknown>)[key]
             let text: string
             if (typeof value === 'string') {
-                // Repair a trailing high surrogate before joining cells so it
-                // cannot pair with the next cell's low surrogate. UTF-8 encoding
-                // repairs the remaining lone surrogates.
-                const last = value.charCodeAt(value.length - 1)
-                text =
-                    last >= 0xd800 && last <= 0xdbff
-                        ? value.toWellFormed()
-                        : value
+                text = value
             } else if (typeof value === 'number' || typeof value === 'bigint') {
                 text = String(value)
             } else if (value === null || value === undefined) {
@@ -171,12 +139,36 @@ export class ColumnarChannel implements ChannelCells {
                     `${path}.data[${index}].${key}`,
                 )
             }
-            texts[at + index] = text
+            bytes = reserve(bytes, byte + text.length)
+            let unit = 0
+            for (; unit < text.length; unit++) {
+                const code = text.charCodeAt(unit)
+                if (code > 0x7f) break
+                bytes[byte++] = code
+            }
+            if (unit < text.length) {
+                // Three bytes per UTF-16 unit suffice even for lone surrogates.
+                // Encoding one cell at a time keeps surrogate pairs within it.
+                bytes = reserve(bytes, byte + (text.length - unit) * 3)
+                byte += (utf8 ??= new TextEncoder()).encodeInto(
+                    text.slice(unit),
+                    new Uint8Array(bytes.buffer, byte),
+                ).written
+            }
             end += text.length
-            ends[at + index] = end
+            if (end > 0xffffffff || byte > 0xffffffff)
+                throw engineError(
+                    'LIMIT_EXCEEDED',
+                    'channel text is too long',
+                    path,
+                )
+            view.setUint32(index * 4, end, true)
         }
+        this.#bytes = bytes
+        this.#byteLength = byte
+        this.#utf16Length = end
+        this.#ends.push(ends)
         this.#textCells += length
-        texts.length = this.#textCells
         return { at, len: length }
     }
 
@@ -188,15 +180,12 @@ export class ColumnarChannel implements ChannelCells {
         this.#used = true
         const at = this.#numberCells
         const length = rows.length
-        const values = (this.#values = reserve(
-            this.#values,
-            at + length,
-            minorUnits,
-        ))
+        const values = new Uint8Array(length * 8)
+        const view = new DataView(values.buffer)
         for (let index = 0; index < length; index++) {
             const value = (rows[index] as Record<string, unknown>)[key]
             if (value === null || value === undefined) {
-                values[at + index] = Number.NaN
+                view.setFloat64(index * 8, Number.NaN, true)
                 continue
             }
             const number = typeof value === 'bigint' ? Number(value) : value
@@ -210,8 +199,9 @@ export class ColumnarChannel implements ChannelCells {
                     `${path}.data[${index}].${key}`,
                 )
             }
-            values[at + index] = number
+            view.setFloat64(index * 8, number, true)
         }
+        this.#values.push(values)
         this.#numberCells += length
         return { at, len: length }
     }
@@ -224,23 +214,15 @@ export class ColumnarChannel implements ChannelCells {
         add: (buffer: Uint8Array<ArrayBuffer>) => number,
     ): DataChannel | undefined {
         if (!this.#used) return undefined
-        const texts = this.#texts
-        const text = encodeText(
-            (texts.length === this.#textCells
-                ? texts
-                : texts.slice(0, this.#textCells)
-            ).join(''),
-        )
-        const ends = bytesOf(
-            this.#ends,
-            this.#textCells,
-            (view, offset, value) => view.setUint32(offset, value, true),
-        )
-        const values = bytesOf(
-            this.#values,
-            this.#numberCells,
-            (view, offset, value) => view.setFloat64(offset, value, true),
-        )
+        const text =
+            this.#bytes.length === this.#byteLength
+                ? this.#bytes
+                : this.#bytes.slice(0, this.#byteLength)
+        const ends = combine(this.#ends, this.#textCells * 4)
+        const values = combine(this.#values, this.#numberCells * 8)
+        this.#bytes = text
+        this.#ends = [ends]
+        this.#values = [values]
         return {
             text: add(text),
             ends: add(ends),

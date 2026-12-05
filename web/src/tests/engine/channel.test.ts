@@ -106,7 +106,7 @@ describe('the columnar channel', () => {
     })
 
     test('mixed UTF-8 keeps exactly the bytes it can transfer', () => {
-        const label = `€äü ${'a'.repeat(10_000)}`
+        const label = `${'a'.repeat(10_000)} €äü`
         const { assets } = encodePage(
             table({ data: [{ name: label, qty: 1, cents: 100 }], columns }),
         )
@@ -220,6 +220,43 @@ describe('the columnar channel', () => {
         channel.finish((buffer) => buffers.push(buffer) - 1)
         expect(new TextDecoder().decode(buffers[0])).toBe('a��bo�k😀')
         expect(u32(buffers[1])).toEqual([2, 2, 4, 9])
+    })
+
+    test('reads each row property once and retains completed columns after an error', () => {
+        const channel = new ColumnarChannel()
+        let textReads = 0
+        let valueReads = 0
+        const rows = [
+            {
+                get label() {
+                    textReads++
+                    return 'ascii😀'
+                },
+                get amount() {
+                    valueReads++
+                    return -0
+                },
+            },
+        ]
+        channel.text(rows, 'label', 'table')
+        channel.values(rows, 'amount', 'table')
+        expect(() =>
+            channel.text(
+                [{ label: 'discard' }, { label: false }],
+                'label',
+                'table',
+            ),
+        ).toThrow('table.data[1].label')
+        expect(channel.text([{ label: 'é' }], 'label', 'table')).toEqual({
+            at: 1,
+            len: 1,
+        })
+        const buffers: Uint8Array[] = []
+        channel.finish((buffer) => buffers.push(buffer) - 1)
+        expect([textReads, valueReads]).toEqual([1, 1])
+        expect(new TextDecoder().decode(buffers[0])).toBe('ascii😀é')
+        expect(u32(buffers[1])).toEqual([7, 8])
+        expect(f64(buffers[2])).toEqual([-0])
     })
 
     test('writes numbers and bigints as text, empty values as empty cells', () => {

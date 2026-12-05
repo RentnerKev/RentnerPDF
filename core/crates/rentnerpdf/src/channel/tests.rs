@@ -63,6 +63,15 @@ fn utf16_ends_become_byte_offsets() {
 }
 
 #[test]
+fn mixed_ascii_words_stop_at_cell_and_character_boundaries() {
+    let cells = ["ä1234567", "", "01234567", "abcdefgh😀ijklmnop€qrstuv", "x"];
+    let channel = take(buffers(&cells, &[])).unwrap();
+    for (row, cell) in cells.iter().enumerate() {
+        assert_eq!(channel.text(range(0, 5), row), *cell);
+    }
+}
+
+#[test]
 fn taking_moves_the_buffers_out() {
     let mut list = buffers(&["a"], &[1.0]);
     list.push(vec![1, 2, 3]);
@@ -110,6 +119,8 @@ fn malformed_text_and_ends_are_rejected() {
         ("abc", ends(&[4]), "the text has 3"),
         ("äbc", ends(&[4]), "the text has 3"),
         ("ä😀", ends(&[2]), "inside a character"),
+        ("abcdefgh😀", ends(&[9]), "inside a character"),
+        ("abcdefgh€", ends(&[10]), "the text has 9"),
     ] {
         let error = take(vec![text.as_bytes().to_vec(), raw, Vec::new()]).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidDocument);
