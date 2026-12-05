@@ -167,7 +167,7 @@ impl Styler<'_> {
             row_path,
         )?;
         let row_inherited = inherited.child(self.styles.pools.computed(style));
-        nodes.push(self.styles.node(&row_inherited, style, false));
+        nodes.push(self.styles.node(&row_inherited, style, false)?);
         let count = row.children.len();
         for (index, cell) in row_cells(row).enumerate() {
             let col = cols.next().unwrap_or(0);
@@ -210,9 +210,9 @@ impl Styler<'_> {
             cell.lang.as_deref(),
             column_align(table, at.col),
         );
-        nodes.push(self.styles.node(&cell_inherited, style, false));
+        nodes.push(self.styles.node(&cell_inherited, style, false)?);
         if at.text {
-            nodes.push(self.styles.node(&cell_inherited, UNSTYLED, true));
+            nodes.push(self.styles.node(&cell_inherited, UNSTYLED, true)?);
         } else {
             self.children(&cell.children, at.path, &cell_inherited, nodes)?;
         }
@@ -263,7 +263,7 @@ impl Styler<'_> {
         let cells = totals_cells(table, columns);
         let style = self.node(row.class_name, None, row.context, row.path)?;
         let row_inherited = inherited.child(self.styles.pools.computed(style));
-        nodes.push(self.styles.node(&row_inherited, style, false));
+        nodes.push(self.styles.node(&row_inherited, style, false)?);
         for (index, cell) in cells.iter().enumerate() {
             let style = self.node(
                 table.cell_class_name.as_deref(),
@@ -277,8 +277,8 @@ impl Styler<'_> {
                 None,
                 column_align(table, cell.col),
             );
-            nodes.push(self.styles.node(&cell_inherited, style, false));
-            nodes.push(self.styles.node(&cell_inherited, UNSTYLED, true));
+            nodes.push(self.styles.node(&cell_inherited, style, false)?);
+            nodes.push(self.styles.node(&cell_inherited, UNSTYLED, true)?);
         }
         Ok(())
     }
@@ -434,7 +434,7 @@ impl Styler<'_> {
         let mut styles = Vec::with_capacity(2 * count + 1);
         let style = self.node(row.class_name, None, row.context, row.path)?;
         let row_inherited = inherited.child(self.styles.pools.computed(style));
-        styles.push(self.styles.node(&row_inherited, style, false));
+        styles.push(self.styles.node(&row_inherited, style, false)?);
         for (col, column) in table.columns.iter().enumerate() {
             let own = if body {
                 column.class_name.as_deref()
@@ -454,8 +454,8 @@ impl Styler<'_> {
                 None,
                 column_align(table, col),
             );
-            styles.push(self.styles.node(&cell_inherited, style, false));
-            styles.push(self.styles.node(&cell_inherited, UNSTYLED, true));
+            styles.push(self.styles.node(&cell_inherited, style, false)?);
+            styles.push(self.styles.node(&cell_inherited, UNSTYLED, true)?);
         }
         Ok((
             SharedRow {

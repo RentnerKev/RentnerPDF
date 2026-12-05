@@ -1,6 +1,6 @@
 //! Render-local style storage shared by the style traversal and box builder.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, hash_map::Entry};
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::num::NonZeroU32;
 use std::sync::{Arc, LazyLock};
@@ -8,6 +8,7 @@ use std::sync::{Arc, LazyLock};
 use super::{
     ComputedStyle, Direction, Inherited, InheritedLineHeight, Rgba, TableStyle, TextStyle,
 };
+use crate::error::{Error, ErrorCode};
 use crate::text::{FontVariation, NumericVariants};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -168,15 +169,19 @@ impl StyleBuilder {
         }
     }
 
-    pub(super) fn add_computed(&mut self, computed: Arc<ComputedStyle>) -> ComputedId {
-        let id = ComputedId(index(self.pools.computed.len()));
+    pub(super) fn add_computed(
+        &mut self,
+        computed: Arc<ComputedStyle>,
+    ) -> Result<ComputedId, Error> {
+        let id = ComputedId(index(self.pools.computed.len())?);
         self.pools.computed.push(computed);
-        id
+        Ok(id)
     }
 
-    pub(super) fn add_table(&mut self, table: TableStyle) -> TableStyleId {
+    pub(super) fn add_table(&mut self, table: TableStyle) -> Result<TableStyleId, Error> {
+        let id = TableStyleId(next_nonzero_index(self.pools.tables.len())?);
         self.pools.tables.push(table);
-        TableStyleId(nonzero_index(self.pools.tables.len()))
+        Ok(id)
     }
 
     pub(super) fn node(
@@ -184,30 +189,31 @@ impl StyleBuilder {
         inherited: &Inherited,
         computed: ComputedId,
         text: bool,
-    ) -> NodeStyle {
-        let color = *self
-            .colors
-            .entry(color_key(inherited.color))
-            .or_insert_with(|| {
-                let id = ColorId(index(self.pools.colors.len()));
+    ) -> Result<NodeStyle, Error> {
+        let color = match self.colors.entry(color_key(inherited.color)) {
+            Entry::Occupied(entry) => *entry.get(),
+            Entry::Vacant(entry) => {
+                let id = ColorId(index(self.pools.colors.len())?);
                 self.pools.colors.push(inherited.color);
+                entry.insert(id);
                 id
-            });
-        NodeStyle {
+            }
+        };
+        Ok(NodeStyle {
             computed,
             font_size: inherited.font_size,
             color,
             widows: inherited.widows,
             orphans: inherited.orphans,
             direction: inherited.layout_direction(),
-            text: text.then(|| self.text(inherited)),
+            text: text.then(|| self.text(inherited)).transpose()?,
             table: None,
-        }
+        })
     }
 
-    fn text(&mut self, inherited: &Inherited) -> TextStyleId {
+    fn text(&mut self, inherited: &Inherited) -> Result<TextStyleId, Error> {
         if let Some(id) = inherited.cached_text_style.get() {
-            return id;
+            return Ok(id);
         }
         let key = TextKey::new(inherited, self.texts.hasher());
         let entries = self.texts.entry(key).or_default();
@@ -216,24 +222,31 @@ impl StyleBuilder {
                 && entry.variations.as_deref() == inherited.font_variations.as_deref()
         }) {
             inherited.cached_text_style.set(Some(entry.id));
-            return entry.id;
+            return Ok(entry.id);
         }
+        let id = TextStyleId(next_nonzero_index(self.pools.text.len())?);
         self.pools.text.push(inherited.text_style());
-        let id = TextStyleId(nonzero_index(self.pools.text.len()));
         entries.push(TextEntry {
             id,
             families: inherited.font_family.clone(),
             variations: inherited.font_variations.clone(),
         });
         inherited.cached_text_style.set(Some(id));
-        id
+        Ok(id)
     }
 }
 
-fn index(len: usize) -> u32 {
-    u32::try_from(len).expect("decoded document bounds its number of styles")
+fn style_limit() -> Error {
+    Error::new(ErrorCode::LimitExceeded, "too many layout styles")
 }
 
-fn nonzero_index(len: usize) -> NonZeroU32 {
-    NonZeroU32::new(index(len)).expect("the style was just pushed")
+fn index(len: usize) -> Result<u32, Error> {
+    u32::try_from(len).map_err(|_| style_limit())
+}
+
+fn next_nonzero_index(len: usize) -> Result<NonZeroU32, Error> {
+    index(len)?
+        .checked_add(1)
+        .and_then(NonZeroU32::new)
+        .ok_or_else(style_limit)
 }

@@ -516,14 +516,14 @@ pub(crate) fn style_document(
                 &mut region_nodes,
             )?;
             regions.push(RegionStyle {
-                root: styler.styles.node(&inherited, UNSTYLED, false),
+                root: styler.styles.node(&inherited, UNSTYLED, false)?,
                 nodes: region_nodes,
             });
         }
         pages.push(PageStyle {
             padding,
             background,
-            node: styler.styles.node(&inherited, style, false),
+            node: styler.styles.node(&inherited, style, false)?,
             nodes,
             regions,
         });
@@ -550,10 +550,19 @@ struct LocalClassEntry {
 }
 
 impl LocalClassEntry {
-    fn resolve(&mut self, context: &NodeContext, styles: &mut StyleBuilder) -> ComputedId {
+    fn resolve(
+        &mut self,
+        context: &NodeContext,
+        styles: &mut StyleBuilder,
+    ) -> Result<ComputedId, Error> {
         let index = self.list.context_index(context);
-        *self.computed[index]
-            .get_or_insert_with(|| styles.add_computed(self.list.resolve_at(context, index)))
+        let cell = &mut self.computed[index];
+        if let Some(id) = *cell {
+            return Ok(id);
+        }
+        let id = styles.add_computed(self.list.resolve_at(context, index))?;
+        *cell = Some(id);
+        Ok(id)
     }
 }
 
@@ -612,7 +621,7 @@ impl Styler<'_> {
                     view.lang.as_deref(),
                     None,
                 );
-                nodes.push(self.styles.node(&inherited, style, false));
+                nodes.push(self.styles.node(&inherited, style, false)?);
                 self.children(&view.children, path, &inherited, nodes)?;
             }
             Node::Text(text) => {
@@ -634,7 +643,7 @@ impl Styler<'_> {
                 if inherited.hyphens == SpecifiedHyphens::Auto {
                     self.check_hyphenation(inherited.lang.as_deref(), path)?;
                 }
-                nodes.push(self.styles.node(&inherited, style, true));
+                nodes.push(self.styles.node(&inherited, style, true)?);
             }
             Node::Image(image) => {
                 let style = self.node(
@@ -644,7 +653,7 @@ impl Styler<'_> {
                     path,
                 )?;
                 let inherited = parent.child(self.styles.pools.computed(style));
-                nodes.push(self.styles.node(&inherited, style, false));
+                nodes.push(self.styles.node(&inherited, style, false)?);
             }
             Node::Svg(svg) => {
                 let style = self.node(
@@ -654,7 +663,7 @@ impl Styler<'_> {
                     path,
                 )?;
                 let inherited = parent.child(self.styles.pools.computed(style));
-                nodes.push(self.styles.node(&inherited, style, false));
+                nodes.push(self.styles.node(&inherited, style, false)?);
             }
             Node::Table(table) => {
                 let direction = parent.resolve_dir(table.dir, || table_auto_direction(table));
@@ -676,10 +685,10 @@ impl Styler<'_> {
                     None,
                 );
                 let index = nodes.len();
-                nodes.push(self.styles.node(&inherited, style, false));
+                nodes.push(self.styles.node(&inherited, style, false)?);
                 let table_style = self.table(table, path, &inherited, nodes)?;
                 if let Some(node) = nodes.get_mut(index) {
-                    node.table = Some(self.styles.add_table(table_style));
+                    node.table = Some(self.styles.add_table(table_style)?);
                 }
             }
         }
@@ -699,7 +708,7 @@ impl Styler<'_> {
                 return Ok(UNSTYLED);
             };
             if let Some(class) = self.class_lists.get_mut(name) {
-                return Ok(class.resolve(context, &mut self.styles));
+                return class.resolve(context, &mut self.styles);
             }
         }
         if let Some(name) = class_name
@@ -733,16 +742,16 @@ impl Styler<'_> {
         };
         let class = class_name.and_then(|name| self.class_lists.get_mut(name));
         Ok(match (class, inline.is_empty()) {
-            (Some(class), true) => class.resolve(context, &mut self.styles),
+            (Some(class), true) => class.resolve(context, &mut self.styles)?,
             (Some(class), false) => self
                 .styles
-                .add_computed(Arc::new(class.list.compute(context, &inline))),
+                .add_computed(Arc::new(class.list.compute(context, &inline)))?,
             (None, false) => {
                 let mut cascade = Cascade::default();
                 for decl in &inline {
                     cascade.apply(decl, Origin::Inline, context.direction);
                 }
-                self.styles.add_computed(Arc::new(cascade.finish()))
+                self.styles.add_computed(Arc::new(cascade.finish()))?
             }
             (None, true) => UNSTYLED,
         })
