@@ -122,6 +122,15 @@ impl Assets {
         }
     }
 
+    pub(crate) fn svgs(&self) -> impl Iterator<Item = (u32, &SvgImage)> {
+        self.slots.iter().enumerate().filter_map(|(index, asset)| {
+            let Asset::Svg(svg) = asset.as_ref()? else {
+                return None;
+            };
+            Some((u32::try_from(index).ok()?, svg.as_ref()))
+        })
+    }
+
     pub(crate) fn pdf(&self, index: u32) -> Option<&PdfAsset> {
         match self.get(index)? {
             Asset::Pdf(pdf) => Some(pdf),
@@ -211,10 +220,16 @@ pub(crate) fn load(
         redraw: document.standards.first().map(|standard| standard.as_str()),
         pngs: Vec::new(),
         png_pixels: 0,
+        #[cfg(not(target_arch = "wasm32"))]
+        svgs: Vec::new(),
+        #[cfg(not(target_arch = "wasm32"))]
+        svg_bytes: 0,
     };
     let visited = loader.pages(document);
     // An earlier queued decode may fail before the traversal's own error.
     loader.flush_pngs()?;
+    #[cfg(not(target_arch = "wasm32"))]
+    loader.flush_svgs()?;
     visited?;
     for (index, attachment) in document.attachments.iter().enumerate() {
         loader.file(index, attachment)?;
@@ -241,6 +256,10 @@ struct Loader<'a> {
     redraw: Option<&'static str>,
     pngs: Vec<PngJob>,
     png_pixels: u64,
+    #[cfg(not(target_arch = "wasm32"))]
+    svgs: Vec<SvgJob>,
+    #[cfg(not(target_arch = "wasm32"))]
+    svg_bytes: usize,
 }
 
 // Small images can cost less to decode than to schedule. Large images stay
@@ -248,11 +267,23 @@ struct Loader<'a> {
 const MIN_BATCH_PNG_PIXELS: u64 = 4_096;
 const MAX_BATCH_PNG_PIXELS: u64 = 2_000_000;
 const MAX_BATCH_PNGS: usize = 24;
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_BATCH_SVG_BYTES: usize = 256 * 1024;
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_BATCH_SVGS: usize = 8;
 
 struct PngJob {
     slot: usize,
     path: String,
     header: raster::Header,
+    source: Arc<Vec<u8>>,
+    key: Option<cache::Key>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct SvgJob {
+    slot: usize,
+    path: String,
     source: Arc<Vec<u8>>,
     key: Option<cache::Key>,
 }
@@ -354,7 +385,7 @@ impl Loader<'_> {
     #[cfg(feature = "letterhead-redraw")]
     fn redraw(&mut self, pdf: &PdfAsset, page: usize, standard: &str) -> Result<(), Error> {
         let limits = self.context.limits;
-        let facts = pdf.redraw_facts(
+        let (facts, pending) = pdf.redraw_facts(
             page,
             self.remaining_letterhead_work,
             limits.max_letterhead_parse_bytes,
@@ -378,6 +409,10 @@ impl Loader<'_> {
             limits.max_total_image_pixels,
         )?;
         self.assets.remaining_image_pixels -= facts.pixels;
+        if let Some(recording) = pending {
+            self.context.cancel.check()?;
+            recording.publish();
+        }
         Ok(())
     }
 
@@ -440,6 +475,10 @@ impl Loader<'_> {
             self.flush_pngs()?;
         }
         let slot = usize::try_from(index).unwrap_or(usize::MAX);
+        #[cfg(not(target_arch = "wasm32"))]
+        if kind != Kind::Svg || self.svgs.iter().any(|job| job.slot == slot) {
+            self.flush_svgs()?;
+        }
         let (Some(pending), Some(target)) =
             (self.pending.get_mut(slot), self.assets.slots.get_mut(slot))
         else {
@@ -468,6 +507,15 @@ impl Loader<'_> {
         if kind == Kind::Raster {
             return self.raster(slot, bytes);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let bytes = if kind == Kind::Svg {
+            let Some(bytes) = self.queue_svg(slot, bytes)? else {
+                return Ok(());
+            };
+            bytes
+        } else {
+            bytes
+        };
         let text = TextContext {
             fonts: context.fonts.registry(),
             runs: context.runs,
@@ -492,22 +540,8 @@ impl Loader<'_> {
             .load(kind, context.fonts.generation(), bytes, read)
             .map_err(|error| error.at(self.ir_path()))?;
         match &asset {
-            Asset::Svg(svg) => {
-                self.count_pixels(svg.pixels)?;
-                for message in &svg.warnings {
-                    if context.strict {
-                        return Err(Error::strict(
-                            WarningCode::UnsupportedSvgFeature,
-                            format!("the SVG uses a feature RentnerPDF does not draw: {message}"),
-                        )
-                        .at(self.ir_path()));
-                    }
-                    self.warnings.push(
-                        Warning::new(WarningCode::UnsupportedSvgFeature, message.clone())
-                            .at(self.ir_path()),
-                    );
-                }
-            }
+            Asset::Svg(svg) if svg.warnings.is_empty() => self.count_pixels(svg.pixels)?,
+            Asset::Svg(svg) => self.charge_svg(svg, &self.ir_path())?,
             Asset::Pdf(pdf) => {
                 pdf::check_work(
                     pdf.parse_work(),
@@ -522,6 +556,93 @@ impl Loader<'_> {
         if let Some(target) = self.assets.slots.get_mut(slot) {
             *target = Some(asset);
         }
+        Ok(())
+    }
+
+    fn charge_svg(&mut self, svg: &SvgImage, path: &str) -> Result<(), Error> {
+        self.count_pixels(svg.pixels)?;
+        for message in &svg.warnings {
+            if self.context.strict {
+                return Err(Error::strict(
+                    WarningCode::UnsupportedSvgFeature,
+                    format!("the SVG uses a feature RentnerPDF does not draw: {message}"),
+                )
+                .at(path));
+            }
+            self.warnings
+                .push(Warning::new(WarningCode::UnsupportedSvgFeature, message.clone()).at(path));
+        }
+        Ok(())
+    }
+
+    /// Vector-only documents have no raster pixel charge shared with earlier
+    /// assets. An XML name cannot hide "image" or "text" in an entity.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn queue_svg(&mut self, slot: usize, bytes: Vec<u8>) -> Result<Option<Vec<u8>>, Error> {
+        let context = self.context;
+        if !(1024..=MAX_BATCH_SVG_BYTES).contains(&bytes.len())
+            || !context.parallel.is_enabled()
+            || bytes.windows(5).any(|window| window == b"image")
+            || bytes.windows(4).any(|window| window == b"text")
+        {
+            self.flush_svgs()?;
+            return Ok(Some(bytes));
+        }
+        let key = context
+            .cache
+            .key(Kind::Svg, context.fonts.generation(), &bytes);
+        if self.svgs.len() == MAX_BATCH_SVGS
+            || self.svg_bytes + bytes.len() > MAX_BATCH_SVG_BYTES
+            || key.is_some_and(|key| self.svgs.iter().any(|job| job.key == Some(key)))
+        {
+            self.flush_svgs()?;
+        }
+        if key.is_some_and(|key| context.cache.contains(key, &bytes)) {
+            // Earlier insertions can evict a hit. Look it up again in order.
+            self.flush_svgs()?;
+            return Ok(Some(bytes));
+        }
+        self.svg_bytes += bytes.len();
+        self.svgs.push(SvgJob {
+            slot,
+            path: self.ir_path(),
+            source: Arc::new(bytes),
+            key,
+        });
+        Ok(None)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn flush_svgs(&mut self) -> Result<(), Error> {
+        if self.svgs.is_empty() {
+            return Ok(());
+        }
+        let context = self.context;
+        let text = TextContext {
+            fonts: context.fonts.registry(),
+            runs: context.runs,
+            limits: context.limits,
+            cancel: context.cancel,
+            hyphenation: None,
+        };
+        let mut jobs = std::mem::take(&mut self.svgs);
+        self.svg_bytes = 0;
+        let results = context.parallel.map_expensive(&jobs, |job| {
+            context.cancel.check()?;
+            svg::read(&job.source, text, 0).map_err(|error| error.at(&job.path))
+        });
+        for (job, result) in jobs.drain(..).zip(results) {
+            let asset = Asset::Svg(Arc::new(result?));
+            let asset = match job.key {
+                Some(key) => context.cache.insert(key, job.source, asset),
+                None => asset,
+            };
+            if let Asset::Svg(svg) = &asset {
+                self.charge_svg(svg, &job.path)?;
+            }
+            self.assets.slots[job.slot] = Some(asset);
+        }
+        self.svgs = jobs;
         Ok(())
     }
 

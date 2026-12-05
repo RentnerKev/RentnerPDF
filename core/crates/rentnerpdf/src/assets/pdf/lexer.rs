@@ -14,6 +14,8 @@
 //! scan that would read beyond it fails with [`Exceeded`], so no input makes
 //! the scans themselves expensive. All loops are iterative.
 
+use std::borrow::Cow;
+
 use super::decode::Refusal;
 use super::meter::{Exceeded, Meter};
 
@@ -169,11 +171,12 @@ impl<'a> Span<'a> {
             Dict,
             Array,
         }
-        let mut open: Vec<Open> = Vec::new();
+        let mut open = [Open::Dict; MAX_NESTING];
+        let mut open_len = 0;
         let mut depth = 1_u64;
         let mut position = start;
         loop {
-            if !open.is_empty() {
+            if open_len > 0 {
                 position = self.trivia(position)?;
             }
             let Some(byte) = self.byte(position)? else {
@@ -182,32 +185,34 @@ impl<'a> Span<'a> {
             let next = self.byte(position + 1)?;
             match byte {
                 b'<' if next == Some(b'<') => {
-                    if open.len() >= MAX_NESTING {
+                    if open_len >= MAX_NESTING {
                         return Err(Refusal::Structure("more than 128 levels of object nesting"));
                     }
-                    open.push(Open::Dict);
-                    depth = depth.max(open.len() as u64);
+                    open[open_len] = Open::Dict;
+                    open_len += 1;
+                    depth = depth.max(open_len as u64);
                     position += 2;
                     continue;
                 }
-                b'>' if next == Some(b'>') && open.last() == Some(&Open::Dict) => {
-                    open.pop();
+                b'>' if next == Some(b'>') && open_len > 0 && open[open_len - 1] == Open::Dict => {
+                    open_len -= 1;
                     position += 2;
                     if check_streams && self.stream_start(self.trivia(position)?).is_some() {
                         return Err(Refusal::DirectStream);
                     }
                 }
                 b'[' => {
-                    if open.len() >= MAX_NESTING {
+                    if open_len >= MAX_NESTING {
                         return Err(Refusal::Structure("more than 128 levels of object nesting"));
                     }
-                    open.push(Open::Array);
-                    depth = depth.max(open.len() as u64);
+                    open[open_len] = Open::Array;
+                    open_len += 1;
+                    depth = depth.max(open_len as u64);
                     position += 1;
                     continue;
                 }
-                b']' if open.last() == Some(&Open::Array) => {
-                    open.pop();
+                b']' if open_len > 0 && open[open_len - 1] == Open::Array => {
+                    open_len -= 1;
                     position += 1;
                 }
                 b'<' => match self.hex_string(position)? {
@@ -228,7 +233,7 @@ impl<'a> Span<'a> {
                 // Numbers, `true`, `false`, `null`, `R` and operators.
                 _ => position = self.regular(position)?,
             }
-            if open.is_empty() {
+            if open_len == 0 {
                 return Ok((Outcome::Done(position), depth));
             }
         }
@@ -339,11 +344,15 @@ impl<'a> Span<'a> {
 
     /// A name at `start` (at its `/`) with `#xx` escapes decoded, and the
     /// position after it.
-    fn name(self, start: usize) -> Result<(Vec<u8>, usize), Exceeded> {
+    fn name(self, start: usize) -> Result<(Cow<'a, [u8]>, usize), Exceeded> {
         let end = self.regular(start + 1)?;
         let raw = self.data.get(start + 1..end).unwrap_or_default();
+        let Some(first_escape) = raw.iter().position(|&byte| byte == b'#') else {
+            return Ok((Cow::Borrowed(raw), end));
+        };
         let mut name = Vec::with_capacity(raw.len());
-        let mut index = 0;
+        name.extend_from_slice(&raw[..first_escape]);
+        let mut index = first_escape;
         while let Some(&byte) = raw.get(index) {
             let escaped = (byte == b'#')
                 .then(|| raw.get(index + 1..index + 3))
@@ -358,7 +367,7 @@ impl<'a> Span<'a> {
                 index += 1;
             }
         }
-        Ok((name, end))
+        Ok((Cow::Owned(name), end))
     }
 
     /// A value at `start`: a reference as one value, else one object.
@@ -376,7 +385,7 @@ impl<'a> Span<'a> {
     pub(super) fn dict(
         self,
         start: usize,
-        keep: impl Fn(&[u8]) -> bool,
+        keep: impl Fn(&[u8]) -> Option<&'static [u8]>,
     ) -> Result<(Vec<Entry>, Outcome), Refusal> {
         let mut entries: Vec<Entry> = Vec::new();
         let mut position = start + 2;
@@ -404,7 +413,7 @@ impl<'a> Span<'a> {
                 Outcome::Done(end) => end,
                 failed @ Outcome::Failed(_) => return Ok((entries, failed)),
             };
-            if keep(&key) {
+            if let Some(key) = keep(&key) {
                 entries.retain(|entry| entry.key != key);
                 entries.push(Entry {
                     key,
@@ -454,7 +463,7 @@ impl<'a> Span<'a> {
 /// A dictionary entry with the span of its value.
 #[derive(Debug, Clone)]
 pub(super) struct Entry {
-    pub(super) key: Vec<u8>,
+    pub(super) key: &'static [u8],
     pub(super) start: usize,
     pub(super) end: usize,
 }
@@ -506,7 +515,7 @@ impl Span<'_> {
             return Ok(Value::Other);
         };
         Ok(match byte {
-            b'/' => Value::Name(self.name(start)?.0),
+            b'/' => Value::Name(self.name(start)?.0.into_owned()),
             b'<' if self.starts_with(start, b"<<") => Value::Dict(start),
             b'[' => {
                 let mut values = Vec::new();
@@ -548,6 +557,18 @@ impl Span<'_> {
 #[cfg(test)]
 mod tests {
     use super::{Refusal, Span};
+
+    #[test]
+    fn dictionary_keys_keep_the_last_plain_or_escaped_spelling() {
+        let data = b"<< /Ty#70e /Catalog /Unknown 0 /Type /Pages >>";
+        let result = Span::new(data, 0, u64::MAX)
+            .dict(0, |key| (key == b"Type").then_some(b"Type".as_slice()));
+        assert!(result.is_ok());
+        let entries = result.map(|(entries, _)| entries).unwrap_or_default();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].key, b"Type");
+        assert_eq!(&data[entries[0].start..entries[0].end], b"/Pages");
+    }
 
     #[test]
     fn copying_refuses_stream_headers_in_direct_object_spans() {

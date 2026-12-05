@@ -12,6 +12,7 @@ use std::collections::HashMap;
 
 use krilla::color::rgb;
 use krilla::geom::{Path, PathBuilder, Point, Rect, Size, Transform};
+use krilla::graphic::Graphic;
 use krilla::mask::{Mask, MaskType};
 use krilla::num::NormalizedF32;
 use krilla::paint::{
@@ -71,12 +72,38 @@ impl<'a> Fonts<'a> {
     }
 }
 
+/// Opaque geometric content can be moved into a form without transferring
+/// fonts, marked content or transparency groups to a new resource.
+pub(super) fn can_reuse(svg: &SvgImage) -> bool {
+    let mut paths = 0;
+    for op in &svg.drawing.ops {
+        match op {
+            VectorOp::Path(path) => {
+                if path.fill.as_ref().is_some_and(|fill| {
+                    fill.opacity != 1.0 || !matches!(fill.paint, Paint::Color(_))
+                }) || path.stroke.as_ref().is_some_and(|stroke| {
+                    stroke.opacity != 1.0 || !matches!(stroke.paint, Paint::Color(_))
+                }) {
+                    return false;
+                }
+                paths += 1;
+            }
+            VectorOp::PushTransform(_)
+            | VectorOp::PushClip(VectorClip::Path(_, _))
+            | VectorOp::Pop => {}
+            _ => return false,
+        }
+    }
+    paths >= 8
+}
+
 /// Draws an SVG scaled from its natural size to `size` and clipped to it.
 pub(super) fn draw_svg(
     surface: &mut Surface<'_>,
     svg: &SvgImage,
     size: Size,
     fonts: &mut Fonts<'_>,
+    form: Option<&mut Option<Graphic>>,
 ) -> Result<(), Error> {
     let (width, height) = (svg.width, svg.height);
     let Some(bounds) = Rect::from_xywh(0.0, 0.0, width, height) else {
@@ -93,13 +120,37 @@ pub(super) fn draw_svg(
     if let Some(clip) = &clip {
         surface.push_clip_path(clip, &PdfFillRule::NonZero);
     }
-    let result = draw_ops(surface, &svg.drawing.ops, &mut Some(fonts), 0);
+    let result = match form {
+        Some(slot) => draw_form(surface, svg, slot),
+        None => draw_ops(surface, &svg.drawing.ops, &mut Some(fonts), 0),
+    };
     if clip.is_some() {
         surface.pop();
     }
     surface.pop();
     surface.set_stroke(None);
     result
+}
+
+fn draw_form(
+    surface: &mut Surface<'_>,
+    svg: &SvgImage,
+    slot: &mut Option<Graphic>,
+) -> Result<(), Error> {
+    if let Some(graphic) = slot {
+        surface.draw_graphic(graphic.clone());
+        return Ok(());
+    }
+    let mut builder = surface.stream_builder();
+    let mut inner = builder.surface();
+    let drawn = draw_ops(&mut inner, &svg.drawing.ops, &mut None, 0);
+    inner.finish();
+    let stream = builder.finish();
+    drawn?;
+    let graphic = Graphic::new(stream, false);
+    surface.draw_graphic(graphic.clone());
+    *slot = Some(graphic);
+    Ok(())
 }
 
 /// Paints a glyph in font design units, without clipping to the em square.

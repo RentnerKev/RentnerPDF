@@ -137,7 +137,7 @@ fn texts(converted: &Converted) -> Vec<&TextItem> {
         .ops
         .iter()
         .filter_map(|op| match op {
-            VectorOp::Text(item) => Some(item),
+            VectorOp::Text(item) => Some(item.as_ref()),
             _ => None,
         })
         .collect()

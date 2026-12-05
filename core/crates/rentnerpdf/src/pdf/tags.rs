@@ -9,6 +9,7 @@
 //! document element instead of failing the export.
 
 use std::collections::BTreeMap;
+use std::mem;
 use std::num::{NonZeroU16, NonZeroU32};
 
 use krilla::geom::Rect;
@@ -26,13 +27,70 @@ use crate::tagging::StandardRole;
 /// annotations, per content key in paint order.
 #[derive(Default)]
 pub(super) struct Leaves {
-    content: BTreeMap<ContentKey, Vec<Identifier>>,
-    annotations: BTreeMap<ContentKey, Vec<Identifier>>,
+    dense: Vec<LeafSlot>,
+    sparse: BTreeMap<ContentKey, LeafSlot>,
+    populated: usize,
+}
+
+#[derive(Default)]
+struct LeafSlot {
+    content: Vec<Identifier>,
+    annotations: Vec<Identifier>,
 }
 
 impl Leaves {
     pub(super) fn annotation(&mut self, key: ContentKey, id: Identifier) {
-        self.annotations.entry(key).or_default().push(id);
+        self.slot(key).annotations.push(id);
+    }
+
+    fn content(&mut self, key: ContentKey, id: Identifier) {
+        self.slot(key).content.push(id);
+    }
+
+    fn slot(&mut self, key: ContentKey) -> &mut LeafSlot {
+        let index = key.0 as usize;
+        // Content keys are layout box indices. Skipped boxes and outliers
+        // must not make the vector grow without proportional painted content.
+        if index >= self.dense.len() && index < self.populated.saturating_mul(4).max(32) {
+            self.dense.resize_with(index + 1, LeafSlot::default);
+            while let Some(entry) = self.sparse.first_entry()
+                && (entry.key().0 as usize) < self.dense.len()
+            {
+                let (key, slot) = entry.remove_entry();
+                self.dense[key.0 as usize] = slot;
+            }
+        }
+        let slot = match self.dense.get_mut(index) {
+            Some(slot) => slot,
+            None => self.sparse.entry(key).or_default(),
+        };
+        if slot.content.is_empty() && slot.annotations.is_empty() {
+            self.populated += 1;
+        }
+        slot
+    }
+
+    fn take(&mut self, key: ContentKey, annotations: bool) -> Vec<Identifier> {
+        let slot = self
+            .dense
+            .get_mut(key.0 as usize)
+            .or_else(|| self.sparse.get_mut(&key));
+        match slot {
+            Some(slot) if annotations => mem::take(&mut slot.annotations),
+            Some(slot) => mem::take(&mut slot.content),
+            None => Vec::new(),
+        }
+    }
+
+    fn append_remaining(mut self, nodes: &mut Vec<Node>) {
+        // The dense keys always precede the sparse ones. Content comes
+        // first, then annotations, each in key order.
+        for slot in self.dense.iter_mut().chain(self.sparse.values_mut()) {
+            nodes.extend(slot.content.drain(..).map(Node::Leaf));
+        }
+        for slot in self.dense.into_iter().chain(self.sparse.into_values()) {
+            nodes.extend(slot.annotations.into_iter().map(Node::Leaf));
+        }
     }
 }
 
@@ -90,7 +148,7 @@ impl<'a> Marker<'a> {
         let id = surface.start_tagged(tag);
         self.open = true;
         if let Mark::Content(key) = mark {
-            leaves.content.entry(key).or_default().push(id);
+            leaves.content(key, id);
         }
     }
 
@@ -119,70 +177,73 @@ impl<'a> Marker<'a> {
 
 /// The tag tree of `structure` with the identifiers in `leaves`; the
 /// document element gets `lang`.
-pub(super) fn tag_tree(structure: &Structure, mut leaves: Leaves, lang: Option<&str>) -> TagTree {
+pub(super) fn tag_tree(structure: &Structure, leaves: Leaves, lang: Option<&str>) -> TagTree {
     let mut tree = TagTree::new().with_lang(lang.map(str::to_owned));
+    let mut builder = TreeBuilder {
+        structure,
+        leaves,
+        header_ids: HeaderIds::default(),
+    };
     for kid in &structure.roots {
-        for node in nodes(structure, *kid, &mut leaves) {
-            tree.push(node);
-        }
+        builder.append(*kid, &mut tree.children);
     }
     // Content the structure does not place, so every identifier has its
     // parent (krilla fails the export otherwise).
-    for (_, ids) in leaves.content.into_iter().chain(leaves.annotations) {
-        for id in ids {
-            tree.push(id);
-        }
-    }
+    builder.leaves.append_remaining(&mut tree.children);
     tree
 }
 
-/// The tag tree nodes of `kid`: an element's group (none for an empty
-/// element other than a table row or cell) or a key's identifiers.
-fn nodes(structure: &Structure, kid: Kid, leaves: &mut Leaves) -> Vec<Node> {
-    match kid {
-        Kid::Content(key) => identifiers(&mut leaves.content, key),
-        Kid::Annotations(key) => identifiers(&mut leaves.annotations, key),
-        Kid::Element(index) => {
-            let Some(element) = structure.elements.get(index) else {
-                return Vec::new();
-            };
-            let children: Vec<Node> = element
-                .kids
-                .iter()
-                .flat_map(|kid| nodes(structure, *kid, leaves))
-                .collect();
-            let keep_empty = matches!(
-                element.kind,
-                ElementKind::TableRow
-                    | ElementKind::HeaderCell { .. }
-                    | ElementKind::DataCell { .. }
-            );
-            if children.is_empty() && !keep_empty {
-                return Vec::new();
-            }
-            let mut tag = tag_kind(index, &element.kind, element.alt.as_deref());
-            if let Some(lang) = &element.lang {
-                tag = tag.with_lang(Some(lang.clone()));
-            }
-            if let Some(alt) = &element.alt
-                && !matches!(
-                    element.kind,
-                    ElementKind::Figure(_) | ElementKind::Standard(StandardRole::Formula)
-                )
-            {
-                tag = tag.with_alt_text(Some(alt.clone()));
-            }
-            vec![Node::Group(TagGroup::with_children(tag, children))]
-        }
-    }
+struct TreeBuilder<'a> {
+    structure: &'a Structure,
+    leaves: Leaves,
+    header_ids: HeaderIds,
 }
 
-fn identifiers(map: &mut BTreeMap<ContentKey, Vec<Identifier>>, key: ContentKey) -> Vec<Node> {
-    map.remove(&key)
-        .unwrap_or_default()
-        .into_iter()
-        .map(Node::Leaf)
-        .collect()
+impl TreeBuilder<'_> {
+    /// Appends a key's identifiers or an element's group. An empty
+    /// element disappears, except a table row or cell.
+    fn append(&mut self, kid: Kid, nodes: &mut Vec<Node>) {
+        let index = match kid {
+            Kid::Content(key) | Kid::Annotations(key) => {
+                let ids = self.leaves.take(key, matches!(kid, Kid::Annotations(_)));
+                nodes.extend(ids.into_iter().map(Node::Leaf));
+                return;
+            }
+            Kid::Element(index) => index,
+        };
+        let Some(element) = self.structure.elements.get(index) else {
+            return;
+        };
+        let mut children = Vec::new();
+        for kid in &element.kids {
+            self.append(*kid, &mut children);
+        }
+        let keep_empty = matches!(
+            element.kind,
+            ElementKind::TableRow | ElementKind::HeaderCell { .. } | ElementKind::DataCell { .. }
+        );
+        if children.is_empty() && !keep_empty {
+            return;
+        }
+        let mut tag = tag_kind(
+            index,
+            &element.kind,
+            element.alt.as_deref(),
+            &mut self.header_ids,
+        );
+        if let Some(lang) = &element.lang {
+            tag = tag.with_lang(Some(lang.clone()));
+        }
+        if let Some(alt) = &element.alt
+            && !matches!(
+                element.kind,
+                ElementKind::Figure(_) | ElementKind::Standard(StandardRole::Formula)
+            )
+        {
+            tag = tag.with_alt_text(Some(alt.clone()));
+        }
+        nodes.push(Node::Group(TagGroup::with_children(tag, children)));
+    }
 }
 
 fn span(value: u32) -> Option<NonZeroU32> {
@@ -190,7 +251,7 @@ fn span(value: u32) -> Option<NonZeroU32> {
 }
 
 /// krilla's tag for an element kind.
-fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>) -> TagKind {
+fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>, ids: &mut HeaderIds) -> TagKind {
     match kind {
         ElementKind::Part => Tag::Part.into(),
         ElementKind::Section => Tag::Section.into(),
@@ -243,8 +304,8 @@ fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>) -> TagKind {
                 HeaderScope::Both => TableHeaderScope::Both,
             };
             Tag::TH(scope)
-                .with_id(has_id.then(|| header_id(index)))
-                .with_headers(headers.as_deref().map(header_ids))
+                .with_id(has_id.then(|| ids.get(index)))
+                .with_headers(headers.as_deref().map(|headers| header_ids(ids, headers)))
                 .with_row_span(span(*row_span))
                 .with_col_span(span(*col_span))
                 .into()
@@ -254,7 +315,7 @@ fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>) -> TagKind {
             col_span,
             headers,
         } => Tag::TD
-            .with_headers(headers.as_deref().map(header_ids))
+            .with_headers(headers.as_deref().map(|headers| header_ids(ids, headers)))
             .with_row_span(span(*row_span))
             .with_col_span(span(*col_span))
             .into(),
@@ -262,10 +323,103 @@ fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>) -> TagKind {
     }
 }
 
-fn header_id(index: usize) -> TagId {
-    TagId::from(format!("TH{index}").into_bytes())
+#[derive(Default)]
+struct HeaderIds {
+    // Consecutive rows often link to the same header IDs. Recompute on a
+    // collision so the cache stays bounded independently of document size.
+    slots: Vec<Option<(usize, TagId)>>,
 }
 
-fn header_ids(ids: &[usize]) -> impl Iterator<Item = TagId> {
-    ids.iter().copied().map(header_id)
+impl HeaderIds {
+    fn get(&mut self, index: usize) -> TagId {
+        const SLOTS: usize = 64;
+        if self.slots.is_empty() {
+            self.slots.resize_with(SLOTS, || None);
+        }
+        let slot = &mut self.slots[(index ^ (index >> 6)) % SLOTS];
+        if let Some((cached, id)) = slot
+            && *cached == index
+        {
+            return id.clone();
+        }
+        let id = TagId::from(format!("TH{index}").into_bytes());
+        *slot = Some((index, id.clone()));
+        id
+    }
+}
+
+fn header_ids<'a>(
+    ids: &'a mut HeaderIds,
+    headers: &'a [usize],
+) -> impl Iterator<Item = TagId> + 'a {
+    headers.iter().map(move |&index| ids.get(index))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leaves_keep_structure_order_and_sorted_fallback_after_growing() {
+        let mut document = krilla::Document::new();
+        let mut page = document.start_page();
+        let mut surface = page.surface();
+        let mut next = || {
+            let id = surface.start_tagged(ContentTag::Other);
+            surface.end_tagged();
+            id
+        };
+        let far = ContentKey(u32::MAX);
+        let moved = ContentKey(40);
+        let mut leaves = Leaves::default();
+        let moved_content = next();
+        let moved_annotation = next();
+        let far_content = next();
+        let far_annotation = next();
+        leaves.content(moved, moved_content);
+        leaves.annotation(moved, moved_annotation);
+        leaves.content(far, far_content);
+        leaves.annotation(far, far_annotation);
+        assert!(leaves.sparse.contains_key(&moved));
+
+        let filler: Vec<_> = (0..11)
+            .map(|index| {
+                let id = next();
+                leaves.content(ContentKey(index), id);
+                id
+            })
+            .collect();
+        let later_content = next();
+        let later_annotation = next();
+        leaves.content(ContentKey(42), later_content);
+        leaves.annotation(ContentKey(42), later_annotation);
+        assert!(!leaves.sparse.contains_key(&moved));
+        assert!(leaves.sparse.contains_key(&far));
+
+        let moved_second_content = next();
+        leaves.content(moved, moved_second_content);
+        let structure = Structure {
+            roots: vec![
+                Kid::Annotations(moved),
+                Kid::Content(moved),
+                Kid::Content(moved),
+            ],
+            ..Structure::default()
+        };
+        let actual: Vec<_> = tag_tree(&structure, leaves, None)
+            .children
+            .into_iter()
+            .map(|node| match node {
+                Node::Leaf(id) => Some(id),
+                Node::Group(_) => None,
+            })
+            .collect();
+        let expected: Vec<_> = [moved_annotation, moved_content, moved_second_content]
+            .into_iter()
+            .chain(filler)
+            .chain([later_content, far_content, later_annotation, far_annotation])
+            .map(Some)
+            .collect();
+        assert_eq!(actual, expected);
+    }
 }

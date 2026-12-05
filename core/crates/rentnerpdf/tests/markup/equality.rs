@@ -2,7 +2,7 @@
 //! markup React renders decodes to the same IR and renders to the same
 //! PDF bytes.
 
-use rentnerpdf::ir::{DataChannel, Document};
+use rentnerpdf::ir::{DataChannel, Document, FontStretch, LineHeight, Style, StyleLength};
 use rentnerpdf::{Limits, RenderInput};
 use serde_json::Value;
 
@@ -66,6 +66,39 @@ fn markup_and_json_render_the_same_pdf() {
             document.name
         );
     }
+}
+
+#[test]
+fn style_scalars_accept_numbers_and_css_strings() -> Result<(), Box<dyn std::error::Error>> {
+    let numeric: Style =
+        serde_json::from_str(r#"{"width":17,"lineHeight":1.25,"fontStretch":-75}"#)?;
+    assert_eq!(numeric.width, Some(StyleLength::Points(17.0)));
+    assert_eq!(numeric.line_height, Some(LineHeight::Multiplier(1.25)));
+    assert_eq!(numeric.font_stretch, Some(FontStretch::Percent(-75.0)));
+
+    let css: Style = serde_json::from_str(
+        r#"{"width":"12mm","lineHeight":"normal","fontStretch":"condensed"}"#,
+    )?;
+    assert_eq!(css.width, Some(StyleLength::Css("12mm".into())));
+    assert_eq!(css.line_height, Some(LineHeight::Css("normal".into())));
+    assert_eq!(css.font_stretch, Some(FontStretch::Css("condensed".into())));
+
+    for (json, kind) in [
+        (r#"{"width":true}"#, "StyleLength"),
+        (r#"{"lineHeight":[1.25]}"#, "LineHeight"),
+        (r#"{"fontStretch":{"percentage":75}}"#, "FontStretch"),
+    ] {
+        let error = serde_json::from_str::<Style>(json)
+            .err()
+            .ok_or("accepted an invalid style type")?;
+        assert!(
+            error.to_string().starts_with(&format!(
+                "data did not match any variant of untagged enum {kind}"
+            )),
+            "{error}"
+        );
+    }
+    Ok(())
 }
 
 /// Every node kind and field family in one document, written by hand.

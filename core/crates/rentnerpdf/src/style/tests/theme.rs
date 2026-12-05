@@ -41,6 +41,30 @@ fn background(system: &StyleSystem, class: &str) -> String {
 }
 
 #[test]
+fn cached_builtin_colors_follow_the_effective_theme() {
+    let unchanged = from_css(&["@theme { --color-accent: var(--color-red-500); }"]);
+    assert_eq!(
+        unchanged.theme().color("red-500"),
+        system().theme().color("red-500")
+    );
+    assert_eq!(
+        unchanged.theme().color("accent"),
+        unchanged.theme().color("red-500")
+    );
+
+    let overridden = from_css(&["@theme { --color-accent: var(--color-red-500); }
+         .rentner-pdf { --color-red-500: #123456; }"]);
+    assert_eq!(background(&overridden, "bg-red-500"), "#123456");
+    assert_eq!(background(&overridden, "bg-accent"), "#123456");
+
+    let reset = from_css(&[
+        "@theme { --color-red-500: initial; --color-accent: var(--color-red-500, #654321); }",
+    ]);
+    assert_eq!(reset.theme().color("red-500"), None);
+    assert_eq!(background(&reset, "bg-accent"), "#654321");
+}
+
+#[test]
 fn embedded_theme_files_read_without_problems() {
     let issues = Theme::built_in_issues();
     assert!(issues.is_empty(), "{issues:?}");

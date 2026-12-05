@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::io::Read;
 use std::ops::Range;
 
@@ -16,11 +17,13 @@ use crate::cancel::CancelToken;
 use crate::display::Drawing;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
-use crate::svg::{self, Glyph, GlyphBudget};
+use crate::svg::{Glyph, GlyphBudget, MAX_ELEMENTS, PreparedGlyph};
 use crate::text::FontRegistry;
 
 /// The byte ceiling still applies with unlimited user-configured limits.
 const MAX_SVG_GLYPH_BYTES: usize = 64 * 1024 * 1024;
+/// Bound the extra retained parsed data independently of logical render work.
+const MAX_CACHE_BYTES: usize = 16 * 1024 * 1024;
 
 thread_local! {
     // The pinned krilla calls the hook synchronously on the render thread.
@@ -47,9 +50,11 @@ impl Scope {
             cancel: cancel.clone(),
             bytes: assets.remaining_asset_bytes.min(MAX_SVG_GLYPH_BYTES),
             work: GlyphBudget {
-                elements: limits.max_svg_elements.min(svg::MAX_ELEMENTS),
+                elements: limits.max_svg_elements.min(MAX_ELEMENTS),
                 pixels: assets.remaining_image_pixels,
             },
+            prepared: HashMap::new(),
+            cache_bytes: 0,
             error: None,
         };
         Some(Self(GLYPHS.replace(Some(state))))
@@ -78,6 +83,8 @@ struct State {
     cancel: CancelToken,
     bytes: usize,
     work: GlyphBudget,
+    prepared: HashMap<(usize, usize), PreparedGlyph>,
+    cache_bytes: usize,
     error: Option<Error>,
 }
 
@@ -92,9 +99,7 @@ impl State {
         {
             return None;
         }
-        let drawing = decode(data, &mut self.bytes, &self.cancel).and_then(|source| {
-            svg::convert_glyph(&source, glyph, &self.limits, &self.cancel, &mut self.work)
-        });
+        let drawing = self.draw(data, glyph, (bytes.start.addr(), bytes.end.addr()));
         match drawing {
             Ok(drawing) => Some(drawing),
             Err(error) => {
@@ -104,6 +109,28 @@ impl State {
                 None
             }
         }
+    }
+
+    fn draw(&mut self, data: &[u8], glyph: Glyph, key: (usize, usize)) -> Result<Drawing, Error> {
+        if let Some(prepared) = self.prepared.get(&key) {
+            self.cancel.check()?;
+            charge(&mut self.bytes, data.len())?;
+            if data.starts_with(&[0x1f, 0x8b]) {
+                charge(&mut self.bytes, prepared.len())?;
+            }
+            return prepared.convert(glyph, &self.limits, &self.cancel, &mut self.work);
+        }
+        let source = decode(data, &mut self.bytes, &self.cancel)?;
+        let prepared = PreparedGlyph::prepare(source.into_owned(), &self.limits, &self.work)?;
+        let drawing = prepared.convert(glyph, &self.limits, &self.cancel, &mut self.work);
+        if drawing.is_ok() {
+            let cost = prepared.cost();
+            if cost <= MAX_CACHE_BYTES - self.cache_bytes {
+                self.cache_bytes += cost;
+                self.prepared.insert(key, prepared);
+            }
+        }
+        drawing
     }
 }
 
@@ -180,6 +207,54 @@ mod tests {
     use flate2::{Compression, write::GzEncoder};
 
     use super::*;
+
+    #[test]
+    fn glyphs_share_a_prepared_slice_with_distinct_colors_and_full_charges()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let markup = b"<svg xmlns='http://www.w3.org/2000/svg'><path id='glyph1' fill='currentColor' d='M0 0h8v8Z'/><path id='glyph2' fill='currentColor' d='M10 10h8v8Z'/></svg>";
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+        encoder.write_all(markup)?;
+        let encoded = encoder.finish()?;
+        let charge = encoded.len() + markup.len();
+        let initial_elements = 64;
+        let pointers = encoded.as_ptr_range();
+        let mut state = State {
+            sources: std::iter::once(pointers.start.addr()..pointers.end.addr()).collect(),
+            limits: Limits::default(),
+            cancel: CancelToken::new(),
+            bytes: 2 * charge,
+            work: GlyphBudget {
+                elements: initial_elements,
+                pixels: 0,
+            },
+            prepared: HashMap::new(),
+            cache_bytes: 0,
+            error: None,
+        };
+        let fills = [(1, [1.0, 0.0, 0.0]), (2, [0.0, 0.0, 1.0])];
+        for (id, color) in fills {
+            let glyph = Glyph {
+                id,
+                em: (100.0, 100.0),
+                color,
+            };
+            let drawing = state
+                .convert(&encoded, glyph)
+                .ok_or("missing glyph drawing")?;
+            let fill = drawing.ops.iter().find_map(|op| match op {
+                crate::display::VectorOp::Path(path) => path.fill.as_ref(),
+                _ => None,
+            });
+            assert_eq!(
+                fill.map(|fill| &fill.paint),
+                Some(&crate::display::Paint::Color(color))
+            );
+            assert_eq!(state.prepared.len(), 1);
+        }
+        assert_eq!(state.bytes, 0);
+        assert_eq!(state.work.elements, initial_elements - 6);
+        Ok(())
+    }
 
     #[test]
     fn opentype_svg_bounds_encoded_and_decoded_bytes() {

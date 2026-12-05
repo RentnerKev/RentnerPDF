@@ -85,8 +85,11 @@ const RESOURCE_KEYS: &[&[u8]] = &[
     b"Properties",
 ];
 
-fn keep(key: &[u8]) -> bool {
-    KEYS.contains(&key) || RESOURCE_KEYS.contains(&key)
+fn keep(key: &[u8]) -> Option<&'static [u8]> {
+    KEYS.iter()
+        .chain(RESOURCE_KEYS)
+        .copied()
+        .find(|&known| known == key)
 }
 
 /// The work hayro-syntax can spend on `data`, at most `cap`.

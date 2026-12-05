@@ -222,6 +222,10 @@ impl AssetCache {
             }
         }
         let timestamp = self.clock.fetch_add(1, Ordering::Relaxed);
+        #[cfg(feature = "letterhead-redraw")]
+        if let Asset::Pdf(pdf) = &asset {
+            pdf.enable_replay();
+        }
         let entry = Arc::new(Entry {
             source,
             asset: asset.clone(),

@@ -193,7 +193,7 @@ impl NodeDirection {
 /// skipping subtrees with a `dir` of their own.
 fn auto_direction(nodes: &[Node]) -> Option<TextDirection> {
     nodes.iter().find_map(|node| match node {
-        Node::Text(text) if text.dir.is_none() => first_strong_direction(&text.text.literal()),
+        Node::Text(text) if text.dir.is_none() => first_strong_direction(&text.text.literal_text()),
         Node::View(view) if view.dir.is_none() => auto_direction(&view.children),
         Node::Table(table) if table.dir.is_none() => table_auto_direction(table),
         Node::Text(_) | Node::View(_) | Node::Table(_) | Node::Image(_) | Node::Svg(_) => None,
@@ -628,8 +628,9 @@ impl Styler<'_> {
                 self.children(&view.children, path, &inherited, nodes)?;
             }
             Node::Text(text) => {
-                let direction =
-                    parent.resolve_dir(text.dir, || first_strong_direction(&text.text.literal()));
+                let direction = parent.resolve_dir(text.dir, || {
+                    first_strong_direction(&text.text.literal_text())
+                });
                 let context = context.with_direction(direction.layout());
                 let style = self.node(
                     text.class_name.as_deref(),

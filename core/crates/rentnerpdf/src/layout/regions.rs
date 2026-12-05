@@ -22,7 +22,7 @@ pub(super) struct RegionMeasurements {
     pub(super) positions: BTreeMap<BoxId, Position>,
 }
 
-fn placement(
+pub(super) fn placement(
     tree: &BoxTree,
     region: usize,
     page: &Page,

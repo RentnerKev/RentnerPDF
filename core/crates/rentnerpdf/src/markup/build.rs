@@ -4,6 +4,7 @@
 //! paragraphs, text-only cells, and headers and footers from slots.
 
 use std::mem;
+use std::ops::Range;
 
 use super::element::{self, Debug, Kind, SlotName};
 use super::lexer::{Lexer, Token};
@@ -60,6 +61,15 @@ impl TextParts {
         self.fields = true;
     }
 
+    fn text_at(&self, part: usize, range: Range<usize>) -> Option<&str> {
+        let run = match self.parts.get(part) {
+            Some(TextPart::Text(text)) => text,
+            None if part == self.parts.len() => &self.run,
+            _ => return None,
+        };
+        run.get(range)
+    }
+
     fn finish(mut self) -> TextContent {
         if !self.fields {
             return TextContent::Plain(self.run);
@@ -75,9 +85,9 @@ impl TextParts {
 #[derive(Default)]
 struct CellContent {
     text: TextParts,
-    /// The first non-blank text, quoted, for the error if the cell also
-    /// has nodes.
-    first_text: Option<String>,
+    /// The first non-blank token's part index and byte range within its run.
+    /// Appending a placeholder moves the run to that index in `parts`.
+    first_text: Option<(usize, Range<usize>)>,
     /// The first placeholder, for the same error.
     first_field: Option<Kind>,
 }
@@ -87,7 +97,7 @@ impl CellContent {
         let start = self.text.push_text(raw)?;
         let added = self.text.run.get(start..).unwrap_or_default();
         if self.first_text.is_none() && !values::is_blank(added) {
-            self.first_text = Some(values::quote(added));
+            self.first_text = Some((self.text.parts.len(), start..self.text.run.len()));
         }
         Ok(())
     }
@@ -98,7 +108,7 @@ enum State {
     /// The document's fields and options; pages are added as they end.
     Document(Box<Document>),
     Page {
-        page: Box<Page>,
+        page: Page,
         slots: u16,
     },
     Slot {
@@ -107,13 +117,13 @@ enum State {
         /// Index of the slot's first debug path, fixed up when it ends.
         debug_from: usize,
     },
-    View(Box<ViewNode>),
-    Text(Box<TextNode>, TextParts),
-    Image(Box<crate::ir::ImageNode>),
-    Svg(Box<crate::ir::SvgNode>),
+    View(ViewNode),
+    Text(TextNode, TextParts),
+    Image(crate::ir::ImageNode),
+    Svg(crate::ir::SvgNode),
     Table(Box<TableNode>),
-    Row(Box<RowNode>),
-    Cell(Box<CellNode>, Box<CellContent>),
+    Row(RowNode),
+    Cell(CellNode, CellContent),
     Field(Placeholder),
 }
 
@@ -133,6 +143,12 @@ enum Segment {
         column: usize,
         row: usize,
     },
+}
+
+enum Placement<'a> {
+    Segment(Segment),
+    Slot,
+    ColumnCell(&'a TableNode),
 }
 
 struct Frame {
@@ -246,7 +262,33 @@ impl<'a> Builder<'a> {
                 "<{tag}> is not an element of RentnerPDF's markup; only the rpdf-* elements of @rentnerkev/pdf/react are allowed"
             )));
         };
-        let segment = self.place(kind)?;
+        let attributes = self.lexer.attributes();
+        let (segment, custom_cell) = match self.place(kind)? {
+            Placement::Segment(segment) => (segment, None),
+            Placement::Slot => {
+                let name = element::slot(attributes).map_err(|error| self.locate(error))?;
+                (Segment::Slot(name), None)
+            }
+            Placement::ColumnCell(table) => {
+                let (cell, column, debug) =
+                    element::cell(attributes).map_err(|error| self.locate(error))?;
+                let Some(column) = column.and_then(|column| usize::try_from(column).ok()) else {
+                    return Err(self.invalid(
+                        "a <Cell> directly inside a data table needs `column`, the column it fills",
+                    ));
+                };
+                let Some(cells) = table.columns.get(column).map(|column| column.cells.len()) else {
+                    return Err(self.invalid(format!(
+                        "the custom cell's column {column} is not one of the table's {} columns",
+                        table.columns.len()
+                    )));
+                };
+                (
+                    Segment::ColumnCell { column, row: cells },
+                    Some((cell, debug)),
+                )
+            }
+        };
         if self.frames.len() >= self.max_depth {
             return Err(Error::new(
                 ErrorCode::LimitExceeded,
@@ -276,7 +318,6 @@ impl<'a> Builder<'a> {
                 .at(Self::path_of(&self.frames, Some(segment))));
             }
         }
-        let attributes = self.lexer.attributes();
         let at = |error: Error| error.at(Self::path_of(&self.frames, Some(segment)));
         let (state, debug): (State, Debug<'a>) = match kind {
             Kind::Document => {
@@ -285,15 +326,14 @@ impl<'a> Builder<'a> {
             }
             Kind::Page => {
                 let (page, debug) = element::page(attributes).map_err(at)?;
-                let state = State::Page {
-                    page: Box::new(page),
-                    slots: 0,
-                };
+                let state = State::Page { page, slots: 0 };
                 (state, debug)
             }
             Kind::Slot => {
                 // A slot is not an IR node; its debug id is not recorded.
-                let (name, _) = element::slot(attributes).map_err(at)?;
+                let Segment::Slot(name) = segment else {
+                    return Err(misfit());
+                };
                 if let Some(Frame {
                     state: State::Page { slots, .. },
                     ..
@@ -321,19 +361,19 @@ impl<'a> Builder<'a> {
             }
             Kind::View => {
                 let (view, debug) = element::view(attributes).map_err(at)?;
-                (State::View(Box::new(view)), debug)
+                (State::View(view), debug)
             }
             Kind::Text => {
                 let (text, debug) = element::text(attributes).map_err(at)?;
-                (State::Text(Box::new(text), TextParts::default()), debug)
+                (State::Text(text, TextParts::default()), debug)
             }
             Kind::Image => {
                 let (image, debug) = element::image(attributes).map_err(at)?;
-                (State::Image(Box::new(image)), debug)
+                (State::Image(image), debug)
             }
             Kind::Svg => {
                 let (svg, debug) = element::svg(attributes).map_err(at)?;
-                (State::Svg(Box::new(svg)), debug)
+                (State::Svg(svg), debug)
             }
             Kind::Table => {
                 let (table, debug) = element::table(attributes).map_err(at)?;
@@ -341,17 +381,22 @@ impl<'a> Builder<'a> {
             }
             Kind::Row => {
                 let (row, debug) = element::row(attributes).map_err(at)?;
-                (State::Row(Box::new(row)), debug)
+                (State::Row(row), debug)
             }
             Kind::Cell => {
-                let (cell, column, debug) = element::cell(attributes).map_err(at)?;
-                if column.is_some() != matches!(segment, Segment::ColumnCell { .. }) {
-                    return Err(at(Error::new(
-                        ErrorCode::InvalidDocument,
-                        "`column` places a custom cell directly inside a data table (`rows`); cells of a <Row> have none",
-                    )));
-                }
-                (State::Cell(Box::new(cell), Box::default()), debug)
+                let (cell, debug) = if let Some(parsed) = custom_cell {
+                    parsed
+                } else {
+                    let (cell, column, debug) = element::cell(attributes).map_err(at)?;
+                    if column.is_some() {
+                        return Err(at(Error::new(
+                            ErrorCode::InvalidDocument,
+                            "`column` places a custom cell directly inside a data table (`rows`); cells of a <Row> have none",
+                        )));
+                    }
+                    (cell, debug)
+                };
+                (State::Cell(cell, CellContent::default()), debug)
             }
             Kind::PageNumber | Kind::PageReference | Kind::TotalPages | Kind::Marker => {
                 let (field, debug) = element::placeholder(kind, attributes).map_err(at)?;
@@ -374,7 +419,8 @@ impl<'a> Builder<'a> {
 
     /// Checks that `kind` may appear in the open element and returns its
     /// path segment there.
-    fn place(&self, kind: Kind) -> Result<Segment, Error> {
+    fn place(&self, kind: Kind) -> Result<Placement<'_>, Error> {
+        let placed = |segment| Ok(Placement::Segment(segment));
         let Some(parent) = self.frames.last() else {
             if kind != Kind::Document {
                 return Err(self.invalid(format!(
@@ -387,7 +433,7 @@ impl<'a> Builder<'a> {
                     "The root element must render one <Document>; found a second <Document>",
                 ));
             }
-            return Ok(Segment::Document);
+            return placed(Segment::Document);
         };
         let misplaced = |message: String| Err(self.invalid(message));
         if kind == Kind::Document {
@@ -428,69 +474,44 @@ impl<'a> Builder<'a> {
             ));
         }
         match (&parent.state, kind) {
-            (State::Document(document), Kind::Page) => Ok(Segment::Page(document.pages.len())),
+            (State::Document(document), Kind::Page) => placed(Segment::Page(document.pages.len())),
             (State::Document(_), _) => misplaced(format!(
                 "{} must be inside a <Page>; found it directly inside <Document>",
                 kind.component()
             )),
-            (State::Page { .. }, Kind::Slot) => {
-                // The segment needs the slot's name; `start` reads the
-                // attributes again with the slot's state.
-                let name = element::slot(self.lexer.attributes())
-                    .map_err(|error| self.locate(error))?
-                    .0;
-                Ok(Segment::Slot(name))
-            }
-            (State::Table(table), Kind::Row) => Ok(Segment::Child(table.children.len())),
+            (State::Page { .. }, Kind::Slot) => Ok(Placement::Slot),
+            (State::Table(table), Kind::Row) => placed(Segment::Child(table.children.len())),
             (State::Table(table), Kind::Cell) if table.rows.is_some() => {
-                // The segment needs the cell's column; `start` reads the
-                // attributes again for the cell.
-                let column = element::cell(self.lexer.attributes())
-                    .map_err(|error| self.locate(error))?
-                    .1
-                    .and_then(|column| usize::try_from(column).ok());
-                let Some(column) = column else {
-                    return misplaced(
-                        "a <Cell> directly inside a data table needs `column`, the column it fills"
-                            .to_owned(),
-                    );
-                };
-                let Some(cells) = table.columns.get(column).map(|column| column.cells.len()) else {
-                    return misplaced(format!(
-                        "the custom cell's column {column} is not one of the table's {} columns",
-                        table.columns.len()
-                    ));
-                };
-                Ok(Segment::ColumnCell { column, row: cells })
+                Ok(Placement::ColumnCell(table))
             }
             (State::Table(_), _) => misplaced(format!(
                 "<Table> children are <Row> elements; found {}",
                 kind.component()
             )),
-            (State::Row(row), Kind::Cell) => Ok(Segment::Child(row.children.len())),
+            (State::Row(row), Kind::Cell) => placed(Segment::Child(row.children.len())),
             (State::Row(_), _) => misplaced(format!(
                 "<Row> children are <Cell> elements; found {}",
                 kind.component()
             )),
             (State::Text(_, parts), _) if kind.is_placeholder() => {
-                Ok(Segment::TextPart(parts.next_index()))
+                placed(Segment::TextPart(parts.next_index()))
             }
             (State::Text(..), _) => misplaced(format!(
                 "<Text> accepts strings, numbers and placeholders. Found {}.",
                 kind.component()
             )),
             (State::Cell(_, content), _) if kind.is_placeholder() => {
-                Ok(Segment::CellTextPart(content.text.next_index()))
+                placed(Segment::CellTextPart(content.text.next_index()))
             }
             (_, _) if kind.is_placeholder() => misplaced(format!(
                 "{} must be inside <Text>; found it in {}",
                 kind.component(),
                 parent.kind.component()
             )),
-            (State::Page { page, .. }, _) => Ok(Segment::Child(page.children.len())),
-            (State::Slot { nodes, .. }, _) => Ok(Segment::Child(nodes.len())),
-            (State::View(view), _) => Ok(Segment::Child(view.children.len())),
-            (State::Cell(cell, _), _) => Ok(Segment::Child(cell.children.len())),
+            (State::Page { page, .. }, _) => placed(Segment::Child(page.children.len())),
+            (State::Slot { nodes, .. }, _) => placed(Segment::Child(nodes.len())),
+            (State::View(view), _) => placed(Segment::Child(view.children.len())),
+            (State::Cell(cell, _), _) => placed(Segment::Child(cell.children.len())),
             (State::Image(_) | State::Svg(_) | State::Field(_), _) => misplaced(format!(
                 "{} has no children; found {}",
                 parent.kind.component(),
@@ -561,7 +582,7 @@ impl<'a> Builder<'a> {
                 return Ok(());
             }
             State::Page { page, .. } => match self.parent()? {
-                State::Document(document) => document.pages.push(*page),
+                State::Document(document) => document.pages.push(page),
                 _ => return Err(misfit()),
             },
             State::Slot {
@@ -577,16 +598,16 @@ impl<'a> Builder<'a> {
                     _ => return Err(misfit()),
                 }
             }
-            State::View(view) => self.attach_node(Node::View(*view))?,
+            State::View(view) => self.attach_node(Node::View(view))?,
             State::Text(mut text, parts) => {
                 text.text = parts.finish();
-                self.attach_node(Node::Text(*text))?;
+                self.attach_node(Node::Text(text))?;
             }
-            State::Image(image) => self.attach_node(Node::Image(*image))?,
-            State::Svg(svg) => self.attach_node(Node::Svg(*svg))?,
+            State::Image(image) => self.attach_node(Node::Image(image))?,
+            State::Svg(svg) => self.attach_node(Node::Svg(svg))?,
             State::Table(table) => self.attach_node(Node::Table(table))?,
             State::Row(row) => match self.parent()? {
-                State::Table(table) => table.children.push(TableChild::Row(*row)),
+                State::Table(table) => table.children.push(TableChild::Row(row)),
                 _ => return Err(misfit()),
             },
             State::Cell(cell, content) => {
@@ -594,7 +615,7 @@ impl<'a> Builder<'a> {
                     Segment::ColumnCell { column, .. } => Some(column),
                     _ => None,
                 };
-                let cell = self.finish_cell(*cell, *content, frame.segment)?;
+                let cell = self.finish_cell(cell, content, frame.segment)?;
                 match (self.parent()?, column) {
                     (State::Row(row), None) => row.children.push(RowChild::Cell(cell)),
                     (State::Table(table), Some(column)) => table
@@ -660,7 +681,11 @@ impl<'a> Builder<'a> {
             return Ok(cell);
         }
         let message = match (content.first_text, content.first_field) {
-            (Some(text), _) => format!("Text must be inside <Text>: found {text} in <Cell>"),
+            (Some((part, range)), _) => {
+                let text = content.text.text_at(part, range).ok_or_else(misfit)?;
+                let text = values::quote(text);
+                format!("Text must be inside <Text>: found {text} in <Cell>")
+            }
             (None, Some(kind)) => {
                 format!(
                     "{} must be inside <Text>; found it in <Cell>",

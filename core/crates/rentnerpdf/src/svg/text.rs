@@ -270,8 +270,8 @@ impl Converter<'_, '_, '_> {
                 )
             } else {
                 (
-                    self.fill(&style, Some(bounds), viewport)?,
-                    self.stroke(&style, Some(bounds), viewport)?,
+                    self.fill(&style, &|| Some(bounds), viewport)?,
+                    self.stroke(&style, &|| Some(bounds), viewport)?,
                 )
             };
             if fill.is_none() && stroke.is_none() {
@@ -286,7 +286,7 @@ impl Converter<'_, '_, '_> {
                 }
                 item.fill.clone_from(&fill);
                 item.stroke.clone_from(&stroke);
-                ops.push(VectorOp::Text(item));
+                ops.push(VectorOp::Text(Box::new(item)));
             }
         }
         switch_groups(&mut ops, &groups, &mut active, None);

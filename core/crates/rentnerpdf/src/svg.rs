@@ -196,58 +196,147 @@ pub(crate) fn convert(
         cancel: text.cancel,
         text: Some(text),
     };
-    convert_svg(source, context, remaining_pixels, None)
+    let budget = element_budget(context.limits, None);
+    let (document, symbols) = parse(source, context.limits, budget)?;
+    let analysis = analyze(&document, context.limits, budget, symbols)?;
+    let (matches, skipped) = match_styles(&document, &analysis)?;
+    draw(
+        &document,
+        &analysis,
+        &matches,
+        skipped,
+        context,
+        remaining_pixels,
+        None,
+    )
 }
 
-/// Converts just the element named by the OpenType glyph ID. The caller has
-/// bounded and decoded the source before entering the SVG converter.
+type Matches<'a> = std::collections::HashMap<roxmltree::NodeId, Vec<css::Declaration<'a>>>;
+
+self_cell::self_cell! {
+    struct GlyphXml {
+        owner: Vec<u8>,
+
+        #[covariant]
+        dependent: Document,
+    }
+}
+
+struct GlyphSource {
+    xml: GlyphXml,
+    analysis: Analysis,
+}
+
+self_cell::self_cell! {
+    pub(crate) struct PreparedGlyph {
+        owner: GlyphSource,
+
+        #[covariant]
+        dependent: GlyphStyles,
+    }
+}
+
+struct GlyphStyles<'a> {
+    matches: Matches<'a>,
+    skipped: bool,
+}
+
+impl PreparedGlyph {
+    /// Validate and match the source once for all glyphs sharing this slice.
+    pub(crate) fn prepare(
+        source: Vec<u8>,
+        limits: &Limits,
+        remaining: &GlyphBudget,
+    ) -> Result<Self, Error> {
+        let budget = element_budget(limits, Some(remaining));
+        let mut symbols = 0;
+        let xml = GlyphXml::try_new(source, |source| {
+            let (document, count) = parse(source, limits, budget)?;
+            symbols = count;
+            Ok::<_, Error>(document)
+        })?;
+        let analysis = analyze(xml.borrow_dependent(), limits, budget, symbols)?;
+        Self::try_new(GlyphSource { xml, analysis }, |source| {
+            let (matches, skipped) = match_styles(source.xml.borrow_dependent(), &source.analysis)?;
+            Ok(GlyphStyles { matches, skipped })
+        })
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.borrow_owner().xml.borrow_owner().len()
+    }
+
+    /// Approximate retained capacity for admission to the bounded render cache.
+    pub(crate) fn cost(&self) -> usize {
+        let analysis = &self.borrow_owner().analysis;
+        let sheets = analysis.sheets.iter().map(String::capacity).sum::<usize>();
+        let styles = self.borrow_dependent();
+        let matches = styles.matches.values().fold(0_usize, |bytes, decls| {
+            bytes.saturating_add(
+                decls
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<css::Declaration>()),
+            )
+        });
+        self.len()
+            .saturating_add(sheets)
+            .saturating_add(analysis.nodes.saturating_mul(256))
+            .saturating_add(matches)
+    }
+
+    pub(crate) fn convert(
+        &self,
+        glyph: Glyph,
+        limits: &Limits,
+        cancel: &CancelToken,
+        remaining: &mut GlyphBudget,
+    ) -> Result<Drawing, Error> {
+        let source = self.borrow_owner();
+        let analysis = &source.analysis;
+        let budget = element_budget(limits, Some(remaining));
+        check_reserve(analysis.symbols, budget)?;
+        if analysis.nodes > (budget * 4) as usize || analysis.elements + analysis.rules > budget {
+            return Err(too_complex(limits));
+        }
+        let styles = self.borrow_dependent();
+        let context = ConversionContext {
+            limits,
+            cancel,
+            text: None,
+        };
+        Ok(draw(
+            source.xml.borrow_dependent(),
+            analysis,
+            &styles.matches,
+            styles.skipped,
+            context,
+            remaining.pixels,
+            Some((glyph, remaining)),
+        )?
+        .drawing)
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn convert_glyph(
     source: &[u8],
     glyph: Glyph,
     limits: &Limits,
     cancel: &CancelToken,
-    budget: &mut GlyphBudget,
+    remaining: &mut GlyphBudget,
 ) -> Result<Drawing, Error> {
-    let context = ConversionContext {
-        limits,
-        cancel,
-        text: None,
-    };
-    Ok(convert_svg(source, context, budget.pixels, Some((glyph, budget)))?.drawing)
+    PreparedGlyph::prepare(source.to_vec(), limits, remaining)?
+        .convert(glyph, limits, cancel, remaining)
 }
 
-fn convert_svg(
-    source: &[u8],
-    context: ConversionContext<'_>,
-    remaining_pixels: u64,
-    mut glyph: Option<(Glyph, &mut GlyphBudget)>,
-) -> Result<Converted, Error> {
-    let limits = context.limits;
-    if source.starts_with(&[0x1F, 0x8B]) {
-        return Err(unsupported(
-            "the SVG is gzip-compressed (SVGZ); pass the uncompressed markup",
-        ));
-    }
-    let markup =
-        std::str::from_utf8(source).map_err(|_| unsupported("the SVG is not UTF-8 text"))?;
-    // XML nodes include the text and white space between elements.
-    let mut budget = limits.max_svg_elements.min(MAX_ELEMENTS) as u64;
-    if let Some((_, remaining)) = &glyph {
-        budget = budget.min(remaining.elements as u64);
-    }
-    let nodes_limit = (budget * 4) as u32;
-    // roxmltree reserves from literal '<' and '=' counts, even inside text or
-    // comments. Allow ordinary SVG attributes and punctuation, but bound both
-    // reservations before the XML parser allocates its document.
-    let reserve_limit = (nodes_limit as usize)
-        .saturating_mul(2)
-        .clamp(256, MAX_ELEMENTS);
-    if source
-        .iter()
-        .filter(|&&byte| matches!(byte, b'<' | b'='))
-        .nth(reserve_limit)
-        .is_some()
-    {
+fn element_budget(limits: &Limits, remaining: Option<&GlyphBudget>) -> u64 {
+    let limit = limits.max_svg_elements.min(MAX_ELEMENTS);
+    remaining.map_or(limit, |remaining| limit.min(remaining.elements)) as u64
+}
+
+fn check_reserve(symbols: usize, budget: u64) -> Result<(), Error> {
+    let reserve_limit = (budget as usize * 8).clamp(256, MAX_ELEMENTS);
+    if symbols > reserve_limit {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
             format!(
@@ -255,11 +344,36 @@ fn convert_svg(
             ),
         ));
     }
+    Ok(())
+}
+
+fn parse<'a>(
+    source: &'a [u8],
+    limits: &Limits,
+    budget: u64,
+) -> Result<(Document<'a>, usize), Error> {
+    if source.starts_with(&[0x1F, 0x8B]) {
+        return Err(unsupported(
+            "the SVG is gzip-compressed (SVGZ); pass the uncompressed markup",
+        ));
+    }
+    let markup =
+        std::str::from_utf8(source).map_err(|_| unsupported("the SVG is not UTF-8 text"))?;
+    // roxmltree reserves from literal '<' and '=' counts, even inside text or
+    // comments. Allow ordinary SVG attributes and punctuation, but bound both
+    // reservations before the XML parser allocates its document.
+    let reserve_limit = (budget as usize * 8).clamp(256, MAX_ELEMENTS);
+    let symbols = source
+        .iter()
+        .filter(|&&byte| matches!(byte, b'<' | b'='))
+        .take(reserve_limit + 1)
+        .count();
+    check_reserve(symbols, budget)?;
     let document = Document::parse_with_options(
         markup,
         ParsingOptions {
             allow_dtd: false,
-            nodes_limit,
+            nodes_limit: (budget * 4) as u32,
             ..ParsingOptions::default()
         },
     )
@@ -274,7 +388,85 @@ fn convert_svg(
             root.tag_name().name()
         )));
     }
-    let (elements, depth) = shape(&document);
+    Ok((document, symbols))
+}
+
+struct Analysis {
+    elements: u64,
+    depth: u32,
+    rules: u64,
+    nodes: usize,
+    symbols: usize,
+    sheets: Vec<String>,
+    ids: std::collections::HashMap<Box<str>, roxmltree::NodeId>,
+    warnings: Vec<&'static str>,
+    glyph_text: bool,
+}
+
+#[inline(never)]
+fn analyze(
+    document: &Document<'_>,
+    limits: &Limits,
+    budget: u64,
+    symbols: usize,
+) -> Result<Analysis, Error> {
+    let nodes = document.descendants().count();
+    let mut depths = vec![0_u32; nodes];
+    let (mut elements, mut depth) = (0_u64, 0_u32);
+    let mut ids = std::collections::HashMap::new();
+    let mut sheet_nodes = Vec::new();
+    let mut warnings = Vec::new();
+    let mut glyph_text = false;
+    for node in document.descendants() {
+        if node.is_element() {
+            let parent = node
+                .parent()
+                .and_then(|parent| depths.get(parent.id().get_usize()))
+                .copied()
+                .unwrap_or(0);
+            let own = parent.saturating_add(1);
+            if let Some(slot) = depths.get_mut(node.id().get_usize()) {
+                *slot = own;
+            }
+            elements += 1;
+            depth = depth.max(own);
+            if let Some(id) = node.attribute("id")
+                && !ids.contains_key(id)
+            {
+                ids.insert(id.into(), node.id());
+            }
+        }
+        if node.pi().is_some_and(|pi| pi.target == "xml-stylesheet") {
+            markup_warning(&mut warnings, EXTERNAL_REFERENCE_WARNING);
+        }
+        if !tree::is_svg(node) {
+            continue;
+        }
+        let tag = node.tag_name().name();
+        match tag {
+            "style"
+                if node
+                    .attribute("type")
+                    .is_none_or(|kind| matches!(kind.trim(), "" | "text/css")) =>
+            {
+                sheet_nodes.push(node);
+            }
+            "text" => glyph_text = true,
+            "animate" | "animateTransform" | "animateMotion" | "animateColor" | "set"
+            | "discard" => {
+                markup_warning(&mut warnings, ANIMATION_WARNING);
+            }
+            "foreignObject" => markup_warning(&mut warnings, FOREIGN_OBJECT_WARNING),
+            _ => {}
+        }
+        if let Some(target) = tree::href(node)
+            && !target.is_empty()
+            && tree::local_id(target).is_none()
+            && !(tag == "image" && image::is_data_url(target))
+        {
+            markup_warning(&mut warnings, EXTERNAL_REFERENCE_WARNING);
+        }
+    }
     if depth > MAX_DEPTH {
         return Err(too_deep());
     }
@@ -285,12 +477,7 @@ fn convert_svg(
     // sheets are parsed.
     let mut sheets = Vec::new();
     let mut stylesheet_bytes = css::MAX_STYLESHEET_BYTES;
-    for node in document.descendants().filter(|node| {
-        node.has_tag_name((tree::SVG_NS, "style"))
-            && node
-                .attribute("type")
-                .is_none_or(|kind| matches!(kind.trim(), "" | "text/css"))
-    }) {
+    for node in sheet_nodes {
         let mut source = String::new();
         for text in node
             .children()
@@ -311,18 +498,56 @@ fn convert_svg(
     if elements.saturating_add(rules) > budget {
         return Err(too_complex(limits));
     }
-    if let Some((_, remaining)) = &mut glyph {
-        remaining.elements -= (elements + rules) as usize;
+    Ok(Analysis {
+        elements,
+        depth,
+        rules,
+        nodes,
+        symbols,
+        sheets,
+        ids,
+        warnings,
+        glyph_text,
+    })
+}
+
+fn markup_warning(warnings: &mut Vec<&'static str>, warning: &'static str) {
+    if !warnings.contains(&warning) {
+        warnings.push(warning);
     }
+}
+
+#[inline(never)]
+fn match_styles<'a>(
+    document: &Document<'_>,
+    analysis: &'a Analysis,
+) -> Result<(Matches<'a>, bool), Error> {
     let mut sheet = css::StyleSheet::default();
-    for css in &sheets {
-        sheet.add(css, elements)?;
+    for css in &analysis.sheets {
+        sheet.add(css, analysis.elements)?;
     }
-    let matches = sheet.match_all(&document, depth)?;
+    Ok((sheet.match_all(document, analysis.depth)?, sheet.skipped))
+}
+
+#[inline(never)]
+fn draw(
+    document: &Document<'_>,
+    analysis: &Analysis,
+    matches: &Matches<'_>,
+    skipped: bool,
+    context: ConversionContext<'_>,
+    remaining_pixels: u64,
+    mut glyph: Option<(Glyph, &mut GlyphBudget)>,
+) -> Result<Converted, Error> {
+    let budget = element_budget(context.limits, glyph.as_ref().map(|(_, budget)| &**budget));
+    if let Some((_, remaining)) = &mut glyph {
+        remaining.elements -= (analysis.elements + analysis.rules) as usize;
+    }
+    let root = document.root_element();
     let color = glyph.as_ref().map_or(color::Color::BLACK, |(glyph, _)| {
         color::Color::Rgba(glyph.color, 1.0)
     });
-    let tree = tree::Tree::new(&document, matches, color);
+    let tree = tree::Tree::new(document, &analysis.ids, matches, color);
     let selected = glyph
         .as_ref()
         .map(|(glyph, _)| {
@@ -336,43 +561,20 @@ fn convert_svg(
     let mut converter = convert::Converter::new(
         &tree,
         context,
-        budget.saturating_sub(rules),
+        budget.saturating_sub(analysis.rules),
         remaining_pixels,
         selected,
     );
-    if sheet.skipped {
+    if skipped {
         converter.warn("CSS beyond type, class, id and universal selectors with descendant and child combinators (at-rules, attribute selectors, pseudo-classes)");
     }
-    // Presentation does not visit children of shapes or text as elements, or
-    // the contents of definitions. Report unsupported markup there as well.
-    for node in document.descendants() {
-        if node.pi().is_some_and(|pi| pi.target == "xml-stylesheet") {
-            converter.warn(EXTERNAL_REFERENCE_WARNING);
-        }
-        if !tree::is_svg(node) {
-            continue;
-        }
-        let tag = node.tag_name().name();
-        if glyph.is_some() && tag == "text" {
-            return Err(unsupported(
-                "text elements are not supported inside OpenType SVG glyphs",
-            ));
-        }
-        match tag {
-            "animate" | "animateTransform" | "animateMotion" | "animateColor" | "set"
-            | "discard" => {
-                converter.warn(ANIMATION_WARNING);
-            }
-            "foreignObject" => converter.warn(FOREIGN_OBJECT_WARNING),
-            _ => {}
-        }
-        if let Some(target) = tree::href(node)
-            && !target.is_empty()
-            && tree::local_id(target).is_none()
-            && !(tag == "image" && image::is_data_url(target))
-        {
-            converter.warn(EXTERNAL_REFERENCE_WARNING);
-        }
+    if glyph.is_some() && analysis.glyph_text {
+        return Err(unsupported(
+            "text elements are not supported inside OpenType SVG glyphs",
+        ));
+    }
+    for warning in &analysis.warnings {
+        converter.warn(warning);
     }
     let drawing = converter.root(root, width, height, view_box, aspect);
     let (warnings, cost, pixels_left, instances) = converter.finish();
@@ -380,7 +582,7 @@ fn convert_svg(
     if let Some((_, remaining)) = glyph {
         // The XML elements and stylesheet rules already counted. Charge any
         // extra work from instantiated references and expanded geometry.
-        remaining.elements -= instances.saturating_sub(elements as usize);
+        remaining.elements -= instances.saturating_sub(analysis.elements as usize);
         remaining.pixels = pixels_left;
     }
     let drawing = drawing?;
@@ -410,26 +612,6 @@ fn convert_svg(
         cost,
         pixels: remaining_pixels - pixels_left,
     })
-}
-
-/// The number of elements and their deepest nesting, without recursion:
-/// nodes come in document order, so a parent's depth is known first.
-fn shape(document: &Document<'_>) -> (u64, u32) {
-    let mut depths = vec![0_u32; document.descendants().count()];
-    let (mut elements, mut deepest) = (0_u64, 0_u32);
-    for node in document.descendants().filter(Node::is_element) {
-        let parent = node
-            .parent()
-            .and_then(|parent| depths.get(parent.id().get_usize()).copied())
-            .unwrap_or(0);
-        let depth = parent.saturating_add(1);
-        if let Some(slot) = depths.get_mut(node.id().get_usize()) {
-            *slot = depth;
-        }
-        elements += 1;
-        deepest = deepest.max(depth);
-    }
-    (elements, deepest)
 }
 
 /// The natural size of the root `<svg>`: `width` and `height`, derived from

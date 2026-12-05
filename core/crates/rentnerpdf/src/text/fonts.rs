@@ -16,7 +16,7 @@ mod matching;
 mod variation;
 
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use harfrust::Font;
 use harfrust::font::attribute::Style;
@@ -131,6 +131,7 @@ pub(crate) struct Face {
     pub(super) latin1_coverage: [u64; 4],
     pub(crate) shaper: Font,
     pub(crate) pdf: krilla::text::Font,
+    pdf_instances: Mutex<Vec<(Variation, krilla::text::Font)>>,
     /// The font file, shared with both views (and with SVG text).
     data: Arc<Vec<u8>>,
     pub(crate) units_per_em: f32,
@@ -294,9 +295,24 @@ impl FontRegistry {
     /// position than its default gets a font of its own, which krilla
     /// instances when it subsets.
     pub(crate) fn pdf_font(&self, instance: &FontInstance) -> Option<krilla::text::Font> {
+        const MAX_INSTANCES: usize = 16;
         let face = self.face(instance.id)?;
         if instance.variation.is_default() {
             return Some(face.pdf.clone());
+        }
+        let cached = |instances: &[(Variation, krilla::text::Font)]| {
+            instances
+                .iter()
+                .find(|(variation, _)| variation == &instance.variation)
+                .map(|(_, font)| font.clone())
+        };
+        let lock = || {
+            face.pdf_instances
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+        };
+        if let Some(font) = cached(&lock()) {
+            return Some(font);
         }
         let coordinates: Vec<(krilla::text::Tag, f32)> = instance
             .variation
@@ -304,11 +320,20 @@ impl FontRegistry {
             .iter()
             .map(|value| (krilla::text::Tag::new(&value.tag), value.value))
             .collect();
-        krilla::text::Font::new_variable(
+        let font = krilla::text::Font::new_variable(
             krilla::Data::from(Arc::clone(&face.data)),
             0,
             &coordinates,
-        )
+        )?;
+        let mut instances = lock();
+        if let Some(cached) = cached(&instances) {
+            return Some(cached);
+        }
+        if instances.len() == MAX_INSTANCES {
+            instances.remove(0);
+        }
+        instances.push((instance.variation.clone(), font.clone()));
+        Some(font)
     }
 }
 
@@ -381,6 +406,7 @@ impl Face {
             latin1_coverage,
             shaper,
             pdf,
+            pdf_instances: Mutex::default(),
             data,
             units_per_em,
             ascent,

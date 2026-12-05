@@ -17,6 +17,11 @@
 //! (a native gradient or a sampled texture) and how a tiling pattern's
 //! cell is built.
 
+mod replay;
+
+pub(crate) use replay::{Pending, Recorder, ReplayCache};
+
+use std::collections::HashSet;
 use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -273,43 +278,78 @@ pub(crate) struct Facts {
 /// Counts what redrawing page `index` writes. Stops counting (and
 /// following masks, patterns and Type 3 glyphs) beyond `cap` work; the
 /// result's `work` is then above the cap.
-pub(crate) fn survey(pdf: &Pdf, index: usize, cap: u64) -> Facts {
-    let Some((width, height)) = pdf
-        .pages()
-        .get(index)
-        .map(hayro_syntax::page::Page::render_dimensions)
-    else {
-        return Facts::default();
+pub(crate) fn survey<'a>(
+    pdf: &Pdf,
+    index: usize,
+    cap: u64,
+    cache: &'a ReplayCache,
+) -> (Facts, Option<Pending<'a>>) {
+    let Some(page) = pdf.pages().get(index) else {
+        return (Facts::default(), None);
     };
+    let (width, height) = page.render_dimensions();
+    // Without these resources, solid gray/RGB paints cannot use a custom
+    // profile, transfer function or nested form's color space. Type 3 glyphs
+    // and inline images disqualify the recording in their device callbacks.
+    let resources = page.resources();
+    let plain = resources.color_spaces.is_empty()
+        && resources.ext_g_states.is_empty()
+        && resources.x_objects.is_empty()
+        && resources.patterns.is_empty()
+        && resources.shadings.is_empty()
+        && resources.properties.is_empty();
+    let claim = plain.then(|| cache.claim(index)).flatten();
     let mut survey = Survey {
+        recording: claim
+            .as_ref()
+            .map(|claim| claim.start_with_limit(usize::try_from(cap).unwrap_or(usize::MAX))),
         facts: Facts::default(),
         cap,
         depth: 0,
         page: page_box(width, height),
-        seen_masks: Vec::new(),
-        seen_tiles: Vec::new(),
+        seen_masks: HashSet::new(),
+        seen_tiles: HashSet::new(),
     };
     let reports = interpret(pdf, index, &mut survey);
     if reports.font && survey.facts.problem.is_none() {
         survey.facts.problem = Some(Problem::Font);
     }
-    survey.facts
+    let pending = if !survey.over() && !reports.font && !reports.image {
+        claim
+            .zip(survey.recording)
+            .map(|(claim, recording)| Pending(claim, recording))
+    } else {
+        None
+    };
+    (survey.facts, pending)
 }
 
 /// The counting device.
 struct Survey {
+    recording: Option<Recorder>,
     facts: Facts,
     cap: u64,
     depth: u32,
     page: Rect,
     /// Soft masks and pattern cells are built once per redraw.
-    seen_masks: Vec<u128>,
-    seen_tiles: Vec<(u128, bool)>,
+    seen_masks: HashSet<u128>,
+    seen_tiles: HashSet<(u128, bool)>,
 }
 
 impl Survey {
     fn over(&self) -> bool {
         self.facts.work > self.cap || self.facts.problem.is_some()
+    }
+
+    fn record(&mut self, op: impl FnOnce(&mut Recorder) -> Option<()>) {
+        if self.over()
+            || self
+                .recording
+                .as_mut()
+                .is_some_and(|recorder| op(recorder).is_none())
+        {
+            self.recording = None;
+        }
     }
 
     fn charge(&mut self, work: u64) {
@@ -345,10 +385,9 @@ impl Survey {
             return;
         };
         let key = mask.cache_key();
-        if self.over() || self.seen_masks.contains(&key) {
+        if self.over() || !self.seen_masks.insert(key) {
             return;
         }
-        self.seen_masks.push(key);
         self.charge(OPERATION_WORK);
         self.nested(|survey| mask.interpret(survey));
     }
@@ -364,10 +403,9 @@ impl Survey {
             }
             Pattern::Tiling(tiling) => {
                 let key = (tiling.cache_key(), is_stroke);
-                if self.over() || self.seen_tiles.contains(&key) {
+                if self.over() || !self.seen_tiles.insert(key) {
                     return;
                 }
-                self.seen_tiles.push(key);
                 let Some(plan) = TilePlan::new(tiling) else {
                     if tiling.x_step != 0.0 && tiling.y_step != 0.0 {
                         self.facts.problem.get_or_insert(Problem::Tiles);
@@ -388,18 +426,28 @@ impl Survey {
             return;
         }
         self.path(path);
+        self.record(|recorder| {
+            let Paint::Color(color) = &props.paint else {
+                return None;
+            };
+            if !matches!(color.color_space().num_components(), 1 | 3) {
+                return None;
+            }
+            recorder.path(path, props, draw_mode)
+        });
         self.mask(props.soft_mask.as_ref());
-        let strokes = match draw_mode {
-            DrawMode::Fill(_) => vec![None],
-            DrawMode::Stroke(stroke) => vec![Some(stroke.line_width)],
-            DrawMode::FillAndStroke(_, stroke) => vec![None, Some(stroke.line_width)],
-            DrawMode::Invisible => Vec::new(),
-        };
-        for width in strokes {
+        if matches!(draw_mode, DrawMode::Fill(_) | DrawMode::FillAndStroke(..)) {
             self.paint(
                 &props.paint,
-                || device_bbox(path, props.transform, width),
-                width.is_some(),
+                || device_bbox(path, props.transform, None),
+                false,
+            );
+        }
+        if let DrawMode::Stroke(stroke) | DrawMode::FillAndStroke(_, stroke) = draw_mode {
+            self.paint(
+                &props.paint,
+                || device_bbox(path, props.transform, Some(stroke.line_width)),
+                true,
             );
         }
     }
@@ -413,17 +461,23 @@ impl<'a> Device<'a> for Survey {
     fn push_clip_path(&mut self, clip_path: &ClipPath) {
         if !self.over() {
             self.path(&clip_path.path);
+            self.record(|recorder| recorder.clip(clip_path));
         }
     }
 
     fn push_transparency_group(
         &mut self,
-        _opacity: f32,
+        opacity: f32,
         mask: Option<SoftMask<'a>>,
-        _blend_mode: BlendMode,
+        blend_mode: BlendMode,
     ) {
         if !self.over() {
             self.charge(OPERATION_WORK);
+            if mask.is_some() {
+                self.recording = None;
+            } else {
+                self.record(|recorder| recorder.group(opacity, blend_mode));
+            }
             self.mask(mask.as_ref());
         }
     }
@@ -444,6 +498,7 @@ impl<'a> Device<'a> for Survey {
                     outlines.extend(glyph.transform() * outline.outline());
                 }
                 Glyph::Type3(type3) => {
+                    self.recording = None;
                     if self.over() {
                         return;
                     }
@@ -459,6 +514,7 @@ impl<'a> Device<'a> for Survey {
     }
 
     fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
+        self.recording = None;
         if self.over() {
             return;
         }
@@ -491,7 +547,11 @@ impl<'a> Device<'a> for Survey {
         }
     }
 
-    fn pop_clip(&mut self) {}
+    fn pop_clip(&mut self) {
+        self.record(Recorder::pop_clip);
+    }
 
-    fn pop_transparency_group(&mut self) {}
+    fn pop_transparency_group(&mut self) {
+        self.record(Recorder::pop_group);
+    }
 }

@@ -188,6 +188,17 @@ pub(super) fn measure(
             meter.charge_bytes(row, 1)?;
         }
         meter.charge_bytes(input.len(), 1)?;
+        let materialize = collect.is_some() || index + 1 < chain.len();
+        if materialize
+            && filter == Filter::AsciiHex
+            && let Some(decoded) = packed_hex(&input, meter.left())
+        {
+            // Keep the original measured output and replay-input charges.
+            meter.charge_bytes(decoded.len(), 1)?;
+            meter.charge_bytes(input.len(), 1)?;
+            input = Cow::Owned(decoded);
+            continue;
+        }
         let before = meter.used();
         let mut stage = stage(filter, params);
         let mut emit = |bytes| Ok(meter.charge_bytes(bytes, 1)?);
@@ -205,7 +216,7 @@ pub(super) fn measure(
         if predictor && params.predictor != 1 {
             meter.charge(expanded)?;
         }
-        if collect.is_some() || index + 1 < chain.len() {
+        if materialize {
             // Use the same filter implementation as the parser on an isolated
             // stream, after checking input, output and predictor allocations.
             meter.charge_bytes(input.len(), 1)?;
@@ -222,6 +233,24 @@ pub(super) fn measure(
         *output = input.into_owned();
     }
     Ok(())
+}
+
+/// Packed pairs are the same in hayro's native and WASM ASCIIHex decoders.
+/// Anything else, including a tight budget, uses the measured replay path.
+fn packed_hex(raw: &[u8], remaining: u64) -> Option<Vec<u8>> {
+    let digits = raw.strip_suffix(b">").unwrap_or(raw);
+    let (pairs, trailing) = digits.as_chunks::<2>();
+    let work = raw.len().checked_add(pairs.len())?;
+    if !trailing.is_empty() || u64::try_from(work).ok()? > remaining {
+        return None;
+    }
+    let mut decoded = Vec::with_capacity(pairs.len());
+    for &[high, low] in pairs {
+        let high = char::from(high).to_digit(16)?;
+        let low = char::from(low).to_digit(16)?;
+        decoded.push(((high << 4) | low) as u8);
+    }
+    Some(decoded)
 }
 
 fn replay(raw: &[u8], filter: Filter, params: Params) -> Option<Vec<u8>> {
@@ -739,4 +768,36 @@ fn is_zlib_header(data: &[u8]) -> bool {
         return false;
     };
     cmf & 0x0F == 0x08 && ((u16::from(cmf) << 8) | u16::from(flg)) % 31 == 0 && flg & 0x20 == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Filter, Meter, Params, measure, packed_hex, replay};
+
+    #[test]
+    fn packed_hex_matches_replay_and_keeps_its_work_charge() {
+        for raw in [b"FE007ac1".as_slice(), b"626F6F6B>", b"", b">"] {
+            let params = Params::default();
+            let expected = replay(raw, Filter::AsciiHex, params);
+            assert_eq!(packed_hex(raw, u64::MAX), expected);
+            let work = (2 * raw.len() + expected.as_ref().map_or(0, Vec::len)) as u64;
+            let mut meter = Meter::new(work);
+            let mut decoded = Vec::new();
+            assert!(
+                measure(
+                    raw,
+                    &[(Filter::AsciiHex, params)],
+                    &mut meter,
+                    Some(&mut decoded)
+                )
+                .is_ok()
+            );
+            assert_eq!(Some(decoded), expected);
+            assert_eq!(meter.used(), work);
+        }
+        // Unpacked, odd and terminated inputs keep hayro's decoding behavior.
+        for raw in [b"00 7a".as_slice(), b"7", b"00>FF"] {
+            assert!(packed_hex(raw, u64::MAX).is_none());
+        }
+    }
 }

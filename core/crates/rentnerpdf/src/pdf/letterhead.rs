@@ -42,7 +42,8 @@ use krilla::paint::{
 use krilla::stream::Stream;
 use krilla::surface::{Location, Surface};
 
-use crate::assets::{Assets, flatten};
+use crate::assets::{Assets, PdfAsset, flatten};
+use crate::cancel::CancelToken;
 use crate::display::PdfPageItem;
 use crate::error::{Error, ErrorCode};
 
@@ -61,6 +62,7 @@ impl Letterheads {
         assets: &Assets,
         standard: &str,
         location: Option<Location>,
+        cancel: &CancelToken,
     ) -> Result<(), Error> {
         let pdf = assets
             .pdf(item.asset)
@@ -80,7 +82,7 @@ impl Letterheads {
         let key = (item.asset, item.page);
         let graphic = match self.graphics.get(&key) {
             Some(graphic) => Ok(graphic.clone()),
-            None => redraw(surface, pdf.source(), index, width, height, standard)
+            None => redraw(surface, pdf, index, width, height, standard, cancel)
                 .inspect(|graphic| {
                     self.graphics.insert(key, graphic.clone());
                 })
@@ -106,17 +108,26 @@ impl Letterheads {
 /// Draws page `index` of `pdf`, `width` × `height` points, into a graphic.
 fn redraw(
     surface: &mut Surface<'_>,
-    pdf: &hayro_syntax::Pdf,
+    pdf: &PdfAsset,
     index: usize,
     width: f32,
     height: f32,
     standard: &str,
+    cancel: &CancelToken,
 ) -> Result<Graphic, Error> {
     let mut shared = Shared::default();
     let mut builder = surface.stream_builder();
     let mut inner = builder.surface();
     let mut painter = Painter::new(&mut inner, &mut shared, flatten::page_box(width, height), 0);
-    let reports = flatten::interpret(pdf, index, &mut painter);
+    let claim = pdf.replay.claim(index);
+    painter.recording = claim.as_ref().map(|claim| claim.start());
+    let reports = if let Some(plan) = pdf.replay.get(index) {
+        plan.draw(&mut painter);
+        flatten::Reports::default()
+    } else {
+        flatten::interpret(pdf.source(), index, &mut painter)
+    };
+    let recording = painter.recording.take();
     painter.finish();
     inner.finish();
     let stream = builder.finish();
@@ -130,6 +141,10 @@ fn redraw(
             ErrorCode::UnsupportedImage,
             "an image of the letterhead PDF cannot be decoded",
         ));
+    }
+    if let Some(claim) = claim {
+        cancel.check()?;
+        claim.finish(recording);
     }
     Ok(Graphic::new(stream, false))
 }
@@ -169,6 +184,7 @@ struct Painter<'p, 's> {
     layers: Vec<Layer>,
     /// Open layers that hide their content.
     hidden: usize,
+    recording: Option<flatten::Recorder>,
 }
 
 impl<'p, 's> Painter<'p, 's> {
@@ -180,6 +196,17 @@ impl<'p, 's> Painter<'p, 's> {
             depth,
             layers: Vec::new(),
             hidden: 0,
+            recording: None,
+        }
+    }
+
+    fn record(&mut self, op: impl FnOnce(&mut flatten::Recorder) -> Option<()>) {
+        if self
+            .recording
+            .as_mut()
+            .is_some_and(|recorder| op(recorder).is_none())
+        {
+            self.recording = None;
         }
     }
 
@@ -455,6 +482,10 @@ impl<'p, 's> Painter<'p, 's> {
         let Some(size) = Size::from_wh(pixels.width as f32, pixels.height as f32) else {
             return;
         };
+        self.place_sized(pixels, transform, size);
+    }
+
+    fn place_sized(&mut self, pixels: Pixels, transform: Affine, size: Size) {
         // PDF/A forbids interpolated images.
         let Ok(image) = PdfImage::from_custom(pixels, false) else {
             return;
@@ -497,16 +528,19 @@ impl<'p, 's> Painter<'p, 's> {
         match paint {
             Paint::Color(color) => {
                 let [red, green, blue, alpha] = color.to_rgba().to_rgba8();
-                let Some(pixels) = Pixels::stencil([red, green, blue], luma) else {
+                let Some(size) = Size::from_wh(luma.width as f32, luma.height as f32) else {
+                    return;
+                };
+                let Some(ink) = Pixels::stencil([red, green, blue], luma) else {
                     return;
                 };
                 if alpha < u8::MAX {
                     self.surface
                         .push_opacity(normalized(f32::from(alpha) / 255.0));
-                    self.place(pixels, transform);
+                }
+                self.place_sized(ink, transform, size);
+                if alpha < u8::MAX {
                     self.surface.pop();
-                } else {
-                    self.place(pixels, transform);
                 }
             }
             Paint::Pattern(_) => {
@@ -527,12 +561,16 @@ impl<'p, 's> Painter<'p, 's> {
 
 impl<'a> Device<'a> for Painter<'_, '_> {
     fn draw_path(&mut self, path: &BezPath, props: DrawProps<'a>, draw_mode: &DrawMode) {
+        if self.hidden == 0 && !matches!(draw_mode, DrawMode::Invisible) {
+            self.record(|recorder| recorder.path(path, &props, draw_mode));
+        }
         self.element(props.soft_mask.as_ref(), props.blend_mode, |painter| {
             painter.shape(path, props.transform, &props.paint, draw_mode);
         });
     }
 
     fn push_clip_path(&mut self, clip_path: &ClipPath) {
+        self.record(|recorder| recorder.clip(clip_path));
         if self.hidden > 0 {
             self.push_layer(Layer {
                 pushes: 0,
@@ -563,6 +601,11 @@ impl<'a> Device<'a> for Painter<'_, '_> {
         mask: Option<SoftMask<'a>>,
         blend_mode: BlendMode,
     ) {
+        if mask.is_some() {
+            self.recording = None;
+        } else {
+            self.record(|recorder| recorder.group(opacity, blend_mode));
+        }
         let mut layer = Layer {
             pushes: 0,
             hides: false,
@@ -618,6 +661,7 @@ impl<'a> Device<'a> for Painter<'_, '_> {
                     outlines.extend(glyph.transform() * outline.outline());
                 }
                 Glyph::Type3(type3) => {
+                    self.recording = None;
                     if self.depth < flatten::MAX_DEPTH {
                         self.depth += 1;
                         type3.interpret(self, props.transform, glyph.transform(), &props.paint);
@@ -632,16 +676,19 @@ impl<'a> Device<'a> for Painter<'_, '_> {
     }
 
     fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
+        self.recording = None;
         self.element(props.soft_mask.as_ref(), props.blend_mode, |painter| {
             painter.image(image, props.transform);
         });
     }
 
     fn pop_clip(&mut self) {
+        self.record(flatten::Recorder::pop_clip);
         self.pop_layer();
     }
 
     fn pop_transparency_group(&mut self) {
+        self.record(flatten::Recorder::pop_group);
         self.pop_layer();
     }
 }
@@ -650,8 +697,8 @@ impl<'a> Device<'a> for Painter<'_, '_> {
 /// alpha channel of the same size.
 #[derive(Clone, Hash)]
 struct Pixels {
-    color: Arc<[u8]>,
-    alpha: Option<Arc<[u8]>>,
+    color: Arc<Vec<u8>>,
+    alpha: Option<Arc<Vec<u8>>>,
     width: u32,
     height: u32,
     space: ImageColorspace,
@@ -690,8 +737,8 @@ impl Pixels {
             return None;
         }
         Some(Self {
-            color: color.into(),
-            alpha: alpha.map(Into::into),
+            color: Arc::new(color),
+            alpha: alpha.map(Arc::new),
             width,
             height,
             space,
@@ -712,6 +759,14 @@ impl Pixels {
     /// A stencil mask in one color.
     fn stencil(color: [u8; 3], luma: LumaData) -> Option<Self> {
         let pixels = Self::len(luma.width, luma.height, 1)?;
+        // The caller places this sample at the original image size. Partial
+        // coverage must remain attached to the original image as its alpha plane.
+        if pixels > 0
+            && luma.data.len() == pixels
+            && luma.data.iter().all(|&value| value == u8::MAX)
+        {
+            return Self::new(color.to_vec(), None, 1, 1, ImageColorspace::Rgb);
+        }
         let mut channels = Vec::with_capacity(pixels.checked_mul(3)?);
         for _ in 0..pixels {
             channels.extend_from_slice(&color);
@@ -763,7 +818,7 @@ impl CustomImage for Pixels {
     }
 
     fn alpha_channel(&self) -> Option<&[u8]> {
-        self.alpha.as_deref()
+        self.alpha.as_deref().map(Vec::as_slice)
     }
 
     fn bits_per_component(&self) -> BitsPerComponent {

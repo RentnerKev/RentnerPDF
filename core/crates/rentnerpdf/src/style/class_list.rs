@@ -7,6 +7,8 @@
 //! inline styles in CSS; font-size pairs behave as in Tailwind v4 (see
 //! [`Cascade`]).
 
+use std::borrow::Cow;
+use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 use super::candidate::{Base, CandidateError, parse_candidate};
@@ -50,7 +52,7 @@ pub(crate) struct ClassIssue {
 struct ParsedClass {
     conditions: Conditions,
     important: bool,
-    decls: Vec<Decl>,
+    decls: Cow<'static, [Decl]>,
     issue: Option<ClassIssue>,
 }
 
@@ -64,7 +66,7 @@ impl ParsedClass {
         Self {
             conditions: Conditions::NONE,
             important: false,
-            decls: Vec::new(),
+            decls: Cow::Borrowed(&[]),
             issue: Some(ClassIssue {
                 class: class.into(),
                 code,
@@ -141,7 +143,7 @@ fn parse_class(token: &str, registry: &Registry, theme: &Theme) -> ParsedClass {
             .map_err(|error| failure(token, name, error, registry, theme)),
         Base::ArbitraryProperty { property, value } if *property == "font-variation-settings" => {
             parse_font_variation_settings(value)
-                .map(|settings| vec![Decl::FontVariationSettings(settings)])
+                .map(|settings| Cow::Owned(vec![Decl::FontVariationSettings(settings)]))
                 .ok_or_else(|| {
                     ParsedClass::dropped(
                         token,
@@ -222,7 +224,7 @@ fn failure(
 #[derive(Debug, Clone, PartialEq)]
 struct Rule {
     conditions: Conditions,
-    decls: Vec<Decl>,
+    decls: Range<usize>,
 }
 
 /// Sibling conditions in memo-index order.
@@ -238,6 +240,7 @@ const SIBLING_BITS: [Conditions; 5] = [
 /// rules' computed style is memoized per relevant node context.
 #[derive(Debug)]
 pub(crate) struct ClassList {
+    declarations: Box<[Decl]>,
     normal: Vec<Rule>,
     important: Vec<Rule>,
     issues: Vec<ClassIssue>,
@@ -248,15 +251,15 @@ pub(crate) struct ClassList {
 }
 
 pub(crate) fn parse_class_list(class_name: &str, registry: &Registry, theme: &Theme) -> ClassList {
-    let parsed: Vec<ParsedClass> = class_name
+    let parsed = class_name
         .split_whitespace()
-        .map(|token| parse_class(token, registry, theme))
-        .collect();
+        .map(|token| parse_class(token, registry, theme));
     ClassList::assemble(parsed)
 }
 
 impl ClassList {
-    fn assemble(classes: Vec<ParsedClass>) -> Self {
+    fn assemble(classes: impl Iterator<Item = ParsedClass>) -> Self {
+        let mut declarations = Vec::new();
         let mut normal = Vec::new();
         let mut important = Vec::new();
         let mut issues = Vec::new();
@@ -267,9 +270,14 @@ impl ClassList {
             if class.decls.is_empty() {
                 continue;
             }
+            let start = declarations.len();
+            match class.decls {
+                Cow::Borrowed(decls) => declarations.extend_from_slice(decls),
+                Cow::Owned(decls) => declarations.extend(decls),
+            }
             let rule = Rule {
                 conditions: class.conditions,
-                decls: class.decls,
+                decls: start..declarations.len(),
             };
             if class.important {
                 important.push(rule);
@@ -285,13 +293,14 @@ impl ClassList {
         let relevant = all_rules().fold(Conditions::NONE, |mask, rule| mask.union(rule.conditions));
         let uses_direction = relevant.contains(Conditions::LTR)
             || relevant.contains(Conditions::RTL)
-            || all_rules().flat_map(|rule| &rule.decls).any(is_logical);
+            || declarations.iter().any(is_logical);
         let sibling_bits = SIBLING_BITS
             .iter()
             .filter(|bit| relevant.contains(**bit))
             .count();
         let memo_len = 1usize << (sibling_bits + usize::from(uses_direction));
         Self {
+            declarations: declarations.into_boxed_slice(),
             normal,
             important,
             issues,
@@ -309,10 +318,11 @@ impl ClassList {
     /// Every declaration of the classes without problems.
     #[cfg(test)]
     pub(crate) fn decls(&self) -> impl Iterator<Item = &Decl> {
-        self.normal
-            .iter()
-            .chain(&self.important)
-            .flat_map(|rule| &rule.decls)
+        self.normal.iter().chain(&self.important).flat_map(|rule| {
+            self.declarations
+                .get(rule.decls.clone())
+                .unwrap_or_default()
+        })
     }
 
     /// `true` when the result depends on sibling position or direction.
@@ -370,25 +380,33 @@ impl ClassList {
         let active = context.conditions();
         let direction = context.direction;
         let mut cascade = Cascade::default();
-        for decl in matching(&self.normal, active) {
+        for decl in self.matching(&self.normal, active) {
             cascade.apply(decl, Origin::Class, direction);
         }
         for decl in inline {
             cascade.apply(decl, Origin::Inline, direction);
         }
-        for decl in matching(&self.important, active) {
+        for decl in self.matching(&self.important, active) {
             cascade.apply(decl, Origin::Class, direction);
         }
         cascade.finish()
     }
-}
 
-/// Declarations of the rules whose conditions hold, in cascade order.
-fn matching(rules: &[Rule], active: Conditions) -> impl Iterator<Item = &Decl> {
-    rules
-        .iter()
-        .filter(move |rule| active.contains(rule.conditions))
-        .flat_map(|rule| &rule.decls)
+    /// Declarations of the rules whose conditions hold, in cascade order.
+    fn matching<'a>(
+        &'a self,
+        rules: &'a [Rule],
+        active: Conditions,
+    ) -> impl Iterator<Item = &'a Decl> {
+        rules
+            .iter()
+            .filter(move |rule| active.contains(rule.conditions))
+            .flat_map(|rule| {
+                self.declarations
+                    .get(rule.decls.clone())
+                    .unwrap_or_default()
+            })
+    }
 }
 
 fn is_logical(decl: &Decl) -> bool {

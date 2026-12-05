@@ -19,9 +19,9 @@ const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 pub(super) struct Tree<'a, 'input> {
     pub(super) document: &'a Document<'input>,
     /// Elements by `id`; the first in document order wins.
-    ids: HashMap<&'a str, Node<'a, 'input>>,
+    ids: &'a HashMap<Box<str>, NodeId>,
     /// Sheet declarations per element, in cascade order.
-    matches: HashMap<NodeId, Vec<Declaration<'a>>>,
+    matches: &'a HashMap<NodeId, Vec<Declaration<'a>>>,
     /// Styles of elements where they are defined (referenced content).
     defined: RefCell<HashMap<NodeId, Rc<Style>>>,
     /// Bounds applying declarations again when instances share the same source.
@@ -32,15 +32,10 @@ pub(super) struct Tree<'a, 'input> {
 impl<'a, 'input> Tree<'a, 'input> {
     pub(super) fn new(
         document: &'a Document<'input>,
-        matches: HashMap<NodeId, Vec<Declaration<'a>>>,
+        ids: &'a HashMap<Box<str>, NodeId>,
+        matches: &'a HashMap<NodeId, Vec<Declaration<'a>>>,
         initial_color: Color,
     ) -> Self {
-        let mut ids = HashMap::new();
-        for node in document.descendants().filter(Node::is_element) {
-            if let Some(id) = node.attribute("id") {
-                ids.entry(id).or_insert(node);
-            }
-        }
         Self {
             document,
             ids,
@@ -52,7 +47,7 @@ impl<'a, 'input> Tree<'a, 'input> {
     }
 
     pub(super) fn element(&self, id: &str) -> Option<Node<'a, 'input>> {
-        self.ids.get(id).copied()
+        self.ids.get(id).and_then(|&id| self.document.get_node(id))
     }
 
     /// The style of `node` as a child of `parent`.

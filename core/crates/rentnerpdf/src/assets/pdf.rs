@@ -20,8 +20,7 @@ mod lexer;
 mod meter;
 mod model;
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, OnceLock};
 
 use krilla::pdf::{Pdf, PdfDocument};
 
@@ -39,11 +38,18 @@ pub(crate) struct PdfAsset {
     /// that uses it, cached or not.
     parse_work: model::ParseWork,
     pdf: Arc<Pdf>,
-    /// Page content work, with resource copying charged for embedding.
-    content: Mutex<HashMap<(usize, bool), u64>>,
-    /// What redrawing a page writes, by page index, measured on first use.
+    /// Allocate the individual page slots only when a page is used.
+    work: Box<[OnceLock<Box<PageWork>>]>,
     #[cfg(feature = "letterhead-redraw")]
-    redraws: Mutex<HashMap<usize, flatten::Facts>>,
+    pub(crate) replay: flatten::ReplayCache,
+}
+
+#[derive(Default)]
+struct PageWork {
+    // Embedded pages copy their resource dictionary. Redrawn pages do not.
+    content: [OnceLock<u64>; 2],
+    #[cfg(feature = "letterhead-redraw")]
+    redraw: OnceLock<flatten::Facts>,
 }
 
 impl PdfAsset {
@@ -65,14 +71,11 @@ impl PdfAsset {
         limit: u64,
         copy_resources: bool,
     ) -> Result<u64, Error> {
-        let key = (index, copy_resources);
-        let cached = self
-            .content
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&key)
-            .copied();
-        if let Some(work) = cached {
+        let Some(page) = self.work.get(index) else {
+            return Ok(0);
+        };
+        let slot = &page.get_or_init(Box::default).content[usize::from(copy_resources)];
+        if let Some(&work) = slot.get() {
             check_work(work, remaining, limit)?;
             return Ok(work);
         }
@@ -85,10 +88,7 @@ impl PdfAsset {
         )
         .map_err(|refusal| refused(refusal, limit))?;
         // A refusal under the current render's remaining budget is not cacheable.
-        self.content
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key, work);
+        let _ = slot.set(work);
         Ok(work)
     }
 
@@ -105,30 +105,24 @@ impl PdfAsset {
         index: usize,
         remaining: u64,
         limit: u64,
-    ) -> Result<flatten::Facts, Error> {
-        let cached = self
-            .redraws
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&index)
-            .copied();
-        let facts = match cached {
-            Some(facts) => facts,
-            None => {
-                let facts = flatten::survey(&self.pdf, index, remaining);
-                if facts.work > remaining {
-                    // Counted only up to this render's remaining budget.
-                    return Err(refused(decode::Refusal::Budget, limit));
-                }
-                self.redraws
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(index, facts);
-                facts
-            }
+    ) -> Result<(flatten::Facts, Option<flatten::Pending<'_>>), Error> {
+        let Some(page) = self.work.get(index) else {
+            return Ok((flatten::Facts::default(), None));
         };
+        let slot = &page.get_or_init(Box::default).redraw;
+        if let Some(&facts) = slot.get() {
+            check_work(facts.work, remaining, limit)?;
+            return Ok((facts, None));
+        }
+        let (facts, pending) = flatten::survey(&self.pdf, index, remaining, &self.replay);
         check_work(facts.work, remaining, limit)?;
-        Ok(facts)
+        let _ = slot.set(facts);
+        Ok((facts, pending))
+    }
+
+    #[cfg(feature = "letterhead-redraw")]
+    pub(crate) fn enable_replay(&self) {
+        self.replay.enable();
     }
 
     /// The parsed file, for redrawing its pages.
@@ -167,6 +161,16 @@ pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<P
     if pages.is_empty() {
         return Err(unsupported("the letterhead PDF has no pages".to_owned()));
     }
+    let work: Box<[_]> = (0..pages.len()).map(|_| OnceLock::new()).collect();
+    // Reserve cache space for every work slot even when it is initialized later.
+    let cost = cost.saturating_add(
+        work.len()
+            .saturating_mul(size_of::<OnceLock<Box<PageWork>>>() + size_of::<PageWork>()),
+    );
+    #[cfg(feature = "letterhead-redraw")]
+    let replay = flatten::ReplayCache::new(cost);
+    #[cfg(feature = "letterhead-redraw")]
+    let cost = cost.saturating_add(replay.capacity());
     let pdf = Arc::new(pdf);
     Ok(PdfAsset {
         document: PdfDocument::new(Arc::clone(&pdf)),
@@ -174,9 +178,9 @@ pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<P
         cost,
         parse_work,
         pdf,
-        content: Mutex::new(HashMap::new()),
+        work,
         #[cfg(feature = "letterhead-redraw")]
-        redraws: Mutex::new(HashMap::new()),
+        replay,
     })
 }
 
@@ -219,6 +223,53 @@ fn refused(refusal: decode::Refusal, limit: u64) -> Error {
 mod tests {
     use super::{Arc, ErrorCode, read};
     use crate::{Engine, EngineOptions, Limits, RenderInput};
+
+    #[test]
+    fn cold_survey_records_the_plain_letterhead_before_the_first_painter()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut options = EngineOptions {
+            fonts: vec![
+                include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").to_vec(),
+            ],
+            ..EngineOptions::default()
+        };
+        let engine = Engine::new(options.clone())?;
+        options.cache.max_image_bytes = 0;
+        let uncached = Engine::new(options)?;
+        let source = br#"{"v":1,"pages":[{"children":[{"t":"view","className":"h-4 bg-blue-500"},{"t":"text","text":"AC"}]}]}"#;
+        let brief = engine.render(RenderInput::new(source))?;
+        let asset = read(Arc::new(brief.clone()), u64::MAX, u64::MAX)?;
+        asset.enable_replay();
+        assert!(asset.redraw_facts(0, 0, 0).is_err());
+        assert!(asset.replay.get(0).is_none());
+        let (facts, pending) = asset.redraw_facts(0, u64::MAX, u64::MAX)?;
+        assert!(facts.problem.is_none());
+        assert_eq!(facts.pixels, 0);
+        let recording = pending.ok_or("short letterhead should have a bounded recording")?;
+        assert!(asset.replay.get(0).is_none());
+        recording.publish();
+        assert!(asset.replay.get(0).is_some());
+
+        let doc = br#"{"v":1,"meta":{"title":"Letter","lang":"en","creationDate":"2026-12-01T08:30:00Z"},"standards":["pdf-a-3b"],"pages":[{"letterhead":{"asset":0}}]}"#;
+        let input = || RenderInput::new(doc).with_assets(vec![brief.clone()]);
+        let expected = uncached.render(input())?;
+        assert!(engine.render(input())? == expected);
+        assert!(engine.render(input())? == expected);
+        Ok(())
+    }
+
+    #[test]
+    fn cold_survey_leaves_feature_pages_to_the_existing_painter()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let bytes = include_bytes!("../../../../../fixtures/pdf/letterhead-features.pdf");
+        let asset = read(Arc::new(bytes.to_vec()), u64::MAX, u64::MAX)?;
+        asset.enable_replay();
+        let (facts, pending) = asset.redraw_facts(0, u64::MAX, u64::MAX)?;
+        assert!(facts.pixels > 0);
+        assert!(pending.is_none());
+        assert!(asset.replay.claim(0).is_some());
+        Ok(())
+    }
 
     #[test]
     #[allow(clippy::expect_used, reason = "the fixture and options are valid")]

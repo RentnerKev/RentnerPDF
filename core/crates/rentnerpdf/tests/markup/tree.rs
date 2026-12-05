@@ -247,6 +247,15 @@ fn cells_cannot_mix_text_and_nodes() {
             .contains("<PageNumber> must be inside <Text>; found it in <Cell>"),
         "{field_and_node}"
     );
+    let split_run_and_node = error(&page(concat!(
+        "<rpdf-table><rpdf-row><rpdf-cell> <!-- -->ä&amp;<!-- -->ignored",
+        "<rpdf-page-number></rpdf-page-number>more<rpdf-text>x</rpdf-text>",
+        "</rpdf-cell></rpdf-row></rpdf-table>",
+    )));
+    assert_eq!(
+        split_run_and_node.message(),
+        "Text must be inside <Text>: found \"ä&\" in <Cell>"
+    );
 }
 
 #[test]

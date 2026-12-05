@@ -3,49 +3,64 @@
 use super::theme::Theme;
 use super::utilities::{Emit, FUNCTIONAL, Registry, STATIC};
 
-/// Optimal-string-alignment distance (Levenshtein plus adjacent
-/// transpositions, so `felx` is one edit from `flex`); `None` above `limit`.
-fn distance(left: &str, right: &str, limit: usize) -> Option<usize> {
-    let left: Vec<char> = left.chars().collect();
-    let right: Vec<char> = right.chars().collect();
-    if left.len().abs_diff(right.len()) > limit {
-        return None;
+#[derive(Default)]
+struct Distance {
+    left: Vec<char>,
+    right: Vec<char>,
+    table: Vec<usize>,
+}
+
+impl Distance {
+    fn set_left(&mut self, text: &str) {
+        self.left.clear();
+        self.left.extend(text.chars());
     }
-    let width = right.len() + 1;
-    let mut table = vec![0usize; (left.len() + 1) * width];
-    let at = |table: &[usize], row: usize, column: usize| {
-        table
-            .get(row * width + column)
-            .copied()
-            .unwrap_or(usize::MAX - 1)
-    };
-    for row in 0..=left.len() {
-        for column in 0..=right.len() {
-            let value = if row == 0 || column == 0 {
-                row + column
-            } else {
-                let left_char = left.get(row - 1);
-                let right_char = right.get(column - 1);
-                let cost = usize::from(left_char != right_char);
-                let mut value = (at(&table, row - 1, column) + 1)
-                    .min(at(&table, row, column - 1) + 1)
-                    .min(at(&table, row - 1, column - 1) + cost);
-                if row > 1
-                    && column > 1
-                    && left_char == right.get(column - 2)
-                    && left.get(row - 2) == right_char
-                {
-                    value = value.min(at(&table, row - 2, column - 2) + 1);
+
+    /// Optimal-string-alignment distance (Levenshtein plus adjacent
+    /// transpositions, so `felx` is one edit from `flex`), up to `limit`.
+    fn compare(&mut self, right: &str, limit: usize) -> Option<usize> {
+        self.right.clear();
+        self.right.extend(right.chars());
+        let Self { left, right, table } = self;
+        if left.len().abs_diff(right.len()) > limit {
+            return None;
+        }
+        let width = right.len() + 1;
+        table.resize((left.len() + 1) * width, 0);
+        let at = |table: &[usize], row: usize, column: usize| {
+            table
+                .get(row * width + column)
+                .copied()
+                .unwrap_or(usize::MAX - 1)
+        };
+        for row in 0..=left.len() {
+            for column in 0..=right.len() {
+                let value = if row == 0 || column == 0 {
+                    row + column
+                } else {
+                    let left_char = left.get(row - 1);
+                    let right_char = right.get(column - 1);
+                    let cost = usize::from(left_char != right_char);
+                    let mut value = (at(table, row - 1, column) + 1)
+                        .min(at(table, row, column - 1) + 1)
+                        .min(at(table, row - 1, column - 1) + cost);
+                    if row > 1
+                        && column > 1
+                        && left_char == right.get(column - 2)
+                        && left.get(row - 2) == right_char
+                    {
+                        value = value.min(at(table, row - 2, column - 2) + 1);
+                    }
+                    value
+                };
+                if let Some(slot) = table.get_mut(row * width + column) {
+                    *slot = value;
                 }
-                value
-            };
-            if let Some(slot) = table.get_mut(row * width + column) {
-                *slot = value;
             }
         }
+        let result = at(table, left.len(), right.len());
+        (result <= limit).then_some(result)
     }
-    let result = at(&table, left.len(), right.len());
-    (result <= limit).then_some(result)
 }
 
 /// CSS property names people type instead of Tailwind roots.
@@ -78,7 +93,9 @@ fn value_keys(emit: Emit, theme: &Theme) -> Vec<&str> {
 
 /// Best suggestion for an unknown utility name (without variants and `!`).
 pub(crate) fn suggest(name: &str, registry: &Registry, theme: &Theme) -> Option<String> {
-    let limit = (name.chars().count() / 4).clamp(1, 3);
+    let mut distance = Distance::default();
+    distance.set_left(name);
+    let limit = (distance.left.len() / 4).clamp(1, 3);
     let mut best: Option<(usize, String)> = None;
     let mut consider = |candidate: String, score: usize| {
         if candidate != name && best.as_ref().is_none_or(|(current, _)| score < *current) {
@@ -86,19 +103,19 @@ pub(crate) fn suggest(name: &str, registry: &Registry, theme: &Theme) -> Option<
         }
     };
     for entry in STATIC {
-        if let Some(score) = distance(name, entry.name, limit) {
+        if let Some(score) = distance.compare(entry.name, limit) {
             consider(entry.name.to_owned(), score);
         }
     }
-    let splits: Vec<usize> = name.match_indices('-').map(|(index, _)| index).collect();
-    for index in splits {
+    for (index, _) in name.match_indices('-') {
         let (Some(prefix), Some(rest)) = (name.get(..index), name.get(index + 1..)) else {
             continue;
         };
         // Known root, misspelled value: compare against theme keys.
         if let Some(functional) = registry.functional(prefix) {
+            distance.set_left(rest);
             for key in value_keys(functional.emit, theme) {
-                if let Some(score) = distance(rest, key, limit) {
+                if let Some(score) = distance.compare(key, limit) {
                     consider(format!("{prefix}-{key}"), score);
                 }
             }
@@ -108,8 +125,9 @@ pub(crate) fn suggest(name: &str, registry: &Registry, theme: &Theme) -> Option<
             .iter()
             .map(|functional| (functional.root, functional.root))
             .chain(ROOT_ALIASES.iter().copied());
+        distance.set_left(prefix);
         for (spelling, root) in roots {
-            if let Some(score) = distance(prefix, spelling, limit.min(2)) {
+            if let Some(score) = distance.compare(spelling, limit.min(2)) {
                 let candidate = format!("{root}-{rest}");
                 if registry.resolve(&candidate, false, theme).is_ok()
                     || registry.is_static(&candidate)

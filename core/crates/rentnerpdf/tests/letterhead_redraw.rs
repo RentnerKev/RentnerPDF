@@ -226,6 +226,106 @@ fn redrawing_is_deterministic() {
 }
 
 #[test]
+fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards()
+-> Result<(), rentnerpdf::Error> {
+    let cached = engine();
+    let uncached = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        cache: rentnerpdf::CacheOptions {
+            max_image_bytes: 0,
+            ..Default::default()
+        },
+        ..Default::default()
+    })?;
+    let paths = letterhead_of(
+        "",
+        "q 30 35 200 170 re W n 0.3 0.6 0.9 rg 20 25 100 120 re f 1 0 0 RG 2 w [3 4] 1 d 40 40 m 160 160 l S Q",
+    );
+    for letterhead in [paths, fixture("pdf/letterhead.pdf"), feature_letterhead()] {
+        for standard in [r#""pdf-a-3b""#, r#""pdf-ua-1""#] {
+            let json = document(standard, 2);
+            let input = || RenderInput::new(json.as_bytes()).with_assets(vec![letterhead.clone()]);
+            let expected = uncached.render(input())?;
+            for _ in 0..2 {
+                assert!(cached.render(input())? == expected);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Two equivalent sources: a one-color stencil and the corresponding RGB
+/// image with an image soft mask. Both are painted over a blue rectangle.
+fn solid_stencil(width: usize, height: usize, opaque: bool, rgb_reference: bool) -> Vec<u8> {
+    let mut objects = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</Ink 5 0 R>>>>/Contents 4 0 R>>".to_vec(),
+        stream("", b"0.1 0.3 0.7 rg 30 380 240 110 re f q 200 0 0 80 40 400 cm 1 0 0.6 rg /Ink Do Q"),
+    ];
+    if rgb_reference {
+        objects.push(stream(
+            &format!("/Type/XObject/Subtype/Image/Width {width}/Height {height}/ColorSpace/DeviceRGB/BitsPerComponent 8/SMask 6 0 R"),
+            &[255, 0, 153].repeat(width * height),
+        ));
+        let mut row = vec![255; width];
+        if !opaque {
+            row[width / 2..].fill(0);
+        }
+        objects.push(stream(
+            &format!("/Type/XObject/Subtype/Image/Width {width}/Height {height}/ColorSpace/DeviceGray/BitsPerComponent 8"),
+            &row.repeat(height),
+        ));
+    } else {
+        let mut row = vec![0; width / 8];
+        if !opaque {
+            row[width / 16..].fill(u8::MAX);
+        }
+        objects.push(stream(
+            &format!("/Type/XObject/Subtype/Image/Width {width}/Height {height}/ImageMask true/BitsPerComponent 1"),
+            &row.repeat(height),
+        ));
+    }
+    pdf_of(&objects)
+}
+
+#[test]
+fn solid_stencils_match_an_rgb_image_with_the_same_coverage() -> Result<(), rentnerpdf::Error> {
+    for (width, height, opaque) in [
+        (16, 1, false),
+        (16, 1, true),
+        (1024, 512, false),
+        (1024, 512, true),
+    ] {
+        let doc = document(r#""pdf-a-3b""#, 1);
+        let compact = render(&doc, vec![solid_stencil(width, height, opaque, false)])?;
+        let reference = render(&doc, vec![solid_stencil(width, height, opaque, true)])?;
+        assert!(!contains(&compact, "/Luminosity"));
+        assert_eq!(contains(&compact, "/SMask"), !opaque);
+        if opaque && width == 1024 {
+            assert!(compact.len() < reference.len());
+        }
+        let (_, _, actual) = rasterize(compact);
+        let (_, _, expected) = rasterize(reference);
+        assert!(
+            actual == expected,
+            "stencil differs from RGB with opaque={opaque}"
+        );
+        let pdf_a1 = document(r#""pdf-a-1b""#, 1);
+        let result = render(&pdf_a1, vec![solid_stencil(width, height, opaque, false)]);
+        if opaque {
+            result?;
+        } else {
+            assert_eq!(
+                result.as_ref().err().map(rentnerpdf::Error::code),
+                Some(ErrorCode::StandardViolation)
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn letterhead_fonts_must_be_embedded() {
     let letterhead = letterhead_of(
         "/Font<</F0<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>",

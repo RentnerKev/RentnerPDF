@@ -132,20 +132,41 @@ impl Style {
     /// The style a child starts from: inherited properties of `self`, the
     /// others at their initial values.
     pub(super) fn child(&self) -> Self {
-        let initial = Self::default();
         Self {
-            opacity: initial.opacity,
-            displayed: initial.displayed,
-            clip_path: initial.clip_path,
-            mask: initial.mask,
-            filter: initial.filter,
-            stop_color: initial.stop_color,
-            stop_opacity: initial.stop_opacity,
-            overflow_visible: initial.overflow_visible,
-            transform: initial.transform,
-            transform_origin: initial.transform_origin,
+            fill: self.fill.clone(),
+            fill_opacity: self.fill_opacity,
+            fill_rule: self.fill_rule,
+            stroke: self.stroke.clone(),
+            stroke_width: self.stroke_width,
+            stroke_opacity: self.stroke_opacity,
+            line_cap: self.line_cap,
+            line_join: self.line_join,
+            miter_limit: self.miter_limit,
+            dash_array: self.dash_array.clone(),
+            dash_offset: self.dash_offset,
+            color: self.color,
+            visible: self.visible,
+            clip_rule: self.clip_rule,
+            font_family: Arc::clone(&self.font_family),
+            font_size: self.font_size,
+            font_weight: self.font_weight,
+            font_style: self.font_style,
+            text_anchor: self.text_anchor,
+            vertical_text: self.vertical_text,
+            letter_spacing: self.letter_spacing,
+            markers: self.markers,
+            preserve_space: self.preserve_space,
+            opacity: 1.0,
+            displayed: true,
+            clip_path: None,
+            mask: false,
+            filter: false,
+            stop_color: Color::BLACK,
+            stop_opacity: 1.0,
+            overflow_visible: false,
+            transform: TransformList::default(),
+            transform_origin: (Length::ZERO, Length::ZERO),
             unsupported: Vec::new(),
-            ..self.clone()
         }
     }
 

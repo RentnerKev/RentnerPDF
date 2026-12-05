@@ -142,14 +142,18 @@ impl Source {
 
     /// The paint for an element with the bounding box `bbox` in a viewport;
     /// `None` paints nothing.
-    pub(super) fn paint(&self, bbox: Option<Rect>, viewport: Viewport) -> Option<(Paint, f32)> {
+    pub(super) fn paint(
+        &self,
+        bbox: impl FnOnce() -> Option<Rect>,
+        viewport: Viewport,
+    ) -> Option<(Paint, f32)> {
         let (first, last) = (self.stops.first()?, self.stops.last()?);
         let solid = || Some((Paint::Color(last.color), last.opacity));
         if self.stops.len() == 1 {
             return Some((Paint::Color(first.color), first.opacity));
         }
         let units = if self.bounding_box_units {
-            let bbox = bbox.filter(|bbox| bbox.width > 0.0 && bbox.height > 0.0)?;
+            let bbox = bbox().filter(|bbox| bbox.width > 0.0 && bbox.height > 0.0)?;
             Matrix::from_box(bbox.x, bbox.y, bbox.width, bbox.height)
         } else {
             Matrix::IDENTITY

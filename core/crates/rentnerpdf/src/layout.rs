@@ -85,6 +85,14 @@ pub(crate) struct Prepared {
 }
 
 impl Prepared {
+    pub(crate) fn svg_placements(
+        &self,
+        candidates: &mut [(u32, u8)],
+        cancel: &crate::cancel::CancelToken,
+    ) -> Result<(), Error> {
+        paint::count_images(&self.tree, &self.pagination, candidates, cancel)
+    }
+
     pub(crate) fn page_count(&self) -> usize {
         self.pagination.pages.len()
     }
