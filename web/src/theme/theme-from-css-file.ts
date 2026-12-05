@@ -1,10 +1,14 @@
 import { open, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { appliesToPrint, cssImports, importKind } from './css-imports.ts'
-import { resolvePackageImport } from './package-imports.ts'
+import { packageImportResolver } from './package-imports.ts'
 import { isInside } from './paths.ts'
 import { themeScopes, themeStylesheet } from './theme-from-css.ts'
-import type { ImportKind, ResolvedImport } from './Types/css-imports.ts'
+import type {
+    CssImport,
+    ImportKind,
+    ResolvedImport,
+} from './Types/css-imports.ts'
 import type {
     Theme,
     ThemeFromCssFileOptions,
@@ -32,6 +36,7 @@ interface Reader {
     readonly visited: Set<string>
     /** Real paths of the files being read, for cycle detection. */
     readonly stack: string[]
+    resolvePackage?: ReturnType<typeof packageImportResolver>
     bytes: number
 }
 
@@ -105,6 +110,7 @@ const errorCode = (error: unknown): string => {
 
 /** Resolves an import to a real file and the root its imports must stay in. */
 const resolveImport = async (
+    reader: Reader,
     specifier: string,
     kind: Exclude<ImportKind, 'built-in' | 'skipped'>,
     importer: string,
@@ -134,7 +140,8 @@ const resolveImport = async (
             return isInside(root, file) ? { file, root } : leaves
         }
         case 'package': {
-            const resolved = await resolvePackageImport(specifier, importer)
+            reader.resolvePackage ??= packageImportResolver()
+            const resolved = await reader.resolvePackage(specifier, importer)
             return typeof resolved === 'string' ? refused(resolved) : resolved
         }
         case 'refused':
@@ -142,6 +149,51 @@ const resolveImport = async (
                 'absolute paths and file: URLs are never read; use a relative path',
             )
     }
+}
+
+/**
+ * At the depth limit, each sibling can consume at most one file slot.
+ * Resolve a small group together when every slot is available. The file
+ * reads and all warning and stylesheet updates still run in CSS order.
+ */
+async function resolveTerminalImports(
+    reader: Reader,
+    imports: readonly CssImport[],
+    importer: string,
+    root: string,
+): Promise<Map<CssImport, ResolvedImport | string> | undefined> {
+    const width = Math.min(3, MAX_THEME_FILES - reader.visited.size)
+    if (width < 2) return undefined
+
+    const batch: {
+        cssImport: CssImport
+        kind: Exclude<ImportKind, 'built-in' | 'skipped'>
+    }[] = []
+    for (const cssImport of imports) {
+        if (!appliesToPrint(cssImport.media)) continue
+        const kind = importKind(cssImport)
+        if (kind === 'built-in' || kind === 'skipped') continue
+        batch.push({ cssImport, kind })
+        if (batch.length === width) break
+    }
+    if (batch.length < 2) return undefined
+    return new Map(
+        await Promise.all(
+            batch.map(
+                async ({ cssImport, kind }) =>
+                    [
+                        cssImport,
+                        await resolveImport(
+                            reader,
+                            cssImport.specifier,
+                            kind,
+                            importer,
+                            root,
+                        ),
+                    ] as const,
+            ),
+        ),
+    )
 }
 
 /** Reads one file and, before it, the files it imports (CSS order). */
@@ -182,8 +234,13 @@ async function readFile(
     }
     const { css } = read
     reader.bytes += read.bytes
+    const imports = cssImports(css)
+    const resolvedTerminal =
+        depth + 1 === MAX_IMPORT_DEPTH && imports.length >= 2
+            ? await resolveTerminalImports(reader, imports, file, root)
+            : undefined
     let followed = 0
-    for (const cssImport of cssImports(css)) {
+    for (const cssImport of imports) {
         if (!appliesToPrint(cssImport.media)) continue
         const kind = importKind(cssImport)
         if (kind === 'built-in' || kind === 'skipped') continue
@@ -211,8 +268,11 @@ async function readFile(
             notFollowed(`a theme reads at most ${MAX_THEME_FILES} files`)
             continue
         }
-        // oxlint-disable-next-line no-await-in-loop -- imports are read one after another in CSS order
-        const resolved = await resolveImport(specifier, kind, file, root)
+        let resolved = resolvedTerminal?.get(cssImport)
+        if (resolved === undefined) {
+            // oxlint-disable-next-line no-await-in-loop -- DFS determines admission for the next import
+            resolved = await resolveImport(reader, specifier, kind, file, root)
+        }
         if (typeof resolved === 'string') {
             reader.warnings.add(resolved, path)
             continue

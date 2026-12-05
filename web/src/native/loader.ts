@@ -9,16 +9,6 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
-// macOS uses the bundled WebAssembly engine.
-const supportedTargets = new Set([
-    'win32-x64-msvc',
-    'win32-arm64-msvc',
-    'linux-x64-gnu',
-    'linux-x64-musl',
-    'linux-arm64-gnu',
-    'linux-arm64-musl',
-])
-
 /**
  * Literal URLs keep each bundled binary visible to server file tracers;
  * `@vite-ignore` keeps bundlers from copying them into client output,
@@ -61,21 +51,21 @@ function bundledBinary(id: string): URL {
     }
 }
 
-/** Gets the native loader only on the host. */
-function createBinaryLoader() {
-    const modules = globalThis.process?.getBuiltinModule?.('module')
-    const urls = globalThis.process?.getBuiltinModule?.('url')
+let hostRequire: NodeJS.Require | undefined
+
+/** Loads a module only on Node.js or Bun. */
+function loadHostModule(path: URL | string): unknown {
+    const host = globalThis.process
+    const modules = host?.getBuiltinModule?.('module')
+    const urls = host?.getBuiltinModule?.('url')
     if (modules === undefined || urls === undefined) {
         throw new Error('The native RentnerPDF binding requires Node.js or Bun')
     }
-    const require = modules.createRequire(import.meta.url)
-    return (source: 'file' | 'bundled', id: string): NativeBinding =>
-        require(
-            source === 'file' ? id : urls.fileURLToPath(bundledBinary(id)),
-        ) as NativeBinding
+    hostRequire ??= modules.createRequire(import.meta.url)
+    return hostRequire(
+        typeof path === 'string' ? path : urls.fileURLToPath(path),
+    )
 }
-
-let binaryLoader: ReturnType<typeof createBinaryLoader> | undefined
 
 let cachedBinding: NativeBinding | undefined
 
@@ -88,24 +78,19 @@ export function nativeTargetName(
     arch: string,
     musl: boolean,
 ): string | undefined {
-    let name: string
-    if (platform === 'win32') name = `win32-${arch}-msvc`
-    else if (platform === 'linux')
-        name = `linux-${arch}-${musl ? 'musl' : 'gnu'}`
-    else return undefined
-    return supportedTargets.has(name) ? name : undefined
+    if (arch !== 'x64' && arch !== 'arm64') return undefined
+    if (platform === 'win32') return `win32-${arch}-msvc`
+    if (platform === 'linux') return `linux-${arch}-${musl ? 'musl' : 'gnu'}`
+    return undefined
 }
 
 function isMusl(): boolean {
     if (process.platform !== 'linux') return false
-    try {
-        const files = process.getBuiltinModule('fs')
-        return files.readFileSync('/usr/bin/ldd', 'utf8').includes('musl')
-    } catch {
-        const report = process.report?.getReport() as
-            { header?: { glibcVersionRuntime?: string } } | undefined
-        return report?.header?.glibcVersionRuntime === undefined
-    }
+    // Trace the host-only helper without adding it to browser bundles.
+    const host = loadHostModule(
+        new URL(/* @vite-ignore */ './linux-libc.js', import.meta.url),
+    ) as typeof import('./linux-libc.ts')
+    return host.isMusl()
 }
 
 /**
@@ -120,18 +105,20 @@ export function loadNativeBinding(
     }
     const libraryPath =
         options.libraryPath ?? process.env.RENTNERPDF_NATIVE_LIBRARY_PATH
+    const failures: unknown[] = []
+    if (libraryPath) {
+        try {
+            return loadHostModule(libraryPath) as NativeBinding
+        } catch (error) {
+            failures.push(error)
+        }
+    }
     const target =
         options.target ??
         nativeTargetName(process.platform, process.arch, isMusl())
-    const candidates = [
-        ['file', libraryPath],
-        ['bundled', target],
-    ] as const
-    const failures: unknown[] = []
-    for (const [source, id] of candidates) {
-        if (!id) continue
+    if (target) {
         try {
-            return (binaryLoader ??= createBinaryLoader())(source, id)
+            return loadHostModule(bundledBinary(target)) as NativeBinding
         } catch (error) {
             failures.push(error)
         }

@@ -90,6 +90,29 @@ function Fail(): never {
 }
 
 describe('electronic invoice components', () => {
+    test('memoizes the CII attachments independently for each profile', () => {
+        const invoice = createInvoice(input)
+        const facturX = invoiceToXml(invoice, { format: 'factur-x' })
+        const xRechnung = invoiceToXml(invoice, { format: 'xrechnung-cii' })
+        expect(xRechnung).not.toBe(facturX)
+        for (const [profile, expected] of [
+            ['EN 16931', facturX],
+            ['XRECHNUNG', xRechnung],
+        ] as const) {
+            const render = () =>
+                renderToIrSync(
+                    <Document eInvoice={{ invoice, profile }}>
+                        <Page />
+                    </Document>,
+                )
+            const first = render()
+            const second = render()
+            expect(first.attachments?.[0]?.src).toBe(expected)
+            expect(second.attachments?.[0]?.src).toBe(expected)
+            expect(first.attachments?.[0]).not.toBe(second.attachments?.[0])
+        }
+    })
+
     test('own JSX and React use the same exact XML, text columns and localized values', async () => {
         const invoice = createInvoice(input)
         const eInvoice = { invoice, profile: 'EN 16931' } as const

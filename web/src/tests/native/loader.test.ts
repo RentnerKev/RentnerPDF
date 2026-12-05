@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { linuxUsesMusl } from '../../native/linux-libc.ts'
 import { loadNativeBinding, nativeTargetName } from '../../native/loader.ts'
 
 describe('nativeTargetName', () => {
@@ -27,6 +28,47 @@ describe('nativeTargetName', () => {
             ['android', 'arm64'],
         ] as const)
             expect(nativeTargetName(platform, arch, false)).toBeUndefined()
+    })
+})
+
+const withoutLdd = (path: string) => {
+    if (path === '/proc/self/maps') return 'unrecognized mapping'
+    throw new Error('Missing ldd')
+}
+
+describe('linuxUsesMusl', () => {
+    test('prefers the loaded libc over the libc a filesystem helper uses', () => {
+        for (const [module, ldd, expected] of [
+            ['libc.so.6', 'musl libc', false],
+            ['ld-musl-aarch64.so.1', 'GNU C Library', true],
+        ] as const) {
+            const reads: string[] = []
+            expect(
+                linuxUsesMusl(
+                    (path) => {
+                        reads.push(path)
+                        return path === '/proc/self/maps'
+                            ? `abcd-efab r-xp 000000 00:01 1234 /lib/${module} (deleted)\n`
+                            : ldd
+                    },
+                    () => {
+                        throw new Error(
+                            'Unambiguous mapped libc does not need a process report',
+                        )
+                    },
+                ),
+            ).toBe(expected)
+            expect(reads).toEqual(['/proc/self/maps'])
+        }
+    })
+
+    test('uses the runtime report when inexpensive clues are ambiguous', () => {
+        expect(
+            linuxUsesMusl(withoutLdd, () => ({
+                header: { glibcVersionRuntime: '2.40' },
+            })),
+        ).toBe(false)
+        expect(linuxUsesMusl(withoutLdd, () => undefined)).toBe(true)
     })
 })
 

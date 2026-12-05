@@ -152,6 +152,58 @@ describe('themeFromCssFile', () => {
         ])
     })
 
+    test('preserves depth-first order and file limits across terminal imports', async () => {
+        const earlier = Array.from({ length: 46 }, (_, index) => {
+            write(
+                `app/terminal/earlier-${index}.css`,
+                ':root { --token: early }',
+            )
+            return `@import './earlier-${index}.css';`
+        })
+        write(
+            'app/terminal/0.css',
+            [...earlier, "@import './1.css';"].join(' '),
+        )
+        for (let depth = 1; depth < MAX_IMPORT_DEPTH - 1; depth += 1) {
+            write(`app/terminal/${depth}.css`, `@import './${depth + 1}.css';`)
+        }
+        write(
+            `app/terminal/${MAX_IMPORT_DEPTH - 1}.css`,
+            "@import './first.css'; @import './second.css'; @import './missing.css';",
+        )
+        write('app/terminal/first.css', "@import './grandchild.css';")
+        write('app/terminal/second.css', ':root { --token: second }')
+        const theme = await themeFromCssFile(
+            join(project, 'app/terminal/0.css'),
+        )
+        expect(theme.stylesheets).toHaveLength(64)
+        expect(paths(theme).slice(46, 49)).toEqual([
+            'terminal/first.css',
+            'terminal/second.css',
+            `terminal/${MAX_IMPORT_DEPTH - 1}.css`,
+        ])
+        expect(theme.warnings.map(({ message }) => message)).toEqual([
+            expect.stringContaining("'./grandchild.css'"),
+            expect.stringContaining('a theme reads at most 64 files'),
+        ])
+    })
+
+    test('recognizes the ECMAScript whitespace around import specifiers', async () => {
+        write('app/whitespace/child.css', ':root { --token: child }')
+        write(
+            'app/whitespace/entry.css',
+            "@import\u1680'./child.css'; @import\u0085'./missing.css';",
+        )
+        const theme = await themeFromCssFile(
+            join(project, 'app/whitespace/entry.css'),
+        )
+        expect(paths(theme)).toEqual([
+            'whitespace/child.css',
+            'whitespace/entry.css',
+        ])
+        expect(theme.warnings).toEqual([])
+    })
+
     test('skips a file larger than the per-file limit', async () => {
         const token = ':root { --rentner-surface: #ffffff }'
         write('app/large/big.css', token.padEnd(MAX_THEME_FILE_BYTES + 1, ' '))

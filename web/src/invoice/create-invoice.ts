@@ -11,6 +11,7 @@ import {
     invoicePayment,
     optionalText,
 } from './input.ts'
+import { registerInvoice } from './profile-cache.ts'
 import type {
     Invoice,
     InvoiceAllowance,
@@ -300,5 +301,7 @@ export function createInvoice(source: InvoiceInput): Invoice {
         }),
     }
     Object.defineProperty(invoice, invoiceDocument, { enumerable: false })
-    return Object.freeze(invoice)
+    Object.freeze(invoice)
+    registerInvoice(invoice)
+    return invoice
 }

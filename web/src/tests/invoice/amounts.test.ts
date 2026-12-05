@@ -8,6 +8,9 @@ import {
     type InvoiceTax,
 } from '../../index.ts'
 
+import { invoiceDocument } from '../../invoice/document-symbol.ts'
+import { xmlText } from '../../invoice/xml.ts'
+
 const party = {
     name: 'Example Business',
     address: { city: 'Berlin', postalCode: '10115', countryCode: 'DE' },
@@ -140,4 +143,42 @@ test('enforces input shape before computing an invoice', () => {
     expect(
         validateInvoice({ ...createInvoice(input) }, { profile: 'EN 16931' }),
     ).toMatchObject([{ rule: 'INVOICE_INPUT', path: 'invoice' }])
+})
+
+test('repeated validation returns independent issue objects', () => {
+    const invoice = createInvoice(input)
+    const options = { profile: 'XRECHNUNG' } as const
+    const original = validateInvoice(invoice, options)
+    const changed = validateInvoice(invoice, options)
+    expect(changed).not.toBe(original)
+    expect(changed[0]).not.toBe(original[0])
+    Object.assign(changed[0] ?? {}, { message: 'locally edited' })
+    expect(validateInvoice(invoice, options)).toEqual(original)
+})
+
+test('invoices without a factory identity observe changes to their nested data', () => {
+    const invoice = createInvoice(input)
+    const seller = { ...invoice.seller }
+    const copy = { ...invoice, seller }
+    Object.defineProperty(copy, invoiceDocument, {
+        value: invoice[invoiceDocument],
+    })
+    Object.freeze(copy)
+
+    const options = { format: 'factur-x' } as const
+    expect(invoiceToXml(copy, options)).toContain(seller.name)
+    seller.name = 'Edited seller'
+    expect(invoiceToXml(copy, options)).toContain(seller.name)
+    seller.vatId = undefined
+    expect(() => invoiceToXml(copy, options)).toThrow(
+        'Specify a seller identifier',
+    )
+})
+
+test('escapes XML attribute whitespace and preserves text whitespace in one pass', () => {
+    const value = 'A&<>"\'\r\t\n&amp;'
+    expect(xmlText('name', value, { code: value })).toBe(
+        '<name code="A&amp;&lt;&gt;&quot;&apos;&#13;&#9;&#10;&amp;amp;">' +
+            'A&amp;&lt;&gt;&quot;&apos;&#13;\t\n&amp;amp;</name>',
+    )
 })

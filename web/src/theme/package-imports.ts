@@ -51,15 +51,34 @@ const manifestName = async (directory: string): Promise<string | undefined> => {
     }
 }
 
+/** Reuses Node resolvers and manifest names for one theme load. */
+export function packageImportResolver() {
+    const requires = new Map<string, ReturnType<typeof createRequire>>()
+    const names = new Map<string, Promise<string | undefined>>()
+    const getName = (directory: string) => {
+        let name = names.get(directory)
+        if (name === undefined) {
+            name = manifestName(directory)
+            if (names.size < 512) names.set(directory, name)
+        }
+        return name
+    }
+
+    return async (specifier: string, importer: string) =>
+        resolvePackageImport(specifier, importer, requires, getName)
+}
+
 /**
  * Resolves an `@rentnerkev/*` CSS import like Node from the importing file
  * and confines it to that package: the resolved real path must be a `.css`
  * file inside the directory of the nearest `package.json` that names the
  * package. Returns the file and that directory, or why it is refused.
  */
-export async function resolvePackageImport(
+async function resolvePackageImport(
     specifier: string,
     importer: string,
+    requires: Map<string, ReturnType<typeof createRequire>>,
+    getName: (directory: string) => Promise<string | undefined>,
 ): Promise<ResolvedImport | string> {
     const parsed = parsePackageImport(specifier)
     if (parsed === undefined || !parsed.path.toLowerCase().endsWith('.css')) {
@@ -67,7 +86,12 @@ export async function resolvePackageImport(
     }
     let file: string
     try {
-        file = await realpath(createRequire(importer).resolve(specifier))
+        let require = requires.get(importer)
+        if (require === undefined) {
+            require = createRequire(importer)
+            requires.set(importer, require)
+        }
+        file = await realpath(require.resolve(specifier))
     } catch {
         return 'the package or file is not installed'
     }
@@ -77,7 +101,7 @@ export async function resolvePackageImport(
     let directory = dirname(file)
     for (let level = 0; level < MAX_PACKAGE_LEVELS; level += 1) {
         // oxlint-disable-next-line no-await-in-loop -- each level is checked only when the one below has no matching package.json
-        const name = await manifestName(directory)
+        const name = await getName(directory)
         if (name !== undefined) {
             return name === parsed.name && isInside(directory, file, 'portable')
                 ? { file, root: directory }

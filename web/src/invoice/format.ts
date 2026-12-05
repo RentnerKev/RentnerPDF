@@ -1,15 +1,30 @@
+const MAX_FORMATS = 32
+
+function cachedFormat<T>(
+    cache: Map<string, T>,
+    key: string,
+    create: () => T,
+): T {
+    const cached = cache.get(key)
+    if (cached !== undefined) return cached
+    const format = create()
+    if (cache.size >= MAX_FORMATS) {
+        const oldest = cache.keys().next()
+        if (!oldest.done) cache.delete(oldest.value)
+    }
+    cache.set(key, format)
+    return format
+}
+
 /**
  * Takes the sign, grouping, decimal separator and currency placement from
  * Intl. The whole part stays a BigInt and the fractional digits stay text.
  */
 const exactNumber = (
     formatter: Intl.NumberFormat,
-    digitFormatter: Intl.NumberFormat,
+    digits: readonly string[],
     minimumFractionDigits: number,
 ) => {
-    const digits = Array.from({ length: 10 }, (_, digit) =>
-        digitFormatter.format(digit),
-    )
     return (value: string): string => {
         const [whole = '0', fraction = ''] = value.split('.')
         const integer = BigInt(whole)
@@ -28,8 +43,7 @@ const exactNumber = (
     }
 }
 
-/** Locale-aware invoice display that preserves every input digit. */
-export function invoiceNumberFormats(locale: string, currency: string) {
+function createNumberFormats(locale: string, currency: string) {
     const currencyOptions = { style: 'currency', currency } as const
     const { minimumFractionDigits = 0 } = new Intl.NumberFormat(
         locale,
@@ -37,13 +51,34 @@ export function invoiceNumberFormats(locale: string, currency: string) {
     ).resolvedOptions()
     // Keep a fractional part in the pattern so we can substitute it ourselves.
     const fraction = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
-    const digit = new Intl.NumberFormat(locale, { useGrouping: false })
+    const digitFormatter = new Intl.NumberFormat(locale, { useGrouping: false })
+    const digits = Array.from({ length: 10 }, (_, digit) =>
+        digitFormatter.format(digit),
+    )
     return {
-        decimal: exactNumber(new Intl.NumberFormat(locale, fraction), digit, 0),
+        decimal: exactNumber(
+            new Intl.NumberFormat(locale, fraction),
+            digits,
+            0,
+        ),
         money: exactNumber(
             new Intl.NumberFormat(locale, { ...currencyOptions, ...fraction }),
-            digit,
+            digits,
             minimumFractionDigits,
+        ),
+    }
+}
+
+const numbers = new Map<string, ReturnType<typeof createNumberFormats>>()
+const percentPatterns = new Map<string, Intl.NumberFormatPart[]>()
+const dates = new Map<string, Intl.DateTimeFormat>()
+
+/** Locale-aware invoice display that preserves every input digit. */
+export function invoiceNumberFormats(locale: string, currency: string) {
+    // Intl language tags and currency codes cannot contain a NUL delimiter.
+    return {
+        ...cachedFormat(numbers, `${locale}\0${currency}`, () =>
+            createNumberFormats(locale, currency),
         ),
     }
 }
@@ -53,9 +88,9 @@ export function invoiceRateFormat(
     locale: string,
     decimal: (rate: string) => string,
 ) {
-    const pattern = new Intl.NumberFormat(locale, {
-        style: 'percent',
-    }).formatToParts(0)
+    const pattern = cachedFormat(percentPatterns, locale, () =>
+        new Intl.NumberFormat(locale, { style: 'percent' }).formatToParts(0),
+    )
     return (rate: string): string =>
         pattern
             .map(({ type, value }) =>
@@ -66,8 +101,14 @@ export function invoiceRateFormat(
 
 /** Date-only invoice fields must keep their calendar day in every time zone. */
 export function formatInvoiceDate(locale: string, date: string): string {
-    return new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeZone: 'UTC',
-    }).format(new Date(date))
+    const formatter = cachedFormat(
+        dates,
+        locale,
+        () =>
+            new Intl.DateTimeFormat(locale, {
+                dateStyle: 'medium',
+                timeZone: 'UTC',
+            }),
+    )
+    return formatter.format(new Date(date))
 }
