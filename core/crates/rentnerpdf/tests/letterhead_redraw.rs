@@ -255,7 +255,7 @@ fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards() 
 
 /// Two equivalent sources: a one-color stencil and the corresponding RGB
 /// image with an image soft mask. Both are painted over a blue rectangle.
-fn solid_stencil(opaque: bool, rgb_reference: bool) -> Vec<u8> {
+fn solid_stencil(width: usize, height: usize, opaque: bool, rgb_reference: bool) -> Vec<u8> {
     let mut objects = vec![
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
         b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(),
@@ -264,18 +264,25 @@ fn solid_stencil(opaque: bool, rgb_reference: bool) -> Vec<u8> {
     ];
     if rgb_reference {
         objects.push(stream(
-            "/Type/XObject/Subtype/Image/Width 4/Height 1/ColorSpace/DeviceRGB/BitsPerComponent 8/SMask 6 0 R",
-            &[255, 0, 153].repeat(4),
+            &format!("/Type/XObject/Subtype/Image/Width {width}/Height {height}/ColorSpace/DeviceRGB/BitsPerComponent 8/SMask 6 0 R"),
+            &[255, 0, 153].repeat(width * height),
         ));
-        let alpha = if opaque { [255; 4] } else { [255, 0, 255, 0] };
+        let mut row = vec![255; width];
+        if !opaque {
+            row[width / 2..].fill(0);
+        }
         objects.push(stream(
-            "/Type/XObject/Subtype/Image/Width 4/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8",
-            &alpha,
+            &format!("/Type/XObject/Subtype/Image/Width {width}/Height {height}/ColorSpace/DeviceGray/BitsPerComponent 8"),
+            &row.repeat(height),
         ));
     } else {
+        let mut row = vec![0; width / 8];
+        if !opaque {
+            row[width / 16..].fill(u8::MAX);
+        }
         objects.push(stream(
-            "/Type/XObject/Subtype/Image/Width 4/Height 1/ImageMask true/BitsPerComponent 1",
-            &[if opaque { 0 } else { 0b0101_0000 }],
+            &format!("/Type/XObject/Subtype/Image/Width {width}/Height {height}/ImageMask true/BitsPerComponent 1"),
+            &row.repeat(height),
         ));
     }
     pdf_of(&objects)
@@ -283,11 +290,20 @@ fn solid_stencil(opaque: bool, rgb_reference: bool) -> Vec<u8> {
 
 #[test]
 fn solid_stencils_match_an_rgb_image_with_the_same_coverage() {
-    for opaque in [false, true] {
+    for (width, height, opaque, luminosity) in [
+        (16, 1, false, false),
+        (16, 1, true, false),
+        (1024, 512, false, true),
+    ] {
         let doc = document(r#""pdf-a-3b""#, 1);
-        let compact = render(&doc, vec![solid_stencil(opaque, false)]).expect("stencil");
-        let reference = render(&doc, vec![solid_stencil(opaque, true)]).expect("RGB");
-        assert_eq!(contains(&compact, "/Luminosity"), !opaque);
+        let compact =
+            render(&doc, vec![solid_stencil(width, height, opaque, false)]).expect("stencil");
+        let reference =
+            render(&doc, vec![solid_stencil(width, height, opaque, true)]).expect("RGB");
+        assert_eq!(contains(&compact, "/Luminosity"), luminosity);
+        if luminosity {
+            assert!(compact.len() < reference.len());
+        }
         let (_, _, actual) = rasterize(compact);
         let (_, _, expected) = rasterize(reference);
         assert!(
@@ -295,7 +311,7 @@ fn solid_stencils_match_an_rgb_image_with_the_same_coverage() {
             "stencil differs from RGB with opaque={opaque}"
         );
         let pdf_a1 = document(r#""pdf-a-1b""#, 1);
-        let result = render(&pdf_a1, vec![solid_stencil(opaque, false)]);
+        let result = render(&pdf_a1, vec![solid_stencil(width, height, opaque, false)]);
         if opaque {
             result.expect("opaque ink is permitted in PDF/A-1");
         } else {

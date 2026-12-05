@@ -531,14 +531,19 @@ impl<'p, 's> Painter<'p, 's> {
         luma: LumaData,
         transform: Affine,
     ) -> Option<(Pixels, Option<Mask>)> {
+        // A separate PDF mask has fixed resource overhead. Small binary
+        // images stay on the original image with its attached soft mask.
+        const MIN_MASK_PIXELS: usize = 512 * 1024;
         let pixels = Pixels::len(luma.width, luma.height, 1)?;
+        let masked = luma.data.contains(&0);
         if self.depth >= flatten::MAX_DEPTH
             || luma.data.len() != pixels
+            || (masked && pixels < MIN_MASK_PIXELS)
             || !luma.data.iter().all(|value| matches!(value, 0 | 255))
         {
             return Some((Pixels::stencil(color, luma)?, None));
         }
-        let mask = if luma.data.contains(&0) {
+        let mask = if masked {
             let gray = Pixels::gray(luma)?;
             let stream = self.nested(|painter| painter.place(gray, transform))?;
             Some(Mask::new(stream, PdfMaskType::Luminosity))
