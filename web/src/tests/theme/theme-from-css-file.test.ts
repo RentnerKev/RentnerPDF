@@ -188,6 +188,50 @@ describe('themeFromCssFile', () => {
         ])
     })
 
+    test('reads admitted terminal files once and respects the remaining byte budget', async () => {
+        const path = 'app/terminal-bytes'
+        const entry = join(project, path, '0.css')
+        for (let depth = 0; depth < MAX_IMPORT_DEPTH - 1; depth += 1) {
+            write(`${path}/${depth}.css`, `@import './${depth + 1}.css';`)
+        }
+        write(
+            `${path}/${MAX_IMPORT_DEPTH - 1}.css`,
+            "@import './first.css'; @import '././first.css'; @import './second.css';",
+        )
+        const full = ':root { --token: full }'.padEnd(MAX_THEME_FILE_BYTES, ' ')
+        write(`${path}/first.css`, full)
+        write(`${path}/second.css`, "@import './grandchild.css';")
+
+        const simple = await themeFromCssFile(entry)
+        expect(paths(simple).slice(0, 2)).toEqual([
+            'terminal-bytes/first.css',
+            'terminal-bytes/second.css',
+        ])
+        expect(simple.stylesheets).toHaveLength(MAX_IMPORT_DEPTH + 2)
+        expect(simple.warnings.map(({ message }) => message)).toEqual([
+            expect.stringContaining("'./grandchild.css'"),
+        ])
+
+        const fill = Array.from({ length: 3 }, (_, index) => {
+            write(`${path}/fill-${index}.css`, full)
+            return `@import './fill-${index}.css';`
+        })
+        write(`${path}/0.css`, [...fill, "@import './1.css';"].join(' '))
+        const tight = await themeFromCssFile(entry)
+        expect(paths(tight).slice(0, 4)).toEqual([
+            'terminal-bytes/fill-0.css',
+            'terminal-bytes/fill-1.css',
+            'terminal-bytes/fill-2.css',
+            'terminal-bytes/second.css',
+        ])
+        expect(tight.warnings.map(({ message }) => message)).toEqual([
+            expect.stringContaining(
+                `the file has ${MAX_THEME_FILE_BYTES} bytes`,
+            ),
+            expect.stringContaining("'./grandchild.css'"),
+        ])
+    })
+
     test('recognizes the ECMAScript whitespace around import specifiers', async () => {
         write('app/whitespace/child.css', ':root { --token: child }')
         write(

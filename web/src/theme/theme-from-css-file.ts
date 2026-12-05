@@ -108,6 +108,14 @@ const errorCode = (error: unknown): string => {
     return typeof code === 'string' ? code : 'unknown error'
 }
 
+async function readImport(file: string, limit: number): Promise<LimitedRead> {
+    try {
+        return await readLimited(file, limit)
+    } catch (error) {
+        return { refused: `the file cannot be read (${errorCode(error)})` }
+    }
+}
+
 /** Resolves an import to a real file and the root its imports must stay in. */
 const resolveImport = async (
     reader: Reader,
@@ -151,18 +159,28 @@ const resolveImport = async (
     }
 }
 
+interface TerminalImports {
+    readonly resolved: ReadonlyMap<CssImport, ResolvedImport | string>
+    readonly reads?: ReadonlyMap<string, LimitedRead>
+}
+
 /**
  * At the depth limit, each sibling can consume at most one file slot.
- * Resolve a small group together when every slot is available. The file
- * reads and all warning and stylesheet updates still run in CSS order.
+ * Resolve a small group together when every slot is available. If each
+ * file has its full byte allowance, read them together too. Warnings and
+ * stylesheets are applied in CSS order.
  */
-async function resolveTerminalImports(
+async function prepareTerminalImports(
     reader: Reader,
     imports: readonly CssImport[],
     importer: string,
     root: string,
-): Promise<Map<CssImport, ResolvedImport | string> | undefined> {
-    const width = Math.min(3, MAX_THEME_FILES - reader.visited.size)
+): Promise<TerminalImports | undefined> {
+    const width = Math.min(
+        3,
+        MAX_IMPORTS_PER_FILE,
+        MAX_THEME_FILES - reader.visited.size,
+    )
     if (width < 2) return undefined
 
     const batch: {
@@ -177,7 +195,7 @@ async function resolveTerminalImports(
         if (batch.length === width) break
     }
     if (batch.length < 2) return undefined
-    return new Map(
+    const resolved = new Map(
         await Promise.all(
             batch.map(
                 async ({ cssImport, kind }) =>
@@ -194,6 +212,29 @@ async function resolveTerminalImports(
             ),
         ),
     )
+    const files = new Set<string>()
+    for (const result of resolved.values()) {
+        // visited includes the current import stack.
+        if (typeof result !== 'string' && !reader.visited.has(result.file))
+            files.add(result.file)
+    }
+    const available = MAX_THEME_BYTES - reader.bytes
+    if (files.size < 2 || available < files.size * MAX_THEME_FILE_BYTES) {
+        return { resolved }
+    }
+    const reads = new Map(
+        await Promise.all(
+            Array.from(
+                files,
+                async (file) =>
+                    [
+                        file,
+                        await readImport(file, MAX_THEME_FILE_BYTES),
+                    ] as const,
+            ),
+        ),
+    )
+    return { resolved, reads }
 }
 
 /** Reads one file and, before it, the files it imports (CSS order). */
@@ -202,11 +243,12 @@ async function readTheme(
     file: string,
     root: string,
     depth: number,
+    prepared?: LimitedRead,
 ): Promise<void> {
     reader.visited.add(file)
     reader.stack.push(file)
     try {
-        await readFile(reader, file, root, depth)
+        await readFile(reader, file, root, depth, prepared)
     } finally {
         reader.stack.pop()
     }
@@ -217,17 +259,15 @@ async function readFile(
     file: string,
     root: string,
     depth: number,
+    prepared?: LimitedRead,
 ): Promise<void> {
     const path = display(file)
     const limit = Math.min(MAX_THEME_FILE_BYTES, MAX_THEME_BYTES - reader.bytes)
-    let read: LimitedRead
-    try {
-        read = await readLimited(file, limit)
-    } catch (error) {
-        // Only a missing entry file throws; imported files are warnings.
-        if (depth === 0) throw error
-        read = { refused: `the file cannot be read (${errorCode(error)})` }
-    }
+    const read =
+        prepared ??
+        (depth === 0
+            ? await readLimited(file, limit)
+            : await readImport(file, limit))
     if ('refused' in read) {
         reader.warnings.add(read.refused, path)
         return
@@ -235,9 +275,9 @@ async function readFile(
     const { css } = read
     reader.bytes += read.bytes
     const imports = cssImports(css)
-    const resolvedTerminal =
+    const terminal =
         depth + 1 === MAX_IMPORT_DEPTH && imports.length >= 2
-            ? await resolveTerminalImports(reader, imports, file, root)
+            ? await prepareTerminalImports(reader, imports, file, root)
             : undefined
     let followed = 0
     for (const cssImport of imports) {
@@ -268,7 +308,7 @@ async function readFile(
             notFollowed(`a theme reads at most ${MAX_THEME_FILES} files`)
             continue
         }
-        let resolved = resolvedTerminal?.get(cssImport)
+        let resolved = terminal?.resolved.get(cssImport)
         if (resolved === undefined) {
             // oxlint-disable-next-line no-await-in-loop -- DFS determines admission for the next import
             resolved = await resolveImport(reader, specifier, kind, file, root)
@@ -285,7 +325,13 @@ async function readFile(
         }
         if (reader.visited.has(resolved.file)) continue
         // oxlint-disable-next-line no-await-in-loop -- an import's files come before the next import's
-        await readTheme(reader, resolved.file, resolved.root, depth + 1)
+        await readTheme(
+            reader,
+            resolved.file,
+            resolved.root,
+            depth + 1,
+            terminal?.reads?.get(resolved.file),
+        )
     }
     reader.stylesheets.push(themeStylesheet(css, reader.scopes, path))
 }
