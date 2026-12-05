@@ -13,6 +13,7 @@
 
 mod content;
 mod decode;
+mod embed;
 #[cfg(feature = "letterhead-redraw")]
 pub(crate) mod flatten;
 mod lexer;
@@ -38,9 +39,8 @@ pub(crate) struct PdfAsset {
     /// that uses it, cached or not.
     parse_work: model::ParseWork,
     pdf: Arc<Pdf>,
-    /// The work of embedding a page, by page index, measured on first use
-    /// against the engine's budget.
-    content: Mutex<HashMap<usize, u64>>,
+    /// Page content work, with resource copying charged for embedding.
+    content: Mutex<HashMap<(usize, bool), u64>>,
     /// What redrawing a page writes, by page index, measured on first use.
     #[cfg(feature = "letterhead-redraw")]
     redraws: Mutex<HashMap<usize, flatten::Facts>>,
@@ -63,24 +63,32 @@ impl PdfAsset {
         index: usize,
         remaining: u64,
         limit: u64,
+        copy_resources: bool,
     ) -> Result<u64, Error> {
+        let key = (index, copy_resources);
         let cached = self
             .content
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get(&index)
+            .get(&key)
             .copied();
         if let Some(work) = cached {
             check_work(work, remaining, limit)?;
             return Ok(work);
         }
-        let work = content::content_work(&self.pdf, index, remaining, &self.parse_work)
-            .map_err(|refusal| refused(refusal, limit))?;
+        let work = content::content_work(
+            &self.pdf,
+            index,
+            remaining,
+            &self.parse_work,
+            copy_resources,
+        )
+        .map_err(|refusal| refused(refusal, limit))?;
         // A refusal under the current render's remaining budget is not cacheable.
         self.content
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(index, work);
+            .insert(key, work);
         Ok(work)
     }
 
@@ -180,26 +188,71 @@ pub(super) fn check_work(work: u64, remaining: u64, limit: u64) -> Result<(), Er
 }
 
 fn refused(refusal: decode::Refusal, limit: u64) -> Error {
-    if refusal == decode::Refusal::Encrypted {
-        return Error::new(
-            ErrorCode::UnsupportedImage,
-            "the letterhead PDF is encrypted",
-        );
+    let message = match refusal {
+        decode::Refusal::Encrypted => {
+            return Error::new(
+                ErrorCode::UnsupportedImage,
+                "the letterhead PDF is encrypted",
+            );
+        }
+        decode::Refusal::DirectStream => {
+            return Error::new(
+                ErrorCode::UnsupportedImage,
+                "the letterhead PDF contains a direct stream where an indirect object is required",
+            );
+        }
+        decode::Refusal::Budget => format!(
+            "the letterhead PDFs exceed the render's limit of {limit} bytes of parsing work (maxLetterheadParseBytes)"
+        ),
+        decode::Refusal::Predictor => format!(
+            "a stream of the letterhead PDF has invalid predictor dimensions or rows beyond {} bytes",
+            decode::MAX_PREDICTOR_ROW
+        ),
+        decode::Refusal::Structure(reason) => {
+            format!("the letterhead PDF exceeds a structural limit: {reason}")
+        }
+    };
+    Error::new(ErrorCode::LimitExceeded, message)
+}
+
+#[cfg(all(test, feature = "letterhead-redraw"))]
+mod tests {
+    use super::{Arc, ErrorCode, read};
+    use crate::{Engine, EngineOptions, Limits, RenderInput};
+
+    #[test]
+    #[allow(clippy::expect_used, reason = "the fixture and options are valid")]
+    fn redrawing_counts_against_the_letterhead_budget() {
+        let letterhead =
+            include_bytes!("../../../../../fixtures/pdf/letterhead-features.pdf").to_vec();
+        let cap = 1 << 20;
+        let asset = read(Arc::new(letterhead.clone()), cap, cap).expect("parsed letterhead");
+        // Leave the redraw with no remaining work after parsing and reading the content.
+        let without_redraw = asset.parse_work()
+            + asset
+                .content_work(0, cap, cap, false)
+                .expect("letterhead content fits the budget");
+        let engine = Engine::new(EngineOptions {
+            fonts: vec![
+                include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").to_vec(),
+            ],
+            limits: Limits {
+                max_letterhead_parse_bytes: without_redraw,
+                ..Limits::default()
+            },
+            ..EngineOptions::default()
+        })
+        .expect("engine");
+        let input = br#"{
+            "v": 1,
+            "meta": {"title":"Letter","lang":"en","creationDate":"2026-12-01T08:30:00Z"},
+            "standards": ["pdf-a-3b"],
+            "pages": [{"letterhead":{"asset":0},"children":[{"t":"text","text":"Dear customer"}]}]
+        }"#;
+        let error = engine
+            .render(RenderInput::new(input).with_assets(vec![letterhead]))
+            .expect_err("the redraw needs additional work");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded, "{error}");
+        assert_eq!(error.path(), Some("pages[0].letterhead"));
     }
-    Error::new(
-        ErrorCode::LimitExceeded,
-        match refusal {
-            decode::Refusal::Budget => format!(
-                "the letterhead PDFs exceed the render's limit of {limit} bytes of parsing work (maxLetterheadParseBytes)"
-            ),
-            decode::Refusal::Predictor => format!(
-                "a stream of the letterhead PDF has invalid predictor dimensions or rows beyond {} bytes",
-                decode::MAX_PREDICTOR_ROW
-            ),
-            decode::Refusal::Structure(reason) => {
-                format!("the letterhead PDF exceeds a structural limit: {reason}")
-            }
-            decode::Refusal::Encrypted => String::from("the letterhead PDF is encrypted"),
-        },
-    )
 }

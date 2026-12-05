@@ -133,6 +133,8 @@ pub(crate) enum Refusal {
     Predictor,
     /// Input the budget cannot safely bound or beyond a fixed structural guard.
     Structure(&'static str),
+    /// A stream embedded as a direct PDF value.
+    DirectStream,
     /// Encrypted letterheads are unsupported.
     Encrypted,
 }

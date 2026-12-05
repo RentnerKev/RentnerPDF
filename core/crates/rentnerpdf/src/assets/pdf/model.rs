@@ -265,7 +265,7 @@ impl Model<'_> {
         let mut stream = None;
         if span.starts_with(body, b"<<") {
             let after_dict = span.trivia(end)?;
-            if let Some(start) = stream_start(span, after_dict) {
+            if let Some(start) = span.stream_start(after_dict) {
                 stream = Some(StreamData {
                     start,
                     end: start,
@@ -540,7 +540,7 @@ impl Model<'_> {
             }
             let span = Span::new(self.data(0), dict_end, self.meter.left());
             let end = span.trivia(dict_end)?;
-            if stream_start(span, end).is_some() {
+            if span.stream_start(end).is_some() {
                 return Err(Refusal::Structure(
                     "object stream outside an indirect object",
                 ));
@@ -1126,20 +1126,6 @@ fn find(data: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
     rest.windows(needle.len())
         .position(|window| window == needle)
         .map(|position| from + position)
-}
-
-fn stream_start(span: Span<'_>, position: usize) -> Option<usize> {
-    if !span.starts_with(position, b"stream") {
-        return None;
-    }
-    let position = position + b"stream".len();
-    if span.starts_with(position, b"\r\n") {
-        Some(position + 2)
-    } else if span.starts_with(position, b"\n") || span.starts_with(position, b"\r") {
-        Some(position + 1)
-    } else {
-        None
-    }
 }
 
 /// A compressed object cannot supply the instructions for decoding its own
