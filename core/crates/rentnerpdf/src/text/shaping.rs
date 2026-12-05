@@ -26,12 +26,12 @@ use super::style::{NumericVariants, ParagraphStyle};
 use crate::error::{Error, ErrorCode};
 use crate::ir::FontSynthesis;
 
-/// Bounded per-thread caches. Beyond these limits, misses are shaped directly.
+/// Bounded shape plans. Beyond the limit, misses are shaped directly.
 const MAX_PLANS: usize = 256;
 
 const MAX_INSTANCES: usize = 256;
-/// Variable instances retain the underlying font file. Charging the full
-/// file per cached instance also bounds files retained after an engine drops.
+/// Bound variable instance work retained by one typesetter. Charging the
+/// full file per instance is conservative when several share a source.
 const MAX_INSTANCE_FONT_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(PartialEq, Eq, Hash)]
@@ -80,27 +80,34 @@ const MAX_REUSABLE_TEXT_BYTES: usize = 8 * 1024;
 const MAX_REUSABLE_LANGUAGE_BYTES: usize = 128;
 
 thread_local! {
-    static SHAPER: RefCell<Option<(FontSnapshot, Box<Shaper>)>> = const { RefCell::new(None) };
+    static SHAPER: RefCell<Option<(FontSnapshot, Box<ShapingState>)>> = const { RefCell::new(None) };
 }
 
 /// Optional ligature features, turned off when letters are spaced.
 const OPTIONAL_LIGATURES: [&[u8; 4]; 4] = [b"liga", b"clig", b"dlig", b"hlig"];
 
-/// Shaping state reused by renders on the same thread.
+/// Variable instances own font data and belong to the render's typesetter.
 #[derive(Default)]
-pub(crate) struct Shaper {
+pub(super) struct FontInstances {
+    instances: HashMap<FontInstance, harfrust::Font>,
+    font_bytes: usize,
+}
+
+/// Font-independent scratch and plans reused by renders on the same thread.
+#[derive(Default)]
+struct ShapingState {
     scratch: Scratch,
     analysis: Analysis,
 }
 
-/// The shape plan cache, harfrust's buffer and the glyphs of the last run.
+pub(super) struct Shaper<'a> {
+    state: &'a mut ShapingState,
+    fonts: &'a mut FontInstances,
+}
+
 #[derive(Default)]
 struct Scratch {
     plans: HashMap<u64, (OwnedPlanKey, ShapePlan)>,
-    /// harfrust's view of variable font instances; the default instance is
-    /// the face's own font.
-    instances: HashMap<FontInstance, harfrust::Font>,
-    instance_font_bytes: usize,
     buffer: Buffer,
     glyphs: Vec<RawGlyph>,
 }
@@ -119,45 +126,50 @@ struct RunContext<'a> {
     vertical: bool,
 }
 
-impl Shaper {
+impl Shaper<'_> {
     pub(super) fn with<T>(
         fonts: &FontRegistry,
         text_bytes: usize,
         language: Option<&str>,
-        shape: impl FnOnce(&mut Self) -> Result<T, Error>,
+        instances: &mut FontInstances,
+        shape: impl FnOnce(&mut Shaper<'_>) -> Result<T, Error>,
     ) -> Result<T, Error> {
         let reusable = text_bytes <= MAX_REUSABLE_TEXT_BYTES
             && language.is_none_or(|tag| tag.len() <= MAX_REUSABLE_LANGUAGE_BYTES);
+        let shape_with = |state: &mut ShapingState| {
+            shape(&mut Shaper {
+                state,
+                fonts: instances,
+            })
+        };
         let Some(snapshot) = fonts.snapshot().filter(|_| reusable) else {
-            return shape(&mut Self::default());
+            return shape_with(&mut ShapingState::default());
         };
         SHAPER.with(|slot| {
             let previous = slot.borrow_mut().take();
-            let mut shaper = match previous {
-                Some((previous, mut shaper)) => {
+            let mut state = match previous {
+                Some((previous, mut state)) => {
                     if previous != snapshot {
-                        shaper.scratch.plans.clear();
-                        shaper.scratch.instances.clear();
-                        shaper.scratch.instance_font_bytes = 0;
+                        state.scratch.plans.clear();
                     }
-                    shaper
+                    state
                 }
-                None => Box::new(Self::default()),
+                None => Box::new(ShapingState::default()),
             };
             // Release the slot while shaping, and drop partially used scratch
             // if shaping errors or unwinds before it can return to the slot.
-            let output = shape(&mut shaper)?;
-            if shaper.scratch.glyphs.capacity() > MAX_REUSABLE_TEXT_BYTES {
-                shaper.scratch.glyphs = Vec::new();
-                shaper.scratch.buffer = Buffer::default();
+            let output = shape_with(&mut state)?;
+            if state.scratch.glyphs.capacity() > MAX_REUSABLE_TEXT_BYTES {
+                state.scratch.glyphs = Vec::new();
+                state.scratch.buffer = Buffer::default();
             }
-            *slot.borrow_mut() = Some((snapshot, shaper));
+            *slot.borrow_mut() = Some((snapshot, state));
             Ok(output)
         })
     }
 
     pub(super) fn analysis(&self) -> &Analysis {
-        &self.analysis
+        &self.state.analysis
     }
 
     /// An interior discretionary break must be between graphemes and the
@@ -168,7 +180,7 @@ impl Shaper {
         split: usize,
         manual: bool,
     ) -> bool {
-        let analysis = &self.analysis;
+        let analysis = &self.state.analysis;
         let Some(first) = analysis.char_at(word.start) else {
             return false;
         };
@@ -215,7 +227,8 @@ impl Shaper {
         let mut shaped = ShapedParagraph::default();
         shape_run(
             &context,
-            &mut self.scratch,
+            &mut self.state.scratch,
+            self.fonts,
             &mut shaped,
             &run.instance(),
             0..analysis.chars.len(),
@@ -239,7 +252,7 @@ impl Shaper {
         style: &ParagraphStyle,
         vertical: bool,
     ) -> Result<ShapedParagraph, Error> {
-        let Self { scratch, analysis } = self;
+        let ShapingState { scratch, analysis } = &mut *self.state;
         analysis.analyze(&text, style.direction);
         let primary = chain
             .primary()
@@ -309,6 +322,7 @@ impl Shaper {
                 shape_run(
                     &context,
                     scratch,
+                    self.fonts,
                     &mut paragraph,
                     font,
                     start..end,
@@ -338,6 +352,7 @@ impl Shaper {
                     shape_run(
                         &context,
                         scratch,
+                        self.fonts,
                         &mut paragraph,
                         &candidates[current],
                         run,
@@ -353,6 +368,7 @@ impl Shaper {
                 shape_run(
                     &context,
                     scratch,
+                    self.fonts,
                     &mut paragraph,
                     &candidates[font],
                     run,
@@ -430,6 +446,7 @@ fn push_hard_break(
 fn shape_run(
     context: &RunContext<'_>,
     scratch: &mut Scratch,
+    instances: &mut FontInstances,
     paragraph: &mut ShapedParagraph,
     font: &FontInstance,
     chars: Range<usize>,
@@ -458,7 +475,7 @@ fn shape_run(
     let glyphs: &[RawGlyph] = match &lookup {
         Lookup::Hit(glyphs) => glyphs,
         Lookup::Miss(hash) => {
-            shape_with_harfrust(context, scratch, face, font, &key)?;
+            shape_with_harfrust(context, scratch, instances, face, font, &key)?;
             if let Some(hash) = *hash {
                 context.runs.insert(hash, &key, &scratch.glyphs);
             }
@@ -571,25 +588,28 @@ fn shape_run(
 fn shape_with_harfrust(
     context: &RunContext<'_>,
     scratch: &mut Scratch,
+    fonts: &mut FontInstances,
     face: &Face,
     font: &FontInstance,
     key: &RunKey<'_>,
 ) -> Result<(), Error> {
     let Scratch {
         plans,
-        instances,
-        instance_font_bytes,
         buffer,
         glyphs,
     } = scratch;
+    let FontInstances {
+        instances,
+        font_bytes,
+    } = fonts;
     let uncached_instance;
     let shaper: &harfrust::Font = if font.variation.is_default() {
         &face.shaper
     } else if instances.len() < MAX_INSTANCES
-        && face.data_len() <= MAX_INSTANCE_FONT_BYTES - *instance_font_bytes
+        && face.data_len() <= MAX_INSTANCE_FONT_BYTES - *font_bytes
     {
         instances.entry(font.clone()).or_insert_with(|| {
-            *instance_font_bytes += face.data_len();
+            *font_bytes += face.data_len();
             font.variation.instance(&face.shaper)
         })
     } else {

@@ -65,7 +65,7 @@ use std::borrow::Cow;
 use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
-use shaping::Shaper;
+use shaping::{FontInstances, Shaper};
 
 /// What every paragraph of a render shares: the engine's fonts and shaped
 /// runs, the render's limits and its cancellation token.
@@ -81,6 +81,7 @@ pub(crate) struct TextContext<'a> {
 /// Lays out paragraphs with the fonts and limits of one render.
 pub(crate) struct Typesetter<'a> {
     context: TextContext<'a>,
+    font_instances: FontInstances,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -92,7 +93,10 @@ enum ShapingMode {
 
 impl<'a> Typesetter<'a> {
     pub(crate) fn new(context: TextContext<'a>) -> Self {
-        Self { context }
+        Self {
+            context,
+            font_instances: FontInstances::default(),
+        }
     }
 
     /// `Err(ABORTED)` once the render is cancelled; for loops that do not
@@ -208,10 +212,15 @@ impl<'a> Typesetter<'a> {
             ));
         };
         let vertical = mode == ShapingMode::Vertical;
-        let (paragraph, discretionary) =
-            Shaper::with(fonts, text.len(), style.language.as_deref(), |shaper| {
+        let context = self.context;
+        let (paragraph, discretionary) = Shaper::with(
+            fonts,
+            text.len(),
+            style.language.as_deref(),
+            &mut self.font_instances,
+            |shaper| {
                 let mut paragraph =
-                    shaper.shape(fonts, self.context.runs, text, chain, style, vertical)?;
+                    shaper.shape(fonts, context.runs, text, chain, style, vertical)?;
                 let discretionary = if vertical {
                     None
                 } else {
@@ -220,16 +229,17 @@ impl<'a> Typesetter<'a> {
                         fonts,
                         style,
                         shaper.analysis(),
-                        self.context.hyphenation,
+                        context.hyphenation,
                     );
                     if mode == ShapingMode::Wrap {
-                        discretionary::prepare(self.context, &mut paragraph, shaper, style, points)?
+                        discretionary::prepare(context, &mut paragraph, shaper, style, points)?
                     } else {
                         None
                     }
                 };
                 Ok((paragraph, discretionary))
-            })?;
+            },
+        )?;
         let face = fonts
             .face(primary)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;

@@ -439,6 +439,41 @@ mod tests {
     use super::{FontOrigin, FontRegistry};
 
     #[test]
+    #[allow(clippy::expect_used, reason = "the licensed variable font shapes")]
+    fn variable_font_bytes_are_released_when_the_engine_drops() {
+        use crate::text::ParagraphStyle;
+        use crate::{Engine, EngineOptions};
+        use std::sync::Arc;
+
+        let engine = Engine::new(EngineOptions {
+            fonts: vec![
+                include_bytes!("../../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf")
+                    .to_vec(),
+            ],
+            ..EngineOptions::default()
+        })
+        .expect("engine");
+        let fonts = engine.fonts();
+        let face = fonts
+            .registry()
+            .face(super::FontId(0))
+            .expect("registered variable face");
+        let source = Arc::downgrade(&face.data);
+        engine
+            .layout_paragraph(
+                "office",
+                &ParagraphStyle {
+                    font_weight: 700,
+                    ..ParagraphStyle::default()
+                },
+            )
+            .expect("variable shaping");
+        drop(fonts);
+        drop(engine);
+        assert!(source.upgrade().is_none());
+    }
+
+    #[test]
     #[allow(clippy::expect_used, reason = "both font fixtures register")]
     fn entire_latin1_range_matches_the_original_character_map() {
         let fixtures = [
