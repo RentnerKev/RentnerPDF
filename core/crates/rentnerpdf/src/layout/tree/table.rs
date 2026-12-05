@@ -12,8 +12,6 @@
 //! row as `.totals`.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
-use std::sync::Arc;
 
 use super::{BoxId, BoxKind, Builder, CUSTOM_CELL, DATA_ROW, NodeRole, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
@@ -22,15 +20,11 @@ use crate::layout::structure::BoxTag;
 use crate::layout::table::{
     GeneratedCell, GeneratedRow, TableBox, TableCell, TableRow, Totals, align_factor,
 };
-use crate::layout::text::{TextLeaf, paragraph_style};
-use crate::style::{ColumnWidth, Direction, NodeContext, NodeStyle, TableStyle, TextStyleId};
+use crate::style::{ColumnWidth, Direction, NodeContext, NodeStyle, TableStyle};
 use crate::table::{
     CellPlace, DataRow, DataRows, Section, TableGrid, TotalsContent, TotalsRow, data_row_places,
     data_sums, format_value, row_cells, totals_cells, value_text, widest_sums,
 };
-use crate::text::ParagraphStyle;
-
-type ParagraphStyles = HashMap<TextStyleId, (Option<Box<str>>, Arc<ParagraphStyle>)>;
 
 fn out_of_step() -> Error {
     Error::new(ErrorCode::Internal, "styles and IR nodes are out of step")
@@ -181,7 +175,7 @@ impl Builder<'_> {
                 .and_then(|column| column.format.as_ref());
             if let Some(text) = value_text(cell, format) {
                 let text_style = styles.next().ok_or_else(out_of_step)?;
-                let text_id = self.text_box(cell_id, &text, text_style, cell_lang, None)?;
+                let text_id = self.text_box(cell_id, &text, text_style, cell_lang)?;
                 self.tree.node_mut(text_id).generated = Some(".value");
                 self.tree.node_mut(cell_id).children = vec![text_id];
             } else {
@@ -249,7 +243,7 @@ impl Builder<'_> {
                         .unwrap_or(""),
                     TotalsContent::Empty => "",
                 };
-                let text_id = self.text_box(cell_id, text, text_style, lang, None)?;
+                let text_id = self.text_box(cell_id, text, text_style, lang)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
                 let align = self
                     .pools
@@ -293,7 +287,6 @@ impl Builder<'_> {
         text: &str,
         style: &NodeStyle,
         lang: Option<&str>,
-        paragraphs: Option<&mut ParagraphStyles>,
     ) -> Result<BoxId, Error> {
         let Some(text_id) = style.text else {
             return Err(
@@ -301,23 +294,7 @@ impl Builder<'_> {
                     .at(self.tree.path(parent)),
             );
         };
-        let text_style = self.pools.text(text_id);
-        let leaf = match paragraphs {
-            Some(paragraphs) => {
-                let (cached_lang, paragraph) = paragraphs.entry(text_id).or_insert_with(|| {
-                    (
-                        lang.map(Box::from),
-                        Arc::new(paragraph_style(text_style, lang, self.fonts)),
-                    )
-                });
-                if cached_lang.as_deref() != lang {
-                    *cached_lang = lang.map(Box::from);
-                    *paragraph = Arc::new(paragraph_style(text_style, lang, self.fonts));
-                }
-                TextLeaf::unshaped_with_paragraph(self.fonts, text_style, Arc::clone(paragraph))
-            }
-            None => TextLeaf::unshaped(self.fonts, text_style, lang),
-        };
+        let leaf = self.text_leaf(text_id, lang);
         let id = self.push(
             style,
             NodeRole::Text,
@@ -347,7 +324,6 @@ struct Built<'a, Styles> {
     table_id: BoxId,
     styles: &'a mut Styles,
     lang: Option<&'a str>,
-    paragraphs: ParagraphStyles,
     rows: Vec<TableRow>,
     cells: Vec<TableCell>,
 }
@@ -378,7 +354,6 @@ impl Builder<'_> {
             table_id: id,
             styles,
             lang,
-            paragraphs: HashMap::new(),
             rows: Vec::with_capacity(body.saturating_add(2)),
             cells: Vec::with_capacity(body.saturating_add(2).saturating_mul(count)),
         };
@@ -554,13 +529,7 @@ impl Builder<'_> {
                 .ok_or_else(out_of_step)?;
                 // Empty cells have no line box, like an empty HTML cell.
                 if !text.is_empty() {
-                    let text_id = self.text_box(
-                        cell_id,
-                        &text,
-                        text_style,
-                        lang,
-                        Some(&mut built.paragraphs),
-                    )?;
+                    let text_id = self.text_box(cell_id, &text, text_style, lang)?;
                     self.tree.node_mut(cell_id).children = vec![text_id];
                 }
             }
@@ -641,7 +610,7 @@ impl Builder<'_> {
                 TotalsContent::Empty => String::new(),
             };
             if !text.is_empty() {
-                let text_id = self.text_box(cell_id, &text, text_style, built.lang, None)?;
+                let text_id = self.text_box(cell_id, &text, text_style, built.lang)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
             }
             let align = self

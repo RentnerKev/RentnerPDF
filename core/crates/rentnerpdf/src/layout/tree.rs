@@ -16,7 +16,7 @@ use super::structure::BoxTag;
 use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::template::{Numbering, Region, Slots, TemplateLetterhead, Variants};
-use super::text::TextLeaf;
+use super::text::{PreparedParagraph, TextLeaf, prepare_paragraph};
 use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
@@ -28,7 +28,7 @@ use crate::navigation::{self, Navigation};
 use crate::parallel::Parallel;
 use crate::style::{
     BreakBetween, BreakInside, ComputedId, ComputedStyle, Direction, DocumentStyles, LengthOrAuto,
-    NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools,
+    NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools, TextStyleId,
 };
 use crate::text::{FontRegistry, TextContext, Typesetter};
 
@@ -286,6 +286,8 @@ impl BoxTree {
             fields: Vec::new(),
             tagged: document.is_tagged(),
             taffy_styles: HashMap::new(),
+            languages: HashMap::new(),
+            paragraphs: HashMap::new(),
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -408,6 +410,9 @@ struct Builder<'a> {
     pub(super) tagged: bool,
     /// Converted Taffy styles by their document-local inputs.
     taffy_styles: HashMap<StyleKey, Rc<taffy::Style>>,
+    /// Effective languages are interned once to keep paragraph lookups allocation-free.
+    languages: HashMap<Box<str>, usize>,
+    paragraphs: HashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
 }
 
 /// The inputs of [`convert`] besides page roots' sizes: the computed style
@@ -769,15 +774,14 @@ impl Builder<'_> {
                         (None, TextContent::Plain(plain)) => plain.clone(),
                         (None, content) => content.literal(),
                     };
-                    let Some(text_style) = style.text.map(|text| self.pools.text(text)) else {
+                    let Some(text_style) = style.text else {
                         return Err(Error::new(
                             ErrorCode::Internal,
                             "text node without text style",
                         )
                         .at(self.tree.child_path(parent, index)));
                     };
-                    let mut leaf =
-                        TextLeaf::unshaped(self.fonts, text_style, text.lang.as_deref().or(lang));
+                    let mut leaf = self.text_leaf(text_style, text.lang.as_deref().or(lang));
                     let has_fields = segments.is_some();
                     let has_references = segments.as_ref().is_some_and(|segments| {
                         segments
@@ -889,6 +893,26 @@ impl Builder<'_> {
         }
         parent_node.children = ids.into_iter().map(|(id, _)| id).collect();
         Ok(())
+    }
+
+    fn text_leaf(&mut self, id: TextStyleId, lang: Option<&str>) -> TextLeaf {
+        let language = match lang {
+            None => 0,
+            Some(lang) => match self.languages.get(lang) {
+                Some(&language) => language,
+                None => {
+                    let language = self.languages.len() + 1;
+                    self.languages.insert(lang.into(), language);
+                    language
+                }
+            },
+        };
+        let text_style = self.pools.text(id);
+        let paragraph = self
+            .paragraphs
+            .entry((id, language))
+            .or_insert_with(|| prepare_paragraph(text_style, lang, self.fonts));
+        TextLeaf::unshaped_with_prepared(self.fonts, text_style, Arc::clone(paragraph))
     }
 
     fn push(
