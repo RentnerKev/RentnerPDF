@@ -1,9 +1,12 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { type BackendLoaders, loadBackend } from '../../engine/backend.ts'
+import { encodeDocument } from '../../engine/encode.ts'
 import type { BackendChoice } from '../../engine/Types/backend.ts'
 import { createEngine } from '../../index.ts'
+import { nativeBinding } from '../../native/loader.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
 import { notoSans } from '../fixtures.ts'
+import { labelDocument } from './batch-documents.ts'
 
 const options = {
     fonts: [notoSans],
@@ -72,7 +75,6 @@ describe('backend selection', () => {
     })
 
     test('an engine that reads another IR version is refused', async () => {
-        const { nativeBinding } = await import('../../native/loader.ts')
         const wasm = await loadWasmBinding()
         const loaders = {
             native: () => ({ ...nativeBinding(), irVersion: () => 7 }),
@@ -92,4 +94,42 @@ describe('backend selection', () => {
         }).catch((caught: unknown) => caught)
         expect(error).toMatchObject({ code: 'UNSUPPORTED_FONT' })
     })
+})
+
+test('native renders share a close token and use separate caller tokens', async () => {
+    const binding = nativeBinding()
+    const tokens: InstanceType<typeof binding.NativeCancelToken>[] = []
+    const close = new AbortController()
+    const load = await loadBackend('native', undefined, {
+        native: () => ({
+            ...binding,
+            NativeCancelToken: new Proxy(binding.NativeCancelToken, {
+                construct(target) {
+                    const token = new target()
+                    tokens.push(token)
+                    return token
+                },
+            }),
+        }),
+        wasm: loadWasmBinding,
+    })
+    const backend = load(options, close.signal)
+    try {
+        const document = encodeDocument(labelDocument('shared close token'))
+        await backend.render(document, close.signal)
+        await backend.renderDetailed(document, close.signal)
+        expect(tokens).toHaveLength(1)
+
+        const caller = new AbortController()
+        caller.abort()
+        await expect(backend.render(document, caller.signal)).rejects.toThrow(
+            'ABORTED',
+        )
+        expect(tokens).toHaveLength(2)
+        expect(tokens.map((token) => token.cancelled)).toEqual([false, true])
+        close.abort()
+        expect(tokens[0]?.cancelled).toBe(true)
+    } finally {
+        backend.close()
+    }
 })

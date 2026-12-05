@@ -32,12 +32,18 @@ export interface EngineCall {
 export class EngineLifecycle {
     #closed = false
     #closing: Promise<void> | undefined
+    readonly #closeController = new AbortController()
     readonly #calls = new Set<AbortController>()
     readonly #work = new Set<Promise<unknown>>()
 
     /** Whether `close()` was called. */
     get closed(): boolean {
         return this.#closed
+    }
+
+    /** The shared signal of calls with no caller signal. */
+    get closeSignal(): AbortSignal {
+        return this.#closeController.signal
     }
 
     /** Throws `ENGINE_CLOSED` once `close()` was called. */
@@ -53,16 +59,19 @@ export class EngineLifecycle {
      */
     begin(signal: AbortSignal | undefined): EngineCall {
         this.assertOpen()
+        if (signal === undefined) {
+            return { signal: this.closeSignal, end: () => undefined }
+        }
         const controller = new AbortController()
-        const onAbort = (): void => controller.abort(signal?.reason)
-        if (signal?.aborted === true) controller.abort(signal.reason)
-        else signal?.addEventListener('abort', onAbort, { once: true })
+        const onAbort = (): void => controller.abort(signal.reason)
+        if (signal.aborted) controller.abort(signal.reason)
+        else signal.addEventListener('abort', onAbort, { once: true })
         this.#calls.add(controller)
         return {
             signal: controller.signal,
             end: () => {
                 this.#calls.delete(controller)
-                signal?.removeEventListener('abort', onAbort)
+                signal.removeEventListener('abort', onAbort)
             },
         }
     }
@@ -72,6 +81,10 @@ export class EngineLifecycle {
         signal: AbortSignal | undefined,
         call: (signal: AbortSignal) => Promise<T>,
     ): Promise<T> {
+        if (signal === undefined) {
+            this.assertOpen()
+            return call(this.closeSignal)
+        }
         const current = this.begin(signal)
         try {
             return await call(current.signal)
@@ -101,13 +114,14 @@ export class EngineLifecycle {
     close(release: () => void): Promise<void> {
         if (this.#closing !== undefined) return this.#closing
         this.#closed = true
+        // Publish the promise before notifying listeners that may call close().
+        this.#closing = Promise.resolve().then(() => this.#release(release))
+        const reason = closedError('the engine was closed while the call ran')
+        this.#closeController.abort(reason)
         for (const controller of this.#calls) {
-            controller.abort(
-                closedError('the engine was closed while the call ran'),
-            )
+            controller.abort(reason)
         }
         this.#calls.clear()
-        this.#closing = this.#release(release)
         return this.#closing
     }
 

@@ -43,7 +43,7 @@ export async function loadBackend(
     choice: BackendChoice,
     { module, assetBaseUrl }: WasmSource = {},
     loaders: BackendLoaders = defaultLoaders,
-): Promise<(options: BackendOptions) => Backend> {
+): Promise<(options: BackendOptions, closeSignal?: AbortSignal) => Backend> {
     if (choice === 'wasm') {
         const wasm = await loaders.wasm(module, assetBaseUrl)
         return (options) => createWasmBackend(wasm, options)
@@ -73,5 +73,6 @@ export async function loadBackend(
             return createWasmBackend(wasm, options)
         }
     }
-    return (options) => createNativeBackend(native, options)
+    return (options, closeSignal) =>
+        createNativeBackend(native, options, closeSignal)
 }

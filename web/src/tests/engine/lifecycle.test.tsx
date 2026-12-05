@@ -3,7 +3,7 @@
 // ENGINE_CLOSED, cancels renders in progress with ABORTED and releases
 // the engine; `using` and `await using` close it.
 import { describe, expect, test } from 'bun:test'
-import { createElement } from 'react'
+import { createElement, Suspense, use } from 'react'
 import {
     createEngine,
     Document,
@@ -13,7 +13,12 @@ import {
     RentnerPdfError,
     Text,
 } from '../../index.ts'
-import { Document as ReactDocument, renderToPdf } from '../../react.ts'
+import {
+    Document as ReactDocument,
+    Page as ReactPage,
+    renderToPdf,
+    Text as ReactText,
+} from '../../react.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 import { eventually, labelDocument, longDocument } from './batch-documents.ts'
 
@@ -164,6 +169,40 @@ describe.each(backends)('close on %s', (backend) => {
         expect((error as Error).cause).toMatchObject({ code: 'ENGINE_CLOSED' })
     })
 
+    test('a React render suspended without a caller signal is aborted', async () => {
+        const engine = await engineOn(backend)
+        const started = Promise.withResolvers<void>()
+        const pending = new Promise<string>(() => undefined)
+        const Slow = () => {
+            started.resolve()
+            return createElement(ReactText, null, use(pending))
+        }
+        const rendering = settle(
+            renderToPdf(
+                createElement(
+                    ReactDocument,
+                    null,
+                    createElement(
+                        ReactPage,
+                        null,
+                        createElement(
+                            Suspense,
+                            { fallback: null },
+                            createElement(Slow),
+                        ),
+                    ),
+                ),
+                { engine },
+            ),
+        )
+        await started.promise
+        await engine.close()
+        expect(await rendering).toMatchObject({
+            code: 'ABORTED',
+            cause: { code: 'ENGINE_CLOSED' },
+        })
+    })
+
     test('using and await using close the engine', async () => {
         let outer: Engine | undefined
         {
@@ -188,13 +227,22 @@ describe('close on native with renders in progress', () => {
         const document = longDocument(20_000)
         const running = settle(engine.render(document))
         const queued = settle(engine.renderDetailed(document))
+        const withSignal = settle(
+            engine.render(document, { signal: new AbortController().signal }),
+        )
         expect(
-            await eventually(() => engine.stats().rendersActive === 1, 5000),
+            await eventually(() => {
+                const { rendersActive, rendersQueued } = engine.stats()
+                return rendersActive === 1 && rendersQueued === 2
+            }, 5000),
         ).toBe(true)
         await engine.close()
-        for (const error of [await running, await queued]) {
+        for (const error of await Promise.all([running, queued, withSignal])) {
             expect(error).toBeInstanceOf(RentnerPdfError)
-            expect(error).toMatchObject({ code: 'ABORTED' })
+            expect(error).toMatchObject({
+                code: 'ABORTED',
+                cause: { code: 'ENGINE_CLOSED' },
+            })
         }
     })
 

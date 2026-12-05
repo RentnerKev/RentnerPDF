@@ -84,15 +84,15 @@ export async function renderToMarkup(
     throwIfAborted(signal)
     const limit = deadline(signal, timeoutMs, 'the React render')
     try {
-        return await renderMarkup(element, limit.signal)
+        return await renderMarkup(element, limit?.signal)
     } finally {
-        limit.clear()
+        limit?.clear()
     }
 }
 
 async function renderMarkup(
     element: ReactNode,
-    signal: AbortSignal,
+    signal: AbortSignal | undefined,
 ): Promise<RenderedMarkup> {
     throwIfAborted(signal)
     const registry = new RenderRegistry()
@@ -109,7 +109,7 @@ async function renderMarkup(
                 element,
             ),
             {
-                signal,
+                ...(signal === undefined ? {} : { signal }),
                 onError: (error, info) => {
                     fail(error, info)
                 },
@@ -186,19 +186,39 @@ const engineError = (
  * either phase. A closed engine refuses the render with `ENGINE_CLOSED`.
  */
 const withEngine = async <T>(
+    element: ReactNode,
     options: RenderToPdfOptions,
-    run: (engine: EngineInternals, signal: AbortSignal) => Promise<T>,
+    run: (
+        engine: EngineInternals,
+        signal: AbortSignal,
+        rendered: RenderedMarkup,
+    ) => Promise<T>,
 ): Promise<T> => {
     checkTimeout(options.timeoutMs)
     throwIfAborted(options.signal)
     const engine = internalsOf(options.engine ?? (await getDefaultEngine()))
     const limit = deadline(options.signal, options.timeoutMs)
     try {
-        return await engine.lifecycle.run(limit.signal, (signal) =>
-            run(engine, signal),
-        )
+        return await engine.lifecycle.run(limit?.signal, async (signal) => {
+            // Older React versions may leave a listener on the prerender signal.
+            const prerender =
+                signal === engine.lifecycle.closeSignal
+                    ? deadline(signal, undefined)
+                    : undefined
+            let rendered: RenderedMarkup
+            try {
+                rendered = await renderMarkup(
+                    element,
+                    prerender?.signal ?? signal,
+                )
+            } finally {
+                prerender?.clear()
+            }
+            throwIfAborted(signal)
+            return run(engine, signal, rendered)
+        })
     } finally {
-        limit.clear()
+        limit?.clear()
     }
 }
 
@@ -219,15 +239,20 @@ export async function renderToPdf(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
-    return withEngine(options, async ({ backend, lifecycle }, signal) => {
-        const rendered = await renderMarkup(element, signal)
-        try {
-            const pdf = lifecycle.track(backend.renderMarkup(rendered, signal))
-            return pdfBytes(await raceAbort(pdf, signal))
-        } catch (error) {
-            throw engineError(error, rendered, backend)
-        }
-    })
+    return withEngine(
+        element,
+        options,
+        async ({ backend, lifecycle }, signal, rendered) => {
+            try {
+                const pdf = lifecycle.track(
+                    backend.renderMarkup(rendered, signal),
+                )
+                return pdfBytes(await raceAbort(pdf, signal))
+            } catch (error) {
+                throw engineError(error, rendered, backend)
+            }
+        },
+    )
 }
 
 /**
@@ -238,15 +263,18 @@ export async function renderToPdfDetailed(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
-    return withEngine(options, async ({ backend, lifecycle }, signal) => {
-        const rendered = await renderMarkup(element, signal)
-        try {
-            const result = lifecycle.track(
-                backend.renderMarkupDetailed(rendered, signal),
-            )
-            return toRenderResult(await raceAbort(result, signal))
-        } catch (error) {
-            throw engineError(error, rendered, backend)
-        }
-    })
+    return withEngine(
+        element,
+        options,
+        async ({ backend, lifecycle }, signal, rendered) => {
+            try {
+                const result = lifecycle.track(
+                    backend.renderMarkupDetailed(rendered, signal),
+                )
+                return toRenderResult(await raceAbort(result, signal))
+            } catch (error) {
+                throw engineError(error, rendered, backend)
+            }
+        },
+    )
 }

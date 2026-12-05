@@ -38,6 +38,7 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
+    const lifecycle = new EngineLifecycle()
     const loadingBackend = loadBackend(options.backend ?? 'auto', {
         module: options.wasmModule,
         assetBaseUrl: prepared.assetBaseUrl,
@@ -51,7 +52,10 @@ export async function createEngine(
             loadingFonts,
             loadingBackend,
         ])
-        backend = createBackend({ ...prepared.settings, defaultFonts })
+        backend = createBackend(
+            { ...prepared.settings, defaultFonts },
+            lifecycle.closeSignal,
+        )
     } catch (error) {
         // Font read errors take precedence even when the binding fails first.
         await loadingFonts
@@ -61,7 +65,6 @@ export async function createEngine(
         prepared.themeWarnings,
         backend.themeWarnings,
     )
-    const lifecycle = new EngineLifecycle()
 
     const render = (
         input: RenderInput,
@@ -72,9 +75,9 @@ export async function createEngine(
             const { document, locate } = await prepare(input, call)
             throwIfAborted(call)
             try {
-                const pdf = lifecycle.track(
-                    backend.render(encodeDocument(document), call),
-                )
+                const encoded = encodeDocument(document)
+                throwIfAborted(call)
+                const pdf = lifecycle.track(backend.render(encoded, call))
                 return pdfBytes(await raceAbort(pdf, call))
             } catch (error) {
                 return rethrow(error, locate)
@@ -90,8 +93,10 @@ export async function createEngine(
             const { document, locate } = await prepare(input, call)
             throwIfAborted(call)
             try {
+                const encoded = encodeDocument(document)
+                throwIfAborted(call)
                 const result = lifecycle.track(
-                    backend.renderDetailed(encodeDocument(document), call),
+                    backend.renderDetailed(encoded, call),
                 )
                 return toRenderResult(await raceAbort(result, call), locate)
             } catch (error) {

@@ -31,17 +31,27 @@ const nativeTheme = ({
 export function createNativeBackend(
     binding: NativeBinding,
     { fonts, defaultFonts, theme, ...options }: BackendOptions,
+    closeSignal?: AbortSignal,
 ): Backend {
     assertIrVersion('native', binding.irVersion())
     const native = new binding.NativeEngine([...fonts], [...defaultFonts], {
         ...options,
         ...(theme === undefined ? {} : { theme: nativeTheme(theme) }),
     })
+    let closeToken: NativeCancelToken | undefined
+    if (closeSignal !== undefined) {
+        const token = new binding.NativeCancelToken()
+        const onClose = (): void => token.cancel()
+        if (closeSignal.aborted) onClose()
+        else closeSignal.addEventListener('abort', onClose, { once: true })
+        closeToken = token
+    }
     const cancellable = async <T>(
         signal: AbortSignal | undefined,
         run: (token: NativeCancelToken | undefined) => Promise<T>,
     ): Promise<T> => {
-        if (signal === undefined) return run(undefined)
+        if (signal === undefined || signal === closeSignal)
+            return run(closeToken)
         const token = new binding.NativeCancelToken()
         const onAbort = (): void => token.cancel()
         if (signal.aborted) token.cancel()

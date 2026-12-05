@@ -58,7 +58,8 @@ export function deadline(
     signal: AbortSignal | undefined,
     timeoutMs: number | undefined,
     subject = 'the render',
-): Deadline {
+): Deadline | undefined {
+    if (signal === undefined && timeoutMs === undefined) return undefined
     const controller = new AbortController()
     const abort = (reason: unknown): void => {
         if (!controller.signal.aborted) controller.abort(reason)
