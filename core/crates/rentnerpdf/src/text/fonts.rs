@@ -128,6 +128,8 @@ pub(super) enum GlyphColor {
 
 /// One parsed font: the shaping view and the PDF writer's view share the bytes.
 pub(crate) struct Face {
+    #[cfg(not(target_arch = "wasm32"))]
+    ascii_coverage: [u64; 2],
     pub(crate) shaper: Font,
     pub(crate) pdf: krilla::text::Font,
     /// The font file, shared with both views (and with SVG text).
@@ -350,7 +352,20 @@ impl Face {
             variable: !axes.is_empty(),
             color: color != GlyphColor::None,
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let ascii_coverage = {
+            let charmap = shaper.charmap();
+            let mut bits = [0_u64; 2];
+            for index in 0_u8..128 {
+                if charmap.map_unicode(char::from(index)).is_some() {
+                    bits[usize::from(index) / 64] |= 1_u64 << (index % 64);
+                }
+            }
+            bits
+        };
         Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            ascii_coverage,
             shaper,
             pdf,
             data,
@@ -377,6 +392,11 @@ impl Face {
     }
 
     pub(crate) fn covers_char(&self, c: char) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if c.is_ascii() {
+            let index = c as usize;
+            return self.ascii_coverage[index / 64] & (1_u64 << (index % 64)) != 0;
+        }
         self.shaper.charmap().map_unicode(c).is_some()
     }
 
@@ -396,4 +416,35 @@ fn family_name(font: &Font) -> String {
         .map(|name| name.name().chars().collect::<String>())
         .find(|name| !name.trim().is_empty())
         .unwrap_or_default()
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::{FontOrigin, FontRegistry};
+
+    #[test]
+    #[allow(clippy::expect_used, reason = "both font fixtures register")]
+    fn entire_ascii_range_matches_the_original_character_map() {
+        let fixtures = [
+            include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf")
+                .as_slice(),
+        ];
+        let mut registry = FontRegistry::default();
+        for bytes in fixtures {
+            let id = registry
+                .register(bytes.to_vec(), FontOrigin::User)
+                .expect("licensed font fixture");
+            let face = registry.face(id).expect("newly registered face");
+            let original = face.shaper.charmap();
+            for byte in 0_u8..128 {
+                let c = char::from(byte);
+                assert_eq!(
+                    face.covers_char(c),
+                    original.map_unicode(c).is_some(),
+                    "{c:?}"
+                );
+            }
+        }
+    }
 }
