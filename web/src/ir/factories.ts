@@ -220,7 +220,7 @@ export function document(
         documentMeta === undefined
             ? { v: IR_VERSION, pages: [...pages] }
             : { v: IR_VERSION, meta: documentMeta, pages: [...pages] }
-    const { standard, attachments, facturX, tagged } = attributes
+    const { standard, attachments, formFields, facturX, tagged } = attributes
     if (standard !== undefined) {
         result.standards =
             typeof standard === 'string' ? [standard] : [...standard]
@@ -229,6 +229,12 @@ export function document(
         result.attachments = attachments.map(attachmentOf)
     }
     if (facturX !== undefined) result.facturX = { ...facturX }
+    if (formFields !== undefined) {
+        result.formFields = Array.from(formFields, (field) => ({
+            ...field,
+            rect: { ...field.rect },
+        }))
+    }
     if (tagged !== undefined) result.tagged = tagged
     return result
 }

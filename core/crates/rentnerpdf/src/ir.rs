@@ -5,6 +5,7 @@
 //! PDF points (1/72 in). The IR becomes stable with package version 1.0.0.
 
 mod fields;
+mod form;
 mod standard;
 mod style;
 mod table;
@@ -22,6 +23,7 @@ pub use fields::{
     MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat, PageReferenceField,
     PageScope, Placeholder, TextContent, TextPart, TotalPagesField,
 };
+pub use form::{FormField, FormRect};
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
@@ -81,6 +83,14 @@ pub struct Document {
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<Attachment>>", optional))]
     pub attachments: Vec<Attachment>,
+    /// Text and checkbox widgets on 1-based physical output pages. Within
+    /// each page they follow its links, in declaration order.
+    #[serde(default, rename = "formFields")]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(as = "Option<Vec<FormField>>", rename = "formFields", optional)
+    )]
+    pub form_fields: Vec<FormField>,
     /// The Factur-X / ZUGFeRD descriptor in the XMP metadata.
     #[serde(default, with = "crate::ir::present")]
     #[serde(rename = "facturX")]
@@ -89,7 +99,8 @@ pub struct Document {
     /// Writes a tagged PDF: a structure tree in reading order (headings,
     /// paragraphs, lists, tables with their headers, figures with alt
     /// text, links), with headers, footers, page numbers and decoration
-    /// marked as artifacts. Default `false`; the standards `pdf-ua-1`,
+    /// marked as artifacts. Defaults to true for documents with form fields
+    /// and false otherwise. The standards `pdf-ua-1`,
     /// `pdf-a-1a`, `pdf-a-2a` and `pdf-a-3a` imply it.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
@@ -101,7 +112,7 @@ impl Document {
     /// accessible PDF/A level).
     #[must_use]
     pub fn is_tagged(&self) -> bool {
-        self.tagged == Some(true)
+        self.tagged.unwrap_or(!self.form_fields.is_empty())
             || self
                 .standards
                 .iter()

@@ -91,6 +91,63 @@ pub(crate) fn decode_markup(
     Ok(document)
 }
 
+fn check_form_fields(fields: &[crate::ir::FormField], limits: &Limits) -> Result<(), Error> {
+    let mut field_names = std::collections::HashSet::with_capacity(fields.len());
+    for (index, field) in fields.iter().enumerate() {
+        let (name, label, page, rect) = field.placement();
+        let path = format!("formFields[{index}]");
+        if name.trim().is_empty() || name.contains('.') || name.chars().any(char::is_control) {
+            return Err(invalid(
+                "a form field needs a nonblank name without periods or control characters",
+                format!("{path}.name"),
+            ));
+        }
+        if !field_names.insert(name) {
+            return Err(invalid("duplicate form field name", format!("{path}.name")));
+        }
+        if label.trim().is_empty() || label.chars().any(char::is_control) {
+            return Err(invalid(
+                "a form field needs an accessible label without control characters",
+                format!("{path}.label"),
+            ));
+        }
+        if page == 0 {
+            return Err(invalid(
+                "physical page numbers start at 1",
+                format!("{path}.page"),
+            ));
+        }
+        if !(rect.x >= 0.0
+            && rect.y >= 0.0
+            && rect.width > 0.0
+            && rect.height > 0.0
+            && rect.x + rect.width > rect.x
+            && rect.y + rect.height > rect.y)
+        {
+            return Err(invalid(
+                "a field rectangle needs nonnegative coordinates and positive dimensions",
+                format!("{path}.rect"),
+            ));
+        }
+        if let crate::ir::FormField::Text { value, .. } = field {
+            if value.len() > limits.max_text_bytes {
+                return Err(Error::new(
+                    ErrorCode::LimitExceeded,
+                    "form field value exceeds the text byte limit",
+                )
+                .at(format!("{path}.value")));
+            }
+            if value.chars().any(char::is_control) {
+                return Err(invalid(
+                    "a single-line text field value cannot contain control characters",
+                    format!("{path}.value"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_sizes(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
     limits.check_input_sizes(input.len(), assets.iter().map(Vec::len))
 }
@@ -156,6 +213,13 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
         ..bounds
     };
     let mut nodes = 0;
+    count_parts(
+        document.form_fields.len(),
+        &mut nodes,
+        &"formFields",
+        limits,
+    )?;
+    check_form_fields(&document.form_fields, limits)?;
     for (index, page) in document.pages.iter().enumerate() {
         let path = &format_args!("pages[{index}]");
         if let PageSize::Custom(custom) = page.size

@@ -231,6 +231,7 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
         channel: None,
         standards: Vec::new(),
         attachments: Vec::new(),
+        form_fields: Vec::new(),
         factur_x: None,
         tagged: None,
     };
@@ -246,6 +247,7 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
             "creator" => set(&mut meta.creator, values::string(value)),
             "creation-date" => set(&mut meta.creation_date, values::string(value)),
             "standards" => values::json(value).map(|standards| document.standards = standards),
+            "form-fields" => values::json(value).map(|fields| document.form_fields = fields),
             "attachments" => {
                 values::json(value).map(|attachments| document.attachments = attachments)
             }

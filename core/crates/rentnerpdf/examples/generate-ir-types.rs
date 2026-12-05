@@ -18,6 +18,7 @@ use rentnerpdf::ir::{
     TextContent, TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle, TotalPagesField,
     VerticalAlign, ViewNode, XmpProperty, XmpSchema, XmpValue,
 };
+use rentnerpdf::ir::{FormField, FormRect};
 use ts_rs::{Config, TS};
 
 fn main() -> std::io::Result<()> {
@@ -30,6 +31,8 @@ fn main() -> std::io::Result<()> {
         XmpValue::decl(&config),
         Standard::decl(&config),
         Attachment::decl(&config),
+        FormField::decl(&config),
+        FormRect::decl(&config),
         Relationship::decl(&config),
         FacturX::decl(&config),
         FacturXLevel::decl(&config),

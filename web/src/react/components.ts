@@ -175,11 +175,12 @@ const documentFields = (
     registry: RenderRegistry,
     attributes: DocumentAttributes,
 ): Record<string, unknown> => {
-    const { meta, standards, attachments, facturX, tagged } =
+    const { meta, standards, attachments, formFields, facturX, tagged } =
         document(attributes)
     const fields: Record<string, unknown> = {
         ...meta,
         standards,
+        formFields,
         facturX,
         tagged,
     }

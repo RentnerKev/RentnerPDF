@@ -20,6 +20,11 @@ standards?: ReadonlyArray<Standard>,
  */
 attachments?: ReadonlyArray<Attachment>, 
 /**
+ * Text and checkbox widgets on 1-based physical output pages. Within
+ * each page they follow its links, in declaration order.
+ */
+formFields?: ReadonlyArray<FormField>, 
+/**
  * The Factur-X / ZUGFeRD descriptor in the XMP metadata.
  */
 facturX?: FacturX, 
@@ -27,7 +32,8 @@ facturX?: FacturX,
  * Writes a tagged PDF: a structure tree in reading order (headings,
  * paragraphs, lists, tables with their headers, figures with alt
  * text, links), with headers, footers, page numbers and decoration
- * marked as artifacts. Default `false`; the standards `pdf-ua-1`,
+ * marked as artifacts. Defaults to true for documents with form fields
+ * and false otherwise. The standards `pdf-ua-1`,
  * `pdf-a-1a`, `pdf-a-2a` and `pdf-a-3a` imply it.
  */
 tagged?: boolean, };
@@ -139,6 +145,10 @@ relationship?: Relationship,
  * `creationDate`.
  */
 modificationDate?: string, };
+
+export type FormField = { "type": "text", name: string, label: string, page: number, rect: FormRect, value?: string, } | { "type": "checkbox", name: string, label: string, page: number, rect: FormRect, checked?: boolean, };
+
+export type FormRect = { x: number, y: number, width: number, height: number, };
 
 export type Relationship = "Source" | "Data" | "Alternative" | "Supplement" | "Unspecified";
 
