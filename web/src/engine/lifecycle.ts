@@ -5,6 +5,7 @@
 // whose `cause` is the `ENGINE_CLOSED` error; and the backend is released
 // once the work it was given has stopped. The React path goes through the
 // same lifecycle as the engine it renders with.
+import { subscribeAbort } from './abort.ts'
 import { RentnerPdfError } from './errors.ts'
 
 /**
@@ -30,25 +31,19 @@ export interface EngineCall {
 }
 
 export class EngineLifecycle {
-    #closed = false
     #closing: Promise<void> | undefined
     readonly #closeController = new AbortController()
-    readonly #calls = new Set<AbortController>()
-    readonly #work = new Set<Promise<unknown>>()
-
-    /** Whether `close()` was called. */
-    get closed(): boolean {
-        return this.#closed
-    }
-
     /** The shared signal of calls with no caller signal. */
-    get closeSignal(): AbortSignal {
-        return this.#closeController.signal
+    readonly closeSignal: AbortSignal = this.#closeController.signal
+    readonly #closeCall: EngineCall = {
+        signal: this.closeSignal,
+        end: () => undefined,
     }
+    readonly #work = new Set<Promise<unknown>>()
 
     /** Throws `ENGINE_CLOSED` once `close()` was called. */
     assertOpen(): void {
-        if (this.#closed) {
+        if (this.#closing !== undefined) {
             throw closedError('the engine is closed; create a new engine')
         }
     }
@@ -59,19 +54,18 @@ export class EngineLifecycle {
      */
     begin(signal: AbortSignal | undefined): EngineCall {
         this.assertOpen()
-        if (signal === undefined) {
-            return { signal: this.closeSignal, end: () => undefined }
-        }
+        if (signal === undefined) return this.#closeCall
         const controller = new AbortController()
-        const onAbort = (): void => controller.abort(signal.reason)
-        if (signal.aborted) controller.abort(signal.reason)
-        else signal.addEventListener('abort', onAbort, { once: true })
-        this.#calls.add(controller)
+        const close = this.closeSignal
+        const onAbort = (): void =>
+            controller.abort(signal.aborted ? signal.reason : close.reason)
+        const endSignal = subscribeAbort(signal, onAbort)
+        const endClose = subscribeAbort(close, onAbort)
         return {
             signal: controller.signal,
             end: () => {
-                this.#calls.delete(controller)
-                signal.removeEventListener('abort', onAbort)
+                endSignal()
+                endClose()
             },
         }
     }
@@ -81,10 +75,6 @@ export class EngineLifecycle {
         signal: AbortSignal | undefined,
         call: (signal: AbortSignal) => Promise<T>,
     ): Promise<T> {
-        if (signal === undefined) {
-            this.assertOpen()
-            return call(this.closeSignal)
-        }
         const current = this.begin(signal)
         try {
             return await call(current.signal)
@@ -113,26 +103,13 @@ export class EngineLifecycle {
      */
     close(release: () => void): Promise<void> {
         if (this.#closing !== undefined) return this.#closing
-        this.#closed = true
         // Publish the promise before notifying listeners that may call close().
-        this.#closing = Promise.resolve().then(() => this.#release(release))
-        const reason = closedError('the engine was closed while the call ran')
-        this.#closeController.abort(reason)
-        for (const controller of this.#calls) {
-            controller.abort(reason)
-        }
-        this.#calls.clear()
+        this.#closing = Promise.allSettled(this.#work)
+            .then(release)
+            .catch(() => undefined)
+        this.#closeController.abort(
+            closedError('the engine was closed while the call ran'),
+        )
         return this.#closing
-    }
-
-    async #release(release: () => void): Promise<void> {
-        await Promise.allSettled(this.#work)
-        try {
-            release()
-        } catch {
-            // The backends release without throwing; should one fail, its
-            // engine is unusable all the same and there is nothing left to
-            // retry, so `close()` still resolves.
-        }
     }
 }

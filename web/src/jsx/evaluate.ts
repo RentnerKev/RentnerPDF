@@ -908,14 +908,9 @@ export async function evaluate(
 ): Promise<Evaluated> {
     throwIfAborted(signal)
     const evaluation: Evaluation = { sync: false, elements: undefined, signal }
-    const items = evaluateNode(element, null, evaluation)
-    if (items instanceof Promise) {
-        const resolved = await (signal === undefined
-            ? items
-            : raceAbort(items, signal))
-        return finish(resolved, evaluation)
-    }
-    if (signal !== undefined) {
+    let items = evaluateNode(element, null, evaluation)
+    if (items instanceof Promise) items = await raceAbort(items, signal)
+    else if (signal !== undefined) {
         // The caller can still abort immediately after starting a synchronous tree.
         await evaluationCheckpoint
         throwIfAborted(signal)
