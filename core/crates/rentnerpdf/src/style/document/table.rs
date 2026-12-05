@@ -27,7 +27,8 @@ use crate::style::units::Length;
 use crate::style::utilities::parse_track_list;
 use crate::style::variant::{Conditions, NodeContext};
 use crate::table::{
-    DataRow, DataRows, TableGrid, TotalsRow, data_row_places, row_cells, totals_cells, value_text,
+    DataRow, DataRows, TableGrid, TotalsRow, data_row_places, displayed_value, row_cells,
+    totals_cells,
 };
 use crate::warning::{Warning, WarningCode};
 
@@ -158,17 +159,13 @@ impl Styler<'_> {
         let count = row.children.len();
         for (index, cell) in row_cells(row).enumerate() {
             let col = cols.next().unwrap_or(0);
-            let format = table
-                .columns
-                .get(col)
-                .and_then(|column| column.format.as_ref());
             let at = CellAt {
                 path: &format!("{row_path}.children[{index}]"),
                 col,
                 index,
                 count,
                 column_classes: None,
-                text: value_text(cell, format).is_some(),
+                text: displayed_value(cell).is_some(),
             };
             self.cell(table, cell, &at, &row_inherited, nodes)?;
         }

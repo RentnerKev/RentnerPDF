@@ -21,7 +21,7 @@ use crate::ir::{
 };
 use crate::limits::Limits;
 use crate::table::{
-    MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, Section, TableGrid, row_cells,
+    MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, Section, row_cells, table_columns,
 };
 
 /// The most columns a table has, as wide as the widest column span.
@@ -303,6 +303,10 @@ fn check_classes(
             ),
         )
         .at(field()));
+    }
+    // Each class needs at least one byte, with at least one byte between classes.
+    if class_name.len().div_ceil(2) <= limits.max_classes {
+        return Ok(());
     }
     let classes = class_name.split_whitespace().count();
     if classes > limits.max_classes {
@@ -725,6 +729,7 @@ fn check_table(
             ));
         }
     }
+    let mut has_row_spans = false;
     for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
         let row_path = &format_args!("{path}.children[{row_index}]");
         count_node(row_path, depth + 1, nodes, limits)?;
@@ -750,13 +755,14 @@ fn check_table(
                     format!("{cell_path}.colSpan"),
                 ));
             }
-            if let Some(span) = cell.row_span
-                && !(1..=MAX_ROW_SPAN).contains(&span)
-            {
-                return Err(invalid(
-                    format!("rowSpan is {span}, it must be 1 to {MAX_ROW_SPAN}"),
-                    format!("{cell_path}.rowSpan"),
-                ));
+            if let Some(span) = cell.row_span {
+                if !(1..=MAX_ROW_SPAN).contains(&span) {
+                    return Err(invalid(
+                        format!("rowSpan is {span}, it must be 1 to {MAX_ROW_SPAN}"),
+                        format!("{cell_path}.rowSpan"),
+                    ));
+                }
+                has_row_spans |= span > 1;
             }
             if let Some(value) = cell.value
                 && !(-MAX_VALUE..=MAX_VALUE).contains(&value)
@@ -779,7 +785,10 @@ fn check_table(
             count_nodes(&cell.children, cell_path, depth + 3, nodes, bounds)?;
         }
     }
-    let columns = TableGrid::new(table).columns;
+    if !has_row_spans {
+        return Ok(());
+    }
+    let columns = table_columns(table);
     if columns > MAX_TABLE_COLUMNS {
         return Err(Error::new(
             ErrorCode::LimitExceeded,

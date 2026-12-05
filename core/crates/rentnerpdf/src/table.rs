@@ -79,74 +79,95 @@ impl TableGrid {
     /// column not covered by a row span from above; row spans end at the
     /// end of their section.
     pub(crate) fn new(table: &TableNode) -> Self {
-        let mut order: Vec<(usize, Section)> = table
-            .children
-            .iter()
-            .enumerate()
-            .map(|(child, TableChild::Row(row))| (child, Section::of(row)))
-            .collect();
-        // A stable sort keeps document order within each section.
-        order.sort_by_key(|&(_, section)| section);
-        let mut rows = Vec::with_capacity(order.len());
+        let mut rows = Vec::with_capacity(table.children.len());
         let mut cells = vec![Vec::new(); table.children.len()];
-        let mut columns = table.columns.len();
-        let mut start = 0;
-        while start < order.len() {
-            let section = order[start].1;
-            let end = order[start..]
-                .iter()
-                .position(|&(_, other)| other != section)
-                .map_or(order.len(), |offset| start + offset);
-            // Columns covered by row spans from earlier rows of the section:
-            // the visual row index up to which each column stays covered.
-            let mut covered: Vec<usize> = Vec::new();
-            for (position, &(child, _)) in order[start..end].iter().enumerate() {
-                let row = start + position;
-                let TableChild::Row(row_node) = &table.children[child];
-                let mut col = 0;
-                for cell in row_cells(row_node) {
-                    while covered.get(col).is_some_and(|&until| until > row) {
-                        col += 1;
-                    }
-                    let col_span = usize::from(cell.col_span.unwrap_or(1).max(1));
-                    let row_span = usize::from(cell.row_span.unwrap_or(1).max(1)).min(end - row);
-                    // Decoding rejects more than `MAX_COL_SPAN` columns; the
-                    // bound keeps memory small until it does.
-                    let end_col = (col + col_span).min(GRID_GUARD);
-                    if covered.len() < end_col {
-                        covered.resize(end_col, 0);
-                    }
-                    for slot in covered
-                        .get_mut(col.min(end_col)..end_col)
-                        .unwrap_or(&mut [])
-                    {
-                        *slot = row + row_span;
-                    }
-                    cells[child].push(CellPlace {
-                        row,
-                        col,
-                        row_span,
-                        col_span,
-                    });
-                    col += col_span;
-                }
-                columns = columns.max(col);
-                rows.push(RowPlace {
-                    child,
-                    section,
-                    index_in_section: position,
-                    section_len: end - start,
-                });
-            }
-            columns = columns.max(covered.len());
-            start = end;
-        }
+        let columns = place_table(
+            table,
+            |row| rows.push(row),
+            |child, cell| cells[child].push(cell),
+        );
         Self {
             rows,
             cells,
             columns,
         }
     }
+}
+
+/// Counts columns with the same placement rules, without storing the grid.
+pub(crate) fn table_columns(table: &TableNode) -> usize {
+    place_table(table, |_| {}, |_, _| {})
+}
+
+fn place_table(
+    table: &TableNode,
+    mut place_row: impl FnMut(RowPlace),
+    mut place_cell: impl FnMut(usize, CellPlace),
+) -> usize {
+    let mut order: Vec<(usize, Section)> = table
+        .children
+        .iter()
+        .enumerate()
+        .map(|(child, TableChild::Row(row))| (child, Section::of(row)))
+        .collect();
+    // A stable sort keeps document order within each section.
+    order.sort_by_key(|&(_, section)| section);
+    let mut columns = table.columns.len();
+    let mut start = 0;
+    while start < order.len() {
+        let section = order[start].1;
+        let end = order[start..]
+            .iter()
+            .position(|&(_, other)| other != section)
+            .map_or(order.len(), |offset| start + offset);
+        // Columns covered by row spans from earlier rows of the section:
+        // the visual row index up to which each column stays covered.
+        let mut covered: Vec<usize> = Vec::new();
+        for (position, &(child, _)) in order[start..end].iter().enumerate() {
+            let row = start + position;
+            let TableChild::Row(row_node) = &table.children[child];
+            let mut col = 0;
+            for cell in row_cells(row_node) {
+                while covered.get(col).is_some_and(|&until| until > row) {
+                    col += 1;
+                }
+                let col_span = usize::from(cell.col_span.unwrap_or(1).max(1));
+                let row_span = usize::from(cell.row_span.unwrap_or(1).max(1)).min(end - row);
+                // Decoding rejects more than `MAX_COL_SPAN` columns; the
+                // bound keeps memory small until it does.
+                let end_col = (col + col_span).min(GRID_GUARD);
+                if covered.len() < end_col {
+                    covered.resize(end_col, 0);
+                }
+                for slot in covered
+                    .get_mut(col.min(end_col)..end_col)
+                    .unwrap_or(&mut [])
+                {
+                    *slot = row + row_span;
+                }
+                place_cell(
+                    child,
+                    CellPlace {
+                        row,
+                        col,
+                        row_span,
+                        col_span,
+                    },
+                );
+                col += col_span;
+            }
+            columns = columns.max(col);
+            place_row(RowPlace {
+                child,
+                section,
+                index_in_section: position,
+                section_len: end - start,
+            });
+        }
+        columns = columns.max(covered.len());
+        start = end;
+    }
+    columns
 }
 
 /// A row of a data table.
@@ -299,13 +320,18 @@ pub(crate) fn row_cells(row: &RowNode) -> impl ExactSizeIterator<Item = &CellNod
     row.children.iter().map(|RowChild::Cell(cell)| cell)
 }
 
+/// The value a cell displays when it has no child nodes.
+pub(crate) fn displayed_value(cell: &CellNode) -> Option<i64> {
+    if cell.children.is_empty() {
+        cell.value
+    } else {
+        None
+    }
+}
+
 /// The text a cell without children shows for its `value`.
 pub(crate) fn value_text(cell: &CellNode, format: Option<&NumberFormat>) -> Option<String> {
-    if !cell.children.is_empty() {
-        return None;
-    }
-    cell.value
-        .map(|value| format_value(i128::from(value), format))
+    displayed_value(cell).map(|value| format_value(i128::from(value), format))
 }
 
 /// Writes integer minor units with a [`NumberFormat`]: `-` for negative
