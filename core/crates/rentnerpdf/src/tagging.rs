@@ -8,6 +8,7 @@
 //! krilla's tag tree. Untagged documents skip all of it.
 
 use std::collections::HashSet;
+use std::fmt::Display;
 
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Document, Node, Standard, TableChild};
@@ -160,27 +161,29 @@ fn default_role(kind: Kind) -> Role {
     }
 }
 
-fn role_of(kind: Kind, role: Option<&str>) -> Role {
-    role.and_then(|role| parse(kind, role))
-        .unwrap_or_else(|| default_role(kind))
+fn effective_role(kind: Kind, parsed: Option<Role>, alt: Option<&str>) -> Role {
+    let role = parsed.unwrap_or_else(|| default_role(kind));
+    if role == Role::Figure && alt == Some("") {
+        Role::Artifact
+    } else {
+        role
+    }
+}
+
+fn role_fields(node: &Node) -> (Kind, Option<&str>, Option<&str>) {
+    match node {
+        Node::View(view) => (Kind::View, view.role.as_deref(), view.alt.as_deref()),
+        Node::Text(text) => (Kind::Text, text.role.as_deref(), text.alt.as_deref()),
+        Node::Image(image) => (Kind::Image, image.role.as_deref(), image.alt.as_deref()),
+        Node::Svg(svg) => (Kind::Image, svg.role.as_deref(), svg.alt.as_deref()),
+        Node::Table(table) => (Kind::Table, table.role.as_deref(), None),
+    }
 }
 
 /// The role of a content node. An empty `alt` marks a figure as decorative.
 pub(crate) fn node_role(node: &Node) -> Role {
-    match node {
-        Node::View(view)
-            if view.alt.as_deref() == Some("") && view.role.as_deref() == Some("figure") =>
-        {
-            Role::Artifact
-        }
-        Node::View(view) => role_of(Kind::View, view.role.as_deref()),
-        Node::Text(text) => role_of(Kind::Text, text.role.as_deref()),
-        Node::Image(image) if image.alt.as_deref() == Some("") => Role::Artifact,
-        Node::Image(image) => role_of(Kind::Image, image.role.as_deref()),
-        Node::Svg(svg) if svg.alt.as_deref() == Some("") => Role::Artifact,
-        Node::Svg(svg) => role_of(Kind::Image, svg.role.as_deref()),
-        Node::Table(table) => role_of(Kind::Table, table.role.as_deref()),
-    }
+    let (kind, explicit, alt) = role_fields(node);
+    effective_role(kind, explicit.and_then(|role| parse(kind, role)), alt)
 }
 
 /// The role a cell's `role` asks for; `None` takes the default of its row
@@ -223,10 +226,13 @@ pub(crate) fn check(document: &Document, strict: bool) -> Result<Vec<Warning>, E
         standard,
     };
     for (index, page) in document.pages.iter().enumerate() {
-        let path = format!("pages[{index}]");
-        checker.nodes(&page.children, &path, Context::Content)?;
+        checker.nodes(
+            &page.children,
+            &format_args!("pages[{index}]"),
+            Context::Content,
+        )?;
         for (slot, node) in page.regions() {
-            checker.node(node, &slot.path(index), Context::Artifact)?;
+            checker.node(node, &slot.display_path(index), Context::Artifact)?;
         }
     }
     Ok(checker.warnings)
@@ -267,44 +273,36 @@ enum Context {
     Artifact,
 }
 
-struct Checker {
+struct Checker<'a> {
     warnings: Vec<Warning>,
     /// Unknown roles reported so far.
-    roles: HashSet<String>,
+    roles: HashSet<&'a str>,
     strict: bool,
     /// The standard that requires alt text, if any.
     standard: Option<Standard>,
 }
 
-impl Checker {
-    fn nodes(&mut self, nodes: &[Node], parent: &str, context: Context) -> Result<(), Error> {
+impl<'a> Checker<'a> {
+    fn nodes(
+        &mut self,
+        nodes: &'a [Node],
+        parent: &dyn Display,
+        context: Context,
+    ) -> Result<(), Error> {
         for (index, node) in nodes.iter().enumerate() {
-            self.node(node, &format!("{parent}.children[{index}]"), context)?;
+            self.node(node, &format_args!("{parent}.children[{index}]"), context)?;
         }
         Ok(())
     }
 
-    fn node(&mut self, node: &Node, path: &str, context: Context) -> Result<(), Error> {
-        let (kind, role) = match node {
-            Node::View(view) => (Kind::View, view.role.as_deref()),
-            Node::Text(text) => (Kind::Text, text.role.as_deref()),
-            Node::Image(image) => (Kind::Image, image.role.as_deref()),
-            Node::Svg(svg) => (Kind::Image, svg.role.as_deref()),
-            Node::Table(table) => (Kind::Table, table.role.as_deref()),
-        };
-        self.role(kind, role, path)?;
-        let role = node_role(node);
+    fn node(&mut self, node: &'a Node, path: &dyn Display, context: Context) -> Result<(), Error> {
+        let (kind, explicit, alt) = role_fields(node);
+        let parsed = self.role(kind, explicit, path)?;
+        let role = effective_role(kind, parsed, alt);
         let inner = match (context, role) {
             (Context::Artifact, _) | (_, Role::Artifact) => Context::Artifact,
             (Context::Figure, _) => Context::Figure,
             (Context::Content, Role::Figure | Role::Standard(StandardRole::Formula)) => {
-                let alt = match node {
-                    Node::View(view) => view.alt.as_deref(),
-                    Node::Text(text) => text.alt.as_deref(),
-                    Node::Image(image) => image.alt.as_deref(),
-                    Node::Svg(svg) => svg.alt.as_deref(),
-                    Node::Table(_) => None,
-                };
                 if alt.is_none_or(|alt| alt.trim().is_empty()) {
                     self.missing_alt(kind, role, path)?;
                 }
@@ -319,9 +317,9 @@ impl Checker {
                 for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
                     for (cell_index, cell) in row_cells(row).enumerate() {
                         let cell_path =
-                            format!("{path}.children[{row_index}].children[{cell_index}]");
-                        self.role(Kind::Cell, cell.role.as_deref(), &cell_path)?;
-                        self.nodes(&cell.children, &cell_path, inner)?;
+                            &format_args!("{path}.children[{row_index}].children[{cell_index}]");
+                        self.role(Kind::Cell, cell.role.as_deref(), cell_path)?;
+                        self.nodes(&cell.children, cell_path, inner)?;
                     }
                 }
                 Ok(())
@@ -329,13 +327,19 @@ impl Checker {
         }
     }
 
-    /// Reports an unknown role, once per role.
-    fn role(&mut self, kind: Kind, role: Option<&str>, path: &str) -> Result<(), Error> {
+    /// Parses an explicit role, reporting unknown values once per role.
+    fn role(
+        &mut self,
+        kind: Kind,
+        role: Option<&'a str>,
+        path: &dyn Display,
+    ) -> Result<Option<Role>, Error> {
         let Some(role) = role else {
-            return Ok(());
+            return Ok(None);
         };
-        if parse(kind, role).is_some() || !self.roles.insert(role.to_owned()) {
-            return Ok(());
+        let parsed = parse(kind, role);
+        if parsed.is_some() || !self.roles.insert(role) {
+            return Ok(parsed);
         }
         let message = format!(
             "`{role}` is not a role of {}; it keeps its default role (roles: {})",
@@ -347,10 +351,10 @@ impl Checker {
         }
         self.warnings
             .push(Warning::new(WarningCode::UnknownRole, message).at(format!("{path}.role")));
-        Ok(())
+        Ok(None)
     }
 
-    fn missing_alt(&mut self, kind: Kind, role: Role, path: &str) -> Result<(), Error> {
+    fn missing_alt(&mut self, kind: Kind, role: Role, path: &dyn Display) -> Result<(), Error> {
         let (what, decoration) = match (kind, role) {
             (_, Role::Standard(StandardRole::Formula)) => ("a formula", "`role=\"artifact\"`"),
             (Kind::View, _) => ("a figure", "`alt=\"\"` or `role=\"artifact\"`"),
@@ -364,13 +368,13 @@ impl Checker {
                 ErrorCode::StandardViolation,
                 format!("{} needs alt text: {message}", standard.as_str()),
             )
-            .at(path));
+            .at(path.to_string()));
         }
         if self.strict {
-            return Err(Error::strict(WarningCode::MissingAltText, message).at(path));
+            return Err(Error::strict(WarningCode::MissingAltText, message).at(path.to_string()));
         }
         self.warnings
-            .push(Warning::new(WarningCode::MissingAltText, message).at(path));
+            .push(Warning::new(WarningCode::MissingAltText, message).at(path.to_string()));
         Ok(())
     }
 }

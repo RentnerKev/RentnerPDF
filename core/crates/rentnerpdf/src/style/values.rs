@@ -1,9 +1,12 @@
 //! Small CSS value helpers: top-level splitting, `var()` substitution and a
 //! linear `calc()` evaluator. No general CSS engine.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-use super::units::{Dimension, Length, Unit, UnitContext, parse_unit, split_number};
+use super::units::{
+    Dimension, Length, Unit, UnitContext, parse_dimension, parse_unit, split_number,
+};
 
 /// Maximum nesting of parentheses inside one value.
 const MAX_VALUE_DEPTH: usize = 16;
@@ -184,12 +187,18 @@ impl VarCache {
 }
 
 /// Resolves one value, optionally retaining successful variables for theme construction.
-pub(crate) fn substitute_vars<'a, 'b>(
-    text: &str,
+pub(crate) fn substitute_vars<'a, 'b, 'text>(
+    text: &'text str,
     lookup: &'b dyn Fn(&str) -> Option<&'a str>,
     max_depth: usize,
     cache: Option<&'b mut VarCache>,
-) -> Result<String, VarError> {
+) -> Result<Cow<'text, str>, VarError> {
+    if text.len() > MAX_VALUE_BYTES {
+        return Err(VarError::Budget);
+    }
+    if find_var_call(text).is_none() {
+        return Ok(Cow::Borrowed(text));
+    }
     let mut output = String::new();
     let mut resolver = Substitution {
         lookup,
@@ -198,7 +207,7 @@ pub(crate) fn substitute_vars<'a, 'b>(
         stack: Vec::new(),
     };
     resolver.expand(text, max_depth, &mut output)?;
-    Ok(output)
+    Ok(Cow::Owned(output))
 }
 
 struct Substitution<'a, 'b> {
@@ -351,7 +360,11 @@ enum Token<'a> {
 /// Evaluates a number, dimension or `calc()`/`min()`/`max()`/`clamp()` expression.
 /// Lengths stay linear (`pt + % + em`); `min`/`max`/`clamp` need absolute arguments.
 pub(crate) fn eval_quantity(text: &str, units: &UnitContext) -> Option<Quantity> {
-    let tokens = tokenize(text.trim(), units)?;
+    let text = text.trim();
+    if let Some(dimension) = parse_dimension(text) {
+        return dimension_quantity(dimension, units);
+    }
+    let tokens = tokenize(text, units)?;
     let mut parser = ExpressionParser {
         tokens: &tokens,
         position: 0,
@@ -359,6 +372,14 @@ pub(crate) fn eval_quantity(text: &str, units: &UnitContext) -> Option<Quantity>
     };
     let value = parser.sum()?;
     (parser.position == tokens.len()).then_some(value)
+}
+
+fn dimension_quantity(dimension: Dimension, units: &UnitContext) -> Option<Quantity> {
+    match dimension.unit {
+        Unit::Number => Some(Quantity::Number(dimension.value)),
+        Unit::Fr => None,
+        _ => dimension.to_length(units).map(Quantity::Length),
+    }
 }
 
 fn tokenize<'a>(text: &'a str, units: &UnitContext) -> Option<Vec<Token<'a>>> {
@@ -384,11 +405,8 @@ fn tokenize<'a>(text: &'a str, units: &UnitContext) -> Option<Vec<Token<'a>>> {
                 .find(|candidate: char| !(candidate.is_ascii_alphabetic() || candidate == '%'))
                 .unwrap_or(after_number.len());
             let (unit_text, after_unit) = after_number.split_at_checked(unit_len)?;
-            let quantity = match parse_unit(unit_text)? {
-                Unit::Number => Quantity::Number(value),
-                Unit::Fr => return None,
-                unit => Quantity::Length(Dimension { value, unit }.to_length(units)?),
-            };
+            let unit = parse_unit(unit_text)?;
+            let quantity = dimension_quantity(Dimension { value, unit }, units)?;
             tokens.push(Token::Value(quantity));
             rest = after_unit;
             continue;
@@ -586,7 +604,27 @@ fn fold_absolute(values: &[Quantity], combine: fn(f32, f32) -> f32) -> Option<Qu
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_VALUE_BYTES, Substitution, VarError, append_value};
+    use std::borrow::Cow;
+
+    use super::{MAX_VALUE_BYTES, Substitution, VarError, append_value, substitute_vars};
+
+    #[test]
+    fn substitution_borrows_literals_within_the_input_budget() {
+        let lookup = |_: &str| Some("3pt");
+        assert!(matches!(
+            substitute_vars("2pt", &lookup, 32, None),
+            Ok(Cow::Borrowed("2pt"))
+        ));
+        assert!(matches!(
+            substitute_vars("var(--x)", &lookup, 32, None),
+            Ok(Cow::Owned(value)) if value == "3pt"
+        ));
+        let oversized = "a".repeat(MAX_VALUE_BYTES + 1);
+        assert_eq!(
+            substitute_vars(&oversized, &lookup, 32, None),
+            Err(VarError::Budget)
+        );
+    }
 
     #[test]
     fn substitution_stops_at_the_work_and_output_bounds() {

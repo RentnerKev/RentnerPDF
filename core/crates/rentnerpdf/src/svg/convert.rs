@@ -582,15 +582,20 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 {
                     self.warn("markers are not supported; paths are drawn without them");
                 }
-                let bbox = path::bounds(&path).map(|(x, y, width, height)| Rect {
-                    x,
-                    y,
-                    width,
-                    height,
-                });
                 if !style.visible {
                     return Ok(());
                 }
+                let bounds = std::cell::OnceCell::new();
+                let bbox = || {
+                    *bounds.get_or_init(|| {
+                        path::bounds(&path).map(|(x, y, width, height)| Rect {
+                            x,
+                            y,
+                            width,
+                            height,
+                        })
+                    })
+                };
                 let mut fill = self.fill(style, bbox, viewport)?;
                 let mut stroke = self.stroke(style, bbox, viewport)?;
                 // One paint: the opacity applies to it directly.
@@ -606,6 +611,8 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     (None, None) => return Ok(()),
                     (Some(_), Some(_)) => {}
                 }
+                // A clip may reference another clip with object-bounding-box units.
+                let bbox = style.clip_path.as_ref().and_then(|_| bbox());
                 let item = PathItem { path, fill, stroke };
                 (vec![VectorOp::Path(item)], bbox)
             }
@@ -861,7 +868,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         &mut self,
         spec: &PaintSpec,
         style: &Style,
-        bbox: Option<Rect>,
+        bbox: impl FnOnce() -> Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<(Paint, f32)>, Error> {
         match spec {
@@ -902,7 +909,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     pub(super) fn fill(
         &mut self,
         style: &Style,
-        bbox: Option<Rect>,
+        bbox: impl FnOnce() -> Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<VectorFill>, Error> {
         let Some((paint, alpha)) = self.paint(&style.fill, style, bbox, viewport)? else {
@@ -919,7 +926,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     pub(super) fn stroke(
         &mut self,
         style: &Style,
-        bbox: Option<Rect>,
+        bbox: impl FnOnce() -> Option<Rect>,
         viewport: Viewport,
     ) -> Result<Option<VectorStroke>, Error> {
         let width = self.resolve(style.stroke_width, Axis::Diagonal, style, viewport) as f32;

@@ -1,5 +1,6 @@
 //! Value resolution for functional utilities.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::table::Emit;
@@ -46,16 +47,16 @@ pub(crate) struct Request<'r, 'a> {
 
 impl Request<'_, '_> {
     /// Text of an arbitrary value or variable with `var()` references resolved.
-    fn raw(&self) -> Result<Option<String>, UtilityError> {
+    fn raw(&self) -> Result<Option<Cow<'_, str>>, UtilityError> {
         let text = match self.value {
-            ValueSpec::Arbitrary { value, .. } => value.clone(),
+            ValueSpec::Arbitrary { value, .. } => value.as_ref(),
             ValueSpec::Variable { name, .. } => match self.theme.var(name) {
-                Some(value) => value.to_owned(),
+                Some(value) => value,
                 None => return invalid(format!("`{name}` is not defined in the theme")),
             },
             ValueSpec::None | ValueSpec::Named(_) => return Ok(None),
         };
-        match self.theme.substitute(&text) {
+        match self.theme.substitute(text) {
             Some(resolved) => Ok(Some(resolved)),
             None => invalid(format!("cannot resolve variables in `{text}`")),
         }
@@ -342,7 +343,7 @@ fn size(request: &Request<'_, '_>, kind: SizeKind) -> Result<Size, UtilityError>
         }
     }
     if let ValueSpec::Arbitrary { value, .. } = request.value {
-        match value.as_str() {
+        match value.as_ref() {
             "min-content" => return Ok(Size::MinContent),
             "max-content" => return Ok(Size::MaxContent),
             "fit-content" => return Ok(Size::FitContent),
@@ -426,12 +427,12 @@ fn text(request: &Request<'_, '_>) -> Resolved {
             Modifier::None => None,
             _ => Some(line_height_modifier(request)?),
         };
-        decls.push(Decl::FontSizePairs(FontSizePairs {
+        decls.push(Decl::FontSizePairs(Box::new(FontSizePairs {
             modifier_line_height,
             line_height: token.line_height,
             letter_spacing: token.letter_spacing,
             font_weight: token.font_weight,
-        }));
+        })));
         return Ok(decls);
     }
     if let Some(color) = color(request)? {
@@ -450,10 +451,10 @@ fn text(request: &Request<'_, '_>) -> Resolved {
             };
             return Ok(vec![
                 Decl::FontSize(length),
-                Decl::FontSizePairs(FontSizePairs {
+                Decl::FontSizePairs(Box::new(FontSizePairs {
                     modifier_line_height,
                     ..FontSizePairs::default()
-                }),
+                })),
             ]);
         }
         return invalid(format!("`{raw}` is neither a color nor a font size"));
@@ -560,9 +561,9 @@ fn leading(request: &Request<'_, '_>) -> Result<LineHeight, UtilityError> {
 
 /// `font-stretch-condensed`, `font-stretch-75%`, `font-stretch-[66.6%]`.
 fn font_stretch(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
-    let raw = match request.value {
+    let raw: Cow<'_, str> = match request.value {
         ValueSpec::None => return invalid("a value is required"),
-        ValueSpec::Named(key) => (*key).to_owned(),
+        ValueSpec::Named(key) => Cow::Borrowed(key),
         _ => request.raw()?.unwrap_or_default(),
     };
     parse_font_stretch(&raw).map_or_else(
@@ -735,9 +736,9 @@ fn grid_line(request: &Request<'_, '_>) -> Result<GridLine, UtilityError> {
         )
 }
 
-fn numeric_text(request: &Request<'_, '_>) -> Result<String, UtilityError> {
+fn numeric_text<'a>(request: &'a Request<'_, '_>) -> Result<Cow<'a, str>, UtilityError> {
     match request.value {
-        ValueSpec::Named(name) => Ok((*name).to_owned()),
+        ValueSpec::Named(name) => Ok(Cow::Borrowed(name)),
         ValueSpec::None => invalid("a value is required"),
         _ => Ok(request.raw()?.unwrap_or_default()),
     }

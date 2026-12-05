@@ -255,9 +255,14 @@ pub(crate) fn write(
                         .and_then(NonZeroU64::new);
                     match standard {
                         #[cfg(feature = "letterhead-redraw")]
-                        Some(standard) => {
-                            letterheads.draw(&mut surface, embedded, assets, standard, location)?
-                        }
+                        Some(standard) => letterheads.draw(
+                            &mut surface,
+                            embedded,
+                            assets,
+                            standard,
+                            location,
+                            cancel,
+                        )?,
                         // Refused while the assets were read.
                         #[cfg(not(feature = "letterhead-redraw"))]
                         Some(_) => {

@@ -160,23 +160,26 @@ impl Page {
     /// Every header and footer node of the template and its variants, in a
     /// fixed order: the template's header and footer, then those of `first`,
     /// `odd`, `even` and `last`.
-    pub(crate) fn regions(&self) -> Vec<(RegionSlot, &Node)> {
-        let mut slots = vec![
+    pub(crate) fn regions(&self) -> impl Iterator<Item = (RegionSlot, &Node)> {
+        let template = [
             (None, RegionKind::Header, self.header.as_deref()),
             (None, RegionKind::Footer, self.footer.as_deref()),
         ];
-        for kind in VariantKind::ALL {
-            if let Some(variant) = self.variant(kind) {
+        let variants = VariantKind::ALL
+            .into_iter()
+            .filter_map(|kind| Some((kind, self.variant(kind)?)))
+            .flat_map(|(kind, variant)| {
                 let header = variant.header.get().flatten().map(Box::as_ref);
                 let footer = variant.footer.get().flatten().map(Box::as_ref);
-                slots.push((Some(kind), RegionKind::Header, header));
-                slots.push((Some(kind), RegionKind::Footer, footer));
-            }
-        }
-        slots
+                [
+                    (Some(kind), RegionKind::Header, header),
+                    (Some(kind), RegionKind::Footer, footer),
+                ]
+            });
+        template
             .into_iter()
+            .chain(variants)
             .filter_map(|(variant, kind, node)| Some((RegionSlot { variant, kind }, node?)))
-            .collect()
     }
 
     /// Every letterhead of the template and its variants with its IR path.

@@ -7,7 +7,9 @@ use super::convert::{
 use super::gamut::oklab_to_srgb_mapped;
 use super::{Color, ColorKeyword, Rgba, parse_hex, parse_keyword};
 use crate::style::units::split_number;
-use crate::style::values::{function_arguments, split_top_level, split_whitespace_top_level};
+use crate::style::values::{
+    CssValueSyntax, function_arguments, split_top_level_with, split_whitespace_top_level,
+};
 
 /// Maximum nesting of `color-mix()`.
 const MAX_MIX_DEPTH: usize = 4;
@@ -69,6 +71,13 @@ fn invalid(text: &str) -> ColorError {
     ColorError::Invalid(text.to_owned())
 }
 
+fn lowercase<'a>(text: &str, buffer: &'a mut [u8]) -> Option<&'a str> {
+    let bytes = buffer.get_mut(..text.len())?;
+    bytes.copy_from_slice(text.as_bytes());
+    bytes.make_ascii_lowercase();
+    std::str::from_utf8(bytes).ok()
+}
+
 fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
     let text = text.trim();
     if let Some(hex) = text.strip_prefix('#') {
@@ -79,9 +88,11 @@ fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
         });
     }
     if let Some(open) = text.find('(') {
-        let name = text.get(..open).unwrap_or_default().to_ascii_lowercase();
-        let arguments = function_arguments(text, &name).ok_or_else(|| invalid(text))?;
-        return match name.as_str() {
+        let mut buffer = [0; "light-dark".len()];
+        let name = lowercase(text.get(..open).unwrap_or_default(), &mut buffer)
+            .ok_or_else(|| invalid(text))?;
+        let arguments = function_arguments(text, name).ok_or_else(|| invalid(text))?;
+        return match name {
             "rgb" | "rgba" => parse_rgb(arguments).ok_or_else(|| invalid(text)),
             "hsl" | "hsla" => parse_hsl(arguments).ok_or_else(|| invalid(text)),
             "oklch" => parse_oklch(arguments).ok_or_else(|| invalid(text)),
@@ -128,7 +139,8 @@ fn component(text: &str) -> Option<Component> {
     }
     let (value, unit) = split_number(text)?;
     let value = f64::from(value);
-    Some(match unit.to_ascii_lowercase().as_str() {
+    let mut buffer = [0; "grad".len()];
+    Some(match lowercase(unit, &mut buffer)? {
         "" => Component::Number(value),
         "%" => Component::Percent(value),
         "deg" => Component::Angle(value),
@@ -141,24 +153,26 @@ fn component(text: &str) -> Option<Component> {
 
 /// Splits modern (`a b c / alpha`) and legacy (`a, b, c, alpha`) argument lists.
 fn components(arguments: &str) -> Option<([Component; 3], Option<Component>)> {
-    let (main, alpha) = if arguments.contains(',') {
-        let parts = split_top_level(arguments, ',');
-        match parts.as_slice() {
-            [a, b, c] => (vec![*a, *b, *c], None),
-            [a, b, c, alpha] => (vec![*a, *b, *c], Some(*alpha)),
-            _ => return None,
+    let ([a, b, c], alpha) = if arguments.contains(',') {
+        let mut parts = split_top_level_with(arguments, ',', CssValueSyntax::Tailwind);
+        let main = [parts.next()?, parts.next()?, parts.next()?];
+        let alpha = parts.next();
+        if parts.next().is_some() {
+            return None;
         }
+        (main, alpha)
     } else {
-        let mut halves = split_top_level(arguments, '/').into_iter();
+        let mut halves = split_top_level_with(arguments, '/', CssValueSyntax::Tailwind);
         let main = halves.next()?;
         let alpha = halves.next();
         if halves.next().is_some() {
             return None;
         }
-        (split_whitespace_top_level(main), alpha)
-    };
-    let [a, b, c] = main.as_slice() else {
-        return None;
+        let parts = split_whitespace_top_level(main);
+        let [a, b, c] = parts.as_slice() else {
+            return None;
+        };
+        ([*a, *b, *c], alpha)
     };
     let alpha = match alpha {
         Some(alpha) => Some(component(alpha.trim())?),
@@ -267,26 +281,32 @@ enum MixSpace {
 /// `color-mix(in <space>, <color> [<p>], <color> [<p>])` with premultiplied alpha
 /// and shorter-hue interpolation (CSS Color 5 §2).
 fn parse_mix(arguments: &str, depth: usize) -> Result<Parsed, ColorError> {
-    let parts = split_top_level(arguments, ',');
-    let [space, first, second] = parts.as_slice() else {
+    let mut parts = split_top_level_with(arguments, ',', CssValueSyntax::Tailwind);
+    let (Some(space), Some(first), Some(second), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
         return Err(invalid(arguments));
     };
-    let space_words: Vec<&str> = space.split_whitespace().collect();
-    let space = match space_words.as_slice() {
-        ["in", name] | ["in", name, "shorter", "hue"] => match name.to_ascii_lowercase().as_str() {
-            "srgb" => MixSpace::Srgb,
-            "srgb-linear" => MixSpace::SrgbLinear,
-            "oklab" => MixSpace::Oklab,
-            "oklch" => MixSpace::Oklch,
-            other => {
-                return Err(ColorError::Unsupported(format!(
-                    "color-mix() in {other} is not supported"
-                )));
-            }
-        },
+    let mut words = space.split_whitespace();
+    let name = match (words.next(), words.next(), words.next(), words.next()) {
+        (Some("in"), Some(name), None, None) => name,
+        (Some("in"), Some(name), Some("shorter"), Some("hue")) if words.next().is_none() => name,
         _ => {
             return Err(ColorError::Unsupported(format!(
                 "color-mix() interpolation `{space}` is not supported"
+            )));
+        }
+    };
+    let mut buffer = [0; "srgb-linear".len()];
+    let space = match lowercase(name, &mut buffer) {
+        Some("srgb") => MixSpace::Srgb,
+        Some("srgb-linear") => MixSpace::SrgbLinear,
+        Some("oklab") => MixSpace::Oklab,
+        Some("oklch") => MixSpace::Oklch,
+        _ => {
+            let name = name.to_ascii_lowercase();
+            return Err(ColorError::Unsupported(format!(
+                "color-mix() in {name} is not supported"
             )));
         }
     };

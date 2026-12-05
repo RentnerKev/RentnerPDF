@@ -142,6 +142,7 @@ pub(super) fn has_bounded_png_metadata(bytes: &[u8]) -> bool {
         match kind {
             b"IEND" => return length == 0 && data.len() == 4,
             b"IDAT" => {}
+            b"PLTE" if length <= 768 => {}
             b"bKGD" | b"cHRM" | b"gAMA" | b"pHYs" | b"sBIT" | b"sRGB" if length <= 32 => {}
             _ => return false,
         }

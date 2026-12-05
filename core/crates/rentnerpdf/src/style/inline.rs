@@ -1,6 +1,8 @@
 //! Typed `style` objects to declarations. Shorthands come before longhands
 //! (`padding` before `paddingTop`), so the more specific property wins.
 
+use std::borrow::Cow;
+
 use super::color::{Color, parse_color};
 use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
@@ -61,7 +63,7 @@ type SizeProperty<'s> = (
 type TemplateProperty<'s> = (&'static str, Option<&'s str>, fn(GridTemplate) -> Decl);
 
 impl Parser<'_> {
-    fn css(&self, text: &str) -> Parsed<String> {
+    fn css<'a>(&self, text: &'a str) -> Parsed<Cow<'a, str>> {
         self.theme
             .substitute(text)
             .ok_or_else(|| format!("cannot resolve the variables in `{text}`"))

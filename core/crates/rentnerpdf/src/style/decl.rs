@@ -463,7 +463,7 @@ pub(crate) enum Decl {
     LineHeight(LineHeight),
     LetterSpacing(Length),
     /// Emitted by every font-size utility (`text-sm`, `text-sm/6`, `text-[10pt]`).
-    FontSizePairs(FontSizePairs),
+    FontSizePairs(Box<FontSizePairs>),
     TextAlign(TextAlign),
     TextDecorationLine(TextDecorationLine),
     TextDecorationColor(Color),

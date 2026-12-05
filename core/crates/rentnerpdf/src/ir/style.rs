@@ -4,14 +4,16 @@
 //! strings may use `var(--token)` from the theme. Invalid string values are
 //! `INVALID_VALUE` warnings, like invalid classes.
 
-use serde::Deserialize;
+use std::fmt;
+
+use serde::de::{Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer};
 
 /// A length: points as a number, or a CSS length as a string. Margins also
 /// take `"auto"`; sizes take `"auto"`, `"min-content"`, `"max-content"`,
 /// `"fit-content"` and, for maximum sizes, `"none"`.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(untagged)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum StyleLength {
     Points(f32),
     Css(String),
@@ -19,9 +21,8 @@ pub enum StyleLength {
 
 /// A line height: a number multiplies the font size (as in CSS); a string is
 /// a CSS length or `"normal"`.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(untagged)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum LineHeight {
     Multiplier(f32),
     Css(String),
@@ -29,12 +30,106 @@ pub enum LineHeight {
 
 /// A `font-stretch`: a number is a percentage (`75`); a string is a CSS
 /// keyword (`"condensed"`) or percentage (`"75%"`), 50 % to 200 %.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(untagged)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum FontStretch {
     Percent(f32),
     Css(String),
+}
+
+impl<'de> Deserialize<'de> for StyleLength {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(StyleValue("StyleLength", Self::Points, Self::Css))
+    }
+}
+
+impl<'de> Deserialize<'de> for LineHeight {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(StyleValue("LineHeight", Self::Multiplier, Self::Css))
+    }
+}
+
+impl<'de> Deserialize<'de> for FontStretch {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(StyleValue("FontStretch", Self::Percent, Self::Css))
+    }
+}
+
+/// Reads the scalar directly without buffering it to try both variants.
+struct StyleValue<T>(&'static str, fn(f32) -> T, fn(String) -> T);
+
+impl<T> StyleValue<T> {
+    fn invalid<E: Error>(&self) -> E {
+        E::custom(format_args!(
+            "data did not match any variant of untagged enum {}",
+            self.0
+        ))
+    }
+}
+
+impl<'de, T> Visitor<'de> for StyleValue<T> {
+    type Value = T;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a number or a string")
+    }
+
+    fn visit_f32<E: Error>(self, value: f32) -> Result<T, E> {
+        Ok((self.1)(value))
+    }
+
+    fn visit_f64<E: Error>(self, value: f64) -> Result<T, E> {
+        self.visit_f32(value as f32)
+    }
+
+    fn visit_i64<E: Error>(self, value: i64) -> Result<T, E> {
+        self.visit_f32(value as f32)
+    }
+
+    fn visit_u64<E: Error>(self, value: u64) -> Result<T, E> {
+        self.visit_f32(value as f32)
+    }
+
+    fn visit_str<E: Error>(self, value: &str) -> Result<T, E> {
+        self.visit_string(value.to_owned())
+    }
+
+    fn visit_string<E: Error>(self, value: String) -> Result<T, E> {
+        Ok((self.2)(value))
+    }
+
+    fn visit_char<E: Error>(self, _: char) -> Result<T, E> {
+        Err(self.invalid())
+    }
+
+    fn visit_bytes<E: Error>(self, value: &[u8]) -> Result<T, E> {
+        let value = std::str::from_utf8(value).map_err(|_| self.invalid())?;
+        self.visit_str(value)
+    }
+
+    fn visit_byte_buf<E: Error>(self, value: Vec<u8>) -> Result<T, E> {
+        let value = String::from_utf8(value).map_err(|_| self.invalid())?;
+        self.visit_string(value)
+    }
+
+    fn visit_bool<E: Error>(self, _: bool) -> Result<T, E> {
+        Err(self.invalid())
+    }
+
+    fn visit_unit<E: Error>(self) -> Result<T, E> {
+        Err(self.invalid())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut values: A) -> Result<T, A::Error> {
+        // Keep malformed-value errors and the position after a valid array.
+        while values.next_element::<IgnoredAny>()?.is_some() {}
+        Err(self.invalid())
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut values: A) -> Result<T, A::Error> {
+        while values.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+        Err(self.invalid())
+    }
 }
 
 /// Typed style properties of a page, view or text node.

@@ -226,6 +226,34 @@ fn redrawing_is_deterministic() {
 }
 
 #[test]
+fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards() {
+    let cached = engine();
+    let uncached = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
+        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
+        cache: rentnerpdf::CacheOptions {
+            max_image_bytes: 0,
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+    .expect("valid font");
+    let paths = letterhead_of(
+        "",
+        "q 30 35 200 170 re W n 0.3 0.6 0.9 rg 20 25 100 120 re f 1 0 0 RG 2 w [3 4] 1 d 40 40 m 160 160 l S Q",
+    );
+    for letterhead in [paths, fixture("pdf/letterhead.pdf"), feature_letterhead()] {
+        for standard in [r#""pdf-a-3b""#, r#""pdf-ua-1""#] {
+            let json = document(standard, 2);
+            let input = || RenderInput::new(json.as_bytes()).with_assets(vec![letterhead.clone()]);
+            let expected = uncached.render(input()).expect("uncached redraw");
+            for _ in 0..2 {
+                assert!(cached.render(input()).expect("cached redraw") == expected);
+            }
+        }
+    }
+}
+
+#[test]
 fn letterhead_fonts_must_be_embedded() {
     let letterhead = letterhead_of(
         "/Font<</F0<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>",

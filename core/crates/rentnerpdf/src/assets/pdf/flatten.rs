@@ -17,6 +17,11 @@
 //! (a native gradient or a sampled texture) and how a tiling pattern's
 //! cell is built.
 
+mod replay;
+
+pub(crate) use replay::{Recorder, ReplayCache};
+
+use std::collections::HashSet;
 use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -286,8 +291,8 @@ pub(crate) fn survey(pdf: &Pdf, index: usize, cap: u64) -> Facts {
         cap,
         depth: 0,
         page: page_box(width, height),
-        seen_masks: Vec::new(),
-        seen_tiles: Vec::new(),
+        seen_masks: HashSet::new(),
+        seen_tiles: HashSet::new(),
     };
     let reports = interpret(pdf, index, &mut survey);
     if reports.font && survey.facts.problem.is_none() {
@@ -303,8 +308,8 @@ struct Survey {
     depth: u32,
     page: Rect,
     /// Soft masks and pattern cells are built once per redraw.
-    seen_masks: Vec<u128>,
-    seen_tiles: Vec<(u128, bool)>,
+    seen_masks: HashSet<u128>,
+    seen_tiles: HashSet<(u128, bool)>,
 }
 
 impl Survey {
@@ -345,10 +350,9 @@ impl Survey {
             return;
         };
         let key = mask.cache_key();
-        if self.over() || self.seen_masks.contains(&key) {
+        if self.over() || !self.seen_masks.insert(key) {
             return;
         }
-        self.seen_masks.push(key);
         self.charge(OPERATION_WORK);
         self.nested(|survey| mask.interpret(survey));
     }
@@ -364,10 +368,9 @@ impl Survey {
             }
             Pattern::Tiling(tiling) => {
                 let key = (tiling.cache_key(), is_stroke);
-                if self.over() || self.seen_tiles.contains(&key) {
+                if self.over() || !self.seen_tiles.insert(key) {
                     return;
                 }
-                self.seen_tiles.push(key);
                 let Some(plan) = TilePlan::new(tiling) else {
                     if tiling.x_step != 0.0 && tiling.y_step != 0.0 {
                         self.facts.problem.get_or_insert(Problem::Tiles);
@@ -389,17 +392,18 @@ impl Survey {
         }
         self.path(path);
         self.mask(props.soft_mask.as_ref());
-        let strokes = match draw_mode {
-            DrawMode::Fill(_) => vec![None],
-            DrawMode::Stroke(stroke) => vec![Some(stroke.line_width)],
-            DrawMode::FillAndStroke(_, stroke) => vec![None, Some(stroke.line_width)],
-            DrawMode::Invisible => Vec::new(),
-        };
-        for width in strokes {
+        if matches!(draw_mode, DrawMode::Fill(_) | DrawMode::FillAndStroke(..)) {
             self.paint(
                 &props.paint,
-                || device_bbox(path, props.transform, width),
-                width.is_some(),
+                || device_bbox(path, props.transform, None),
+                false,
+            );
+        }
+        if let DrawMode::Stroke(stroke) | DrawMode::FillAndStroke(_, stroke) = draw_mode {
+            self.paint(
+                &props.paint,
+                || device_bbox(path, props.transform, Some(stroke.line_width)),
+                true,
             );
         }
     }

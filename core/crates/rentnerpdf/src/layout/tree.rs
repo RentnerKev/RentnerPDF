@@ -546,7 +546,7 @@ impl Builder<'_> {
             }
         }
 
-        for ((slot, node), region_style) in page.regions().into_iter().zip(&style.regions) {
+        for ((slot, node), region_style) in page.regions().zip(&style.regions) {
             let region_root = self.push(
                 &region_style.root,
                 role(0.0),

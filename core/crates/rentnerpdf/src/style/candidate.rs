@@ -1,6 +1,8 @@
 //! Splits one class token into variants, important flag, negative sign,
 //! root, value and modifier, following the Tailwind v4 candidate grammar.
 
+use std::borrow::Cow;
+
 /// Value part of a functional utility.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ValueSpec<'a> {
@@ -11,7 +13,7 @@ pub(crate) enum ValueSpec<'a> {
     /// `[42mm]` with `_` turned into spaces; optional type hint (`[length:…]`).
     Arbitrary {
         hint: Option<&'a str>,
-        value: String,
+        value: Cow<'a, str>,
     },
     /// `(--color-brand)`, optional type hint (`(length:--x)`).
     Variable {
@@ -25,7 +27,7 @@ pub(crate) enum ValueSpec<'a> {
 pub(crate) enum Modifier<'a> {
     None,
     Named(&'a str),
-    Arbitrary(String),
+    Arbitrary(Cow<'a, str>),
     Variable(&'a str),
 }
 
@@ -41,7 +43,10 @@ pub(crate) struct Candidate<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Base<'a> {
     /// `[orphans:3]`.
-    ArbitraryProperty { property: &'a str, value: String },
+    ArbitraryProperty {
+        property: &'a str,
+        value: Cow<'a, str>,
+    },
     /// Utility name without sign and important marker, for example `bg-red-500/50`.
     Utility(&'a str),
 }
@@ -55,8 +60,8 @@ pub(crate) enum CandidateError {
 }
 
 /// Splits `text` at `:` outside brackets and parentheses.
-fn split_variants(text: &str) -> Result<Vec<&str>, CandidateError> {
-    let mut parts = Vec::new();
+fn split_variants(text: &str) -> Result<(Vec<&str>, &str), CandidateError> {
+    let mut variants = Vec::new();
     let mut depth = 0usize;
     let mut start = 0;
     for (index, character) in text.char_indices() {
@@ -64,7 +69,7 @@ fn split_variants(text: &str) -> Result<Vec<&str>, CandidateError> {
             '[' | '(' => depth += 1,
             ']' | ')' => depth = depth.checked_sub(1).ok_or(CandidateError::Unbalanced)?,
             ':' if depth == 0 => {
-                parts.push(text.get(start..index).ok_or(CandidateError::Unbalanced)?);
+                variants.push(text.get(start..index).ok_or(CandidateError::Unbalanced)?);
                 start = index + 1;
             }
             _ => {}
@@ -73,20 +78,19 @@ fn split_variants(text: &str) -> Result<Vec<&str>, CandidateError> {
     if depth != 0 {
         return Err(CandidateError::Unbalanced);
     }
-    parts.push(text.get(start..).ok_or(CandidateError::Unbalanced)?);
-    Ok(parts)
+    let utility = text.get(start..).ok_or(CandidateError::Unbalanced)?;
+    Ok((variants, utility))
 }
 
 pub(crate) fn parse_candidate(
     token: &str,
     max_variants: usize,
 ) -> Result<Candidate<'_>, CandidateError> {
-    let mut parts = split_variants(token)?;
-    let utility = parts.pop().ok_or(CandidateError::Empty)?;
-    if parts.len() > max_variants {
+    let (variants, utility) = split_variants(token)?;
+    if variants.len() > max_variants {
         return Err(CandidateError::TooManyVariants);
     }
-    if utility.is_empty() || parts.iter().any(|variant| variant.is_empty()) {
+    if utility.is_empty() || variants.iter().any(|variant| variant.is_empty()) {
         return Err(CandidateError::Empty);
     }
     let (utility, trailing_important) = match utility.strip_suffix('!') {
@@ -104,7 +108,7 @@ pub(crate) fn parse_candidate(
     {
         let (property, value) = inner.split_once(':').ok_or(CandidateError::Unbalanced)?;
         return Ok(Candidate {
-            variants: parts,
+            variants,
             important,
             negative: false,
             base: Base::ArbitraryProperty {
@@ -121,7 +125,7 @@ pub(crate) fn parse_candidate(
         return Err(CandidateError::Empty);
     }
     Ok(Candidate {
-        variants: parts,
+        variants,
         important,
         negative,
         base: Base::Utility(utility),
@@ -129,7 +133,10 @@ pub(crate) fn parse_candidate(
 }
 
 /// Tailwind's arbitrary-value decoding: `_` is a space, `\_` a literal underscore.
-pub(crate) fn decode_arbitrary(value: &str) -> String {
+fn decode_arbitrary(value: &str) -> Cow<'_, str> {
+    if !value.contains('_') {
+        return Cow::Borrowed(value);
+    }
     let mut output = String::with_capacity(value.len());
     let mut characters = value.chars().peekable();
     while let Some(character) = characters.next() {
@@ -142,7 +149,7 @@ pub(crate) fn decode_arbitrary(value: &str) -> String {
             other => output.push(other),
         }
     }
-    output
+    Cow::Owned(output)
 }
 
 /// Splits `name/modifier` at the last `/` outside brackets and parentheses.

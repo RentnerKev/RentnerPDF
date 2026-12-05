@@ -3,6 +3,7 @@
 mod table;
 mod value;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use super::candidate::{Modifier, ValueSpec, split_bracket_value, split_modifier};
@@ -49,19 +50,23 @@ impl Registry {
         name: &str,
         negative: bool,
         theme: &Theme,
-    ) -> Result<Vec<Decl>, UtilityError> {
+    ) -> Result<Cow<'static, [Decl]>, UtilityError> {
         if !negative && let Some(decls) = self.statics.get(name) {
-            return Ok(decls.to_vec());
+            return Ok(Cow::Borrowed(decls));
         }
         let (name, modifier) = split_modifier(name);
         if let Some((root, value)) = split_bracket_value(name) {
             return match self.functionals.get(root) {
-                Some(functional) => self.apply(functional, &value, &modifier, negative, theme),
+                Some(functional) => self
+                    .apply(functional, &value, &modifier, negative, theme)
+                    .map(Cow::Owned),
                 None => Err(UtilityError::NotFound),
             };
         }
         if let Some(functional) = self.functionals.get(name) {
-            return self.apply(functional, &ValueSpec::None, &modifier, negative, theme);
+            return self
+                .apply(functional, &ValueSpec::None, &modifier, negative, theme)
+                .map(Cow::Owned);
         }
         // Longest root first, like Tailwind: `border-x-2` before `border` + `x-2`.
         let mut first_error = None;
@@ -82,7 +87,7 @@ impl Registry {
                 negative,
                 theme,
             ) {
-                Ok(decls) => return Ok(decls),
+                Ok(decls) => return Ok(Cow::Owned(decls)),
                 Err(error) => {
                     first_error.get_or_insert(error);
                 }

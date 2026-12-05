@@ -8,8 +8,9 @@ mod issue;
 mod options;
 mod source;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use super::color::{Color, parse_color};
 use super::decl::LineHeight;
@@ -61,6 +62,33 @@ static BUILT_IN: LazyLock<(ThemeSource, Vec<ThemeIssue>)> = LazyLock::new(|| {
         source.apply_css(read, Origin::BuiltIn);
     }
     (source, issues)
+});
+
+struct BuiltInColor {
+    value: &'static str,
+    parsed: OnceLock<Option<Color>>,
+}
+
+/// A custom theme can reuse a built-in color when its final resolved value
+/// exactly matches the built-in literal. Resets and variable resolution still
+/// run before this lookup, and the cache contains only built-in tokens.
+static BUILT_IN_COLORS: LazyLock<HashMap<&str, BuiltInColor>> = LazyLock::new(|| {
+    let source = &BUILT_IN.0;
+    source
+        .theme_names()
+        .into_iter()
+        .filter_map(|name| {
+            let key = name.strip_prefix("--color-")?;
+            let entry = source.lookup(name)?;
+            Some((
+                key,
+                BuiltInColor {
+                    value: &entry.value,
+                    parsed: OnceLock::new(),
+                },
+            ))
+        })
+        .collect()
 });
 
 /// A `--text-*` token with its paired properties.
@@ -210,9 +238,10 @@ impl Theme {
                 }
             }
         }
+        let vars = cache.into_values();
         let mut theme = Self {
             units,
-            vars: cache.into_values(),
+            vars: HashMap::new(),
             colors: HashMap::new(),
             spacing: None,
             spacing_named: HashMap::new(),
@@ -226,10 +255,10 @@ impl Theme {
             containers: HashMap::new(),
         };
         for name in source.theme_names() {
-            let Some(value) = theme.vars.get(name).cloned() else {
+            let Some(value) = vars.get(name) else {
                 continue;
             };
-            if !theme.classify(name, &value) {
+            if !theme.classify(name, value) {
                 issues.push(ThemeIssue::InvalidToken {
                     name: name.to_owned(),
                     value: value.chars().take(64).collect(),
@@ -239,12 +268,13 @@ impl Theme {
                 });
             }
         }
+        theme.vars = vars;
         theme.attach_text_properties();
         (theme, issues)
     }
 
-    fn length(&self, value: &str) -> Option<Length> {
-        match eval_quantity(value, &self.units) {
+    fn length(value: &str, units: &UnitContext) -> Option<Length> {
+        match eval_quantity(value, units) {
             Some(Quantity::Length(length)) => Some(length),
             Some(Quantity::Number(0.0)) => Some(Length::ZERO),
             _ => None,
@@ -257,20 +287,26 @@ impl Theme {
             return true;
         };
         if let Some(color) = key.strip_prefix("color-") {
-            return match parse_color(value) {
-                Ok(parsed) => {
+            let parsed = match BUILT_IN_COLORS.get(color) {
+                Some(built_in) if value == built_in.value => {
+                    *built_in.parsed.get_or_init(|| parse_color(value).ok())
+                }
+                _ => parse_color(value).ok(),
+            };
+            return match parsed {
+                Some(parsed) => {
                     self.colors.insert(color.into(), parsed);
                     true
                 }
-                Err(_) => false,
+                None => false,
             };
         }
         if key == "spacing" {
-            self.spacing = self.length(value);
+            self.spacing = Self::length(value, &self.units);
             return self.spacing.is_some();
         }
         if key == "radius" {
-            self.default_radius = self.length(value);
+            self.default_radius = Self::length(value, &self.units);
             return self.default_radius.is_some();
         }
         // Paired properties such as `--text-sm--line-height` are attached later;
@@ -278,14 +314,15 @@ impl Theme {
         if key.contains("--") || key.starts_with("text-shadow-") {
             return true;
         }
-        let length = self.length(value);
-        let insert_length = |map: &mut HashMap<Box<str>, Length>, token: &str| match length {
-            Some(parsed) => {
-                map.insert(token.into(), parsed);
-                true
-            }
-            None => false,
-        };
+        let units = self.units;
+        let insert_length =
+            |map: &mut HashMap<Box<str>, Length>, token: &str| match Self::length(value, &units) {
+                Some(parsed) => {
+                    map.insert(token.into(), parsed);
+                    true
+                }
+                None => false,
+            };
         if let Some(token) = key.strip_prefix("spacing-") {
             return insert_length(&mut self.spacing_named, token);
         }
@@ -299,7 +336,7 @@ impl Theme {
             return insert_length(&mut self.containers, token);
         }
         if let Some(token) = key.strip_prefix("text-") {
-            return match length {
+            return match Self::length(value, &units) {
                 Some(size) => {
                     self.text.insert(
                         token.into(),
@@ -365,7 +402,7 @@ impl Theme {
     }
 
     /// Resolves `var()` references in an arbitrary value against this theme.
-    pub(crate) fn substitute(&self, text: &str) -> Option<String> {
+    pub(crate) fn substitute<'a>(&self, text: &'a str) -> Option<Cow<'a, str>> {
         let lookup = |name: &str| self.vars.get(name).map(AsRef::as_ref);
         substitute_vars(text, &lookup, MAX_VAR_DEPTH, None).ok()
     }

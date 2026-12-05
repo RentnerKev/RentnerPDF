@@ -324,9 +324,9 @@ pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a
     Ok((page, debug))
 }
 
-pub(super) fn slot<'a>(attributes: Attributes<'a, '_>) -> Result<(SlotName, Debug<'a>), Error> {
+pub(super) fn slot(attributes: Attributes<'_, '_>) -> Result<SlotName, Error> {
     let mut slot = None;
-    let debug = read(Kind::Slot, attributes, |name, value| {
+    read(Kind::Slot, attributes, |name, value| {
         Some(match name {
             "name" => SlotName::parse(value)
                 .map(|name| slot = Some(name))
@@ -339,7 +339,7 @@ pub(super) fn slot<'a>(attributes: Attributes<'a, '_>) -> Result<(SlotName, Debu
             _ => return None,
         })
     })?;
-    Ok((require(Kind::Slot, slot, "name")?, debug))
+    require(Kind::Slot, slot, "name")
 }
 
 pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debug<'a>), Error> {

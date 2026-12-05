@@ -1,7 +1,7 @@
 //! Mapping OKLab/OKLCH colors into the sRGB gamut. Most saturated Tailwind v4
 //! shades are wide-gamut `oklch()` colors outside sRGB.
 
-use super::convert::{delta_e_ok, oklab_to_oklch, oklab_to_srgb, oklch_to_oklab, srgb_to_oklab};
+use super::convert::{delta_e_ok, oklab_to_oklch, oklab_to_srgb, srgb_to_oklab};
 
 const JND: f64 = 0.02;
 const EPSILON: f64 = 0.000_1;
@@ -37,13 +37,13 @@ fn css4_map(origin: [f64; 3]) -> [f64; 3] {
     if lightness <= 0.0 {
         return [0.0; 3];
     }
-    let to_rgb = |chroma: f64| oklab_to_srgb(oklch_to_oklab([lightness, chroma, hue]));
+    let hue = hue.to_radians();
+    let (cos_hue, sin_hue) = (hue.cos(), hue.sin());
+    let to_lab = |chroma: f64| [lightness, chroma * cos_hue, chroma * sin_hue];
+    let to_rgb = |chroma: f64| oklab_to_srgb(to_lab(chroma));
     let mut clipped = clip(to_rgb(chroma));
     let distance = |current_chroma: f64, clipped: [f64; 3]| {
-        delta_e_ok(
-            srgb_to_oklab(clipped),
-            oklch_to_oklab([lightness, current_chroma, hue]),
-        )
+        delta_e_ok(srgb_to_oklab(clipped), to_lab(current_chroma))
     };
     if distance(chroma, clipped) < JND {
         return clipped;

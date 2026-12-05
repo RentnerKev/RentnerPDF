@@ -32,7 +32,7 @@ pub(crate) enum VectorOp {
     PushOpacity(f32),
     Pop,
     Path(PathItem),
-    Text(TextItem),
+    Text(Box<TextItem>),
     Image(ImageItem),
 }
 

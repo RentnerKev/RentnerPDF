@@ -2,6 +2,7 @@
 //! after pagination (page numbers, references, counts and running markers).
 //! Content nodes set markers like CSS `string-set` and `string()`.
 
+use std::borrow::Cow;
 use std::fmt;
 
 use serde::de::value::MapAccessDeserializer;
@@ -38,15 +39,21 @@ impl TextContent {
     /// outline title or a marker's value.
     #[must_use]
     pub fn literal(&self) -> String {
+        self.literal_text().into_owned()
+    }
+
+    pub(crate) fn literal_text(&self) -> Cow<'_, str> {
         match self {
-            Self::Plain(text) => text.clone(),
-            Self::Parts(parts) => parts
-                .iter()
-                .filter_map(|part| match part {
-                    TextPart::Text(text) => Some(text.as_str()),
-                    TextPart::Field(_) => None,
-                })
-                .collect(),
+            Self::Plain(text) => Cow::Borrowed(text),
+            Self::Parts(parts) => Cow::Owned(
+                parts
+                    .iter()
+                    .filter_map(|part| match part {
+                        TextPart::Text(text) => Some(text.as_str()),
+                        TextPart::Field(_) => None,
+                    })
+                    .collect(),
+            ),
         }
     }
 }
