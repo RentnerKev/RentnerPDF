@@ -529,7 +529,9 @@ describe('createWorkerEngine', () => {
             await Promise.all([busy, next])
             expect(worker.log.documents).toHaveLength(2)
             const posted = worker.log.documents[1]?.ir
-            expect(new TextDecoder().decode(posted)).toContain('queued snapshot')
+            expect(new TextDecoder().decode(posted)).toContain(
+                'queued snapshot',
+            )
             expect(encode).not.toHaveBeenCalledWith(
                 expect.stringContaining('stale draft'),
             )

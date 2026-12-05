@@ -13,7 +13,10 @@ export interface WorkerConnection {
      * An aborted `signal` rejects at once with `ABORTED`: a request still
      * waiting is never posted, and the answer to a posted one is dropped.
      */
-    request(build: WorkerRequestFactory, signal?: AbortSignal): Promise<WorkerReply>
+    request(
+        build: WorkerRequestFactory,
+        signal?: AbortSignal,
+    ): Promise<WorkerReply>
     /** Rejects every pending and later request with `reason`. */
     close(reason: unknown): void
 }

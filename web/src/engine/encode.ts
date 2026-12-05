@@ -354,7 +354,9 @@ export function prepareDocumentEncoding(
     document: DocumentInput,
     transfer: ArrayBuffer[],
 ): () => EncodedDocument {
-    return encodeDocument(document, transfer, (json, assets) => () =>
-        documentBytes(json, assets, transfer),
+    return encodeDocument(
+        document,
+        transfer,
+        (json, assets) => () => documentBytes(json, assets, transfer),
     )
 }

@@ -9,7 +9,11 @@ import type { WorkerRequestFactory } from '../../worker/Types/connection.ts'
 import { recordingPort } from './fakes.ts'
 
 const render: WorkerRequestFactory = () => [
-    { type: 'render', detailed: false, document: { ir: new Uint8Array(), assets: [] } },
+    {
+        type: 'render',
+        detailed: false,
+        document: { ir: new Uint8Array(), assets: [] },
+    },
     [],
 ]
 
@@ -119,9 +123,7 @@ describe('worker connection', () => {
         const port = recordingPort()
         const connection = connectWorker(port)
         const controller = new AbortController()
-        const running = settle(
-            connection.request(render, controller.signal),
-        )
+        const running = settle(connection.request(render, controller.signal))
         const next = connection.request(render)
         controller.abort()
         expect(await running).toMatchObject({ error: { code: 'ABORTED' } })
