@@ -12,8 +12,6 @@
 //! row as `.totals`.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
-use std::sync::Arc;
 
 use super::{BoxId, BoxKind, Builder, CUSTOM_CELL, DATA_ROW, NodeRole, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
@@ -22,18 +20,22 @@ use crate::layout::structure::BoxTag;
 use crate::layout::table::{
     GeneratedCell, GeneratedRow, TableBox, TableCell, TableRow, Totals, align_factor,
 };
-use crate::layout::text::{TextLeaf, paragraph_style};
-use crate::style::{ColumnWidth, NodeStyle, TextStyle};
+use crate::style::{ColumnWidth, Direction, NodeContext, NodeStyle, TableStyle};
 use crate::table::{
     CellPlace, DataRow, DataRows, Section, TableGrid, TotalsContent, TotalsRow, data_row_places,
     data_sums, format_value, row_cells, totals_cells, value_text, widest_sums,
 };
-use crate::text::ParagraphStyle;
-
-type ParagraphStyles = HashMap<*const TextStyle, Arc<ParagraphStyle>>;
 
 fn out_of_step() -> Error {
     Error::new(ErrorCode::Internal, "styles and IR nodes are out of step")
+}
+
+fn column_widths(style: &TableStyle, columns: usize) -> Box<[ColumnWidth]> {
+    if style.columns.len() == columns {
+        style.columns.clone()
+    } else {
+        vec![ColumnWidth::Auto; columns].into_boxed_slice()
+    }
 }
 
 impl Builder<'_> {
@@ -59,29 +61,31 @@ impl Builder<'_> {
         let lang = table.lang.as_deref().or(lang);
         let repeat_header = table
             .repeat_header
-            .or(style.computed.repeat_header)
+            .or(self.pools.computed(style.computed).repeat_header)
             .unwrap_or(true);
+        let table_style = style
+            .table
+            .map(|id| self.pools.table(id))
+            .ok_or_else(out_of_step)?;
         if table.rows.is_some() {
             let plan = DataRows::new(table);
-            let columns: Box<[ColumnWidth]> = match &style.table {
-                Some(table_style) if table_style.columns.len() == plan.columns() => {
-                    table_style.columns.clone()
-                }
-                _ => vec![ColumnWidth::Auto; plan.columns()].into_boxed_slice(),
-            };
-            self.data_table(id, table, &plan, columns, repeat_header, styles, lang)?;
+            self.data_table(
+                id,
+                table,
+                &plan,
+                table_style,
+                style.direction,
+                repeat_header,
+                styles,
+                lang,
+            )?;
             return Ok(id);
         }
-        let grid = match style.table.as_deref().and_then(|style| style.grid.as_ref()) {
+        let grid = match table_style.grid.as_ref() {
             Some(grid) => Cow::Borrowed(grid),
             None => Cow::Owned(TableGrid::new(table)),
         };
-        let columns: Box<[ColumnWidth]> = match &style.table {
-            Some(table_style) if table_style.columns.len() == grid.columns => {
-                table_style.columns.clone()
-            }
-            _ => vec![ColumnWidth::Auto; grid.columns].into_boxed_slice(),
-        };
+        let columns = column_widths(table_style, grid.columns);
         let mut built: Vec<Option<(BoxId, Vec<TableCell>)>> =
             Vec::with_capacity(table.children.len());
         for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
@@ -171,16 +175,17 @@ impl Builder<'_> {
                 .and_then(|column| column.format.as_ref());
             if let Some(text) = value_text(cell, format) {
                 let text_style = styles.next().ok_or_else(out_of_step)?;
-                let text_id = self.text_box(cell_id, &text, text_style, cell_lang, None)?;
+                let text_id = self.text_box(cell_id, &text, text_style, cell_lang)?;
                 self.tree.node_mut(text_id).generated = Some(".value");
                 self.tree.node_mut(cell_id).children = vec![text_id];
             } else {
                 self.children(cell_id, &cell.children, styles, cell_lang)?;
             }
-            let align = cell_style
-                .computed
+            let align = self
+                .pools
+                .computed(cell_style.computed)
                 .vertical_align
-                .or(row_style.computed.vertical_align);
+                .or(self.pools.computed(row_style.computed).vertical_align);
             cells.push(TableCell {
                 id: cell_id,
                 place,
@@ -238,12 +243,13 @@ impl Builder<'_> {
                         .unwrap_or(""),
                     TotalsContent::Empty => "",
                 };
-                let text_id = self.text_box(cell_id, text, text_style, lang, None)?;
+                let text_id = self.text_box(cell_id, text, text_style, lang)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
-                let align = cell_style
-                    .computed
+                let align = self
+                    .pools
+                    .computed(cell_style.computed)
                     .vertical_align
-                    .or(row_style.computed.vertical_align);
+                    .or(self.pools.computed(row_style.computed).vertical_align);
                 cells.push(GeneratedCell {
                     id: cell_id,
                     text: text_id,
@@ -281,23 +287,14 @@ impl Builder<'_> {
         text: &str,
         style: &NodeStyle,
         lang: Option<&str>,
-        paragraphs: Option<&mut ParagraphStyles>,
     ) -> Result<BoxId, Error> {
-        let Some(text_style) = &style.text else {
+        let Some(text_id) = style.text else {
             return Err(
                 Error::new(ErrorCode::Internal, "text node without text style")
                     .at(self.tree.path(parent)),
             );
         };
-        let leaf = match paragraphs {
-            Some(paragraphs) => {
-                let paragraph = paragraphs
-                    .entry(Arc::as_ptr(text_style))
-                    .or_insert_with(|| Arc::new(paragraph_style(text_style, lang, self.fonts)));
-                TextLeaf::unshaped_with_paragraph(self.fonts, text_style, Arc::clone(paragraph))
-            }
-            None => TextLeaf::unshaped(self.fonts, text_style, lang),
-        };
+        let leaf = self.text_leaf(text_id, lang);
         let id = self.push(
             style,
             NodeRole::Text,
@@ -327,7 +324,6 @@ struct Built<'a, Styles> {
     table_id: BoxId,
     styles: &'a mut Styles,
     lang: Option<&'a str>,
-    paragraphs: ParagraphStyles,
     rows: Vec<TableRow>,
     cells: Vec<TableCell>,
 }
@@ -341,7 +337,8 @@ impl Builder<'_> {
         id: BoxId,
         table: &TableNode,
         plan: &DataRows,
-        columns: Box<[ColumnWidth]>,
+        table_style: &TableStyle,
+        direction: Direction,
         repeat_header: bool,
         styles: &mut impl Iterator<Item = &'s NodeStyle>,
         lang: Option<&str>,
@@ -357,7 +354,6 @@ impl Builder<'_> {
             table_id: id,
             styles,
             lang,
-            paragraphs: HashMap::new(),
             rows: Vec::with_capacity(body.saturating_add(2)),
             cells: Vec::with_capacity(body.saturating_add(2).saturating_mul(count)),
         };
@@ -403,8 +399,16 @@ impl Builder<'_> {
                         .columns
                         .iter()
                         .map(|column| cell_text(column, row, channel));
-                    let row_id =
-                        self.data_row(row, Section::Body, texts, Some(table), &mut built)?;
+                    let context =
+                        NodeContext::new(place.index_in_section, place.section_len, direction);
+                    let shared = table_style.body_styles(&context).ok_or_else(out_of_step)?;
+                    let row_id = self.data_row(
+                        row,
+                        Section::Body,
+                        texts,
+                        Some((table, shared)),
+                        &mut built,
+                    )?;
                     if elements {
                         self.tree.node_mut(row_id).generated = Some(DATA_ROW);
                     }
@@ -448,7 +452,7 @@ impl Builder<'_> {
         let node = self.tree.node_mut(id);
         node.children = built.rows.iter().map(|row| row.id).collect();
         node.kind = BoxKind::Table(Box::new(TableBox {
-            columns,
+            columns: column_widths(table_style, plan.columns()),
             rows: built.rows.into_boxed_slice(),
             cells: built.cells.into_boxed_slice(),
             repeat_header,
@@ -469,10 +473,14 @@ impl Builder<'_> {
         index: usize,
         section: Section,
         texts: impl Iterator<Item = std::borrow::Cow<'t, str>>,
-        custom: Option<&TableNode>,
+        body: Option<(&TableNode, &[NodeStyle])>,
         built: &mut Built<'_, impl Iterator<Item = &'s NodeStyle>>,
     ) -> Result<BoxId, Error> {
-        let row_style = built.styles.next().ok_or_else(out_of_step)?;
+        let row_style = match body {
+            Some((_, shared)) => shared.first(),
+            None => built.styles.next(),
+        }
+        .ok_or_else(out_of_step)?;
         let row_id = self.push(
             row_style,
             NodeRole::TablePart,
@@ -483,7 +491,18 @@ impl Builder<'_> {
         let visual = built.rows.len();
         let start = built.cells.len();
         for (col, text) in texts.enumerate() {
-            let cell_style = built.styles.next().ok_or_else(out_of_step)?;
+            let custom_cell = body
+                .and_then(|(table, _)| table.columns.get(col))
+                .and_then(|column| column.cells.get(index))
+                .map(|RowChild::Cell(cell)| cell);
+            let shared = body
+                .filter(|_| custom_cell.is_none())
+                .map(|(_, styles)| styles);
+            let cell_style = match shared {
+                Some(styles) => styles.get(1 + 2 * col),
+                None => built.styles.next(),
+            }
+            .ok_or_else(out_of_step)?;
             let cell_id = self.push(
                 cell_style,
                 NodeRole::TablePart,
@@ -491,10 +510,6 @@ impl Builder<'_> {
                 col,
                 BoxKind::Container,
             )?;
-            let custom_cell = custom
-                .and_then(|table| table.columns.get(col))
-                .and_then(|column| column.cells.get(index))
-                .map(|RowChild::Cell(cell)| cell);
             if let Some(cell) = custom_cell {
                 self.tree.node_mut(cell_id).generated = Some(CUSTOM_CELL);
                 if self.tagged {
@@ -507,23 +522,22 @@ impl Builder<'_> {
             if let Some(cell) = custom_cell.filter(|cell| !cell.children.is_empty()) {
                 self.children(cell_id, &cell.children, built.styles, lang)?;
             } else {
-                let text_style = built.styles.next().ok_or_else(out_of_step)?;
+                let text_style = match shared {
+                    Some(styles) => styles.get(2 + 2 * col),
+                    None => built.styles.next(),
+                }
+                .ok_or_else(out_of_step)?;
                 // Empty cells have no line box, like an empty HTML cell.
                 if !text.is_empty() {
-                    let text_id = self.text_box(
-                        cell_id,
-                        &text,
-                        text_style,
-                        lang,
-                        Some(&mut built.paragraphs),
-                    )?;
+                    let text_id = self.text_box(cell_id, &text, text_style, lang)?;
                     self.tree.node_mut(cell_id).children = vec![text_id];
                 }
             }
-            let align = cell_style
-                .computed
+            let align = self
+                .pools
+                .computed(cell_style.computed)
                 .vertical_align
-                .or(row_style.computed.vertical_align);
+                .or(self.pools.computed(row_style.computed).vertical_align);
             built.cells.push(TableCell {
                 id: cell_id,
                 place: CellPlace {
@@ -596,13 +610,14 @@ impl Builder<'_> {
                 TotalsContent::Empty => String::new(),
             };
             if !text.is_empty() {
-                let text_id = self.text_box(cell_id, &text, text_style, built.lang, None)?;
+                let text_id = self.text_box(cell_id, &text, text_style, built.lang)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
             }
-            let align = cell_style
-                .computed
+            let align = self
+                .pools
+                .computed(cell_style.computed)
                 .vertical_align
-                .or(row_style.computed.vertical_align);
+                .or(self.pools.computed(row_style.computed).vertical_align);
             built.cells.push(TableCell {
                 id: cell_id,
                 place: CellPlace {

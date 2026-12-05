@@ -54,15 +54,18 @@ pub(crate) use hyphenation::{
 };
 
 pub(crate) use bidi::first_strong_direction;
-pub(crate) use fonts::{FontInstance, FontOrigin, FontRegistry};
+pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry};
+pub(crate) use lines::MeasuredLines;
 pub(crate) use model::{LineLayout, ShapedText};
 pub(crate) use paint::ShapedGlyph;
 pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
 
+use std::borrow::Cow;
+
 use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
-use shaping::Shaper;
+use shaping::{FontInstances, Shaper};
 
 /// What every paragraph of a render shares: the engine's fonts and shaped
 /// runs, the render's limits and its cancellation token.
@@ -75,12 +78,10 @@ pub(crate) struct TextContext<'a> {
     pub(crate) hyphenation: Option<&'a HyphenationRules>,
 }
 
-/// Lays out paragraphs with the registered fonts. A typesetter serves one
-/// render (or one thread of a render's parallel shaping), so its shape plans
-/// and scratch buffers are reused across many text nodes.
+/// Lays out paragraphs with the fonts and limits of one render.
 pub(crate) struct Typesetter<'a> {
     context: TextContext<'a>,
-    shaper: Shaper,
+    font_instances: FontInstances,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -94,7 +95,7 @@ impl<'a> Typesetter<'a> {
     pub(crate) fn new(context: TextContext<'a>) -> Self {
         Self {
             context,
-            shaper: Shaper::default(),
+            font_instances: FontInstances::default(),
         }
     }
 
@@ -114,6 +115,7 @@ impl<'a> Typesetter<'a> {
             text,
             white_space::collapse,
             style,
+            None,
             if style.max_width.is_finite() {
                 ShapingMode::Wrap
             } else {
@@ -130,8 +132,9 @@ impl<'a> Typesetter<'a> {
         &mut self,
         text: &str,
         style: &ParagraphStyle,
+        chain: Option<&FontChain>,
     ) -> Result<ShapedText, Error> {
-        self.shape_with(text, white_space::collapse, style, ShapingMode::Wrap)
+        self.shape_with(text, white_space::collapse, style, chain, ShapingMode::Wrap)
     }
 
     /// Shapes `text` as it is, without white space processing, and lays it
@@ -160,7 +163,19 @@ impl<'a> Typesetter<'a> {
         style: &ParagraphStyle,
         mode: ShapingMode,
     ) -> Result<(ShapedText, Line), Error> {
-        let shaped = self.shape_with(text, |text| text.replace(['\n', '\r'], " "), style, mode)?;
+        let shaped = self.shape_with(
+            text,
+            |text| {
+                if text.contains(['\n', '\r']) {
+                    Cow::Owned(text.replace(['\n', '\r'], " "))
+                } else {
+                    Cow::Borrowed(text)
+                }
+            },
+            style,
+            None,
+            mode,
+        )?;
         let line = lines::unbroken(&shaped, style);
         Ok((shaped, line))
     }
@@ -169,8 +184,9 @@ impl<'a> Typesetter<'a> {
     fn shape_with(
         &mut self,
         text: &str,
-        white_space: impl FnOnce(&str) -> String,
+        white_space: impl FnOnce(&str) -> Cow<'_, str>,
         style: &ParagraphStyle,
+        chain: Option<&FontChain>,
         mode: ShapingMode,
     ) -> Result<ShapedText, Error> {
         // Paragraph granularity of cancellation (concurrency model).
@@ -179,7 +195,13 @@ impl<'a> Typesetter<'a> {
         style.validate()?;
         let text = white_space(text);
         let fonts = self.context.fonts;
-        let chain = fonts.font_chain(style);
+        let cached;
+        let chain = if let Some(chain) = chain {
+            chain
+        } else {
+            cached = fonts.font_chain(style);
+            &cached
+        };
         let Some(primary) = chain.primary().map(|instance| instance.id) else {
             if text.is_empty() {
                 return Ok(ShapedText::default());
@@ -190,31 +212,34 @@ impl<'a> Typesetter<'a> {
             ));
         };
         let vertical = mode == ShapingMode::Vertical;
-        let mut paragraph =
-            self.shaper
-                .shape(fonts, self.context.runs, text, &chain, style, vertical)?;
-        let discretionary = if vertical {
-            None
-        } else {
-            let points = hyphenation::prepare(
-                &mut paragraph,
-                fonts,
-                style,
-                self.shaper.analysis(),
-                self.context.hyphenation,
-            );
-            if mode == ShapingMode::Wrap {
-                discretionary::prepare(
-                    self.context,
-                    &mut paragraph,
-                    &mut self.shaper,
-                    style,
-                    points,
-                )?
-            } else {
-                None
-            }
-        };
+        let context = self.context;
+        let (paragraph, discretionary) = Shaper::with(
+            fonts,
+            text.len(),
+            style.language.as_deref(),
+            &mut self.font_instances,
+            |shaper| {
+                let mut paragraph =
+                    shaper.shape(fonts, context.runs, text, chain, style, vertical)?;
+                let discretionary = if vertical {
+                    None
+                } else {
+                    let points = hyphenation::prepare(
+                        &mut paragraph,
+                        fonts,
+                        style,
+                        shaper.analysis(),
+                        context.hyphenation,
+                    );
+                    if mode == ShapingMode::Wrap {
+                        discretionary::prepare(context, &mut paragraph, shaper, style, points)?
+                    } else {
+                        None
+                    }
+                };
+                Ok((paragraph, discretionary))
+            },
+        )?;
         let face = fonts
             .face(primary)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;
@@ -230,12 +255,17 @@ impl<'a> Typesetter<'a> {
 impl ShapedText {
     /// The lines at `style.max_width`, aligned by `style.text_align`.
     pub(crate) fn lines(&self, style: &ParagraphStyle) -> LineLayout {
-        lines::lay_out(self, style, style.max_width)
+        lines::lay_out(self, style, style.max_width, None)
     }
 
     /// The lines at `max_width` instead of `style.max_width`.
-    pub(crate) fn lines_at(&self, style: &ParagraphStyle, max_width: f32) -> LineLayout {
-        lines::lay_out(self, style, max_width)
+    pub(crate) fn lines_at(
+        &self,
+        style: &ParagraphStyle,
+        max_width: f32,
+        measured: Option<MeasuredLines>,
+    ) -> LineLayout {
+        lines::lay_out(self, style, max_width, measured)
     }
 
     /// Min-content width, max-content width and max-content height.
@@ -243,9 +273,9 @@ impl ShapedText {
         lines::intrinsic_sizes(self, style)
     }
 
-    /// Height at `max_width`, with the same wrapping and line boxes as `lines_at`.
-    pub(crate) fn height_at(&self, style: &ParagraphStyle, max_width: f32) -> f32 {
-        lines::height_at(self, style, max_width)
+    /// Height and line ranges at `max_width`, reusable by `lines_at`.
+    pub(crate) fn measure_lines(&self, style: &ParagraphStyle, max_width: f32) -> MeasuredLines {
+        lines::measure_lines(self, style, max_width)
     }
 }
 

@@ -3,11 +3,17 @@
 //! every value its axes cover and becomes an instance at those values.
 //! Synthetic bold and oblique for a missing face are applied when painting.
 
+use std::cell::RefCell;
+use std::sync::Arc;
+
 use super::variation::{ITALIC, SLANT, WEIGHT};
-use super::{Face, Family, FontId, FontInstance, FontOrigin, FontRegistry, GlyphColor, Variation};
+use super::{
+    Face, Family, FontId, FontInstance, FontOrigin, FontRegistry, FontSnapshot, GlyphColor,
+    Variation,
+};
 use crate::ir::FontSynthesis;
 use crate::text::analysis::ScriptTag;
-use crate::text::style::{FontStyle, ParagraphStyle};
+use crate::text::style::{FontStyle, FontVariation, ParagraphStyle};
 
 /// CSS generic family names. Without system fonts they all resolve to the
 /// default family.
@@ -26,6 +32,68 @@ const GENERIC_FAMILIES: [&str; 13] = [
     "emoji",
     "fangsong",
 ];
+
+// A small hot set covers repeated table/body styles without retaining arbitrary
+// user input or sharing a cache lock between render threads.
+const MAX_CHAINS: usize = 16;
+const MAX_CACHED_FAMILIES: usize = 64;
+
+thread_local! {
+    static FONT_CHAINS: RefCell<ChainCache> = const { RefCell::new(ChainCache {
+        snapshot: None,
+        entries: Vec::new(),
+    }) };
+}
+
+struct ChainCache {
+    snapshot: Option<FontSnapshot>,
+    entries: Vec<(ChainStyle, Arc<FontChain>)>,
+}
+
+struct ChainStyle {
+    families: Vec<String>,
+    variations: Vec<FontVariation>,
+    size: u32,
+    stretch: u32,
+    weight: u16,
+    slant: FontStyle,
+}
+
+impl ChainStyle {
+    fn new(style: &ParagraphStyle) -> Self {
+        Self {
+            families: style
+                .font_family
+                .iter()
+                .map(|name| name.trim().to_ascii_lowercase())
+                .collect(),
+            variations: style.font_variations.clone(),
+            size: style.font_size.to_bits(),
+            stretch: style.font_stretch.to_bits(),
+            weight: style.font_weight,
+            slant: style.font_style,
+        }
+    }
+
+    fn matches(&self, style: &ParagraphStyle) -> bool {
+        self.size == style.font_size.to_bits()
+            && self.stretch == style.font_stretch.to_bits()
+            && self.weight == style.font_weight
+            && self.slant == style.font_style
+            && self.families.len() == style.font_family.len()
+            && self
+                .families
+                .iter()
+                .zip(&style.font_family)
+                .all(|(stored, name)| stored.eq_ignore_ascii_case(name.trim()))
+            && self.variations.len() == style.font_variations.len()
+            && self
+                .variations
+                .iter()
+                .zip(&style.font_variations)
+                .all(|(a, b)| a.tag == b.tag && a.value.to_bits() == b.value.to_bits())
+    }
+}
 
 pub(crate) struct FontChain {
     pub(in crate::text) faces: Vec<FontInstance>,
@@ -74,19 +142,61 @@ impl Face {
 }
 
 impl FontRegistry {
+    pub(crate) fn font_chain(&self, style: &ParagraphStyle) -> Arc<FontChain> {
+        let uncached = || Arc::new(self.build_font_chain(style));
+        let Some(snapshot) = self.snapshot() else {
+            return uncached();
+        };
+        if self.families.len() > MAX_CACHED_FAMILIES
+            || style.font_family.len() > 16
+            || style.font_variations.len() > 16
+            || style.font_family.iter().any(|name| name.len() > 128)
+        {
+            return uncached();
+        }
+        FONT_CHAINS.with(|local| {
+            let mut cache = local.borrow_mut();
+            if cache.snapshot != Some(snapshot) {
+                cache.snapshot = Some(snapshot);
+                cache.entries.clear();
+            }
+            if let Some(index) = cache
+                .entries
+                .iter()
+                .rposition(|(key, _)| key.matches(style))
+            {
+                let last = cache.entries.len() - 1;
+                cache.entries.swap(index, last);
+                return Arc::clone(&cache.entries[last].1);
+            }
+            let chain = uncached();
+            if cache.entries.len() == MAX_CHAINS {
+                cache.entries.swap_remove(0);
+            }
+            cache
+                .entries
+                .push((ChainStyle::new(style), Arc::clone(&chain)));
+            chain
+        })
+    }
+
     /// The base fallback chain: the style's families (unknown names skipped,
     /// generic names as the default family), the default family, then every
     /// other family in registration order, user fonts before bundled fonts.
     /// Each family contributes the face (or variable font instance) that
     /// matches the style's stretch, slant and weight. Empty when no font is
     /// registered.
-    pub(crate) fn font_chain(&self, style: &ParagraphStyle) -> FontChain {
+    fn build_font_chain(&self, style: &ParagraphStyle) -> FontChain {
         let mut faces: Vec<FontInstance> = Vec::new();
         let push = |faces: &mut Vec<FontInstance>, family: Option<&Family>| {
-            if let Some(instance) = family.and_then(|family| self.match_face(family, style))
-                && !faces.iter().any(|known| known.id == instance.id)
+            if let Some((id, face, slant)) =
+                family.and_then(|family| self.match_face(family, style))
+                && !faces.iter().any(|known| known.id == id)
             {
-                faces.push(instance);
+                faces.push(FontInstance {
+                    id,
+                    variation: Variation::for_style(&face.axes, style, slant),
+                });
             }
         };
         let default = self.default_family();
@@ -98,7 +208,7 @@ impl FontRegistry {
             {
                 push(&mut faces, default);
             } else {
-                push(&mut faces, self.family(&name.to_ascii_lowercase()));
+                push(&mut faces, self.family(name));
             }
         }
         let explicit = faces.len();
@@ -140,10 +250,13 @@ impl FontRegistry {
         Some(faces)
     }
 
-    /// The family for an ASCII-lowercased key. A user family wins over a
+    /// Family names match ASCII case-insensitively. A user family wins over a
     /// default family with the same key.
     fn family(&self, key: &str) -> Option<&Family> {
-        let mut candidates = self.families.iter().filter(|family| family.key == key);
+        let mut candidates = self
+            .families
+            .iter()
+            .filter(|family| family.key.eq_ignore_ascii_case(key));
         let first = candidates.next()?;
         if first.origin == FontOrigin::User {
             return Some(first);
@@ -175,47 +288,40 @@ impl FontRegistry {
 
     /// CSS font matching within one family: the closest stretch first, then
     /// the closest slant, then the closest weight; the first registered face
-    /// wins a tie. A variable face becomes the instance at the requested
-    /// values, clamped to its axes.
-    fn match_face(&self, family: &Family, style: &ParagraphStyle) -> Option<FontInstance> {
-        let faces: Vec<(FontId, &super::Face)> = family
-            .faces
-            .iter()
-            .filter_map(|&id| Some((id, self.face(id)?)))
-            .collect();
-        let stretch = faces
-            .iter()
-            .map(|(_, face)| stretch_rank(style.font_stretch, face.capabilities.stretch))
-            .min_by(|a, b| a.total_cmp(b))?;
-        let faces: Vec<(FontId, &super::Face)> = faces
-            .into_iter()
-            .filter(|(_, face)| {
-                stretch_rank(style.font_stretch, face.capabilities.stretch).total_cmp(&stretch)
-                    == std::cmp::Ordering::Equal
-            })
-            .collect();
+    /// wins a tie. The chosen slant is used to instantiate variable axes.
+    fn match_face(
+        &self,
+        family: &Family,
+        style: &ParagraphStyle,
+    ) -> Option<(FontId, &Face, FontStyle)> {
         let slant_order = match style.font_style {
             FontStyle::Normal => [FontStyle::Normal, FontStyle::Oblique, FontStyle::Italic],
             FontStyle::Italic => [FontStyle::Italic, FontStyle::Oblique, FontStyle::Normal],
             FontStyle::Oblique => [FontStyle::Oblique, FontStyle::Italic, FontStyle::Normal],
         };
-        let slant = slant_order.into_iter().find(|&slant| {
-            faces
-                .iter()
-                .any(|(_, face)| face.capabilities.has_slant(slant))
-        })?;
-        let (_, id, face) = faces
+        let (_, _, _, id, face, slant) = family
+            .faces
             .iter()
-            .filter(|(_, face)| face.capabilities.has_slant(slant))
-            .map(|&(id, face)| {
-                let rank = weight_rank(style.font_weight, face.capabilities.weight);
-                (rank, id, face)
+            .filter_map(|&id| {
+                let face = self.face(id)?;
+                let caps = &face.capabilities;
+                let slant_rank = slant_order
+                    .iter()
+                    .position(|&slant| caps.has_slant(slant))?;
+                Some((
+                    stretch_rank(style.font_stretch, caps.stretch),
+                    slant_rank,
+                    weight_rank(style.font_weight, caps.weight),
+                    id,
+                    face,
+                    slant_order[slant_rank],
+                ))
             })
-            .min_by_key(|&(rank, id, _)| (rank, id))?;
-        Some(FontInstance {
-            id,
-            variation: Variation::for_style(&face.axes, style, slant),
-        })
+            .min_by(|a, b| {
+                a.0.total_cmp(&b.0)
+                    .then_with(|| (a.1, a.2, a.3).cmp(&(b.1, b.2, b.3)))
+            })?;
+        Some((id, face, slant))
     }
 }
 

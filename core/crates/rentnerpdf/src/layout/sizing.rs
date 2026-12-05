@@ -19,6 +19,63 @@ use taffy::{
 use super::table::compute_table_layout;
 use super::tree::{BoxId, BoxKind, BoxTree};
 
+// Linear WebAssembly memory cannot shrink. Small blocks can reuse free
+// space between prior allocations instead of growing memory for one arena.
+#[cfg(any(target_arch = "wasm32", test))]
+const CACHE_BLOCK_LEN: usize = 1024;
+
+#[cfg(not(any(target_arch = "wasm32", test)))]
+pub(super) type LayoutCaches = Vec<taffy::Cache>;
+
+#[cfg(any(target_arch = "wasm32", test))]
+#[derive(Default)]
+pub(super) struct LayoutCaches {
+    first: Box<[taffy::Cache]>,
+    rest: Vec<Box<[taffy::Cache]>>,
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+impl LayoutCaches {
+    fn new(count: usize) -> Self {
+        let block = |len| {
+            std::iter::repeat_with(taffy::Cache::new)
+                .take(len)
+                .collect()
+        };
+        let first = count.min(CACHE_BLOCK_LEN);
+        let remaining = count - first;
+        Self {
+            first: block(first),
+            rest: (0..remaining)
+                .step_by(CACHE_BLOCK_LEN)
+                .map(|start| block((remaining - start).min(CACHE_BLOCK_LEN)))
+                .collect(),
+        }
+    }
+
+    fn get(&self, index: usize) -> Option<&taffy::Cache> {
+        if index < CACHE_BLOCK_LEN {
+            return self.first.get(index);
+        }
+        self.rest
+            .get(index / CACHE_BLOCK_LEN - 1)?
+            .get(index % CACHE_BLOCK_LEN)
+    }
+
+    fn get_mut(&mut self, index: usize) -> Option<&mut taffy::Cache> {
+        if index < CACHE_BLOCK_LEN {
+            return self.first.get_mut(index);
+        }
+        self.rest
+            .get_mut(index / CACHE_BLOCK_LEN - 1)?
+            .get_mut(index % CACHE_BLOCK_LEN)
+    }
+
+    fn iter_mut(&mut self) -> impl Iterator<Item = &mut taffy::Cache> {
+        self.first.iter_mut().chain(self.rest.iter_mut().flatten())
+    }
+}
+
 /// Children of a node as Taffy ids.
 pub(super) struct ChildIds<'a>(std::slice::Iter<'a, BoxId>);
 
@@ -60,8 +117,13 @@ impl BoxTree {
             .and_then(|template| self.templates.get(template))
             .map_or(0.0, |template| template.width);
         let range = root.index()..end;
+        #[cfg(not(any(target_arch = "wasm32", test)))]
         for cache in self.caches.get_mut(range.clone()).unwrap_or(&mut []) {
             cache.clear();
+        }
+        #[cfg(any(target_arch = "wasm32", test))]
+        for node in range.clone() {
+            self.cache_clear(node.into());
         }
         compute_root_layout(
             self,
@@ -101,23 +163,27 @@ impl BoxTree {
 
     /// Forgets every cached measurement, for another layout pass.
     pub(super) fn clear_caches(&mut self) {
-        for cache in &mut self.caches {
+        for cache in self.caches.iter_mut() {
             cache.clear();
         }
     }
 
     /// Creates an empty measurement cache for every box.
     pub(super) fn create_caches(&mut self) {
-        self.caches = std::iter::repeat_with(taffy::Cache::new)
+        #[cfg(not(any(target_arch = "wasm32", test)))]
+        let caches = std::iter::repeat_with(taffy::Cache::new)
             .take(self.nodes.len())
             .collect();
+        #[cfg(any(target_arch = "wasm32", test))]
+        let caches = LayoutCaches::new(self.nodes.len());
+        self.caches = caches;
     }
 
     /// Frees the measurement caches once layout is done: a cache is larger
     /// than the rest of its box, and painting a large document needs the
     /// memory for its display list.
     pub(super) fn drop_caches(&mut self) {
-        self.caches = Vec::new();
+        self.caches = LayoutCaches::default();
     }
 
     /// Breaks the text leaves of `range` into lines at their final content
@@ -169,38 +235,32 @@ impl BoxTree {
                 (taffy::Display::Grid, true) => compute_grid_layout(tree, node, inputs),
                 (_, false) => {
                     let calc = &tree.calc;
-                    let entry = tree.by_node(node);
+                    let entry = &mut tree.nodes[usize::from(node)];
+                    let style = &*entry.style;
                     let resolve = |handle, basis| calc.resolve(handle, basis);
-                    match &entry.kind {
+                    match &mut entry.kind {
                         // Taffy passes no known size to the measure function when
                         // it performs layout, so a known width was shrunk to fit
                         // and clamped to the min-content width. Lines break at the
                         // box's final width (a word wider than the box overflows
                         // it), so the height must be measured at that width too.
-                        BoxKind::Text(leaf) => compute_leaf_layout(
-                            inputs,
-                            &*entry.style,
-                            resolve,
-                            |known, available| {
+                        BoxKind::Text(leaf) => {
+                            compute_leaf_layout(inputs, style, resolve, |known, available| {
                                 leaf.measure(known.or(inputs.known_dimensions), available)
-                            },
-                        ),
+                            })
+                        }
                         // A replaced box: its own used size becomes the known size.
                         BoxKind::Image(leaf) => {
-                            let size = leaf.size(&entry.style, &inputs, resolve);
+                            let size = leaf.size(style, &inputs, resolve);
                             let inputs = LayoutInput {
                                 known_dimensions: size.map(Some),
                                 ..inputs
                             };
-                            compute_leaf_layout(inputs, &*entry.style, resolve, |_, _| {
-                                taffy::Size::ZERO
-                            })
+                            compute_leaf_layout(inputs, style, resolve, |_, _| taffy::Size::ZERO)
                         }
                         // An empty box is as large as its padding, borders and sizes.
                         BoxKind::Container | BoxKind::Table(_) => {
-                            compute_leaf_layout(inputs, &*entry.style, resolve, |_, _| {
-                                taffy::Size::ZERO
-                            })
+                            compute_leaf_layout(inputs, style, resolve, |_, _| taffy::Size::ZERO)
                         }
                     }
                 }
@@ -332,5 +392,25 @@ impl LayoutGridContainer for BoxTree {
 
     fn get_grid_child_style(&self, child: NodeId) -> Self::GridItemStyle<'_> {
         &self.by_node(child).style
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CACHE_BLOCK_LEN, LayoutCaches};
+
+    #[test]
+    fn layout_caches_cover_node_ids_across_blocks() {
+        let end = 2 * CACHE_BLOCK_LEN + 1;
+        let mut caches = LayoutCaches::new(end);
+        assert_eq!(caches.first.len(), CACHE_BLOCK_LEN);
+        assert_eq!(caches.rest.len(), 2);
+        for index in 0..end {
+            assert!(caches.get(index).is_some());
+            assert!(caches.get_mut(index).is_some());
+        }
+        assert!(caches.get(end).is_none());
+        assert!(caches.get_mut(end).is_none());
+        assert!(LayoutCaches::new(0).get(0).is_none());
     }
 }

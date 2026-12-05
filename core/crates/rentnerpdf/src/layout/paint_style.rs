@@ -5,7 +5,7 @@
 
 use super::paint::BorderLine;
 use crate::display::Fill;
-use crate::style::{BorderStyle, Length, NodeStyle, Rgba};
+use crate::style::{BorderStyle, ComputedStyle, Length, Rgba};
 
 pub(super) fn fill(color: Rgba) -> Fill {
     Fill {
@@ -29,21 +29,20 @@ pub(super) struct Decoration {
 }
 
 impl Decoration {
-    pub(super) fn new(style: &NodeStyle, taffy_style: &taffy::Style) -> Self {
-        let computed = &style.computed;
+    pub(super) fn new(computed: &ComputedStyle, color: Rgba, taffy_style: &taffy::Style) -> Self {
         let visible = |color: Rgba| (color.a > 0.0).then(|| fill(color));
         let background = computed
             .background_color
-            .and_then(|color| visible(color.resolve(style.color)));
+            .and_then(|background| visible(background.resolve(color)));
         let border = taffy_style.border;
         let has_width =
             |width: taffy::LengthPercentage| width != taffy::LengthPercentage::length(0.0);
         // Tailwind's preflight sets `border-color: currentColor`.
-        let side = |color: Option<crate::style::Color>, width: taffy::LengthPercentage| {
+        let side = |border: Option<crate::style::Color>, width: taffy::LengthPercentage| {
             if !has_width(width) {
                 return None;
             }
-            visible(color.map_or(style.color, |color| color.resolve(style.color)))
+            visible(border.map_or(color, |border| border.resolve(color)))
         };
         let colors = &computed.border_color;
         let line = match computed.border_style {

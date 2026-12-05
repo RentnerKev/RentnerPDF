@@ -195,11 +195,12 @@ impl Segment<'_> {
         let breakpoints = (start + 1..end)
             .filter(|&index| clusters[index].break_before)
             .chain([end]);
+        let mut kept = Vec::new();
         for breakpoint in breakpoints {
             let last = breakpoint == end;
             // The best new node per fitness class, with its demerits.
             let mut best: [Option<(f64, Node)>; 3] = [None, None, None];
-            let mut kept = Vec::with_capacity(active.len() + best.len());
+            kept.reserve(active.len() + best.len());
             for entry in active.drain(..) {
                 let node = &nodes[entry.node];
                 let width = self.measure.line_width(node.position, breakpoint);
@@ -243,7 +244,7 @@ impl Segment<'_> {
             if kept.len() > MAX_ACTIVE {
                 kept.drain(..kept.len() - MAX_ACTIVE);
             }
-            active = kept;
+            std::mem::swap(&mut active, &mut kept);
         }
         // Every node left was created at the segment end; take the best.
         let mut best = active.first().map(|entry| entry.node);

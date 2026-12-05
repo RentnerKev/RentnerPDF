@@ -33,7 +33,7 @@ use crate::text::{RunCache, TextContext};
 use crate::warning::{Warning, WarningCode};
 
 /// What a buffer is read as; the cache keeps the kinds apart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Kind {
     Raster,
     Svg,
@@ -173,12 +173,33 @@ pub(crate) fn load(
         .map(Vec::len)
         .fold(0_usize, usize::saturating_add);
     let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
+    let remaining_asset_bytes = context.limits.max_asset_bytes.saturating_sub(bytes);
+    let remaining_image_pixels = context.limits.max_total_image_pixels;
+    // The decoder validates the channel indices and keeps them distinct from
+    // every asset reference. Empty buffers can still be real assets.
+    let channel_slots = document.channel.as_ref().map_or(0, |channel| {
+        [channel.text, channel.ends, channel.values]
+            .into_iter()
+            .flatten()
+            .count()
+    });
+    if buffers.len() == channel_slots {
+        return Ok((
+            Assets {
+                slots: Vec::new(),
+                channel,
+                remaining_asset_bytes,
+                remaining_image_pixels,
+            },
+            Vec::new(),
+        ));
+    }
     let mut loader = Loader {
         assets: Assets {
             slots: buffers.iter().map(|_| None).collect(),
             channel,
-            remaining_asset_bytes: context.limits.max_asset_bytes.saturating_sub(bytes),
-            remaining_image_pixels: context.limits.max_total_image_pixels,
+            remaining_asset_bytes,
+            remaining_image_pixels,
         },
         pending: buffers.into_iter().map(Some).collect(),
         context,
@@ -444,27 +465,8 @@ impl Loader<'_> {
         };
         let context = self.context;
         context.cancel.check()?;
-        // Check the header even when a standalone raster is already cached.
-        let header = (kind == Kind::Raster)
-            .then(|| raster::header(&bytes, context.limits.max_image_pixels))
-            .transpose()
-            .map_err(|error| error.at(self.ir_path()))?;
-        if let Some(header) = &header {
-            self.count_pixels(header.pixels)?;
-        }
-        let header = match header {
-            Some(header)
-                if context.parallel.is_enabled()
-                    && (MIN_BATCH_PNG_PIXELS..=MAX_BATCH_PNG_PIXELS).contains(&header.pixels)
-                    && header.can_batch_png(&bytes) =>
-            {
-                return self.queue_png(slot, bytes, header);
-            }
-            header => header,
-        };
-        if !self.pngs.is_empty() {
-            self.flush_pngs()?;
-            context.cancel.check()?;
+        if kind == Kind::Raster {
+            return self.raster(slot, bytes);
         }
         let text = TextContext {
             fonts: context.fonts.registry(),
@@ -473,19 +475,17 @@ impl Loader<'_> {
             cancel: context.cancel,
             hyphenation: None,
         };
-        let read = |source: Arc<Vec<u8>>| match (kind, &header) {
-            (Kind::Raster, Some(header)) => raster::read(source, header, context.limits)
-                .map(|image| Asset::Raster(Arc::new(image))),
-            (Kind::Raster, None) => Err(Error::new(ErrorCode::Internal, "missing raster header")),
-            (Kind::Svg, _) => svg::read(&source, text, self.assets.remaining_image_pixels)
+        let read = |source: Arc<Vec<u8>>| match kind {
+            Kind::Raster => Err(Error::new(ErrorCode::Internal, "missing raster header")),
+            Kind::Svg => svg::read(&source, text, self.assets.remaining_image_pixels)
                 .map(|svg| Asset::Svg(Arc::new(svg))),
-            (Kind::Pdf, _) => pdf::read(
+            Kind::Pdf => pdf::read(
                 source,
                 self.remaining_letterhead_work,
                 context.limits.max_letterhead_parse_bytes,
             )
             .map(|pdf| Asset::Pdf(Arc::new(pdf))),
-            (Kind::File, _) => Ok(Asset::File(source)),
+            Kind::File => Ok(Asset::File(source)),
         };
         let asset = context
             .cache
@@ -525,24 +525,17 @@ impl Loader<'_> {
         Ok(())
     }
 
-    fn queue_png(
-        &mut self,
-        slot: usize,
-        bytes: Vec<u8>,
-        header: raster::Header,
-    ) -> Result<(), Error> {
+    fn raster(&mut self, slot: usize, bytes: Vec<u8>) -> Result<(), Error> {
         let context = self.context;
         let cache = context.cache;
         let key = cache.key(Kind::Raster, 0, &bytes);
-        if self.pngs.len() == MAX_BATCH_PNGS
-            || self.png_pixels + header.pixels > MAX_BATCH_PNG_PIXELS
-            || (!self.pngs.is_empty()
-                && key.is_some_and(|key| {
-                    cache.contains(key, &bytes)
-                        || self.pngs.iter().any(|job| {
-                            job.key == Some(key) && job.source.as_slice() == bytes.as_slice()
-                        })
-                }))
+        if !self.pngs.is_empty()
+            && key.is_some_and(|key| {
+                cache.contains(key, &bytes)
+                    || self.pngs.iter().any(|job| {
+                        job.key == Some(key) && job.source.as_slice() == bytes.as_slice()
+                    })
+            })
         {
             // Earlier insertions can evict a hit or create a hit for an
             // identical pending source. Access the cache in traversal order.
@@ -550,19 +543,44 @@ impl Loader<'_> {
             context.cancel.check()?;
         }
         if self.pngs.is_empty()
-            && let Some(asset) = key.and_then(|key| cache.find(key, &bytes))
+            && let Some(Asset::Raster(image)) = key.and_then(|key| cache.find(key, &bytes))
         {
-            self.assets.slots[slot] = Some(asset);
+            let pixels = image
+                .cached_pixels(context.limits.max_image_pixels)
+                .map_err(|error| error.at(self.ir_path()))?;
+            self.count_pixels(pixels)?;
+            self.assets.slots[slot] = Some(Asset::Raster(image));
             return Ok(());
         }
-        self.png_pixels += header.pixels;
-        self.pngs.push(PngJob {
-            slot,
-            path: self.ir_path(),
-            header,
-            source: Arc::new(bytes),
-            key,
-        });
+        let header = raster::header(&bytes, context.limits.max_image_pixels)
+            .map_err(|error| error.at(self.ir_path()))?;
+        self.count_pixels(header.pixels)?;
+        let batch = context.parallel.is_enabled()
+            && (MIN_BATCH_PNG_PIXELS..=MAX_BATCH_PNG_PIXELS).contains(&header.pixels)
+            && header.can_batch_png(&bytes);
+        if !self.pngs.is_empty()
+            && (!batch
+                || self.pngs.len() == MAX_BATCH_PNGS
+                || self.png_pixels + header.pixels > MAX_BATCH_PNG_PIXELS)
+        {
+            self.flush_pngs()?;
+            context.cancel.check()?;
+        }
+        let source = Arc::new(bytes);
+        if batch {
+            self.png_pixels += header.pixels;
+            self.pngs.push(PngJob {
+                slot,
+                path: self.ir_path(),
+                header,
+                source,
+                key,
+            });
+            return Ok(());
+        }
+        let image = raster::read(Arc::clone(&source), &header, context.limits)
+            .map_err(|error| error.at(self.ir_path()))?;
+        self.store_raster(slot, key, source, image);
         Ok(())
     }
 
@@ -581,22 +599,28 @@ impl Loader<'_> {
         if jobs.len() == 1 {
             if let Some(job) = jobs.pop() {
                 let image = decode(&job)?;
-                self.store_png(job, image);
+                self.store_raster(job.slot, job.key, job.source, image);
             }
         } else {
             let results = context.parallel.map_expensive(&jobs, decode);
             for (job, result) in jobs.drain(..).zip(results) {
-                self.store_png(job, result?);
+                self.store_raster(job.slot, job.key, job.source, result?);
             }
         }
         self.pngs = jobs;
         Ok(())
     }
 
-    fn store_png(&mut self, job: PngJob, image: RasterImage) {
+    fn store_raster(
+        &mut self,
+        slot: usize,
+        key: Option<cache::Key>,
+        source: Arc<Vec<u8>>,
+        image: RasterImage,
+    ) {
         let asset = Asset::Raster(Arc::new(image));
-        self.assets.slots[job.slot] = Some(match job.key {
-            Some(key) => self.context.cache.insert(key, job.source, asset),
+        self.assets.slots[slot] = Some(match key {
+            Some(key) => self.context.cache.insert(key, source, asset),
             None => asset,
         });
     }

@@ -12,11 +12,12 @@ use super::fields::{FieldText, Segment, estimate};
 use super::flow::Flow;
 use super::image::{ImageLeaf, Natural};
 use super::paint_style::{Decoration, fill};
+use super::sizing::LayoutCaches;
 use super::structure::BoxTag;
 use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::template::{Numbering, Region, Slots, TemplateLetterhead, Variants};
-use super::text::TextLeaf;
+use super::text::{PreparedParagraph, TextLeaf, prepare_paragraph};
 use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
@@ -27,8 +28,8 @@ use crate::ir::{
 use crate::navigation::{self, Navigation};
 use crate::parallel::Parallel;
 use crate::style::{
-    BreakBetween, BreakInside, ComputedStyle, Direction, DocumentStyles, LengthOrAuto, NodeStyle,
-    ObjectFit, ObjectPosition, PageStyle, Position,
+    BreakBetween, BreakInside, ComputedId, ComputedStyle, Direction, DocumentStyles, LengthOrAuto,
+    NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools, TextStyleId,
 };
 use crate::text::{FontRegistry, TextContext, Typesetter};
 
@@ -100,12 +101,12 @@ pub(super) struct Breaks {
 }
 
 impl Breaks {
-    fn from_style(style: &NodeStyle) -> Self {
+    fn from_style(style: &NodeStyle, computed: &ComputedStyle) -> Self {
         Self {
-            before: Break::from_style(style.computed.break_before),
-            after: Break::from_style(style.computed.break_after),
+            before: Break::from_style(computed.break_before),
+            after: Break::from_style(computed.break_after),
             avoid_inside: matches!(
-                style.computed.break_inside,
+                computed.break_inside,
                 Some(BreakInside::Avoid | BreakInside::AvoidPage)
             ),
             widows: style.widows,
@@ -243,7 +244,7 @@ pub(super) struct BoxTree {
     /// Taffy's measurement cache of every box, by box index, while the
     /// layout passes run (`BoxTree::create_caches`, `BoxTree::drop_caches`);
     /// a box without one is measured anew.
-    pub(super) caches: Vec<taffy::Cache>,
+    pub(super) caches: LayoutCaches,
 }
 
 impl BoxTree {
@@ -259,23 +260,10 @@ impl BoxTree {
         parallel: Parallel<'_>,
         assets: &Assets,
     ) -> Result<Self, Error> {
-        // One box per style: reserving them all keeps a large document's
-        // arena from doubling (and copying) as it grows.
-        let boxes = styles
-            .pages
-            .iter()
-            .map(|page| {
-                let regions: usize = page
-                    .regions
-                    .iter()
-                    .map(|region| 1 + region.nodes.len())
-                    .sum();
-                1 + page.nodes.len() + regions
-            })
-            .sum();
         let mut builder = Builder {
+            pools: &styles.pools,
             tree: Self {
-                nodes: Vec::with_capacity(boxes),
+                nodes: Vec::with_capacity(styles.box_count),
                 templates: Vec::with_capacity(document.pages.len()),
                 regions: Vec::new(),
                 letterheads: Vec::new(),
@@ -286,7 +274,7 @@ impl BoxTree {
                 body_fields: Vec::new(),
                 reference_fields: Vec::new(),
                 has_dynamic_content: false,
-                caches: Vec::new(),
+                caches: LayoutCaches::default(),
             },
             typesetter: Typesetter::new(text),
             text,
@@ -299,6 +287,8 @@ impl BoxTree {
             fields: Vec::new(),
             tagged: document.is_tagged(),
             taffy_styles: HashMap::new(),
+            languages: HashMap::new(),
+            paragraphs: HashMap::new(),
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -401,6 +391,7 @@ enum PathStep {
 mod table;
 
 struct Builder<'a> {
+    pools: &'a StylePools,
     tree: BoxTree,
     typesetter: Typesetter<'a>,
     text: TextContext<'a>,
@@ -418,18 +409,18 @@ struct Builder<'a> {
     fields: Vec<BoxId>,
     /// Whether boxes get the [`BoxTag`]s of their nodes.
     pub(super) tagged: bool,
-    /// Converted Taffy styles by their inputs. The entry keeps its computed
-    /// style alive, so the address in the key is never reused.
-    taffy_styles: HashMap<StyleKey, (Arc<ComputedStyle>, Rc<taffy::Style>)>,
+    /// Converted Taffy styles by their document-local inputs.
+    taffy_styles: HashMap<StyleKey, Rc<taffy::Style>>,
+    /// Effective languages are interned once to keep paragraph lookups allocation-free.
+    languages: HashMap<Box<str>, usize>,
+    paragraphs: HashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
 }
 
 /// The inputs of [`convert`] besides page roots' sizes: the computed style
-/// by address (one `Arc` per class list and context, shared by every node
-/// with them), the font size `em` resolves against, the role and the
-/// direction.
+/// ID, the font size that em resolves against, the role, and the direction.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct StyleKey {
-    computed: usize,
+    computed: ComputedId,
     font_size: u32,
     role: u8,
     direction: Direction,
@@ -784,15 +775,14 @@ impl Builder<'_> {
                         (None, TextContent::Plain(plain)) => plain.clone(),
                         (None, content) => content.literal(),
                     };
-                    let Some(text_style) = &style.text else {
+                    let Some(text_style) = style.text else {
                         return Err(Error::new(
                             ErrorCode::Internal,
                             "text node without text style",
                         )
                         .at(self.tree.child_path(parent, index)));
                     };
-                    let mut leaf =
-                        TextLeaf::unshaped(self.fonts, text_style, text.lang.as_deref().or(lang));
+                    let mut leaf = self.text_leaf(text_style, text.lang.as_deref().or(lang));
                     let has_fields = segments.is_some();
                     let has_references = segments.as_ref().is_some_and(|segments| {
                         segments
@@ -851,7 +841,8 @@ impl Builder<'_> {
                         fit: ObjectFit::Fill,
                         position: ObjectPosition::CENTER,
                     };
-                    let leaf = ImageLeaf::new(image.asset, &natural, &style.computed);
+                    let leaf =
+                        ImageLeaf::new(image.asset, &natural, self.pools.computed(style.computed));
                     let id = self.push(
                         style,
                         NodeRole::Image,
@@ -872,7 +863,8 @@ impl Builder<'_> {
                         fit: asset.fit,
                         position: asset.position,
                     };
-                    let leaf = ImageLeaf::new(svg.asset, &natural, &style.computed);
+                    let leaf =
+                        ImageLeaf::new(svg.asset, &natural, self.pools.computed(style.computed));
                     let id = self.push(
                         style,
                         NodeRole::Image,
@@ -890,7 +882,7 @@ impl Builder<'_> {
             if self.tagged {
                 node.tag = Some(Box::new(BoxTag::of(child)));
             }
-            ids.push((id, style.computed.order.unwrap_or(0)));
+            ids.push((id, self.pools.computed(style.computed).order.unwrap_or(0)));
         }
         let parent_node = self.tree.node_mut(parent);
         if matches!(
@@ -902,6 +894,26 @@ impl Builder<'_> {
         }
         parent_node.children = ids.into_iter().map(|(id, _)| id).collect();
         Ok(())
+    }
+
+    fn text_leaf(&mut self, id: TextStyleId, lang: Option<&str>) -> TextLeaf {
+        let language = match lang {
+            None => 0,
+            Some(lang) => match self.languages.get(lang) {
+                Some(&language) => language,
+                None => {
+                    let language = self.languages.len() + 1;
+                    self.languages.insert(lang.into(), language);
+                    language
+                }
+            },
+        };
+        let text_style = self.pools.text(id);
+        let paragraph = self
+            .paragraphs
+            .entry((id, language))
+            .or_insert_with(|| prepare_paragraph(text_style, lang, self.fonts));
+        TextLeaf::unshaped_with_prepared(self.fonts, text_style, Arc::clone(paragraph))
     }
 
     fn push(
@@ -916,8 +928,9 @@ impl Builder<'_> {
             .map(BoxId)
             .map_err(|_| Error::new(ErrorCode::LimitExceeded, "too many layout boxes"))?;
         let taffy_style = self.taffy_style(style, role);
-        let relative = (style.computed.position == Some(Position::Relative)).then(|| {
-            let inset = &style.computed.inset;
+        let computed = self.pools.computed(style.computed);
+        let relative = (computed.position == Some(Position::Relative)).then(|| {
+            let inset = &computed.inset;
             [inset.top, inset.right, inset.bottom, inset.left]
                 .map(|side| side.unwrap_or(LengthOrAuto::Auto))
         });
@@ -925,7 +938,12 @@ impl Builder<'_> {
             // The page background repeats on every page; the template paints it.
             None
         } else {
-            Some(Decoration::new(style, &taffy_style)).filter(Decoration::is_needed)
+            Some(Decoration::new(
+                computed,
+                self.pools.color(style.color),
+                &taffy_style,
+            ))
+            .filter(Decoration::is_needed)
         };
         self.tree.nodes.push(BoxNode {
             style: taffy_style,
@@ -935,7 +953,7 @@ impl Builder<'_> {
             child_index: u32::try_from(child_index).unwrap_or(u32::MAX),
             generated: None,
             content_offset: 0.0,
-            breaks: Breaks::from_style(style),
+            breaks: Breaks::from_style(style, computed),
             decoration: decoration.map(Box::new),
             relative: relative.map(Box::new),
             font_size: style.font_size,
@@ -957,7 +975,7 @@ impl Builder<'_> {
     /// themselves: their style carries the page size and is changed later.
     fn taffy_style(&mut self, style: &NodeStyle, role: NodeRole) -> Rc<taffy::Style> {
         let input = StyleInput {
-            style: &style.computed,
+            style: self.pools.computed(style.computed),
             font_size: style.font_size,
             role,
             direction: style.direction,
@@ -970,17 +988,16 @@ impl Builder<'_> {
             NodeRole::TablePart => 3,
         };
         let key = StyleKey {
-            computed: Arc::as_ptr(&style.computed) as usize,
+            computed: style.computed,
             font_size: style.font_size.to_bits(),
             role: role_key,
             direction: style.direction,
         };
-        if let Some((_, shared)) = self.taffy_styles.get(&key) {
+        if let Some(shared) = self.taffy_styles.get(&key) {
             return Rc::clone(shared);
         }
         let converted = Rc::new(convert(&input, &mut self.tree.calc));
-        self.taffy_styles
-            .insert(key, (Arc::clone(&style.computed), Rc::clone(&converted)));
+        self.taffy_styles.insert(key, Rc::clone(&converted));
         converted
     }
 }

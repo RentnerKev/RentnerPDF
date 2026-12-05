@@ -8,7 +8,10 @@
 //! neighbors as shaping context. A variable font is shaped at the instance
 //! font matching chose.
 
-use std::collections::HashMap;
+use std::borrow::Cow;
+use std::cell::RefCell;
+use std::collections::{HashMap, hash_map::Entry};
+use std::hash::BuildHasher;
 use std::ops::Range;
 use std::str::FromStr;
 
@@ -16,48 +19,95 @@ use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, Sh
 
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fallback::Fallback;
-use super::fonts::{Face, FontChain, FontInstance, FontRegistry};
+use super::fonts::{Face, FontChain, FontInstance, FontRegistry, FontSnapshot};
 use super::model::{Cluster, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::{NumericVariants, ParagraphStyle};
 use crate::error::{Error, ErrorCode};
 use crate::ir::FontSynthesis;
 
-/// Shape plans kept per render. A document with many languages could create
-/// many plans; beyond this bound plans are built per run instead of cached.
+/// Bounded shape plans. Beyond the limit, misses are shaped directly.
 const MAX_PLANS: usize = 256;
 
-/// Variable font instances kept per render, like shape plans.
 const MAX_INSTANCES: usize = 256;
+/// Bound variable instance work retained by one typesetter. Charging the
+/// full file per instance is conservative when several share a source.
+const MAX_INSTANCE_FONT_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(PartialEq, Eq, Hash)]
-struct PlanKey {
-    font: FontInstance,
+struct PlanKey<F, L> {
+    font: F,
     direction: Direction,
     script: ScriptTag,
-    language: Option<Language>,
+    language: L,
     /// Optional ligatures are off with letter spacing (CSS Text 3, §8.2).
     ligatures: bool,
     numeric: NumericVariants,
 }
 
+type OwnedPlanKey = PlanKey<FontInstance, Option<Language>>;
+type BorrowedPlanKey<'a> = PlanKey<&'a FontInstance, Option<&'a Language>>;
+
+impl OwnedPlanKey {
+    fn borrowed(&self) -> BorrowedPlanKey<'_> {
+        PlanKey {
+            font: &self.font,
+            language: self.language.as_ref(),
+            direction: self.direction,
+            script: self.script,
+            ligatures: self.ligatures,
+            numeric: self.numeric,
+        }
+    }
+}
+
+impl BorrowedPlanKey<'_> {
+    fn to_owned(&self) -> OwnedPlanKey {
+        PlanKey {
+            font: self.font.clone(),
+            language: self.language.cloned(),
+            direction: self.direction,
+            script: self.script,
+            ligatures: self.ligatures,
+            numeric: self.numeric,
+        }
+    }
+}
+
+/// Keep typical text scratch across renders. An unusually large paragraph
+/// uses temporary scratch so every thread's resident memory stays bounded.
+const MAX_REUSABLE_TEXT_BYTES: usize = 8 * 1024;
+const MAX_REUSABLE_LANGUAGE_BYTES: usize = 128;
+
+thread_local! {
+    static SHAPER: RefCell<Option<(FontSnapshot, Box<ShapingState>)>> = const { RefCell::new(None) };
+}
+
 /// Optional ligature features, turned off when letters are spaced.
 const OPTIONAL_LIGATURES: [&[u8; 4]; 4] = [b"liga", b"clig", b"dlig", b"hlig"];
 
-/// Shaping state reused across the paragraphs of one render.
+/// Variable instances own font data and belong to the render's typesetter.
 #[derive(Default)]
-pub(crate) struct Shaper {
+pub(super) struct FontInstances {
+    instances: HashMap<FontInstance, harfrust::Font>,
+    font_bytes: usize,
+}
+
+/// Font-independent scratch and plans reused by renders on the same thread.
+#[derive(Default)]
+struct ShapingState {
     scratch: Scratch,
     analysis: Analysis,
 }
 
-/// The shape plan cache, harfrust's buffer and the glyphs of the last run.
+pub(super) struct Shaper<'a> {
+    state: &'a mut ShapingState,
+    fonts: &'a mut FontInstances,
+}
+
 #[derive(Default)]
 struct Scratch {
-    plans: HashMap<PlanKey, ShapePlan>,
-    /// harfrust's view of variable font instances; the default instance is
-    /// the face's own font.
-    instances: HashMap<FontInstance, harfrust::Font>,
+    plans: HashMap<u64, (OwnedPlanKey, ShapePlan)>,
     buffer: Buffer,
     glyphs: Vec<RawGlyph>,
 }
@@ -76,9 +126,50 @@ struct RunContext<'a> {
     vertical: bool,
 }
 
-impl Shaper {
+impl Shaper<'_> {
+    pub(super) fn with<T>(
+        fonts: &FontRegistry,
+        text_bytes: usize,
+        language: Option<&str>,
+        instances: &mut FontInstances,
+        shape: impl FnOnce(&mut Shaper<'_>) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let reusable = text_bytes <= MAX_REUSABLE_TEXT_BYTES
+            && language.is_none_or(|tag| tag.len() <= MAX_REUSABLE_LANGUAGE_BYTES);
+        let shape_with = |state: &mut ShapingState| {
+            shape(&mut Shaper {
+                state,
+                fonts: instances,
+            })
+        };
+        let Some(snapshot) = fonts.snapshot().filter(|_| reusable) else {
+            return shape_with(&mut ShapingState::default());
+        };
+        SHAPER.with(|slot| {
+            let previous = slot.borrow_mut().take();
+            let mut state = match previous {
+                Some((previous, mut state)) => {
+                    if previous != snapshot {
+                        state.scratch.plans.clear();
+                    }
+                    state
+                }
+                None => Box::new(ShapingState::default()),
+            };
+            // Release the slot while shaping, and drop partially used scratch
+            // if shaping errors or unwinds before it can return to the slot.
+            let output = shape_with(&mut state)?;
+            if state.scratch.glyphs.capacity() > MAX_REUSABLE_TEXT_BYTES {
+                state.scratch.glyphs = Vec::new();
+                state.scratch.buffer = Buffer::default();
+            }
+            *slot.borrow_mut() = Some((snapshot, state));
+            Ok(output)
+        })
+    }
+
     pub(super) fn analysis(&self) -> &Analysis {
-        &self.analysis
+        &self.state.analysis
     }
 
     /// An interior discretionary break must be between graphemes and the
@@ -89,7 +180,7 @@ impl Shaper {
         split: usize,
         manual: bool,
     ) -> bool {
-        let analysis = &self.analysis;
+        let analysis = &self.state.analysis;
         let Some(first) = analysis.char_at(word.start) else {
             return false;
         };
@@ -136,7 +227,8 @@ impl Shaper {
         let mut shaped = ShapedParagraph::default();
         shape_run(
             &context,
-            &mut self.scratch,
+            &mut self.state.scratch,
+            self.fonts,
             &mut shaped,
             &run.instance(),
             0..analysis.chars.len(),
@@ -155,12 +247,12 @@ impl Shaper {
         &mut self,
         fonts: &FontRegistry,
         runs: &RunCache,
-        text: String,
+        text: Cow<'_, str>,
         chain: &FontChain,
         style: &ParagraphStyle,
         vertical: bool,
     ) -> Result<ShapedParagraph, Error> {
-        let Self { scratch, analysis } = self;
+        let ShapingState { scratch, analysis } = &mut *self.state;
         analysis.analyze(&text, style.direction);
         let primary = chain
             .primary()
@@ -226,6 +318,20 @@ impl Shaper {
                 })
                 .unwrap_or(&chain.faces);
             let fallback = Fallback::new(fonts, candidates);
+            if let Some(font) = fallback.primary_for_segment(&analysis.chars[start..end]) {
+                shape_run(
+                    &context,
+                    scratch,
+                    self.fonts,
+                    &mut paragraph,
+                    font,
+                    start..end,
+                    &segment,
+                )?;
+                start = end;
+                continue;
+            }
+
             let mut run_start = start;
             let mut run_font: Option<usize> = None;
             let mut grapheme = start;
@@ -246,6 +352,7 @@ impl Shaper {
                     shape_run(
                         &context,
                         scratch,
+                        self.fonts,
                         &mut paragraph,
                         &candidates[current],
                         run,
@@ -261,6 +368,7 @@ impl Shaper {
                 shape_run(
                     &context,
                     scratch,
+                    self.fonts,
                     &mut paragraph,
                     &candidates[font],
                     run,
@@ -271,7 +379,7 @@ impl Shaper {
         }
         paragraph.missing.sort_unstable();
         paragraph.missing.dedup();
-        paragraph.text = text;
+        paragraph.text = text.into_owned();
         Ok(paragraph)
     }
 }
@@ -338,6 +446,7 @@ fn push_hard_break(
 fn shape_run(
     context: &RunContext<'_>,
     scratch: &mut Scratch,
+    instances: &mut FontInstances,
     paragraph: &mut ShapedParagraph,
     font: &FontInstance,
     chars: Range<usize>,
@@ -366,7 +475,7 @@ fn shape_run(
     let glyphs: &[RawGlyph] = match &lookup {
         Lookup::Hit(glyphs) => glyphs,
         Lookup::Miss(hash) => {
-            shape_with_harfrust(context, scratch, face, font, &key)?;
+            shape_with_harfrust(context, scratch, instances, face, font, &key)?;
             if let Some(hash) = *hash {
                 context.runs.insert(hash, &key, &scratch.glyphs);
             }
@@ -389,6 +498,7 @@ fn shape_run(
     let per_em = 1.0 / face.units_per_em;
     let run = paragraph.runs.len();
     let first_cluster = paragraph.clusters.len();
+    let mut char_index = chars.start;
     let mut index = 0;
     while index < count {
         let cluster_start = glyphs[logical(index)].cluster;
@@ -424,29 +534,38 @@ fn shape_run(
         } else {
             bytes.end
         };
-        let first_char = analysis
-            .char_at(start)
-            .filter(|_| start < end && end <= bytes.end)
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorCode::Internal,
-                    format!("shaping returned an invalid cluster {start}..{end}"),
-                )
-            })?;
+        if analysis.ascii {
+            char_index = start;
+        } else {
+            // Clusters are visited in logical order for both directions.
+            while char_index < chars.end && analysis.offsets[char_index] < start {
+                char_index += 1;
+            }
+        }
+        if start >= end || end > bytes.end || analysis.offsets.get(char_index) != Some(&start) {
+            return Err(Error::new(
+                ErrorCode::Internal,
+                format!("shaping returned an invalid cluster {start}..{end}"),
+            ));
+        }
         let gap_before = paragraph.clusters.last().is_some_and(|previous| {
             previous.text.end == start
                 && !previous.glyphs.is_empty()
-                && analysis.expansion_gap_before(first_char, previous.text.start)
+                && analysis.expansion_gap_before(char_index, previous.text.start)
         });
         paragraph.clusters.push(Cluster {
             text: start..end,
             glyphs: glyph_start..paragraph.glyphs.len(),
             advance: advance * context.size + spacing,
             run,
-            break_before: analysis.break_before[first_char],
+            break_before: analysis.break_before[char_index],
             gap_before,
             hard_break: false,
-            hanging: text[start..end].chars().all(is_hanging_space),
+            hanging: if analysis.ascii {
+                text.as_bytes()[start..end].iter().all(|&byte| byte == b' ')
+            } else {
+                text[start..end].chars().all(is_hanging_space)
+            },
             hyphen: false,
         });
     }
@@ -469,23 +588,30 @@ fn shape_run(
 fn shape_with_harfrust(
     context: &RunContext<'_>,
     scratch: &mut Scratch,
+    fonts: &mut FontInstances,
     face: &Face,
     font: &FontInstance,
     key: &RunKey<'_>,
 ) -> Result<(), Error> {
     let Scratch {
         plans,
-        instances,
         buffer,
         glyphs,
     } = scratch;
+    let FontInstances {
+        instances,
+        font_bytes,
+    } = fonts;
     let uncached_instance;
     let shaper: &harfrust::Font = if font.variation.is_default() {
         &face.shaper
-    } else if instances.len() < MAX_INSTANCES {
-        instances
-            .entry(font.clone())
-            .or_insert_with(|| font.variation.instance(&face.shaper))
+    } else if instances.len() < MAX_INSTANCES
+        && face.data_len() <= MAX_INSTANCE_FONT_BYTES - *font_bytes
+    {
+        instances.entry(font.clone()).or_insert_with(|| {
+            *font_bytes += face.data_len();
+            font.variation.instance(&face.shaper)
+        })
     } else {
         match instances.get(font) {
             Some(instance) => instance,
@@ -504,10 +630,10 @@ fn shape_with_harfrust(
     };
     let script = harfrust::Script::from_iso15924_tag(Tag::new(&key.script));
     let plan_key = PlanKey {
-        font: font.clone(),
+        font,
         direction,
         script: key.script,
-        language: context.language.clone(),
+        language: context.language.as_ref(),
         ligatures: key.ligatures,
         numeric: key.numeric,
     };
@@ -529,15 +655,15 @@ fn shape_with_harfrust(
         )
     };
     let uncached;
-    let plan = if plans.len() < MAX_PLANS {
-        plans.entry(plan_key).or_insert_with(make_plan)
-    } else {
-        match plans.get(&plan_key) {
-            Some(plan) => plan,
-            None => {
-                uncached = make_plan();
-                &uncached
-            }
+    let room = plans.len() < MAX_PLANS;
+    let hash = plans.hasher().hash_one(&plan_key);
+    let plan = match plans.entry(hash) {
+        Entry::Occupied(entry) if entry.get().0.borrowed() == plan_key => &entry.into_mut().1,
+        Entry::Vacant(entry) if room => &entry.insert((plan_key.to_owned(), make_plan())).1,
+        // A hash collision always uses the same uncached path as a full cache.
+        _ => {
+            uncached = make_plan();
+            &uncached
         }
     };
 

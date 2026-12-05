@@ -18,16 +18,17 @@
 //! into the young one; when it is full, it replaces the old one, and a run
 //! found in the old generation moves back into the young one. Runs not used
 //! during two generations are dropped, an approximation of least recently
-//! used. A run is cached from its second occurrence: a doorkeeper of
-//! recently seen runs (as in TinyLFU) keeps documents of mostly distinct
+//! used. An approximate doorkeeper of recently seen runs (as in TinyLFU)
+//! normally admits a run on its second occurrence and keeps mostly distinct
 //! values, such as account numbers in a large table, from churning the
 //! cache. Only runs up to [`MAX_CACHED_RUN_BYTES`] are cached: labels,
 //! cells and short lines repeat, whole paragraphs rarely do.
 
-use std::collections::{HashMap, HashSet};
-use std::hash::{BuildHasher, BuildHasherDefault, Hasher, RandomState};
+use std::collections::{HashMap, hash_map::Entry as MapEntry};
+use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use foldhash::fast::RandomState;
 use harfrust::Language;
 
 use super::analysis::ScriptTag;
@@ -186,9 +187,12 @@ impl Hasher for IdentityHasher {
     }
 }
 
-type Buckets = HashMap<u64, Vec<Entry>, BuildHasherDefault<IdentityHasher>>;
+enum Bucket {
+    One(Entry),
+    Many(Vec<Entry>),
+}
 
-type Seen = HashSet<u64, BuildHasherDefault<IdentityHasher>>;
+type Buckets = HashMap<u64, Bucket, BuildHasherDefault<IdentityHasher>>;
 
 #[derive(Default)]
 struct Generation {
@@ -198,26 +202,90 @@ struct Generation {
 
 impl Generation {
     fn find(&self, hash: u64, key: &RunKey<'_>) -> Option<&Entry> {
-        self.buckets
-            .get(&hash)?
-            .iter()
-            .find(|entry| key.matches(&entry.key))
+        match self.buckets.get(&hash)? {
+            Bucket::One(entry) => key.matches(&entry.key).then_some(entry),
+            Bucket::Many(entries) => entries.iter().find(|entry| key.matches(&entry.key)),
+        }
     }
 
     fn take(&mut self, hash: u64, key: &RunKey<'_>) -> Option<Entry> {
-        let bucket = self.buckets.get_mut(&hash)?;
-        let index = bucket.iter().position(|entry| key.matches(&entry.key))?;
-        let entry = bucket.swap_remove(index);
-        if bucket.is_empty() {
-            self.buckets.remove(&hash);
-        }
+        let MapEntry::Occupied(mut bucket) = self.buckets.entry(hash) else {
+            return None;
+        };
+        let entry = match bucket.get_mut() {
+            Bucket::One(entry) if key.matches(&entry.key) => match bucket.remove() {
+                Bucket::One(entry) => entry,
+                Bucket::Many(_) => return None,
+            },
+            Bucket::One(_) => return None,
+            Bucket::Many(entries) => {
+                let index = entries.iter().position(|entry| key.matches(&entry.key))?;
+                let entry = entries.swap_remove(index);
+                if entries.len() == 1
+                    && let Some(first) = entries.pop()
+                {
+                    bucket.insert(Bucket::One(first));
+                }
+                entry
+            }
+        };
         self.len -= 1;
         Some(entry)
     }
 
     fn push(&mut self, hash: u64, entry: Entry) {
-        self.buckets.entry(hash).or_default().push(entry);
+        match self.buckets.entry(hash) {
+            MapEntry::Vacant(slot) => {
+                slot.insert(Bucket::One(entry));
+            }
+            MapEntry::Occupied(mut slot) => {
+                let bucket = slot.get_mut();
+                if let Bucket::Many(entries) = bucket {
+                    entries.push(entry);
+                } else if let Bucket::One(first) =
+                    std::mem::replace(bucket, Bucket::Many(Vec::new()))
+                {
+                    *bucket = Bucket::Many(vec![first, entry]);
+                }
+            }
+        }
         self.len += 1;
+    }
+}
+
+/// A bounded admission filter. A false positive only admits a run early;
+/// actual hits are always confirmed against the full key in the bucket.
+#[derive(Default)]
+struct Doorkeeper {
+    bits: Vec<u64>,
+    marked: usize,
+}
+
+impl Doorkeeper {
+    fn seen(&mut self, hash: u64, limit: usize) -> bool {
+        let capacity = limit.saturating_mul(2).min(65_536);
+        if self.bits.is_empty() {
+            self.bits.resize((capacity * 8).div_ceil(64), 0);
+        }
+        let slots = self.bits.len() * 64;
+        let first = hash as usize % slots;
+        let second = (hash >> 36) as usize % slots;
+        let positions = [first, second];
+        if positions
+            .iter()
+            .all(|&bit| self.bits[bit / 64] & (1_u64 << (bit % 64)) != 0)
+        {
+            return true;
+        }
+        if self.marked >= capacity {
+            self.bits.fill(0);
+            self.marked = 0;
+        }
+        for bit in positions {
+            self.bits[bit / 64] |= 1_u64 << (bit % 64);
+        }
+        self.marked += 1;
+        false
     }
 }
 
@@ -225,11 +293,14 @@ impl Generation {
 struct Shard {
     young: Generation,
     old: Generation,
-    /// Hashes of runs shaped once and not cached yet (the doorkeeper).
-    seen: Seen,
+    doorkeeper: Doorkeeper,
     hits: u64,
     misses: u64,
 }
+
+#[repr(align(64))]
+#[derive(Default)]
+struct PaddedShard(Mutex<Shard>);
 
 /// The result of [`RunCache::lookup`].
 pub(super) enum Lookup {
@@ -248,7 +319,7 @@ pub(crate) struct RunCacheStats {
 }
 
 pub(crate) struct RunCache {
-    shards: Box<[Mutex<Shard>]>,
+    shards: Box<[PaddedShard]>,
     /// Entries of a shard's young generation; the old one has as many.
     young_limit: usize,
     /// Whether a full young generation becomes the old one (or is dropped,
@@ -268,10 +339,10 @@ impl RunCache {
             (per_shard, false)
         };
         Self {
-            shards: (0..shards).map(|_| Mutex::default()).collect(),
+            shards: (0..shards).map(|_| PaddedShard::default()).collect(),
             young_limit,
             keeps_old,
-            state: RandomState::new(),
+            state: RandomState::default(),
         }
     }
 
@@ -285,6 +356,7 @@ impl RunCache {
         // every update completes before the lock is released.
         let index = (hash >> 32) as usize % self.shards.len();
         self.shards[index]
+            .0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
@@ -312,16 +384,11 @@ impl RunCache {
     }
 
     /// Offers the glyphs harfrust returned for a run that
-    /// [`RunCache::lookup`] missed with `hash`: the first offer only marks
-    /// the run as seen, the second caches it.
+    /// [`RunCache::lookup`] missed with `hash`. The doorkeeper normally
+    /// marks a run on the first offer and admits it on the next.
     pub(super) fn insert(&self, hash: u64, key: &RunKey<'_>, glyphs: &[RawGlyph]) {
         let mut shard = self.shard(hash);
-        if !shard.seen.remove(&hash) {
-            // The doorkeeper holds as many hashes as a shard holds runs.
-            if shard.seen.len() >= self.young_limit * 2 {
-                shard.seen.clear();
-            }
-            shard.seen.insert(hash);
+        if !shard.doorkeeper.seen(hash, self.young_limit) {
             return;
         }
         // Another thread may have shaped the same run meanwhile.
@@ -348,7 +415,7 @@ impl RunCache {
     pub(crate) fn stats(&self) -> RunCacheStats {
         let mut stats = RunCacheStats::default();
         for shard in &self.shards {
-            let shard = shard.lock().unwrap_or_else(PoisonError::into_inner);
+            let shard = shard.0.lock().unwrap_or_else(PoisonError::into_inner);
             stats.entries += shard.young.len + shard.old.len;
             stats.hits += shard.hits;
             stats.misses += shard.misses;

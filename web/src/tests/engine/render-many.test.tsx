@@ -2,7 +2,9 @@
 // per-document errors, `stopOnError`, cancellation and both backends.
 import { describe, expect, test } from 'bun:test'
 import { getEventListeners } from 'node:events'
+import { EngineLifecycle } from '../../engine/lifecycle.ts'
 import { internalsOf } from '../../engine/markup.ts'
+import { renderBatch } from '../../engine/render-many.ts'
 import {
     type BatchResult,
     createEngine,
@@ -10,6 +12,7 @@ import {
     type DocumentInput,
     Page,
     type RenderInput,
+    type RenderResult,
     RentnerPdfError,
     Text,
 } from '../../index.ts'
@@ -60,6 +63,166 @@ const pdfOf = (item: BatchResult | undefined): Uint8Array => {
 }
 
 describe('renderMany', () => {
+    test('refills execution behind a blocked head within the reorder window', async () => {
+        const { state, documents } = counted(
+            Array.from({ length: 10 }, (_, index) =>
+                labelDocument(String(index)),
+            ),
+        )
+        const result: RenderResult = {
+            pdf: new Uint8Array(),
+            pageCount: 1,
+            warnings: [],
+            diagnostics: [],
+        }
+        const blocked = Promise.withResolvers<RenderResult>()
+        let started = 0
+        let running = 0
+        let peak = 0
+        const batch = renderBatch(
+            documents,
+            { concurrency: 2 },
+            4,
+            async () => {
+                started += 1
+                running += 1
+                peak = Math.max(peak, running)
+                try {
+                    return started === 1 ? await blocked.promise : result
+                } finally {
+                    running -= 1
+                }
+            },
+            new EngineLifecycle(),
+        )
+        expect(state.pulled).toBe(0)
+        const first = batch.next()
+        expect(state.pulled).toBe(2)
+        try {
+            // Give the pump a turn to exceed the limit if the bound is broken.
+            await Bun.sleep(0)
+            expect(started).toBe(3)
+            expect(state.pulled).toBe(3)
+        } finally {
+            blocked.resolve(result)
+        }
+        expect((await first).value).toMatchObject({ index: 0 })
+        const rest = await collect(batch)
+        expect(rest.map(({ index }) => index)).toEqual([
+            1, 2, 3, 4, 5, 6, 7, 8, 9,
+        ])
+        expect(peak).toBe(2)
+        expect(state.closed).toBe(true)
+    })
+
+    test('reports an async source error after its admitted documents', async () => {
+        const error = new Error('the document source failed')
+        async function* source(): AsyncGenerator<RenderInput> {
+            await Promise.resolve()
+            yield labelDocument('first')
+            yield labelDocument('second')
+            throw error
+        }
+        const batch = renderBatch(
+            source(),
+            {},
+            4,
+            () =>
+                Promise.resolve({
+                    pdf: new Uint8Array(),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }),
+            new EngineLifecycle(),
+        )
+        expect((await batch.next()).value).toMatchObject({ index: 0, ok: true })
+        expect((await batch.next()).value).toMatchObject({ index: 1, ok: true })
+        await expect(batch.next()).rejects.toBe(error)
+    })
+
+    test('aborts while waiting for an async source and discards its pending input', async () => {
+        const input = Promise.withResolvers<IteratorResult<RenderInput>>()
+        const closed = Promise.withResolvers<IteratorResult<RenderInput>>()
+        let returned = 0
+        const source: AsyncIterable<RenderInput> = {
+            [Symbol.asyncIterator]() {
+                return {
+                    next: () => input.promise,
+                    return: () => {
+                        returned += 1
+                        return closed.promise
+                    },
+                }
+            },
+        }
+        const controller = new AbortController()
+        let rendered = 0
+        const batch = renderBatch(
+            source,
+            { signal: controller.signal },
+            4,
+            () => {
+                rendered += 1
+                throw new Error(
+                    'an input read before abort must not be rendered after abort',
+                )
+            },
+            new EngineLifecycle(),
+        )
+        const first = batch.next()
+        const cause = new Error('cancelled')
+        controller.abort(cause)
+        await expect(first).rejects.toMatchObject({ code: 'ABORTED', cause })
+        expect(returned).toBe(1)
+        input.resolve({ done: false, value: labelDocument('too late') })
+        closed.resolve({ done: true, value: undefined })
+        await Bun.sleep(0)
+        expect(rendered).toBe(0)
+        expect(await batch.next()).toMatchObject({ done: true })
+    })
+
+    test('accepts safe integer limits without allocating the whole reorder window', async () => {
+        const batch = renderBatch(
+            [labelDocument('one')],
+            { concurrency: Number.MAX_SAFE_INTEGER },
+            4,
+            () =>
+                Promise.resolve({
+                    pdf: new Uint8Array(),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }),
+            new EngineLifecycle(),
+        )
+        expect(await collect(batch)).toMatchObject([{ index: 0, ok: true }])
+    })
+
+    test('a large concurrency limit still lets the consumer stop a synchronous source early', async () => {
+        const document = labelDocument('one')
+        const { state, documents } = counted(
+            Array<RenderInput>(512).fill(document),
+        )
+        const batch = renderBatch(
+            documents,
+            { concurrency: Number.MAX_SAFE_INTEGER },
+            4,
+            () =>
+                Promise.resolve({
+                    pdf: new Uint8Array(),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }),
+            new EngineLifecycle(),
+        )
+        expect((await batch.next()).value).toMatchObject({ index: 0, ok: true })
+        await batch.return()
+        expect(state.pulled).toBeLessThan(512)
+        expect(state.closed).toBe(true)
+    })
+
     test('a failed iterator does not retain a listener on the engine', async () => {
         await using engine = await createEngine()
         const signal = internalsOf(engine).lifecycle.closeSignal
@@ -100,6 +263,7 @@ describe('renderMany', () => {
     test('reads the input only when a slot is free', async () => {
         const engine = await createEngine({ threads: 2 })
         const concurrency = 2
+        const capacity = concurrency + 1
         const { state, documents } = counted(
             Array.from({ length: 12 }, (_, index) =>
                 labelDocument(`document ${index}`),
@@ -113,10 +277,10 @@ describe('renderMany', () => {
         for await (const item of batch) {
             consumed += 1
             expect(item.index).toBe(consumed - 1)
-            expect(state.pulled).toBeLessThanOrEqual(consumed + concurrency)
+            expect(state.pulled).toBeLessThanOrEqual(consumed + capacity)
             // A slow consumer: the batch does not read ahead meanwhile.
             await new Promise((resolve) => setTimeout(resolve, 5))
-            expect(state.pulled).toBeLessThanOrEqual(consumed + concurrency)
+            expect(state.pulled).toBeLessThanOrEqual(consumed + capacity)
         }
         expect(consumed).toBe(12)
         expect(state.closed).toBe(true)
@@ -180,8 +344,8 @@ describe('renderMany', () => {
         }
         expect(error).toMatchObject({ code: 'UNSUPPORTED_IMAGE' })
         expect(rendered).toEqual([1])
-        // At most two documents in progress besides the one consumed.
-        expect(state.pulled).toBeLessThanOrEqual(3)
+        // Two execution slots and one reorder slot, plus the consumed result.
+        expect(state.pulled).toBeLessThanOrEqual(4)
         expect(state.closed).toBe(true)
         // The long documents in progress were cancelled.
         expect(
@@ -209,7 +373,7 @@ describe('renderMany', () => {
             break
         }
         expect(state.closed).toBe(true)
-        expect(state.pulled).toBeLessThanOrEqual(4)
+        expect(state.pulled).toBeLessThanOrEqual(6)
         expect(
             await eventually(() => engine.stats().rendersActive === 0, 2000),
         ).toBe(true)

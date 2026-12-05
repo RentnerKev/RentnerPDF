@@ -8,6 +8,8 @@
 //! every read is bounds-checked, so a damaged trie finds fewer points but
 //! never panics.
 
+const ADDRESS_UNIT: usize = 4;
+
 /// The patterns of one language and its typographic minimums.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Language {
@@ -151,7 +153,6 @@ fn is_char_start(byte: u8) -> bool {
 #[derive(Clone, Copy)]
 struct Node<'a> {
     trie: &'a [u8],
-    address: usize,
     levels: &'a [u8],
     labels: &'a [u8],
     offsets: &'a [u8],
@@ -182,7 +183,6 @@ impl<'a> Node<'a> {
         let offsets = rest.get(..count.checked_mul(width)?)?;
         Some(Self {
             trie,
-            address,
             levels,
             labels,
             offsets,
@@ -193,10 +193,10 @@ impl<'a> Node<'a> {
     fn child(self, label: u8) -> Option<Self> {
         let index = self.labels.binary_search(&label).ok()?;
         let start = index * self.width;
-        let mut bytes = [0; 8];
+        let mut bytes = [0; 4];
         bytes[..self.width].copy_from_slice(self.offsets.get(start..start + self.width)?);
-        let offset = usize::try_from(u64::from_le_bytes(bytes)).ok()?;
-        Self::at(self.trie, self.address.checked_sub(offset)?)
+        let address = usize::try_from(u32::from_le_bytes(bytes)).ok()?;
+        Self::at(self.trie, address.checked_mul(ADDRESS_UNIT)?)
     }
 
     /// The levels of the pattern that ends here: (offset from the

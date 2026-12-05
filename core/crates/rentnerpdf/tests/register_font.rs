@@ -4,7 +4,7 @@
 mod common;
 
 use common::{contains, default_engine, fixture, noto_sans};
-use rentnerpdf::{Engine, EngineOptions, ErrorCode, RenderInput, WarningCode};
+use rentnerpdf::{CacheOptions, Engine, EngineOptions, ErrorCode, RenderInput, WarningCode};
 
 /// Hebrew text, which the bundled Noto Sans does not cover, next to Latin.
 const MIXED: &str =
@@ -61,6 +61,48 @@ fn a_render_pinned_to_an_earlier_font_set_keeps_it() {
     assert_eq!(fonts.faces().len(), 4);
     let current = engine.render(MIXED.as_bytes()).expect("current");
     assert!(current != before);
+}
+
+#[test]
+fn shaping_caches_follow_the_active_engine_and_font_snapshot() {
+    fn engine(font: Vec<u8>) -> Engine {
+        Engine::new(EngineOptions {
+            default_fonts: vec![font],
+            cache: CacheOptions {
+                max_shaped_runs: 0,
+                ..CacheOptions::default()
+            },
+            ..EngineOptions::default()
+        })
+        .expect("engine")
+    }
+
+    let regular = engine(noto_sans("NotoSans-Regular.ttf"));
+    let other = engine(fixture("fonts/OpenSans-Variable-Subset.ttf"));
+    let before = regular.render(LATIN.as_bytes()).expect("regular");
+    let other_pdf = other.render(LATIN.as_bytes()).expect("other engine");
+    assert_ne!(before, other_pdf);
+    assert_eq!(
+        regular.render(LATIN.as_bytes()).expect("regular again"),
+        before
+    );
+
+    let earlier = regular.fonts();
+    regular
+        .register_font(noto_sans("NotoSans-Bold.ttf"))
+        .expect("valid font");
+    let current = regular.render(LATIN.as_bytes()).expect("replacement");
+    assert_ne!(before, current);
+    let pinned = regular
+        .render(RenderInput::new(LATIN.as_bytes()).with_fonts(earlier))
+        .expect("pinned after current");
+    assert_eq!(pinned, before);
+    assert_eq!(
+        regular
+            .render(LATIN.as_bytes())
+            .expect("current after pinned"),
+        current
+    );
 }
 
 #[test]

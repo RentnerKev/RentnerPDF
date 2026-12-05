@@ -84,6 +84,8 @@ fn text_presentation_prefers_fonts_without_color_glyphs() {
         font_family: vec!["Noto Color Emoji".to_owned(), "Noto Sans".to_owned()],
         ..ParagraphStyle::default()
     };
+    let ascii = layout(&engine, "1", &style);
+    assert_eq!(font_at(&ascii, 0), 0);
     let text = "1 1\u{fe0f}\u{20e3}";
     let paragraph = layout(&engine, text, &style);
     assert_eq!(font_at(&paragraph, 0), 0);

@@ -710,6 +710,28 @@ describe('WebAssembly backend', () => {
         expect(input[0]).toMatch(/^input has \d+ bytes, the limit is 200$/)
     })
 
+    test('shares ASCII and Latin-1 shaping results across cold and warm backends', async () => {
+        const [native, wasm] = await engines()
+        const document = (
+            <Document lang="de-DE">
+                <Page>
+                    <Text>{'Invoice 19%\r\nParty 7 & Co.'}</Text>
+                    <Text>{'Grüße aus Köln\u00a0© 2026'}</Text>
+                </Page>
+            </Document>
+        )
+        const expected = native.renderSync(document)
+        expect(Buffer.compare(wasm.renderSync(document), expected)).toBe(0)
+        const results = await Promise.all([
+            native.render(document),
+            native.render(document),
+            wasm.render(document),
+        ])
+        for (const pdf of results) {
+            expect(Buffer.compare(pdf, expected)).toBe(0)
+        }
+    })
+
     test('registers the bundled default fonts as bytes', async () => {
         const wasm = await createEngine({ backend: 'wasm' })
         const pdf = await wasm.render({

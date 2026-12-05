@@ -8,10 +8,12 @@
 //! and `currentColor`, and the inherited text properties, which feed the text
 //! pipeline's [`ParagraphStyle`].
 
-use std::collections::HashSet;
-use std::sync::{Arc, LazyLock};
+use std::borrow::Cow;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::fmt::Display;
+use std::sync::Arc;
 
-use super::StyleSystem;
 use super::color::Rgba;
 use super::computed::{Cascade, ComputedStyle, Origin};
 use super::decl::{
@@ -22,6 +24,7 @@ use super::decl::{
 use super::inline;
 use super::units::Length;
 use super::variant::NodeContext;
+use super::{ClassList, StyleSystem};
 use crate::error::Error;
 use crate::ir::{Dir, Document, FontSynthesis, Node, RowChild, Style, TableChild};
 use crate::text::{
@@ -30,7 +33,11 @@ use crate::text::{
 };
 use crate::warning::{Warning, WarningCode};
 
+mod pools;
 mod table;
+
+pub(crate) use pools::{ComputedId, NodeStyle, StylePools, TextStyleId};
+use pools::{StyleBuilder, UNSTYLED};
 
 pub(crate) use table::{ColumnWidth, TableStyle};
 
@@ -41,12 +48,15 @@ const ROOT_LINE_HEIGHT: f32 = 1.5;
 const DEFAULT_WIDOWS: u16 = 2;
 const DEFAULT_ORPHANS: u16 = 2;
 
-/// The style of a node without `className` and `style`.
-static UNSTYLED: LazyLock<Arc<ComputedStyle>> = LazyLock::new(Arc::default);
+/// Large documents can provide unique class lists on many individual nodes.
+const MAX_RENDER_CLASS_LISTS: usize = 4_096;
 
 /// What layout needs from styling, per page in document order.
 pub(crate) struct DocumentStyles {
     pub(crate) pages: Vec<PageStyle>,
+    pub(crate) pools: StylePools,
+    /// Number of box styles, including generated rows represented by templates.
+    pub(crate) box_count: usize,
 }
 
 pub(crate) struct PageStyle {
@@ -68,26 +78,6 @@ pub(crate) struct PageStyle {
 pub(crate) struct RegionStyle {
     pub(crate) root: NodeStyle,
     pub(crate) nodes: Vec<NodeStyle>,
-}
-
-/// What layout needs from one node's style.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct NodeStyle {
-    pub(crate) computed: Arc<ComputedStyle>,
-    /// The node's font size in points; `em` lengths resolve against it.
-    pub(crate) font_size: f32,
-    /// The node's `color`; `currentColor` borders and backgrounds use it.
-    pub(crate) color: Rgba,
-    /// Inherited `widows` and `orphans` (CSS Fragmentation 3).
-    pub(crate) widows: u16,
-    pub(crate) orphans: u16,
-    /// The node's direction (`dir`): flex rows, grid and table columns and
-    /// block alignment run right to left for `Rtl`.
-    pub(crate) direction: Direction,
-    /// Inherited text properties of a text node; `None` for views and pages.
-    pub(crate) text: Option<Arc<TextStyle>>,
-    /// Column widths of a table node; `None` for other nodes.
-    pub(crate) table: Option<Box<TableStyle>>,
 }
 
 /// Resolved lengths per side, in points.
@@ -139,8 +129,10 @@ impl TextDecorations {
 
 /// Inherited properties as CSS computes them: a unitless line height
 /// inherits as a multiplier, a length as an absolute value.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 struct Inherited {
+    /// Set when text first uses these effective properties.
+    cached_text_style: Cell<Option<TextStyleId>>,
     font_family: Option<Arc<[Box<str>]>>,
     font_weight: u16,
     font_style: SpecifiedFontStyle,
@@ -224,7 +216,31 @@ fn table_auto_direction(table: &crate::ir::TableNode) -> Option<TextDirection> {
 
 impl Inherited {
     /// The child's inherited values after applying its computed style.
-    fn child(&self, style: &ComputedStyle) -> Self {
+    fn child(&self, style: &ComputedStyle) -> Cow<'_, Self> {
+        self.child_with(style, None, None, None)
+    }
+
+    fn child_with(
+        &self,
+        style: &ComputedStyle,
+        direction: Option<NodeDirection>,
+        lang: Option<&str>,
+        column_align: Option<SpecifiedTextAlign>,
+    ) -> Cow<'_, Self> {
+        let direction = direction.unwrap_or(NodeDirection {
+            direction: self.direction,
+            auto: false,
+        });
+        let new_lang = lang.filter(|lang| Some(*lang) != self.lang.as_deref());
+        let text_align = style.text_align.or(column_align).or(self.text_align);
+        if !style.sets_inherited
+            && direction.direction == self.direction
+            && direction.auto == self.auto_text
+            && new_lang.is_none()
+            && text_align == self.text_align
+        {
+            return Cow::Borrowed(self);
+        }
         let font_size = style.font_size.map_or(self.font_size, |size| {
             // `%` and `em` in `font-size` refer to the parent's font size.
             let points = size.resolve(self.font_size, self.font_size);
@@ -262,7 +278,8 @@ impl Inherited {
             Some(TextDecorationLine::LineThrough) => decorations.line_through = Some(line_color),
             Some(TextDecorationLine::None) | None => {}
         }
-        Self {
+        Cow::Owned(Self {
+            cached_text_style: Cell::new(None),
             font_family: style
                 .font_family
                 .clone()
@@ -275,11 +292,11 @@ impl Inherited {
                 .font_variation_settings
                 .clone()
                 .or_else(|| self.font_variations.clone()),
-            direction: self.direction,
-            auto_text: false,
+            direction: direction.direction,
+            auto_text: direction.auto,
             font_size,
             line_height,
-            text_align: style.text_align.or(self.text_align),
+            text_align,
             color,
             // Percentages refer to the font size (CSS Text 4).
             letter_spacing: style.letter_spacing.map_or(self.letter_spacing, |spacing| {
@@ -295,33 +312,10 @@ impl Inherited {
             // An element's own numeric utilities replace the inherited value.
             numeric: style.numeric.unwrap_or(self.numeric),
             decorations,
-            lang: self.lang.clone(),
-        }
+            lang: new_lang.map_or_else(|| self.lang.clone(), |lang| Some(Arc::from(lang))),
+        })
     }
 
-    /// The same values with the node's own `lang`, if it sets one.
-    pub(super) fn with_lang(mut self, lang: Option<&str>) -> Self {
-        if let Some(lang) = lang {
-            self.lang = Some(Arc::from(lang));
-        }
-        self
-    }
-
-    fn node_style(&self, computed: Arc<ComputedStyle>, text: Option<TextStyle>) -> NodeStyle {
-        NodeStyle {
-            computed,
-            font_size: self.font_size,
-            color: self.color,
-            widows: self.widows,
-            orphans: self.orphans,
-            direction: self.layout_direction(),
-            text: text.map(Arc::new),
-            table: None,
-        }
-    }
-
-    /// The direction layout and the `rtl:`/`ltr:` variants use: left to
-    /// right without any `dir`.
     fn layout_direction(&self) -> Direction {
         self.direction.unwrap_or_default()
     }
@@ -356,13 +350,6 @@ impl Inherited {
                 auto: true,
             },
         }
-    }
-
-    /// These values with the node's own direction.
-    fn with_direction(mut self, node: NodeDirection) -> Self {
-        self.direction = node.direction;
-        self.auto_text = node.auto;
-        self
     }
 
     fn text_style(&self) -> TextStyle {
@@ -447,8 +434,12 @@ pub(crate) fn style_document(
         strict,
         warnings: Vec::new(),
         reported: HashSet::new(),
+        class_lists: HashMap::new(),
+        styles: StyleBuilder::new(),
+        generated_boxes: 0,
     };
     let mut root = Inherited {
+        cached_text_style: Cell::new(None),
         font_family: None,
         font_weight: 400,
         font_style: SpecifiedFontStyle::Normal,
@@ -482,15 +473,16 @@ pub(crate) fn style_document(
     let count = document.pages.len();
     let mut pages = Vec::with_capacity(count);
     for (index, page) in document.pages.iter().enumerate() {
-        let path = format!("pages[{index}]");
+        let path = &format_args!("pages[{index}]");
         let context = NodeContext::new(index, count, root.layout_direction());
         let style = styler.node(
             page.class_name.as_deref(),
             page.style.as_deref(),
             &context,
-            &path,
+            path,
         )?;
-        let inherited = root.child(&style);
+        let computed = styler.styles.pools.computed(style);
+        let inherited = root.child(computed);
         let (width, _) = page.dimensions();
         // Percentages refer to the page width, `em` to the page's font size.
         let side = |length: Option<Length>| {
@@ -504,42 +496,77 @@ pub(crate) fn style_document(
             })
         };
         let padding = Sides {
-            top: side(style.padding.top),
-            right: side(style.padding.right),
-            bottom: side(style.padding.bottom),
-            left: side(style.padding.left),
+            top: side(computed.padding.top),
+            right: side(computed.padding.right),
+            bottom: side(computed.padding.bottom),
+            left: side(computed.padding.left),
         };
-        let background = style
+        let background = computed
             .background_color
             .map(|color| color.resolve(inherited.color))
             .filter(|color| color.a > 0.0);
         let mut nodes = Vec::new();
-        styler.children(&page.children, &path, &inherited, &mut nodes)?;
+        styler.children(&page.children, path, &inherited, &mut nodes)?;
         let mut regions = Vec::new();
         for (slot, node) in page.regions() {
             let mut region_nodes = Vec::new();
             let context = NodeContext::new(0, 1, inherited.layout_direction());
             styler.node_styles(
                 node,
-                &slot.path(index),
+                &slot.display_path(index),
                 &context,
                 &inherited,
                 &mut region_nodes,
             )?;
             regions.push(RegionStyle {
-                root: inherited.node_style(Arc::clone(&UNSTYLED), None),
+                root: styler.styles.node(&inherited, UNSTYLED, false)?,
                 nodes: region_nodes,
             });
         }
         pages.push(PageStyle {
             padding,
             background,
-            node: inherited.node_style(style, None),
+            node: styler.styles.node(&inherited, style, false)?,
             nodes,
             regions,
         });
     }
-    Ok((DocumentStyles { pages }, styler.warnings))
+    let box_count = pages.iter().fold(styler.generated_boxes, |count, page| {
+        let region_boxes: usize = page
+            .regions
+            .iter()
+            .map(|region| 1 + region.nodes.len())
+            .sum();
+        count + 1 + page.nodes.len() + region_boxes
+    });
+    let styles = DocumentStyles {
+        pages,
+        pools: styler.styles.pools,
+        box_count,
+    };
+    Ok((styles, styler.warnings))
+}
+
+struct LocalClassEntry {
+    list: Arc<ClassList>,
+    computed: Box<[Option<ComputedId>]>,
+}
+
+impl LocalClassEntry {
+    fn resolve(
+        &mut self,
+        context: &NodeContext,
+        styles: &mut StyleBuilder,
+    ) -> Result<ComputedId, Error> {
+        let index = self.list.context_index(context);
+        let cell = &mut self.computed[index];
+        if let Some(id) = *cell {
+            return Ok(id);
+        }
+        let id = styles.add_computed(self.list.resolve_at(context, index))?;
+        *cell = Some(id);
+        Ok(id)
+    }
 }
 
 struct Styler<'s> {
@@ -548,21 +575,25 @@ struct Styler<'s> {
     warnings: Vec<Warning>,
     /// Reported problems, so a class repeated on 10,000 rows warns once.
     reported: HashSet<(WarningCode, String, String)>,
+    /// An entry exists only after its class issues have been reported once.
+    class_lists: HashMap<Box<str>, LocalClassEntry>,
+    styles: StyleBuilder,
+    generated_boxes: usize,
 }
 
 impl Styler<'_> {
     fn children(
         &mut self,
         children: &[Node],
-        parent_path: &str,
+        parent_path: &dyn Display,
         parent: &Inherited,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<(), Error> {
         let count = children.len();
         for (index, child) in children.iter().enumerate() {
-            let path = format!("{parent_path}.children[{index}]");
+            let path = &format_args!("{parent_path}.children[{index}]");
             let context = NodeContext::new(index, count, parent.layout_direction());
-            self.node_styles(child, &path, &context, parent, nodes)?;
+            self.node_styles(child, path, &context, parent, nodes)?;
         }
         Ok(())
     }
@@ -572,7 +603,7 @@ impl Styler<'_> {
     fn node_styles(
         &mut self,
         child: &Node,
-        path: &str,
+        path: &dyn Display,
         context: &NodeContext,
         parent: &Inherited,
         nodes: &mut Vec<NodeStyle>,
@@ -587,11 +618,13 @@ impl Styler<'_> {
                     &context,
                     path,
                 )?;
-                let inherited = parent
-                    .child(&style)
-                    .with_direction(direction)
-                    .with_lang(view.lang.as_deref());
-                nodes.push(inherited.node_style(style, None));
+                let inherited = parent.child_with(
+                    self.styles.pools.computed(style),
+                    Some(direction),
+                    view.lang.as_deref(),
+                    None,
+                );
+                nodes.push(self.styles.node(&inherited, style, false)?);
                 self.children(&view.children, path, &inherited, nodes)?;
             }
             Node::Text(text) => {
@@ -604,15 +637,16 @@ impl Styler<'_> {
                     &context,
                     path,
                 )?;
-                let inherited = parent
-                    .child(&style)
-                    .with_direction(direction)
-                    .with_lang(text.lang.as_deref());
+                let inherited = parent.child_with(
+                    self.styles.pools.computed(style),
+                    Some(direction),
+                    text.lang.as_deref(),
+                    None,
+                );
                 if inherited.hyphens == SpecifiedHyphens::Auto {
                     self.check_hyphenation(inherited.lang.as_deref(), path)?;
                 }
-                let text = inherited.text_style();
-                nodes.push(inherited.node_style(style, Some(text)));
+                nodes.push(self.styles.node(&inherited, style, true)?);
             }
             Node::Image(image) => {
                 let style = self.node(
@@ -621,8 +655,8 @@ impl Styler<'_> {
                     context,
                     path,
                 )?;
-                let inherited = parent.child(&style);
-                nodes.push(inherited.node_style(style, None));
+                let inherited = parent.child(self.styles.pools.computed(style));
+                nodes.push(self.styles.node(&inherited, style, false)?);
             }
             Node::Svg(svg) => {
                 let style = self.node(
@@ -631,8 +665,8 @@ impl Styler<'_> {
                     context,
                     path,
                 )?;
-                let inherited = parent.child(&style);
-                nodes.push(inherited.node_style(style, None));
+                let inherited = parent.child(self.styles.pools.computed(style));
+                nodes.push(self.styles.node(&inherited, style, false)?);
             }
             Node::Table(table) => {
                 let direction = parent.resolve_dir(table.dir, || table_auto_direction(table));
@@ -644,18 +678,20 @@ impl Styler<'_> {
                     path,
                 )?;
                 // Cells inherit the table's direction, not `auto` itself.
-                let inherited = parent
-                    .child(&style)
-                    .with_direction(NodeDirection {
+                let inherited = parent.child_with(
+                    self.styles.pools.computed(style),
+                    Some(NodeDirection {
                         auto: false,
                         ..direction
-                    })
-                    .with_lang(table.lang.as_deref());
+                    }),
+                    table.lang.as_deref(),
+                    None,
+                );
                 let index = nodes.len();
-                nodes.push(inherited.node_style(style, None));
+                nodes.push(self.styles.node(&inherited, style, false)?);
                 let table_style = self.table(table, path, &inherited, nodes)?;
                 if let Some(node) = nodes.get_mut(index) {
-                    node.table = Some(Box::new(table_style));
+                    node.table = Some(self.styles.add_table(table_style)?);
                 }
             }
         }
@@ -668,47 +704,80 @@ impl Styler<'_> {
         class_name: Option<&str>,
         style: Option<&Style>,
         context: &NodeContext,
-        path: &str,
-    ) -> Result<Arc<ComputedStyle>, Error> {
-        let class_list = class_name.map(|class_name| self.system.class_list(class_name));
-        if let Some(class_list) = &class_list {
-            for issue in class_list.issues() {
-                let warning = Warning::new(issue.code, issue.message.clone())
-                    .at(path)
-                    .with_class(issue.class.as_ref())
-                    .with_suggestion(issue.suggestion.clone());
-                self.report(warning, issue.class.as_ref())?;
+        path: &dyn Display,
+    ) -> Result<ComputedId, Error> {
+        if style.is_none() {
+            let Some(name) = class_name else {
+                return Ok(UNSTYLED);
+            };
+            if let Some(class) = self.class_lists.get_mut(name) {
+                return class.resolve(context, &mut self.styles);
             }
         }
+        let transient = if let Some(name) = class_name
+            && !self.class_lists.contains_key(name)
+        {
+            let list = self.system.class_list(name);
+            for issue in list.issues() {
+                let warning = Warning::new(issue.code, issue.message.clone())
+                    .with_class(issue.class.as_ref())
+                    .with_suggestion(issue.suggestion.clone());
+                self.report(warning, issue.class.as_ref(), path)?;
+            }
+            if self.class_lists.len() < MAX_RENDER_CLASS_LISTS {
+                let computed = vec![None; list.memo_len()].into_boxed_slice();
+                self.class_lists
+                    .insert(name.into(), LocalClassEntry { list, computed });
+                None
+            } else {
+                Some(list)
+            }
+        } else {
+            None
+        };
         let inline = match style {
             Some(style) => {
                 let (decls, issues) = inline::declarations(style, self.system.theme());
                 for issue in issues {
-                    let warning = Warning::new(WarningCode::InvalidValue, issue.message)
-                        .at(format!("{path}.style.{}", issue.property));
-                    self.report(warning, issue.property)?;
+                    let warning = Warning::new(WarningCode::InvalidValue, issue.message);
+                    self.report(
+                        warning,
+                        issue.property,
+                        &format_args!("{path}.style.{}", issue.property),
+                    )?;
                 }
                 decls
             }
             None => Vec::new(),
         };
-        Ok(match (class_list, inline.is_empty()) {
-            (Some(class_list), true) => class_list.resolve(context),
-            (Some(class_list), false) => Arc::new(class_list.compute(context, &inline)),
+        if let Some(list) = transient {
+            let computed = if inline.is_empty() {
+                list.resolve_at(context, list.context_index(context))
+            } else {
+                Arc::new(list.compute(context, &inline))
+            };
+            return self.styles.add_computed(computed);
+        }
+        let class = class_name.and_then(|name| self.class_lists.get_mut(name));
+        Ok(match (class, inline.is_empty()) {
+            (Some(class), true) => class.resolve(context, &mut self.styles)?,
+            (Some(class), false) => self
+                .styles
+                .add_computed(Arc::new(class.list.compute(context, &inline)))?,
             (None, false) => {
                 let mut cascade = Cascade::default();
                 for decl in &inline {
                     cascade.apply(decl, Origin::Inline, context.direction);
                 }
-                Arc::new(cascade.finish())
+                self.styles.add_computed(Arc::new(cascade.finish()))?
             }
-            (None, true) => Arc::clone(&UNSTYLED),
+            (None, true) => UNSTYLED,
         })
     }
 
     /// `NO_EFFECT` for `hyphens: auto` on a text without a language or in a
     /// language without embedded patterns: only soft hyphens break there.
-    fn check_hyphenation(&mut self, lang: Option<&str>, path: &str) -> Result<(), Error> {
+    fn check_hyphenation(&mut self, lang: Option<&str>, path: &dyn Display) -> Result<(), Error> {
         let message = match lang {
             None => {
                 "`hyphens: auto` needs a language: set `lang` on the document, a view or the text"
@@ -720,18 +789,15 @@ impl Styler<'_> {
             Some(_) => return Ok(()),
         };
         self.report(
-            Warning::new(WarningCode::NoEffect, message).at(path),
+            Warning::new(WarningCode::NoEffect, message),
             "hyphens",
+            path,
         )
     }
 
-    fn report(&mut self, warning: Warning, source: &str) -> Result<(), Error> {
+    fn report(&mut self, warning: Warning, source: &str, path: &dyn Display) -> Result<(), Error> {
         if self.strict && warning.code().is_strict_error() {
-            let mut error = Error::strict(warning.code(), warning.detail());
-            if let Some(path) = warning.path() {
-                error = error.at(path);
-            }
-            return Err(error);
+            return Err(Error::strict(warning.code(), warning.detail()).at(path.to_string()));
         }
         let key = (
             warning.code(),
@@ -739,7 +805,7 @@ impl Styler<'_> {
             warning.message().to_owned(),
         );
         if self.reported.insert(key) {
-            self.warnings.push(warning);
+            self.warnings.push(warning.at(path.to_string()));
         }
         Ok(())
     }

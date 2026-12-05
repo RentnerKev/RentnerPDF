@@ -409,6 +409,23 @@ fn ledger(rows: usize) -> DataSpec {
 }
 
 #[test]
+fn generated_body_rows_share_templates_without_losing_their_box_count() {
+    let styled_ledger = |rows| {
+        let (table, _) = ledger(rows).data();
+        let document = serde_json::from_str(&templated(300, 0, table, true, true))
+            .expect("data table document");
+        let (styles, _) =
+            crate::style::style_document(&document, &super::STYLES, true).expect("valid styles");
+        styles
+    };
+    let short = styled_ledger(5);
+    let long = styled_ledger(500);
+    assert_eq!(short.pages[0].nodes.len(), long.pages[0].nodes.len());
+    // Each generated row still adds a row box and two styles per column.
+    assert_eq!(long.box_count - short.box_count, (500 - 5) * (1 + 2 * 3));
+}
+
+#[test]
 fn a_ledger_paginates_like_the_element_table() {
     let (data, element) = both(&ledger(60), 260, 1);
     assert!(data.page_count() > 2, "{} pages", data.page_count());

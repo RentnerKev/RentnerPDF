@@ -12,7 +12,7 @@ use std::ops::Range;
 #[cfg(feature = "line-break-dictionaries")]
 use std::sync::LazyLock;
 
-use super::bidi::resolve_levels;
+use super::bidi::{is_ascii_paragraph_separator, resolve_levels};
 use super::style::TextDirection;
 use icu_properties::props::{
     DefaultIgnorableCodePoint, GeneralCategory, GeneralCategoryGroup, Script,
@@ -48,6 +48,7 @@ pub(crate) struct BidiParagraph {
 /// The vectors are reused between paragraphs.
 #[derive(Default)]
 pub(crate) struct Analysis {
+    pub(crate) ascii: bool,
     pub(crate) chars: Vec<char>,
     /// Byte offset of each character, plus the text length as sentinel.
     pub(crate) offsets: Vec<usize>,
@@ -64,20 +65,80 @@ pub(crate) struct Analysis {
 
 impl Analysis {
     pub(crate) fn analyze(&mut self, text: &str, direction: TextDirection) {
+        self.ascii = text.is_ascii();
         self.chars.clear();
         self.offsets.clear();
-        for (offset, c) in text.char_indices() {
-            self.chars.push(c);
-            self.offsets.push(offset);
+        if self.ascii {
+            let bytes = text.as_bytes();
+            self.chars.extend(bytes.iter().copied().map(char::from));
+            self.offsets.extend(0..=bytes.len());
+            self.analyze_ascii(bytes, direction);
+        } else {
+            for (offset, c) in text.char_indices() {
+                self.chars.push(c);
+                self.offsets.push(offset);
+            }
+            self.offsets.push(text.len());
+            self.analyze_bidi(direction);
+            self.analyze_scripts();
+            self.analyze_graphemes(text);
         }
-        self.offsets.push(text.len());
-        self.analyze_bidi(direction);
-        self.analyze_scripts();
-        self.analyze_boundaries(text);
+        self.analyze_line_breaks(text);
+    }
+
+    fn analyze_ascii(&mut self, bytes: &[u8], direction: TextDirection) {
+        let count = bytes.len();
+        if direction == TextDirection::Rtl {
+            self.analyze_bidi(direction);
+        } else {
+            self.levels.clear();
+            self.levels.resize(count, 0);
+            self.paragraphs.clear();
+            let mut start = 0;
+            for (index, &byte) in bytes.iter().enumerate() {
+                if is_ascii_paragraph_separator(byte) {
+                    let end = index + 1;
+                    self.paragraphs.push(BidiParagraph {
+                        text: start..end,
+                        level: 0,
+                    });
+                    start = end;
+                }
+            }
+            if start < count {
+                self.paragraphs.push(BidiParagraph {
+                    text: start..count,
+                    level: 0,
+                });
+            }
+        }
+
+        // Every Common character inherits the one possible real ASCII
+        // script, even before the first letter or across a paragraph break.
+        let script = if bytes.iter().any(u8::is_ascii_alphabetic) {
+            *b"Latn"
+        } else {
+            COMMON
+        };
+        self.scripts.clear();
+        self.scripts.resize(count, script);
+
+        self.grapheme_start.clear();
+        self.grapheme_start.resize(count, true);
+        if bytes.contains(&b'\r') {
+            for (index, pair) in bytes.windows(2).enumerate() {
+                if pair == b"\r\n" {
+                    self.grapheme_start[index + 1] = false;
+                }
+            }
+        }
     }
 
     /// Index of the character starting at byte `offset`, if any.
     pub(crate) fn char_at(&self, offset: usize) -> Option<usize> {
+        if self.ascii {
+            return (offset < self.chars.len()).then_some(offset);
+        }
         self.offsets[..self.chars.len()].binary_search(&offset).ok()
     }
 
@@ -189,7 +250,7 @@ impl Analysis {
         }
     }
 
-    fn analyze_boundaries(&mut self, text: &str) {
+    fn analyze_graphemes(&mut self, text: &str) {
         let count = self.chars.len();
         let offsets = &self.offsets[..count];
         self.grapheme_start.clear();
@@ -197,6 +258,10 @@ impl Analysis {
         for index in boundary_chars(offsets, GraphemeClusterSegmenter::new().segment_str(text)) {
             self.grapheme_start[index] = true;
         }
+    }
+
+    fn analyze_line_breaks(&mut self, text: &str) {
+        let count = self.chars.len();
         self.break_before.clear();
         self.break_before.resize(count, false);
         // Only soft wrap opportunities: the boundary after a forced break is
@@ -205,10 +270,24 @@ impl Analysis {
         let segmenter = *DICTIONARY_LINE_SEGMENTER;
         #[cfg(not(feature = "line-break-dictionaries"))]
         let segmenter = LineSegmenter::new_for_non_complex_scripts(LineBreakOptions::default());
-        for index in boundary_chars(offsets, segmenter.segment_str(text)) {
+        let mut mark_soft = |index: usize| {
             if index > 0 && self.chars[index - 1] != '\n' {
                 self.break_before[index] = true;
             }
+        };
+        if self.ascii {
+            // ASCII offsets are already character indices. On WebAssembly,
+            // share the UTF-8 segmenter to keep only one ICU implementation.
+            #[cfg(target_arch = "wasm32")]
+            let breaks = segmenter.segment_str(text);
+            #[cfg(not(target_arch = "wasm32"))]
+            let breaks = segmenter.segment_latin1(text.as_bytes());
+            breaks
+                .take_while(|&index| index < count)
+                .for_each(mark_soft);
+        } else {
+            boundary_chars(&self.offsets[..count], segmenter.segment_str(text))
+                .for_each(&mut mark_soft);
         }
     }
 }
@@ -250,6 +329,45 @@ pub(crate) fn is_default_ignorable(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ascii_analysis_matches_unicode_tables_for_all_ascii_bytes() {
+        let all_ascii: String = (0_u8..128).map(char::from).collect();
+        let mut fast = Analysis::default();
+        for direction in [TextDirection::Auto, TextDirection::Ltr, TextDirection::Rtl] {
+            for text in [
+                "",
+                "12, 3",
+                "12\r\nWord\r\n",
+                "a\u{1c}b\u{1d}\u{1e}",
+                &all_ascii,
+            ] {
+                // Leave prior Unicode analysis in these same scratch buffers.
+                fast.analyze("éالعربية", direction);
+                fast.analyze(text, direction);
+                let mut reference = Analysis {
+                    chars: text.chars().collect(),
+                    offsets: text
+                        .char_indices()
+                        .map(|(index, _)| index)
+                        .chain([text.len()])
+                        .collect(),
+                    ..Analysis::default()
+                };
+                reference.analyze_bidi(direction);
+                reference.analyze_scripts();
+                reference.analyze_graphemes(text);
+                reference.analyze_line_breaks(text);
+                assert_eq!(fast.chars, reference.chars);
+                assert_eq!(fast.offsets, reference.offsets);
+                assert_eq!(fast.levels, reference.levels);
+                assert_eq!(fast.scripts, reference.scripts);
+                assert_eq!(fast.grapheme_start, reference.grapheme_start);
+                assert_eq!(fast.break_before, reference.break_before);
+                assert_eq!(fast.paragraphs, reference.paragraphs);
+            }
+        }
+    }
 
     #[test]
     fn thai_gap_eligibility_protects_attached_vowels_marks_controls_and_punctuation() {

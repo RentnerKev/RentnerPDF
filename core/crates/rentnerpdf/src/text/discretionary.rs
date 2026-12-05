@@ -58,7 +58,7 @@ impl Fragment {
 pub(super) fn prepare(
     context: TextContext<'_>,
     base: &mut ShapedParagraph,
-    shaper: &mut Shaper,
+    shaper: &mut Shaper<'_>,
     style: &ParagraphStyle,
     mut points: Vec<(Range<usize>, usize)>,
 ) -> Result<Option<Box<Discretionary>>, Error> {

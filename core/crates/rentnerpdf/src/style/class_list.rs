@@ -338,10 +338,26 @@ impl ClassList {
         index
     }
 
+    pub(crate) fn memo_len(&self) -> usize {
+        self.memo.len()
+    }
+
+    pub(crate) fn context_index(&self, context: &NodeContext) -> usize {
+        if self.memo.len() == 1 {
+            0
+        } else {
+            self.memo_index(context.conditions())
+        }
+    }
+
     /// Computed style of the class rules for `context`, shared between nodes
     /// with the same relevant context.
+    #[cfg(test)]
     pub(crate) fn resolve(&self, context: &NodeContext) -> Arc<ComputedStyle> {
-        let index = self.memo_index(context.conditions());
+        self.resolve_at(context, self.context_index(context))
+    }
+
+    pub(crate) fn resolve_at(&self, context: &NodeContext, index: usize) -> Arc<ComputedStyle> {
         match self.memo.get(index) {
             Some(slot) => Arc::clone(slot.get_or_init(|| Arc::new(self.compute(context, &[])))),
             None => Arc::new(self.compute(context, &[])),

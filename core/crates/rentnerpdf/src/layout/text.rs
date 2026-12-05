@@ -11,7 +11,8 @@ use crate::display::Fill;
 use crate::error::Error;
 use crate::style::{LineHeight, TextDecorations, TextStyle, TextTransform};
 use crate::text::{
-    FontRegistry, LineHeight as TextLineHeight, LineLayout, ParagraphStyle, ShapedText, Typesetter,
+    FontChain, FontRegistry, LineHeight as TextLineHeight, LineLayout, MeasuredLines,
+    ParagraphStyle, ShapedText, Typesetter,
 };
 
 /// Underline and strikeout of fonts without `post` or `OS/2` values: the
@@ -35,14 +36,12 @@ fn decoration_lines(
     decorations: &TextDecorations,
     style: &ParagraphStyle,
     fonts: &FontRegistry,
+    chain: &FontChain,
 ) -> Option<Box<[DecorationLine]>> {
     if decorations.is_empty() || style.font_size.is_nan() || style.font_size <= 0.0 {
         return None;
     }
-    let face = fonts
-        .font_chain(style)
-        .primary()
-        .and_then(|primary| fonts.face(primary.id));
+    let face = chain.primary().and_then(|primary| fonts.face(primary.id));
     let size = style.font_size;
     let underline = face
         .and_then(|face| face.underline)
@@ -74,9 +73,14 @@ fn decoration_lines(
 /// never wraps through rounding.
 const WIDTH_TOLERANCE: f32 = 1e-3;
 
+pub(super) struct PreparedParagraph {
+    style: ParagraphStyle,
+    chain: Arc<FontChain>,
+}
+
 pub(crate) struct TextLeaf {
     shaped: ShapedText,
-    style: Arc<ParagraphStyle>,
+    paragraph: Arc<PreparedParagraph>,
     transform: TextTransform,
     pub(super) fill: Fill,
     /// Underline, overline and line-through, if the text has any.
@@ -87,6 +91,7 @@ pub(crate) struct TextLeaf {
     /// The lines at the final content width, set after sizing.
     pub(super) lines: LineLayout,
     line_width: Option<f32>,
+    measured_lines: Option<MeasuredLines>,
     /// Placeholders of the text and the text it is shaped with.
     pub(super) fields: Option<Box<FieldText>>,
 }
@@ -104,27 +109,20 @@ impl TextLeaf {
     /// A leaf with the style of a text node and no text yet: the tree
     /// builder shapes all texts afterwards, in parallel
     /// ([`TextLeaf::shape`], [`TextLeaf::apply`]).
-    pub(super) fn unshaped(
+    pub(super) fn unshaped_with_prepared(
         fonts: &FontRegistry,
         text_style: &TextStyle,
-        language: Option<&str>,
-    ) -> Self {
-        Self::unshaped_with_paragraph(
-            fonts,
-            text_style,
-            Arc::new(paragraph_style(text_style, language, fonts)),
-        )
-    }
-
-    pub(super) fn unshaped_with_paragraph(
-        fonts: &FontRegistry,
-        text_style: &TextStyle,
-        style: Arc<ParagraphStyle>,
+        paragraph: Arc<PreparedParagraph>,
     ) -> Self {
         Self {
             shaped: ShapedText::default(),
-            decorations: decoration_lines(&text_style.decorations, &style, fonts),
-            style,
+            decorations: decoration_lines(
+                &text_style.decorations,
+                &paragraph.style,
+                fonts,
+                &paragraph.chain,
+            ),
+            paragraph,
             transform: text_style.text_transform,
             fill: fill(text_style.color),
             min_content: 0.0,
@@ -132,6 +130,7 @@ impl TextLeaf {
             max_content_height: 0.0,
             lines: LineLayout::default(),
             line_width: None,
+            measured_lines: None,
             fields: None,
         }
     }
@@ -145,12 +144,17 @@ impl TextLeaf {
     ) -> Result<Shaped, Error> {
         let transformed = transform(text, self.transform);
         // A zero font size draws nothing, as in CSS.
-        let shaped = if self.style.font_size > 0.0 {
-            typesetter.shape(transformed.as_deref().unwrap_or(text), &self.style)?
+        let shaped = if self.paragraph.style.font_size > 0.0 {
+            typesetter.shape(
+                transformed.as_deref().unwrap_or(text),
+                &self.paragraph.style,
+                Some(&self.paragraph.chain),
+            )?
         } else {
             ShapedText::default()
         };
-        let (min_content, max_content, max_content_height) = shaped.intrinsic_sizes(&self.style);
+        let (min_content, max_content, max_content_height) =
+            shaped.intrinsic_sizes(&self.paragraph.style);
         Ok(Shaped {
             min_content,
             max_content,
@@ -168,6 +172,7 @@ impl TextLeaf {
         self.max_content_height = shaped.max_content_height;
         self.lines = LineLayout::default();
         self.line_width = None;
+        self.measured_lines = None;
     }
 
     /// Shapes `text` in place of the current text, with the same style;
@@ -196,7 +201,7 @@ impl TextLeaf {
         let shaped = self.shape(typesetter, text)?;
         let mut leaf = Self {
             shaped: ShapedText::default(),
-            style: Arc::clone(&self.style),
+            paragraph: Arc::clone(&self.paragraph),
             transform: self.transform,
             fill: self.fill,
             decorations: self.decorations.clone(),
@@ -205,6 +210,7 @@ impl TextLeaf {
             max_content_height: 0.0,
             lines: LineLayout::default(),
             line_width: None,
+            measured_lines: None,
             fields: None,
         };
         leaf.apply(shaped);
@@ -221,7 +227,7 @@ impl TextLeaf {
     /// box but the available space of the content box, so with a known width
     /// the content width is the available one.
     pub(super) fn measure(
-        &self,
+        &mut self,
         known: taffy::Size<Option<f32>>,
         available: taffy::Size<AvailableSpace>,
     ) -> taffy::Size<f32> {
@@ -238,17 +244,26 @@ impl TextLeaf {
         taffy::Size { width, height }
     }
 
-    fn height_at(&self, width: f32) -> f32 {
+    fn height_at(&mut self, width: f32) -> f32 {
         if width + WIDTH_TOLERANCE >= self.max_content {
-            self.max_content_height
-        } else {
-            self.shaped.height_at(&self.style, width)
+            self.measured_lines = None;
+            return self.max_content_height;
         }
+        if let Some(measured) = &self.measured_lines
+            && measured.matches_width(width)
+        {
+            return measured.height;
+        }
+        let measured = self.shaped.measure_lines(&self.paragraph.style, width);
+        let height = measured.height;
+        self.measured_lines = Some(measured);
+        height
     }
 
     /// Breaks the lines for the final content width.
     pub(super) fn set_width(&mut self, width: f32) {
         let width = width.max(0.0);
+        let measured = self.measured_lines.take();
         if self
             .line_width
             .is_some_and(|previous| previous.to_bits() == width.to_bits())
@@ -264,9 +279,9 @@ impl TextLeaf {
                 .windows(2)
                 .all(|pair| !pair[0].hard_break && !pair[1].break_before)
         {
-            self.lines.realign_single_line(&self.style, width);
+            self.lines.realign_single_line(&self.paragraph.style, width);
         } else {
-            self.lines = self.shaped.lines_at(&self.style, width);
+            self.lines = self.shaped.lines_at(&self.paragraph.style, width, measured);
         }
         self.line_width = Some(width);
     }
@@ -306,24 +321,24 @@ fn transform(text: &str, transform: TextTransform) -> Option<String> {
 /// The text pipeline's style for a text node: its class and typed styles plus
 /// the language. `line-height: normal` uses the ascent and descent of the
 /// paragraph's primary font, as browsers do.
-pub(super) fn paragraph_style(
+pub(super) fn prepare_paragraph(
     text: &TextStyle,
     language: Option<&str>,
     fonts: &FontRegistry,
-) -> ParagraphStyle {
+) -> Arc<PreparedParagraph> {
     let mut style = ParagraphStyle {
         language: language.map(str::to_owned),
         ..text.paragraph.clone()
     };
+    let chain = fonts.font_chain(&style);
     style.line_height = match text.line_height {
         LineHeight::Points(points) => TextLineHeight::Points(points),
-        LineHeight::Normal => fonts
-            .font_chain(&style)
+        LineHeight::Normal => chain
             .primary()
             .and_then(|primary| fonts.face(primary.id))
             .map_or(TextLineHeight::default(), |face| {
                 TextLineHeight::Points((face.ascent + face.descent) * style.font_size)
             }),
     };
-    style
+    Arc::new(PreparedParagraph { style, chain })
 }

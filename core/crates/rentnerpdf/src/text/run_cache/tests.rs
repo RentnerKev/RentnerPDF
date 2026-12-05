@@ -13,7 +13,8 @@ use std::str::FromStr;
 use harfrust::Language;
 
 use super::{
-    Lookup, MAX_CACHED_RUN_BYTES, RawGlyph, RunCache, RunKey, context_after, context_before,
+    Bucket, Entry, Generation, Lookup, MAX_CACHED_RUN_BYTES, PaddedShard, RawGlyph, RunCache,
+    RunKey, context_after, context_before,
 };
 use crate::text::fonts::Variation;
 use crate::text::{FontId, NumericSpacing, NumericVariants};
@@ -65,6 +66,30 @@ fn glyphs(id: u32) -> Vec<RawGlyph> {
         x_offset: 0,
         y_offset: 0,
     }]
+}
+
+#[test]
+fn colliding_keys_share_a_bucket_only_while_both_are_present() {
+    let first = key("first", None);
+    let second = key("second", None);
+    let mut generation = Generation::default();
+    for (key, id) in [(first, 1), (second, 2)] {
+        generation.push(
+            7,
+            Entry {
+                key: key.to_stored(),
+                glyphs: glyphs(id).into(),
+            },
+        );
+    }
+    assert!(matches!(generation.buckets.get(&7), Some(Bucket::Many(_))));
+    assert_eq!(generation.take(7, &second).expect("second").glyphs[0].id, 2);
+    assert!(matches!(generation.buckets.get(&7), Some(Bucket::One(_))));
+    assert!(generation.find(7, &second).is_none());
+    assert_eq!(generation.take(7, &first).expect("first").glyphs[0].id, 1);
+    assert!(generation.buckets.is_empty());
+    assert_eq!(generation.len, 0);
+    assert_eq!(align_of::<PaddedShard>(), 64);
 }
 
 #[test]

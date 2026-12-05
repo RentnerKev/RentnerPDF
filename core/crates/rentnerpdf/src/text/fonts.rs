@@ -25,7 +25,7 @@ use harfrust::font::name::NameId;
 use super::style::FontStyle;
 use crate::error::{Error, ErrorCode};
 pub use fallback_rules::FontFallbackRule;
-pub(super) use matching::FontChain;
+pub(crate) use matching::FontChain;
 pub(crate) use variation::Variation;
 use variation::{Axis, Capabilities};
 
@@ -128,8 +128,7 @@ pub(super) enum GlyphColor {
 
 /// One parsed font: the shaping view and the PDF writer's view share the bytes.
 pub(crate) struct Face {
-    #[cfg(not(target_arch = "wasm32"))]
-    ascii_coverage: [u64; 2],
+    pub(super) latin1_coverage: [u64; 4],
     pub(crate) shaper: Font,
     pub(crate) pdf: krilla::text::Font,
     /// The font file, shared with both views (and with SVG text).
@@ -160,8 +159,15 @@ struct Family {
     faces: Vec<FontId>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FontSnapshot {
+    engine: u64,
+    generation: u64,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct FontRegistry {
+    snapshot: Option<FontSnapshot>,
     /// Shared with clones of the registry; never removed or reordered.
     faces: Vec<Arc<Face>>,
     /// In registration order of each family's first face.
@@ -170,6 +176,14 @@ pub(crate) struct FontRegistry {
 }
 
 impl FontRegistry {
+    pub(crate) fn publish_snapshot(&mut self, engine: u64, generation: u64) {
+        self.snapshot = Some(FontSnapshot { engine, generation });
+    }
+
+    pub(super) fn snapshot(&self) -> Option<FontSnapshot> {
+        self.snapshot
+    }
+
     pub(crate) fn with_fallback(rules: Vec<FontFallbackRule>) -> Result<Self, Error> {
         Ok(Self {
             fallback: FontFallbackRule::compile(rules)?,
@@ -251,6 +265,7 @@ impl FontRegistry {
             }),
         }
         self.faces.push(Arc::new(face));
+        self.snapshot = None;
         Ok(id)
     }
 
@@ -352,11 +367,10 @@ impl Face {
             variable: !axes.is_empty(),
             color: color != GlyphColor::None,
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        let ascii_coverage = {
+        let latin1_coverage = {
             let charmap = shaper.charmap();
-            let mut bits = [0_u64; 2];
-            for index in 0_u8..128 {
+            let mut bits = [0_u64; 4];
+            for index in 0..=u8::MAX {
                 if charmap.map_unicode(char::from(index)).is_some() {
                     bits[usize::from(index) / 64] |= 1_u64 << (index % 64);
                 }
@@ -364,8 +378,7 @@ impl Face {
             bits
         };
         Self {
-            #[cfg(not(target_arch = "wasm32"))]
-            ascii_coverage,
+            latin1_coverage,
             shaper,
             pdf,
             data,
@@ -382,6 +395,10 @@ impl Face {
         }
     }
 
+    pub(super) fn data_len(&self) -> usize {
+        self.data.len()
+    }
+
     /// Whether the font maps every character; joiners, variation selectors
     /// and other default-ignorable characters do not count.
     pub(crate) fn covers(&self, chars: &[char]) -> bool {
@@ -392,10 +409,9 @@ impl Face {
     }
 
     pub(crate) fn covers_char(&self, c: char) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        if c.is_ascii() {
+        if c <= '\u{00ff}' {
             let index = c as usize;
-            return self.ascii_coverage[index / 64] & (1_u64 << (index % 64)) != 0;
+            return self.latin1_coverage[index / 64] & (1_u64 << (index % 64)) != 0;
         }
         self.shaper.charmap().map_unicode(c).is_some()
     }
@@ -418,13 +434,48 @@ fn family_name(font: &Font) -> String {
         .unwrap_or_default()
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::{FontOrigin, FontRegistry};
 
     #[test]
+    #[allow(clippy::expect_used, reason = "the licensed variable font shapes")]
+    fn variable_font_bytes_are_released_when_the_engine_drops() {
+        use crate::text::ParagraphStyle;
+        use crate::{Engine, EngineOptions};
+        use std::sync::Arc;
+
+        let engine = Engine::new(EngineOptions {
+            fonts: vec![
+                include_bytes!("../../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf")
+                    .to_vec(),
+            ],
+            ..EngineOptions::default()
+        })
+        .expect("engine");
+        let fonts = engine.fonts();
+        let face = fonts
+            .registry()
+            .face(super::FontId(0))
+            .expect("registered variable face");
+        let source = Arc::downgrade(&face.data);
+        engine
+            .layout_paragraph(
+                "office",
+                &ParagraphStyle {
+                    font_weight: 700,
+                    ..ParagraphStyle::default()
+                },
+            )
+            .expect("variable shaping");
+        drop(fonts);
+        drop(engine);
+        assert!(source.upgrade().is_none());
+    }
+
+    #[test]
     #[allow(clippy::expect_used, reason = "both font fixtures register")]
-    fn entire_ascii_range_matches_the_original_character_map() {
+    fn entire_latin1_range_matches_the_original_character_map() {
         let fixtures = [
             include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").as_slice(),
             include_bytes!("../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf")
@@ -437,7 +488,7 @@ mod tests {
                 .expect("licensed font fixture");
             let face = registry.face(id).expect("newly registered face");
             let original = face.shaper.charmap();
-            for byte in 0_u8..128 {
+            for byte in 0..=u8::MAX {
                 let c = char::from(byte);
                 assert_eq!(
                     face.covers_char(c),
