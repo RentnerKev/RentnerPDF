@@ -527,6 +527,7 @@ impl Engine {
             runs: &self.runs,
             limits: &self.limits,
             cancel,
+            hyphenation: None,
         }
     }
 
@@ -606,6 +607,11 @@ impl Engine {
             InputFormat::Json => decode(ir, &assets, &self.limits)?,
             InputFormat::Markup => decode_markup(ir, channel, &assets, &self.limits)?,
         };
+        let hyphenation = document
+            .hyphenation
+            .as_ref()
+            .map(crate::text::HyphenationRules::new)
+            .transpose()?;
         let tagging_warnings = crate::tagging::check(&document, self.strict)?;
         cancel.check()?;
         let (assets, asset_warnings) = assets::load(
@@ -624,7 +630,10 @@ impl Engine {
         warnings.extend(tagging_warnings);
         warnings.extend(asset_warnings);
         cancel.check()?;
-        let text = self.text_context(fonts.registry(), &cancel);
+        let text = TextContext {
+            hyphenation: hyphenation.as_ref(),
+            ..self.text_context(fonts.registry(), &cancel)
+        };
         let output = layout(&document, styles, text, self.parallel(), &assets)?;
         if self.strict
             && let Some(missing) = output.warnings.first()

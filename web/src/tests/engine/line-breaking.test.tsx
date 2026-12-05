@@ -7,6 +7,7 @@ import {
     Document,
     type DocumentInput,
     Page,
+    renderToIr,
     Text,
     View,
 } from '../../index.ts'
@@ -32,6 +33,22 @@ const same = (a: Uint8Array, b: Uint8Array): boolean =>
     Buffer.compare(a, b) === 0
 
 describe('line breaking', () => {
+    test('JSX carries the document hyphenation options into IR', async () => {
+        const hyphenation = {
+            minWord: 0,
+            minBefore: 2,
+            minAfter: 3,
+            exceptions: ['off\u00adice'],
+        } as const
+        const ir = await renderToIr(
+            <Document lang="en" hyphenation={hyphenation}>
+                <Page />
+            </Document>,
+        )
+        expect(ir.meta).toEqual({ lang: 'en' })
+        expect(ir.hyphenation).toEqual(hyphenation)
+    })
+
     test('classes and typed style give the same PDF', async () => {
         const engine = await createEngine()
         const cases = [

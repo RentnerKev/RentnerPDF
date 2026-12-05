@@ -9,6 +9,7 @@ import type {
     FacturX,
     FormField,
     HeaderScope,
+    Hyphenation,
     TableColumn as IrTableColumn,
     MarkerSelect,
     NumberFormat,
@@ -76,6 +77,8 @@ export interface DocumentAttributes {
     readonly keywords?: readonly string[]
     /** Natural language of the document as a BCP 47 tag, for example `de-DE`. */
     readonly lang?: string
+    /** Limits and whole-word exceptions for automatic hyphenation in this document. */
+    readonly hyphenation?: Hyphenation
     /**
      * Base direction of every page, like `dir` on HTML's root element:
      * `'rtl'` for Arabic or Hebrew documents. Nodes inherit it unless they

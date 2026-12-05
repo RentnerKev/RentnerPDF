@@ -7,7 +7,7 @@ use hayro_syntax::object::dict::keys::{
     AF, GROUP, LAST_MODIFIED, LENGTH, METADATA, OC, OPI, PIECE_INFO, PT_DATA, REF, STRUCT_PARENT,
     STRUCT_PARENTS,
 };
-use hayro_syntax::object::{Dict, MaybeRef, Object, ObjectIdentifier};
+use hayro_syntax::object::{Dict, MaybeRef, ObjRef, Object};
 use hayro_syntax::page::Page;
 
 use super::decode::Refusal;
@@ -29,6 +29,7 @@ const IGNORED: &[&[u8]] = &[
     OPI,
 ];
 
+#[inline(never)]
 pub(super) fn check_page<'a>(
     pdf: &'a Pdf,
     page: &Page<'a>,
@@ -70,8 +71,8 @@ struct CopyCheck<'a, 'work> {
     pdf: &'a Pdf,
     parse: &'work ParseWork,
     meter: &'work mut Meter,
-    seen: HashSet<ObjectIdentifier>,
-    pending: Vec<ObjectIdentifier>,
+    seen: HashSet<ObjRef>,
+    pending: Vec<ObjRef>,
 }
 
 impl<'a> CopyCheck<'a, '_> {
@@ -80,9 +81,9 @@ impl<'a> CopyCheck<'a, '_> {
         Span::new(data, 0, u64::MAX).reject_direct_streams()
     }
 
-    fn indirect(&mut self, id: ObjectIdentifier) -> Result<(), Refusal> {
-        self.meter.charge(self.parse.lookup(id.obj_number))?;
-        if let Some(object) = self.pdf.xref().get::<Object<'_>>(id) {
+    fn indirect(&mut self, reference: ObjRef) -> Result<(), Refusal> {
+        self.meter.charge(self.parse.lookup(reference.obj_number))?;
+        if let Some(object) = self.pdf.xref().get::<Object<'_>>(reference.into()) {
             match object {
                 Object::Stream(stream) => {
                     let dict = stream.dict();
@@ -108,9 +109,8 @@ impl<'a> CopyCheck<'a, '_> {
         self.meter.charge(32)?;
         match value {
             MaybeRef::Ref(reference) => {
-                let id = reference.into();
-                if self.seen.insert(id) {
-                    self.pending.push(id);
+                if self.seen.insert(reference) {
+                    self.pending.push(reference);
                 }
             }
             MaybeRef::NotRef(Object::Stream(_)) => return Err(Refusal::DirectStream),
@@ -128,11 +128,8 @@ impl<'a> CopyCheck<'a, '_> {
         Ok(())
     }
 
-    fn dictionary(
-        &mut self,
-        dict: &Dict<'a>,
-        copy_key: impl Fn(&[u8]) -> bool,
-    ) -> Result<(), Refusal> {
+    #[inline(never)]
+    fn dictionary(&mut self, dict: &Dict<'a>, copy_key: fn(&[u8]) -> bool) -> Result<(), Refusal> {
         self.meter.charge_bytes(dict.data().len(), 1)?;
         for name in dict.keys() {
             if copy_key(name.as_ref())

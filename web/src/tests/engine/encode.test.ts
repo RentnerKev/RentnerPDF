@@ -27,6 +27,24 @@ describe('encodeDocument', () => {
         expect(assets).toEqual([])
     })
 
+    test('carries document-local hyphenation through factories and JSON', () => {
+        const exceptions = ['off\u00adice', 'prototype']
+        const input = document({
+            hyphenation: { minWord: 6, minBefore: 2, exceptions },
+        })
+        exceptions.push('another')
+        const hyphenation = {
+            minWord: 6,
+            minBefore: 2,
+            exceptions: ['off\u00adice', 'prototype'],
+        }
+        const expected = { v: IR_VERSION, pages: [], hyphenation }
+        expect(decode(encodeDocument(input).ir)).toEqual(expected)
+        expect(decode(encodeDocument({ pages: [], hyphenation }).ir)).toEqual(
+            expected,
+        )
+    })
+
     test('adds the IR version when it is missing', () => {
         const { ir } = encodeDocument({ pages: [] })
         expect(decode(ir)).toEqual({ v: IR_VERSION, pages: [] })

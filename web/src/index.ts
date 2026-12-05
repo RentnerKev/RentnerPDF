@@ -181,6 +181,7 @@ export type {
     FormField,
     FormRect,
     HeaderScope,
+    Hyphenation,
     MarkerSelect,
     NumberFormat,
     Orientation,

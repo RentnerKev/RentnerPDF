@@ -77,6 +77,10 @@ struct RunContext<'a> {
 }
 
 impl Shaper {
+    pub(super) fn analysis(&self) -> &Analysis {
+        &self.analysis
+    }
+
     /// An interior discretionary break must be between graphemes and the
     /// word must not already have another ICU break inside it.
     pub(super) fn permits_discretionary(

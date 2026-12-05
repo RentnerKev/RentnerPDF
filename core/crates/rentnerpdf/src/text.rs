@@ -50,7 +50,7 @@ pub use style::{
 };
 
 pub(crate) use hyphenation::{
-    LANGUAGES as HYPHENATION_LANGUAGES, patterns as hyphenation_patterns,
+    HyphenationRules, LANGUAGES as HYPHENATION_LANGUAGES, patterns as hyphenation_patterns,
 };
 
 pub(crate) use bidi::first_strong_direction;
@@ -72,6 +72,7 @@ pub(crate) struct TextContext<'a> {
     pub(crate) runs: &'a RunCache,
     pub(crate) limits: &'a Limits,
     pub(crate) cancel: &'a CancelToken,
+    pub(crate) hyphenation: Option<&'a HyphenationRules>,
 }
 
 /// Lays out paragraphs with the registered fonts. A typesetter serves one
@@ -195,7 +196,13 @@ impl<'a> Typesetter<'a> {
         let discretionary = if vertical {
             None
         } else {
-            let points = hyphenation::prepare(&mut paragraph, fonts, style);
+            let points = hyphenation::prepare(
+                &mut paragraph,
+                fonts,
+                style,
+                self.shaper.analysis(),
+                self.context.hyphenation,
+            );
             if mode == ShapingMode::Wrap {
                 discretionary::prepare(
                     self.context,

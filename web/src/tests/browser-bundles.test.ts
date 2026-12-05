@@ -61,7 +61,8 @@ const selections = [
         symbol: 'createEngine',
         // 1.1.0: signals also stop component evaluation; data tables take
         // element rows and custom cells.
-        budget: 43 * 1024,
+        // Document hyphenation adds a copy of the options and exceptions.
+        budget: 43 * 1024 + 128,
         excluded: ['wasm/node-path', 'invoice/'],
     },
 ]

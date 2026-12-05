@@ -369,6 +369,7 @@ mod tests {
             runs: &cache,
             limits: &limits,
             cancel: &cancel,
+            hyphenation: None,
         });
         let style = ParagraphStyle {
             max_width: 52.0,
@@ -461,6 +462,7 @@ mod tests {
             runs: &cache,
             limits: &limits,
             cancel: &cancel,
+            hyphenation: None,
         });
         let mut style = ParagraphStyle {
             language: Some("th".to_owned()),
@@ -542,6 +544,7 @@ mod tests {
             runs: &runs,
             limits: &limits,
             cancel: &cancel,
+            hyphenation: None,
         });
         for wrap in [
             TextWrapStyle::Auto,

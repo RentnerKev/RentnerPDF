@@ -136,6 +136,7 @@ fn svgs_are_kept_per_font_generation() {
         runs: &runs,
         limits: &limits,
         cancel: &cancel,
+        hyphenation: None,
     };
     let reads = Cell::new(0);
     // Without fonts the chart's text fails to shape; a shape-only SVG.

@@ -175,14 +175,22 @@ const documentFields = (
     registry: RenderRegistry,
     attributes: DocumentAttributes,
 ): Record<string, unknown> => {
-    const { meta, standards, attachments, formFields, facturX, tagged } =
-        document(attributes)
+    const {
+        meta,
+        standards,
+        attachments,
+        formFields,
+        facturX,
+        tagged,
+        hyphenation,
+    } = document(attributes)
     const fields: Record<string, unknown> = {
         ...meta,
         standards,
         formFields,
         facturX,
         tagged,
+        hyphenation,
     }
     if (attachments !== undefined) {
         const seen = new Map<unknown, number>()
