@@ -253,6 +253,60 @@ fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards() 
     }
 }
 
+/// Two equivalent sources: a one-color stencil and the corresponding RGB
+/// image with an image soft mask. Both are painted over a blue rectangle.
+fn solid_stencil(opaque: bool, rgb_reference: bool) -> Vec<u8> {
+    let mut objects = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</Ink 5 0 R>>>>/Contents 4 0 R>>".to_vec(),
+        stream("", b"0.1 0.3 0.7 rg 30 380 240 110 re f q 200 0 0 80 40 400 cm 1 0 0.6 rg /Ink Do Q"),
+    ];
+    if rgb_reference {
+        objects.push(stream(
+            "/Type/XObject/Subtype/Image/Width 4/Height 1/ColorSpace/DeviceRGB/BitsPerComponent 8/SMask 6 0 R",
+            &[255, 0, 153].repeat(4),
+        ));
+        let alpha = if opaque { [255; 4] } else { [255, 0, 255, 0] };
+        objects.push(stream(
+            "/Type/XObject/Subtype/Image/Width 4/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8",
+            &alpha,
+        ));
+    } else {
+        objects.push(stream(
+            "/Type/XObject/Subtype/Image/Width 4/Height 1/ImageMask true/BitsPerComponent 1",
+            &[if opaque { 0 } else { 0b0101_0000 }],
+        ));
+    }
+    pdf_of(&objects)
+}
+
+#[test]
+fn solid_stencils_match_an_rgb_image_with_the_same_coverage() {
+    for opaque in [false, true] {
+        let doc = document(r#""pdf-a-3b""#, 1);
+        let compact = render(&doc, vec![solid_stencil(opaque, false)]).expect("stencil");
+        let reference = render(&doc, vec![solid_stencil(opaque, true)]).expect("RGB");
+        assert_eq!(contains(&compact, "/Luminosity"), !opaque);
+        let (_, _, actual) = rasterize(compact);
+        let (_, _, expected) = rasterize(reference);
+        assert!(
+            actual == expected,
+            "stencil differs from RGB with opaque={opaque}"
+        );
+        let pdf_a1 = document(r#""pdf-a-1b""#, 1);
+        let result = render(&pdf_a1, vec![solid_stencil(opaque, false)]);
+        if opaque {
+            result.expect("opaque ink is permitted in PDF/A-1");
+        } else {
+            assert_eq!(
+                result.expect_err("the mask is transparent").code(),
+                ErrorCode::StandardViolation
+            );
+        }
+    }
+}
+
 #[test]
 fn letterhead_fonts_must_be_embedded() {
     let letterhead = letterhead_of(

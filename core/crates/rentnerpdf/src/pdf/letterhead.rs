@@ -482,6 +482,10 @@ impl<'p, 's> Painter<'p, 's> {
         let Some(size) = Size::from_wh(pixels.width as f32, pixels.height as f32) else {
             return;
         };
+        self.place_sized(pixels, transform, size);
+    }
+
+    fn place_sized(&mut self, pixels: Pixels, transform: Affine, size: Size) {
         // PDF/A forbids interpolated images.
         let Ok(image) = PdfImage::from_custom(pixels, false) else {
             return;
@@ -518,22 +522,61 @@ impl<'p, 's> Painter<'p, 's> {
         }
     }
 
+    /// A constant-color sample covers the original image bounds. Binary coverage
+    /// uses only the black/white endpoints of a luminosity mask. Intermediate
+    /// alpha values retain the image soft mask to avoid any gray-profile mapping.
+    fn stencil_ink(
+        &mut self,
+        color: [u8; 3],
+        luma: LumaData,
+        transform: Affine,
+    ) -> Option<(Pixels, Option<Mask>)> {
+        let pixels = Pixels::len(luma.width, luma.height, 1)?;
+        if self.depth >= flatten::MAX_DEPTH
+            || luma.data.len() != pixels
+            || !luma.data.iter().all(|value| matches!(value, 0 | 255))
+        {
+            return Some((Pixels::stencil(color, luma)?, None));
+        }
+        let mask = if luma.data.contains(&0) {
+            let gray = Pixels::gray(luma)?;
+            let stream = self.nested(|painter| painter.place(gray, transform))?;
+            Some(Mask::new(stream, PdfMaskType::Luminosity))
+        } else {
+            // An opaque stencil is legal even in PDF/A-1.
+            None
+        };
+        let ink = Pixels::new(color.to_vec(), None, 1, 1, ImageColorspace::Rgb)?;
+        Some((ink, mask))
+    }
+
     /// A stencil mask: `paint` where the mask is set.
     fn stencil(&mut self, luma: LumaData, paint: &Paint<'_>, transform: Affine) {
         let area = Rect::new(0.0, 0.0, f64::from(luma.width), f64::from(luma.height));
         match paint {
             Paint::Color(color) => {
                 let [red, green, blue, alpha] = color.to_rgba().to_rgba8();
-                let Some(pixels) = Pixels::stencil([red, green, blue], luma) else {
+                let Some(size) = Size::from_wh(luma.width as f32, luma.height as f32) else {
+                    return;
+                };
+                let Some((ink, mask)) = self.stencil_ink([red, green, blue], luma, transform)
+                else {
                     return;
                 };
                 if alpha < u8::MAX {
                     self.surface
                         .push_opacity(normalized(f32::from(alpha) / 255.0));
-                    self.place(pixels, transform);
+                }
+                let masked = mask.is_some();
+                if let Some(mask) = mask {
+                    self.surface.push_mask(mask);
+                }
+                self.place_sized(ink, transform, size);
+                if masked {
                     self.surface.pop();
-                } else {
-                    self.place(pixels, transform);
+                }
+                if alpha < u8::MAX {
+                    self.surface.pop();
                 }
             }
             Paint::Pattern(_) => {
