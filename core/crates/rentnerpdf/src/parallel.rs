@@ -36,6 +36,28 @@ impl<'a> Parallel<'a> {
         Self { pool }
     }
 
+    pub(crate) fn is_enabled(self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.pool.is_some();
+        #[cfg(target_arch = "wasm32")]
+        false
+    }
+
+    /// Maps independent, individually expensive jobs in input order.
+    pub(crate) fn map_expensive<T: Sync, R: Send>(
+        self,
+        items: &[T],
+        f: impl Fn(&T) -> R + Sync + Send,
+    ) -> Vec<R> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(pool) = self.pool
+            && items.len() > 1
+        {
+            return pool.install(|| items.par_iter().map(&f).collect());
+        }
+        items.iter().map(f).collect()
+    }
+
     /// `f` applied to every item, in item order. Each thread of the pool
     /// gets its own state from `init` (for example a typesetter with its
     /// scratch buffers).
