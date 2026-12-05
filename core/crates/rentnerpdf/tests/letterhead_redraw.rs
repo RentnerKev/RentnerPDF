@@ -226,7 +226,8 @@ fn redrawing_is_deterministic() {
 }
 
 #[test]
-fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards() {
+fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards()
+-> Result<(), rentnerpdf::Error> {
     let cached = engine();
     let uncached = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
         fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
@@ -235,8 +236,7 @@ fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards() 
             ..Default::default()
         },
         ..Default::default()
-    })
-    .expect("valid font");
+    })?;
     let paths = letterhead_of(
         "",
         "q 30 35 200 170 re W n 0.3 0.6 0.9 rg 20 25 100 120 re f 1 0 0 RG 2 w [3 4] 1 d 40 40 m 160 160 l S Q",
@@ -245,12 +245,13 @@ fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards() 
         for standard in [r#""pdf-a-3b""#, r#""pdf-ua-1""#] {
             let json = document(standard, 2);
             let input = || RenderInput::new(json.as_bytes()).with_assets(vec![letterhead.clone()]);
-            let expected = uncached.render(input()).expect("uncached redraw");
+            let expected = uncached.render(input())?;
             for _ in 0..2 {
-                assert!(cached.render(input()).expect("cached redraw") == expected);
+                assert!(cached.render(input())? == expected);
             }
         }
     }
+    Ok(())
 }
 
 /// Two equivalent sources: a one-color stencil and the corresponding RGB
@@ -289,7 +290,7 @@ fn solid_stencil(width: usize, height: usize, opaque: bool, rgb_reference: bool)
 }
 
 #[test]
-fn solid_stencils_match_an_rgb_image_with_the_same_coverage() {
+fn solid_stencils_match_an_rgb_image_with_the_same_coverage() -> Result<(), rentnerpdf::Error> {
     for (width, height, opaque) in [
         (16, 1, false),
         (16, 1, true),
@@ -297,10 +298,8 @@ fn solid_stencils_match_an_rgb_image_with_the_same_coverage() {
         (1024, 512, true),
     ] {
         let doc = document(r#""pdf-a-3b""#, 1);
-        let compact =
-            render(&doc, vec![solid_stencil(width, height, opaque, false)]).expect("stencil");
-        let reference =
-            render(&doc, vec![solid_stencil(width, height, opaque, true)]).expect("RGB");
+        let compact = render(&doc, vec![solid_stencil(width, height, opaque, false)])?;
+        let reference = render(&doc, vec![solid_stencil(width, height, opaque, true)])?;
         assert!(!contains(&compact, "/Luminosity"));
         assert_eq!(contains(&compact, "/SMask"), !opaque);
         if opaque && width == 1024 {
@@ -315,14 +314,15 @@ fn solid_stencils_match_an_rgb_image_with_the_same_coverage() {
         let pdf_a1 = document(r#""pdf-a-1b""#, 1);
         let result = render(&pdf_a1, vec![solid_stencil(width, height, opaque, false)]);
         if opaque {
-            result.expect("opaque ink is permitted in PDF/A-1");
+            result?;
         } else {
             assert_eq!(
-                result.expect_err("the mask is transparent").code(),
-                ErrorCode::StandardViolation
+                result.as_ref().err().map(rentnerpdf::Error::code),
+                Some(ErrorCode::StandardViolation)
             );
         }
     }
+    Ok(())
 }
 
 #[test]

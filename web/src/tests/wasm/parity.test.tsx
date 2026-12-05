@@ -491,16 +491,17 @@ describe('WebAssembly backend', () => {
         expect((error as Error).message).toStartWith('INVALID_DOCUMENT:')
     })
 
-    test('decodes markup to the absolute element depth limit', async () => {
+    test('renders markup at the absolute element depth limit', async () => {
         const wasm = await createEngine({
             backend: 'wasm',
             limits: { maxDepth: 256 },
         })
         const { backend } = internalsOf(wasm)
-        const render = (views: number) =>
+        const invalidSize = ' size="{&quot;width&quot;:2,&quot;height&quot;:2}"'
+        const render = (views: number, pageAttributes = '') =>
             backend.renderMarkup({
                 markup: new TextEncoder().encode(
-                    '<rpdf-document><rpdf-page size="{&quot;width&quot;:2,&quot;height&quot;:2}">' +
+                    `<rpdf-document><rpdf-page${pageAttributes}>` +
                         '<rpdf-view>'.repeat(views) +
                         '</rpdf-view>'.repeat(views) +
                         '</rpdf-page></rpdf-document>',
@@ -508,9 +509,9 @@ describe('WebAssembly backend', () => {
                 assets: [],
             })
 
-        // A bad page size stops validation before it can recurse into the
-        // decoded tree, so this exercises markup construction and drop.
-        await expect(render(254)).rejects.toMatchObject({
+        expect(pdfText(await render(254))).toStartWith('%PDF-')
+        // An invalid page size also covers dropping the parsed tree on error.
+        await expect(render(254, invalidSize)).rejects.toMatchObject({
             rentnerpdf: { code: 'INVALID_DOCUMENT', path: 'pages[0].size' },
         })
         await expect(render(255)).rejects.toMatchObject({

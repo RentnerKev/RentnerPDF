@@ -209,11 +209,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn glyphs_share_a_prepared_slice_with_distinct_colors_and_full_charges() {
+    fn glyphs_share_a_prepared_slice_with_distinct_colors_and_full_charges()
+    -> Result<(), Box<dyn std::error::Error>> {
         let markup = b"<svg xmlns='http://www.w3.org/2000/svg'><path id='glyph1' fill='currentColor' d='M0 0h8v8Z'/><path id='glyph2' fill='currentColor' d='M10 10h8v8Z'/></svg>";
         let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
-        encoder.write_all(markup).expect("encode SVG");
-        let encoded = encoder.finish().expect("gzip");
+        encoder.write_all(markup)?;
+        let encoded = encoder.finish()?;
         let charge = encoded.len() + markup.len();
         let initial_elements = 64;
         let pointers = encoded.as_ptr_range();
@@ -237,7 +238,9 @@ mod tests {
                 em: (100.0, 100.0),
                 color,
             };
-            let drawing = state.convert(&encoded, glyph).expect("draw glyph");
+            let drawing = state
+                .convert(&encoded, glyph)
+                .ok_or("missing glyph drawing")?;
             let fill = drawing.ops.iter().find_map(|op| match op {
                 crate::display::VectorOp::Path(path) => path.fill.as_ref(),
                 _ => None,
@@ -250,6 +253,7 @@ mod tests {
         }
         assert_eq!(state.bytes, 0);
         assert_eq!(state.work.elements, initial_elements - 6);
+        Ok(())
     }
 
     #[test]
