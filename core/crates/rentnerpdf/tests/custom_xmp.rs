@@ -49,7 +49,10 @@ fn assert_error(json: &str, code: ErrorCode, path: &str) -> rentnerpdf::Error {
 
 #[test]
 fn custom_properties_are_written_to_the_xmp_packet() {
-    let json = format!(r#"{{"v":1,"meta":{{"xmp":{}}},"pages":[{{}}]}}"#, archive(false));
+    let json = format!(
+        r#"{{"v":1,"meta":{{"xmp":{}}},"pages":[{{}}]}}"#,
+        archive(false)
+    );
     let pdf = render(&json).expect("render");
     assert!(contains(&pdf, &format!(r#"xmlns:archive="{NAMESPACE}""#)));
     assert!(contains(

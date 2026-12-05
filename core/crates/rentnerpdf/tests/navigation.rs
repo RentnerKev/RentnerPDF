@@ -267,7 +267,10 @@ fn invalid_bookmarks_in_variants_keep_their_region_path() {
     )
     .expect_err("zero bookmark level");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].first.header.children[0].bookmark.level"));
+    assert_eq!(
+        error.path(),
+        Some("pages[0].first.header.children[0].bookmark.level")
+    );
 }
 
 #[test]

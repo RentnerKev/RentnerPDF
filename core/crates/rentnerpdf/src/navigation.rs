@@ -130,7 +130,11 @@ fn outline_mark(fields: &Fields<'_>) -> Option<OutlineMark> {
         (None, None) | (Some(BookmarkSetting::Off), _) => return None,
         (None, Some(level)) => (text_title(), level),
         (Some(BookmarkSetting::Entry(bookmark)), heading) => (
-            bookmark.title.as_deref().map(title_text).or_else(text_title),
+            bookmark
+                .title
+                .as_deref()
+                .map(title_text)
+                .or_else(text_title),
             bookmark.level.or(heading).unwrap_or(1),
         ),
     };

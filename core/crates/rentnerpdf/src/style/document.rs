@@ -625,8 +625,12 @@ impl Styler<'_> {
                 nodes.push(inherited.node_style(style, None));
             }
             Node::Svg(svg) => {
-                let style =
-                    self.node(svg.class_name.as_deref(), svg.style.as_deref(), context, path)?;
+                let style = self.node(
+                    svg.class_name.as_deref(),
+                    svg.style.as_deref(),
+                    context,
+                    path,
+                )?;
                 let inherited = parent.child(&style);
                 nodes.push(inherited.node_style(style, None));
             }
