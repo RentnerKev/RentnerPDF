@@ -1,6 +1,8 @@
 // `Engine.renderMany`: input order, bounded admission (backpressure),
 // per-document errors, `stopOnError`, cancellation and both backends.
 import { describe, expect, test } from 'bun:test'
+import { getEventListeners } from 'node:events'
+import { internalsOf } from '../../engine/markup.ts'
 import {
     type BatchResult,
     createEngine,
@@ -58,6 +60,21 @@ const pdfOf = (item: BatchResult | undefined): Uint8Array => {
 }
 
 describe('renderMany', () => {
+    test('a failed iterator does not retain a listener on the engine', async () => {
+        await using engine = await createEngine()
+        const signal = internalsOf(engine).lifecycle.closeSignal
+        const listeners = getEventListeners(signal, 'abort').length
+        const error = new Error('the document source is closed')
+        const documents: Iterable<RenderInput> = {
+            [Symbol.iterator]() {
+                throw error
+            },
+        }
+
+        await expect(engine.renderMany(documents).next()).rejects.toBe(error)
+        expect(getEventListeners(signal, 'abort')).toHaveLength(listeners)
+    })
+
     test('yields every document in input order with its index', async () => {
         const engine = await createEngine({ threads: 4 })
         // Long and short documents mixed: later ones finish first.
