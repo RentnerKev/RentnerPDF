@@ -96,8 +96,26 @@ impl PageGlyphs {
         }
     }
 
-    pub(crate) fn font_count(&self) -> usize {
-        self.fonts.len()
+    /// Keep the common page allocation and release unusually large arenas.
+    pub(crate) fn recycle(mut self) -> Self {
+        const GLYPH_CAPACITY: usize = 16_384;
+        const RESOURCE_CAPACITY: usize = 256;
+        if self.glyphs.capacity() > GLYPH_CAPACITY
+            || self.text.capacity() > GLYPH_CAPACITY * 4
+            || self.fonts.capacity() > RESOURCE_CAPACITY
+            || self.font_ids.capacity() > RESOURCE_CAPACITY
+            || self.fills.capacity() > RESOURCE_CAPACITY
+            || self.fill_ids.capacity() > RESOURCE_CAPACITY
+        {
+            return Self::default();
+        }
+        self.text.clear();
+        self.glyphs.clear();
+        self.fonts.clear();
+        self.font_ids.clear();
+        self.fills.clear();
+        self.fill_ids.clear();
+        self
     }
 
     /// Brings a region's arenas into this page and relocates its display items

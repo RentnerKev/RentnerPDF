@@ -145,9 +145,6 @@ impl Laid {
         )
         .expect("navigation");
         let mut pages = Vec::new();
-        let emit = |_, page| pages.push(page);
-        #[cfg(target_arch = "wasm32")]
-        let emit = &mut { emit };
         super::paint::paint(
             &mut self.tree,
             &self.pagination,
@@ -155,7 +152,7 @@ impl Laid {
             &self.facts,
             text,
             None,
-            emit,
+            &mut |_, page| pages.push(page.clone()),
         )
         .expect("paint");
         crate::display::DisplayList {

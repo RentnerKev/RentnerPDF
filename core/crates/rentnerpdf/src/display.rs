@@ -35,6 +35,7 @@ pub(crate) struct DisplayList {
     pub(crate) outline: Vec<OutlineEntry>,
 }
 
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct DisplayPage {
     pub(crate) width: f32,
     pub(crate) height: f32,

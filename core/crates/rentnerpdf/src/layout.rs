@@ -100,10 +100,8 @@ impl Prepared {
     pub(crate) fn paint(
         mut self,
         text: TextContext<'_>,
-        emit: impl FnMut(usize, DisplayPage),
+        mut emit: impl FnMut(usize, &DisplayPage),
     ) -> Result<Option<Structure>, Error> {
-        #[cfg(target_arch = "wasm32")]
-        let emit = &mut { emit };
         paint(
             &mut self.tree,
             &self.pagination,
@@ -111,7 +109,7 @@ impl Prepared {
             &self.facts,
             text,
             self.tags,
-            emit,
+            &mut emit,
         )
     }
 }
@@ -178,7 +176,7 @@ fn layout(
     let anchors = std::mem::take(&mut layout.anchors);
     let outline = std::mem::take(&mut layout.outline);
     let mut pages = Vec::new();
-    layout.paint(text, |_, page| pages.push(page))?;
+    layout.paint(text, |_, page| pages.push(page.clone()))?;
     Ok(LayoutOutput {
         display: crate::display::DisplayList {
             pages,

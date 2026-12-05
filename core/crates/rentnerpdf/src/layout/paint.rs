@@ -138,8 +138,8 @@ impl FieldPaint<'_> {
 /// # Errors
 ///
 /// Font errors of texts with placeholders, with their IR path.
-// Share the WASM paint loop between the writer and validation-only callers.
-#[cfg_attr(target_arch = "wasm32", inline(never))]
+// Share the paint loop between the writer and validation-only callers.
+#[inline(never)]
 pub(super) fn paint(
     tree: &mut BoxTree,
     pagination: &Pagination,
@@ -147,9 +147,9 @@ pub(super) fn paint(
     facts: &Facts,
     text: TextContext<'_>,
     tags: Option<Tagging>,
-    #[cfg(not(target_arch = "wasm32"))] mut emit: impl FnMut(usize, DisplayPage),
-    #[cfg(target_arch = "wasm32")] emit: &mut dyn FnMut(usize, DisplayPage),
+    emit: &mut dyn FnMut(usize, &DisplayPage),
 ) -> Result<Option<Structure>, Error> {
+    const ITEM_CAPACITY: usize = 4_096;
     let mut regions = RegionCache::default();
     let mut region_typesetter = Typesetter::new(text);
     let mut region_links = BTreeMap::new();
@@ -164,6 +164,8 @@ pub(super) fn paint(
     // Atomic boxes painted so far: painted again, they are repeated rows.
     let mut seen = HashSet::new();
     let mut figures = HashMap::new();
+    let mut items = Vec::new();
+    let mut glyphs = PageGlyphs::default();
     for (index, page) in pagination.pages.iter().enumerate() {
         text.cancel.check()?;
         let paints = regions.paint(
@@ -180,8 +182,8 @@ pub(super) fn paint(
         let mut painter = Painter {
             tree,
             page: index,
-            items: Vec::new(),
-            glyphs: PageGlyphs::default(),
+            items,
+            glyphs,
             marks: Vec::new(),
             links: Vec::new(),
             texts,
@@ -242,18 +244,22 @@ pub(super) fn paint(
                 style: facts.format,
                 number: facts.number,
             });
-        emit(
-            index,
-            DisplayPage {
-                width: template.width,
-                height: template.height,
-                items: painter.items,
-                glyphs: painter.glyphs,
-                marks: painter.marks,
-                links: painter.links,
-                label,
-            },
-        );
+        let display = DisplayPage {
+            width: template.width,
+            height: template.height,
+            items: painter.items,
+            glyphs: painter.glyphs,
+            marks: painter.marks,
+            links: painter.links,
+            label,
+        };
+        emit(index, &display);
+        items = display.items;
+        items.clear();
+        if items.capacity() > ITEM_CAPACITY {
+            items = Vec::new();
+        }
+        glyphs = display.glyphs.recycle();
     }
     Ok(tags.map(|tags| tags.into_structure(figures, region_links)))
 }

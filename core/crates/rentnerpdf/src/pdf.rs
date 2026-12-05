@@ -191,7 +191,7 @@ pub(crate) fn write(
             .embed_file(file)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate attachment name"))?;
     }
-    let mut write_page = |page_index: usize, page: DisplayPage| -> Result<(), Error> {
+    let mut write_page = |page_index: usize, page: &DisplayPage| -> Result<(), Error> {
         cancel.check()?;
         let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
             Error::new(
@@ -205,7 +205,6 @@ pub(crate) fn write(
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
         let mut marker = tags::Marker::new(&page.marks, page.width, page.height);
-        let mut page_fonts: Vec<Option<Font>> = vec![None; page.glyphs.font_count()];
         // Clips pushed and not popped yet.
         let mut clips = 0_usize;
         for (index, item) in page.items.iter().enumerate() {
@@ -239,17 +238,8 @@ pub(crate) fn write(
                     }
                 }
                 DisplayItem::Glyphs(run) => {
-                    let slot = &mut page_fonts[run.font_index()];
                     let run = page.glyphs.get(run);
-                    let font = match slot {
-                        Some(font) => font.clone(),
-                        None => {
-                            let font = pdf_fonts.get(run.font)?;
-                            *slot = Some(font.clone());
-                            font
-                        }
-                    };
-                    draw_glyph_run(&mut surface, &run, font);
+                    draw_glyph_run(&mut surface, &run, pdf_fonts.get(run.font)?);
                 }
                 DisplayItem::Image(image) => {
                     asset_paths.push(image.path.clone());
