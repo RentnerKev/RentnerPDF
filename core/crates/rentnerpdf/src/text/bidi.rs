@@ -117,28 +117,36 @@ pub(crate) fn first_strong_direction(text: &str) -> Option<TextDirection> {
 /// in visual order.
 pub(crate) fn visual_order(levels: &[u8]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..levels.len()).collect();
-    let (Some(&highest), Some(&lowest)) = (levels.iter().max(), levels.iter().min()) else {
-        return order;
+    reorder_visual(&mut order, |&index| levels[index]);
+    order
+}
+
+/// In-place UAX #9 L2 for items carrying their own embedding level.
+pub(super) fn reorder_visual<T>(items: &mut [T], level_of: impl Fn(&T) -> u8) {
+    let (Some(highest), Some(lowest)) = (
+        items.iter().map(&level_of).max(),
+        items.iter().map(&level_of).min(),
+    ) else {
+        return;
     };
     let lowest_odd = lowest | 1;
     let mut level = highest;
     while level >= lowest_odd {
         let mut start = 0;
-        while start < order.len() {
-            if levels[order[start]] < level {
+        while start < items.len() {
+            if level_of(&items[start]) < level {
                 start += 1;
                 continue;
             }
-            let mut end = start;
-            while end < order.len() && levels[order[end]] >= level {
+            let mut end = start + 1;
+            while end < items.len() && level_of(&items[end]) >= level {
                 end += 1;
             }
-            order[start..end].reverse();
+            items[start..end].reverse();
             start = end;
         }
         level -= 1;
     }
-    order
 }
 
 #[cfg(test)]
