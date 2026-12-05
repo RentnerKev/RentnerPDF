@@ -29,6 +29,7 @@
             "@rentnerkev/pdf/jsx-dev-runtime": ["./web/src/jsx-dev-runtime.ts"],
             "@rentnerkev/pdf/node": ["./web/src/node.ts"],
             "@rentnerkev/pdf/react": ["./web/src/react.ts"],
+            "@rentnerkev/pdf/signing": ["./web/src/signing.ts"],
             "@rentnerkev/pdf/tailwind-merge": ["./web/src/tailwind-merge.ts"],
             "@rentnerkev/pdf/vite": ["./web/src/vite.ts"],
             "@rentnerkev/pdf/worker": ["./web/src/worker.ts"]
