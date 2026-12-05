@@ -138,6 +138,8 @@ impl FieldPaint<'_> {
 /// # Errors
 ///
 /// Font errors of texts with placeholders, with their IR path.
+// Share the WASM paint loop between the writer and validation-only callers.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(super) fn paint(
     tree: &mut BoxTree,
     pagination: &Pagination,
@@ -145,7 +147,8 @@ pub(super) fn paint(
     facts: &Facts,
     text: TextContext<'_>,
     tags: Option<Tagging>,
-    mut emit: impl FnMut(usize, DisplayPage),
+    #[cfg(not(target_arch = "wasm32"))] mut emit: impl FnMut(usize, DisplayPage),
+    #[cfg(target_arch = "wasm32")] emit: &mut dyn FnMut(usize, DisplayPage),
 ) -> Result<Option<Structure>, Error> {
     let mut regions = RegionCache::default();
     let mut region_typesetter = Typesetter::new(text);

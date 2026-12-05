@@ -141,6 +141,9 @@ inherits = "release"
 opt-level = 2
 strip = "debuginfo"
 
-# Optimize the PDF parser used for imported letterheads for download size.
+# Optimize the PDF import crates used for letterheads for download size.
 [profile.wasm-release.package.hayro-syntax]
+opt-level = "z"
+
+[profile.wasm-release.package.hayro-write]
 opt-level = "z"

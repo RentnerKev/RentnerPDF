@@ -102,6 +102,8 @@ impl Prepared {
         text: TextContext<'_>,
         emit: impl FnMut(usize, DisplayPage),
     ) -> Result<Option<Structure>, Error> {
+        #[cfg(target_arch = "wasm32")]
+        let emit = &mut { emit };
         paint(
             &mut self.tree,
             &self.pagination,

@@ -145,6 +145,14 @@ impl CompactRange {
     pub(super) fn get(self) -> Range<usize> {
         self.start as usize..self.end as usize
     }
+
+    #[cfg(target_pointer_width = "32")]
+    fn from_usize_range(range: Range<usize>) -> Self {
+        Self {
+            start: range.start as u32,
+            end: range.end as u32,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -155,9 +163,11 @@ enum ClusterIndices {
         run: u32,
     },
     /// Custom limits may allow positions beyond the compact range.
+    #[cfg(not(target_pointer_width = "32"))]
     Wide(Box<WideIndices>),
 }
 
+#[cfg(not(target_pointer_width = "32"))]
 #[derive(Debug, Clone, PartialEq)]
 struct WideIndices {
     text: Range<usize>,
@@ -196,6 +206,14 @@ impl Cluster {
         advance: f32,
         flags: ClusterFlags,
     ) -> Self {
+        // On 32-bit targets the full range of usize fits in the compact fields.
+        #[cfg(target_pointer_width = "32")]
+        let indices = ClusterIndices::Compact {
+            text: CompactRange::from_usize_range(text),
+            glyphs: CompactRange::from_usize_range(glyphs),
+            run: run as u32,
+        };
+        #[cfg(not(target_pointer_width = "32"))]
         let indices = match (
             CompactRange::new(&text),
             CompactRange::new(&glyphs),
@@ -228,6 +246,7 @@ impl Cluster {
     pub fn text(&self) -> Range<usize> {
         match &self.indices {
             ClusterIndices::Compact { text, .. } => text.get(),
+            #[cfg(not(target_pointer_width = "32"))]
             ClusterIndices::Wide(indices) => indices.text.clone(),
         }
     }
@@ -237,6 +256,7 @@ impl Cluster {
     pub fn glyphs(&self) -> Range<usize> {
         match &self.indices {
             ClusterIndices::Compact { glyphs, .. } => glyphs.get(),
+            #[cfg(not(target_pointer_width = "32"))]
             ClusterIndices::Wide(indices) => indices.glyphs.clone(),
         }
     }
@@ -252,6 +272,7 @@ impl Cluster {
     pub fn run(&self) -> usize {
         match &self.indices {
             ClusterIndices::Compact { run, .. } => *run as usize,
+            #[cfg(not(target_pointer_width = "32"))]
             ClusterIndices::Wide(indices) => indices.run,
         }
     }
