@@ -86,6 +86,20 @@ impl<'a> Span<'a> {
             .is_some_and(|rest| rest.starts_with(tag))
     }
 
+    pub(super) fn stream_start(self, position: usize) -> Option<usize> {
+        if !self.starts_with(position, b"stream") {
+            return None;
+        }
+        let position = position + b"stream".len();
+        if self.starts_with(position, b"\r\n") {
+            Some(position + 2)
+        } else if self.starts_with(position, b"\n") || self.starts_with(position, b"\r") {
+            Some(position + 1)
+        } else {
+            None
+        }
+    }
+
     /// The position after white space and comments.
     pub(super) fn trivia(self, mut position: usize) -> Result<usize, Exceeded> {
         while let Some(byte) = self.byte(position)? {
@@ -133,6 +147,23 @@ impl<'a> Span<'a> {
     /// Also records the highest nesting level for subsequent reparsing by
     /// hayro-write, which reads each nested container again as it copies it.
     pub(super) fn object_work(self, start: usize) -> Result<(Outcome, u64), Refusal> {
+        self.object_extent(start, false)
+    }
+
+    /// Checks the exact bytes of a parsed container before reading its raw
+    /// children. The caller supplies dictionaries and array bodies, never stream data.
+    pub(super) fn reject_direct_streams(self) -> Result<(), Refusal> {
+        let mut position = self.trivia(0)?;
+        while position < self.end {
+            let (Outcome::Done(end), _) = self.object_extent(position, true)? else {
+                return Err(Refusal::Structure("invalid value in copied PDF objects"));
+            };
+            position = self.trivia(end)?;
+        }
+        Ok(())
+    }
+
+    fn object_extent(self, start: usize, check_streams: bool) -> Result<(Outcome, u64), Refusal> {
         #[derive(Clone, Copy, PartialEq, Eq)]
         enum Open {
             Dict,
@@ -162,6 +193,9 @@ impl<'a> Span<'a> {
                 b'>' if next == Some(b'>') && open.last() == Some(&Open::Dict) => {
                     open.pop();
                     position += 2;
+                    if check_streams && self.stream_start(self.trivia(position)?).is_some() {
+                        return Err(Refusal::DirectStream);
+                    }
                 }
                 b'[' => {
                     if open.len() >= MAX_NESTING {
@@ -508,5 +542,26 @@ impl Span<'_> {
             }
             _ => Value::Other,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Refusal, Span};
+
+    #[test]
+    fn copying_refuses_stream_headers_in_direct_object_spans() {
+        for span in [b"<<>> stream\n".as_slice(), b"[<<>> % comment\rstream\r\n]"] {
+            assert_eq!(
+                Span::new(span, 0, u64::MAX).reject_direct_streams(),
+                Err(Refusal::DirectStream)
+            );
+        }
+    }
+
+    #[test]
+    fn copying_accepts_references_and_stream_words_in_strings_or_comments() {
+        let span = b"<< /Text (<<>> stream\n) /Reference 5 0 R % <<>> stream\r\n>>";
+        assert_eq!(Span::new(span, 0, u64::MAX).reject_direct_streams(), Ok(()));
     }
 }

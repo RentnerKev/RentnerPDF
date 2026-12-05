@@ -278,6 +278,7 @@ impl Loader<'_> {
                         page,
                         self.remaining_letterhead_work,
                         self.context.limits.max_letterhead_parse_bytes,
+                        self.redraw.is_none(),
                     )
                     .map_err(|error| error.at(&path))?;
                 self.remaining_letterhead_work -= work;

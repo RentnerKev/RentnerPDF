@@ -22,11 +22,15 @@ pub(super) fn content_work(
     index: usize,
     cap: u64,
     parse: &ParseWork,
+    copy_resources: bool,
 ) -> Result<u64, Refusal> {
     let mut meter = Meter::new(cap);
     let Some(page) = pdf.pages().get(index) else {
         return Ok(0);
     };
+    if copy_resources {
+        super::embed::check_page(pdf, page, parse, &mut meter)?;
+    }
     let page = page.raw();
     meter.charge_bytes(page.data().len(), 1)?;
     let Some(contents) = page.get_raw::<Object<'_>>(b"Contents") else {

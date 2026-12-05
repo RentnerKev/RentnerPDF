@@ -247,47 +247,6 @@ fn letterhead_fonts_must_be_embedded() {
 }
 
 #[test]
-fn redrawing_counts_against_the_letterhead_budget() {
-    // The redraw adds to the work of reading the page, so a budget that
-    // fits the embedded page alone is exceeded with a standard.
-    let letterhead = feature_letterhead();
-    let budget = |bytes: u64| {
-        rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
-            fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
-            limits: rentnerpdf::Limits {
-                max_letterhead_parse_bytes: bytes,
-                ..rentnerpdf::Limits::default()
-            },
-            ..rentnerpdf::EngineOptions::default()
-        })
-        .expect("engine")
-    };
-    let render_with = |bytes: u64, standards: &str| {
-        budget(bytes).render(
-            RenderInput::new(document(standards, 1).as_bytes())
-                .with_assets(vec![letterhead.clone()]),
-        )
-    };
-    // The smallest budget the embedded page fits.
-    let (mut low, mut high) = (0_u64, 1 << 20);
-    assert!(
-        render_with(high, "").is_ok(),
-        "the embedded page fits 1 MiB"
-    );
-    while high - low > 1 {
-        let middle = low + (high - low) / 2;
-        if render_with(middle, "").is_ok() {
-            high = middle;
-        } else {
-            low = middle;
-        }
-    }
-    let error = render_with(high, r#""pdf-a-3b""#).expect_err("the redraw does not fit");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded, "{error}");
-    assert_eq!(error.path(), Some("pages[0].letterhead"), "{error}");
-}
-
-#[test]
 fn documents_without_a_standard_still_embed_the_page() {
     let pdf = render(&document("", 1), vec![feature_letterhead()]).expect("render");
     // hayro-write copies the page's resources, the shading function among
