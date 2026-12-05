@@ -70,6 +70,7 @@ const pageFields = {
 } satisfies Record<string, (props: PdfElement['props']) => Placeholder>
 
 const ignore = (): void => undefined
+const evaluationCheckpoint = Promise.resolve()
 
 /** Marks the components of `@rentnerkev/pdf/react` (`react/components.ts`). */
 const REACT_COMPONENT = Symbol.for('rentnerpdf.react-component')
@@ -915,8 +916,8 @@ export async function evaluate(
         return finish(resolved, evaluation)
     }
     if (signal !== undefined) {
-        // oxlint-disable-next-line typescript/await-thenable -- the caller can abort immediately after starting a synchronous tree
-        await undefined
+        // The caller can still abort immediately after starting a synchronous tree.
+        await evaluationCheckpoint
         throwIfAborted(signal)
     }
     return finish(items, evaluation)
