@@ -24,7 +24,8 @@ mod utilities;
 mod values;
 mod variant;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 pub(crate) use color::{Color, ColorKeyword, Rgba, parse_hex, parse_keyword};
@@ -35,12 +36,13 @@ pub(crate) use decl::{
     Size, TextTransform, Track, TrackBreadth, VerticalAlign,
 };
 pub(crate) use document::{
-    ColumnWidth, DocumentStyles, LineHeight, NodeStyle, PageStyle, TextDecorations, TextStyle,
-    style_document,
+    ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle, StylePools,
+    TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
 };
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use units::Length;
 pub(crate) use values::{CssValueSyntax, font_families, split_top_level_with};
+pub(crate) use variant::NodeContext;
 
 use class_list::{ClassList, parse_class_list};
 use theme::Theme;
@@ -48,9 +50,15 @@ use units::UnitContext;
 use utilities::Registry;
 
 /// Distinct class strings an engine keeps parsed. Real documents use a few
-/// hundred; untrusted input cannot grow the cache beyond this bound, later
-/// strings are parsed on every use instead.
+/// hundred; each shard replaces its oldest entry when it fills up.
 const MAX_CACHED_CLASS_NAMES: usize = 8_192;
+const CLASS_CACHE_SHARDS: usize = 16;
+
+#[derive(Default)]
+struct ClassCache {
+    lists: HashMap<Arc<str>, Arc<ClassList>>,
+    order: VecDeque<Arc<str>>,
+}
 
 /// The utility tables, indexed once per process.
 static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
@@ -62,7 +70,8 @@ static DEFAULT_THEME: LazyLock<Arc<Theme>> =
 /// Per-engine styling state: the theme and the class string cache.
 pub(crate) struct StyleSystem {
     theme: Arc<Theme>,
-    cache: RwLock<HashMap<Box<str>, Arc<ClassList>>>,
+    shards: [RwLock<ClassCache>; CLASS_CACHE_SHARDS],
+    hashes: RandomState,
 }
 
 impl StyleSystem {
@@ -85,7 +94,8 @@ impl StyleSystem {
     fn with_theme(theme: Arc<Theme>) -> Self {
         Self {
             theme,
-            cache: RwLock::default(),
+            shards: std::array::from_fn(|_| RwLock::default()),
+            hashes: RandomState::new(),
         }
     }
 
@@ -93,24 +103,30 @@ impl StyleSystem {
         &self.theme
     }
 
-    /// The parsed class list for a `className` string; repeated strings are
-    /// parsed once per engine.
+    /// The parsed class list for a class string, shared while cached.
     pub(crate) fn class_list(&self, class_name: &str) -> Arc<ClassList> {
-        // A panic while holding the lock cannot leave a half-written entry
-        // (inserts are single calls), so a poisoned cache is still consistent.
-        if let Some(cached) = self
-            .cache
+        let shard = &self.shards[self.hashes.hash_one(class_name) as usize % CLASS_CACHE_SHARDS];
+        if let Some(cached) = shard
             .read()
             .unwrap_or_else(PoisonError::into_inner)
+            .lists
             .get(class_name)
         {
             return Arc::clone(cached);
         }
         let parsed = Arc::new(parse_class_list(class_name, &REGISTRY, &self.theme));
-        let mut cache = self.cache.write().unwrap_or_else(PoisonError::into_inner);
-        if cache.len() < MAX_CACHED_CLASS_NAMES {
-            cache.insert(class_name.into(), Arc::clone(&parsed));
+        let mut cache = shard.write().unwrap_or_else(PoisonError::into_inner);
+        if let Some(cached) = cache.lists.get(class_name) {
+            return Arc::clone(cached);
         }
+        if cache.lists.len() >= MAX_CACHED_CLASS_NAMES / CLASS_CACHE_SHARDS
+            && let Some(oldest) = cache.order.pop_front()
+        {
+            cache.lists.remove(&oldest);
+        }
+        let name: Arc<str> = Arc::from(class_name);
+        cache.order.push_back(Arc::clone(&name));
+        cache.lists.insert(name, Arc::clone(&parsed));
         parsed
     }
 }

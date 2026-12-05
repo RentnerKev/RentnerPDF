@@ -165,8 +165,13 @@ fn typed_styles_without_classes_leave_the_class_cache_empty() {
     assert_eq!(page.padding.top, 8.0);
     assert_eq!(page.padding.left, 4.0);
     assert_eq!(page.nodes[0].font_size, 18.0);
-    assert_eq!(page.nodes[0].color.to_hex(), "#ff0000");
-    assert!(system.cache.read().expect("class cache").is_empty());
+    assert_eq!(styles.pools.color(page.nodes[0].color).to_hex(), "#ff0000");
+    assert!(
+        system
+            .shards
+            .iter()
+            .all(|shard| shard.read().expect("class cache").lists.is_empty())
+    );
 }
 
 #[test]

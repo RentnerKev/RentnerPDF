@@ -1,0 +1,239 @@
+//! Render-local style storage shared by the style traversal and box builder.
+
+use std::collections::HashMap;
+use std::hash::{BuildHasher, Hash, Hasher, RandomState};
+use std::num::NonZeroU32;
+use std::sync::{Arc, LazyLock};
+
+use super::{
+    ComputedStyle, Direction, Inherited, InheritedLineHeight, Rgba, TableStyle, TextStyle,
+};
+use crate::text::{FontVariation, NumericVariants};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ComputedId(u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct TextStyleId(NonZeroU32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TableStyleId(NonZeroU32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ColorId(u32);
+
+pub(super) const UNSTYLED: ComputedId = ComputedId(0);
+static DEFAULT_STYLE: LazyLock<Arc<ComputedStyle>> = LazyLock::new(Arc::default);
+
+/// The compact style record for a node in the flattened layout traversal.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct NodeStyle {
+    pub(crate) computed: ComputedId,
+    /// The node's font size in points; em lengths resolve against it.
+    pub(crate) font_size: f32,
+    /// The node's color for currentColor borders and backgrounds.
+    pub(crate) color: ColorId,
+    pub(crate) widows: u16,
+    pub(crate) orphans: u16,
+    pub(crate) direction: Direction,
+    pub(crate) text: Option<TextStyleId>,
+    pub(crate) table: Option<TableStyleId>,
+}
+
+pub(crate) struct StylePools {
+    computed: Vec<Arc<ComputedStyle>>,
+    text: Vec<TextStyle>,
+    tables: Vec<TableStyle>,
+    colors: Vec<Rgba>,
+}
+
+impl StylePools {
+    pub(crate) fn computed(&self, id: ComputedId) -> &ComputedStyle {
+        &self.computed[id.0 as usize]
+    }
+
+    pub(crate) fn text(&self, id: TextStyleId) -> &TextStyle {
+        &self.text[id.0.get() as usize - 1]
+    }
+
+    pub(crate) fn table(&self, id: TableStyleId) -> &TableStyle {
+        &self.tables[id.0.get() as usize - 1]
+    }
+
+    pub(crate) fn color(&self, id: ColorId) -> Rgba {
+        self.colors[id.0 as usize]
+    }
+
+    #[cfg(test)]
+    pub(crate) fn computed_mut(&mut self, id: ComputedId) -> &mut ComputedStyle {
+        Arc::make_mut(&mut self.computed[id.0 as usize])
+    }
+}
+
+/// A style's cheap scalar key. Families and variations are checked by value
+/// within the matching bucket, without cloning their allocations on hits.
+#[derive(PartialEq, Eq, Hash)]
+struct TextKey {
+    font_sources: u64,
+    font_size: u32,
+    font_stretch: u32,
+    letter_spacing: u32,
+    line_height: Option<u32>,
+    font_weight: u16,
+    font_style: u8,
+    font_synthesis: u8,
+    direction: Option<Direction>,
+    text_align: Option<u8>,
+    transform: u8,
+    hyphens: u8,
+    wrap: u8,
+    numeric: NumericVariants,
+    color: [u32; 4],
+    decorations: [Option<[u32; 4]>; 3],
+}
+
+impl TextKey {
+    fn new(style: &Inherited, hashes: &RandomState) -> Self {
+        let mut sources = hashes.build_hasher();
+        style.font_family.as_deref().hash(&mut sources);
+        for axis in style.font_variations.as_deref().unwrap_or(&[]) {
+            axis.tag.hash(&mut sources);
+            axis.value.to_bits().hash(&mut sources);
+        }
+        Self {
+            font_sources: sources.finish(),
+            font_size: style.font_size.to_bits(),
+            font_stretch: style.font_stretch.to_bits(),
+            letter_spacing: style.letter_spacing.to_bits(),
+            line_height: match style.line_height {
+                InheritedLineHeight::Normal => None,
+                InheritedLineHeight::Multiplier(scale) => Some((scale * style.font_size).to_bits()),
+                InheritedLineHeight::Points(points) => Some(points.to_bits()),
+            },
+            font_weight: style.font_weight,
+            font_style: style.font_style as u8,
+            font_synthesis: style.font_synthesis as u8,
+            direction: if style.auto_text {
+                None
+            } else {
+                style.direction
+            },
+            text_align: style.text_align.map(|align| align as u8),
+            transform: style.text_transform as u8,
+            hyphens: style.hyphens as u8,
+            wrap: style.text_wrap_style as u8,
+            numeric: style.numeric,
+            color: color_key(style.color),
+            decorations: [
+                style.decorations.underline.map(color_key),
+                style.decorations.overline.map(color_key),
+                style.decorations.line_through.map(color_key),
+            ],
+        }
+    }
+}
+
+struct TextEntry {
+    id: TextStyleId,
+    families: Option<Arc<[Box<str>]>>,
+    variations: Option<Arc<[FontVariation]>>,
+}
+
+fn color_key(color: Rgba) -> [u32; 4] {
+    [
+        color.r.to_bits(),
+        color.g.to_bits(),
+        color.b.to_bits(),
+        color.a.to_bits(),
+    ]
+}
+
+pub(super) struct StyleBuilder {
+    pub(super) pools: StylePools,
+    texts: HashMap<TextKey, Vec<TextEntry>>,
+    colors: HashMap<[u32; 4], ColorId>,
+}
+
+impl StyleBuilder {
+    pub(super) fn new() -> Self {
+        Self {
+            pools: StylePools {
+                computed: vec![Arc::clone(&DEFAULT_STYLE)],
+                text: Vec::new(),
+                tables: Vec::new(),
+                colors: Vec::new(),
+            },
+            texts: HashMap::new(),
+            colors: HashMap::new(),
+        }
+    }
+
+    pub(super) fn add_computed(&mut self, computed: Arc<ComputedStyle>) -> ComputedId {
+        let id = ComputedId(index(self.pools.computed.len()));
+        self.pools.computed.push(computed);
+        id
+    }
+
+    pub(super) fn add_table(&mut self, table: TableStyle) -> TableStyleId {
+        self.pools.tables.push(table);
+        TableStyleId(nonzero_index(self.pools.tables.len()))
+    }
+
+    pub(super) fn node(
+        &mut self,
+        inherited: &Inherited,
+        computed: ComputedId,
+        text: bool,
+    ) -> NodeStyle {
+        let color = *self
+            .colors
+            .entry(color_key(inherited.color))
+            .or_insert_with(|| {
+                let id = ColorId(index(self.pools.colors.len()));
+                self.pools.colors.push(inherited.color);
+                id
+            });
+        NodeStyle {
+            computed,
+            font_size: inherited.font_size,
+            color,
+            widows: inherited.widows,
+            orphans: inherited.orphans,
+            direction: inherited.layout_direction(),
+            text: text.then(|| self.text(inherited)),
+            table: None,
+        }
+    }
+
+    fn text(&mut self, inherited: &Inherited) -> TextStyleId {
+        if let Some(id) = inherited.cached_text_style.get() {
+            return id;
+        }
+        let key = TextKey::new(inherited, self.texts.hasher());
+        let entries = self.texts.entry(key).or_default();
+        if let Some(entry) = entries.iter().find(|entry| {
+            entry.families.as_deref() == inherited.font_family.as_deref()
+                && entry.variations.as_deref() == inherited.font_variations.as_deref()
+        }) {
+            inherited.cached_text_style.set(Some(entry.id));
+            return entry.id;
+        }
+        self.pools.text.push(inherited.text_style());
+        let id = TextStyleId(nonzero_index(self.pools.text.len()));
+        entries.push(TextEntry {
+            id,
+            families: inherited.font_family.clone(),
+            variations: inherited.font_variations.clone(),
+        });
+        inherited.cached_text_style.set(Some(id));
+        id
+    }
+}
+
+fn index(len: usize) -> u32 {
+    u32::try_from(len).expect("decoded document bounds its number of styles")
+}
+
+fn nonzero_index(len: usize) -> NonZeroU32 {
+    NonZeroU32::new(index(len)).expect("the style was just pushed")
+}

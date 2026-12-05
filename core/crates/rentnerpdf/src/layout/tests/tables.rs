@@ -2,8 +2,6 @@
 //! the box layouts; repeated header and footer rows, running totals, keep
 //! rules and forced rows read from the page fragments.
 
-use std::sync::Arc;
-
 use serde_json::{Value, json};
 
 use super::super::paginate::{FragmentKind, WrapReason};
@@ -266,7 +264,8 @@ fn header_repetition_uses_ir_then_computed_style_then_default() {
             let (mut styles, _) = style_document(&document, &STYLES, false).expect("styles");
             // The public utility only produces true. Set false directly
             // where the table builder reads its computed style.
-            Arc::make_mut(&mut styles.pages[0].nodes[0].computed).repeat_header = computed;
+            let id = styles.pages[0].nodes[0].computed;
+            styles.pools.computed_mut(id).repeat_header = computed;
             let tree = BoxTree::build(
                 &document,
                 &styles,

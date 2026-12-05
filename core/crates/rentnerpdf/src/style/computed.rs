@@ -84,6 +84,7 @@ impl<T> Corners<T> {
 /// values. Layout reads the box, flex, grid, paging and text properties.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct ComputedStyle {
+    pub(crate) sets_inherited: bool,
     pub(crate) display: Option<Display>,
     pub(crate) position: Option<Position>,
     pub(crate) inset: Edges<LengthOrAuto>,
@@ -308,6 +309,26 @@ impl Cascade {
     }
 
     pub(crate) fn finish(self) -> ComputedStyle {
-        self.style
+        let mut style = self.style;
+        style.sets_inherited = style.position == Some(Position::Absolute)
+            || style.color.is_some()
+            || style.font_family.is_some()
+            || style.font_size.is_some()
+            || style.font_weight.is_some()
+            || style.font_style.is_some()
+            || style.font_synthesis.is_some()
+            || style.font_stretch.is_some()
+            || style.font_variation_settings.is_some()
+            || style.line_height.is_some()
+            || style.letter_spacing.is_some()
+            || style.text_align.is_some()
+            || style.text_decoration_line.is_some()
+            || style.text_transform.is_some()
+            || style.hyphens.is_some()
+            || style.text_wrap_style.is_some()
+            || style.widows.is_some()
+            || style.orphans.is_some()
+            || style.numeric.is_some();
+        style
     }
 }
