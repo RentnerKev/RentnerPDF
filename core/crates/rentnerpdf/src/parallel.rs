@@ -39,8 +39,8 @@ impl<'a> Parallel<'a> {
     #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn new(pool: Option<&'a rayon::ThreadPool>) -> Self {
         Self {
+            engine: None,
             pool,
-            ..Self::default()
         }
     }
 
@@ -48,7 +48,8 @@ impl<'a> Parallel<'a> {
     pub(crate) fn for_engine(engine: &'a Engine) -> Self {
         Self {
             engine: Some(engine),
-            ..Self::default()
+            #[cfg(test)]
+            pool: None,
         }
     }
 
