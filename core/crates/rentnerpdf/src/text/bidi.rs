@@ -52,15 +52,22 @@ pub(crate) fn resolve_levels(
         .collect()
 }
 
+pub(super) fn is_ascii_paragraph_separator(byte: u8) -> bool {
+    matches!(byte, b'\n' | b'\r' | 0x1c..=0x1e)
+}
+
 /// Paragraphs whose levels all resolve to zero under P1–I2.
 fn left_to_right_paragraphs(chars: &[char]) -> Option<Vec<(Range<usize>, u8)>> {
     let mut paragraphs = Vec::new();
     let mut start = 0;
     for (index, &c) in chars.iter().enumerate() {
         let class = match c {
-            '\n' | '\r' | '\u{001C}'..='\u{001E}' => Class::B,
-            // All other ASCII classes resolve to level zero here.
-            c if c.is_ascii() => continue,
+            c if c.is_ascii() => {
+                if !is_ascii_paragraph_separator(c as u8) {
+                    continue;
+                }
+                Class::B
+            }
             // LRM has class L. Other Bidi_Control characters are rejected
             // by their directional classes.
             '\u{200E}' => return None,

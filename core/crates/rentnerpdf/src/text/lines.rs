@@ -376,7 +376,7 @@ mod tests {
             ..ParagraphStyle::default()
         };
         let text = typesetter
-            .shape("中邊\u{e0101}文，中文中文", &style)
+            .shape("中邊\u{e0101}文，中文中文", &style, None)
             .unwrap();
         let glyph_runs = |text_align| {
             let layout = text.lines(&ParagraphStyle {
@@ -471,7 +471,7 @@ mod tests {
         let first = "ภาษาไทยไม่มี";
         let natural_width = typesetter.paragraph(first, &style).unwrap().width();
         style.max_width = natural_width + 5.0;
-        let shaped = typesetter.shape("ภาษาไทยไม่มีการ", &style).unwrap();
+        let shaped = typesetter.shape("ภาษาไทยไม่มีการ", &style, None).unwrap();
         let natural = shaped.lines(&style);
         style.text_align = TextAlign::Justify;
         let expanded = shaped.lines(&style);
@@ -564,7 +564,7 @@ mod tests {
                 "word مرحبا hy\u{AD}phen\n\nمرحبا space tail  \n",
                 "office\nof\u{AD}fice",
             ] {
-                let shaped = typesetter.shape(input, &style).unwrap();
+                let shaped = typesetter.shape(input, &style, None).unwrap();
                 for width in [0.0, 25.0, 50.0, 100.0, f32::INFINITY] {
                     let layout = shaped.lines_at(&style, width);
                     assert_eq!(

@@ -45,7 +45,8 @@ struct State {
 }
 
 impl FontSet {
-    pub(crate) fn new(engine: u64, generation: u64, registry: FontRegistry) -> Self {
+    pub(crate) fn new(engine: u64, generation: u64, mut registry: FontRegistry) -> Self {
+        registry.publish_snapshot(engine, generation);
         Self {
             state: Arc::new(State {
                 engine,

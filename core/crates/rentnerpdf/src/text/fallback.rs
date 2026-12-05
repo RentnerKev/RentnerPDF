@@ -42,6 +42,35 @@ impl<'a> Fallback<'a> {
         Self { fonts, chain }
     }
 
+    /// Skip per-grapheme selection when the first candidate would win each
+    /// grapheme. Non-text presentation and ignorable-only clusters still use
+    /// the complete policy below.
+    pub(super) fn primary_for_segment(&self, chars: &[char]) -> Option<&FontInstance> {
+        let primary = self.chain.first()?;
+        let primary_face = self.fonts.face(primary.id)?;
+        if primary_face.color == GlyphColor::None {
+            let mut required = [0_u64; 4];
+            for &c in chars {
+                if c > '\u{00ff}' || c == '\u{00ad}' {
+                    return None;
+                }
+                // Within Latin-1, all characters have text presentation and
+                // only U+00AD is default-ignorable. Emoji sequences and
+                // variation selectors have code points above U+00FF.
+                let index = c as usize;
+                required[index / 64] |= 1_u64 << (index % 64);
+            }
+            if required
+                .into_iter()
+                .zip(primary_face.latin1_coverage)
+                .all(|(used, covered)| used & !covered == 0)
+            {
+                return Some(primary);
+            }
+        }
+        None
+    }
+
     /// The index in the chain of the font that draws `grapheme`; `current`
     /// is the font of the run the grapheme would continue. Characters no
     /// font of the chain covers are appended to `missing`.

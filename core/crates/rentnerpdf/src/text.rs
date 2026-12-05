@@ -54,7 +54,7 @@ pub(crate) use hyphenation::{
 };
 
 pub(crate) use bidi::first_strong_direction;
-pub(crate) use fonts::{FontInstance, FontOrigin, FontRegistry};
+pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry};
 pub(crate) use model::{LineLayout, ShapedText};
 pub(crate) use paint::ShapedGlyph;
 pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
@@ -75,12 +75,9 @@ pub(crate) struct TextContext<'a> {
     pub(crate) hyphenation: Option<&'a HyphenationRules>,
 }
 
-/// Lays out paragraphs with the registered fonts. A typesetter serves one
-/// render (or one thread of a render's parallel shaping), so its shape plans
-/// and scratch buffers are reused across many text nodes.
+/// Lays out paragraphs with the fonts and limits of one render.
 pub(crate) struct Typesetter<'a> {
     context: TextContext<'a>,
-    shaper: Shaper,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -92,10 +89,7 @@ enum ShapingMode {
 
 impl<'a> Typesetter<'a> {
     pub(crate) fn new(context: TextContext<'a>) -> Self {
-        Self {
-            context,
-            shaper: Shaper::default(),
-        }
+        Self { context }
     }
 
     /// `Err(ABORTED)` once the render is cancelled; for loops that do not
@@ -114,6 +108,7 @@ impl<'a> Typesetter<'a> {
             text,
             white_space::collapse,
             style,
+            None,
             if style.max_width.is_finite() {
                 ShapingMode::Wrap
             } else {
@@ -130,8 +125,9 @@ impl<'a> Typesetter<'a> {
         &mut self,
         text: &str,
         style: &ParagraphStyle,
+        chain: Option<&FontChain>,
     ) -> Result<ShapedText, Error> {
-        self.shape_with(text, white_space::collapse, style, ShapingMode::Wrap)
+        self.shape_with(text, white_space::collapse, style, chain, ShapingMode::Wrap)
     }
 
     /// Shapes `text` as it is, without white space processing, and lays it
@@ -160,7 +156,13 @@ impl<'a> Typesetter<'a> {
         style: &ParagraphStyle,
         mode: ShapingMode,
     ) -> Result<(ShapedText, Line), Error> {
-        let shaped = self.shape_with(text, |text| text.replace(['\n', '\r'], " "), style, mode)?;
+        let shaped = self.shape_with(
+            text,
+            |text| text.replace(['\n', '\r'], " "),
+            style,
+            None,
+            mode,
+        )?;
         let line = lines::unbroken(&shaped, style);
         Ok((shaped, line))
     }
@@ -171,6 +173,7 @@ impl<'a> Typesetter<'a> {
         text: &str,
         white_space: impl FnOnce(&str) -> String,
         style: &ParagraphStyle,
+        chain: Option<&FontChain>,
         mode: ShapingMode,
     ) -> Result<ShapedText, Error> {
         // Paragraph granularity of cancellation (concurrency model).
@@ -179,7 +182,13 @@ impl<'a> Typesetter<'a> {
         style.validate()?;
         let text = white_space(text);
         let fonts = self.context.fonts;
-        let chain = fonts.font_chain(style);
+        let cached;
+        let chain = if let Some(chain) = chain {
+            chain
+        } else {
+            cached = fonts.font_chain(style);
+            &cached
+        };
         let Some(primary) = chain.primary().map(|instance| instance.id) else {
             if text.is_empty() {
                 return Ok(ShapedText::default());
@@ -190,31 +199,27 @@ impl<'a> Typesetter<'a> {
             ));
         };
         let vertical = mode == ShapingMode::Vertical;
-        let mut paragraph =
-            self.shaper
-                .shape(fonts, self.context.runs, text, &chain, style, vertical)?;
-        let discretionary = if vertical {
-            None
-        } else {
-            let points = hyphenation::prepare(
-                &mut paragraph,
-                fonts,
-                style,
-                self.shaper.analysis(),
-                self.context.hyphenation,
-            );
-            if mode == ShapingMode::Wrap {
-                discretionary::prepare(
-                    self.context,
-                    &mut paragraph,
-                    &mut self.shaper,
-                    style,
-                    points,
-                )?
-            } else {
+        let (paragraph, discretionary) = Shaper::with(fonts, text.len(), |shaper| {
+            let mut paragraph =
+                shaper.shape(fonts, self.context.runs, text, chain, style, vertical)?;
+            let discretionary = if vertical {
                 None
-            }
-        };
+            } else {
+                let points = hyphenation::prepare(
+                    &mut paragraph,
+                    fonts,
+                    style,
+                    shaper.analysis(),
+                    self.context.hyphenation,
+                );
+                if mode == ShapingMode::Wrap {
+                    discretionary::prepare(self.context, &mut paragraph, shaper, style, points)?
+                } else {
+                    None
+                }
+            };
+            Ok((paragraph, discretionary))
+        })?;
         let face = fonts
             .face(primary)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;
