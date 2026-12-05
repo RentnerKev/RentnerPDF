@@ -71,7 +71,7 @@ describe('renderMany', () => {
             },
         }
 
-        await expect(engine.renderMany(documents).next()).rejects.toBe(error)
+        await expect(collect(engine.renderMany(documents))).rejects.toBe(error)
         expect(getEventListeners(signal, 'abort')).toHaveLength(listeners)
     })
 
