@@ -4,6 +4,7 @@ import { ContentInfo, SignedData } from 'pkijs'
 import { createEngine } from '@rentnerkev/pdf'
 import { signGeneratedPdf } from '@rentnerkev/pdf/signing'
 import manifest from '../../../../package.json' with { type: 'json' }
+import { checkRevision, equalBytes } from '../../signing/revision.ts'
 import { externalSigner, identity, timestamp } from './credentials.ts'
 
 type Identity = Awaited<ReturnType<typeof identity>>
@@ -44,6 +45,22 @@ beforeAll(async () => {
         })
     } finally {
         await engine.close()
+    }
+})
+
+test('compares bytes across word boundaries and unaligned views', () => {
+    for (const length of [0, 1, 3, 4, 5, 65]) {
+        const left = new Uint8Array(length + 4).subarray(4)
+        left.fill(23)
+        for (const offset of [0, 1, 2, 3, 4]) {
+            const right = new Uint8Array(length + offset).subarray(offset)
+            right.set(left)
+            expect(equalBytes(left, right)).toBe(true)
+            if (length === 0) continue
+            right[length - 1] = 24
+            expect(equalBytes(left, right)).toBe(false)
+            expect(equalBytes(left, right.subarray(1))).toBe(false)
+        }
     }
 })
 
@@ -125,6 +142,26 @@ describe('optional PAdES signing', () => {
                         (entry) => entry.type === '1.2.840.113549.1.9.16.2.14',
                     ) ?? false,
                 ).toBe(level === 'B-T')
+                if (level === 'B-B') {
+                    const expected = new Uint8Array(
+                        cms.signerInfos[0]!.signature.getValue(),
+                    )
+                    const lowerCase = new Uint8Array(pdf)
+                    for (
+                        let offset = before + 1;
+                        offset < after - 1;
+                        offset += 1
+                    ) {
+                        const byte = lowerCase[offset] ?? 0
+                        if (byte >= 65 && byte <= 70)
+                            lowerCase[offset] = byte | 32
+                    }
+                    await checkRevision(source, lowerCase, expected)
+                    lowerCase[after - 2] = 88
+                    await expect(
+                        checkRevision(source, lowerCase, expected),
+                    ).rejects.toThrow(/ByteRange/)
+                }
                 signedBytes[15]! ^= 1
                 await expect(
                     cms.verify({ signer: 0, data: signedBytes.buffer }),

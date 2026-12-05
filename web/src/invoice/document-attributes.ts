@@ -1,8 +1,8 @@
 import type { DocumentAttributes } from '../components/Types/props.ts'
-import { invoiceToCii } from './cii.ts'
+import { validatedInvoiceToCii } from './cii.ts'
 import type { Invoice, InvoiceProfile } from './Types/invoice.ts'
 import type { PreparedInvoiceDocument } from './Types/presentation.ts'
-import { assertValidInvoice, invoiceError } from './validation.ts'
+import { invoiceError } from './validation.ts'
 
 const facturXName = 'factur-x.xml'
 const xRechnungName = 'xrechnung.xml'
@@ -68,8 +68,7 @@ export function invoiceDocumentAttributes(
 
     const xRechnung = profile === 'XRECHNUNG'
     const name = xRechnung ? xRechnungName : facturXName
-    assertValidInvoice(invoice, profile)
-    const src = invoiceToCii(invoice, profile)
+    const src = validatedInvoiceToCii(invoice, profile)
     return {
         attributes: {
             ...attributes,

@@ -18,7 +18,17 @@ const bytesOf = (value: object): Uint8Array | undefined => {
 
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
     if (a.byteLength !== b.byteLength) return false
-    for (let index = 0; index < a.byteLength; index++) {
+    let index = 0
+    if (a.byteLength >= 4 && a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
+        const length = Math.floor(a.byteLength / 4)
+        const left = new Uint32Array(a.buffer, a.byteOffset, length)
+        const right = new Uint32Array(b.buffer, b.byteOffset, length)
+        for (let word = 0; word < length; word++) {
+            if (left[word] !== right[word]) return false
+        }
+        index = length * 4
+    }
+    for (; index < a.byteLength; index++) {
         if (a[index] !== b[index]) return false
     }
     return true
@@ -32,6 +42,10 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
  * objects compare by identity.
  */
 export function sameDocument(a: unknown, b: unknown): boolean {
+    return equal(a, b)
+}
+
+function equal(a: unknown, b: unknown, parents?: object[]): boolean {
     if (Object.is(a, b)) return true
     if (
         typeof a !== 'object' ||
@@ -51,23 +65,36 @@ export function sameDocument(a: unknown, b: unknown): boolean {
         const other = bytesOf(b)
         return other !== undefined && sameBytes(bytes, other)
     }
-    if (Array.isArray(a)) {
-        return (
-            Array.isArray(b) &&
-            a.length === b.length &&
-            a.every((item, index) => sameDocument(item, b[index]))
-        )
-    }
-    if (Array.isArray(b) || !isPlainObject(a) || !isPlainObject(b)) {
+    const array = Array.isArray(a)
+    if (
+        array !== Array.isArray(b) ||
+        (!array && (!isPlainObject(a) || !isPlainObject(b)))
+    ) {
         return false
     }
-    const keys = Reflect.ownKeys(a)
-    return (
-        keys.length === Reflect.ownKeys(b).length &&
-        keys.every(
-            (key) =>
-                Object.hasOwn(b, key) &&
-                sameDocument(Reflect.get(a, key), Reflect.get(b, key)),
-        )
-    )
+    const active = parents ?? []
+    // A repeated pair on the current path closes a cycle. A shared subtree
+    // reached along a different path still gets compared at that position.
+    for (let index = active.length - 2; index >= 0; index -= 2) {
+        if (active[index] === a && active[index + 1] === b) return true
+    }
+    active.push(a, b)
+    let same: boolean
+    if (array) {
+        const other = b as unknown[]
+        same =
+            a.length === other.length &&
+            a.every((item, index) => equal(item, other[index], active))
+    } else {
+        const keys = Reflect.ownKeys(a)
+        same =
+            keys.length === Reflect.ownKeys(b).length &&
+            keys.every(
+                (key) =>
+                    Object.hasOwn(b, key) &&
+                    equal(Reflect.get(a, key), Reflect.get(b, key), active),
+            )
+    }
+    active.length -= 2
+    return same
 }

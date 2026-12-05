@@ -120,33 +120,27 @@ const describe = (node: ReactNode): string => {
 
 /** `Image`, `Svg`, `Anchor`, `PageBreak` and the placeholders render no children. */
 const noChildren = (name: HostName, props: object): void => {
-    const children = Reflect.get(props, 'children') as ReactNode
+    const children = (props as { children?: ReactNode }).children
     if (!isEmpty(children)) {
         throw invalid(`<${name}> has no children; found ${describe(children)}`)
     }
 }
 
 /**
- * Creates a component: it reads the render's registry and the column of a
- * custom data table cell from context and renders its markup element.
+ * Creates a component that renders markup with the render's registry.
  */
 function component<P extends object>(
     name: HostName,
-    render: (
-        props: P,
-        registry: RenderRegistry,
-        column: number | undefined,
-    ) => ReactElement,
+    render: (props: P, registry: RenderRegistry) => ReactElement,
 ): (props: P) => ReactElement {
     function Host(props: P): ReactElement {
         const registry = React.useContext(RegistryContext)
-        const column = React.useContext(CellColumnContext)
         if (registry === null) {
             throw invalid(
                 `<${name}> from @rentnerkev/pdf/react renders only inside renderToPdf()`,
             )
         }
-        return render(props, registry, column)
+        return render(props, registry)
     }
     Object.defineProperty(Host, 'name', { value: name })
     Object.defineProperty(Host, REACT_COMPONENT, { value: name })
@@ -259,7 +253,7 @@ export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
             letterhead,
             ...attributes
         } = props
-        const fields: Record<string, unknown> = { ...page(attributes) }
+        const fields: Record<string, unknown> = page(attributes)
         if (letterhead !== undefined) {
             fields.letterhead = letterheadFields(registry, letterhead)
         }
@@ -303,8 +297,8 @@ export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
 /** A generic box: block, flex or grid container. */
 export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
     'View',
-    ({ children, ...attributes }, registry) =>
-        element(registry, 'rpdf-view', view(attributes), children),
+    (props, registry) =>
+        element(registry, 'rpdf-view', view(props), props.children),
 )
 
 /**
@@ -313,10 +307,8 @@ export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
  */
 export const Text = /*#__PURE__*/ component<TextProps<ReactNode>>(
     'Text',
-    ({ children, ...attributes }, registry) => {
-        const { text: _content, ...fields } = text(attributes)
-        return element(registry, 'rpdf-text', fields, children)
-    },
+    (props, registry) =>
+        element(registry, 'rpdf-text', text(props), props.children),
 )
 
 /**
@@ -365,8 +357,8 @@ export const Svg = /*#__PURE__*/ component<SvgProps>(
  */
 export const Link = /*#__PURE__*/ component<LinkProps<ReactNode>>(
     'Link',
-    ({ children, ...attributes }, registry) =>
-        element(registry, 'rpdf-view', link(attributes), children),
+    (props, registry) =>
+        element(registry, 'rpdf-view', link(props), props.children),
 )
 
 /** An invisible link target: `<Anchor id="terms" />` is where `<Link href="#terms">` jumps. */
@@ -393,8 +385,8 @@ export const PageBreak = /*#__PURE__*/ component<PageBreakProps>(
  */
 export const Keep = /*#__PURE__*/ component<KeepProps<ReactNode>>(
     'Keep',
-    ({ children, ...attributes }, registry) =>
-        element(registry, 'rpdf-view', keep(attributes), children),
+    (props, registry) =>
+        element(registry, 'rpdf-view', keep(props), props.children),
 )
 
 /**
@@ -435,28 +427,21 @@ function customCells(
 export const Table = /*#__PURE__*/ component<
     TableProps<ReactNode> | DataTableProps<object, ReactNode>
 >('Table', (props, registry) => {
-    const { children, ...attributes } = props
-    if (attributes.data === undefined) {
-        return element(registry, 'rpdf-table', table(attributes), children)
+    const { children, data } = props
+    if (data === undefined) {
+        return element(registry, 'rpdf-table', table(props), children)
     }
-    const input = ((attributes as DataTableAttributes<object, ReactNode>)
-        .columns ?? []) as readonly UntypedTableColumn<ReactNode>[]
-    // The renderers stay here: their cells render as children.
-    const columns = input.map(({ cell: _render, ...column }) => column)
-    const {
-        data,
-        columns: _columns,
-        ...fields
-    } = table({
-        ...attributes,
-        columns,
-    } as unknown as DataTableAttributes<object>)
+    const { columns: input, ...attributes } = props
+    const source = (input ?? []) as readonly UntypedTableColumn<ReactNode>[]
+    // The registry encodes columns once. The factory normalizes the remaining fields.
+    const columns = source.map(({ cell: _render, ...column }) => column)
+    const fields = table(attributes as DataTableAttributes<object>)
     return element(
         registry,
         'rpdf-table',
-        { ...fields, ...registry.dataTable(data, columns) },
+        Object.assign(fields, registry.dataTable(data, columns)),
         children,
-        customCells(data, input),
+        customCells(data, source),
     )
 }) as <Row extends object>(
     props: TableProps<ReactNode> | DataTableProps<Row, ReactNode>,
@@ -468,18 +453,23 @@ export const Table = /*#__PURE__*/ component<
  */
 export const Row = /*#__PURE__*/ component<RowProps<ReactNode>>(
     'Row',
-    ({ children, ...attributes }, registry) =>
-        element(
+    (props, registry) => {
+        const column = React.useContext(CellColumnContext)
+        const { children } = props
+        return element(
             registry,
             'rpdf-row',
-            row(attributes),
+            row(props),
             // Its cells are row cells, also inside a custom cell.
-            React.createElement(
-                CellColumnContext.Provider,
-                { value: undefined },
-                children,
-            ),
-        ),
+            column === undefined
+                ? children
+                : React.createElement(
+                      CellColumnContext.Provider,
+                      { value: undefined },
+                      children,
+                  ),
+        )
+    },
 )
 
 /**
@@ -489,13 +479,14 @@ export const Row = /*#__PURE__*/ component<RowProps<ReactNode>>(
  */
 export const Cell = /*#__PURE__*/ component<CellProps<ReactNode>>(
     'Cell',
-    ({ children, ...attributes }, registry, column) => {
-        const fields = cell(attributes)
+    (props, registry) => {
+        const column = React.useContext(CellColumnContext)
+        const fields = cell(props)
         return element(
             registry,
             'rpdf-cell',
-            column === undefined ? fields : { ...fields, column },
-            children,
+            column === undefined ? fields : Object.assign(fields, { column }),
+            props.children,
         )
     },
 )

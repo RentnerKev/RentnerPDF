@@ -2,9 +2,51 @@ import { PDF, PdfStream } from '@libpdf/core'
 import { ContentInfo, SignedData, id_ContentType_SignedData } from 'pkijs'
 
 export const fieldName = 'RentnerPDFSignature'
-export const equalBytes = (left: Uint8Array, right: Uint8Array): boolean =>
-    left.byteLength === right.byteLength &&
-    left.every((byte, index) => byte === right[index])
+const decoder = new TextDecoder()
+
+export function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
+    const length = left.byteLength
+    if (length !== right.byteLength) return false
+    const words = Math.floor(length / 4)
+    if (words !== 0) {
+        if (((left.byteOffset | right.byteOffset) & 3) === 0) {
+            const leftWords = new Uint32Array(
+                left.buffer,
+                left.byteOffset,
+                words,
+            )
+            const rightWords = new Uint32Array(
+                right.buffer,
+                right.byteOffset,
+                words,
+            )
+            for (let index = 0; index < words; index += 1) {
+                if (leftWords[index] !== rightWords[index]) return false
+            }
+        } else {
+            const leftView = new DataView(left.buffer, left.byteOffset, length)
+            const rightView = new DataView(
+                right.buffer,
+                right.byteOffset,
+                length,
+            )
+            for (let offset = 0; offset < words * 4; offset += 4) {
+                if (leftView.getUint32(offset) !== rightView.getUint32(offset))
+                    return false
+            }
+        }
+    }
+    for (let index = words * 4; index < length; index += 1) {
+        if (left[index] !== right[index]) return false
+    }
+    return true
+}
+
+function hexNibble(byte: number): number {
+    if (byte >= 48 && byte <= 57) return byte - 48
+    const lower = byte | 32
+    return lower >= 97 && lower <= 102 ? lower - 87 : -1
+}
 
 export async function loadUnsigned(source: Uint8Array) {
     const pdf = await PDF.load(source, { lenient: false })
@@ -19,7 +61,7 @@ export async function loadUnsigned(source: Uint8Array) {
     const stream = metadata && pdf.getObject(metadata)
     const xmp =
         stream instanceof PdfStream
-            ? new TextDecoder().decode(stream.getDecodedData())
+            ? decoder.decode(stream.getDecodedData())
             : ''
     if (/<(?:pdfaid|pdfuaid|pdfxid):/.test(xmp)) {
         throw new Error(
@@ -60,9 +102,10 @@ export async function checkRevision(
     ) {
         throw new Error('Signing did not preserve the original PDF bytes')
     }
+    // libpdf's sign() reloads the document using its default lenient parser.
     const pdf = await PDF.load(signed, { lenient: false })
     const originalXref = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(
-        new TextDecoder().decode(source.subarray(-128)),
+        decoder.decode(source.subarray(-128)),
     )?.[1]
     if (
         !originalXref ||
@@ -107,20 +150,20 @@ export async function checkRevision(
             'Signature ByteRange must cover the entire file except its hex Contents',
         )
     }
-    const actual = new TextDecoder().decode(
-        signed.subarray(before + 1, after - 1),
-    )
-    if (
-        actual.toLowerCase() !==
-        Array.from(contents.bytes, (byte) =>
-            byte.toString(16).padStart(2, '0'),
-        ).join('')
-    ) {
-        throw new Error(
-            'Signature ByteRange does not match the stored Contents',
-        )
+    const bytes = contents.bytes
+    for (let index = 0; index < bytes.length; index += 1) {
+        const byte = bytes[index] ?? 0
+        const offset = before + 1 + index * 2
+        if (
+            hexNibble(signed[offset] ?? 0) !== byte >> 4 ||
+            hexNibble(signed[offset + 1] ?? 0) !== (byte & 15)
+        ) {
+            throw new Error(
+                'Signature ByteRange does not match the stored Contents',
+            )
+        }
     }
-    const envelope = ContentInfo.fromBER(contents.bytes)
+    const envelope = ContentInfo.fromBER(bytes)
     if (envelope.contentType !== id_ContentType_SignedData)
         throw new Error('Invalid signed PDF CMS envelope')
     const cms = new SignedData({ schema: envelope.content })

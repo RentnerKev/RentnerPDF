@@ -480,6 +480,67 @@ describe('createWorkerEngine', () => {
         expect(new TextDecoder().decode(await next)).toBe('%PDF-render 2')
     })
 
+    test('queued renders keep their IR snapshot and only encode it when posted', async () => {
+        const entered = Promise.withResolvers<void>()
+        const release = Promise.withResolvers<void>()
+        const snapped = Promise.withResolvers<void>()
+        const worker = serve({
+            render: async () => {
+                entered.resolve()
+                await release.promise
+                return {
+                    pdf: pdfOf('result'),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }
+            },
+        })
+        await using engine = await createWorkerEngine({ worker: worker.port })
+        const busy = engine.render(hello)
+        await entered.promise
+        let content = 'queued snapshot'
+        const record = document({}, [
+            page({}, [
+                {
+                    t: 'text',
+                    get text() {
+                        snapped.resolve()
+                        return content
+                    },
+                },
+            ]),
+        ])
+        const encode = spyOn(TextEncoder.prototype, 'encode')
+        const controller = new AbortController()
+        const stale = settle(
+            engine.render(document({ title: 'stale draft' }), {
+                signal: controller.signal,
+            }),
+        )
+        const next = engine.render(record)
+        try {
+            await snapped.promise
+            expect(encode).not.toHaveBeenCalled()
+            content = 'later mutation'
+            controller.abort()
+            expect(await stale).toMatchObject({ code: 'ABORTED' })
+            release.resolve()
+            await Promise.all([busy, next])
+            expect(worker.log.documents).toHaveLength(2)
+            const posted = worker.log.documents[1]?.ir
+            expect(new TextDecoder().decode(posted)).toContain(
+                'queued snapshot',
+            )
+            expect(encode).not.toHaveBeenCalledWith(
+                expect.stringContaining('stale draft'),
+            )
+        } finally {
+            release.resolve()
+            encode.mockRestore()
+        }
+    })
+
     test('close() rejects pending renders with ABORTED and later calls with ENGINE_CLOSED', async () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })

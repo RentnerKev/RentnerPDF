@@ -4,6 +4,7 @@ import type { PdfElement, SourceLocation } from './Types/element.ts'
 // passes no source location (Bun's transpiler). Capturing is cheap; the
 // stack is only formatted and parsed when an error or warning needs it.
 const callSites = new WeakMap<PdfElement, { stack?: string }>()
+let hasCapturedSites = false
 
 // `at name (file:line:column)` or `at file:line:column` (V8, JavaScriptCore),
 // `name@file:line:column` (SpiderMonkey).
@@ -21,16 +22,21 @@ export function captureCallSite(
     const trace: { stack?: string } = {}
     Error.captureStackTrace(trace, runtime)
     callSites.set(element, trace)
+    hasCapturedSites = true
 }
 
 /** Whether the element's JSX source is known or can be derived. */
 export function hasSource(element: PdfElement): boolean {
-    return element.source !== undefined || callSites.has(element)
+    return (
+        element.source !== undefined ||
+        (hasCapturedSites && callSites.has(element))
+    )
 }
 
 /** The element's JSX source: from the transform or its captured call site. */
 export function sourceOf(element: PdfElement): SourceLocation | undefined {
     if (element.source !== undefined) return element.source
+    if (!hasCapturedSites) return undefined
     const stack = callSites.get(element)?.stack
     if (stack === undefined) return undefined
     for (const line of stack.split('\n')) {

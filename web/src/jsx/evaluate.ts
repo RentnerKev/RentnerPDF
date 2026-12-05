@@ -189,16 +189,25 @@ const withFrameAsync = <T>(
     })
 
 const childrenOf = (element: PdfElement): unknown =>
-    Reflect.get(element.props, 'children')
+    (element.props as { children?: unknown }).children
 
 const isList = (value: unknown): value is readonly unknown[] =>
     Array.isArray(value)
+
+const noItems: Item[] = []
+
+const singleItem = (item: Item, out?: Collector): Item[] => {
+    if (out === undefined) return [item]
+    out.add(item)
+    return noItems
+}
 
 function evaluateNode(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
 ): Items {
+    if (!isList(node)) return evaluateSingle(node, scope, evaluation)
     const out = new Collector()
     try {
         collect(node, scope, evaluation, out)
@@ -215,16 +224,30 @@ function collect(
     evaluation: Evaluation,
     out: Collector,
 ): void {
-    if (node === null || node === undefined || typeof node === 'boolean') {
+    if (isList(node)) {
+        for (const child of node) collect(child, scope, evaluation, out)
         return
     }
-    if (typeof node === 'string') {
-        out.add({ kind: 'text', value: node })
-    } else if (typeof node === 'number' || typeof node === 'bigint') {
-        out.add({ kind: 'text', value: String(node) })
-    } else if (isList(node)) {
-        for (const child of node) collect(child, scope, evaluation, out)
-    } else if (node instanceof Promise) {
+    const items = evaluateSingle(node, scope, evaluation, out)
+    if (items instanceof Promise) out.addAsync(items)
+    else for (const item of items) out.add(item)
+}
+
+function evaluateSingle(
+    node: unknown,
+    scope: Scope | null,
+    evaluation: Evaluation,
+    out?: Collector,
+): Items {
+    if (node === null || node === undefined || typeof node === 'boolean') {
+        return noItems
+    }
+    if (typeof node === 'string')
+        return singleItem({ kind: 'text', value: node }, out)
+    if (typeof node === 'number' || typeof node === 'bigint') {
+        return singleItem({ kind: 'text', value: String(node) }, out)
+    }
+    if (node instanceof Promise) {
         if (evaluation.sync) {
             void node.catch(ignore)
             throw invalid(
@@ -232,55 +255,51 @@ function collect(
                 undefined,
             )
         }
-        out.addAsync(
-            node.then((value: unknown) =>
-                evaluateNode(value, scope, evaluation),
-            ),
-        )
-    } else if (isElement(node)) {
-        collectElement(node, scope, evaluation, out)
-    } else {
-        throw invalid(
-            typeof node === 'function'
-                ? `Functions are not valid children; render ${describe(node)} as an element instead`
-                : `Found ${describe(node)} as a child; children are elements, strings or numbers`,
-            undefined,
+        return node.then((value: unknown) =>
+            evaluateNode(value, scope, evaluation),
         )
     }
+    if (isElement(node)) return evaluateElement(node, scope, evaluation, out)
+    throw invalid(
+        typeof node === 'function'
+            ? `Functions are not valid children; render ${describe(node)} as an element instead`
+            : `Found ${describe(node)} as a child; children are elements, strings or numbers`,
+        undefined,
+    )
 }
 
-function collectElement(
+function evaluateElement(
     element: PdfElement,
     scope: Scope | null,
     evaluation: Evaluation,
-    out: Collector,
-): void {
+    out?: Collector,
+): Items {
     const { type } = element
-    if (type === Fragment) {
-        collect(childrenOf(element), scope, evaluation, out)
-        return
-    }
-    if (isContext(type)) {
-        const value: unknown = Reflect.get(element.props, 'value')
-        const inner: Scope = { context: type, value, parent: scope }
-        collect(childrenOf(element), inner, evaluation, out)
-        return
+    const context = type !== Fragment && isContext(type) ? type : undefined
+    if (type === Fragment || context !== undefined) {
+        const inner =
+            context === undefined
+                ? scope
+                : {
+                      context,
+                      value: (element.props as { value?: unknown }).value,
+                      parent: scope,
+                  }
+        const children = childrenOf(element)
+        if (out === undefined) return evaluateNode(children, inner, evaluation)
+        collect(children, inner, evaluation, out)
+        return noItems
     }
     try {
         const name = hostName(type)
         if (name !== undefined) {
             const item = buildHost(name, element, scope, evaluation)
-            if (item instanceof Promise) {
-                out.addAsync(
-                    withFrameAsync(
-                        item.then((built) => [built]),
-                        element,
-                    ),
-                )
-            } else {
-                out.add(item)
-            }
-            return
+            return item instanceof Promise
+                ? withFrameAsync(
+                      item.then((built) => [built]),
+                      element,
+                  )
+                : singleItem(item, out)
         }
         if (typeof type !== 'function') {
             throw invalid(
@@ -298,33 +317,25 @@ function collectElement(
         throwIfAborted(evaluation.signal)
         // JSX and jsx() type-checked the props against the component.
         const result: unknown = runInScope(scope, () =>
-            Reflect.apply(type, undefined, [element.props]),
+            type(element.props as never),
         )
-        if (!(result instanceof Promise)) {
-            // Own collection, so async descendants fail with this frame too.
-            const items = evaluateNode(result, scope, evaluation)
-            if (items instanceof Promise) {
-                out.addAsync(withFrameAsync(items, element))
-            } else {
-                for (const item of items) out.add(item)
+        if (result instanceof Promise) {
+            if (evaluation.sync) {
+                void result.catch(ignore)
+                throw invalid(
+                    `renderSync() cannot render the async component <${componentName(type)}>; use render() instead`,
+                    sourceOf(element),
+                )
             }
-            return
-        }
-        if (evaluation.sync) {
-            void result.catch(ignore)
-            throw invalid(
-                `renderSync() cannot render the async component <${componentName(type)}>; use render() instead`,
-                sourceOf(element),
-            )
-        }
-        out.addAsync(
-            withFrameAsync(
+            return withFrameAsync(
                 result.then((value: unknown) =>
                     evaluateNode(value, scope, evaluation),
                 ),
                 element,
-            ),
-        )
+            )
+        }
+        const items = evaluateNode(result, scope, evaluation)
+        return items instanceof Promise ? withFrameAsync(items, element) : items
     } catch (error) {
         throw withFrame(error, element)
     }
@@ -379,8 +390,10 @@ function evaluateCustomCells(
     scope: Scope | null,
     evaluation: Evaluation,
 ): CustomCellItems | Promise<CustomCellItems> | undefined {
-    const data: unknown = Reflect.get(element.props, 'data')
-    const columns: unknown = Reflect.get(element.props, 'columns')
+    const { data, columns } = element.props as {
+        data?: unknown
+        columns?: unknown
+    }
     // Without arrays, the encoder reports `data` and `columns`.
     if (!isList(data) || !isList(columns)) return undefined
     const result = new Map<number, Item[][]>()
@@ -389,7 +402,7 @@ function evaluateCustomCells(
         for (const [column, input] of columns.entries()) {
             const render: unknown =
                 typeof input === 'object' && input !== null
-                    ? Reflect.get(input, 'cell')
+                    ? (input as { cell?: unknown }).cell
                     : undefined
             if (typeof render !== 'function') continue
             const rows: Item[][] = []
@@ -398,7 +411,10 @@ function evaluateCustomCells(
                 // Renderers are user code like components: none runs after an abort.
                 throwIfAborted(evaluation.signal)
                 const value: unknown = runInScope(scope, () =>
-                    Reflect.apply(render, undefined, [item, index]),
+                    (render as (row: unknown, rowIndex: number) => unknown)(
+                        item,
+                        index,
+                    ),
                 )
                 const items = evaluateNode(value, scope, evaluation)
                 if (items instanceof Promise) {
@@ -494,8 +510,8 @@ function evaluateRegions(
             { header?: Item[] | null; footer?: Item[] | null }
         >
     } = { variants: {} }
-    const header: unknown = Reflect.get(element.props, 'header')
-    const footer: unknown = Reflect.get(element.props, 'footer')
+    const props = element.props as Record<string, unknown>
+    const { header, footer } = props
     if (header !== undefined && header !== null) {
         evaluateProp(header, (items) => (result.header = items))
     }
@@ -503,12 +519,14 @@ function evaluateRegions(
         evaluateProp(footer, (items) => (result.footer = items))
     }
     for (const key of pageVariantNames) {
-        const variant: unknown = Reflect.get(element.props, key)
+        const variant: unknown = props[key]
         if (typeof variant !== 'object' || variant === null) continue
         const evaluated: { header?: Item[] | null; footer?: Item[] | null } = {}
         result.variants[key] = evaluated
         for (const slot of ['header', 'footer'] as const) {
-            const value: unknown = Reflect.get(variant, slot)
+            const value: unknown = (
+                variant as { header?: unknown; footer?: unknown }
+            )[slot]
             if (value === null) evaluated[slot] = null
             else if (value !== undefined) {
                 evaluateProp(value, (items) => (evaluated[slot] = items))
@@ -541,19 +559,23 @@ const pageRegions = (
 ): Parameters<typeof page>[0] => {
     if (regions === undefined) return props
     const attributes: Record<string, unknown> = { ...props }
-    for (const key of ['header', 'footer', ...pageVariantNames]) {
-        Reflect.deleteProperty(attributes, key)
-    }
-    if (regions.header !== undefined) {
-        attributes.header = regionNode(regions.header, parent)
-    }
-    if (regions.footer !== undefined) {
-        attributes.footer = regionNode(regions.footer, parent)
-    }
+    attributes.header =
+        regions.header === undefined
+            ? undefined
+            : regionNode(regions.header, parent)
+    attributes.footer =
+        regions.footer === undefined
+            ? undefined
+            : regionNode(regions.footer, parent)
     for (const key of pageVariantNames) {
         const evaluated = regions.variants[key]
-        if (evaluated === undefined) continue
-        const source = Reflect.get(props, key) as PageVariantProps<unknown>
+        if (evaluated === undefined) {
+            attributes[key] = undefined
+            continue
+        }
+        const source = (props as Record<string, unknown>)[
+            key
+        ] as PageVariantProps<unknown>
         const variant: {
             header?: NodeInput | null
             footer?: NodeInput | null
@@ -860,7 +882,7 @@ const locate = (
     let found = elements.get(root)
     for (const [segment] of path.matchAll(pathSegment)) {
         if (typeof current !== 'object' || current === null) break
-        current = Reflect.get(current, segment)
+        current = (current as Record<string, unknown>)[segment]
         if (typeof current === 'object' && current !== null) {
             found = elements.get(current) ?? found
         }

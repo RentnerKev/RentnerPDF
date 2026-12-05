@@ -1,4 +1,4 @@
-import { invoiceToCii } from './cii.ts'
+import { validatedInvoiceToCii } from './cii.ts'
 import type { Invoice, InvoiceXmlOptions } from './Types/invoice.ts'
 import { invoiceToUbl } from './ubl.ts'
 import { assertValidInvoice, invoiceError } from './validation.ts'
@@ -10,11 +10,9 @@ export function invoiceToXml(
 ): string {
     switch (options?.format) {
         case 'factur-x':
-            assertValidInvoice(invoice, 'EN 16931')
-            return invoiceToCii(invoice, 'EN 16931')
+            return validatedInvoiceToCii(invoice, 'EN 16931')
         case 'xrechnung-cii':
-            assertValidInvoice(invoice, 'XRECHNUNG')
-            return invoiceToCii(invoice, 'XRECHNUNG')
+            return validatedInvoiceToCii(invoice, 'XRECHNUNG')
         case 'xrechnung-ubl':
             assertValidInvoice(invoice, 'XRECHNUNG')
             return invoiceToUbl(invoice)

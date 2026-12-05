@@ -1,7 +1,18 @@
 import type { CssImport, ImportKind } from './Types/css-imports.ts'
 
-const isSpace = (character: string | undefined): boolean =>
-    character !== undefined && /\s/.test(character)
+/** The code units matched by ECMAScript's whitespace character class. */
+const isSpace = (code: number): boolean =>
+    (code >= 0x09 && code <= 0x0d) ||
+    code === 0x20 ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
 
 /** The index after a string starting at `start` (its quote). */
 const skipString = (css: string, start: number): number => {
@@ -83,7 +94,7 @@ export function cssImports(css: string): CssImport[] {
             depth === 0 &&
             character === '@' &&
             css.slice(index + 1, index + 7).toLowerCase() === 'import' &&
-            (isSpace(css[index + 7]) ||
+            (isSpace(css.charCodeAt(index + 7)) ||
                 css[index + 7] === '"' ||
                 css[index + 7] === "'" ||
                 css[index + 7] === 'u')

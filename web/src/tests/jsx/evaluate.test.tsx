@@ -151,6 +151,22 @@ describe('renderToIr', () => {
         ])
     })
 
+    test('a component inheriting host properties still evaluates its own body', () => {
+        const content = 'Custom text'
+        function Inherited() {
+            return <Text>{content}</Text>
+        }
+        Object.setPrototypeOf(Inherited, Text)
+        const result = renderToIrSync(
+            <Document>
+                <Page>
+                    <Inherited />
+                </Page>
+            </Document>,
+        )
+        expect(result).toEqual(document({}, [page({}, [text(content)])]))
+    })
+
     test('concatenates text children and skips empty values', () => {
         const name = 'Kim'
         const ir = renderToIrSync(

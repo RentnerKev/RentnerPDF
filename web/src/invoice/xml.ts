@@ -4,43 +4,48 @@ export const xrechnungGuideline =
     'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0'
 export const billingProcess = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0'
 
-function escapeXml(value: string): string {
-    return value
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&apos;')
-        .replaceAll('\r', '&#13;')
+const xmlEntities: Readonly<Record<string, string>> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&apos;',
+    '\r': '&#13;',
+    '\t': '&#9;',
+    '\n': '&#10;',
 }
+const textCharacters = /[&<>"'\r]/g
+const attributeCharacters = /[&<>"'\r\t\n]/g
+const xmlEntity = (character: string): string =>
+    xmlEntities[character] ?? character
 
 function openingTag(
     name: string,
-    attributes: Readonly<Record<string, string>>,
+    attributes?: Readonly<Record<string, string>>,
 ): string {
-    const encoded = Object.entries(attributes).map(([attribute, value]) => {
-        const escaped = escapeXml(value)
-            .replaceAll('\t', '&#9;')
-            .replaceAll('\n', '&#10;')
-        return ` ${attribute}="${escaped}"`
-    })
-    return `<${name}${encoded.join('')}`
+    let opening = `<${name}`
+    if (attributes !== undefined) {
+        for (const [attribute, value] of Object.entries(attributes)) {
+            opening += ` ${attribute}="${value.replace(attributeCharacters, xmlEntity)}"`
+        }
+    }
+    return opening
 }
 
 export function xmlText(
     name: string,
     value: string | undefined,
-    attributes: Readonly<Record<string, string>> = {},
+    attributes?: Readonly<Record<string, string>>,
 ): string {
     if (value === undefined) return ''
 
-    return `${openingTag(name, attributes)}>${escapeXml(value)}</${name}>`
+    return `${openingTag(name, attributes)}>${value.replace(textCharacters, xmlEntity)}</${name}>`
 }
 
 export function xmlGroup(
     name: string,
     children: readonly string[],
-    attributes: Readonly<Record<string, string>> = {},
+    attributes?: Readonly<Record<string, string>>,
 ): string {
     const content = children.join('')
     const opening = openingTag(name, attributes)

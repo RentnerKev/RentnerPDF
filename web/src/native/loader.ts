@@ -1,3 +1,5 @@
+import { linuxUsesMusl } from './linux-libc.ts'
+
 /** Exports of the native Node-API module, typed by the generated declarations. */
 export type NativeBinding = typeof import('./binding.generated.js')
 
@@ -8,16 +10,6 @@ export interface NativeLoadOptions {
     /** napi-rs target name such as `linux-x64-gnu`; detected when omitted. */
     target?: string | undefined
 }
-
-// macOS uses the bundled WebAssembly engine.
-const supportedTargets = new Set([
-    'win32-x64-msvc',
-    'win32-arm64-msvc',
-    'linux-x64-gnu',
-    'linux-x64-musl',
-    'linux-arm64-gnu',
-    'linux-arm64-musl',
-])
 
 /**
  * Literal URLs keep each bundled binary visible to server file tracers;
@@ -61,21 +53,18 @@ function bundledBinary(id: string): URL {
     }
 }
 
-/** Gets the native loader only on the host. */
-function createBinaryLoader() {
-    const modules = globalThis.process?.getBuiltinModule?.('module')
-    const urls = globalThis.process?.getBuiltinModule?.('url')
-    if (modules === undefined || urls === undefined) {
-        throw new Error('The native RentnerPDF binding requires Node.js or Bun')
-    }
-    const require = modules.createRequire(import.meta.url)
-    return (source: 'file' | 'bundled', id: string): NativeBinding =>
-        require(
-            source === 'file' ? id : urls.fileURLToPath(bundledBinary(id)),
-        ) as NativeBinding
-}
+let hostRequire: NodeJS.Require | undefined
 
-let binaryLoader: ReturnType<typeof createBinaryLoader> | undefined
+function loadHostModule(path: URL | string): NativeBinding {
+    hostRequire ??= process
+        .getBuiltinModule('module')
+        .createRequire(import.meta.url)
+    return hostRequire(
+        typeof path === 'string'
+            ? path
+            : process.getBuiltinModule('url').fileURLToPath(path),
+    ) as NativeBinding
+}
 
 let cachedBinding: NativeBinding | undefined
 
@@ -88,24 +77,10 @@ export function nativeTargetName(
     arch: string,
     musl: boolean,
 ): string | undefined {
-    let name: string
-    if (platform === 'win32') name = `win32-${arch}-msvc`
-    else if (platform === 'linux')
-        name = `linux-${arch}-${musl ? 'musl' : 'gnu'}`
-    else return undefined
-    return supportedTargets.has(name) ? name : undefined
-}
-
-function isMusl(): boolean {
-    if (process.platform !== 'linux') return false
-    try {
-        const files = process.getBuiltinModule('fs')
-        return files.readFileSync('/usr/bin/ldd', 'utf8').includes('musl')
-    } catch {
-        const report = process.report?.getReport() as
-            { header?: { glibcVersionRuntime?: string } } | undefined
-        return report?.header?.glibcVersionRuntime === undefined
-    }
+    if (arch !== 'x64' && arch !== 'arm64') return undefined
+    if (platform === 'win32') return `win32-${arch}-msvc`
+    if (platform === 'linux') return `linux-${arch}-${musl ? 'musl' : 'gnu'}`
+    return undefined
 }
 
 /**
@@ -120,26 +95,32 @@ export function loadNativeBinding(
     }
     const libraryPath =
         options.libraryPath ?? process.env.RENTNERPDF_NATIVE_LIBRARY_PATH
-    const target =
-        options.target ??
-        nativeTargetName(process.platform, process.arch, isMusl())
-    const candidates = [
-        ['file', libraryPath],
-        ['bundled', target],
-    ] as const
     const failures: unknown[] = []
-    for (const [source, id] of candidates) {
-        if (!id) continue
+    if (libraryPath) {
         try {
-            return (binaryLoader ??= createBinaryLoader())(source, id)
+            return loadHostModule(libraryPath)
         } catch (error) {
             failures.push(error)
         }
     }
-    const platform = `${process.platform}-${process.arch}`
+    const { platform, arch } = process
+    const target =
+        options.target ??
+        nativeTargetName(
+            platform,
+            arch,
+            platform === 'linux' && linuxUsesMusl(),
+        )
+    if (target) {
+        try {
+            return loadHostModule(bundledBinary(target))
+        } catch (error) {
+            failures.push(error)
+        }
+    }
     const message = target
         ? `Cannot load rentnerpdf.${target}.node from @rentnerkev/pdf. Reinstall the package or build the native binding from source.`
-        : `RentnerPDF has no native binding for ${platform}. Use the bundled WebAssembly backend (\`backend: 'auto'\` or \`'wasm'\`).`
+        : `RentnerPDF has no native binding for ${platform}-${arch}. Use the bundled WebAssembly backend (\`backend: 'auto'\` or \`'wasm'\`).`
     throw new Error(message, { cause: failures })
 }
 

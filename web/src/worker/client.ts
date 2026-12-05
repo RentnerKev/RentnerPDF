@@ -6,7 +6,7 @@
 // here, where the source locator of the evaluation lives.
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { throwIfAborted } from '../engine/abort.ts'
-import { encodeDocument } from '../engine/encode.ts'
+import { prepareDocumentEncoding } from '../engine/encode.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
 import {
@@ -64,10 +64,9 @@ async function renderInWorker<T>(
     throwIfAborted(signal)
     try {
         const transfer: ArrayBuffer[] = []
-        const encoded = encodeDocument(document, transfer)
+        const encode = prepareDocumentEncoding(document, transfer)
         const reply = await connection.request(
-            { type: 'render', detailed, document: encoded },
-            transfer,
+            () => [{ type: 'render', detailed, document: encode() }, transfer],
             signal,
         )
         return read(reply, locate)
@@ -104,7 +103,7 @@ export async function createWorkerEngine({
     try {
         const prepared = prepareEngineOptions(options)
         connection = connectWorker(worker)
-        const reply = await connection.request(
+        const reply = await connection.request(() => [
             {
                 type: 'init',
                 init: {
@@ -124,7 +123,7 @@ export async function createWorkerEngine({
                 },
             },
             [],
-        )
+        ])
         if (reply.type !== 'ready') throw unexpected(reply)
         version = reply.version
         themeWarnings = engineThemeWarnings(
@@ -166,9 +165,9 @@ export async function createWorkerEngine({
         registerFont: (font) =>
             lifecycle.run(undefined, async (signal) => {
                 try {
+                    const bytes = fontBytes(font, 'font')
                     const reply = await connected.request(
-                        { type: 'registerFont', font: fontBytes(font, 'font') },
-                        [],
+                        () => [{ type: 'registerFont', font: bytes }, []],
                         signal,
                     )
                     if (reply.type !== 'fontRegistered') throw unexpected(reply)

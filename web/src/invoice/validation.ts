@@ -1,5 +1,6 @@
 import { RentnerPdfError } from '../engine/errors.ts'
 import { invoiceDocument } from './document-symbol.ts'
+import { invoiceProfileCache } from './profile-cache.ts'
 import type {
     Invoice,
     InvoiceIssue,
@@ -135,16 +136,10 @@ function validateXRechnung(invoice: Invoice, report: Report): void {
     }
 }
 
-/**
- * @experimental Checks the supported EN 16931 and XRechnung business rules.
- * Use the reference validators to check the complete rules and code lists
- * for the serialized document.
- */
-export function validateInvoice(
+function validationIssues(
     invoice: Invoice,
-    options: InvoiceValidationOptions,
+    profile: InvoiceProfile | undefined,
 ): readonly InvoiceIssue[] {
-    const profile = options?.profile
     if (profile !== 'EN 16931' && profile !== 'XRECHNUNG') {
         return [
             {
@@ -154,12 +149,14 @@ export function validateInvoice(
             },
         ]
     }
+    const cache = invoiceProfileCache(invoice, profile)
     if (
-        typeof invoice !== 'object' ||
-        invoice === null ||
-        typeof Object.getOwnPropertyDescriptor(invoice, invoiceDocument)
-            ?.value !== 'function' ||
-        !Object.isFrozen(invoice)
+        cache === undefined &&
+        (typeof invoice !== 'object' ||
+            invoice === null ||
+            typeof Object.getOwnPropertyDescriptor(invoice, invoiceDocument)
+                ?.value !== 'function' ||
+            !Object.isFrozen(invoice))
     ) {
         return [
             {
@@ -169,7 +166,16 @@ export function validateInvoice(
             },
         ]
     }
+    if (cache?.issues !== undefined) return cache.issues
+    const issues = collectIssues(invoice, profile)
+    if (cache !== undefined) cache.issues = issues
+    return issues
+}
 
+function collectIssues(
+    invoice: Invoice,
+    profile: InvoiceProfile,
+): InvoiceIssue[] {
     const issues = new Map<string, InvoiceIssue>()
     const report: Report = (rule, path, message) => {
         issues.set(`${rule}:${path}`, { rule, path, message })
@@ -220,11 +226,25 @@ export function validateInvoice(
     return [...issues.values()]
 }
 
+/**
+ * @experimental Checks the supported EN 16931 and XRechnung business rules.
+ * Use the reference validators to check the complete rules and code lists
+ * for the serialized document.
+ */
+export function validateInvoice(
+    invoice: Invoice,
+    options: InvoiceValidationOptions,
+): readonly InvoiceIssue[] {
+    return validationIssues(invoice, options?.profile).map(
+        ({ rule, path, message }) => ({ rule, path, message }),
+    )
+}
+
 export function assertValidInvoice(
     invoice: Invoice,
     profile: InvoiceProfile,
 ): void {
-    const [issue] = validateInvoice(invoice, { profile })
+    const [issue] = validationIssues(invoice, profile)
     if (issue !== undefined)
         throw invoiceError(issue.rule, issue.path, issue.message)
 }

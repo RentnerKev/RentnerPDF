@@ -1,4 +1,6 @@
+import { invoiceProfileCache } from './profile-cache.ts'
 import type { Invoice, InvoiceProfile } from './Types/invoice.ts'
+import { assertValidInvoice } from './validation.ts'
 import {
     billingProcess,
     en16931Guideline,
@@ -166,10 +168,7 @@ function ciiSettlement(invoice: Invoice): string {
     ])
 }
 
-export function invoiceToCii(
-    invoice: Invoice,
-    profile: InvoiceProfile,
-): string {
+function invoiceToCii(invoice: Invoice, profile: InvoiceProfile): string {
     const { deliveryDate } = invoice
     const xrechnung = profile === 'XRECHNUNG'
     const root = xmlGroup(
@@ -230,4 +229,17 @@ export function invoiceToCii(
         },
     )
     return xmlDeclaration + root
+}
+
+/** Validates and serializes a CII invoice for either supported profile. */
+export function validatedInvoiceToCii(
+    invoice: Invoice,
+    profile: InvoiceProfile,
+): string {
+    const cache = invoiceProfileCache(invoice, profile)
+    if (cache?.cii !== undefined) return cache.cii
+    assertValidInvoice(invoice, profile)
+    const cii = invoiceToCii(invoice, profile)
+    if (cache !== undefined) cache.cii = cii
+    return cii
 }

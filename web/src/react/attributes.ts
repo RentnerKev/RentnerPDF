@@ -9,8 +9,19 @@
 /** The attributes of an `rpdf-*` element, as React props. */
 export type MarkupProps = Record<string, string>
 
-const kebab = (name: string): string =>
-    name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+const attributeNames = new Map<string, string>()
+
+const kebab = (name: string): string => {
+    let attribute = attributeNames.get(name)
+    if (attribute === undefined) {
+        attribute = name.replace(
+            /[A-Z]/g,
+            (letter) => `-${letter.toLowerCase()}`,
+        )
+        attributeNames.set(name, attribute)
+    }
+    return attribute
+}
 
 const attributeValue = (value: unknown): string => {
     switch (typeof value) {
@@ -27,13 +38,20 @@ const attributeValue = (value: unknown): string => {
 }
 
 /**
- * The markup attributes of an IR node's fields; `t` and `children` are left
- * out, and so are unset fields.
+ * The markup attributes of an IR node's fields. React renders the node's
+ * children and text as content. The registry encodes table data separately;
+ * unset fields take no attribute.
  */
 export function markupProps(fields: object): MarkupProps {
     const props: MarkupProps = {}
     for (const [name, value] of Object.entries(fields)) {
-        if (value === undefined || name === 't' || name === 'children') {
+        if (
+            value === undefined ||
+            name === 't' ||
+            name === 'children' ||
+            name === 'text' ||
+            name === 'data'
+        ) {
             continue
         }
         if (name === 'className') {
