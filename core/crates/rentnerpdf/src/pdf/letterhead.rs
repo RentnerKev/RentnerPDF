@@ -522,39 +522,6 @@ impl<'p, 's> Painter<'p, 's> {
         }
     }
 
-    /// A constant-color sample covers the original image bounds. Binary coverage
-    /// uses only the black/white endpoints of a luminosity mask. Intermediate
-    /// alpha values retain the image soft mask to avoid any gray-profile mapping.
-    fn stencil_ink(
-        &mut self,
-        color: [u8; 3],
-        luma: LumaData,
-        transform: Affine,
-    ) -> Option<(Pixels, Option<Mask>)> {
-        // A separate PDF mask has fixed resource overhead. Small binary
-        // images stay on the original image with its attached soft mask.
-        const MIN_MASK_PIXELS: usize = 512 * 1024;
-        let pixels = Pixels::len(luma.width, luma.height, 1)?;
-        let masked = luma.data.contains(&0);
-        if self.depth >= flatten::MAX_DEPTH
-            || luma.data.len() != pixels
-            || (masked && pixels < MIN_MASK_PIXELS)
-            || !luma.data.iter().all(|value| matches!(value, 0 | 255))
-        {
-            return Some((Pixels::stencil(color, luma)?, None));
-        }
-        let mask = if masked {
-            let gray = Pixels::gray(luma)?;
-            let stream = self.nested(|painter| painter.place(gray, transform))?;
-            Some(Mask::new(stream, PdfMaskType::Luminosity))
-        } else {
-            // An opaque stencil is legal even in PDF/A-1.
-            None
-        };
-        let ink = Pixels::new(color.to_vec(), None, 1, 1, ImageColorspace::Rgb)?;
-        Some((ink, mask))
-    }
-
     /// A stencil mask: `paint` where the mask is set.
     fn stencil(&mut self, luma: LumaData, paint: &Paint<'_>, transform: Affine) {
         let area = Rect::new(0.0, 0.0, f64::from(luma.width), f64::from(luma.height));
@@ -564,22 +531,14 @@ impl<'p, 's> Painter<'p, 's> {
                 let Some(size) = Size::from_wh(luma.width as f32, luma.height as f32) else {
                     return;
                 };
-                let Some((ink, mask)) = self.stencil_ink([red, green, blue], luma, transform)
-                else {
+                let Some(ink) = Pixels::stencil([red, green, blue], luma) else {
                     return;
                 };
                 if alpha < u8::MAX {
                     self.surface
                         .push_opacity(normalized(f32::from(alpha) / 255.0));
                 }
-                let masked = mask.is_some();
-                if let Some(mask) = mask {
-                    self.surface.push_mask(mask);
-                }
                 self.place_sized(ink, transform, size);
-                if masked {
-                    self.surface.pop();
-                }
                 if alpha < u8::MAX {
                     self.surface.pop();
                 }
@@ -800,6 +759,14 @@ impl Pixels {
     /// A stencil mask in one color.
     fn stencil(color: [u8; 3], luma: LumaData) -> Option<Self> {
         let pixels = Self::len(luma.width, luma.height, 1)?;
+        // The caller places this sample at the original image size. Partial
+        // coverage must remain attached to the original image as its alpha plane.
+        if pixels > 0
+            && luma.data.len() == pixels
+            && luma.data.iter().all(|&value| value == u8::MAX)
+        {
+            return Self::new(color.to_vec(), None, 1, 1, ImageColorspace::Rgb);
+        }
         let mut channels = Vec::with_capacity(pixels.checked_mul(3)?);
         for _ in 0..pixels {
             channels.extend_from_slice(&color);

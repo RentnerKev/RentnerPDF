@@ -290,18 +290,20 @@ fn solid_stencil(width: usize, height: usize, opaque: bool, rgb_reference: bool)
 
 #[test]
 fn solid_stencils_match_an_rgb_image_with_the_same_coverage() {
-    for (width, height, opaque, luminosity) in [
-        (16, 1, false, false),
-        (16, 1, true, false),
-        (1024, 512, false, true),
+    for (width, height, opaque) in [
+        (16, 1, false),
+        (16, 1, true),
+        (1024, 512, false),
+        (1024, 512, true),
     ] {
         let doc = document(r#""pdf-a-3b""#, 1);
         let compact =
             render(&doc, vec![solid_stencil(width, height, opaque, false)]).expect("stencil");
         let reference =
             render(&doc, vec![solid_stencil(width, height, opaque, true)]).expect("RGB");
-        assert_eq!(contains(&compact, "/Luminosity"), luminosity);
-        if luminosity {
+        assert!(!contains(&compact, "/Luminosity"));
+        assert_eq!(contains(&compact, "/SMask"), !opaque);
+        if opaque && width == 1024 {
             assert!(compact.len() < reference.len());
         }
         let (_, _, actual) = rasterize(compact);
