@@ -213,7 +213,15 @@ export function document(
         ...(documentMeta && { meta: documentMeta }),
         pages: [...pages],
     }
-    const { standard, attachments, formFields, facturX, tagged } = attributes
+    const { standard, attachments, formFields, facturX, tagged, hyphenation } =
+        attributes
+    if (hyphenation !== undefined) {
+        result.hyphenation = { ...hyphenation }
+        const { exceptions } = hyphenation
+        if (exceptions !== undefined) {
+            result.hyphenation.exceptions = [...exceptions]
+        }
+    }
     if (standard !== undefined) {
         result.standards =
             typeof standard === 'string' ? [standard] : [...standard]

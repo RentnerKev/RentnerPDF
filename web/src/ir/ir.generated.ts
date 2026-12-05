@@ -7,6 +7,10 @@ export type Document = {
  */
 v: number, meta?: Meta, pages: ReadonlyArray<Page>, 
 /**
+ * Document-local limits and exceptions for automatic hyphenation.
+ */
+hyphenation?: Hyphenation, 
+/**
  * The columnar channel with the cells of data-driven tables.
  */
 channel?: DataChannel, 
@@ -37,6 +41,28 @@ facturX?: FacturX,
  * `pdf-a-1a`, `pdf-a-2a` and `pdf-a-3a` imply it.
  */
 tagged?: boolean, };
+
+export type Hyphenation = { 
+/**
+ * Minimum length of a word before it can be hyphenated, from 0 to 256.
+ * Omit for the engine's default.
+ */
+minWord?: number, 
+/**
+ * Minimum length before a hyphen, from 0 to 256. Omit for the language's default.
+ */
+minBefore?: number, 
+/**
+ * Minimum length after a hyphen, from 0 to 256. Defaults to an explicit
+ * minimum before the hyphen or the language's default.
+ */
+minAfter?: number, 
+/**
+ * Whole Latin words, matched without regard to case while preserving
+ * their accent spelling. U+00AD marks eligible breaks. An entry without
+ * U+00AD suppresses automatic breaks in that word.
+ */
+exceptions?: ReadonlyArray<string>, };
 
 export type Meta = { title?: string, author?: string, subject?: string, keywords?: ReadonlyArray<string>, 
 /**

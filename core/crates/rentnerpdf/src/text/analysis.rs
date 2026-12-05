@@ -81,6 +81,13 @@ impl Analysis {
         self.offsets[..self.chars.len()].binary_search(&offset).ok()
     }
 
+    pub(super) fn is_grapheme_boundary(&self, offset: usize) -> bool {
+        self.offsets.last() == Some(&offset)
+            || self
+                .char_at(offset)
+                .is_some_and(|index| self.grapheme_start[index])
+    }
+
     /// A safe inter-cluster gap can also take extra space. The preceding
     /// shaped cluster must contain its entire last grapheme.
     pub(super) fn expansion_gap_before(&self, index: usize, previous_text_start: usize) -> bool {

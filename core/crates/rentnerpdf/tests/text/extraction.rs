@@ -13,7 +13,8 @@ use hayro::hayro_interpret::{
     InterpreterCache, InterpreterSettings, SoftMask, interpret_page,
 };
 use hayro::kurbo::{Affine, BezPath, Rect};
-use rentnerpdf::Engine;
+use rentnerpdf::text::ParagraphStyle;
+use rentnerpdf::{Engine, Error, ErrorCode, RenderInput};
 
 use crate::common::default_engine;
 
@@ -195,6 +196,168 @@ fn soft_hyphens_reshaped_inside_ligatures_extract_once() {
     let lines = extract(render(&engine, "w-[25pt] text-[12pt]", "of\u{AD}fice"));
     assert_eq!(lines, ["of\u{AD}", "fice"]);
     assert_eq!(join(&lines), "office");
+}
+
+fn render_office(
+    engine: &Engine,
+    text: &str,
+    mode: &str,
+    settings: Option<serde_json::Value>,
+) -> Result<Vec<u8>, Error> {
+    let natural = ParagraphStyle::default();
+    let width = ["Off\u{2010}", "fice"]
+        .into_iter()
+        .map(|text| {
+            engine
+                .layout_paragraph(text, &natural)
+                .expect("measure")
+                .width()
+        })
+        .fold(0.0, f32::max)
+        + 0.1;
+    let mut document = serde_json::json!({
+        "v": 1,
+        "meta": { "lang": "en-US" },
+        "pages": [{
+            "children": [{
+                "t": "text",
+                "style": { "width": width, "fontSize": 12, "hyphens": mode },
+                "text": text,
+            }],
+        }],
+    });
+    if let Some(settings) = settings {
+        document["hyphenation"] = settings;
+    }
+    engine.render(document.to_string().as_bytes())
+}
+
+#[test]
+fn document_hyphenation_exceptions_replace_defaults_and_stay_local() {
+    let engine = default_engine();
+    let render = |settings| render_office(&engine, "Office", "auto", settings).expect("render");
+    let automatic = render(None);
+    assert_eq!(extract(automatic.clone()), ["Of\u{ad}", "fice"]);
+    assert_eq!(
+        extract(render(Some(
+            serde_json::json!({ "exceptions": ["off\u{ad}ice"] })
+        ))),
+        ["Off\u{ad}", "ice"]
+    );
+    assert_eq!(
+        extract(render(Some(
+            serde_json::json!({ "exceptions": ["oFFicE"] })
+        ))),
+        ["Office"]
+    );
+    assert_eq!(render(None), automatic);
+    assert_eq!(render(Some(serde_json::json!({}))), automatic);
+    assert_eq!(
+        render(Some(serde_json::json!({ "exceptions": ["nothing"] }))),
+        automatic
+    );
+}
+
+#[test]
+fn document_hyphenation_limits_apply_only_to_automatic_opportunities() {
+    use serde_json::json;
+
+    let engine = default_engine();
+    for settings in [
+        json!({ "minWord": 7 }),
+        json!({ "minBefore": 3 }),
+        json!({ "minAfter": 5 }),
+        json!({ "minBefore": 4, "exceptions": ["off\u{ad}ice"] }),
+    ] {
+        let pdf = render_office(&engine, "Office", "auto", Some(settings)).expect("render");
+        assert_eq!(extract(pdf), ["Office"]);
+    }
+    let settings = json!({ "minWord": 256, "exceptions": ["Office"] });
+    for mode in ["auto", "manual"] {
+        let pdf =
+            render_office(&engine, "Of\u{ad}fice", mode, Some(settings.clone())).expect("render");
+        assert_eq!(extract(pdf), ["Of\u{ad}", "fice"]);
+    }
+    let pdf = render_office(&engine, "Of\u{ad}fice", "none", Some(settings)).expect("render");
+    let lines = extract(pdf);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].replace(SOFT_HYPHEN, ""), "Office");
+    let pdf = render_office(
+        &engine,
+        "Office",
+        "manual",
+        Some(json!({ "exceptions": ["off\u{ad}ice"] })),
+    )
+    .expect("render");
+    assert_eq!(extract(pdf), ["Office"]);
+}
+
+#[test]
+fn document_hyphenation_validates_whole_words_marks_sizes_and_duplicates() {
+    use serde_json::json;
+
+    let engine = default_engine();
+    for (settings, code, path) in [
+        (
+            json!({ "minWord": 257 }),
+            ErrorCode::InvalidDocument,
+            "hyphenation.minWord",
+        ),
+        (
+            json!({ "exceptions": ["of fice"] }),
+            ErrorCode::InvalidDocument,
+            "hyphenation.exceptions[0]",
+        ),
+        (
+            json!({ "exceptions": ["ca\u{ad}\u{301}fe"] }),
+            ErrorCode::InvalidDocument,
+            "hyphenation.exceptions[0]",
+        ),
+        (
+            json!({ "exceptions": ["\u{ad}office"] }),
+            ErrorCode::InvalidDocument,
+            "hyphenation.exceptions[0]",
+        ),
+        (
+            json!({ "exceptions": ["of\u{ad}\u{ad}fice"] }),
+            ErrorCode::InvalidDocument,
+            "hyphenation.exceptions[0]",
+        ),
+        (
+            json!({ "exceptions": ["Office", "of\u{ad}fice"] }),
+            ErrorCode::InvalidDocument,
+            "hyphenation.exceptions[1]",
+        ),
+        (
+            json!({ "exceptions": ["b".repeat(257)] }),
+            ErrorCode::LimitExceeded,
+            "hyphenation.exceptions[0]",
+        ),
+        (
+            json!({ "exceptions": vec!["word"; 513] }),
+            ErrorCode::LimitExceeded,
+            "hyphenation.exceptions",
+        ),
+    ] {
+        let error =
+            render_office(&engine, "Office", "auto", Some(settings)).expect_err("invalid settings");
+        assert_eq!(error.code(), code, "{error}");
+        assert_eq!(error.path(), Some(path), "{error}");
+    }
+}
+
+#[test]
+fn markup_applies_document_hyphenation_options() {
+    let engine = default_engine();
+    let markup = concat!(
+        r#"<rpdf-document lang="en-US" hyphenation="{&quot;exceptions&quot;:[&quot;off\u00adice&quot;]}">"#,
+        r#"<rpdf-page><rpdf-text class="w-[25pt] text-[12pt] hyphens-auto">office</rpdf-text></rpdf-page>"#,
+        "</rpdf-document>",
+    );
+    let pdf = engine
+        .render(RenderInput::markup(markup.as_bytes()))
+        .expect("render markup");
+    assert_eq!(extract(pdf), ["off\u{ad}", "ice"]);
 }
 
 #[test]

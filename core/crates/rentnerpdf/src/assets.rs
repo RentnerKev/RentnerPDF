@@ -426,6 +426,7 @@ impl Loader<'_> {
             runs: context.runs,
             limits: context.limits,
             cancel: context.cancel,
+            hyphenation: None,
         };
         let read = |source: Arc<Vec<u8>>| match (kind, &header) {
             (Kind::Raster, Some(header)) => raster::read(source, header, context.limits)

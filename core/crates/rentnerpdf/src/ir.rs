@@ -6,6 +6,7 @@
 
 mod fields;
 mod form;
+mod hyphenation;
 mod standard;
 mod style;
 mod table;
@@ -24,6 +25,7 @@ pub use fields::{
     PageScope, Placeholder, TextContent, TextPart, TotalPagesField,
 };
 pub use form::{FormField, FormRect};
+pub use hyphenation::Hyphenation;
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
@@ -70,6 +72,10 @@ pub struct Document {
     #[cfg_attr(feature = "typescript", ts(as = "Option<Meta>", optional))]
     pub meta: Meta,
     pub pages: Vec<Page>,
+    /// Document-local limits and exceptions for automatic hyphenation.
+    #[serde(default, with = "crate::ir::present")]
+    #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
+    pub hyphenation: Option<Hyphenation>,
     /// The columnar channel with the cells of data-driven tables.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]

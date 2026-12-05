@@ -62,6 +62,7 @@ fn text_context<'a>(fonts: &'a FontRegistry, limits: &'a Limits) -> TextContext<
         runs: &RUNS,
         limits,
         cancel: &NOT_CANCELLED,
+        hyphenation: None,
     }
 }
 

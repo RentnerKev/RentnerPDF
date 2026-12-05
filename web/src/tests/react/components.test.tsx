@@ -67,6 +67,22 @@ describe('React components', () => {
         )
     })
 
+    test('document hyphenation is serialized as a root markup attribute', async () => {
+        expect(
+            await markupOf(
+                <Document
+                    hyphenation={{
+                        minWord: 0,
+                        minAfter: 3,
+                        exceptions: ['off\u00adice'],
+                    }}
+                />,
+            ),
+        ).toBe(
+            '<rpdf-document hyphenation="{&quot;minWord&quot;:0,&quot;minAfter&quot;:3,&quot;exceptions&quot;:[&quot;off\u00adice&quot;]}"></rpdf-document>',
+        )
+    })
+
     test('tagged PDF props: standards, tagged, figure alt and header scope', async () => {
         expect(
             await markupOf(

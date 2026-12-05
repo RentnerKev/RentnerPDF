@@ -13,21 +13,22 @@
 //! original joining forms. A font without a hyphen glyph leaves them as
 //! plain break opportunities.
 
+mod options;
 mod patterns;
 
+use std::ops::Range;
+
+pub(crate) use options::HyphenationRules;
+use options::{CharacterLimits, is_word_mark};
 use patterns::Language;
+
+use super::analysis::Analysis;
 
 use super::fonts::{FontId, FontRegistry};
 use super::model::{Cluster, Glyph, ShapedParagraph};
 use super::style::{Hyphens, ParagraphStyle};
 
 const SOFT_HYPHEN: &str = "\u{AD}";
-/// The shortest word hyphenated automatically, in characters: the value
-/// browsers pick for CSS `hyphenate-limit-chars: auto`.
-const MIN_WORD: usize = 5;
-/// The fewest characters before and after a hyphenation point; some
-/// languages ask for more after it (English and Portuguese: three).
-const MIN_SIDE: usize = 2;
 /// The hyphen glyph comes from the first character the font maps.
 const HYPHENS: [char; 2] = ['\u{2010}', '-'];
 
@@ -52,7 +53,9 @@ pub(crate) fn prepare(
     paragraph: &mut ShapedParagraph,
     fonts: &FontRegistry,
     style: &ParagraphStyle,
-) -> Vec<(std::ops::Range<usize>, usize)> {
+    analysis: &Analysis,
+    rules: Option<&HyphenationRules>,
+) -> Vec<(Range<usize>, usize)> {
     let ShapedParagraph {
         text,
         runs,
@@ -96,7 +99,7 @@ pub(crate) fn prepare(
     if style.hyphens == Hyphens::Auto
         && let Some(lang) = style.language.as_deref().and_then(patterns)
     {
-        points |= hyphenate_words(text, clusters, lang, &mut interior);
+        points |= hyphenate_words(text, clusters, lang, analysis, rules, &mut interior);
     }
     if !points {
         return interior;
@@ -172,15 +175,18 @@ fn hyphen_glyph(fonts: &FontRegistry, font: FontId) -> Option<Glyph> {
     hyphen_character(fonts, font).map(|(_, glyph)| glyph)
 }
 
-/// Adds the pattern hyphenation points of every word: the letters between
-/// white space, split at other characters (`E-Mail`, `l'information`). A
-/// word with a soft hyphen breaks only there (CSS Text 3, `hyphens: auto`).
+/// Adds automatic points in each letter sequence. A whitespace-delimited
+/// word with an authored soft hyphen only breaks at its authored points.
 fn hyphenate_words(
     text: &str,
     clusters: &mut [Cluster],
     lang: Language,
-    interior: &mut Vec<(std::ops::Range<usize>, usize)>,
+    analysis: &Analysis,
+    rules: Option<&HyphenationRules>,
+    interior: &mut Vec<(Range<usize>, usize)>,
 ) -> bool {
+    let limits = CharacterLimits::new(rules, lang);
+    let exceptions = rules.filter(|rules| rules.has_exceptions());
     let mut added = false;
     let mut word_start = None;
     for (offset, c) in text.char_indices().chain([(text.len(), ' ')]) {
@@ -195,37 +201,71 @@ fn hyphenate_words(
         if word.contains(SOFT_HYPHEN) {
             continue;
         }
-        let mut letters_start = None;
-        for (index, c) in word.char_indices().chain([(word.len(), ' ')]) {
-            if c.is_alphabetic() {
-                letters_start.get_or_insert(index);
-            } else if let Some(letters) = letters_start.take() {
-                let part = start + letters..start + index;
-                let only_word = part == (start..offset);
-                added |= hyphenate(text, clusters, lang, part, only_word, interior);
+
+        for part in word_parts(word, exceptions.is_some()) {
+            let letters = &word[part.clone()];
+            let range = start + part.start..start + part.end;
+            let whole = range == (start..offset);
+            if let Some(exceptions) = exceptions
+                && analysis.is_grapheme_boundary(range.start)
+                && analysis.is_grapheme_boundary(range.end)
+                && let Some(mut points) = exceptions.points(letters, &limits)
+            {
+                points.retain(|point| analysis.is_grapheme_boundary(range.start + point));
+                added |= mark_points(clusters, range, whole, &points, interior);
+                continue;
+            }
+
+            // Keep the existing pattern tokenization, including for words
+            // with unattested accent spellings when exceptions are present.
+            if exceptions.is_some() && !letters.chars().all(char::is_alphabetic) {
+                for part in word_parts(letters, false) {
+                    let range = range.start + part.start..range.start + part.end;
+                    let points = pattern_points(&text[range.clone()], lang, &limits);
+                    added |= mark_points(clusters, range, false, &points, interior);
+                }
+            } else {
+                let points = pattern_points(letters, lang, &limits);
+                added |= mark_points(clusters, range, whole, &points, interior);
             }
         }
     }
     added
 }
 
+/// Letter sequences, optionally including attached accents for lookup.
+fn word_parts(word: &str, accents: bool) -> impl Iterator<Item = Range<usize>> {
+    let mut start = None;
+    word.char_indices()
+        .chain([(word.len(), ' ')])
+        .filter_map(move |(offset, c)| {
+            if c.is_alphabetic() || (accents && start.is_some() && is_word_mark(c)) {
+                start.get_or_insert(offset);
+                None
+            } else {
+                start.take().map(|start| start..offset)
+            }
+        })
+}
+
+fn pattern_points(letters: &str, lang: Language, limits: &CharacterLimits) -> Vec<usize> {
+    if limits.word > 0 && letters.chars().nth(limits.word - 1).is_none() {
+        return Vec::new();
+    }
+    lang.points(letters, limits.before, limits.after)
+}
+
 /// Marks cluster-boundary points and keeps a lone interior point of a word
 /// for discretionary shaping.
-fn hyphenate(
-    text: &str,
+fn mark_points(
     clusters: &mut [Cluster],
-    lang: Language,
-    range: std::ops::Range<usize>,
+    range: Range<usize>,
     only_word: bool,
-    interior: &mut Vec<(std::ops::Range<usize>, usize)>,
+    points: &[usize],
+    interior: &mut Vec<(Range<usize>, usize)>,
 ) -> bool {
-    let letters = &text[range.clone()];
-    if letters.chars().nth(MIN_WORD - 1).is_none() {
-        return false;
-    }
     let mut added = false;
-    let points = lang.points(letters, lang.left.max(MIN_SIDE), lang.right.max(MIN_SIDE));
-    for &point in &points {
+    for &point in points {
         let split = range.start + point;
         let Ok(index) = clusters.binary_search_by_key(&split, |cluster| cluster.text.start) else {
             if only_word && points.len() == 1 {
