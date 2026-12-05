@@ -14,6 +14,7 @@
 //!   (with `false`) removes a heading's entry.
 
 use std::collections::HashMap;
+use std::fmt::Display;
 
 use crate::display::LinkTarget;
 use crate::error::{Error, ErrorCode};
@@ -106,34 +107,36 @@ fn title_text(text: &str) -> String {
 /// An invalid `bookmark`: the field of it the error points at and why.
 type BookmarkProblem = (&'static str, &'static str);
 
-/// The outline entry of a node; `Err` for a bookmark without a title on a
-/// node without text, or with level 0.
-fn outline_mark(fields: &Fields<'_>) -> Result<Option<OutlineMark>, BookmarkProblem> {
-    let (title, level) = match (fields.bookmark, fields.heading) {
-        (None, None) | (Some(BookmarkSetting::Off), _) => return Ok(None),
-        (None, Some(level)) => (fields.text.map(|text| title_text(&text.literal())), level),
-        (Some(BookmarkSetting::Entry(bookmark)), heading) => {
-            if bookmark.level == Some(0) {
-                return Err((
-                    "level",
-                    "bookmark levels count from 1; `bookmark: false` keeps a node out of the outline",
-                ));
-            }
-            let title = match (&bookmark.title, fields.text) {
-                (Some(title), _) => Some(title_text(title)),
-                (None, Some(text)) => Some(title_text(&text.literal())),
-                (None, None) => {
-                    return Err(("title", "a bookmark of a view, image or SVG needs a title"));
-                }
-            };
-            (title, bookmark.level.or(heading).unwrap_or(1))
+fn check_bookmark(fields: &Fields<'_>) -> Result<(), BookmarkProblem> {
+    if let Some(BookmarkSetting::Entry(bookmark)) = fields.bookmark {
+        if bookmark.level == Some(0) {
+            return Err((
+                "level",
+                "bookmark levels count from 1; `bookmark: false` keeps a node out of the outline",
+            ));
         }
+        if bookmark.title.is_none() && fields.text.is_none() {
+            return Err(("title", "a bookmark of a view, image or SVG needs a title"));
+        }
+    }
+    Ok(())
+}
+
+/// The outline entry of a node with a valid bookmark or heading role.
+fn outline_mark(fields: &Fields<'_>) -> Option<OutlineMark> {
+    check_bookmark(fields).ok()?;
+    let text_title = || fields.text.map(|text| title_text(&text.literal()));
+    let (title, level) = match (fields.bookmark, fields.heading) {
+        (None, None) | (Some(BookmarkSetting::Off), _) => return None,
+        (None, Some(level)) => (text_title(), level),
+        (Some(BookmarkSetting::Entry(bookmark)), heading) => (
+            bookmark.title.as_deref().map(title_text).or_else(text_title),
+            bookmark.level.or(heading).unwrap_or(1),
+        ),
     };
-    Ok(match title {
-        // Empty titles make no entry.
-        Some(title) if !title.is_empty() => Some(OutlineMark { title, level }),
-        _ => None,
-    })
+    title
+        .filter(|title| !title.is_empty())
+        .map(|title| OutlineMark { title, level })
 }
 
 fn link_target(href: &str) -> Option<LinkTarget> {
@@ -154,7 +157,7 @@ pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
     let navigation = Navigation {
         id: fields.id.map(str::to_owned),
         link: fields.href.and_then(link_target),
-        bookmark: outline_mark(&fields).ok().flatten(),
+        bookmark: outline_mark(&fields),
     };
     (navigation.id.is_some() || navigation.link.is_some() || navigation.bookmark.is_some())
         .then(|| Box::new(navigation))
@@ -170,9 +173,9 @@ pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     let mut checker = Checker::default();
     for (index, page) in document.pages.iter().enumerate() {
-        checker.children(&page.children, &format!("pages[{index}]"))?;
+        checker.children(&page.children, &format_args!("pages[{index}]"))?;
         for (slot, node) in page.regions() {
-            checker.node(node, slot.path(index))?;
+            checker.node(node, &slot.path(index))?;
         }
     }
     for (path, href) in &checker.links {
@@ -223,14 +226,14 @@ struct Checker<'a> {
 }
 
 impl<'a> Checker<'a> {
-    fn children(&mut self, children: &'a [Node], parent: &str) -> Result<(), Error> {
+    fn children(&mut self, children: &'a [Node], parent: &dyn Display) -> Result<(), Error> {
         for (index, node) in children.iter().enumerate() {
-            self.node(node, format!("{parent}.children[{index}]"))?;
+            self.node(node, &format_args!("{parent}.children[{index}]"))?;
         }
         Ok(())
     }
 
-    fn node(&mut self, node: &'a Node, path: String) -> Result<(), Error> {
+    fn node(&mut self, node: &'a Node, path: &dyn Display) -> Result<(), Error> {
         let fields = fields(node);
         if let Some(id) = fields.id {
             let invalid = |message: String| {
@@ -242,10 +245,10 @@ impl<'a> Checker<'a> {
             if let Some(first) = self.ids.get(id) {
                 return Err(invalid(format!("id \"{id}\" is already used at {first}")));
             }
-            self.ids.insert(id, path.clone());
+            self.ids.insert(id, path.to_string());
         }
         if let Some(href) = fields.href {
-            self.links.push((path.clone(), href));
+            self.links.push((path.to_string(), href));
         }
         if let Some(TextContent::Parts(parts)) = fields.text {
             for (index, part) in parts.iter().enumerate() {
@@ -255,18 +258,18 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        if let Err((field, message)) = outline_mark(&fields) {
+        if let Err((field, message)) = check_bookmark(&fields) {
             return Err(Error::new(ErrorCode::InvalidDocument, message)
                 .at(format!("{path}.bookmark.{field}")));
         }
         match node {
-            Node::View(view) => self.children(&view.children, &path)?,
+            Node::View(view) => self.children(&view.children, path)?,
             Node::Table(table) => {
                 for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
-                    let row_path = format!("{path}.children[{row_index}]");
+                    let row_path = &format_args!("{path}.children[{row_index}]");
                     for (cell_index, cell) in row_cells(row).enumerate() {
-                        let cell_path = format!("{row_path}.children[{cell_index}]");
-                        self.children(&cell.children, &cell_path)?;
+                        let cell_path = &format_args!("{row_path}.children[{cell_index}]");
+                        self.children(&cell.children, cell_path)?;
                     }
                 }
             }

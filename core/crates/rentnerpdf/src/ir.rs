@@ -157,7 +157,7 @@ pub struct DataChannel {
     pub values: Option<u32>,
 }
 
-/// Document information written to the PDF info dictionary and XMP metadata.
+/// Document information for the PDF info dictionary and any XMP packet.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
