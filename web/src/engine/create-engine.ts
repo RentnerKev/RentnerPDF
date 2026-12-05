@@ -18,11 +18,7 @@ import { pdfStream } from './render-stream.ts'
 import type { Backend, EncodedDocument } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
-import type {
-    BatchOptions,
-    BatchResult,
-    RenderOptions,
-} from './Types/render-options.ts'
+import type { BatchOptions, RenderOptions } from './Types/render-options.ts'
 
 const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)
@@ -91,27 +87,11 @@ export async function createEngine(
     const render = renderInput(backend.render, pdfBytes)
     const renderDetailed = renderInput(backend.renderDetailed, toRenderResult)
 
-    // Twice the threads: a finished document that waits for an earlier
-    // one does not leave a thread idle.
-    const batchConcurrency = backend.name === 'wasm' ? 1 : backend.threads * 2
-
-    // The batch is one call of the engine: closing the engine ends it.
-    async function* renderMany(
+    const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
+    const renderMany = (
         documents: Iterable<RenderInput> | AsyncIterable<RenderInput>,
         batch: BatchOptions = {},
-    ): AsyncGenerator<BatchResult, void, undefined> {
-        const call = lifecycle.begin(batch.signal)
-        try {
-            yield* renderBatch(
-                documents,
-                { ...batch, signal: call.signal },
-                batchConcurrency,
-                renderDetailed,
-            )
-        } finally {
-            call.end()
-        }
-    }
+    ) => renderBatch(documents, batch, batchThreads, renderDetailed, lifecycle)
 
     const close = (): Promise<void> => lifecycle.close(() => backend.close())
 

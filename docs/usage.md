@@ -455,7 +455,7 @@ const inTime = await engine.render(letter, {
 
 ### Many documents
 
-`renderMany()` takes an array, a generator or an async iterable (a database cursor) of documents and yields each document's result in input order: `{ ok: true, index, pdf, pageCount, warnings, diagnostics }` or `{ ok: false, index, error }`. It reads the next document only when one of `concurrency` slots is free (default: twice the engine's threads; one on WebAssembly), so neither the input nor the results pile up, and limits apply to each document on its own. `stopOnError: true` ends the batch at the first failure instead; `signal` and breaking out of the loop cancel the documents in progress.
+`renderMany()` takes an array, a generator or an async iterable (a database cursor) of documents and yields each document's result in input order: `{ ok: true, index, pdf, pageCount, warnings, diagnostics }` or `{ ok: false, index, error }`. At most `concurrency` documents are evaluated or rendered at once (default: twice the engine's threads on the native backend and one on WebAssembly). The number of documents in progress or waiting to be read is bounded by `concurrency` plus the smaller of the native thread count and `concurrency - 1`. WebAssembly has no additional slots. Limits apply to each document on its own. `stopOnError: true` ends the batch at the first failure instead; `signal` and breaking out of the loop cancel the documents in progress.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#many -->
 

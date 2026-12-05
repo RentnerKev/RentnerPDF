@@ -1,181 +1,154 @@
-// `Engine.renderMany` (concurrency model): documents in, results out in
-// input order. At most `concurrency` documents are in progress or waiting
-// to be read; the input is read only when one of these slots is free
-// (backpressure), and a failed document does not end the batch unless
-// `stopOnError` is set. The engine's own threads bound how many documents
-// render at once; on WebAssembly they render one after another.
+// renderMany admits renders up to its execution limit and keeps a bounded
+// window of their results in input order.
 import { throwIfAborted } from './abort.ts'
+import type { EngineLifecycle } from './lifecycle.ts'
 import type { RenderInput } from './Types/engine.ts'
 import type { BatchOptions, BatchResult } from './Types/render-options.ts'
 import type { RenderResult } from './Types/render-result.ts'
 
-/** Renders one document of a batch; `signal` cancels it. */
-export type BatchRender = (
+type BatchRender = (
     input: RenderInput,
     signal: AbortSignal,
 ) => Promise<RenderResult>
 
-type Documents = Iterable<RenderInput> | AsyncIterable<RenderInput>
-
-/** Wakes the one task that waits, or the next one that will. */
-class Wakeup {
-    private waiting: (() => void) | undefined
-    private pending = false
-
-    notify(): void {
-        const resolve = this.waiting
-        this.waiting = undefined
-        if (resolve === undefined) this.pending = true
-        else resolve()
-    }
-
-    wait(): Promise<void> {
-        if (this.pending) {
-            this.pending = false
-            return Promise.resolve()
-        }
-        return new Promise((resolve) => {
-            this.waiting = resolve
-        })
-    }
-}
-
-const iteratorOf = (
-    documents: Documents,
-): Iterator<RenderInput> | AsyncIterator<RenderInput> =>
-    Symbol.asyncIterator in documents
-        ? documents[Symbol.asyncIterator]()
-        : documents[Symbol.iterator]()
-
-const checkConcurrency = (concurrency: number): number => {
-    if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
-        throw new RangeError(
-            `concurrency must be a positive integer; got ${concurrency}`,
-        )
-    }
-    return concurrency
-}
-
-/**
- * Renders `documents` with `render`, `defaultConcurrency` at a time unless
- * `options.concurrency` says otherwise. Nothing starts before the first
- * result is requested.
- */
+/** A batch is one engine call. It starts when its first result is requested. */
 export async function* renderBatch(
-    documents: Documents,
+    documents: Iterable<RenderInput> | AsyncIterable<RenderInput>,
     options: BatchOptions,
-    defaultConcurrency: number,
+    threads: number,
     render: BatchRender,
+    lifecycle: EngineLifecycle,
 ): AsyncGenerator<BatchResult, void, undefined> {
-    const { signal, stopOnError = false } = options
-    const concurrency = checkConcurrency(
-        options.concurrency ?? defaultConcurrency,
-    )
-    throwIfAborted(signal)
-    const controller = new AbortController()
-    // Documents in progress or waiting to be read, in input order; their
-    // promises never reject.
-    const window: Promise<BatchResult>[] = []
-    // A document was admitted, the input ended or the batch was aborted.
-    const changed = new Wakeup()
-    // A slot became free or the batch stops.
-    const slot = new Wakeup()
-    const onAbort = (): void => {
-        controller.abort(signal?.reason)
-        changed.notify()
-        slot.notify()
-    }
-    const iterator = iteratorOf(documents)
-    let stopped = false
-    let ended = false
-    let inputDone = false
-    let inputError: { readonly error: unknown } | undefined
-
-    const start = async (
-        input: RenderInput,
-        index: number,
-    ): Promise<BatchResult> => {
-        try {
-            const result = await render(input, controller.signal)
-            return { index, ok: true, ...result }
-        } catch (error) {
-            return { index, ok: false, error }
+    const call = lifecycle.begin(options.signal)
+    const { signal } = call
+    try {
+        const { stopOnError = false } = options
+        const concurrency =
+            options.concurrency ?? (threads === 0 ? 1 : threads * 2)
+        if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
+            throw new RangeError(
+                `concurrency must be a positive integer; got ${concurrency}`,
+            )
         }
-    }
+        throwIfAborted(signal)
+        const asyncInput = Symbol.asyncIterator in documents
+        const iterator = asyncInput
+            ? documents[Symbol.asyncIterator]()
+            : documents[Symbol.iterator]()
+        const controller = new AbortController()
+        const capacity = Math.min(
+            Number.MAX_SAFE_INTEGER,
+            concurrency + Math.min(threads, concurrency - 1),
+        )
+        // Sparse ring: an empty batch allocates no slots even with a large limit.
+        const window = new Map<number, Promise<BatchResult>>()
+        let resumePull: (() => void) | undefined
+        let resumeRead: (() => void) | undefined
+        let inFlight = 0
+        let ended = false
+        let inputDone = false
+        let inputError: { error: unknown } | undefined
+        const abort = (): void => {
+            controller.abort(signal.reason)
+            resumeRead?.()
+            resumePull?.()
+        }
 
-    const pump = async (): Promise<void> => {
-        let index = 0
+        const start = async (
+            input: RenderInput,
+            index: number,
+        ): Promise<BatchResult> => {
+            try {
+                return {
+                    index,
+                    ok: true,
+                    ...(await render(input, controller.signal)),
+                }
+            } catch (error) {
+                return { index, ok: false, error }
+            } finally {
+                inFlight -= 1
+                resumePull?.()
+            }
+        }
+
+        const pump = async (): Promise<void> => {
+            let index = 0
+            try {
+                while (!controller.signal.aborted) {
+                    if (inFlight >= concurrency || window.size >= capacity) {
+                        // oxlint-disable-next-line no-await-in-loop -- wait for execution or reorder space
+                        await new Promise<void>((resolve) => {
+                            resumePull = resolve
+                        })
+                        continue
+                    }
+                    // Sync inputs advance immediately.
+                    const next = asyncInput
+                        ? // oxlint-disable-next-line no-await-in-loop -- async input advances one document at a time
+                          await iterator.next()
+                        : (iterator as Iterator<RenderInput>).next()
+                    if (next.done === true) {
+                        inputDone = true
+                        break
+                    }
+                    if (controller.signal.aborted) break
+                    inFlight += 1
+                    window.set(index % capacity, start(next.value, index))
+                    index += 1
+                    resumeRead?.()
+                }
+            } catch (error) {
+                inputError = { error }
+                inputDone = true
+            } finally {
+                ended = true
+                resumeRead?.()
+            }
+        }
+
+        const closeInput = async (): Promise<void> => {
+            await iterator.return?.()
+        }
+
+        let finished = false
         try {
-            // `stopped` is set by the consumer when the batch ends.
+            // Opening the source may have aborted the call.
+            throwIfAborted(signal)
+            signal.addEventListener('abort', abort, { once: true })
+            void pump()
+            let head = 0
             for (;;) {
-                if (stopped) break
-                if (window.length >= concurrency) {
-                    // oxlint-disable-next-line no-await-in-loop -- admission waits for a free slot (backpressure)
-                    await slot.wait()
+                throwIfAborted(signal)
+                const pending = window.get(head)
+                if (pending === undefined) {
+                    if (ended) break
+                    // oxlint-disable-next-line no-await-in-loop -- wait for the next document
+                    await new Promise<void>((resolve) => {
+                        resumeRead = resolve
+                    })
                     continue
                 }
-                // oxlint-disable-next-line no-await-in-loop -- the input is read one document at a time, when a slot is free
-                const next = await iterator.next()
-                if (next.done === true) {
-                    inputDone = true
-                    break
-                }
-                if (stopped) break
-                window.push(start(next.value, index))
-                index += 1
-                changed.notify()
+                // oxlint-disable-next-line no-await-in-loop -- yield results in input order
+                const item = await pending
+                throwIfAborted(signal)
+                if (!item.ok && stopOnError) throw item.error
+                window.delete(head)
+                head = (head + 1) % capacity
+                resumePull?.()
+                yield item
             }
-        } catch (error) {
-            inputError = { error }
-            inputDone = true
+            if (inputError !== undefined) throw inputError.error
+            finished = true
         } finally {
-            ended = true
-            changed.notify()
+            signal.removeEventListener('abort', abort)
+            if (!finished) abort()
+            await Promise.all(window.values())
+            // A pending async read can keep the pump alive after cancellation.
+            window.clear()
+            if (!inputDone) void closeInput().catch(() => undefined)
         }
-    }
-
-    const closeInput = async (): Promise<void> => {
-        await iterator.return?.()
-    }
-
-    let finished = false
-    try {
-        // Opening the input may have failed or aborted the batch.
-        throwIfAborted(signal)
-        signal?.addEventListener('abort', onAbort, { once: true })
-        void pump()
-        for (;;) {
-            throwIfAborted(signal)
-            const head = window[0]
-            if (head === undefined) {
-                if (ended) break
-                // oxlint-disable-next-line no-await-in-loop -- waits for the next document to be admitted
-                await changed.wait()
-                continue
-            }
-            // oxlint-disable-next-line no-await-in-loop -- results are yielded in input order
-            const item = await head
-            void window.shift()
-            slot.notify()
-            throwIfAborted(signal)
-            if (!item.ok && stopOnError) throw item.error
-            yield item
-        }
-        // The input threw after the documents before it were yielded.
-        if (inputError !== undefined) throw inputError.error
-        finished = true
     } finally {
-        stopped = true
-        signal?.removeEventListener('abort', onAbort)
-        // Cancel what is still in progress (a `break`, an error, an abort)
-        // and wait until it has stopped, so no work outlives the batch.
-        if (!finished) controller.abort()
-        slot.notify()
-        await Promise.allSettled(window)
-        if (!inputDone) {
-            // Closes a generator input; a pending `next()` of an async
-            // input finishes first.
-            closeInput().catch(() => undefined)
-        }
+        call.end()
     }
 }

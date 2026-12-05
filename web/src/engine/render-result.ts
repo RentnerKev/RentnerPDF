@@ -97,8 +97,14 @@ export const toRenderResult = (
 ): RenderResult => ({
     pdf: pdfBytes(result.pdf),
     pageCount: result.pageCount,
-    warnings: result.warnings.map((warning) => toWarning(warning, locate)),
-    diagnostics: result.diagnostics.map((diagnostic) =>
-        toDiagnostic(diagnostic, locate),
-    ),
+    warnings:
+        result.warnings.length === 0
+            ? (result.warnings as [])
+            : result.warnings.map((warning) => toWarning(warning, locate)),
+    diagnostics:
+        result.diagnostics.length === 0
+            ? (result.diagnostics as [])
+            : result.diagnostics.map((diagnostic) =>
+                  toDiagnostic(diagnostic, locate),
+              ),
 })

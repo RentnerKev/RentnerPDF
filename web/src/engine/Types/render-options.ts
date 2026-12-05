@@ -23,12 +23,11 @@ export interface BatchOptions {
      */
     readonly signal?: AbortSignal
     /**
-     * How many documents are in progress at the same time: evaluated,
-     * rendering or rendered and waiting to be read. The batch reads the
-     * next document from the input only when one of these slots is free,
-     * so neither the input nor the results pile up. Defaults to twice the
-     * engine's thread count on the native backend (its threads still
-     * bound how many render at once) and to 1 on WebAssembly.
+     * Maximum documents being evaluated or rendered. Defaults to twice the
+     * engine's threads on the native backend and to 1 on WebAssembly.
+     * Outstanding documents (in progress or waiting to be read) are capped
+     * at this value plus the smaller of the native thread count and
+     * `concurrency - 1`. WebAssembly has no additional slots.
      */
     readonly concurrency?: number
     /**
