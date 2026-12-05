@@ -15,7 +15,7 @@ import {
 import { renderBatch } from './render-many.ts'
 import { pdfBytes, toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
-import type { Backend } from './Types/backend.ts'
+import type { Backend, EncodedDocument } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
 import type {
@@ -23,7 +23,6 @@ import type {
     BatchResult,
     RenderOptions,
 } from './Types/render-options.ts'
-import type { PdfBytes, RenderResult } from './Types/render-result.ts'
 
 const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)
@@ -38,6 +37,7 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
+    const lifecycle = new EngineLifecycle()
     const loadingBackend = loadBackend(options.backend ?? 'auto', {
         module: options.wasmModule,
         assetBaseUrl: prepared.assetBaseUrl,
@@ -51,7 +51,10 @@ export async function createEngine(
             loadingFonts,
             loadingBackend,
         ])
-        backend = createBackend({ ...prepared.settings, defaultFonts })
+        backend = createBackend(
+            { ...prepared.settings, defaultFonts },
+            lifecycle.closeSignal,
+        )
     } catch (error) {
         // Font read errors take precedence even when the binding fails first.
         await loadingFonts
@@ -61,43 +64,32 @@ export async function createEngine(
         prepared.themeWarnings,
         backend.themeWarnings,
     )
-    const lifecycle = new EngineLifecycle()
 
-    const render = (
-        input: RenderInput,
-        signal: AbortSignal | undefined,
-    ): Promise<PdfBytes> =>
-        lifecycle.run(signal, async (call) => {
-            throwIfAborted(call)
-            const { document, locate } = await prepare(input, call)
-            throwIfAborted(call)
-            try {
-                const pdf = lifecycle.track(
-                    backend.render(encodeDocument(document), call),
-                )
-                return pdfBytes(await raceAbort(pdf, call))
-            } catch (error) {
-                return rethrow(error, locate)
-            }
-        })
+    const renderInput =
+        <T, R>(
+            renderEncoded: (
+                document: EncodedDocument,
+                signal: AbortSignal,
+            ) => Promise<T>,
+            resultOf: (result: T, locate: SourceLocator | undefined) => R,
+        ) =>
+        (input: RenderInput, signal: AbortSignal | undefined): Promise<R> =>
+            lifecycle.run(signal, async (call) => {
+                throwIfAborted(call)
+                const { document, locate } = await prepare(input, call)
+                throwIfAborted(call)
+                try {
+                    const encoded = encodeDocument(document)
+                    throwIfAborted(call)
+                    const work = lifecycle.track(renderEncoded(encoded, call))
+                    return resultOf(await raceAbort(work, call), locate)
+                } catch (error) {
+                    return rethrow(error, locate)
+                }
+            })
 
-    const renderDetailed = (
-        input: RenderInput,
-        signal: AbortSignal | undefined,
-    ): Promise<RenderResult> =>
-        lifecycle.run(signal, async (call) => {
-            throwIfAborted(call)
-            const { document, locate } = await prepare(input, call)
-            throwIfAborted(call)
-            try {
-                const result = lifecycle.track(
-                    backend.renderDetailed(encodeDocument(document), call),
-                )
-                return toRenderResult(await raceAbort(result, call), locate)
-            } catch (error) {
-                return rethrow(error, locate)
-            }
-        })
+    const render = renderInput(backend.render, pdfBytes)
+    const renderDetailed = renderInput(backend.renderDetailed, toRenderResult)
 
     // Twice the threads: a finished document that waits for an earlier
     // one does not leave a thread idle.

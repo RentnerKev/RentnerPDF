@@ -57,6 +57,7 @@ fn a_link_box_opens_its_uri() {
     let pdf_text = text(&pdf);
     assert!(pdf_text.contains("/Subtype/Link"), "a link annotation");
     assert!(pdf_text.contains("/URI(https://example.com/invoice?id=42)"));
+    assert!(!pdf_text.contains("/Tabs"));
     // 100 × 20 pt below a 40 pt box; PDF coordinates start at the bottom.
     let rects = rects(&pdf);
     assert_eq!(rects.len(), 1);
@@ -260,6 +261,19 @@ fn tables_and_their_cells_take_part_in_navigation() {
 }
 
 #[test]
+fn invalid_bookmarks_in_variants_keep_their_region_path() {
+    let error = render(
+        r#"{"v":1,"pages":[{"first":{"header":{"t":"view","children":[{"t":"text","text":"Heading","bookmark":{"level":0}}]}}}]}"#,
+    )
+    .expect_err("zero bookmark level");
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert_eq!(
+        error.path(),
+        Some("pages[0].first.header.children[0].bookmark.level")
+    );
+}
+
+#[test]
 fn documents_without_headings_or_bookmarks_have_no_outline() {
     let pdf = render(&document(&[page(r#"{"t":"text","text":"Plain"}"#)])).expect("render");
     assert!(!contains(&pdf, "/Outlines"));
@@ -279,8 +293,10 @@ fn creator_and_creation_date_are_opt_in_metadata() {
     assert!(pdf_text.contains("/Producer(RentnerPDF"));
 
     // Without a date the PDF has none: the same input gives the same bytes.
-    let plain = render(&document(&[page("")])).expect("render");
+    let plain = render(r#"{"v":1,"meta":{"title":"Invoice"},"pages":[{}]}"#).expect("render");
+    assert!(contains(&plain, "/Title(Invoice)"));
     assert!(!contains(&plain, "/CreationDate") && !contains(&plain, "CreateDate"));
+    assert!(!contains(&plain, "/Metadata"));
 
     let error = render(&format!(
         r#"{{"v":1,"meta":{{"creationDate":"01.12.2026"}},"pages":[{}]}}"#,

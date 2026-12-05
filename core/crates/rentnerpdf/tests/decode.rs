@@ -85,9 +85,14 @@ fn invalid_tables_are_rejected_with_their_path() {
             "pages[0].children[1].children[0]",
         ),
         (
-            r#""children":[{"t":"row","children":[{"t":"cell","rowSpan":2,"colSpan":600}]},{"t":"row","children":[{"t":"cell","colSpan":600}]}]"#,
-            ErrorCode::LimitExceeded,
-            "pages[0].children[1]",
+            concat!(
+                r#""children":["#,
+                r#"{"t":"row","children":[{"t":"cell","rowSpan":2,"colSpan":600}]},"#,
+                r#"{"t":"row","children":[{"t":"cell","colSpan":600}]},"#,
+                r#"{"t":"row","children":[{"t":"cell","colSpan":0}]}]"#,
+            ),
+            ErrorCode::InvalidDocument,
+            "pages[0].children[1].children[2].children[0].colSpan",
         ),
     ];
     for (table, code, path) in cases {
@@ -98,15 +103,43 @@ fn invalid_tables_are_rejected_with_their_path() {
 }
 
 #[test]
+fn table_row_spans_can_make_the_grid_wider_than_any_row() {
+    let error = table_error(concat!(
+        r#""children":["#,
+        r#"{"t":"row","header":true,"children":[{"t":"cell","rowSpan":2,"colSpan":600}]},"#,
+        r#"{"t":"row","children":[{"t":"cell","colSpan":1000}]},"#,
+        r#"{"t":"row","header":true,"children":[{"t":"cell","colSpan":600}]}]"#,
+    ));
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert_eq!(error.message(), "table has 1200 columns, the limit is 1000");
+}
+
+#[test]
+fn table_row_spans_end_at_section_boundaries() {
+    let input = concat!(
+        r#"{"v":1,"pages":[{"children":[{"t":"table","children":["#,
+        r#"{"t":"row","header":true,"children":[{"t":"cell","rowSpan":3,"colSpan":600}]},"#,
+        r#"{"t":"row","children":[{"t":"cell","rowSpan":2,"colSpan":1000}]},"#,
+        r#"{"t":"row","footer":true,"children":[{"t":"cell","colSpan":1000}]},"#,
+        r#"{"t":"row","header":true,"children":[{"t":"cell","colSpan":400}]}]}]}]}"#,
+    );
+    engine()
+        .render(input.as_bytes())
+        .expect("spans do not widen the following section");
+}
+
+#[test]
 fn table_class_strings_count_against_the_class_limits() {
     let error = limited(Limits {
         max_classes: 2,
         ..Limits::default()
     })
-    .render(br#"{"v":1,"pages":[{"children":[{"t":"table","cellClassName":"a b c"}]}]}"#)
+    .render(br#"{"v":1,"pages":[{"children":[{"t":"table","cellClassName":"a\u00a0b\u2003c"}]}]}"#)
     .expect_err("too many classes");
     assert_eq!(error.code(), ErrorCode::LimitExceeded);
     assert_eq!(error.path(), Some("pages[0].children[0].cellClassName"));
+    assert_eq!(error.message(), "className has 3 classes, the limit is 2");
 }
 
 #[test]

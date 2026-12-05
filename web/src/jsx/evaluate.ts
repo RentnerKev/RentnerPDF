@@ -70,6 +70,7 @@ const pageFields = {
 } satisfies Record<string, (props: PdfElement['props']) => Placeholder>
 
 const ignore = (): void => undefined
+const evaluationCheckpoint = Promise.resolve()
 
 /** Marks the components of `@rentnerkev/pdf/react` (`react/components.ts`). */
 const REACT_COMPONENT = Symbol.for('rentnerpdf.react-component')
@@ -905,13 +906,15 @@ export async function evaluate(
     element: PdfElement,
     signal?: AbortSignal,
 ): Promise<Evaluated> {
+    throwIfAborted(signal)
     const evaluation: Evaluation = { sync: false, elements: undefined, signal }
-    // An aborted signal stops the first component; `raceAbort` rejects
-    // trees without one and those still waiting for async components.
-    const items = await raceAbort(
-        Promise.resolve(evaluateNode(element, null, evaluation)),
-        signal,
-    )
+    let items = evaluateNode(element, null, evaluation)
+    if (items instanceof Promise) items = await raceAbort(items, signal)
+    else if (signal !== undefined) {
+        // The caller can still abort immediately after starting a synchronous tree.
+        await evaluationCheckpoint
+        throwIfAborted(signal)
+    }
     return finish(items, evaluation)
 }
 

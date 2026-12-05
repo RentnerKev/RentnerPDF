@@ -90,9 +90,11 @@ pub(crate) fn write(
         ..
     } = text;
     let mut settings = crate::standard::settings(&source.standards)?;
-    if !source.form_fields.is_empty() {
-        settings.enable_tagging = source.is_tagged();
-    }
+    settings.enable_tagging = source.is_tagged();
+    settings.xmp_metadata = !source.standards.is_empty()
+        || !source.meta.xmp.is_empty()
+        || source.factur_x.is_some()
+        || source.meta.creation_date.is_some();
     let mut fields = forms::placements(&source.form_fields, &list.pages)?
         .into_iter()
         .peekable();

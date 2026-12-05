@@ -78,8 +78,13 @@ export interface Backend {
     readonly themeWarnings: readonly BackendWarning[]
     /** The engine's thread count; 1 on WebAssembly. */
     readonly threads: number
-    render(document: EncodedDocument, signal?: AbortSignal): Promise<Uint8Array>
+    render(
+        this: void,
+        document: EncodedDocument,
+        signal?: AbortSignal,
+    ): Promise<Uint8Array>
     renderDetailed(
+        this: void,
         document: EncodedDocument,
         signal?: AbortSignal,
     ): Promise<BackendRenderResult>

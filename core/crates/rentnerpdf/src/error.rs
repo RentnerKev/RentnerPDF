@@ -72,8 +72,11 @@ impl fmt::Display for ErrorCode {
 /// An engine error: a stable code, a message and, where known, the IR path of
 /// the offending node such as `pages[0].children[2]`. In `strict` mode an
 /// error made from a warning also names that warning's code.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Error {
+#[derive(Clone, PartialEq, Eq)]
+pub struct Error(Box<ErrorInner>);
+
+#[derive(Clone, PartialEq, Eq)]
+struct ErrorInner {
     code: ErrorCode,
     message: String,
     path: Option<String>,
@@ -85,12 +88,12 @@ impl Error {
     /// that report failures of their own with the engine's codes.
     #[must_use]
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        Self {
+        Self(Box::new(ErrorInner {
             code,
             message: message.into(),
             path: None,
             warning: None,
-        }
+        }))
     }
 
     /// The `strict` mode error for a warning of `warning`'s code (see
@@ -107,30 +110,29 @@ impl Error {
             // The class warnings: `UNKNOWN_CLASS`, `INVALID_VALUE`, `UNSUPPORTED_CLASS`.
             _ => ErrorCode::UnsupportedClass,
         };
-        Self {
-            warning: Some(warning),
-            ..Self::new(code, message)
-        }
+        let mut error = Self::new(code, message);
+        error.0.warning = Some(warning);
+        error
     }
 
     pub(crate) fn at(mut self, path: impl Into<String>) -> Self {
-        self.path = Some(path.into());
+        self.0.path = Some(path.into());
         self
     }
 
     #[must_use]
     pub fn code(&self) -> ErrorCode {
-        self.code
+        self.0.code
     }
 
     #[must_use]
     pub fn message(&self) -> &str {
-        &self.message
+        &self.0.message
     }
 
     #[must_use]
     pub fn path(&self) -> Option<&str> {
-        self.path.as_deref()
+        self.0.path.as_deref()
     }
 
     /// In `strict` mode, the code of the warning this error was made from,
@@ -138,7 +140,7 @@ impl Error {
     /// [`ErrorCode::UnsupportedClass`] error.
     #[must_use]
     pub fn warning(&self) -> Option<WarningCode> {
-        self.warning
+        self.0.warning
     }
 
     /// Facts about this error beyond its code, message and path, as
@@ -146,9 +148,20 @@ impl Error {
     /// today the `warning` of a `strict` mode error. A code that needs more
     /// (such as the rule an e-invoice breaks) adds its pairs here.
     pub fn details(&self) -> impl Iterator<Item = (&'static str, &str)> {
-        self.warning
+        self.warning()
             .map(|warning| ("warning", warning.as_str()))
             .into_iter()
+    }
+}
+
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Error")
+            .field("code", &self.0.code)
+            .field("message", &self.0.message)
+            .field("path", &self.0.path)
+            .field("warning", &self.0.warning)
+            .finish()
     }
 }
 
@@ -156,12 +169,12 @@ impl Error {
 /// `strict` mode error made from a warning; bindings parse the leading codes.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.code)?;
-        if let Some(warning) = self.warning {
+        write!(f, "{}", self.code())?;
+        if let Some(warning) = self.warning() {
             write!(f, "[{warning}]")?;
         }
-        write!(f, ": {}", self.message)?;
-        if let Some(path) = &self.path {
+        write!(f, ": {}", self.message())?;
+        if let Some(path) = self.path() {
             write!(f, " (at {path})")?;
         }
         Ok(())

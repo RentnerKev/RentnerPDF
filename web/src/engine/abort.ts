@@ -16,30 +16,40 @@ export function throwIfAborted(signal: AbortSignal | undefined): void {
     if (signal?.aborted === true) throw abortedError(signal.reason)
 }
 
+/** Observes an abort until the returned cleanup function is called. */
+export function subscribeAbort(
+    signal: AbortSignal,
+    abort: () => void,
+): () => void {
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+    return () => signal.removeEventListener('abort', abort)
+}
+
 /**
  * Settles like `promise`, but rejects with `ABORTED` as soon as `signal`
  * aborts. The work behind `promise` must stop on its own.
  */
-export async function raceAbort<T>(
+export function raceAbort<T>(
     promise: Promise<T>,
     signal: AbortSignal | undefined,
 ): Promise<T> {
     if (signal === undefined) return promise
-    if (signal.aborted) {
-        // The work stops on its own; its rejection is expected.
-        promise.catch(() => undefined)
-        throw abortedError(signal.reason)
-    }
-    let onAbort: (() => void) | undefined
-    const aborted = new Promise<never>((_, reject) => {
-        onAbort = () => reject(abortedError(signal.reason))
-        signal.addEventListener('abort', onAbort, { once: true })
+    return new Promise<T>((resolve, reject) => {
+        const cleanup = subscribeAbort(signal, () =>
+            reject(abortedError(signal.reason)),
+        )
+        void promise.then(
+            (value) => {
+                cleanup()
+                return resolve(value)
+            },
+            (error: unknown) => {
+                cleanup()
+                return reject(error)
+            },
+        )
     })
-    try {
-        return await Promise.race([promise, aborted])
-    } finally {
-        if (onAbort !== undefined) signal.removeEventListener('abort', onAbort)
-    }
 }
 
 /** A signal that aborts with `signal` or after `timeoutMs` milliseconds. */
@@ -58,14 +68,16 @@ export function deadline(
     signal: AbortSignal | undefined,
     timeoutMs: number | undefined,
     subject = 'the render',
-): Deadline {
+): Deadline | undefined {
+    if (signal === undefined && timeoutMs === undefined) return undefined
     const controller = new AbortController()
     const abort = (reason: unknown): void => {
         if (!controller.signal.aborted) controller.abort(reason)
     }
-    const onAbort = (): void => abort(signal?.reason)
-    if (signal?.aborted === true) abort(signal.reason)
-    else signal?.addEventListener('abort', onAbort, { once: true })
+    const cleanup =
+        signal === undefined
+            ? undefined
+            : subscribeAbort(signal, () => abort(signal.reason))
     const timer =
         timeoutMs === undefined
             ? undefined
@@ -81,7 +93,7 @@ export function deadline(
         signal: controller.signal,
         clear: () => {
             if (timer !== undefined) clearTimeout(timer)
-            signal?.removeEventListener('abort', onAbort)
+            cleanup?.()
         },
     }
 }

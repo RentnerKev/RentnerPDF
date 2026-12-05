@@ -91,7 +91,7 @@ pub struct TableNode {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// Structure role for tagged PDF: `table` (the default),
     /// `presentation` for a table that only arranges content (its cells'
     /// content belongs to the enclosing element) or `artifact`.
@@ -313,7 +313,7 @@ pub struct RowNode {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// Data tables: a body row goes before data row `before` (0 to
     /// `rows`); without it, after the last data row. Rows with the same
     /// place keep their order.
@@ -387,7 +387,7 @@ pub struct CellNode {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// Structure role for tagged PDF: `th` for a header cell or `td` for a
     /// data cell. Cells of header rows default to `th`, other cells to `td`.
     #[serde(default, with = "crate::ir::present")]

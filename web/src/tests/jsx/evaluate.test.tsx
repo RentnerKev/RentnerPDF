@@ -286,6 +286,19 @@ describe('cancellation', () => {
         expect(calls).toBe(0)
     })
 
+    test('an immediate abort rejects a synchronous tree', async () => {
+        const controller = new AbortController()
+        const reason = new Error('the editor changed the draft')
+        const evaluating = renderToIr(<Invoice />, {
+            signal: controller.signal,
+        })
+        controller.abort(reason)
+        expect(await rejected(evaluating)).toMatchObject({
+            code: 'ABORTED',
+            cause: reason,
+        })
+    })
+
     test('stops the traversal and rejects at once while a component waits', async () => {
         const controller = new AbortController()
         const started: string[] = []

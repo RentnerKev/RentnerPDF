@@ -21,7 +21,7 @@ use crate::ir::{
 };
 use crate::limits::Limits;
 use crate::table::{
-    MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, Section, TableGrid, row_cells,
+    MAX_COL_SPAN, MAX_MINOR_UNITS, MAX_ROW_SPAN, MAX_VALUE, Section, row_cells, table_columns,
 };
 
 /// The most columns a table has, as wide as the widest column span.
@@ -235,7 +235,7 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
             .at(format!("{path}.size")));
         }
         check_class_name(page.class_name.as_deref(), path, limits)?;
-        check_style(page.style.as_ref(), path, limits)?;
+        check_style(page.style.as_deref(), path, limits)?;
         for (letterhead_path, letterhead) in page.letterheads(index) {
             check_asset(letterhead.asset, &letterhead_path, &bounds)?;
         }
@@ -303,6 +303,10 @@ fn check_classes(
             ),
         )
         .at(field()));
+    }
+    // Each class needs at least one byte, with at least one byte between classes.
+    if class_name.len().div_ceil(2) <= limits.max_classes {
+        return Ok(());
     }
     let classes = class_name.split_whitespace().count();
     if classes > limits.max_classes {
@@ -394,25 +398,25 @@ fn check_node(
     match node {
         Node::View(view) => {
             check_class_name(view.class_name.as_deref(), path, limits)?;
-            check_style(view.style.as_ref(), path, limits)?;
+            check_style(view.style.as_deref(), path, limits)?;
             check_markers(&view.markers, false, path, bounds, nodes)?;
             count_nodes(&view.children, path, depth + 1, nodes, bounds)?;
         }
         Node::Text(text) => {
             check_class_name(text.class_name.as_deref(), path, limits)?;
-            check_style(text.style.as_ref(), path, limits)?;
+            check_style(text.style.as_deref(), path, limits)?;
             check_markers(&text.markers, true, path, bounds, nodes)?;
             check_placeholders(&text.text, path, limits, nodes)?;
         }
         Node::Image(image) => {
             check_class_name(image.class_name.as_deref(), path, limits)?;
-            check_style(image.style.as_ref(), path, limits)?;
+            check_style(image.style.as_deref(), path, limits)?;
             check_asset(image.asset, path, bounds)?;
             check_markers(&image.markers, false, path, bounds, nodes)?;
         }
         Node::Svg(svg) => {
             check_class_name(svg.class_name.as_deref(), path, limits)?;
-            check_style(svg.style.as_ref(), path, limits)?;
+            check_style(svg.style.as_deref(), path, limits)?;
             check_asset(svg.asset, path, bounds)?;
             check_markers(&svg.markers, false, path, bounds, nodes)?;
         }
@@ -650,7 +654,7 @@ fn check_table(
 ) -> Result<(), Error> {
     let limits = bounds.limits;
     check_class_name(table.class_name.as_deref(), path, limits)?;
-    check_style(table.style.as_ref(), path, limits)?;
+    check_style(table.style.as_deref(), path, limits)?;
     check_markers(&table.markers, false, path, bounds, nodes)?;
     check_classes(
         table.cell_class_name.as_deref(),
@@ -725,11 +729,12 @@ fn check_table(
             ));
         }
     }
+    let mut has_row_spans = false;
     for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
         let row_path = &format_args!("{path}.children[{row_index}]");
         count_node(row_path, depth + 1, nodes, limits)?;
         check_class_name(row.class_name.as_deref(), row_path, limits)?;
-        check_style(row.style.as_ref(), row_path, limits)?;
+        check_style(row.style.as_deref(), row_path, limits)?;
         if row.header == Some(true) && row.footer == Some(true) {
             return Err(invalid(
                 "a row is a header or a footer row, not both",
@@ -741,7 +746,7 @@ fn check_table(
             let cell_path = &format_args!("{row_path}.children[{cell_index}]");
             count_node(cell_path, depth + 2, nodes, limits)?;
             check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
-            check_style(cell.style.as_ref(), cell_path, limits)?;
+            check_style(cell.style.as_deref(), cell_path, limits)?;
             if let Some(span) = cell.col_span
                 && !(1..=MAX_COL_SPAN).contains(&span)
             {
@@ -750,13 +755,14 @@ fn check_table(
                     format!("{cell_path}.colSpan"),
                 ));
             }
-            if let Some(span) = cell.row_span
-                && !(1..=MAX_ROW_SPAN).contains(&span)
-            {
-                return Err(invalid(
-                    format!("rowSpan is {span}, it must be 1 to {MAX_ROW_SPAN}"),
-                    format!("{cell_path}.rowSpan"),
-                ));
+            if let Some(span) = cell.row_span {
+                if !(1..=MAX_ROW_SPAN).contains(&span) {
+                    return Err(invalid(
+                        format!("rowSpan is {span}, it must be 1 to {MAX_ROW_SPAN}"),
+                        format!("{cell_path}.rowSpan"),
+                    ));
+                }
+                has_row_spans |= span > 1;
             }
             if let Some(value) = cell.value
                 && !(-MAX_VALUE..=MAX_VALUE).contains(&value)
@@ -779,7 +785,10 @@ fn check_table(
             count_nodes(&cell.children, cell_path, depth + 3, nodes, bounds)?;
         }
     }
-    let columns = TableGrid::new(table).columns;
+    if !has_row_spans {
+        return Ok(());
+    }
+    let columns = table_columns(table);
     if columns > MAX_TABLE_COLUMNS {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
@@ -947,7 +956,7 @@ fn check_custom_cells(
     for (row, RowChild::Cell(cell)) in column.cells.iter().enumerate() {
         let cell_path = &format_args!("{column_path}.cells[{row}]");
         check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
-        check_style(cell.style.as_ref(), cell_path, limits)?;
+        check_style(cell.style.as_deref(), cell_path, limits)?;
         let field = [
             ("colSpan", cell.col_span.is_some()),
             ("rowSpan", cell.row_span.is_some()),

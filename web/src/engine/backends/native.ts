@@ -5,7 +5,13 @@ import type {
 import { assertIrVersion } from '../../ir/version.ts'
 import type { NativeBinding } from '../../native/loader.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
-import type { Backend, BackendOptions } from '../Types/backend.ts'
+import { subscribeAbort } from '../abort.ts'
+import type {
+    Backend,
+    BackendOptions,
+    EncodedDocument,
+    EncodedMarkup,
+} from '../Types/backend.ts'
 
 const nativeTheme = ({
     stylesheets,
@@ -31,47 +37,53 @@ const nativeTheme = ({
 export function createNativeBackend(
     binding: NativeBinding,
     { fonts, defaultFonts, theme, ...options }: BackendOptions,
+    closeSignal?: AbortSignal,
 ): Backend {
     assertIrVersion('native', binding.irVersion())
     const native = new binding.NativeEngine([...fonts], [...defaultFonts], {
         ...options,
         ...(theme === undefined ? {} : { theme: nativeTheme(theme) }),
     })
-    const cancellable = async <T>(
-        signal: AbortSignal | undefined,
-        run: (token: NativeCancelToken | undefined) => Promise<T>,
-    ): Promise<T> => {
-        if (signal === undefined) return run(undefined)
+    const tokenFor = (signal: AbortSignal) => {
         const token = new binding.NativeCancelToken()
-        const onAbort = (): void => token.cancel()
-        if (signal.aborted) token.cancel()
-        else signal.addEventListener('abort', onAbort, { once: true })
-        try {
-            return await run(token)
-        } finally {
-            signal.removeEventListener('abort', onAbort)
-        }
+        return { token, cleanup: subscribeAbort(signal, () => token.cancel()) }
     }
+    const closeToken = closeSignal && tokenFor(closeSignal).token
+    const cancellable =
+        <T, R>(
+            run: (input: T, token: NativeCancelToken | undefined) => Promise<R>,
+        ) =>
+        async (input: T, signal?: AbortSignal): Promise<R> => {
+            if (signal === undefined || signal === closeSignal) {
+                return run(input, closeToken)
+            }
+            const { token, cleanup } = tokenFor(signal)
+            try {
+                return await run(input, token)
+            } finally {
+                cleanup()
+            }
+        }
     return {
         name: 'native',
         version: binding.engineVersion(),
         themeWarnings: native.themeWarnings(),
         threads: native.threads,
-        render: ({ ir, assets }, signal) =>
-            cancellable(signal, (token) => native.render(ir, assets, token)),
-        renderDetailed: ({ ir, assets }, signal) =>
-            cancellable(signal, (token) =>
-                native.renderDetailed(ir, assets, token),
-            ),
+        render: cancellable(({ ir, assets }: EncodedDocument, token) =>
+            native.render(ir, assets, token),
+        ),
+        renderDetailed: cancellable(({ ir, assets }: EncodedDocument, token) =>
+            native.renderDetailed(ir, assets, token),
+        ),
         renderSync: ({ ir, assets }) => native.renderSync(ir, assets),
-        renderMarkup: ({ markup, assets, channel }, signal) =>
-            cancellable(signal, (token) =>
+        renderMarkup: cancellable(
+            ({ markup, assets, channel }: EncodedMarkup, token) =>
                 native.renderMarkup(markup, assets, channel, token),
-            ),
-        renderMarkupDetailed: ({ markup, assets, channel }, signal) =>
-            cancellable(signal, (token) =>
+        ),
+        renderMarkupDetailed: cancellable(
+            ({ markup, assets, channel }: EncodedMarkup, token) =>
                 native.renderMarkupDetailed(markup, assets, channel, token),
-            ),
+        ),
         markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
         stats: () => native.stats(),
         registerFont: (font) => native.registerFont(font),

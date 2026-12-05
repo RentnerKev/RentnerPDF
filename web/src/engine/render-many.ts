@@ -85,7 +85,6 @@ export async function* renderBatch(
         changed.notify()
         slot.notify()
     }
-    signal?.addEventListener('abort', onAbort, { once: true })
     const iterator = iteratorOf(documents)
     let stopped = false
     let ended = false
@@ -139,9 +138,12 @@ export async function* renderBatch(
         await iterator.return?.()
     }
 
-    void pump()
     let finished = false
     try {
+        // Opening the input may have failed or aborted the batch.
+        throwIfAborted(signal)
+        signal?.addEventListener('abort', onAbort, { once: true })
+        void pump()
         for (;;) {
             throwIfAborted(signal)
             const head = window[0]
