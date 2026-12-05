@@ -42,14 +42,10 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
  * objects compare by identity.
  */
 export function sameDocument(a: unknown, b: unknown): boolean {
-    return equal(a, b, new WeakMap())
+    return equal(a, b)
 }
 
-function equal(
-    a: unknown,
-    b: unknown,
-    pairs: WeakMap<object, object>,
-): boolean {
+function equal(a: unknown, b: unknown, parents?: object[]): boolean {
     if (Object.is(a, b)) return true
     if (
         typeof a !== 'object' ||
@@ -76,29 +72,29 @@ function equal(
     ) {
         return false
     }
-    const seen = pairs.get(a)
-    if (seen === b) return true
-    // Most objects only have one counterpart. Shared objects can have several.
-    if (seen instanceof WeakSet) {
-        if (seen.has(b)) return true
-        seen.add(b)
-    } else {
-        pairs.set(a, seen === undefined ? b : new WeakSet([seen, b]))
+    const active = parents ?? []
+    // A repeated pair on the current path closes a cycle. A shared subtree
+    // reached along a different path still gets compared at that position.
+    for (let index = active.length - 2; index >= 0; index -= 2) {
+        if (active[index] === a && active[index + 1] === b) return true
     }
+    active.push(a, b)
+    let same: boolean
     if (array) {
         const other = b as unknown[]
-        return (
+        same =
             a.length === other.length &&
-            a.every((item, index) => equal(item, other[index], pairs))
-        )
+            a.every((item, index) => equal(item, other[index], active))
+    } else {
+        const keys = Reflect.ownKeys(a)
+        same =
+            keys.length === Reflect.ownKeys(b).length &&
+            keys.every(
+                (key) =>
+                    Object.hasOwn(b, key) &&
+                    equal(Reflect.get(a, key), Reflect.get(b, key), active),
+            )
     }
-    const keys = Reflect.ownKeys(a)
-    return (
-        keys.length === Reflect.ownKeys(b).length &&
-        keys.every(
-            (key) =>
-                Object.hasOwn(b, key) &&
-                equal(Reflect.get(a, key), Reflect.get(b, key), pairs),
-        )
-    )
+    active.length -= 2
+    return same
 }

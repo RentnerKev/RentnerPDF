@@ -119,6 +119,18 @@ describe('sameDocument', () => {
         expect(sameDocument(left, right)).toBe(false)
     })
 
+    test('revisits getters on shared objects outside the active comparison', () => {
+        let reads = 0
+        const left = {
+            get paddingTop() {
+                return ++reads
+            },
+        }
+        const right = { paddingTop: 1 }
+        expect(sameDocument([left, left], [right, right])).toBe(false)
+        expect(reads).toBe(2)
+    })
+
     test('compares aligned words, trailing bytes and unaligned views', () => {
         const bytes = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9)
         const aligned = new Uint8Array(13).subarray(4)
