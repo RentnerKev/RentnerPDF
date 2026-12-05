@@ -199,6 +199,27 @@ describe('renderMany', () => {
         expect(await collect(batch)).toMatchObject([{ index: 0, ok: true }])
     })
 
+    test('a large concurrency limit still lets the consumer stop a synchronous source early', async () => {
+        const document = labelDocument('one')
+        const { state, documents } = counted(Array<RenderInput>(512).fill(document))
+        const batch = renderBatch(
+            documents,
+            { concurrency: Number.MAX_SAFE_INTEGER },
+            4,
+            () => Promise.resolve({
+                pdf: new Uint8Array(),
+                pageCount: 1,
+                warnings: [],
+                diagnostics: [],
+            }),
+            new EngineLifecycle(),
+        )
+        expect((await batch.next()).value).toMatchObject({ index: 0, ok: true })
+        await batch.return()
+        expect(state.pulled).toBeLessThan(512)
+        expect(state.closed).toBe(true)
+    })
+
     test('a failed iterator does not retain a listener on the engine', async () => {
         await using engine = await createEngine()
         const signal = internalsOf(engine).lifecycle.closeSignal

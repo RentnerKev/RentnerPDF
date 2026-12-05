@@ -74,6 +74,7 @@ export async function* renderBatch(
 
         const pump = async (): Promise<void> => {
             let index = 0
+            let syncBurst = 0
             try {
                 while (!controller.signal.aborted) {
                     if (inFlight >= concurrency || window.size >= capacity) {
@@ -81,6 +82,7 @@ export async function* renderBatch(
                         await new Promise<void>((resolve) => {
                             resumePull = resolve
                         })
+                        syncBurst = 0
                         continue
                     }
                     // Sync inputs advance immediately.
@@ -97,6 +99,15 @@ export async function* renderBatch(
                     window.set(index % capacity, start(next.value, index))
                     index += 1
                     resumeRead?.()
+                    // A very large limit must still give timers and abort
+                    // events a chance to run while pulling a sync source.
+                    if (!asyncInput && ++syncBurst === 64) {
+                        // oxlint-disable-next-line no-await-in-loop -- yield after a burst of immediate reads
+                        await new Promise<void>((resolve) => {
+                            setTimeout(resolve, 0)
+                        })
+                        syncBurst = 0
+                    }
                 }
             } catch (error) {
                 inputError = { error }
