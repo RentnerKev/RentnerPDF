@@ -221,7 +221,9 @@ impl Generation {
             Bucket::Many(entries) => {
                 let index = entries.iter().position(|entry| key.matches(&entry.key))?;
                 let entry = entries.swap_remove(index);
-                if entries.len() == 1 && let Some(first) = entries.pop() {
+                if entries.len() == 1
+                    && let Some(first) = entries.pop()
+                {
                     bucket.insert(Bucket::One(first));
                 }
                 entry

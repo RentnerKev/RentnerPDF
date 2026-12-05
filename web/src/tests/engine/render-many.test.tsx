@@ -201,17 +201,20 @@ describe('renderMany', () => {
 
     test('a large concurrency limit still lets the consumer stop a synchronous source early', async () => {
         const document = labelDocument('one')
-        const { state, documents } = counted(Array<RenderInput>(512).fill(document))
+        const { state, documents } = counted(
+            Array<RenderInput>(512).fill(document),
+        )
         const batch = renderBatch(
             documents,
             { concurrency: Number.MAX_SAFE_INTEGER },
             4,
-            () => Promise.resolve({
-                pdf: new Uint8Array(),
-                pageCount: 1,
-                warnings: [],
-                diagnostics: [],
-            }),
+            () =>
+                Promise.resolve({
+                    pdf: new Uint8Array(),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }),
             new EngineLifecycle(),
         )
         expect((await batch.next()).value).toMatchObject({ index: 0, ok: true })

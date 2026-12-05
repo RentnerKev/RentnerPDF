@@ -242,7 +242,10 @@ impl AssetCache {
         // cannot keep moving the oldest entry away from the heap root.
         let cutoff = self.clock.load(Ordering::Relaxed);
         while let Some(Reverse((timestamp, key))) = budget.oldest.pop() {
-            let mut shard = self.shard(key).write().unwrap_or_else(PoisonError::into_inner);
+            let mut shard = self
+                .shard(key)
+                .write()
+                .unwrap_or_else(PoisonError::into_inner);
             let Some(entry) = shard.get(&key) else {
                 continue;
             };

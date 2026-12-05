@@ -38,10 +38,7 @@ pub(crate) struct Parallel<'a> {
 impl<'a> Parallel<'a> {
     #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn new(pool: Option<&'a rayon::ThreadPool>) -> Self {
-        Self {
-            engine: None,
-            pool,
-        }
+        Self { engine: None, pool }
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -37,7 +37,11 @@ pub(super) struct LayoutCaches {
 #[cfg(any(target_arch = "wasm32", test))]
 impl LayoutCaches {
     fn new(count: usize) -> Self {
-        let block = |len| std::iter::repeat_with(taffy::Cache::new).take(len).collect();
+        let block = |len| {
+            std::iter::repeat_with(taffy::Cache::new)
+                .take(len)
+                .collect()
+        };
         let first = count.min(CACHE_BLOCK_LEN);
         let remaining = count - first;
         Self {
