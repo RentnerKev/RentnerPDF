@@ -42,11 +42,11 @@ export function raceAbort<T>(
         void promise.then(
             (value) => {
                 cleanup()
-                resolve(value)
+                return resolve(value)
             },
             (error: unknown) => {
                 cleanup()
-                reject(error)
+                return reject(error)
             },
         )
     })
