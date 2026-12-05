@@ -18,7 +18,17 @@ const bytesOf = (value: object): Uint8Array | undefined => {
 
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
     if (a.byteLength !== b.byteLength) return false
-    for (let index = 0; index < a.byteLength; index++) {
+    let index = 0
+    if (a.byteLength >= 4 && a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
+        const length = Math.floor(a.byteLength / 4)
+        const left = new Uint32Array(a.buffer, a.byteOffset, length)
+        const right = new Uint32Array(b.buffer, b.byteOffset, length)
+        for (let word = 0; word < length; word++) {
+            if (left[word] !== right[word]) return false
+        }
+        index = length * 4
+    }
+    for (; index < a.byteLength; index++) {
         if (a[index] !== b[index]) return false
     }
     return true
@@ -32,6 +42,14 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
  * objects compare by identity.
  */
 export function sameDocument(a: unknown, b: unknown): boolean {
+    return equal(a, b, new WeakMap())
+}
+
+function equal(
+    a: unknown,
+    b: unknown,
+    pairs: WeakMap<object, object>,
+): boolean {
     if (Object.is(a, b)) return true
     if (
         typeof a !== 'object' ||
@@ -51,15 +69,28 @@ export function sameDocument(a: unknown, b: unknown): boolean {
         const other = bytesOf(b)
         return other !== undefined && sameBytes(bytes, other)
     }
-    if (Array.isArray(a)) {
-        return (
-            Array.isArray(b) &&
-            a.length === b.length &&
-            a.every((item, index) => sameDocument(item, b[index]))
-        )
-    }
-    if (Array.isArray(b) || !isPlainObject(a) || !isPlainObject(b)) {
+    const array = Array.isArray(a)
+    if (
+        array !== Array.isArray(b) ||
+        (!array && (!isPlainObject(a) || !isPlainObject(b)))
+    ) {
         return false
+    }
+    const seen = pairs.get(a)
+    if (seen === b) return true
+    // Most objects only have one counterpart. Shared objects can have several.
+    if (seen instanceof WeakSet) {
+        if (seen.has(b)) return true
+        seen.add(b)
+    } else {
+        pairs.set(a, seen === undefined ? b : new WeakSet([seen, b]))
+    }
+    if (array) {
+        const other = b as unknown[]
+        return (
+            a.length === other.length &&
+            a.every((item, index) => equal(item, other[index], pairs))
+        )
     }
     const keys = Reflect.ownKeys(a)
     return (
@@ -67,7 +98,7 @@ export function sameDocument(a: unknown, b: unknown): boolean {
         keys.every(
             (key) =>
                 Object.hasOwn(b, key) &&
-                sameDocument(Reflect.get(a, key), Reflect.get(b, key)),
+                equal(Reflect.get(a, key), Reflect.get(b, key), pairs),
         )
     )
 }

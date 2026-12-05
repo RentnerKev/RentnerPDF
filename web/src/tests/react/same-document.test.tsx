@@ -84,6 +84,59 @@ describe('sameDocument', () => {
         ).toBe(true)
     })
 
+    test('shared styles compare with each counterpart in the document', () => {
+        const shared = { paddingTop: 12 }
+        const original = (
+            <Page>
+                <View style={shared} />
+                <Text style={shared}>Hello</Text>
+            </Page>
+        )
+        const styled = (paddingTop: number) => (
+            <Page>
+                <View style={{ ...shared }} />
+                <Text style={{ paddingTop }}>Hello</Text>
+            </Page>
+        )
+        expect(sameDocument(original, styled(12))).toBe(true)
+        expect(sameDocument(original, styled(13))).toBe(false)
+    })
+
+    test('compares cycles by pair and checks fields after the back edge', () => {
+        interface Cycle {
+            children: Cycle[]
+            title: string
+        }
+        const cyclic = (title: string): Cycle => {
+            const node: Cycle = { children: [], title }
+            node.children.push(node)
+            return node
+        }
+        expect(sameDocument(cyclic('same'), cyclic('same'))).toBe(true)
+        expect(sameDocument(cyclic('same'), cyclic('changed'))).toBe(false)
+        const left = cyclic('same')
+        const right: Cycle = { children: [cyclic('changed')], title: 'same' }
+        expect(sameDocument(left, right)).toBe(false)
+    })
+
+    test('compares aligned words, trailing bytes and unaligned views', () => {
+        const bytes = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9)
+        const aligned = new Uint8Array(13).subarray(4)
+        aligned.set(bytes)
+        expect(sameDocument(bytes, aligned)).toBe(true)
+        aligned[5] = 0
+        expect(sameDocument(bytes, aligned)).toBe(false)
+        aligned.set(bytes)
+        aligned[8] = 0
+        expect(sameDocument(bytes, aligned)).toBe(false)
+
+        const unaligned = new Uint8Array(10).subarray(1)
+        unaligned.set(bytes)
+        expect(sameDocument(bytes, unaligned)).toBe(true)
+        unaligned[5] = 0
+        expect(sameDocument(bytes, unaligned)).toBe(false)
+    })
+
     test('promises, class instances and differing shapes compare by identity', () => {
         const promise = Promise.resolve('x')
         expect(sameDocument(promise, promise)).toBe(true)
