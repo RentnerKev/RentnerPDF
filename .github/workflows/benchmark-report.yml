@@ -1,8 +1,13 @@
 name: Benchmark report
-run-name: README comparison cbe94c1 to bc9e057
+run-name: README comparison cbe94c1 to bc9e057 (${{ inputs.s8_original_cpu && 'S8 on original CPU' || 'all four' }})
 
 on:
     workflow_dispatch:
+        inputs:
+            s8_original_cpu:
+                description: Measure only S8 on the CPU model used in the original README report
+                type: boolean
+                default: false
 
 permissions:
     contents: read
@@ -22,14 +27,29 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                scenario: [s3, s8, s12, s13]
+                scenario: ${{ fromJSON(inputs.s8_original_cpu && '["s8"]' || '["s3", "s8", "s12", "s13"]') }}
         env:
             SCENARIO: ${{ matrix.scenario }}
         defaults:
             run:
                 shell: bash
         steps:
+            - name: Identify the GitHub-hosted CPU
+              id: cpu
+              env:
+                  S8_ORIGINAL_CPU: ${{ inputs.s8_original_cpu }}
+              run: |
+                  model="$(lscpu | sed -n 's/^[[:space:]]*Model name:[[:space:]]*//p')"
+                  test -n "$model"
+                  printf 'CPU: %s\n' "$model"
+                  if [[ "$S8_ORIGINAL_CPU" == true && "$model" != 'AMD EPYC 9V74 80-Core Processor' ]]; then
+                      printf 'matched=false\n' >> "$GITHUB_OUTPUT"
+                      printf 'Runner CPU: %s. The S8 sample requires AMD EPYC 9V74.\n' "$model" >> "$GITHUB_STEP_SUMMARY"
+                  else
+                      printf 'matched=true\n' >> "$GITHUB_OUTPUT"
+                  fi
             - name: Checkout the README baseline
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ env.BASELINE_SHA }}
@@ -37,6 +57,7 @@ jobs:
                   persist-credentials: false
 
             - name: Checkout current main
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ env.CANDIDATE_SHA }}
@@ -44,23 +65,28 @@ jobs:
                   persist-credentials: false
 
             - name: Set up Node.js
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
             - name: Set up Bun
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
 
             - name: Install qpdf for the correctness gate
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf
 
             - name: Install the pinned Rust toolchain
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               working-directory: baseline/core
               run: rustup toolchain install
 
             - name: Verify the runner and both sources
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               run: |
                   test "$RUNNER_OS" = Linux
                   test "$RUNNER_ARCH" = X64
@@ -87,6 +113,7 @@ jobs:
                   } | tee "$RUNNER_TEMP/readme-pair/runner.txt"
 
             - name: Cache the Rust build dependencies
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
                   workspaces: |
@@ -97,11 +124,13 @@ jobs:
                   shared-key: readme-paired-native
 
             - name: Build both native engines
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               run: |
                   (cd baseline && bun install --frozen-lockfile --ignore-scripts && bun run build)
                   (cd candidate && bun install --frozen-lockfile --ignore-scripts && bun run build)
 
             - name: Install the identical historical benchmark harness for both builds
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               run: |
                   mv candidate/benchmarks "$RUNNER_TEMP/candidate-benchmarks"
                   git -C baseline archive HEAD benchmarks | tar -xf - -C candidate
@@ -110,19 +139,21 @@ jobs:
                   (cd candidate/benchmarks && bun install --frozen-lockfile --ignore-scripts)
 
             - name: Measure the original build and comparison libraries
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               working-directory: baseline/benchmarks
               run: >-
                   bun run bench --scenario "$SCENARIO" --library react-pdf,pdfmake,rentnerpdf
                   --runtime bun,node --out "$RUNNER_TEMP/readme-pair/baseline.json"
 
             - name: Measure the current build on the same runner
+              if: ${{ steps.cpu.outputs.matched == 'true' }}
               working-directory: candidate/benchmarks
               run: >-
                   bun run bench --scenario "$SCENARIO" --library rentnerpdf
                   --runtime bun,node --out "$RUNNER_TEMP/readme-pair/candidate.json"
 
             - name: Upload benchmark measurements and runner identity
-              if: ${{ !cancelled() }}
+              if: ${{ !cancelled() && steps.cpu.outputs.matched == 'true' }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: readme-pair-${{ matrix.scenario }}
