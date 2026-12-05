@@ -5,21 +5,22 @@
 //! (1) and after it (2). The trie follows the UTF-8 bytes of the letters;
 //! the node at the end of a pattern holds its levels. Equal subtrees are
 //! merged, which shares the common word endings, so the trie is a directed
-//! acyclic graph. It is written children first, so every child offset
-//! points backwards:
+//! acyclic graph. Nodes are grouped by height, child labels and levels to
+//! keep similar records together for compression. Each node is aligned to
+//! four bytes, so child addresses can be stored in four-byte units.
 //!
 //! ```text
 //! u32 LE        address of the root node (the last one)
-//! node*         every node once:
+//! node*         every node once, with padding for alignment
 //!   u8          bit 7: levels follow; bits 5–6: byte width of a child
-//!               offset minus 1 (widths 1–3); bits 0–4: number of
+//!               address minus 1 (widths 1–3); bits 0–4: number of
 //!               children, 31 meaning "in the next byte"
 //!   [u8]        number of children, if bits 0–4 are 31
 //!   [u8, u8*]   if bit 7: number of levels, then per level
 //!               10 × distance + level, where the distance counts the
 //!               letter bytes since the previous level or the pattern start
 //!   u8*         labels of the children, ascending
-//!   offset*     per child, little endian: node address − child address
+//!   address*    per child, little endian, in four-byte units
 //! ```
 //!
 //! Only `\patterns` are read. The `\hyphenation` exception lists (14
@@ -41,6 +42,8 @@ const LANGUAGES: &[(&str, &str)] = &[
     #[cfg(feature = "hyphenation-dutch")]
     ("hyph-nl.tex", "nl"),
 ];
+
+const ADDRESS_UNIT: usize = 4;
 
 pub fn generate(patterns: &Path, out: &Path) {
     for &(file, name) in LANGUAGES {
@@ -148,9 +151,36 @@ impl Trie {
         let mut ids: HashMap<Shape, usize> = HashMap::new();
         let root = self.merge(0, &mut shapes, &mut ids);
 
+        // Merging assigns IDs children first. Sorting by height keeps that
+        // property and puts records with the same shape next to each other.
+        let mut heights = Vec::with_capacity(shapes.len());
+        for (_, children) in &shapes {
+            let height = children
+                .iter()
+                .map(|&(_, id)| heights[id] + 1)
+                .max()
+                .unwrap_or(0);
+            heights.push(height);
+        }
+        let label = |&(label, _): &(u8, usize)| label;
+        let mut order: Vec<_> = (0..shapes.len()).collect();
+        order.sort_by(|&a, &b| {
+            let (left, right) = (&shapes[a], &shapes[b]);
+            heights[a]
+                .cmp(&heights[b])
+                .then_with(|| left.1.len().cmp(&right.1.len()))
+                .then_with(|| left.1.iter().map(label).cmp(right.1.iter().map(label)))
+                .then_with(|| left.0.cmp(&right.0))
+        });
+
         let mut bytes = vec![0; 4];
-        let mut addresses = vec![None; shapes.len()];
-        let root_address = write(root, &shapes, &mut addresses, &mut bytes);
+        let mut addresses = vec![0; shapes.len()];
+        for id in order {
+            bytes.resize(bytes.len().next_multiple_of(ADDRESS_UNIT), 0);
+            addresses[id] = bytes.len() / ADDRESS_UNIT;
+            write(&shapes[id], &addresses, &mut bytes);
+        }
+        let root_address = addresses[root] * ADDRESS_UNIT;
         bytes[..4].copy_from_slice(
             &u32::try_from(root_address)
                 .expect("small trie")
@@ -178,33 +208,14 @@ impl Trie {
     }
 }
 
-/// Writes `node` after its children (each merged node once) and returns
-/// its address.
-fn write(
-    node: usize,
-    shapes: &[Shape],
-    addresses: &mut [Option<usize>],
-    bytes: &mut Vec<u8>,
-) -> usize {
-    if let Some(address) = addresses[node] {
-        return address;
-    }
-    let (levels, children) = &shapes[node];
-    let children: Vec<(u8, usize)> = children
-        .iter()
-        .map(|&(label, child)| (label, write(child, shapes, addresses, bytes)))
-        .collect();
-    let address = bytes.len();
-    let offsets: Vec<usize> = children.iter().map(|&(_, child)| address - child).collect();
-    let width = match offsets.iter().max() {
-        Some(&max) if max >= 1 << 16 => 3,
-        Some(&max) if max >= 1 << 8 => 2,
+/// Writes a node whose children already have packed addresses.
+fn write((levels, children): &Shape, addresses: &[usize], bytes: &mut Vec<u8>) {
+    let child_addresses = children.iter().map(|&(_, child)| addresses[child]);
+    let width = match child_addresses.clone().max().unwrap_or(0) {
+        max if max >= 1 << 16 => 3,
+        max if max >= 1 << 8 => 2,
         _ => 1,
     };
-    assert!(
-        offsets.iter().all(|&offset| offset < 1 << 24),
-        "trie too large"
-    );
     let count = children.len();
     let has_levels = levels.as_ref().is_some_and(|levels| !levels.is_empty());
     bytes.push(u8::from(has_levels) << 7 | (width - 1) << 5 | count.min(31) as u8);
@@ -216,9 +227,8 @@ fn write(
         bytes.extend(levels);
     }
     bytes.extend(children.iter().map(|&(label, _)| label));
-    for offset in offsets {
-        bytes.extend(&offset.to_le_bytes()[..usize::from(width)]);
+    for address in child_addresses {
+        assert!(address < 1 << 24, "trie too large");
+        bytes.extend(&address.to_le_bytes()[..usize::from(width)]);
     }
-    addresses[node] = Some(address);
-    address
 }

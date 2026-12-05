@@ -276,8 +276,13 @@ impl Analysis {
             }
         };
         if self.ascii {
-            segmenter
-                .segment_latin1(text.as_bytes())
+            // ASCII offsets are already character indices. On WebAssembly,
+            // share the UTF-8 segmenter to keep only one ICU implementation.
+            #[cfg(target_arch = "wasm32")]
+            let breaks = segmenter.segment_str(text);
+            #[cfg(not(target_arch = "wasm32"))]
+            let breaks = segmenter.segment_latin1(text.as_bytes());
+            breaks
                 .take_while(|&index| index < count)
                 .for_each(mark_soft);
         } else {
