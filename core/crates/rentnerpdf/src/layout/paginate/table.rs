@@ -57,8 +57,8 @@ struct Placed {
     index: usize,
     /// State before the block and the gap above it.
     checkpoint: Checkpoint,
-    /// The running sums before the block.
-    sums: Box<[i128]>,
+    /// The running sums before a block that can be moved to the next page.
+    sums: Option<Box<[i128]>>,
 }
 
 impl Paginator<'_> {
@@ -169,6 +169,14 @@ impl Paginator<'_> {
             let last = index + 1 == table.body.len();
             let after = if last { after_end } else { after_continue };
             let fits = self.fits(gap_before + block.height() + after);
+            // Rolling back to this block requires crossing its outgoing
+            // boundary. The first block stays so the page makes progress.
+            let snapshot_sums = !sums.is_empty()
+                && !placed.is_empty()
+                && table
+                    .body
+                    .get(index + 1)
+                    .is_some_and(|next| block.break_after.max(next.break_before) == Break::Avoid);
             let cells = resume.take();
             if cells.is_some() || (!fits && self.splits(structure, block)) {
                 let checkpoint = self.checkpoint();
@@ -192,7 +200,7 @@ impl Paginator<'_> {
                         placed.push(Placed {
                             index,
                             checkpoint,
-                            sums: sums.clone(),
+                            sums: snapshot_sums.then(|| sums.clone()),
                         });
                         if !continued && !sums.is_empty() {
                             add_sums(structure, block, &mut sums);
@@ -213,11 +221,11 @@ impl Paginator<'_> {
             }
             if !fits {
                 let row = block_row(structure, block, id);
-                if let Some(target) = self.break_before(structure, table, &placed, index, row) {
-                    if !sums.is_empty()
-                        && let Some(restored) = placed.into_iter().find(|done| done.index == target)
-                    {
-                        sums = restored.sums;
+                if let Some((target, restored)) =
+                    self.break_before(structure, table, &mut placed, index, row)
+                {
+                    if let Some(restored) = restored {
+                        sums = restored;
                     }
                     break Some((target, None));
                 }
@@ -227,11 +235,7 @@ impl Paginator<'_> {
             placed.push(Placed {
                 index,
                 checkpoint: self.checkpoint(),
-                sums: if sums.is_empty() {
-                    Box::default()
-                } else {
-                    sums.clone()
-                },
+                sums: snapshot_sums.then(|| sums.clone()),
             });
             self.y += gap_before;
             self.place_rows(structure, block, x, !fits);
@@ -281,10 +285,10 @@ impl Paginator<'_> {
         &mut self,
         structure: &TableBox,
         table: &TableFlow,
-        placed: &[Placed],
+        placed: &mut [Placed],
         index: usize,
         row: BoxId,
-    ) -> Option<usize> {
+    ) -> Option<(usize, Option<Box<[i128]>>)> {
         let first = placed.first()?.index;
         self.note(row, WrapReason::DoesNotFit);
         let mut target = index;
@@ -304,10 +308,14 @@ impl Paginator<'_> {
                 WrapReason::KeepWithNext,
             );
         }
-        if let Some(done) = placed.iter().find(|done| done.index == target) {
-            self.retreat(done.checkpoint);
-        }
-        Some(target)
+        let restored = placed
+            .iter_mut()
+            .find(|done| done.index == target)
+            .and_then(|done| {
+                self.retreat(done.checkpoint);
+                done.sums.take()
+            });
+        Some((target, restored))
     }
 
     /// Whether body block `block` splits across pages when it does not

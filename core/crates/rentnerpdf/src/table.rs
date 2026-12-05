@@ -346,12 +346,21 @@ pub(crate) fn format_value(value: i128, format: Option<&NumberFormat>) -> String
     );
     // An unsigned i128 magnitude takes at most 39 decimal digits.
     let mut digits = [b'0'; 39];
-    let mut magnitude = value.unsigned_abs();
+    let magnitude = value.unsigned_abs();
     let mut first = digits.len();
-    while magnitude != 0 {
-        first -= 1;
-        digits[first] += (magnitude % 10) as u8;
-        magnitude /= 10;
+    if let Ok(mut magnitude) = u64::try_from(magnitude) {
+        while magnitude != 0 {
+            first -= 1;
+            digits[first] += (magnitude % 10) as u8;
+            magnitude /= 10;
+        }
+    } else {
+        let mut magnitude = magnitude;
+        while magnitude != 0 {
+            first -= 1;
+            digits[first] += (magnitude % 10) as u8;
+            magnitude /= 10;
+        }
     }
     let integer_end = digits.len() - minor;
     first = first.min(integer_end - 1);
