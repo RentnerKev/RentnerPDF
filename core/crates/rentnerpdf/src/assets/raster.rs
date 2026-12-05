@@ -28,6 +28,7 @@ pub(crate) struct RasterImage {
     pub(crate) height: u32,
     /// Approximate memory the decoded image holds, for the cache budget.
     pub(crate) cost: usize,
+    header: Header,
 }
 
 fn check_pixels(size: ImageSize, limit: u64) -> Result<u64, Error> {
@@ -54,9 +55,12 @@ pub(super) fn check_total_pixels(pixels: u64, remaining: u64, limit: u64) -> Res
     Ok(())
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Header {
     format: Format,
     pub(super) pixels: u64,
+    canvas: ImageSize,
+    frame: Option<ImageSize>,
 }
 
 impl Header {
@@ -106,7 +110,31 @@ pub(super) fn header(source: &[u8], limit: u64) -> Result<Header, Error> {
     if let Some(frame) = frame {
         pixels = pixels.max(check_pixels(frame, limit)?);
     }
-    Ok(Header { format, pixels })
+    Ok(Header {
+        format,
+        pixels,
+        canvas,
+        frame,
+    })
+}
+
+impl RasterImage {
+    /// Rechecks the same dimensions and returns the original budget charge
+    /// without walking the cached encoded image again.
+    pub(super) fn cached_pixels(&self, limit: u64) -> Result<u64, Error> {
+        check_pixels(self.header.canvas, limit)?;
+        if let Some(frame) = self.header.frame {
+            check_pixels(frame, limit)?;
+        }
+        check_pixels(
+            ImageSize {
+                width: self.width,
+                height: self.height,
+            },
+            limit,
+        )?;
+        Ok(self.header.pixels)
+    }
 }
 
 fn unreadable(format: Format, message: impl std::fmt::Display) -> Error {
@@ -170,5 +198,6 @@ pub(super) fn read(
         width,
         height,
         cost: encoded.saturating_add(decoded),
+        header: *header,
     })
 }

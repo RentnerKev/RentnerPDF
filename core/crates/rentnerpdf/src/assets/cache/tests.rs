@@ -182,16 +182,36 @@ fn empty_entries_use_budget_and_hash_collisions_keep_their_own_bytes() {
         let source = Arc::new(bytes);
         cache.insert(key, Arc::clone(&source), Asset::File(source))
     };
-    let key = Key::new(Kind::File, 0, 1);
-    insert(key, vec![]);
+    let empty = Key::new(Kind::File, 0, 1, 0);
+    insert(empty, vec![]);
     assert_eq!(cache.bytes(), ENTRY_OVERHEAD);
-    let Asset::File(other) = insert(key, vec![1]) else {
+    let nonempty = Key::new(Kind::File, 0, 1, 1);
+    insert(nonempty, vec![1]);
+    let Asset::File(other) = insert(nonempty, vec![2]) else {
         panic!("attachment")
     };
-    assert_eq!(other.as_slice(), &[1]);
-    assert!(cache.state().find(key, &[]).is_some());
-    assert!(cache.state().find(key, &[1]).is_none());
-    insert(Key::new(Kind::File, 0, 2), vec![2]);
-    assert!(cache.state().find(key, &[]).is_none());
+    assert_eq!(other.as_slice(), &[2]);
+    assert!(cache.find(nonempty, &[1]).is_some());
+    assert!(cache.find(nonempty, &[2]).is_none());
+    assert!(cache.find(empty, &[]).is_none());
     assert_eq!(cache.bytes(), ENTRY_OVERHEAD + 1);
+}
+
+#[test]
+fn a_warm_hit_does_not_wait_for_the_eviction_lock() {
+    use std::{sync::mpsc, time::Duration};
+
+    let cache = AssetCache::new(super::DEFAULT_MAX_BYTES);
+    let bytes = fixture("rgb.png");
+    load(&cache, bytes.clone(), &Cell::new(0)).expect("seed the cache");
+    let key = cache.key(Kind::Raster, 0, &bytes).expect("cache key");
+    std::thread::scope(|scope| {
+        let writer = cache.budget.lock().expect("lock the eviction state");
+        let (found, result) = mpsc::channel();
+        let cache = &cache;
+        scope.spawn(move || found.send(cache.find(key, &bytes).is_some()));
+        let hit = result.recv_timeout(Duration::from_secs(5));
+        drop(writer);
+        assert!(hit.expect("the hit completes while the writer holds the lock"));
+    });
 }

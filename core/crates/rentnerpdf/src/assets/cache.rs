@@ -14,9 +14,11 @@
 //! are dropped, and a render that still runs with the old fonts never
 //! stores its SVGs for later renders.
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::hash::{BuildHasher, RandomState};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use super::{Asset, Kind};
 use crate::error::Error;
@@ -24,17 +26,24 @@ use crate::error::Error;
 /// Default budget: decoded images of about 64 MiB.
 pub(crate) const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
 
+const SHARDS: usize = 16;
+
+type Shard = RwLock<HashMap<Key, Arc<Entry>>>;
+
 pub(crate) struct AssetCache {
     max_bytes: usize,
     hashes: RandomState,
-    state: Mutex<State>,
+    shards: Box<[Shard]>,
+    clock: AtomicU64,
+    // Only writers acquire this lock. Hits update their own entry's recency.
+    budget: Mutex<Budget>,
 }
 
 #[derive(Default)]
-struct State {
-    entries: HashMap<Key, Entry>,
-    oldest: Option<Key>,
-    newest: Option<Key>,
+struct Budget {
+    // Each entry has one heap position. Its timestamp is a lower bound;
+    // eviction refreshes positions whose entries have been used since.
+    oldest: BinaryHeap<Reverse<(u64, Key)>>,
     /// Sum of the entries' costs.
     bytes: usize,
     /// The newest font generation; SVGs of older ones are not stored.
@@ -42,21 +51,23 @@ struct State {
 }
 
 /// What an entry is found by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) struct Key {
     kind: Kind,
     /// The font generation for kinds that depend on fonts, else 0.
     fonts: u64,
     /// Hash of the source bytes.
     hash: u64,
+    len: usize,
 }
 
 impl Key {
-    fn new(kind: Kind, fonts: u64, hash: u64) -> Self {
+    fn new(kind: Kind, fonts: u64, hash: u64, len: usize) -> Self {
         Self {
             kind,
             fonts: if kind.uses_fonts() { fonts } else { 0 },
             hash,
+            len,
         }
     }
 }
@@ -65,13 +76,15 @@ struct Entry {
     source: Arc<Vec<u8>>,
     asset: Asset,
     cost: usize,
-    older: Option<Key>,
-    newer: Option<Key>,
+    last_used: AtomicU64,
 }
 
-// Include map capacity, the shared source allocation and the LRU links even
+// Include map and heap capacity and the shared source allocation even
 // for empty files. The decoded asset already accounts for its source bytes.
-const ENTRY_OVERHEAD: usize = 2 * (size_of::<Key>() + size_of::<Entry>()) + 64;
+const ENTRY_OVERHEAD: usize = 2
+    * (size_of::<Key>() + size_of::<Arc<Entry>>() + size_of::<(u64, Key)>())
+    + size_of::<Entry>()
+    + 64;
 
 impl AssetCache {
     /// A cache that holds assets of about `max_bytes` in total; `0`
@@ -80,7 +93,11 @@ impl AssetCache {
         Self {
             max_bytes,
             hashes: RandomState::new(),
-            state: Mutex::new(State::default()),
+            shards: (0..if max_bytes >= 64 * 1024 { SHARDS } else { 1 })
+                .map(|_| RwLock::default())
+                .collect(),
+            clock: AtomicU64::new(0),
+            budget: Mutex::default(),
         }
     }
 
@@ -88,18 +105,22 @@ impl AssetCache {
     /// older generations, whose text was laid out with other fonts, and
     /// refuses to store them from now on.
     pub(crate) fn fonts_changed(&self, generation: u64) {
-        let mut state = self.state();
-        state.fonts = state.fonts.max(generation);
-        let current = state.fonts;
-        let stale: Vec<Key> = state
-            .entries
-            .keys()
-            .copied()
-            .filter(|key| key.kind.uses_fonts() && key.fonts < current)
-            .collect();
-        for key in stale {
-            state.remove(key);
+        let mut budget = self.budget.lock().unwrap_or_else(PoisonError::into_inner);
+        let current = budget.fonts.max(generation);
+        budget.fonts = current;
+        let stale = |key: Key| key.kind.uses_fonts() && key.fonts < current;
+        for shard in &self.shards {
+            let mut entries = shard.write().unwrap_or_else(PoisonError::into_inner);
+            entries.retain(|key, entry| {
+                if stale(*key) {
+                    budget.bytes -= entry.cost;
+                    false
+                } else {
+                    true
+                }
+            });
         }
+        budget.oldest.retain(|Reverse((_, key))| !stale(*key));
     }
 
     /// The cached asset with the same kind and bytes (and, for kinds that
@@ -129,30 +150,49 @@ impl AssetCache {
     }
 
     pub(super) fn key(&self, kind: Kind, fonts: u64, bytes: &[u8]) -> Option<Key> {
-        (self.max_bytes != 0).then(|| Key::new(kind, fonts, self.hashes.hash_one(bytes)))
+        (self.max_bytes != 0)
+            .then(|| Key::new(kind, fonts, self.hashes.hash_one(bytes), bytes.len()))
     }
 
     pub(super) fn find(&self, key: Key, bytes: &[u8]) -> Option<Asset> {
-        self.state().find(key, bytes)
+        let entry = self.entry(key)?;
+        (entry.source.as_slice() == bytes).then(|| self.use_entry(&entry))
     }
 
     /// Checks for a batching barrier without changing the order of cache accesses.
     pub(super) fn contains(&self, key: Key, bytes: &[u8]) -> bool {
-        self.state()
-            .entries
-            .get(&key)
+        self.entry(key)
             .is_some_and(|entry| entry.source.as_slice() == bytes)
     }
 
     /// The cached bytes of all entries, approximately.
     pub(crate) fn bytes(&self) -> usize {
-        self.state().bytes
+        self.budget
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .bytes
     }
 
-    fn state(&self) -> MutexGuard<'_, State> {
-        // The state stays consistent even if a holder panicked: every
-        // update completes before the lock is released.
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    fn shard(&self, key: Key) -> &Shard {
+        &self.shards[(key.hash >> 32) as usize % self.shards.len()]
+    }
+
+    fn entry(&self, key: Key) -> Option<Arc<Entry>> {
+        self.shard(key)
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key)
+            .cloned()
+    }
+
+    fn use_entry(&self, entry: &Entry) -> Asset {
+        // A hit can race with eviction. Its Arc pins these bytes and only
+        // this entry's timestamp is changed, even if the key was reused.
+        entry.last_used.fetch_max(
+            self.clock.fetch_add(1, Ordering::Relaxed),
+            Ordering::Relaxed,
+        );
+        entry.asset.clone()
     }
 
     pub(super) fn insert(&self, key: Key, source: Arc<Vec<u8>>, asset: Asset) -> Asset {
@@ -160,83 +200,61 @@ impl AssetCache {
             .cost()
             .saturating_add(source.capacity() - source.len())
             .saturating_add(ENTRY_OVERHEAD);
-        let mut state = self.state();
-        // Another render may have read the same bytes meanwhile.
-        if let Some(existing) = state.find(key, &source) {
-            return existing;
+        let mut budget = self.budget.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(existing) = self.entry(key) {
+            // Another render may have decoded the bytes. A different
+            // source with the same key is decoded independently.
+            drop(budget);
+            return if existing.source.as_slice() == source.as_slice() {
+                self.use_entry(&existing)
+            } else {
+                asset
+            };
         }
         // Parsed with fonts that a registration has replaced since.
-        let stale = key.kind.uses_fonts() && key.fonts < state.fonts;
-        // A different source with the same hash is decoded independently.
-        if cost > self.max_bytes || stale || state.entries.contains_key(&key) {
+        let stale = key.kind.uses_fonts() && key.fonts < budget.fonts;
+        if cost > self.max_bytes || stale {
             return asset;
         }
-        while state.bytes > self.max_bytes - cost {
-            let Some(oldest) = state.oldest else { break };
-            state.remove(oldest);
+        while budget.bytes > self.max_bytes - cost {
+            if !self.evict(&mut budget) {
+                return asset;
+            }
         }
-        state.entries.insert(
-            key,
-            Entry {
-                source,
-                asset: asset.clone(),
-                cost,
-                older: None,
-                newer: None,
-            },
-        );
-        state.bytes += cost;
-        state.append(key);
+        let timestamp = self.clock.fetch_add(1, Ordering::Relaxed);
+        let entry = Arc::new(Entry {
+            source,
+            asset: asset.clone(),
+            cost,
+            last_used: AtomicU64::new(timestamp),
+        });
+        self.shard(key)
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key, entry);
+        budget.bytes += cost;
+        budget.oldest.push(Reverse((timestamp, key)));
         asset
     }
-}
 
-impl State {
-    fn find(&mut self, key: Key, bytes: &[u8]) -> Option<Asset> {
-        let entry = self.entries.get(&key)?;
-        if entry.source.as_slice() != bytes {
-            return None;
+    fn evict(&self, budget: &mut Budget) -> bool {
+        // Treat hits during this eviction as equally recent. Busy readers
+        // cannot keep moving the oldest entry away from the heap root.
+        let cutoff = self.clock.load(Ordering::Relaxed);
+        while let Some(Reverse((timestamp, key))) = budget.oldest.pop() {
+            let mut shard = self.shard(key).write().unwrap_or_else(PoisonError::into_inner);
+            let Some(entry) = shard.get(&key) else {
+                continue;
+            };
+            let last_used = entry.last_used.load(Ordering::Relaxed).min(cutoff);
+            if last_used > timestamp {
+                budget.oldest.push(Reverse((last_used, key)));
+            } else if let Some(entry) = shard.remove(&key) {
+                budget.bytes -= entry.cost;
+                return true;
+            }
         }
-        let asset = entry.asset.clone();
-        if self.newest != Some(key) {
-            let (older, newer) = (entry.older, entry.newer);
-            self.unlink(older, newer);
-            self.append(key);
-        }
-        Some(asset)
-    }
-
-    fn remove(&mut self, key: Key) {
-        if let Some(entry) = self.entries.remove(&key) {
-            self.unlink(entry.older, entry.newer);
-            self.bytes -= entry.cost;
-        }
-    }
-
-    fn unlink(&mut self, older: Option<Key>, newer: Option<Key>) {
-        if let Some(entry) = older.and_then(|key| self.entries.get_mut(&key)) {
-            entry.newer = newer;
-        } else {
-            self.oldest = newer;
-        }
-        if let Some(entry) = newer.and_then(|key| self.entries.get_mut(&key)) {
-            entry.older = older;
-        } else {
-            self.newest = older;
-        }
-    }
-
-    fn append(&mut self, key: Key) {
-        if let Some(entry) = self.newest.and_then(|last| self.entries.get_mut(&last)) {
-            entry.newer = Some(key);
-        } else {
-            self.oldest = Some(key);
-        }
-        if let Some(entry) = self.entries.get_mut(&key) {
-            entry.older = self.newest;
-            entry.newer = None;
-        }
-        self.newest = Some(key);
+        false
     }
 }
 
