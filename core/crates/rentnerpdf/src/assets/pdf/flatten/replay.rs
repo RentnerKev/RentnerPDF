@@ -55,15 +55,32 @@ impl ReplayCache {
     }
 }
 
+/// A complete survey recording awaiting the caller's per-render checks.
+pub(crate) struct Pending<'a>(pub(super) Claim<'a>, pub(super) Recorder);
+
+impl Pending<'_> {
+    pub(crate) fn publish(self) {
+        self.0.finish(Some(self.1));
+    }
+}
+
 /// One render can record. Other renders continue drawing independently.
 pub(crate) struct Claim<'a>(&'a ReplayCache);
 
 impl Claim<'_> {
     pub(crate) fn start(&self) -> Recorder {
+        self.start_with_limit(self.0.capacity)
+    }
+
+    pub(super) fn start_with_limit(&self, bytes: usize) -> Recorder {
         Recorder {
             ops: Vec::new(),
             // Account for Vec's minimum capacity as well as growth below.
-            left: self.0.capacity.saturating_sub(4 * size_of::<Op>()),
+            left: self
+                .0
+                .capacity
+                .min(bytes)
+                .saturating_sub(4 * size_of::<Op>()),
         }
     }
 

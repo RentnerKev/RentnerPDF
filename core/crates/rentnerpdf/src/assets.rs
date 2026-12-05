@@ -377,7 +377,7 @@ impl Loader<'_> {
     #[cfg(feature = "letterhead-redraw")]
     fn redraw(&mut self, pdf: &PdfAsset, page: usize, standard: &str) -> Result<(), Error> {
         let limits = self.context.limits;
-        let facts = pdf.redraw_facts(
+        let (facts, pending) = pdf.redraw_facts(
             page,
             self.remaining_letterhead_work,
             limits.max_letterhead_parse_bytes,
@@ -401,6 +401,10 @@ impl Loader<'_> {
             limits.max_total_image_pixels,
         )?;
         self.assets.remaining_image_pixels -= facts.pixels;
+        if let Some(recording) = pending {
+            self.context.cancel.check()?;
+            recording.publish();
+        }
         Ok(())
     }
 
