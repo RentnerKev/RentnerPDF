@@ -488,33 +488,37 @@ impl Engine {
     /// Runs `job` on one of the engine's render threads and returns at
     /// once. At most [`Engine::threads`] jobs run at the same time; the
     /// others wait in arrival order. The Node-API binding renders on these
-    /// threads, so renders never block the caller and never oversubscribe
-    /// the cores. A job should catch its own panics; a panicking job does
-    /// not take its thread down.
+    /// threads, so renders do not block the caller. Concurrent renders use
+    /// their calling threads. Each job should catch its own panics. The
+    /// worker survives a panic.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn spawn(self: &Arc<Self>, job: impl FnOnce(&Self) + Send + 'static) {
         let engine = Arc::clone(self);
         self.workers.spawn(Box::new(move || job(&engine)));
     }
 
-    /// The pool for a render's work units, created on first use.
-    fn parallel(&self) -> Parallel<'_> {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let pool = self.pool.get_or_init(|| {
-                if self.threads < 2 {
-                    return None;
-                }
-                rayon::ThreadPoolBuilder::new()
-                    .num_threads(self.threads)
-                    .thread_name(|index| format!("rentnerpdf-work-{index}"))
-                    .build()
-                    .ok()
-            });
-            Parallel::new(pool.as_ref())
+    /// Selects the pool when dispatching work. Concurrent renders use
+    /// their calling threads. Only an actual pool initialization is cached.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn parallel_pool(&self) -> Option<&rayon::ThreadPool> {
+        if self.threads < 2 || self.active.load(Ordering::Relaxed) > 1 {
+            return None;
         }
-        #[cfg(target_arch = "wasm32")]
-        Parallel::default()
+        if let Some(pool) = self.pool.get() {
+            return pool.as_ref();
+        }
+        let pool = self.pool.get_or_init(|| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(self.threads)
+                .thread_name(|index| format!("rentnerpdf-work-{index}"))
+                .build()
+                .ok()
+        });
+        // Another render may have started while the pool was being created.
+        if self.active.load(Ordering::Relaxed) > 1 {
+            return None;
+        }
+        pool.as_ref()
     }
 
     fn text_context<'a>(
@@ -551,8 +555,9 @@ impl Engine {
     /// The same input, assets and fonts always produce the same bytes,
     /// whatever the thread count and the state of the caches. The render
     /// runs on the calling thread and hands independent work to the
-    /// engine's pool. It uses the engine's fonts as they are when it starts
-    /// (see [`Engine::fonts`]), or the set of [`RenderInput::with_fonts`].
+    /// engine's pool while it is the only active render. It uses the fonts
+    /// available at the start (see [`Engine::fonts`]) or the set provided by
+    /// [`RenderInput::with_fonts`].
     ///
     /// # Errors
     ///
@@ -614,7 +619,10 @@ impl Engine {
             .transpose()?;
         let tagging_warnings = crate::tagging::check(&document, self.strict)?;
         cancel.check()?;
-        let parallel = self.parallel();
+        #[cfg(not(target_arch = "wasm32"))]
+        let parallel = Parallel::for_engine(self);
+        #[cfg(target_arch = "wasm32")]
+        let parallel = Parallel::default();
         let (assets, asset_warnings) = assets::load(
             &document,
             assets,
@@ -655,5 +663,47 @@ impl Engine {
             warnings,
             diagnostics: output.diagnostics,
         })
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::{Active, Engine, EngineOptions, NonZeroUsize, Parallel, Threads};
+
+    #[test]
+    fn each_dispatch_uses_the_pool_only_when_the_render_is_alone() {
+        let engine = Engine::new(EngineOptions {
+            threads: Threads::Count(NonZeroUsize::new(2).expect("positive thread count")),
+            ..EngineOptions::default()
+        })
+        .expect("valid engine options");
+        let parallel = Parallel::for_engine(&engine);
+        let _first = Active::new(&engine.active);
+        let caller = std::thread::current().id();
+        let items = [(); 64];
+        let expensive = || parallel.map_expensive(&items[..2], |_| std::thread::current().id());
+        let map = || parallel.map(&items, || (), |_, _| std::thread::current().id());
+
+        {
+            let _second = Active::new(&engine.active);
+            assert!(!parallel.is_enabled());
+            assert!(expensive().iter().all(|&thread| thread == caller));
+            assert!(map().iter().all(|&thread| thread == caller));
+            assert!(engine.pool.get().is_none());
+        }
+
+        assert!(parallel.is_enabled());
+        assert!(expensive().iter().all(|&thread| thread != caller));
+        assert!(map().iter().all(|&thread| thread != caller));
+
+        {
+            let _second = Active::new(&engine.active);
+            assert!(!parallel.is_enabled());
+            assert!(expensive().iter().all(|&thread| thread == caller));
+            assert!(map().iter().all(|&thread| thread == caller));
+        }
+
+        assert!(parallel.is_enabled());
+        assert!(expensive().iter().all(|&thread| thread != caller));
     }
 }
