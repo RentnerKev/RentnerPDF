@@ -93,7 +93,7 @@ struct Laid {
     /// What placeholders show on each page.
     facts: super::fields::Facts,
     /// Headers and footers, painted per page.
-    regions: Option<super::regions::RegionPaint>,
+    regions: Option<super::regions::RegionMeasurements>,
 }
 
 /// One line or atomic box on a page: the units pagination places.
@@ -135,16 +135,31 @@ impl Laid {
     /// The display list, with headers and footers (once per `Laid`).
     fn display(&mut self) -> crate::display::DisplayList {
         let regions = self.regions.take().expect("painted once");
-        super::paint::paint(
+        let text_limits = Limits::default();
+        let text = text_context(FONTS.registry(), &text_limits);
+        let (anchors, outline) = super::placements::navigation(
             &self.tree,
             &self.pagination,
-            &[],
-            regions,
-            &self.facts,
-            text_context(FONTS.registry(), &Limits::default()),
-            None,
+            regions.positions,
+            text.cancel,
         )
-        .expect("paint")
+        .expect("navigation");
+        let mut pages = Vec::new();
+        super::paint::paint(
+            &mut self.tree,
+            &self.pagination,
+            &[],
+            &self.facts,
+            text,
+            None,
+            &mut |_, page| pages.push(page.clone()),
+        )
+        .expect("paint");
+        crate::display::DisplayList {
+            pages,
+            anchors,
+            outline,
+        }
     }
 
     fn page_count(&self) -> usize {

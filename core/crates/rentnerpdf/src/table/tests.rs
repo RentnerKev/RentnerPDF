@@ -29,3 +29,27 @@ fn formats_minor_units_with_separators() {
     };
     assert_eq!(format_value(-123_456_789, Some(&dollars)), "-$1,234,567.89");
 }
+
+#[test]
+fn formats_magnitudes_on_both_sides_of_the_u64_limit() {
+    let bound = i128::from(u64::MAX);
+    for value in [
+        i128::MIN,
+        i128::MAX,
+        i128::from(i64::MIN),
+        bound,
+        -bound,
+        bound + 1,
+        -bound - 1,
+    ] {
+        assert_eq!(format_value(value, None), value.to_string());
+    }
+    assert_eq!(
+        format_value(-bound, Some(&euro())),
+        "-184.467.440.737.095.516,15 €"
+    );
+    assert_eq!(
+        format_value(-bound - 1, Some(&euro())),
+        "-184.467.440.737.095.516,16 €"
+    );
+}

@@ -38,7 +38,7 @@ fn column_widths(style: &TableStyle, columns: usize) -> Box<[ColumnWidth]> {
     }
 }
 
-impl Builder<'_> {
+impl<'a> Builder<'a> {
     /// Builds the box of `table`, child `index` of `parent`, with its rows,
     /// cells and generated rows.
     pub(super) fn table<'s>(
@@ -166,7 +166,7 @@ impl Builder<'_> {
                 BoxKind::Container,
             )?;
             if self.tagged {
-                self.tree.node_mut(cell_id).tag = Some(Box::new(BoxTag::cell(cell)));
+                self.tree.node_mut(cell_id).extras_mut().tag = Some(Box::new(BoxTag::cell(cell)));
             }
             let cell_lang = cell.lang.as_deref().or(lang);
             let format = table
@@ -175,8 +175,8 @@ impl Builder<'_> {
                 .and_then(|column| column.format.as_ref());
             if let Some(text) = value_text(cell, format) {
                 let text_style = styles.next().ok_or_else(out_of_step)?;
-                let text_id = self.text_box(cell_id, &text, text_style, cell_lang)?;
-                self.tree.node_mut(text_id).generated = Some(".value");
+                let text_id = self.text_box(cell_id, Cow::Owned(text), text_style, cell_lang)?;
+                self.tree.node_mut(text_id).extras_mut().generated = Some(".value");
                 self.tree.node_mut(cell_id).children = vec![text_id];
             } else {
                 self.children(cell_id, &cell.children, styles, cell_lang)?;
@@ -220,7 +220,7 @@ impl Builder<'_> {
                 0,
                 BoxKind::Container,
             )?;
-            self.tree.node_mut(row_id).generated = Some(".runningTotals");
+            self.tree.node_mut(row_id).extras_mut().generated = Some(".runningTotals");
             let mut cells = Vec::with_capacity(plan.len());
             for (index, cell) in plan.iter().enumerate() {
                 let cell_style = styles.next().ok_or_else(out_of_step)?;
@@ -243,7 +243,8 @@ impl Builder<'_> {
                         .unwrap_or(""),
                     TotalsContent::Empty => "",
                 };
-                let text_id = self.text_box(cell_id, text, text_style, lang)?;
+                let text_id =
+                    self.text_box(cell_id, Cow::Owned(text.to_owned()), text_style, lang)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
                 let align = self
                     .pools
@@ -284,7 +285,7 @@ impl Builder<'_> {
     fn text_box(
         &mut self,
         parent: BoxId,
-        text: &str,
+        text: Cow<'a, str>,
         style: &NodeStyle,
         lang: Option<&str>,
     ) -> Result<BoxId, Error> {
@@ -304,7 +305,7 @@ impl Builder<'_> {
         )?;
         self.pending.push(PendingText {
             id,
-            text: text.to_owned(),
+            text,
             at: PendingPath::Parent(parent),
         });
         Ok(id)
@@ -328,7 +329,7 @@ struct Built<'a, Styles> {
     cells: Vec<TableCell>,
 }
 
-impl Builder<'_> {
+impl<'a> Builder<'a> {
     /// Builds the rows of the data table `table` (box `id`) and makes it a
     /// table box; see the module documentation.
     #[allow(clippy::too_many_arguments)]
@@ -388,11 +389,12 @@ impl Builder<'_> {
                     });
                 }
                 DataRow::Header => {
-                    let headers = table.columns.iter().map(|column| {
-                        std::borrow::Cow::Borrowed(column.header.as_deref().unwrap_or(""))
-                    });
+                    let headers = table
+                        .columns
+                        .iter()
+                        .map(|column| Cow::Owned(column.header.clone().unwrap_or_default()));
                     let row = self.data_row(0, Section::Header, headers, None, &mut built)?;
-                    self.tree.node_mut(row).generated = Some(".columns");
+                    self.tree.node_mut(row).extras_mut().generated = Some(".columns");
                 }
                 DataRow::Data(row) => {
                     let texts = table
@@ -410,7 +412,7 @@ impl Builder<'_> {
                         &mut built,
                     )?;
                     if elements {
-                        self.tree.node_mut(row_id).generated = Some(DATA_ROW);
+                        self.tree.node_mut(row_id).extras_mut().generated = Some(DATA_ROW);
                     }
                     // The values of `sum` columns feed the running totals.
                     let cells = built.rows.last().map_or(0..0, |last| last.cells.clone());
@@ -468,11 +470,11 @@ impl Builder<'_> {
     /// One row of a data table with a cell per column showing `texts`, or
     /// a body row's custom cell of the column in `custom`; `index` is the
     /// body row.
-    fn data_row<'s, 't>(
+    fn data_row<'s>(
         &mut self,
         index: usize,
         section: Section,
-        texts: impl Iterator<Item = std::borrow::Cow<'t, str>>,
+        texts: impl Iterator<Item = Cow<'a, str>>,
         body: Option<(&TableNode, &[NodeStyle])>,
         built: &mut Built<'_, impl Iterator<Item = &'s NodeStyle>>,
     ) -> Result<BoxId, Error> {
@@ -511,9 +513,10 @@ impl Builder<'_> {
                 BoxKind::Container,
             )?;
             if let Some(cell) = custom_cell {
-                self.tree.node_mut(cell_id).generated = Some(CUSTOM_CELL);
+                let extras = self.tree.node_mut(cell_id).extras_mut();
+                extras.generated = Some(CUSTOM_CELL);
                 if self.tagged {
-                    self.tree.node_mut(cell_id).tag = Some(Box::new(BoxTag::cell(cell)));
+                    extras.tag = Some(Box::new(BoxTag::cell(cell)));
                 }
             }
             let lang = custom_cell
@@ -529,7 +532,7 @@ impl Builder<'_> {
                 .ok_or_else(out_of_step)?;
                 // Empty cells have no line box, like an empty HTML cell.
                 if !text.is_empty() {
-                    let text_id = self.text_box(cell_id, &text, text_style, lang)?;
+                    let text_id = self.text_box(cell_id, text, text_style, lang)?;
                     self.tree.node_mut(cell_id).children = vec![text_id];
                 }
             }
@@ -585,7 +588,7 @@ impl Builder<'_> {
             0,
             BoxKind::Container,
         )?;
-        self.tree.node_mut(row_id).generated = Some(".totals");
+        self.tree.node_mut(row_id).extras_mut().generated = Some(".totals");
         let visual = built.rows.len();
         let start = built.cells.len();
         for (index, cell) in plan.iter().enumerate() {
@@ -610,7 +613,7 @@ impl Builder<'_> {
                 TotalsContent::Empty => String::new(),
             };
             if !text.is_empty() {
-                let text_id = self.text_box(cell_id, &text, text_style, built.lang)?;
+                let text_id = self.text_box(cell_id, Cow::Owned(text), text_style, built.lang)?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
             }
             let align = self
@@ -653,14 +656,12 @@ fn cell_text<'c>(
     column: &TableColumn,
     row: usize,
     channel: &'c crate::channel::Channel,
-) -> std::borrow::Cow<'c, str> {
+) -> Cow<'c, str> {
     if let Some(range) = column.text {
-        return std::borrow::Cow::Borrowed(channel.text(range, row));
+        return Cow::Borrowed(channel.text(range, row));
     }
     match column.values.and_then(|range| channel.value(range, row)) {
-        Some(value) => {
-            std::borrow::Cow::Owned(format_value(i128::from(value), column.format.as_ref()))
-        }
-        None => std::borrow::Cow::Borrowed(""),
+        Some(value) => Cow::Owned(format_value(i128::from(value), column.format.as_ref())),
+        None => Cow::Borrowed(""),
     }
 }

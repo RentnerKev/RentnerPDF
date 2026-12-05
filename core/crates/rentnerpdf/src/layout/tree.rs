@@ -2,7 +2,9 @@
 //! arena (D-11) built in document pre-order, so a parent's id is always
 //! smaller than its children's.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -37,20 +39,23 @@ type MarkerAssignment = (usize, Arc<str>);
 
 /// Index of a node in the [`BoxTree`] arena.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct BoxId(u32);
+pub(crate) struct BoxId(NonZeroU32);
 
 impl BoxId {
     pub(super) fn index(self) -> usize {
-        self.0 as usize
+        (self.0.get() - 1) as usize
     }
 
     pub(super) fn from_index(index: usize) -> Self {
-        Self(u32::try_from(index).unwrap_or(u32::MAX))
+        let encoded = u32::try_from(index)
+            .ok()
+            .and_then(|index| NonZeroU32::new(index.checked_add(1)?));
+        Self(encoded.unwrap_or(NonZeroU32::MAX))
     }
 
     pub(super) fn from_node(node: NodeId) -> Self {
         // Every NodeId the layout algorithms see was created from a BoxId.
-        Self(u32::try_from(usize::from(node)).unwrap_or(u32::MAX))
+        Self::from_index(usize::from(node))
     }
 }
 
@@ -142,41 +147,81 @@ pub(super) struct BoxNode {
     /// Position among the IR parent's children (the page index for roots),
     /// for IR paths in errors and diagnostics.
     pub(super) child_index: u32,
-    /// Set for boxes the engine generates instead of an IR node: the path
-    /// suffix after the parent's path (`.value`, `.runningTotals`).
-    pub(super) generated: Option<&'static str>,
     /// Vertical offset of the in-flow children when painting: the free
     /// space above a table cell's content (`vertical-align`).
     pub(super) content_offset: f32,
     pub(super) breaks: Breaks,
     /// Background and borders; `None` when the box paints neither, as
-    /// most boxes do. Rare properties live out of line, so the arena stays
-    /// small.
+    /// most boxes do.
     pub(super) decoration: Option<Box<Decoration>>,
-    /// `position: relative` insets, applied when painting.
-    pub(super) relative: Option<Box<[LengthOrAuto; 4]>>,
     pub(super) font_size: f32,
     /// Unrounded layout from Taffy, relative to the parent's border box
     /// (relative to the containing block for absolutely positioned boxes).
     pub(super) layout: taffy::Layout,
-    /// Absolutely positioned boxes whose containing block this node is.
-    pub(super) hoisted: Vec<NodeId>,
     /// How pagination treats the box; set after sizing.
     pub(super) flow: Flow,
-    /// Anchor, link and outline entry of the box, if it has any.
-    pub(super) nav: Option<Box<Navigation>>,
-    /// Running markers the box sets where it starts: marker name (an index
-    /// into [`BoxTree::marker_names`]) and value.
-    pub(super) markers: Option<Box<[MarkerAssignment]>>,
     /// Whether the box or a descendant sets markers or has text with
     /// placeholders, so the walk after pagination visits it.
     pub(super) dynamic: bool,
+    extras: Option<Box<BoxExtras>>,
+}
+
+/// Properties used by relatively few nodes. Allocate them on first use.
+#[derive(Default)]
+struct BoxExtras {
+    /// Absolutely positioned boxes whose containing block this node is.
+    hoisted: Vec<NodeId>,
+    nav: Option<Box<Navigation>>,
+    markers: Option<Box<[MarkerAssignment]>>,
     /// Tagged documents: the role, alt text, language and header scope of
     /// the box's IR node; `None` for generated boxes and untagged documents.
-    pub(super) tag: Option<Box<BoxTag>>,
+    tag: Option<Box<BoxTag>>,
+    relative: Option<Box<[LengthOrAuto; 4]>>,
+    /// IR path suffix used by generated boxes.
+    generated: Option<&'static str>,
 }
 
 impl BoxNode {
+    fn extras_mut(&mut self) -> &mut BoxExtras {
+        self.extras.get_or_insert_with(Box::default)
+    }
+
+    pub(super) fn nav(&self) -> Option<&Navigation> {
+        self.extras.as_ref()?.nav.as_deref()
+    }
+
+    pub(super) fn tag(&self) -> Option<&BoxTag> {
+        self.extras.as_ref()?.tag.as_deref()
+    }
+
+    pub(super) fn markers(&self) -> Option<&[MarkerAssignment]> {
+        self.extras.as_ref()?.markers.as_deref()
+    }
+
+    pub(super) fn relative(&self) -> Option<&[LengthOrAuto; 4]> {
+        self.extras.as_ref()?.relative.as_deref()
+    }
+
+    pub(super) fn generated(&self) -> Option<&'static str> {
+        self.extras.as_ref()?.generated
+    }
+
+    pub(super) fn hoisted(&self) -> &[NodeId] {
+        self.extras.as_ref().map_or(&[], |extras| &extras.hoisted)
+    }
+
+    pub(super) fn clear_hoisted(&mut self) {
+        if let Some(extras) = &mut self.extras {
+            extras.hoisted.clear();
+        }
+    }
+
+    pub(super) fn extend_hoisted(&mut self, hoisted: &[NodeId]) {
+        if !hoisted.is_empty() {
+            self.extras_mut().hoisted.extend_from_slice(hoisted);
+        }
+    }
+
     pub(super) fn is_out_of_flow(&self) -> bool {
         self.style.position == taffy::Position::Absolute
     }
@@ -316,7 +361,7 @@ impl BoxTree {
         loop {
             let node = self.node(current);
             let mut parent = node.parent;
-            match node.generated {
+            match node.generated() {
                 Some(DATA_ROW) => {
                     steps.push(PathStep::Named(format!(".rows[{}]", node.child_index)))
                 }
@@ -398,7 +443,7 @@ struct Builder<'a> {
     fonts: &'a FontRegistry,
     assets: &'a Assets,
     /// Text leaves to shape once the tree is built, in document order.
-    pending: Vec<PendingText>,
+    pending: Vec<PendingText<'a>>,
     /// Marker names to their index.
     names: HashMap<String, usize>,
     /// The template being built.
@@ -427,9 +472,9 @@ struct StyleKey {
 }
 
 /// A text leaf waiting for its text to be shaped.
-struct PendingText {
+struct PendingText<'a> {
     id: BoxId,
-    text: String,
+    text: Cow<'a, str>,
     /// Where an error of the text points.
     at: PendingPath,
 }
@@ -634,7 +679,7 @@ impl Builder<'_> {
             }
             set.push((name, value));
         }
-        self.tree.node_mut(id).markers = Some(set.into_boxed_slice());
+        self.tree.node_mut(id).extras_mut().markers = Some(set.into_boxed_slice());
         self.mark_dynamic(id);
     }
 
@@ -692,7 +737,7 @@ impl Builder<'_> {
         // between threads.
         let jobs: Vec<(Option<&TextLeaf>, &str)> = pending
             .iter()
-            .map(|job| (self.tree.node(job.id).text(), job.text.as_str()))
+            .map(|job| (self.tree.node(job.id).text(), job.text.as_ref()))
             .collect();
         let results = parallel.map(
             &jobs,
@@ -806,7 +851,7 @@ impl Builder<'_> {
                     // The path of an error needs the node's place in the tree.
                     self.pending.push(PendingText {
                         id,
-                        text: initial,
+                        text: Cow::Owned(initial),
                         at: PendingPath::Child { parent, index },
                     });
                     if has_fields {
@@ -878,9 +923,11 @@ impl Builder<'_> {
                 Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };
             let node = self.tree.node_mut(id);
-            node.nav = navigation::of(child);
+            if let Some(nav) = navigation::of(child) {
+                node.extras_mut().nav = Some(nav);
+            }
             if self.tagged {
-                node.tag = Some(Box::new(BoxTag::of(child)));
+                node.extras_mut().tag = Some(Box::new(BoxTag::of(child)));
             }
             ids.push((id, self.pools.computed(style.computed).order.unwrap_or(0)));
         }
@@ -924,9 +971,14 @@ impl Builder<'_> {
         child_index: usize,
         kind: BoxKind,
     ) -> Result<BoxId, Error> {
-        let id = u32::try_from(self.tree.nodes.len())
-            .map(BoxId)
-            .map_err(|_| Error::new(ErrorCode::LimitExceeded, "too many layout boxes"))?;
+        let id = BoxId::from_index(self.tree.nodes.len());
+        // Keep the saturated encoding out of the arena.
+        if id.0 == NonZeroU32::MAX {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                "too many layout boxes",
+            ));
+        }
         let taffy_style = self.taffy_style(style, role);
         let computed = self.pools.computed(style.computed);
         let relative = (computed.position == Some(Position::Relative)).then(|| {
@@ -951,19 +1003,19 @@ impl Builder<'_> {
             children: Vec::new(),
             parent,
             child_index: u32::try_from(child_index).unwrap_or(u32::MAX),
-            generated: None,
             content_offset: 0.0,
             breaks: Breaks::from_style(style, computed),
             decoration: decoration.map(Box::new),
-            relative: relative.map(Box::new),
             font_size: style.font_size,
             layout: taffy::Layout::with_order(0),
-            hoisted: Vec::new(),
             flow: Flow::default(),
-            nav: None,
-            markers: None,
             dynamic: false,
-            tag: None,
+            extras: relative.map(|relative| {
+                Box::new(BoxExtras {
+                    relative: Some(Box::new(relative)),
+                    ..BoxExtras::default()
+                })
+            }),
         });
         Ok(id)
     }

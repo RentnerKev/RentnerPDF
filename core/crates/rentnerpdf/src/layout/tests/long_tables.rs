@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::super::paginate::FragmentKind;
 use super::{Laid, assert_close, invariants, lay_out};
-use crate::display::{DisplayItem, DisplayList};
+use crate::display::DisplayList;
 
 fn text(text: &str) -> Value {
     json!({ "t": "text", "text": text })
@@ -38,10 +38,8 @@ fn document(height: f32, children: Vec<Value>) -> String {
 fn glyphs(list: &DisplayList, text: &str) -> Vec<(usize, f32, f32)> {
     let mut found = Vec::new();
     for (index, page) in list.pages.iter().enumerate() {
-        for item in &page.items {
-            if let DisplayItem::Glyphs(run) = item
-                && run.text == text
-            {
+        for run in page.glyph_runs() {
+            if run.text == text {
                 found.push((index, run.x, run.baseline));
             }
         }

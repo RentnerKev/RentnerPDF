@@ -162,6 +162,7 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                     );
                 }
                 DisplayItem::Glyphs(run) => {
+                    let run = page.glyphs.get(run);
                     let mut face = faces.get(run.font.id.index()).map_or_else(
                         || format!("font {}", run.font.id.index()),
                         |face| {

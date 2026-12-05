@@ -6,6 +6,7 @@
 //! and footers are laid out on their own, again for every page when their
 //! texts have placeholders.
 
+use std::ops::Range;
 use std::rc::Rc;
 
 use taffy::{
@@ -25,17 +26,96 @@ use super::tree::{BoxId, BoxKind, BoxTree};
 const CACHE_BLOCK_LEN: usize = 1024;
 
 #[cfg(not(any(target_arch = "wasm32", test)))]
-pub(super) type LayoutCaches = Vec<taffy::Cache>;
+type CacheEntries = Vec<taffy::Cache>;
+
+#[derive(Default)]
+pub(super) struct LayoutCaches {
+    /// Dense cache slots in tree order when any node skips caching.
+    slots: Option<Vec<u32>>,
+    /// First node in the cache (zero during document layout).
+    first_node: usize,
+    region_only: bool,
+    entries: CacheEntries,
+}
+
+impl LayoutCaches {
+    const SKIPPED: u32 = u32::MAX;
+
+    fn new(node_count: usize, mut slots: Option<Vec<u32>>) -> Self {
+        let count = if let Some(slots) = &mut slots {
+            // BoxId bounds the number of tree nodes to u32::MAX.
+            let mut count = 0;
+            for slot in slots {
+                if *slot != Self::SKIPPED {
+                    *slot = count;
+                    count += 1;
+                }
+            }
+            count as usize
+        } else {
+            node_count
+        };
+        #[cfg(not(any(target_arch = "wasm32", test)))]
+        let entries = std::iter::repeat_with(taffy::Cache::new)
+            .take(count)
+            .collect();
+        #[cfg(any(target_arch = "wasm32", test))]
+        let entries = CacheEntries::new(count);
+        Self {
+            slots,
+            first_node: 0,
+            region_only: false,
+            entries,
+        }
+    }
+
+    pub(super) fn is_skipped(&self, index: usize) -> bool {
+        self.slots.as_ref().and_then(|slots| slots.get(index)) == Some(&Self::SKIPPED)
+    }
+
+    fn slot(&self, index: usize) -> Option<usize> {
+        match &self.slots {
+            Some(slots) => slots.get(index).map(|&slot| slot as usize),
+            None => index.checked_sub(self.first_node),
+        }
+    }
+
+    fn get(&self, index: usize) -> Option<&taffy::Cache> {
+        self.entries.get(self.slot(index)?)
+    }
+
+    fn get_mut(&mut self, index: usize) -> Option<&mut taffy::Cache> {
+        let slot = self.slot(index)?;
+        self.entries.get_mut(slot)
+    }
+
+    fn clear_range(&mut self, range: Range<usize>) {
+        #[cfg(not(any(target_arch = "wasm32", test)))]
+        if self.slots.is_none() {
+            let local = range.start.saturating_sub(self.first_node)
+                ..range.end.saturating_sub(self.first_node);
+            for cache in self.entries.get_mut(local).unwrap_or(&mut []) {
+                cache.clear();
+            }
+            return;
+        }
+        for index in range {
+            if let Some(cache) = self.get_mut(index) {
+                cache.clear();
+            }
+        }
+    }
+}
 
 #[cfg(any(target_arch = "wasm32", test))]
 #[derive(Default)]
-pub(super) struct LayoutCaches {
+struct CacheEntries {
     first: Box<[taffy::Cache]>,
     rest: Vec<Box<[taffy::Cache]>>,
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
-impl LayoutCaches {
+impl CacheEntries {
     fn new(count: usize) -> Self {
         let block = |len| {
             std::iter::repeat_with(taffy::Cache::new)
@@ -117,14 +197,21 @@ impl BoxTree {
             .and_then(|template| self.templates.get(template))
             .map_or(0.0, |template| template.width);
         let range = root.index()..end;
-        #[cfg(not(any(target_arch = "wasm32", test)))]
-        for cache in self.caches.get_mut(range.clone()).unwrap_or(&mut []) {
-            cache.clear();
+        // After pagination only regions can need Taffy again. Keep one
+        // bounded cache for the active region instead of the full tree.
+        if self.caches.region_only {
+            if self
+                .caches
+                .entries
+                .get(range.len().saturating_sub(1))
+                .is_none()
+            {
+                self.caches = LayoutCaches::new(range.len(), None);
+                self.caches.region_only = true;
+            }
+            self.caches.first_node = range.start;
         }
-        #[cfg(any(target_arch = "wasm32", test))]
-        for node in range.clone() {
-            self.cache_clear(node.into());
-        }
+        self.caches.clear_range(range.clone());
         compute_root_layout(
             self,
             root.into(),
@@ -163,32 +250,40 @@ impl BoxTree {
 
     /// Forgets every cached measurement, for another layout pass.
     pub(super) fn clear_caches(&mut self) {
-        for cache in self.caches.iter_mut() {
+        for cache in self.caches.entries.iter_mut() {
             cache.clear();
         }
     }
 
-    /// Creates an empty measurement cache for every box.
+    /// Creates empty measurement caches for boxes that Taffy sizes.
     pub(super) fn create_caches(&mut self) {
-        #[cfg(not(any(target_arch = "wasm32", test)))]
-        let caches = std::iter::repeat_with(taffy::Cache::new)
-            .take(self.nodes.len())
-            .collect();
-        #[cfg(any(target_arch = "wasm32", test))]
-        let caches = LayoutCaches::new(self.nodes.len());
-        self.caches = caches;
+        self.caches = self.table_layout_caches(true);
+    }
+
+    pub(super) fn table_layout_caches(&self, simple_cells: bool) -> LayoutCaches {
+        let count = self.nodes.len();
+        let mut slots = None;
+        if simple_cells {
+            self.visit_simple_cell_boxes(|id| {
+                slots.get_or_insert_with(|| vec![0; count])[id.index()] = LayoutCaches::SKIPPED;
+            });
+        }
+        LayoutCaches::new(count, slots)
     }
 
     /// Frees the measurement caches once layout is done: a cache is larger
     /// than the rest of its box, and painting a large document needs the
     /// memory for its display list.
     pub(super) fn drop_caches(&mut self) {
-        self.caches = LayoutCaches::default();
+        self.caches = LayoutCaches {
+            region_only: true,
+            ..LayoutCaches::default()
+        };
     }
 
     /// Breaks the text leaves of `range` into lines at their final content
     /// width.
-    fn set_text_widths(&mut self, range: std::ops::Range<usize>) {
+    fn set_text_widths(&mut self, range: Range<usize>) {
         for node in self.nodes.get_mut(range).unwrap_or(&mut []) {
             let layout = &node.layout;
             let content_width = layout.size.width
@@ -339,11 +434,11 @@ impl LayoutContainingBlock for BoxTree {
     }
 
     fn clear_hoisted_children(&mut self, node: NodeId) {
-        self.by_node_mut(node).hoisted.clear();
+        self.by_node_mut(node).clear_hoisted();
     }
 
     fn add_hoisted_children(&mut self, node: NodeId, hoisted: &[NodeId]) {
-        self.by_node_mut(node).hoisted.extend_from_slice(hoisted);
+        self.by_node_mut(node).extend_hoisted(hoisted);
     }
 }
 
@@ -402,15 +497,19 @@ mod tests {
     #[test]
     fn layout_caches_cover_node_ids_across_blocks() {
         let end = 2 * CACHE_BLOCK_LEN + 1;
-        let mut caches = LayoutCaches::new(end);
-        assert_eq!(caches.first.len(), CACHE_BLOCK_LEN);
-        assert_eq!(caches.rest.len(), 2);
-        for index in 0..end {
-            assert!(caches.get(index).is_some());
-            assert!(caches.get_mut(index).is_some());
+        let mut slots = vec![0; end];
+        slots.insert(CACHE_BLOCK_LEN, LayoutCaches::SKIPPED);
+        let mut caches = LayoutCaches::new(end + 1, Some(slots));
+        assert_eq!(caches.entries.first.len(), CACHE_BLOCK_LEN);
+        assert_eq!(caches.entries.rest.len(), 2);
+        for index in 0..=end {
+            let present = index != CACHE_BLOCK_LEN;
+            assert_eq!(caches.get(index).is_some(), present);
+            assert_eq!(caches.get_mut(index).is_some(), present);
         }
-        assert!(caches.get(end).is_none());
-        assert!(caches.get_mut(end).is_none());
-        assert!(LayoutCaches::new(0).get(0).is_none());
+        assert!(caches.is_skipped(CACHE_BLOCK_LEN));
+        assert!(caches.get(end + 1).is_none());
+        assert!(caches.get_mut(end + 1).is_none());
+        assert!(LayoutCaches::default().get(0).is_none());
     }
 }

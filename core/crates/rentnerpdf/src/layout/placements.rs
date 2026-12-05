@@ -1,7 +1,9 @@
 //! Which boxes the page fragments and regions place. References need only
 //! the page, while painting also uses the position of each box.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use crate::display::{Anchor, OutlineEntry, Position};
 
 use super::paginate::{FragmentKind, Pagination};
 use super::tree::{BoxId, BoxKind, BoxTree};
@@ -54,7 +56,7 @@ struct FirstPages<'t> {
 impl FirstPages<'_> {
     fn node(&mut self, id: BoxId, page: usize) {
         let node = self.tree.node(id);
-        if let Some(name) = node.nav.as_ref().and_then(|nav| nav.id.as_ref()) {
+        if let Some(name) = node.nav().and_then(|nav| nav.id.as_ref()) {
             self.anchors.entry(name.clone()).or_insert(page);
         }
         if node.text().is_some_and(|text| text.fields.is_some()) {
@@ -77,6 +79,108 @@ impl FirstPages<'_> {
             self.subtree(id, page);
         }
     }
+}
+
+/// A named destination or bookmark points at the first drawn fragment,
+/// including boxes nested inside atomic rows and positioned subtrees.
+pub(super) fn subtree_positions(
+    tree: &BoxTree,
+    id: BoxId,
+    at: Position,
+    positions: &mut BTreeMap<BoxId, Position>,
+) {
+    if tree.node(id).is_hidden() {
+        return;
+    }
+    record_position(tree, id, at, positions);
+    painted_children(tree, id, at.x, at.y, |child, x, y| {
+        subtree_positions(
+            tree,
+            child,
+            Position {
+                page: at.page,
+                x,
+                y,
+            },
+            positions,
+        );
+    });
+}
+
+fn record_position(
+    tree: &BoxTree,
+    id: BoxId,
+    at: Position,
+    positions: &mut BTreeMap<BoxId, Position>,
+) {
+    if tree
+        .node(id)
+        .nav()
+        .is_some_and(|nav| nav.id.is_some() || nav.bookmark.is_some())
+    {
+        positions.entry(id).or_insert(at);
+    }
+}
+
+pub(super) fn navigation(
+    tree: &BoxTree,
+    pagination: &Pagination,
+    mut positions: BTreeMap<BoxId, Position>,
+    cancel: &crate::CancelToken,
+) -> Result<(Vec<Anchor>, Vec<OutlineEntry>), crate::Error> {
+    if !tree.nodes.iter().any(|node| {
+        node.nav()
+            .is_some_and(|nav| nav.id.is_some() || nav.bookmark.is_some())
+    }) {
+        return Ok(Default::default());
+    }
+    let mut placed = HashSet::new();
+    for (page_index, page) in pagination.pages.iter().enumerate() {
+        cancel.check()?;
+        for fragment in &page.fragments {
+            let at = Position {
+                page: page_index,
+                x: fragment.x,
+                y: fragment.y,
+            };
+            match &fragment.kind {
+                FragmentKind::Box { first: true, .. } => {
+                    record_position(tree, fragment.node, at, &mut positions)
+                }
+                FragmentKind::Lines { lines, .. } if lines.start == 0 => {
+                    record_position(tree, fragment.node, at, &mut positions)
+                }
+                FragmentKind::Atomic { .. }
+                | FragmentKind::Positioned
+                | FragmentKind::Totals { .. }
+                    if placed.insert(fragment.node) =>
+                {
+                    subtree_positions(tree, fragment.node, at, &mut positions);
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut anchors = Vec::new();
+    let mut outline = Vec::new();
+    for (id, position) in positions {
+        if let Some(nav) = tree.node(id).nav() {
+            if let Some(name) = &nav.id {
+                anchors.push(Anchor {
+                    name: name.clone(),
+                    position,
+                });
+            }
+            if let Some(mark) = &nav.bookmark {
+                outline.push(OutlineEntry {
+                    title: mark.title.clone(),
+                    level: mark.level,
+                    position,
+                });
+            }
+        }
+    }
+    Ok((anchors, outline))
 }
 
 /// Visits the roots and origins of the subtrees painted inside a whole
@@ -120,7 +224,7 @@ pub(super) fn painted_children(
         }
         BoxKind::Text(_) | BoxKind::Image(_) => {}
     }
-    for &hoisted in &node.hoisted {
+    for &hoisted in node.hoisted() {
         let child = BoxId::from_node(hoisted);
         let location = tree.node(child).layout.location;
         visit(child, x + location.x, y + location.y);

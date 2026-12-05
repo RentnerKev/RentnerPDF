@@ -403,7 +403,7 @@ impl<'t> Walker<'t, '_> {
         if !node.dynamic {
             return;
         }
-        for (name, value) in node.markers.iter().flat_map(|markers| markers.iter()) {
+        for (name, value) in node.markers().into_iter().flatten() {
             self.assignments.push(Assignment {
                 name: *name,
                 value,

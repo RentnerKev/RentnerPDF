@@ -122,37 +122,143 @@ impl Run {
 /// range of every glyph feeds ToUnicode and ActualText in the PDF.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
-    pub(crate) text: Range<usize>,
-    /// Glyphs in paint (left-to-right) order.
-    pub(crate) glyphs: Range<usize>,
+    indices: ClusterIndices,
     /// Advance in points.
     pub(crate) advance: f32,
-    pub(crate) run: usize,
-    /// Soft wrap opportunity before this cluster: UAX #14, or a hyphenation
-    /// opportunity when `hyphen` is set.
-    pub(crate) break_before: bool,
-    /// Justification can widen the gap between this cluster and its predecessor.
-    pub(super) gap_before: bool,
-    /// A forced line break (`\n`) follows this cluster; it is the `\n` itself.
-    pub(crate) hard_break: bool,
-    /// White space that hangs at a line end and does not count for its width.
-    pub(crate) hanging: bool,
-    /// A line that breaks before this cluster ends with a hyphen: the
-    /// opportunity is a hyphenation point or follows a soft hyphen.
-    pub(crate) hyphen: bool,
+    flags: ClusterFlags,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct CompactRange {
+    start: u32,
+    end: u32,
+}
+
+impl CompactRange {
+    pub(super) fn new(range: &Range<usize>) -> Option<Self> {
+        Some(Self {
+            start: u32::try_from(range.start).ok()?,
+            end: u32::try_from(range.end).ok()?,
+        })
+    }
+
+    pub(super) fn get(self) -> Range<usize> {
+        self.start as usize..self.end as usize
+    }
+
+    #[cfg(target_pointer_width = "32")]
+    fn from_usize_range(range: Range<usize>) -> Self {
+        Self {
+            start: range.start as u32,
+            end: range.end as u32,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum ClusterIndices {
+    Compact {
+        text: CompactRange,
+        glyphs: CompactRange,
+        run: u32,
+    },
+    /// Custom limits may allow positions beyond the compact range.
+    #[cfg(not(target_pointer_width = "32"))]
+    Wide(Box<WideIndices>),
+}
+
+#[cfg(not(target_pointer_width = "32"))]
+#[derive(Debug, Clone, PartialEq)]
+struct WideIndices {
+    text: Range<usize>,
+    glyphs: Range<usize>,
+    run: usize,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct ClusterFlags(u8);
+
+impl ClusterFlags {
+    pub(super) const BREAK_BEFORE: Self = Self(1);
+    pub(super) const GAP_BEFORE: Self = Self(2);
+    pub(super) const HARD_BREAK: Self = Self(4);
+    pub(super) const HANGING: Self = Self(8);
+    pub(super) const HYPHEN: Self = Self(16);
+
+    pub(super) fn with(self, flag: Self, enabled: bool) -> Self {
+        Self(if enabled {
+            self.0 | flag.0
+        } else {
+            self.0 & !flag.0
+        })
+    }
+
+    fn contains(self, flag: Self) -> bool {
+        self.0 & flag.0 != 0
+    }
 }
 
 impl Cluster {
+    pub(super) fn new(
+        text: Range<usize>,
+        glyphs: Range<usize>,
+        run: usize,
+        advance: f32,
+        flags: ClusterFlags,
+    ) -> Self {
+        // On 32-bit targets the full range of usize fits in the compact fields.
+        #[cfg(target_pointer_width = "32")]
+        let indices = ClusterIndices::Compact {
+            text: CompactRange::from_usize_range(text),
+            glyphs: CompactRange::from_usize_range(glyphs),
+            run: run as u32,
+        };
+        #[cfg(not(target_pointer_width = "32"))]
+        let indices = match (
+            CompactRange::new(&text),
+            CompactRange::new(&glyphs),
+            u32::try_from(run),
+        ) {
+            (Some(text), Some(glyphs), Ok(run)) => ClusterIndices::Compact { text, glyphs, run },
+            _ => ClusterIndices::Wide(Box::new(WideIndices { text, glyphs, run })),
+        };
+        Self {
+            indices,
+            advance,
+            flags,
+        }
+    }
+
+    pub(super) fn relocate(&self, text: Range<usize>, glyphs: Range<usize>, run: usize) -> Self {
+        Self::new(text, glyphs, run, self.advance, self.flags)
+    }
+
+    pub(super) fn set_flag(&mut self, flag: ClusterFlags, enabled: bool) {
+        self.flags = self.flags.with(flag, enabled);
+    }
+
+    pub(super) fn gap_before(&self) -> bool {
+        self.flags.contains(ClusterFlags::GAP_BEFORE)
+    }
+
     /// Byte range in [`Paragraph::text`].
     #[must_use]
     pub fn text(&self) -> Range<usize> {
-        self.text.clone()
+        match &self.indices {
+            ClusterIndices::Compact { text, .. } => text.get(),
+            #[cfg(not(target_pointer_width = "32"))]
+            ClusterIndices::Wide(indices) => indices.text.clone(),
+        }
     }
 
     /// Indices of the cluster's glyphs in [`Paragraph::glyphs`], paint order.
     #[must_use]
     pub fn glyphs(&self) -> Range<usize> {
-        self.glyphs.clone()
+        match &self.indices {
+            ClusterIndices::Compact { glyphs, .. } => glyphs.get(),
+            #[cfg(not(target_pointer_width = "32"))]
+            ClusterIndices::Wide(indices) => indices.glyphs.clone(),
+        }
     }
 
     /// Advance in points.
@@ -164,7 +270,11 @@ impl Cluster {
     /// Index of the cluster's run in [`Paragraph::runs`].
     #[must_use]
     pub fn run(&self) -> usize {
-        self.run
+        match &self.indices {
+            ClusterIndices::Compact { run, .. } => *run as usize,
+            #[cfg(not(target_pointer_width = "32"))]
+            ClusterIndices::Wide(indices) => indices.run,
+        }
     }
 
     /// Whether a line may wrap before this cluster: a UAX #14 soft wrap
@@ -173,27 +283,41 @@ impl Cluster {
     /// forced break.
     #[must_use]
     pub fn break_before(&self) -> bool {
-        self.break_before
+        self.flags.contains(ClusterFlags::BREAK_BEFORE)
     }
 
     /// Whether a line that wraps before this cluster ends with a hyphen:
     /// a hyphenation point or the opportunity after a soft hyphen.
     #[must_use]
     pub fn is_hyphenation_point(&self) -> bool {
-        self.hyphen
+        self.flags.contains(ClusterFlags::HYPHEN)
     }
 
     /// Whether this cluster is a forced line break.
     #[must_use]
     pub fn is_hard_break(&self) -> bool {
-        self.hard_break
+        self.flags.contains(ClusterFlags::HARD_BREAK)
     }
 
     /// Whether this cluster is white space that hangs at a line end.
     #[must_use]
     pub fn is_hanging(&self) -> bool {
-        self.hanging
+        self.flags.contains(ClusterFlags::HANGING)
     }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+#[test]
+fn wide_cluster_indices_round_trip_without_truncation() {
+    let boundary = u32::MAX as usize;
+    let flags = ClusterFlags::BREAK_BEFORE.with(ClusterFlags::HYPHEN, true);
+    let cluster = Cluster::new(boundary - 3..boundary, 0..1, 0, 7.0, flags);
+    let wide = cluster.relocate(boundary..boundary + 4, boundary..boundary + 2, boundary + 1);
+    assert_eq!(wide.text(), boundary..boundary + 4);
+    assert_eq!(wide.glyphs(), boundary..boundary + 2);
+    assert_eq!(wide.run(), boundary + 1);
+    assert_eq!(wide.advance().to_bits(), 7.0_f32.to_bits());
+    assert!(wide.break_before() && wide.is_hyphenation_point());
 }
 
 /// Shaping output before line breaking.
@@ -216,13 +340,13 @@ pub(crate) struct ShapedParagraph {
 impl ShapedParagraph {
     /// The glyphs of one cluster, in paint order.
     pub(crate) fn cluster_glyphs(&self, cluster: &Cluster) -> &[Glyph] {
-        self.glyphs.get(cluster.glyphs.clone()).unwrap_or(&[])
+        self.glyphs.get(cluster.glyphs()).unwrap_or(&[])
     }
 
     /// The hyphen that ends a line hyphenated after `cluster`: the glyph of
     /// the cluster's font.
     pub(crate) fn hyphen_after(&self, cluster: usize) -> Option<Glyph> {
-        let run = self.clusters.get(cluster)?.run;
+        let run = self.clusters.get(cluster)?.run();
         self.hyphens.get(run).copied().flatten()
     }
 }

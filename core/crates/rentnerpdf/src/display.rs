@@ -1,8 +1,10 @@
 //! Display list: positioned drawing operations per page, the boundary between
 //! layout and the PDF writer (D-20). Coordinates are points, origin top left.
 
+mod glyphs;
 mod vector;
 
+pub(crate) use glyphs::{GlyphRunRef, PackedGlyphRun, PageGlyphs};
 use krilla::tagging::ListNumbering;
 
 pub(crate) use vector::{
@@ -24,20 +26,21 @@ pub(crate) struct Fill {
     pub(crate) opacity: f32,
 }
 
+#[cfg(test)]
 pub(crate) struct DisplayList {
     pub(crate) pages: Vec<DisplayPage>,
     /// Link destinations of nodes with an `id`, in document order.
     pub(crate) anchors: Vec<Anchor>,
     /// The document outline (bookmarks) in document order.
     pub(crate) outline: Vec<OutlineEntry>,
-    /// The structure tree of a tagged document, in reading order.
-    pub(crate) structure: Option<Structure>,
 }
 
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct DisplayPage {
     pub(crate) width: f32,
     pub(crate) height: f32,
     pub(crate) items: Vec<DisplayItem>,
+    pub(crate) glyphs: PageGlyphs,
     /// Tagged documents: whose content the items are, as runs of items in
     /// paint order; empty for untagged documents.
     pub(crate) marks: Vec<MarkSpan>,
@@ -45,6 +48,16 @@ pub(crate) struct DisplayPage {
     pub(crate) links: Vec<LinkArea>,
     /// The page's label (`/PageLabels`), when the document numbers pages.
     pub(crate) label: Option<PageLabel>,
+}
+
+#[cfg(test)]
+impl DisplayPage {
+    pub(crate) fn glyph_runs(&self) -> impl Iterator<Item = GlyphRunRef<'_>> {
+        self.items.iter().filter_map(|item| match item {
+            DisplayItem::Glyphs(run) => Some(self.glyphs.get(run)),
+            _ => None,
+        })
+    }
 }
 
 /// The leaf of the structure tree a box's painted content belongs to: the
@@ -182,6 +195,7 @@ pub(crate) enum LinkTarget {
 }
 
 /// A clickable rectangle of one page fragment of a link box.
+#[derive(Clone)]
 pub(crate) struct LinkArea {
     pub(crate) x: f32,
     pub(crate) y: f32,
@@ -217,15 +231,16 @@ pub(crate) struct OutlineEntry {
     pub(crate) position: Position,
 }
 
+#[derive(Clone)]
 pub(crate) enum DisplayItem {
-    Glyphs(GlyphRun),
+    Glyphs(PackedGlyphRun),
     Rect(FilledRect),
     /// A filled shape: rounded backgrounds and borders.
-    Path(FilledPath),
+    Path(Box<FilledPath>),
     /// A stroked line: dashed and dotted borders.
-    Stroke(StrokedPath),
-    Image(ImageItem),
-    PdfPage(PdfPageItem),
+    Stroke(Box<StrokedPath>),
+    Image(Box<ImageItem>),
+    PdfPage(Box<PdfPageItem>),
     /// The items up to the matching [`DisplayItem::PopClip`] are clipped to
     /// what the path covers (nonzero rule): `overflow: hidden`, rounded
     /// images and the sides of rounded borders.
@@ -234,6 +249,7 @@ pub(crate) enum DisplayItem {
 }
 
 /// A path in page coordinates filled with one color.
+#[derive(Clone)]
 pub(crate) struct FilledPath {
     pub(crate) path: VectorPath,
     pub(crate) rule: FillRule,
@@ -241,6 +257,7 @@ pub(crate) struct FilledPath {
 }
 
 /// A path in page coordinates stroked with one color.
+#[derive(Clone)]
 pub(crate) struct StrokedPath {
     pub(crate) path: VectorPath,
     pub(crate) width: f32,
@@ -251,6 +268,7 @@ pub(crate) struct StrokedPath {
 }
 
 /// A page of an embedded PDF (a letterhead) drawn at its own size.
+#[derive(Clone)]
 pub(crate) struct PdfPageItem {
     /// Index of the PDF in the render's asset buffers.
     pub(crate) asset: u32,
@@ -265,6 +283,7 @@ pub(crate) struct PdfPageItem {
 }
 
 /// A raster image scaled to `width` × `height` at `(x, y)`.
+#[derive(Clone)]
 pub(crate) struct ImageItem {
     /// Index of the image in the render's asset buffers.
     pub(crate) asset: u32,
@@ -279,6 +298,7 @@ pub(crate) struct ImageItem {
 }
 
 /// A clipping rectangle.
+#[derive(Clone)]
 pub(crate) struct Clip {
     pub(crate) x: f32,
     pub(crate) y: f32,
@@ -287,6 +307,7 @@ pub(crate) struct Clip {
 }
 
 /// A filled rectangle, for example a page or box background.
+#[derive(Clone)]
 pub(crate) struct FilledRect {
     pub(crate) x: f32,
     pub(crate) y: f32,
@@ -296,6 +317,7 @@ pub(crate) struct FilledRect {
 }
 
 /// Shaped glyphs drawn from `(x, baseline)`; `text` maps them back to Unicode.
+#[derive(Clone)]
 pub(crate) struct GlyphRun {
     /// The face, at its variable font instance.
     pub(crate) font: FontInstance,

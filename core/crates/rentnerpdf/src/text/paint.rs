@@ -17,8 +17,9 @@
 use std::ops::Range;
 
 use super::justify::Spacing;
-use super::model::{Cluster, Glyph, Line, LineFragment, Run, ShapedParagraph};
+use super::model::{Cluster, CompactRange, Glyph, Line, LineFragment, Run, ShapedParagraph};
 use crate::display::{Fill, GlyphRun};
+use crate::error::{Error, ErrorCode};
 
 /// The text of an inserted hyphen: PDF represents a hyphen added at a line
 /// break as U+00AD SOFT HYPHEN, so text extraction can join the word.
@@ -27,12 +28,68 @@ const SOFT_HYPHEN: &str = "\u{AD}";
 /// A positioned glyph; lengths are per em, so they scale with the font size.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ShapedGlyph {
-    pub(crate) id: u32,
+    pub(crate) id: u16,
     /// Byte range of the glyph's cluster in the run's text.
-    pub(crate) text: Range<usize>,
+    text: CompactRange,
     pub(crate) advance: f32,
     pub(crate) x_offset: f32,
     pub(crate) y_offset: f32,
+}
+
+impl ShapedGlyph {
+    fn new(glyph: Glyph, text: CompactRange) -> Result<Self, Error> {
+        let id = u16::try_from(glyph.id).map_err(|_| {
+            Error::new(
+                ErrorCode::UnsupportedFont,
+                "painted glyph ID exceeds the OpenType range",
+            )
+        })?;
+        Ok(Self {
+            id,
+            text,
+            advance: glyph.advance,
+            x_offset: glyph.x_offset,
+            y_offset: glyph.y_offset,
+        })
+    }
+
+    pub(crate) fn text(&self) -> Range<usize> {
+        self.text.get()
+    }
+}
+
+fn text_range(range: &Range<usize>) -> Result<CompactRange, Error> {
+    CompactRange::new(range).ok_or_else(|| {
+        Error::new(
+            ErrorCode::LimitExceeded,
+            "painted text run exceeds the byte limit",
+        )
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn compact_glyph_keeps_long_cluster_ranges_and_checks_ids() -> Result<(), Error> {
+    let range = 1..usize::from(u16::MAX) + 2;
+    let compact = text_range(&range)?;
+    let glyph = Glyph {
+        id: u32::from(u16::MAX),
+        advance: 1.0,
+        x_offset: 0.0,
+        y_offset: 0.0,
+    };
+    let painted = ShapedGlyph::new(glyph, compact)?;
+    assert_eq!(painted.id, u16::MAX);
+    assert_eq!(painted.text(), range);
+    let invalid = Glyph {
+        id: glyph.id + 1,
+        ..glyph
+    };
+    assert!(matches!(
+        ShapedGlyph::new(invalid, compact),
+        Err(error) if error.code() == ErrorCode::UnsupportedFont
+    ));
+    Ok(())
 }
 
 impl ShapedParagraph {
@@ -47,12 +104,12 @@ impl ShapedParagraph {
         x: f32,
         baseline: f32,
         fill: Fill,
-    ) -> Vec<GlyphRun> {
+    ) -> Result<Vec<GlyphRun>, Error> {
         let shaped = self;
         let mut sorted: Vec<&LineFragment>;
         let single;
         let fragments = match line.fragments.as_slice() {
-            [] => return Vec::new(),
+            [] => return Ok(Vec::new()),
             [fragment] => {
                 single = [fragment];
                 &single[..]
@@ -82,7 +139,7 @@ impl ShapedParagraph {
             };
             let left = x + line.x + fragment.x;
             if !run.is_rtl() {
-                runs.extend(paint.run(fragment.clusters.clone(), left, hyphen));
+                runs.extend(paint.run(fragment.clusters.clone(), left, hyphen)?);
                 continue;
             }
             // Visually, the words after a word are left of it; the hyphen
@@ -93,10 +150,10 @@ impl ShapedParagraph {
             for (index, word) in words.into_iter().enumerate() {
                 let hyphen = hyphen.filter(|_| index == last);
                 right -= paint.width(word.clone(), hyphen);
-                runs.extend(paint.run(word, right, hyphen));
+                runs.extend(paint.run(word, right, hyphen)?);
             }
         }
-        runs
+        Ok(runs)
     }
 }
 
@@ -104,7 +161,7 @@ impl ShapedParagraph {
 /// words: spaces and clusters of several glyphs stand alone, other clusters
 /// of one glyph join their neighbors.
 fn rtl_words(shaped: &ShapedParagraph, clusters: Range<usize>) -> Vec<Range<usize>> {
-    let alone = |cluster: &Cluster| cluster.hanging || cluster.glyphs.len() != 1;
+    let alone = |cluster: &Cluster| cluster.is_hanging() || cluster.glyphs().len() != 1;
     let mut words = Vec::new();
     let mut start = clusters.start;
     for index in clusters.clone() {
@@ -150,49 +207,61 @@ impl Paint<'_> {
     /// One glyph run of `clusters` (consecutive clusters of the run) with
     /// its left edge at `x`, ending in `hyphen`; `None` when they draw no
     /// glyphs.
-    fn run(&self, clusters: Range<usize>, x: f32, hyphen: Option<Glyph>) -> Option<GlyphRun> {
+    fn run(
+        &self,
+        clusters: Range<usize>,
+        x: f32,
+        hyphen: Option<Glyph>,
+    ) -> Result<Option<GlyphRun>, Error> {
         let shaped = self.shaped;
-        let first = shaped.clusters.get(clusters.start)?;
-        let last = shaped.clusters.get(clusters.end.checked_sub(1)?)?;
-        let mut text = shaped.text[first.text.start..last.text.end].to_owned();
+        let Some(first) = shaped.clusters.get(clusters.start) else {
+            return Ok(None);
+        };
+        let Some(last) = clusters
+            .end
+            .checked_sub(1)
+            .and_then(|index| shaped.clusters.get(index))
+        else {
+            return Ok(None);
+        };
+        let text_start = first.text().start;
+        let text_end = last.text().end;
+        let mut text = shaped.text[text_start..text_end].to_owned();
         let rtl = self.run.is_rtl();
-        let glyph_count = last.glyphs.end - first.glyphs.start;
+        let glyph_count = last.glyphs().end - first.glyphs().start;
         let mut glyphs = Vec::with_capacity(glyph_count + usize::from(hyphen.is_some()));
-        let mut push_cluster = |index: usize| {
+        let mut push_cluster = |index: usize| -> Result<(), Error> {
             let cluster = &shaped.clusters[index];
-            let range = cluster.text.start - first.text.start..cluster.text.end - first.text.start;
+            let range = cluster.text();
+            let range = text_range(&(range.start - text_start..range.end - text_start))?;
             let start = glyphs.len();
-            glyphs.extend(
-                shaped
-                    .cluster_glyphs(cluster)
-                    .iter()
-                    .map(|glyph| ShapedGlyph {
-                        id: glyph.id,
-                        text: range.clone(),
-                        advance: glyph.advance,
-                        x_offset: glyph.x_offset,
-                        y_offset: glyph.y_offset,
-                    }),
-            );
+            for &glyph in shaped.cluster_glyphs(cluster) {
+                glyphs.push(ShapedGlyph::new(glyph, range)?);
+            }
             let spacing = self.spacing.extra_after(shaped, index, self.visible_end);
             if spacing > 0.0
                 && let Some(glyph) = glyphs[start..].last_mut()
             {
                 glyph.advance += spacing / self.run.size;
             }
+            Ok(())
         };
         if rtl {
-            clusters.rev().for_each(&mut push_cluster);
+            for index in clusters.rev() {
+                push_cluster(index)?;
+            }
         } else {
-            clusters.for_each(&mut push_cluster);
+            for index in clusters {
+                push_cluster(index)?;
+            }
         }
         if let Some(hyphen) = hyphen {
             // A soft hyphen's invisible glyph (with any letter spacing)
             // gives way to the hyphen, which keeps its advance, so the
             // painted line is as wide as the measured one.
             let mut advance = hyphen.advance;
-            let range = if shaped.text.get(last.text.clone()) == Some(SOFT_HYPHEN) {
-                let range = last.text.start - first.text.start..last.text.end - first.text.start;
+            let range = if shaped.text.get(last.text()) == Some(SOFT_HYPHEN) {
+                let range = text_range(&(last.text().start - text_start..text_end - text_start))?;
                 glyphs.retain(|glyph| {
                     let soft_hyphen = glyph.text == range;
                     if soft_hyphen {
@@ -203,15 +272,17 @@ impl Paint<'_> {
                 range
             } else {
                 text.push_str(SOFT_HYPHEN);
-                text.len() - SOFT_HYPHEN.len()..text.len()
+                text_range(&(text.len() - SOFT_HYPHEN.len()..text.len()))?
             };
-            let glyph = ShapedGlyph {
-                id: hyphen.id,
-                text: range,
-                advance,
-                x_offset: 0.0,
-                y_offset: 0.0,
-            };
+            let glyph = ShapedGlyph::new(
+                Glyph {
+                    advance,
+                    x_offset: 0.0,
+                    y_offset: 0.0,
+                    ..hyphen
+                },
+                range,
+            )?;
             // The hyphen follows the last cluster in reading order: at the
             // right end of a left-to-right run, at the left of a
             // right-to-left one.
@@ -222,9 +293,9 @@ impl Paint<'_> {
             }
         }
         if glyphs.is_empty() {
-            return None;
+            return Ok(None);
         }
-        Some(GlyphRun {
+        Ok(Some(GlyphRun {
             font: self.run.instance(),
             synthesis: self.run.synthesis,
             size: self.run.size,
@@ -233,6 +304,6 @@ impl Paint<'_> {
             fill: self.fill,
             text,
             glyphs,
-        })
+        }))
     }
 }

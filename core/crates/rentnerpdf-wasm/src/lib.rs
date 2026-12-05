@@ -370,7 +370,8 @@ impl Engine {
     /// nodes reference by index.
     pub fn render(&self, input: Uint8Array, assets: Option<Vec<Uint8Array>>) -> JsResult<Vec<u8>> {
         let (bytes, assets) = self.copy_input(&input, assets, None)?;
-        let input = rentnerpdf::RenderInput::new(&bytes).with_assets(assets);
+        let input = rentnerpdf::RenderInput::owned(bytes, rentnerpdf::InputFormat::Json)
+            .with_assets(assets);
         self.inner.render(input).map_err(|error| to_js(&error))
     }
 
@@ -409,7 +410,8 @@ impl Engine {
         assets: Option<Vec<Uint8Array>>,
     ) -> JsResult<JsValue> {
         let (bytes, assets) = self.copy_input(&input, assets, None)?;
-        let input = rentnerpdf::RenderInput::new(&bytes).with_assets(assets);
+        let input = rentnerpdf::RenderInput::owned(bytes, rentnerpdf::InputFormat::Json)
+            .with_assets(assets);
         let output = self
             .inner
             .render_detailed(input)
@@ -428,7 +430,8 @@ impl Engine {
     ) -> JsResult<Vec<u8>> {
         let channel = markup_channel(&channel)?;
         let (bytes, assets) = self.copy_input(&markup, assets, channel.as_ref())?;
-        let input = rentnerpdf::RenderInput::markup(&bytes).with_assets(assets);
+        let input = rentnerpdf::RenderInput::owned(bytes, rentnerpdf::InputFormat::Markup)
+            .with_assets(assets);
         let input = if let Some(channel) = channel {
             input.with_channel(channel)
         } else {
@@ -448,7 +451,8 @@ impl Engine {
     ) -> JsResult<JsValue> {
         let channel = markup_channel(&channel)?;
         let (bytes, assets) = self.copy_input(&markup, assets, channel.as_ref())?;
-        let input = rentnerpdf::RenderInput::markup(&bytes).with_assets(assets);
+        let input = rentnerpdf::RenderInput::owned(bytes, rentnerpdf::InputFormat::Markup)
+            .with_assets(assets);
         let input = if let Some(channel) = channel {
             input.with_channel(channel)
         } else {

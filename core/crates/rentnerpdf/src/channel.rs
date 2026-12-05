@@ -154,6 +154,20 @@ fn byte_ends(text: &str, raw: &[u8]) -> Result<Vec<u32>, Error> {
             return Err(decreasing(cell, end, previous));
         }
         while unit < u64::from(end) {
+            // An ASCII word represents eight complete UTF-16 units. Stay
+            // within the current cell, including when its last unit is ASCII.
+            if u64::from(end) - unit >= 8 {
+                let rest = chars.as_str();
+                if let Some(word) = rest.as_bytes().first_chunk::<8>()
+                    && u64::from_ne_bytes(*word) & 0x8080_8080_8080_8080 == 0
+                    && let Some(tail) = rest.get(8..)
+                {
+                    chars = tail.chars();
+                    unit += 8;
+                    byte += 8;
+                    continue;
+                }
+            }
             let Some(character) = chars.next() else {
                 return Err(invalid(
                     format!("text cell {cell} ends at {end}, the text has {unit} UTF-16 units"),
@@ -165,8 +179,7 @@ fn byte_ends(text: &str, raw: &[u8]) -> Result<Vec<u32>, Error> {
         }
         if unit != u64::from(end) {
             // The end falls between the two halves of a surrogate pair:
-            // lone surrogates at a cell boundary merged when the cells
-            // were joined. The encoder replaces malformed cells.
+            // the encoder replaces lone surrogates within each cell.
             return Err(invalid(
                 format!("text cell {cell} ends at {end}, inside a character"),
                 PATH,

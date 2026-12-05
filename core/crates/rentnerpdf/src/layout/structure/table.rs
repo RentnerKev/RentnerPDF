@@ -101,7 +101,7 @@ impl<'t> Builder<'t> {
         header: Option<HeaderScope>,
         explicit: bool,
     ) -> usize {
-        let tag = self.tree.node(id).tag.as_deref();
+        let tag = self.tree.node(id).tag();
         let kind = match header {
             Some(scope) => ElementKind::HeaderCell {
                 scope,
@@ -138,7 +138,7 @@ fn visible_rows(table: &TableBox, tree: &BoxTree) -> Vec<usize> {
 }
 
 fn header_scope(node: &BoxNode, section: Section) -> Option<HeaderScope> {
-    let tag = node.tag.as_deref();
+    let tag = node.tag();
     let header = match tag.map(|tag| tag.role) {
         Some(Role::HeaderCell) => true,
         Some(Role::DataCell) => false,
@@ -158,7 +158,7 @@ fn needs_headers(table: &TableBox, tree: &BoxTree, visible: &[usize]) -> bool {
     let mut head_rows = 0;
     for (index, row) in table.rows.iter().enumerate() {
         let node = tree.node(row.id);
-        if node.is_hidden() || node.generated == Some(".totals") {
+        if node.is_hidden() || node.generated() == Some(".totals") {
             continue;
         }
         if row.section == Section::Header {

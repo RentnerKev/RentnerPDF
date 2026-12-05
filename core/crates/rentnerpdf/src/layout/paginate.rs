@@ -310,7 +310,7 @@ fn mirror(tree: &BoxTree, root: BoxId, shift: f32, fragments: &mut [Fragment]) {
                 let inset = &tree.node(fragment.node).style.inset;
                 (inset.left != auto || inset.right != auto)
                     && page
-                        .hoisted
+                        .hoisted()
                         .iter()
                         .any(|&hoisted| BoxId::from_node(hoisted) == fragment.node)
             }
@@ -458,8 +458,8 @@ impl Paginator<'_> {
             .iter()
             .find(|template| template.root == node)
             .map(|template| template.height);
-        for hoisted in &container.hoisted {
-            let id = BoxId::from_node(*hoisted);
+        for &hoisted in container.hoisted() {
+            let id = BoxId::from_node(hoisted);
             let child = self.tree.node(id);
             if child.is_hidden() {
                 continue;

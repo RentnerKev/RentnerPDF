@@ -23,11 +23,15 @@
 //! columns. Cells are stretched to their rows, and their content sits at
 //! the top, middle (default) or bottom of the free space.
 
+mod simple_cell;
+
 use taffy::{
     AvailableSpace, LayoutInput, LayoutOutput, LayoutPartialTree, Line, MaybeMath, MaybeResolve,
     NodeId, OofCandidates, OofPositioningArea, Point, RequestedAxis, ResolveOrZero, RunMode, Size,
     SizingMode,
 };
+
+use simple_cell::SimpleCell;
 
 use super::TableBox;
 use crate::layout::tree::{BoxId, BoxKind, BoxTree};
@@ -113,7 +117,10 @@ impl Layout {
         let items = items(table);
         let columns = table.columns.len();
         let gaps = |span: usize| self.column_gap * span.saturating_sub(1) as f32;
-        let (col_min, col_max) = intrinsic_widths(tree, &items, columns, &table.columns, gaps);
+        let outer_width = inputs.known_dimensions.width.or(self.size.width);
+        let definite = outer_width.is_some()
+            || matches!(inputs.available_space.width, AvailableSpace::Definite(_));
+        let (col_min, col_max) = intrinsic_widths(tree, &items, &table.columns, gaps, definite);
 
         let sizing_for = |content_width: Option<f32>| -> Vec<Sizing> {
             table
@@ -168,7 +175,6 @@ impl Layout {
         // The content width: given, or the space available (a block box
         // fills it), or the table's intrinsic width when measured.
         let min_content = intrinsic(false);
-        let outer_width = inputs.known_dimensions.width.or(self.size.width);
         let content_width = match outer_width {
             Some(width) => width - horizontal,
             None => match inputs.available_space.width {
@@ -429,10 +435,24 @@ fn items(table: &TableBox) -> Vec<Item> {
 fn intrinsic_widths(
     tree: &mut BoxTree,
     items: &[Item],
-    columns: usize,
     widths: &[ColumnWidth],
     gaps: impl Fn(usize) -> f32,
+    definite: bool,
 ) -> (Vec<f32>, Vec<f32>) {
+    let columns = widths.len();
+    let mut measure_max: Vec<_> = widths
+        .iter()
+        .map(|width| !definite || !matches!(width, ColumnWidth::Length(_) | ColumnWidth::Fr(_)))
+        .collect();
+    if definite {
+        for item in items.iter().filter(|item| item.col_span > 1) {
+            // Max-content widths weight min-content growth across a span.
+            let end = item.col.saturating_add(item.col_span).min(columns);
+            if let Some(spanned) = measure_max.get_mut(item.col..end) {
+                spanned.fill(true);
+            }
+        }
+    }
     let mut col_min = vec![0.0_f32; columns];
     let mut col_max = vec![0.0_f32; columns];
     let mut spanning = Vec::new();
@@ -441,7 +461,11 @@ fn intrinsic_widths(
             continue;
         }
         let min = measure_width(tree, item.id, AvailableSpace::MinContent);
-        let max = measure_width(tree, item.id, AvailableSpace::MaxContent).max(min);
+        let max = if measure_max[item.col] {
+            measure_width(tree, item.id, AvailableSpace::MaxContent).max(min)
+        } else {
+            min
+        };
         if item.col_span == 1 {
             col_min[item.col] = col_min[item.col].max(min);
             col_max[item.col] = col_max[item.col].max(max);
@@ -632,6 +656,10 @@ fn child_layout(
 
 /// The border-box width of a cell for an intrinsic sizing mode.
 fn measure_width(tree: &mut BoxTree, id: BoxId, mode: AvailableSpace) -> f32 {
+    if let Some(width) = SimpleCell::get(tree, id).and_then(|cell| cell.intrinsic_width(tree, mode))
+    {
+        return width;
+    }
     let available = Size {
         width: mode,
         height: AvailableSpace::MaxContent,
@@ -655,6 +683,9 @@ fn measure_height(
     width: f32,
     parent_size: Size<Option<f32>>,
 ) -> f32 {
+    if let Some(height) = SimpleCell::get(tree, id).and_then(|cell| cell.height(tree, width)) {
+        return height;
+    }
     let known = Size {
         width: Some(width),
         height: None,
@@ -743,15 +774,21 @@ fn place_cell(
         natural_height,
         align,
     } = cell;
-    let output = child_layout(
-        tree,
-        id,
-        RunMode::PerformLayout,
-        RequestedAxis::Both,
-        size.map(Some),
-        parent_size,
-        size.map(AvailableSpace::Definite),
-    );
+    let candidates =
+        if SimpleCell::get(tree, id).is_some_and(|cell| cell.place_text(tree, size.width)) {
+            OofCandidates::NONE
+        } else {
+            child_layout(
+                tree,
+                id,
+                RunMode::PerformLayout,
+                RequestedAxis::Both,
+                size.map(Some),
+                parent_size,
+                size.map(AvailableSpace::Definite),
+            )
+            .oof_candidates
+        };
     set_layout(tree, id, x, y, size, parent_size.width.unwrap_or(0.0));
     let node = tree.node_mut(id);
     // Flex and grid cells align their items themselves.
@@ -764,5 +801,5 @@ fn place_cell(
     } else {
         0.0
     };
-    output.oof_candidates
+    candidates
 }

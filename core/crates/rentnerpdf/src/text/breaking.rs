@@ -94,7 +94,7 @@ impl<'a> Measure<'a> {
         let (mut advance, mut visible) = (0.0, 0);
         for (index, cluster) in clusters.iter().enumerate() {
             advance += cluster.advance;
-            if !cluster.hanging {
+            if !cluster.is_hanging() {
                 visible = index + 1;
             }
             buffers.advance.push(advance);
@@ -104,10 +104,13 @@ impl<'a> Measure<'a> {
         if !paragraph.hyphens.is_empty() {
             buffers.hyphen.reserve_exact(clusters.len());
             buffers.hyphen.extend((0..clusters.len()).map(|index| {
-                if index == 0 || !clusters[index].break_before || !clusters[index].hyphen {
+                if index == 0
+                    || !clusters[index].break_before()
+                    || !clusters[index].is_hyphenation_point()
+                {
                     return None;
                 }
-                let run = clusters[index - 1].run;
+                let run = clusters[index - 1].run();
                 let glyph = paragraph.hyphens.get(run).copied().flatten()?;
                 Some(glyph.advance * paragraph.runs[run].size)
             }));
@@ -200,8 +203,8 @@ pub(super) fn greedy_lines<'a>(
         let mut first = None;
         let mut end = start + 1;
         let line_end = loop {
-            let forced = clusters[end - 1].hard_break || end == count;
-            let soft = end < count && clusters[end].break_before;
+            let forced = clusters[end - 1].is_hard_break() || end == count;
+            let soft = end < count && clusters[end].break_before();
             if forced || soft {
                 if measure.width(start, end) > limit {
                     break last_fit.or(first).unwrap_or(end);

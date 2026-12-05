@@ -322,7 +322,7 @@ impl BoxTree {
     /// against its parent's content box.
     fn relative_offset(&self, index: usize) -> (f32, f32) {
         let node = &self.nodes[index];
-        let (Some(inset), Some(parent)) = (&node.relative, node.parent) else {
+        let (Some(inset), Some(parent)) = (node.relative(), node.parent) else {
             return (0.0, 0.0);
         };
         let parent = &self.node(parent).layout;
@@ -343,7 +343,7 @@ impl BoxTree {
                 value.is_finite().then_some(value)
             }
         };
-        let [top, right, bottom, left] = **inset;
+        let [top, right, bottom, left] = *inset;
         let dx = resolve(left, basis_width)
             .or_else(|| resolve(right, basis_width).map(|right| -right))
             .unwrap_or(0.0);

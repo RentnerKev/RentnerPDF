@@ -30,11 +30,12 @@ fn paint(height: f32, children: &[String]) -> DisplayList {
 fn clipped_texts(list: &DisplayList, page: usize) -> Vec<(String, usize)> {
     let mut depth = 0_usize;
     let mut texts = Vec::new();
-    for item in &list.pages[page].items {
+    let page = &list.pages[page];
+    for item in &page.items {
         match item {
             DisplayItem::PushClip(_) => depth += 1,
             DisplayItem::PopClip => depth = depth.checked_sub(1).expect("balanced clips"),
-            DisplayItem::Glyphs(run) => texts.push((run.text.clone(), depth)),
+            DisplayItem::Glyphs(run) => texts.push((page.glyphs.get(run).text.to_owned(), depth)),
             _ => {}
         }
     }
@@ -157,12 +158,10 @@ fn decorations_reach_in_flow_descendants_with_the_decorating_color() {
     );
     let items = &list.pages[0].items;
     let baseline = |word: &str| {
-        items
-            .iter()
-            .find_map(|item| match item {
-                DisplayItem::Glyphs(run) if run.text.contains(word) => Some(run.baseline),
-                _ => None,
-            })
+        list.pages[0]
+            .glyph_runs()
+            .find(|run| run.text.contains(word))
+            .map(|run| run.baseline)
             .unwrap_or_else(|| panic!("no run of {word}"))
     };
     let lines: Vec<(f32, [f32; 3])> = items
@@ -209,12 +208,8 @@ fn numeric_variants_combine_per_element_and_replace_inherited_ones() {
     );
     // Advances per em.
     let widths: Vec<f32> = list.pages[0]
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            DisplayItem::Glyphs(run) => Some(run.glyphs.iter().map(|glyph| glyph.advance).sum()),
-            _ => None,
-        })
+        .glyph_runs()
+        .map(|run| run.glyphs.iter().map(|glyph| glyph.advance).sum())
         .collect();
     let [default, proportional, reset, inherited, own] = widths[..] else {
         panic!("five runs: {widths:?}")

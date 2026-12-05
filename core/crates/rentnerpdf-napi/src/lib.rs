@@ -167,22 +167,23 @@ impl Format {
         Self::Markup(channel.map(Into::into))
     }
 
+    fn core(self) -> rentnerpdf::InputFormat {
+        match self {
+            Self::Json => rentnerpdf::InputFormat::Json,
+            Self::Markup(_) => rentnerpdf::InputFormat::Markup,
+        }
+    }
+
     fn input<'a>(
         self,
-        bytes: &'a [u8],
+        input: rentnerpdf::RenderInput<'a>,
         assets: Vec<Vec<u8>>,
         cancel: Option<rentnerpdf::CancelToken>,
     ) -> rentnerpdf::RenderInput<'a> {
-        let input = match self {
-            Self::Json => rentnerpdf::RenderInput::new(bytes).with_assets(assets),
-            Self::Markup(channel) => {
-                let input = rentnerpdf::RenderInput::markup(bytes).with_assets(assets);
-                match channel {
-                    Some(channel) => input.with_channel(channel),
-                    None => input,
-                }
-            }
-        };
+        let mut input = input.with_assets(assets);
+        if let Self::Markup(Some(channel)) = self {
+            input = input.with_channel(channel);
+        }
         match cancel {
             Some(cancel) => input.with_cancel(cancel),
             None => input,
@@ -512,7 +513,17 @@ impl Job {
             cancel,
             fonts,
         } = self;
-        guarded(|| engine.render_detailed(format.input(&input, assets, cancel).with_fonts(fonts)))
+        guarded(|| {
+            engine.render_detailed(
+                format
+                    .input(
+                        rentnerpdf::RenderInput::owned(input, format.core()),
+                        assets,
+                        cancel,
+                    )
+                    .with_fonts(fonts),
+            )
+        })
     }
 }
 
@@ -789,7 +800,11 @@ impl NativeEngine {
     ) -> EngineResult<Buffer> {
         let engine = self.engine()?;
         check_input(engine, input, assets)?;
-        let input = format.input(input, copy_assets(assets), None);
+        let borrowed = match format {
+            Format::Json => rentnerpdf::RenderInput::new(input),
+            Format::Markup(_) => rentnerpdf::RenderInput::markup(input),
+        };
+        let input = format.input(borrowed, copy_assets(assets), None);
         guarded(|| engine.render(input)).map(Buffer::from)
     }
 

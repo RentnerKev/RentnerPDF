@@ -27,7 +27,7 @@ pub(crate) fn is_word_separator(text: &str) -> bool {
 fn separators(paragraph: &ShapedParagraph, range: Range<usize>) -> usize {
     paragraph.clusters[range]
         .iter()
-        .filter(|cluster| is_word_separator(&paragraph.text[cluster.text.clone()]))
+        .filter(|cluster| is_word_separator(&paragraph.text[cluster.text()]))
         .count()
 }
 
@@ -37,7 +37,7 @@ fn gaps(clusters: &[Cluster], owners: Range<usize>, visible_end: usize) -> usize
     let end = (owners.end + 1).min(visible_end);
     clusters[start..end]
         .iter()
-        .filter(|cluster| cluster.gap_before)
+        .filter(|cluster| cluster.gap_before())
         .count()
 }
 
@@ -98,13 +98,11 @@ impl Spacing {
         index: usize,
         visible_end: usize,
     ) -> f32 {
-        if self.word > 0.0
-            && is_word_separator(&paragraph.text[paragraph.clusters[index].text.clone()])
-        {
+        if self.word > 0.0 && is_word_separator(&paragraph.text[paragraph.clusters[index].text()]) {
             self.word
         } else if self.gap > 0.0
             && index + 1 < visible_end
-            && paragraph.clusters[index + 1].gap_before
+            && paragraph.clusters[index + 1].gap_before()
         {
             self.gap
         } else {

@@ -120,7 +120,7 @@ fn markers(laid: &Laid) -> Check {
     let mut set: Vec<(usize, BoxId, usize, &str)> = Vec::new();
     for index in 0..laid.tree.nodes.len() {
         let id = BoxId::from_index(index);
-        let Some(markers) = &laid.tree.node(id).markers else {
+        let Some(markers) = laid.tree.node(id).markers() else {
             continue;
         };
         let Some(page) = units
