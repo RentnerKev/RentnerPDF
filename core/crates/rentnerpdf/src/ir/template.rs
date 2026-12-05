@@ -6,6 +6,8 @@
 //! bottom of the page's content box (inside the page padding); the content
 //! takes the space between them.
 
+use std::fmt;
+
 use serde::{Deserialize, Deserializer};
 
 use super::fields::PageNumberFormat;
@@ -129,14 +131,18 @@ impl RegionSlot {
     /// The IR path of the region's node, for example `pages[0].header` or
     /// `pages[1].first.footer`.
     pub(crate) fn path(self, page: usize) -> String {
+        self.display_path(page).to_string()
+    }
+
+    pub(crate) fn display_path(self, page: usize) -> impl fmt::Display {
         let field = match self.kind {
             RegionKind::Header => "header",
             RegionKind::Footer => "footer",
         };
-        match self.variant {
-            Some(variant) => format!("pages[{page}].{}.{field}", variant.name()),
-            None => format!("pages[{page}].{field}"),
-        }
+        fmt::from_fn(move |f| match self.variant {
+            Some(variant) => write!(f, "pages[{page}].{}.{field}", variant.name()),
+            None => write!(f, "pages[{page}].{field}"),
+        })
     }
 }
 

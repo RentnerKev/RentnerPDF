@@ -175,7 +175,7 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     for (index, page) in document.pages.iter().enumerate() {
         checker.children(&page.children, &format_args!("pages[{index}]"))?;
         for (slot, node) in page.regions() {
-            checker.node(node, &slot.path(index))?;
+            checker.node(node, &slot.display_path(index))?;
         }
     }
     for (path, href) in &checker.links {
