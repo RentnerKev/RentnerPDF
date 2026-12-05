@@ -12,6 +12,7 @@ use super::fields::{FieldText, Segment, estimate};
 use super::flow::Flow;
 use super::image::{ImageLeaf, Natural};
 use super::paint_style::{Decoration, fill};
+use super::sizing::LayoutCaches;
 use super::structure::BoxTag;
 use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
@@ -243,7 +244,7 @@ pub(super) struct BoxTree {
     /// Taffy's measurement cache of every box, by box index, while the
     /// layout passes run (`BoxTree::create_caches`, `BoxTree::drop_caches`);
     /// a box without one is measured anew.
-    pub(super) caches: Vec<taffy::Cache>,
+    pub(super) caches: LayoutCaches,
 }
 
 impl BoxTree {
@@ -273,7 +274,7 @@ impl BoxTree {
                 body_fields: Vec::new(),
                 reference_fields: Vec::new(),
                 has_dynamic_content: false,
-                caches: Vec::new(),
+                caches: LayoutCaches::default(),
             },
             typesetter: Typesetter::new(text),
             text,
