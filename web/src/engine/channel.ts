@@ -33,11 +33,16 @@ const describe = (value: unknown): string =>
               : `a ${typeof value}`
 
 type Bytes = Uint8Array<ArrayBuffer>
+const MAX_CHANNEL_OFFSET = 0xffffffff
+const textLimit = (path: string): Error =>
+    engineError('LIMIT_EXCEEDED', 'channel text is too long', path)
 
 /** Reserve UTF-8 bytes while keeping growth amortized across cells. */
 function reserve(bytes: Bytes, length: number): Bytes {
     if (bytes.length >= length) return bytes
-    const next = new Uint8Array(Math.max(length, bytes.length * 2))
+    const next = new Uint8Array(
+        Math.min(MAX_CHANNEL_OFFSET, Math.max(length, bytes.length * 2)),
+    )
     next.set(bytes)
     return next
 }
@@ -139,6 +144,12 @@ export class ColumnarChannel implements ChannelCells {
                     `${path}.data[${index}].${key}`,
                 )
             }
+            end += text.length
+            if (
+                end > MAX_CHANNEL_OFFSET ||
+                byte + text.length > MAX_CHANNEL_OFFSET
+            )
+                throw textLimit(path)
             bytes = reserve(bytes, byte + text.length)
             let unit = 0
             for (; unit < text.length; unit++) {
@@ -150,18 +161,14 @@ export class ColumnarChannel implements ChannelCells {
                 // Three bytes per UTF-16 unit suffice even for lone surrogates.
                 // Encoding one cell at a time keeps surrogate pairs within it.
                 bytes = reserve(bytes, byte + (text.length - unit) * 3)
-                byte += (utf8 ??= new TextEncoder()).encodeInto(
+                const { read, written } = (utf8 ??=
+                    new TextEncoder()).encodeInto(
                     text.slice(unit),
                     new Uint8Array(bytes.buffer, byte),
-                ).written
-            }
-            end += text.length
-            if (end > 0xffffffff || byte > 0xffffffff)
-                throw engineError(
-                    'LIMIT_EXCEEDED',
-                    'channel text is too long',
-                    path,
                 )
+                if (read !== text.length - unit) throw textLimit(path)
+                byte += written
+            }
             view.setUint32(index * 4, end, true)
         }
         this.#bytes = bytes
