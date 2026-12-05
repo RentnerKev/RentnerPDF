@@ -270,12 +270,12 @@ struct VariantAttribute {
     letterhead: Override<Letterhead>,
 }
 
-fn variant(value: &str) -> Result<PageVariant, ValueError> {
+fn variant(value: &str) -> Result<Box<PageVariant>, ValueError> {
     let VariantAttribute { letterhead } = values::json(value)?;
-    Ok(PageVariant {
+    Ok(Box::new(PageVariant {
         letterhead,
         ..PageVariant::default()
-    })
+    }))
 }
 
 fn page_size(value: &str) -> Result<PageSize, ValueError> {
@@ -398,7 +398,7 @@ struct Replaced {
     asset: Option<u32>,
     alt: Option<String>,
     class_name: Option<String>,
-    style: Option<crate::ir::Style>,
+    style: Option<Box<crate::ir::Style>>,
     role: Option<String>,
     id: Option<String>,
     bookmark: Option<crate::ir::BookmarkSetting>,

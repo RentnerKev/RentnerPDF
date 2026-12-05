@@ -486,7 +486,7 @@ pub(crate) fn style_document(
         let context = NodeContext::new(index, count, root.layout_direction());
         let style = styler.node(
             page.class_name.as_deref(),
-            page.style.as_ref(),
+            page.style.as_deref(),
             &context,
             &path,
         )?;
@@ -583,7 +583,7 @@ impl Styler<'_> {
                 let context = context.with_direction(direction.layout());
                 let style = self.node(
                     view.class_name.as_deref(),
-                    view.style.as_ref(),
+                    view.style.as_deref(),
                     &context,
                     path,
                 )?;
@@ -600,7 +600,7 @@ impl Styler<'_> {
                 let context = context.with_direction(direction.layout());
                 let style = self.node(
                     text.class_name.as_deref(),
-                    text.style.as_ref(),
+                    text.style.as_deref(),
                     &context,
                     path,
                 )?;
@@ -617,7 +617,7 @@ impl Styler<'_> {
             Node::Image(image) => {
                 let style = self.node(
                     image.class_name.as_deref(),
-                    image.style.as_ref(),
+                    image.style.as_deref(),
                     context,
                     path,
                 )?;
@@ -626,7 +626,7 @@ impl Styler<'_> {
             }
             Node::Svg(svg) => {
                 let style =
-                    self.node(svg.class_name.as_deref(), svg.style.as_ref(), context, path)?;
+                    self.node(svg.class_name.as_deref(), svg.style.as_deref(), context, path)?;
                 let inherited = parent.child(&style);
                 nodes.push(inherited.node_style(style, None));
             }
@@ -635,7 +635,7 @@ impl Styler<'_> {
                 let context = context.with_direction(direction.layout());
                 let style = self.node(
                     table.class_name.as_deref(),
-                    table.style.as_ref(),
+                    table.style.as_deref(),
                     &context,
                     path,
                 )?;

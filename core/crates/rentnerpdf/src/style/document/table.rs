@@ -149,7 +149,7 @@ impl Styler<'_> {
     ) -> Result<(), Error> {
         let style = self.node(
             row.class_name.as_deref(),
-            row.style.as_ref(),
+            row.style.as_deref(),
             context,
             row_path,
         )?;
@@ -191,7 +191,7 @@ impl Styler<'_> {
             row_inherited.resolve_dir(cell.dir, || super::auto_direction(&cell.children));
         let style = self.node(
             class_name.as_deref(),
-            cell.style.as_ref(),
+            cell.style.as_deref(),
             &NodeContext::new(at.index, at.count, cell_direction.layout()),
             at.path,
         )?;

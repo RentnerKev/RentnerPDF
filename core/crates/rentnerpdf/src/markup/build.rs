@@ -584,7 +584,7 @@ impl<'a> Builder<'a> {
             }
             State::Image(image) => self.attach_node(Node::Image(*image))?,
             State::Svg(svg) => self.attach_node(Node::Svg(*svg))?,
-            State::Table(table) => self.attach_node(Node::Table(*table))?,
+            State::Table(table) => self.attach_node(Node::Table(table))?,
             State::Row(row) => match self.parent()? {
                 State::Table(table) => table.children.push(TableChild::Row(*row)),
                 _ => return Err(misfit()),
@@ -714,7 +714,8 @@ fn fill_slot(page: &mut Page, name: SlotName, mut nodes: Vec<Node>) {
             children: nodes,
             ..ViewNode::default()
         })),
-    };
+    }
+    .map(Box::new);
     let Some(kind) = name.variant else {
         match name.region {
             RegionKind::Header => page.header = node,

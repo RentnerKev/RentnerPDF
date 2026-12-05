@@ -22,11 +22,11 @@ pub struct PageVariant {
     /// The header of these pages; `null` for none.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
-    pub header: Override<Node>,
+    pub header: Override<Box<Node>>,
     /// The footer of these pages; `null` for none.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
-    pub footer: Override<Node>,
+    pub footer: Override<Box<Node>>,
     /// The letterhead of these pages; `null` for none.
     #[serde(default)]
     #[cfg_attr(
@@ -144,10 +144,10 @@ impl Page {
     /// The variant of `kind`, if the template has one.
     pub(crate) fn variant(&self, kind: VariantKind) -> Option<&PageVariant> {
         match kind {
-            VariantKind::First => self.first.as_ref(),
-            VariantKind::Odd => self.odd.as_ref(),
-            VariantKind::Even => self.even.as_ref(),
-            VariantKind::Last => self.last.as_ref(),
+            VariantKind::First => self.first.as_deref(),
+            VariantKind::Odd => self.odd.as_deref(),
+            VariantKind::Even => self.even.as_deref(),
+            VariantKind::Last => self.last.as_deref(),
         }
     }
 
@@ -156,13 +156,13 @@ impl Page {
     /// `odd`, `even` and `last`.
     pub(crate) fn regions(&self) -> Vec<(RegionSlot, &Node)> {
         let mut slots = vec![
-            (None, RegionKind::Header, self.header.as_ref()),
-            (None, RegionKind::Footer, self.footer.as_ref()),
+            (None, RegionKind::Header, self.header.as_deref()),
+            (None, RegionKind::Footer, self.footer.as_deref()),
         ];
         for kind in VariantKind::ALL {
             if let Some(variant) = self.variant(kind) {
-                let header = variant.header.get().flatten();
-                let footer = variant.footer.get().flatten();
+                let header = variant.header.get().flatten().map(Box::as_ref);
+                let footer = variant.footer.get().flatten().map(Box::as_ref);
                 slots.push((Some(kind), RegionKind::Header, header));
                 slots.push((Some(kind), RegionKind::Footer, footer));
             }

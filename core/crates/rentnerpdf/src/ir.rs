@@ -283,7 +283,7 @@ pub struct Page {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// A page of an existing PDF drawn behind the content of every page of
     /// this template, for example company stationery.
     #[serde(default, with = "crate::ir::present")]
@@ -293,28 +293,28 @@ pub struct Page {
     /// content width; placeholders in it show each page's values.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
-    pub header: Option<Node>,
+    pub header: Option<Box<Node>>,
     /// Content at the bottom of every page's content box.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
-    pub footer: Option<Node>,
+    pub footer: Option<Box<Node>>,
     /// Overrides for the template's first page.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
-    pub first: Option<PageVariant>,
+    pub first: Option<Box<PageVariant>>,
     /// Overrides for odd pages (page 1, 3, … of the document).
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
-    pub odd: Option<PageVariant>,
+    pub odd: Option<Box<PageVariant>>,
     /// Overrides for even pages of the document.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
-    pub even: Option<PageVariant>,
+    pub even: Option<Box<PageVariant>>,
     /// Overrides for the template's last page, the page where its content
     /// ends.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
-    pub last: Option<PageVariant>,
+    pub last: Option<Box<PageVariant>>,
     /// Restarts or restyles the page numbers from this template on.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_", optional))]
@@ -456,7 +456,7 @@ pub enum Node {
     Text(TextNode),
     Image(ImageNode),
     Svg(SvgNode),
-    Table(TableNode),
+    Table(Box<TableNode>),
 }
 
 /// The kinds of [`Node`] as written in `t`.
@@ -487,7 +487,7 @@ impl tagged::Tagged for Node {
             NodeKind::Text => Self::Text(TextNode::deserialize(fields)?),
             NodeKind::Image => Self::Image(ImageNode::deserialize(fields)?),
             NodeKind::Svg => Self::Svg(SvgNode::deserialize(fields)?),
-            NodeKind::Table => Self::Table(TableNode::deserialize(fields)?),
+            NodeKind::Table => Self::Table(Box::deserialize(fields)?),
         })
     }
 }
@@ -508,7 +508,7 @@ pub struct ViewNode {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// Structure role for tagged PDF: `section`, `article`, `part`, `div`,
     /// `blockquote`, `caption`, `figure` (with `alt`), `list`, `listitem`,
     /// `label`, `p`, `h1`–`h6`, `presentation` (no element of its own, the
@@ -566,7 +566,7 @@ pub struct TextNode {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// Structure role for tagged PDF: `p` (the default), `h1`–`h6`,
     /// `caption`, `blockquote`, `code`, `label` (a list item's bullet or
     /// number), `presentation` (the text belongs to the enclosing element)
@@ -623,7 +623,7 @@ pub struct ImageNode {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// Structure role for tagged PDF: `figure` (the default) or
     /// `artifact` for a decorative image, which needs no `alt`.
     #[serde(default, with = "crate::ir::present")]
@@ -667,7 +667,7 @@ pub struct SvgNode {
     /// Typed style properties; they win over `className` like inline styles.
     #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
-    pub style: Option<Style>,
+    pub style: Option<Box<Style>>,
     /// Structure role for tagged PDF: `figure` (the default) or
     /// `artifact` for a decorative graphic, which needs no `alt`.
     #[serde(default, with = "crate::ir::present")]
