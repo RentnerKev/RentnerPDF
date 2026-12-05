@@ -300,16 +300,27 @@ class DocumentEncoder {
     }
 }
 
-/**
- * Encodes `document` for a backend: IR JSON with `asset` indices and the
- * image bytes and SVG markup in index order. A buffer or SVG string used by
- * several nodes is sent once. A worker can collect the encoder-owned
- * buffers in `transfer`; bytes supplied by the caller are left out.
- */
+type DocumentOutput<T> = (
+    json: string,
+    assets: Uint8Array[],
+    transfer: ArrayBuffer[] | undefined,
+) => T
+
+/** Encodes IR with asset indices. Only encoder-owned bytes are transferable. */
 export function encodeDocument(
     document: DocumentInput,
     transfer?: ArrayBuffer[],
-): EncodedDocument {
+): EncodedDocument
+export function encodeDocument<T>(
+    document: DocumentInput,
+    transfer: ArrayBuffer[],
+    output: DocumentOutput<T>,
+): T
+export function encodeDocument(
+    document: DocumentInput,
+    transfer?: ArrayBuffer[],
+    output: DocumentOutput<unknown> = documentBytes,
+): unknown {
     const encoder = new DocumentEncoder(transfer)
     const pages = encoder.pages(document.pages)
     const channel = encoder.finishChannel()
@@ -322,7 +333,28 @@ export function encodeDocument(
     if (document.attachments !== undefined) {
         encoded.attachments = encoder.attachments(document.attachments)
     }
-    const ir = (utf8 ??= new TextEncoder()).encode(JSON.stringify(encoded))
+    return output(JSON.stringify(encoded), encoder.buffers, transfer)
+}
+
+function documentBytes(
+    json: string,
+    assets: Uint8Array[],
+    transfer: ArrayBuffer[] | undefined,
+): EncodedDocument {
+    const ir = (utf8 ??= new TextEncoder()).encode(json)
     transfer?.push(ir.buffer)
-    return { ir, assets: encoder.buffers }
+    return { ir, assets }
+}
+
+/**
+ * Takes the same snapshot as encodeDocument, including caller getters and
+ * validation. The worker only needs the UTF-8 IR buffer when it can post it.
+ */
+export function prepareDocumentEncoding(
+    document: DocumentInput,
+    transfer: ArrayBuffer[],
+): () => EncodedDocument {
+    return encodeDocument(document, transfer, (json, assets) => () =>
+        documentBytes(json, assets, transfer),
+    )
 }

@@ -1,18 +1,17 @@
 // The page's side of the worker protocol: one request in the worker at a
 // time, in call order; aborted requests that wait are never posted, and the
 // answer to an aborted request in the worker is dropped.
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, mock, test } from 'bun:test'
 import { RentnerPdfError } from '../../engine/errors.ts'
 import { connectWorker } from '../../worker/connection.ts'
 import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
-import type { WorkerRequestBody } from '../../worker/Types/protocol.ts'
+import type { WorkerRequestFactory } from '../../worker/Types/connection.ts'
 import { recordingPort } from './fakes.ts'
 
-const render: WorkerRequestBody = {
-    type: 'render',
-    detailed: false,
-    document: { ir: new Uint8Array(), assets: [] },
-}
+const render: WorkerRequestFactory = () => [
+    { type: 'render', detailed: false, document: { ir: new Uint8Array(), assets: [] } },
+    [],
+]
 
 const answer = (id: number, text: string) => ({
     protocol: WORKER_PROTOCOL,
@@ -33,8 +32,8 @@ describe('worker connection', () => {
     test('posts one request at a time, in call order', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)
-        const first = connection.request(render, [])
-        const second = connection.request(render, [])
+        const first = connection.request(render)
+        const second = connection.request(render)
         expect(port.posted.map((message) => message.id)).toEqual([1])
         port.deliver(answer(1, 'one'))
         expect(port.posted.map((message) => message.id)).toEqual([1, 2])
@@ -50,7 +49,7 @@ describe('worker connection', () => {
     test('ignores messages of other protocols and unknown ids', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)
-        const request = settle(connection.request(render, []))
+        const request = settle(connection.request(render))
         port.deliver({ type: 'rendered', id: 1 })
         port.deliver(answer(7, 'other'))
         port.deliver('hello')
@@ -64,8 +63,8 @@ describe('worker connection', () => {
         // left every later request waiting (Phase 7 review).
         const port = recordingPort()
         const connection = connectWorker(port)
-        const first = settle(connection.request(render, []))
-        const second = connection.request(render, [])
+        const first = settle(connection.request(render))
+        const second = connection.request(render)
         port.deliver({ protocol: WORKER_PROTOCOL, type: 'failed', id: 1 })
         expect(await first).toMatchObject({
             error: {
@@ -81,9 +80,10 @@ describe('worker connection', () => {
         const port = recordingPort()
         const connection = connectWorker(port)
         const controller = new AbortController()
-        const first = connection.request(render, [])
-        const stale = settle(connection.request(render, [], controller.signal))
-        const third = connection.request(render, [])
+        const first = connection.request(render)
+        const build = mock(render)
+        const stale = settle(connection.request(build, controller.signal))
+        const third = connection.request(render)
         const reason = new Error('newer input')
         controller.abort(reason)
         const outcome = await stale
@@ -92,8 +92,27 @@ describe('worker connection', () => {
         port.deliver(answer(1, 'one'))
         await first
         expect(port.posted.map((message) => message.id)).toEqual([1, 3])
+        expect(build).not.toHaveBeenCalled()
         port.deliver(answer(3, 'three'))
         await third
+    })
+
+    test('a failed request build rejects with its error and advances the queue', async () => {
+        const port = recordingPort()
+        const connection = connectWorker(port)
+        const first = connection.request(render)
+        const error = new Error('could not encode the request')
+        const failed = settle(
+            connection.request(() => {
+                throw error
+            }),
+        )
+        const next = connection.request(render)
+        port.deliver(answer(1, 'one'))
+        expect(await failed).toEqual({ error })
+        expect(port.posted.map((message) => message.id)).toEqual([1, 3])
+        port.deliver(answer(3, 'three'))
+        await Promise.all([first, next])
     })
 
     test('an aborted request in the worker rejects at once; its answer is dropped', async () => {
@@ -101,9 +120,9 @@ describe('worker connection', () => {
         const connection = connectWorker(port)
         const controller = new AbortController()
         const running = settle(
-            connection.request(render, [], controller.signal),
+            connection.request(render, controller.signal),
         )
-        const next = connection.request(render, [])
+        const next = connection.request(render)
         controller.abort()
         expect(await running).toMatchObject({ error: { code: 'ABORTED' } })
         // The worker is still busy: the next request waits for its answer.
@@ -118,7 +137,7 @@ describe('worker connection', () => {
         const port = recordingPort()
         const connection = connectWorker(port)
         const outcome = await settle(
-            connection.request(render, [], AbortSignal.abort()),
+            connection.request(render, AbortSignal.abort()),
         )
         expect(outcome).toMatchObject({ error: { code: 'ABORTED' } })
         expect(port.posted).toHaveLength(0)
@@ -127,7 +146,7 @@ describe('worker connection', () => {
     test('a failed answer rejects with the rebuilt error', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)
-        const request = settle(connection.request(render, []))
+        const request = settle(connection.request(render))
         port.deliver({
             protocol: WORKER_PROTOCOL,
             type: 'failed',
@@ -143,15 +162,15 @@ describe('worker connection', () => {
     test('a failing worker rejects every request, also later ones', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)
-        const first = settle(connection.request(render, []))
-        const second = settle(connection.request(render, []))
+        const first = settle(connection.request(render))
+        const second = settle(connection.request(render))
         port.fail('Uncaught SyntaxError in pdf.worker.js')
         for (const outcome of [await first, await second]) {
             expect((outcome as { error: Error }).error.message).toContain(
                 'Uncaught SyntaxError in pdf.worker.js',
             )
         }
-        const later = await settle(connection.request(render, []))
+        const later = await settle(connection.request(render))
         expect(later).toHaveProperty('error')
         expect(port.posted).toHaveLength(1)
     })
@@ -159,7 +178,7 @@ describe('worker connection', () => {
     test('marks a worker error as handled; the requests report it', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)
-        const pending = settle(connection.request(render, []))
+        const pending = settle(connection.request(render))
         let prevented = 0
         port.dispatch('error', {
             message: 'worker setup failed',
@@ -176,11 +195,11 @@ describe('worker connection', () => {
     test('close rejects pending requests with its reason', async () => {
         const port = recordingPort()
         const connection = connectWorker(port)
-        const pending = settle(connection.request(render, []))
+        const pending = settle(connection.request(render))
         const reason = new RentnerPdfError('ABORTED', 'terminated')
         connection.close(reason)
         expect(await pending).toEqual({ error: reason })
-        expect(await settle(connection.request(render, []))).toEqual({
+        expect(await settle(connection.request(render))).toEqual({
             error: reason,
         })
     })

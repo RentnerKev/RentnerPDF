@@ -9,12 +9,12 @@ import {
     fromWorkerError,
     isWorkerResponse,
 } from './protocol.ts'
-import type { PendingRequest, WorkerConnection } from './Types/connection.ts'
 import type {
-    WorkerReply,
-    WorkerRequest,
-    WorkerRequestBody,
-} from './Types/protocol.ts'
+    PendingRequest,
+    WorkerConnection,
+    WorkerRequestFactory,
+} from './Types/connection.ts'
+import type { WorkerReply } from './Types/protocol.ts'
 import type {
     RenderWorkerEvent,
     RenderWorkerPort,
@@ -41,21 +41,24 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     let nextId = 1
 
     const post = (): void => {
-        if (active !== undefined || closed !== undefined) return
-        const request = waiting.shift()
-        if (request === undefined) return
-        active = request
-        const message: WorkerRequest = {
-            ...request.body,
-            protocol: WORKER_PROTOCOL,
-            id: request.id,
-        }
-        try {
-            port.postMessage(message, request.transfer)
-        } catch (error) {
-            active = undefined
-            settle(request, () => request.reject(error))
-            post()
+        while (active === undefined) {
+            if (closed !== undefined) return
+            const request = waiting.shift()
+            if (request === undefined) return
+            active = request
+            try {
+                const [body, transfer] = request.build()
+                if (!request.settled) {
+                    port.postMessage(
+                        { ...body, protocol: WORKER_PROTOCOL, id: request.id },
+                        transfer,
+                    )
+                    return
+                }
+            } catch (error) {
+                settle(request, () => request.reject(error))
+            }
+            if (active === request) active = undefined
         }
     }
 
@@ -106,8 +109,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     port.start?.()
 
     const request = (
-        body: WorkerRequestBody,
-        transfer: ArrayBuffer[],
+        build: WorkerRequestFactory,
         signal?: AbortSignal,
     ): Promise<WorkerReply> =>
         new Promise<WorkerReply>((resolve, reject) => {
@@ -126,8 +128,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
             }
             const pending: PendingRequest = {
                 id: nextId++,
-                body,
-                transfer,
+                build,
                 resolve,
                 reject,
                 cleanup: () => signal?.removeEventListener('abort', onAbort),
