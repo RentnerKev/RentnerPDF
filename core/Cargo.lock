@@ -1238,6 +1238,7 @@ dependencies = [
  "base64",
  "fearless_simd 0.7.0",
  "flate2",
+ "foldhash",
  "gif",
  "harfrust",
  "hayro",

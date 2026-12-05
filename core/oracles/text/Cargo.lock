@@ -767,6 +767,7 @@ version = "1.0.2"
 dependencies = [
  "base64",
  "flate2",
+ "foldhash",
  "gif",
  "harfrust 0.16.2",
  "hayro-syntax",
