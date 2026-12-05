@@ -668,15 +668,14 @@ impl Engine {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::{Active, Engine, EngineOptions, NonZeroUsize, Parallel, Threads};
+    use super::{Active, Engine, EngineOptions, Error, NonZeroUsize, Parallel, Threads};
 
     #[test]
-    fn each_dispatch_uses_the_pool_only_when_the_render_is_alone() {
+    fn each_dispatch_uses_the_pool_only_when_the_render_is_alone() -> Result<(), Error> {
         let engine = Engine::new(EngineOptions {
-            threads: Threads::Count(NonZeroUsize::new(2).expect("positive thread count")),
+            threads: Threads::Count(NonZeroUsize::MIN.saturating_add(1)),
             ..EngineOptions::default()
-        })
-        .expect("valid engine options");
+        })?;
         let parallel = Parallel::for_engine(&engine);
         let _first = Active::new(&engine.active);
         let caller = std::thread::current().id();
@@ -705,5 +704,6 @@ mod tests {
 
         assert!(parallel.is_enabled());
         assert!(expensive().iter().all(|&thread| thread != caller));
+        Ok(())
     }
 }
