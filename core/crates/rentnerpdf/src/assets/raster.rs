@@ -59,6 +59,17 @@ pub(super) struct Header {
     pub(super) pixels: u64,
 }
 
+impl Header {
+    /// PNGs with alpha need decoding. Only batch PNGs with bounded metadata:
+    /// for example, the decoder can inflate an ICC profile independently of
+    /// the pixel budget. Leave complex PNGs to the normal serial path.
+    pub(super) fn can_batch_png(&self, source: &[u8]) -> bool {
+        self.format == Format::Png
+            && matches!(source.get(25), Some(4 | 6))
+            && header::has_bounded_png_metadata(source)
+    }
+}
+
 /// Checks the declared dimensions without decoding any pixel data.
 pub(super) fn header(source: &[u8], limit: u64) -> Result<Header, Error> {
     let format = Format::sniff(source).ok_or_else(|| {

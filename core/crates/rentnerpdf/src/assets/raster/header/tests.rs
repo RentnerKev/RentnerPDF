@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use super::{Format, HeaderError, ImageSize, webp_frame_size};
+use super::{Format, HeaderError, ImageSize, has_bounded_png_metadata, webp_frame_size};
 
 fn size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
     Format::sniff(bytes)
@@ -66,6 +66,23 @@ fn fixtures() -> Vec<(PathBuf, Vec<u8>)> {
     let mut found = Vec::new();
     images(&repository().join("fixtures"), &mut found);
     found
+}
+
+#[test]
+fn png_batching_excludes_metadata_with_independent_resource_costs() {
+    let rgba = std::fs::read(repository().join("fixtures/images/rgba.png")).expect("fixture");
+    assert!(has_bounded_png_metadata(&rgba));
+    for chunk in [b"iCCP", b"iTXt", b"zTXt", b"eXIf"] {
+        // Check before and after the pixel data, independently of whether
+        // the decoder would accept the chunk's contents.
+        for offset in [33, rgba.len() - 12] {
+            let mut image = rgba.clone();
+            let mut metadata = [0; 12];
+            metadata[4..8].copy_from_slice(chunk);
+            drop(image.splice(offset..offset, metadata));
+            assert!(!has_bounded_png_metadata(&image));
+        }
+    }
 }
 
 #[test]

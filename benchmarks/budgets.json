@@ -11,7 +11,7 @@
             },
             "platforms": {
                 "linux": {
-                    "baseline": 12772520,
+                    "baseline": 13026472,
                     "tolerance": 0.02
                 },
                 "windows": {
@@ -20,7 +20,7 @@
                 }
             },
             "tier": "pull-request",
-            "variance": "The release size is deterministic per commit and platform. The Linux baseline uses the CI size after the letterhead redraw for PDF/A and PDF/UA (#85), which links hayro-interpret into the native binding only; the Windows baseline the size after replacing the SVG renderer, measured before that redraw. The 2% tolerance allows incremental growth."
+            "variance": "The release size is deterministic per commit and platform. The Linux baseline uses the size from Actions run 47464641538 after the 1.1.0 letterhead fix and hyphenation controls. The Windows baseline uses the size after replacing the SVG renderer, measured before the letterhead redraw. The 2% tolerance allows incremental growth."
         },
         {
             "id": "wasm-binary-size",

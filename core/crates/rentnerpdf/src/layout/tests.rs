@@ -79,6 +79,7 @@ fn load_assets(
         fonts,
         runs: &RUNS,
         limits,
+        parallel: Default::default(),
         cancel: &NOT_CANCELLED,
         strict: false,
     };

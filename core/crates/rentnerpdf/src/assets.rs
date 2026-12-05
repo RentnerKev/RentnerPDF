@@ -28,6 +28,7 @@ use crate::engine::FontSet;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, Letterhead, Node};
 use crate::limits::Limits;
+use crate::parallel::Parallel;
 use crate::text::{RunCache, TextContext};
 use crate::warning::{Warning, WarningCode};
 
@@ -145,6 +146,7 @@ pub(crate) struct LoadContext<'a> {
     pub(crate) runs: &'a RunCache,
     pub(crate) limits: &'a Limits,
     pub(crate) cancel: &'a CancelToken,
+    pub(crate) parallel: Parallel<'a>,
     /// `UNSUPPORTED_SVG_FEATURE` becomes an `UNSUPPORTED_IMAGE` error.
     pub(crate) strict: bool,
 }
@@ -186,18 +188,13 @@ pub(crate) fn load(
         remaining_letterhead_work: context.limits.max_letterhead_parse_bytes,
         letterhead_pages: HashSet::new(),
         redraw: document.standards.first().map(|standard| standard.as_str()),
+        pngs: Vec::new(),
+        png_pixels: 0,
     };
-    for (index, page) in document.pages.iter().enumerate() {
-        for (path, letterhead) in page.letterheads(index) {
-            loader.letterhead(path, letterhead)?;
-        }
-        loader.prefix = format!("pages[{index}]");
-        loader.children(&page.children)?;
-        for (slot, node) in page.regions() {
-            loader.prefix = slot.path(index);
-            loader.node(node)?;
-        }
-    }
+    let visited = loader.pages(document);
+    // An earlier queued decode may fail before the traversal's own error.
+    loader.flush_pngs()?;
+    visited?;
     for (index, attachment) in document.attachments.iter().enumerate() {
         loader.file(index, attachment)?;
     }
@@ -221,9 +218,40 @@ struct Loader<'a> {
     /// drawn again instead of embedded (`flatten`), or refused without the
     /// `letterhead-redraw` feature.
     redraw: Option<&'static str>,
+    pngs: Vec<PngJob>,
+    png_pixels: u64,
+}
+
+// Small images can cost less to decode than to schedule. Large images stay
+// sequential to cap the per-render amount of concurrent decode work.
+const MIN_BATCH_PNG_PIXELS: u64 = 4_096;
+const MAX_BATCH_PNG_PIXELS: u64 = 2_000_000;
+const MAX_BATCH_PNGS: usize = 24;
+
+struct PngJob {
+    slot: usize,
+    path: String,
+    header: raster::Header,
+    source: Arc<Vec<u8>>,
+    key: Option<cache::Key>,
 }
 
 impl Loader<'_> {
+    fn pages(&mut self, document: &Document) -> Result<(), Error> {
+        for (index, page) in document.pages.iter().enumerate() {
+            for (path, letterhead) in page.letterheads(index) {
+                self.letterhead(path, letterhead)?;
+            }
+            self.prefix = format!("pages[{index}]");
+            self.children(&page.children)?;
+            for (slot, node) in page.regions() {
+                self.prefix = slot.path(index);
+                self.node(node)?;
+            }
+        }
+        Ok(())
+    }
+
     fn children(&mut self, children: &[Node]) -> Result<(), Error> {
         for (index, node) in children.iter().enumerate() {
             self.path.push(index);
@@ -387,6 +415,9 @@ impl Loader<'_> {
     }
 
     fn asset(&mut self, index: u32, kind: Kind) -> Result<(), Error> {
+        if kind != Kind::Raster {
+            self.flush_pngs()?;
+        }
         let slot = usize::try_from(index).unwrap_or(usize::MAX);
         let (Some(pending), Some(target)) =
             (self.pending.get_mut(slot), self.assets.slots.get_mut(slot))
@@ -420,6 +451,20 @@ impl Loader<'_> {
             .map_err(|error| error.at(self.ir_path()))?;
         if let Some(header) = &header {
             self.count_pixels(header.pixels)?;
+        }
+        let header = match header {
+            Some(header)
+                if context.parallel.is_enabled()
+                    && (MIN_BATCH_PNG_PIXELS..=MAX_BATCH_PNG_PIXELS).contains(&header.pixels)
+                    && header.can_batch_png(&bytes) =>
+            {
+                return self.queue_png(slot, bytes, header);
+            }
+            header => header,
+        };
+        if !self.pngs.is_empty() {
+            self.flush_pngs()?;
+            context.cancel.check()?;
         }
         let text = TextContext {
             fonts: context.fonts.registry(),
@@ -478,6 +523,82 @@ impl Loader<'_> {
             *target = Some(asset);
         }
         Ok(())
+    }
+
+    fn queue_png(
+        &mut self,
+        slot: usize,
+        bytes: Vec<u8>,
+        header: raster::Header,
+    ) -> Result<(), Error> {
+        let context = self.context;
+        let cache = context.cache;
+        let key = cache.key(Kind::Raster, 0, &bytes);
+        if self.pngs.len() == MAX_BATCH_PNGS
+            || self.png_pixels + header.pixels > MAX_BATCH_PNG_PIXELS
+            || (!self.pngs.is_empty()
+                && key.is_some_and(|key| {
+                    cache.contains(key, &bytes)
+                        || self.pngs.iter().any(|job| {
+                            job.key == Some(key) && job.source.as_slice() == bytes.as_slice()
+                        })
+                }))
+        {
+            // Earlier insertions can evict a hit or create a hit for an
+            // identical pending source. Access the cache in traversal order.
+            self.flush_pngs()?;
+            context.cancel.check()?;
+        }
+        if self.pngs.is_empty()
+            && let Some(asset) = key.and_then(|key| cache.find(key, &bytes))
+        {
+            self.assets.slots[slot] = Some(asset);
+            return Ok(());
+        }
+        self.png_pixels += header.pixels;
+        self.pngs.push(PngJob {
+            slot,
+            path: self.ir_path(),
+            header,
+            source: Arc::new(bytes),
+            key,
+        });
+        Ok(())
+    }
+
+    fn flush_pngs(&mut self) -> Result<(), Error> {
+        if self.pngs.is_empty() {
+            return Ok(());
+        }
+        let context = self.context;
+        let decode = |job: &PngJob| {
+            context.cancel.check()?;
+            raster::read(Arc::clone(&job.source), &job.header, context.limits)
+                .map_err(|error| error.at(&job.path))
+        };
+        let mut jobs = std::mem::take(&mut self.pngs);
+        self.png_pixels = 0;
+        if jobs.len() == 1 {
+            if let Some(job) = jobs.pop() {
+                let image = decode(&job)?;
+                self.store_png(job, image);
+            }
+        } else {
+            let results = context.parallel.map_expensive(&jobs, decode);
+            for (job, result) in jobs.drain(..).zip(results) {
+                self.store_png(job, result?);
+            }
+        }
+        self.pngs = jobs;
+        Ok(())
+    }
+
+    fn store_png(&mut self, job: PngJob, image: RasterImage) {
+        let asset = Asset::Raster(Arc::new(image));
+        self.assets.slots[job.slot] = Some(match job.key {
+            Some(key) => self.context.cache.insert(key, job.source, asset),
+            None => asset,
+        });
     }
 
     fn ir_path(&self) -> String {

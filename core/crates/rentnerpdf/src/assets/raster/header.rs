@@ -121,6 +121,38 @@ fn png_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
     })
 }
 
+/// Recognizes the chunks whose decoding work fits the batch's pixel budget.
+/// The real decoder still validates the chunks and their CRCs.
+pub(super) fn has_bounded_png_metadata(bytes: &[u8]) -> bool {
+    // The validated IHDR plus its CRC ends at byte 33.
+    let Some(mut chunks) = bytes.get(33..) else {
+        return false;
+    };
+    // Leave PNGs with long chunk lists on the serial path as well.
+    for _ in 0..64 {
+        let Some((length, rest)) = chunks.split_first_chunk::<4>() else {
+            return false;
+        };
+        let Some((kind, data)) = rest.split_first_chunk::<4>() else {
+            return false;
+        };
+        let Ok(length) = usize::try_from(u32::from_be_bytes(*length)) else {
+            return false;
+        };
+        match kind {
+            b"IEND" => return length == 0 && data.len() == 4,
+            b"IDAT" => {}
+            b"bKGD" | b"cHRM" | b"gAMA" | b"pHYs" | b"sBIT" | b"sRGB" if length <= 32 => {}
+            _ => return false,
+        }
+        let Some(tail) = data.get(length.saturating_add(4)..) else {
+            return false;
+        };
+        chunks = tail;
+    }
+    false
+}
+
 /// The size of a JPEG from its first frame header (ITU T.81, B.2.2): after
 /// the start-of-image marker, segments are skipped by their length until
 /// a start-of-frame marker; markers may be preceded by fill bytes.

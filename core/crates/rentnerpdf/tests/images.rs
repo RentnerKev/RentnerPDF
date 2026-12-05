@@ -2,8 +2,12 @@
 //! page placement, limits and errors.
 mod common;
 
+use std::num::NonZeroUsize;
+
 use common::{contains, engine, fixture, page_count, streams};
-use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput, WarningCode};
+use rentnerpdf::{
+    CacheOptions, Engine, EngineOptions, ErrorCode, Limits, RenderInput, Threads, WarningCode,
+};
 
 /// `rgb.png`: 40 × 20 pixels, so 30 × 15 pt.
 fn rgb() -> Vec<u8> {
@@ -414,6 +418,87 @@ fn png_header(width: u32, height: u32) -> Vec<u8> {
     bytes.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
     bytes.extend_from_slice(b"\0\0\0\0IEND\xae\x42\x60\x82");
     bytes
+}
+
+fn alpha_png(width: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, width, 64);
+    encoder.set_color(png::ColorType::Rgba);
+    let mut writer = encoder.write_header().expect("PNG header");
+    writer
+        .write_image_data(&[13, 148, 136, 128].repeat(width as usize * 64))
+        .expect("PNG data");
+    writer.finish().expect("PNG end");
+    bytes
+}
+
+#[test]
+fn parallel_pngs_keep_byte_equality_and_cache_access_order() {
+    let cache = CacheOptions {
+        max_image_bytes: 39_000,
+        ..CacheOptions::default()
+    };
+    let make_engine = |threads| {
+        Engine::new(EngineOptions {
+            cache,
+            threads: Threads::Count(NonZeroUsize::new(threads).expect("positive thread count")),
+            ..EngineOptions::default()
+        })
+        .expect("engine")
+    };
+    let sequential = make_engine(1);
+    let parallel = make_engine(3);
+    let first = alpha_png(64);
+    let second = alpha_png(68);
+    let third = alpha_png(72);
+    let three = r#"{"t":"image","asset":0},{"t":"image","asset":1},{"t":"image","asset":2}"#;
+    for (children, images) in [
+        (three, vec![first.clone(), second.clone(), third.clone()]),
+        (three, vec![first.clone(), second.clone(), first.clone()]),
+        (three, vec![third.clone(), third, first]),
+        (r#"{"t":"image","asset":0}"#, vec![second]),
+    ] {
+        let json = document(200, 200, children);
+        let input = || RenderInput::new(json.as_bytes()).with_assets(images.clone());
+        assert_eq!(
+            sequential.render(input()).expect("sequential PDF"),
+            parallel.render(input()).expect("parallel PDF"),
+        );
+        assert_eq!(
+            sequential.stats().image_cache_bytes,
+            parallel.stats().image_cache_bytes,
+        );
+    }
+}
+
+#[test]
+fn earlier_png_decode_failure_precedes_later_pixel_limit() {
+    let engine = Engine::new(EngineOptions {
+        limits: Limits {
+            max_total_image_pixels: 2 * 64 * 64,
+            ..Limits::default()
+        },
+        threads: Threads::Count(NonZeroUsize::new(3).expect("positive thread count")),
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    let json = document(
+        200,
+        200,
+        r#"{"t":"image","asset":0},{"t":"image","asset":1},{"t":"image","asset":2}"#,
+    );
+    let mut broken = alpha_png(64);
+    broken[29] ^= 0xFF; // Invalid IHDR CRC, before Krilla reads the pixel data.
+    let error = engine
+        .render(RenderInput::new(json.as_bytes()).with_assets(vec![
+            alpha_png(64),
+            broken,
+            alpha_png(68),
+        ]))
+        .expect_err("unreadable PNG");
+    assert_eq!(error.code(), ErrorCode::UnsupportedImage);
+    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert!(engine.stats().image_cache_bytes > 0);
 }
 
 #[test]

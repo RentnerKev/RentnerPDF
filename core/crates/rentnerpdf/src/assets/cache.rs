@@ -43,7 +43,7 @@ struct State {
 
 /// What an entry is found by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Key {
+pub(super) struct Key {
     kind: Kind,
     /// The font generation for kinds that depend on fonts, else 0.
     fonts: u64,
@@ -116,17 +116,32 @@ impl AssetCache {
         bytes: Vec<u8>,
         read: impl FnOnce(Arc<Vec<u8>>) -> Result<Asset, Error>,
     ) -> Result<Asset, Error> {
-        if self.max_bytes == 0 {
+        let Some(key) = self.key(kind, fonts, &bytes) else {
             return read(Arc::new(bytes));
-        }
-        let key = Key::new(kind, fonts, self.hashes.hash_one(&bytes));
-        if let Some(asset) = self.state().find(key, &bytes) {
+        };
+        if let Some(asset) = self.find(key, &bytes) {
             return Ok(asset);
         }
         // Read without the lock, so other renders are not blocked.
         let source = Arc::new(bytes);
         let asset = read(Arc::clone(&source))?;
         Ok(self.insert(key, source, asset))
+    }
+
+    pub(super) fn key(&self, kind: Kind, fonts: u64, bytes: &[u8]) -> Option<Key> {
+        (self.max_bytes != 0).then(|| Key::new(kind, fonts, self.hashes.hash_one(bytes)))
+    }
+
+    pub(super) fn find(&self, key: Key, bytes: &[u8]) -> Option<Asset> {
+        self.state().find(key, bytes)
+    }
+
+    /// Checks for a batching barrier without changing the order of cache accesses.
+    pub(super) fn contains(&self, key: Key, bytes: &[u8]) -> bool {
+        self.state()
+            .entries
+            .get(&key)
+            .is_some_and(|entry| entry.source.as_slice() == bytes)
     }
 
     /// The cached bytes of all entries, approximately.
@@ -140,7 +155,7 @@ impl AssetCache {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn insert(&self, key: Key, source: Arc<Vec<u8>>, asset: Asset) -> Asset {
+    pub(super) fn insert(&self, key: Key, source: Arc<Vec<u8>>, asset: Asset) -> Asset {
         let cost = asset
             .cost()
             .saturating_add(source.capacity() - source.len())

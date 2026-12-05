@@ -614,6 +614,7 @@ impl Engine {
             .transpose()?;
         let tagging_warnings = crate::tagging::check(&document, self.strict)?;
         cancel.check()?;
+        let parallel = self.parallel();
         let (assets, asset_warnings) = assets::load(
             &document,
             assets,
@@ -623,6 +624,7 @@ impl Engine {
                 runs: &self.runs,
                 limits: &self.limits,
                 cancel: &cancel,
+                parallel,
                 strict: self.strict,
             },
         )?;
@@ -634,7 +636,7 @@ impl Engine {
             hyphenation: hyphenation.as_ref(),
             ..self.text_context(fonts.registry(), &cancel)
         };
-        let output = layout(&document, styles, text, self.parallel(), &assets)?;
+        let output = layout(&document, styles, text, parallel, &assets)?;
         if self.strict
             && let Some(missing) = output.warnings.first()
         {
