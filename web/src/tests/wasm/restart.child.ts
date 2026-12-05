@@ -55,15 +55,19 @@ const trap = new WebAssembly.Instance(trapModule).exports.trap as () => never
 let trapNext = false
 
 class TrappingEngine extends binding.Engine {
-    override render(
-        input: Uint8Array,
-        assets?: Uint8Array[] | null,
-    ): Uint8Array {
-        if (trapNext) {
-            trapNext = false
-            trap()
+    static override withFonts(
+        ...args: Parameters<typeof binding.Engine.withFonts>
+    ) {
+        const engine = binding.Engine.withFonts(...args)
+        const render = engine.render.bind(engine)
+        engine.render = (...input) => {
+            if (trapNext) {
+                trapNext = false
+                trap()
+            }
+            return render(...input)
         }
-        return super.render(input, assets)
+        return engine
     }
 }
 

@@ -13,7 +13,7 @@ const trap = (name = 'RuntimeError'): Error =>
  * A binding whose engines log their calls as `<engine>.<method>(<arg>)`
  * and throw `fail` from the next call of `failOn`.
  */
-function fakeBinding({ reset = true } = {}) {
+function fakeBinding({ reset = true, batch = false } = {}) {
     const log: string[] = []
     const state = {
         instance: 0,
@@ -93,7 +93,22 @@ function fakeBinding({ reset = true } = {}) {
         irVersion: () => 1,
         engineVersion: () => '0.0.0-fake',
         EngineOptions,
-        Engine,
+        Engine: batch
+            ? Object.assign(Engine, {
+                  withFonts(
+                      options: EngineOptions,
+                      fonts: ReadonlyArray<readonly [Uint8Array, boolean]>,
+                  ) {
+                      const engine = new Engine(options)
+                      const order = fonts.map(
+                          ([bytes, isDefault]) =>
+                              `${bytes[0]}:${isDefault ? 'default' : 'user'}`,
+                      )
+                      log.push(`${engine.id}.withFonts(${order.join(',')})`)
+                      return engine
+                  },
+              })
+            : Engine,
         markupDebugPaths: () => {
             log.push('markupDebugPaths()')
             return []
@@ -196,6 +211,29 @@ describe('WebAssembly backend: limits before the copy', () => {
 })
 
 describe('WebAssembly backend: trap recovery', () => {
+    test('batches initial and replayed fonts without changing their order', () => {
+        const { binding, log, state } = fakeBinding({ batch: true })
+        const backend = createWasmBackend(binding, options())
+        backend.registerFont(Uint8Array.of(3))
+        expect(log).toEqual([
+            'e1.new(--color-brand=#0f766e)',
+            'e1.withFonts(1:user,2:default)',
+            'e1.registerFont(3)',
+        ])
+        log.length = 0
+
+        state.failOn = 'render'
+        expect(() => backend.renderSync(document(7))).toThrow('INTERNAL')
+        backend.renderSync(document(8))
+        expect(log).toEqual([
+            'e1.render(7)',
+            'reset()',
+            'e2.new(--color-brand=#0f766e)',
+            'e2.withFonts(1:user,2:default,3:user)',
+            'e2.render(8)',
+        ])
+    })
+
     test('a trap fails its call and the next call runs on a new instance', async () => {
         const { binding, log, state } = fakeBinding()
         const backend = createWasmBackend(binding, options())

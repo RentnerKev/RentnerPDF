@@ -2,10 +2,13 @@
 // built by `bun run build`) and the local WebAssembly build.
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const entry = new URL('../../../../dist/index.js', import.meta.url)
+const loader = new URL('../../../../dist/wasm/loader.js', import.meta.url)
 const glue = fileURLToPath(
     new URL('../../wasm/pkg/rentnerpdf_wasm.js', import.meta.url),
 )
@@ -29,6 +32,58 @@ console.log(JSON.stringify({
 `
 
 describe('WebAssembly backend in Node.js', () => {
+    test('overlaps the module read with glue import and preserves retry and fallback', () => {
+        const temporary = mkdtempSync(join(tmpdir(), 'rentnerpdf-wasm-'))
+        try {
+            const override = join(temporary, 'glue.mjs')
+            writeFileSync(
+                override,
+                `
+if (globalThis.reads !== 1) throw new Error('module read did not start before import')
+export default ({ module_or_path: bytes }) => { globalThis.source = [...bytes] }
+`,
+            )
+            const child = `
+import assert from 'node:assert/strict'
+import { loadWasmBinding } from ${JSON.stringify(loader.href)}
+const filesystem = process.getBuiltinModule('fs')
+const read = filesystem.promises.readFile
+globalThis.reads = 0
+filesystem.promises.readFile = (file, ...args) => {
+    if (String(file).endsWith('/rentnerpdf_wasm_bg.wasm')) globalThis.reads++
+    return read(file, ...args)
+}
+await assert.rejects(loadWasmBinding(), {
+    code: 'ENOENT',
+}, 'an importable override with no module does not fall back')
+const first = loadWasmBinding(Uint8Array.of(1, 2, 3))
+assert.strictEqual(loadWasmBinding(), first, 'one in-flight initialization')
+await first
+assert.deepEqual(globalThis.source, [1, 2, 3])
+assert.equal(globalThis.reads, 1, 'explicit bytes bypass local reads')
+
+process.env.RENTNERPDF_WASM_PATH += '-missing'
+const fallback = await import(${JSON.stringify(`${loader.href}?fallback`)})
+const binding = await fallback.loadWasmBinding()
+assert.equal(typeof binding.irVersion, 'function', 'failed import falls back')
+assert.equal(globalThis.reads, 3, 'one read per file candidate')
+`
+            const run = spawnSync(
+                'node',
+                ['--input-type=module', '--eval', child],
+                {
+                    encoding: 'utf8',
+                    env: { ...process.env, RENTNERPDF_WASM_PATH: override },
+                    timeout: 10_000,
+                },
+            )
+            expect(run.stderr).toBe('')
+            expect(run.status).toBe(0)
+        } finally {
+            rmSync(temporary, { recursive: true, force: true })
+        }
+    })
+
     test('renders text and images from the compiled package', () => {
         if (!existsSync(fileURLToPath(entry))) {
             throw new Error(

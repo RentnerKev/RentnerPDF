@@ -11,10 +11,10 @@
 //! `maxAssetBytes` (memory never shrinks). After a trap, the backend
 //! instantiates the module again (`__wbg_reset_state`, scripts/build-wasm.ts).
 
-use js_sys::{Array, Object, Reflect, Uint8Array};
+use js_sys::{Array, Function, Object, Reflect, Uint8Array};
 use rentnerpdf::ErrorCode;
-use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
+use wasm_bindgen::{JsCast, JsValue};
 
 /// What the binding's functions return; an error is the JavaScript error of
 /// [`to_js`].
@@ -297,25 +297,17 @@ impl Engine {
     /// Creates an engine without fonts; register them with `registerFont`.
     #[wasm_bindgen(constructor)]
     pub fn new(options: Option<EngineOptions>) -> JsResult<Engine> {
-        let options = options.unwrap_or_default();
-        let mut cache = rentnerpdf::CacheOptions::default();
-        if let Some(bytes) = options.image_cache_bytes {
-            cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
-        }
-        if let Some(runs) = options.shaped_runs_max {
-            cache.max_shaped_runs = usize::try_from(runs).unwrap_or(usize::MAX);
-        }
-        let limits = options.limits;
-        rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
-            strict: options.strict,
-            cache,
-            theme: options.theme,
-            font_fallback: options.font_fallback,
-            limits,
-            ..rentnerpdf::EngineOptions::default()
-        })
-        .map(|inner| Self { inner, limits })
-        .map_err(|error| to_js(&error))
+        Self::create(options.unwrap_or_default(), None)
+    }
+
+    /// Creates an engine with the given (bytes, isDefault) fonts in order.
+    #[wasm_bindgen(js_name = withFonts)]
+    pub fn with_fonts(
+        options: EngineOptions,
+        #[wasm_bindgen(unchecked_param_type = "ReadonlyArray<readonly [Uint8Array, boolean]>")]
+        fonts: Array,
+    ) -> JsResult<Engine> {
+        Self::create(options, Some(fonts))
     }
 
     /// `limits.maxInputBytes` of this engine: the most bytes of IR JSON or
@@ -468,7 +460,80 @@ impl Engine {
 
 type InputBuffers = (Vec<u8>, Vec<Vec<u8>>);
 
+fn invalid_font_record() -> rentnerpdf::Error {
+    rentnerpdf::Error::new(ErrorCode::InvalidDocument, "invalid registered font")
+}
+
+fn copy_font(bytes: JsValue, limit: usize) -> Result<Vec<u8>, rentnerpdf::Error> {
+    let bytes = bytes
+        .dyn_into::<Uint8Array>()
+        .map_err(|_| invalid_font_record())?;
+    let array = Uint8Array::new_with_length(0);
+    let prototype = Object::get_prototype_of(array.as_ref());
+    let typed_array = Object::get_prototype_of(prototype.as_ref());
+    let property = |name: &str| {
+        let descriptor = Object::get_own_property_descriptor(&typed_array, &name.into());
+        let getter = Reflect::get(&descriptor, &"get".into())?.dyn_into::<Function>()?;
+        getter.call0(bytes.as_ref())
+    };
+
+    // Use the actual view dimensions, including offsets and lengths wider
+    // than a WASM pointer. JS objects can shadow the ordinary properties.
+    let length = property("byteLength")
+        .ok()
+        .and_then(|length| length.as_f64())
+        .ok_or_else(invalid_font_record)?;
+    if length > limit as f64 {
+        return Err(rentnerpdf::Error::new(
+            ErrorCode::LimitExceeded,
+            format!("font has {length} bytes, the limit is {limit}"),
+        ));
+    }
+
+    // Make a fixed view over the same bytes so to_vec uses the checked
+    // length. No font data is copied on the JavaScript side.
+    let view = || {
+        let constructor =
+            Reflect::get(prototype.as_ref(), &"constructor".into())?.dyn_into::<Function>()?;
+        let buffer = property("buffer")?;
+        let offset = property("byteOffset")?;
+        let args = Array::of3(&buffer, &offset, &length.into());
+        Reflect::construct(&constructor, &args)?.dyn_into::<Uint8Array>()
+    };
+    Ok(view().map_err(|_| invalid_font_record())?.to_vec())
+}
+
 impl Engine {
+    fn create(options: EngineOptions, fonts: Option<Array>) -> JsResult<Self> {
+        let mut cache = rentnerpdf::CacheOptions::default();
+        if let Some(bytes) = options.image_cache_bytes {
+            cache.max_image_bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
+        }
+        if let Some(runs) = options.shaped_runs_max {
+            cache.max_shaped_runs = usize::try_from(runs).unwrap_or(usize::MAX);
+        }
+        let limits = options.limits;
+        let limit = limits.max_font_bytes;
+        let fonts = fonts.iter().flat_map(Array::iter).map(|record| {
+            let record = record.dyn_into::<Array>().map_err(|_| invalid_font_record())?;
+            let is_default = record.get(1).as_bool().ok_or_else(invalid_font_record)?;
+            Ok((copy_font(record.get(0), limit)?, is_default))
+        });
+        rentnerpdf::Engine::new_with_fonts(
+            rentnerpdf::EngineOptions {
+                strict: options.strict,
+                cache,
+                theme: options.theme,
+                font_fallback: options.font_fallback,
+                limits,
+                ..rentnerpdf::EngineOptions::default()
+            },
+            fonts,
+        )
+        .map(|inner| Self { inner, limits })
+        .map_err(|error| to_js(&error))
+    }
+
     fn copy_input(
         &self,
         input: &Uint8Array,

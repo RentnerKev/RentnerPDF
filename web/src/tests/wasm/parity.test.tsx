@@ -726,6 +726,59 @@ describe('WebAssembly backend', () => {
         }
     })
 
+    test('reports the first font error when creating an engine', async () => {
+        const options = {
+            backend: 'wasm',
+            defaultFont: false,
+            limits: { maxFontBytes: 10 },
+        } as const
+        const invalid = Uint8Array.of(0)
+        const oversized = new Uint8Array(11)
+        await expect(
+            createEngine({ ...options, fonts: [invalid, oversized] }),
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_FONT' })
+        await expect(
+            createEngine({ ...options, fonts: [oversized, invalid] }),
+        ).rejects.toMatchObject({
+            code: 'LIMIT_EXCEEDED',
+            message: 'font has 11 bytes, the limit is 10',
+        })
+    })
+
+    test('checks the actual WASM font view before copying', async () => {
+        const oversized = new Uint8Array(11)
+        Object.defineProperty(oversized, 'byteLength', { value: 1 })
+        await expect(
+            createEngine({
+                backend: 'wasm',
+                defaultFont: false,
+                fonts: [oversized],
+                limits: { maxFontBytes: 10 },
+            }),
+        ).rejects.toMatchObject({
+            code: 'LIMIT_EXCEEDED',
+            message: 'font has 11 bytes, the limit is 10',
+        })
+
+        const buffer = new Uint8Array(notoSans.byteLength + 1)
+        buffer.set(notoSans, 1)
+        const font = buffer.subarray(1)
+        Object.defineProperty(font, 'length', { value: 0 })
+        const engine = await createEngine({
+            backend: 'wasm',
+            defaultFont: false,
+            fonts: [font],
+        })
+        try {
+            const pdf = engine.renderSync({
+                pages: [{ children: [{ t: 'text', text: 'Font view' }] }],
+            })
+            expect(pageCount(pdf)).toBe(1)
+        } finally {
+            await engine.close()
+        }
+    })
+
     test('refuses oversized documents like the native backend', async () => {
         // The WASM backend checks the sizes before it copies the document
         // into WebAssembly memory, with the engine's messages.
