@@ -155,7 +155,7 @@ fn every_thread_count_produces_identical_bytes() {
         .iter()
         .map(|input| render(&sequential, input))
         .collect();
-    for count in [2, 3, 8] {
+    for count in 2..=8 {
         let engine = documents_engine_with(threads(count), CacheOptions::default());
         assert_eq!(engine.threads(), count);
         for (input, expected) in inputs.iter().zip(&expected) {
