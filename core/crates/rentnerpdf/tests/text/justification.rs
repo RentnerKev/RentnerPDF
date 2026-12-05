@@ -212,6 +212,35 @@ fn visible_spaces_take_priority_over_han_gaps() {
 }
 
 #[test]
+fn thai_phrase_spaces_take_priority_when_present() {
+    let engine = crate::common::documents_engine();
+    let mut style = ParagraphStyle {
+        language: Some("th".to_owned()),
+        ..ParagraphStyle::default()
+    };
+    let first = "ภาษาไทย ไม่";
+    let width = engine
+        .layout_paragraph(first, &style)
+        .expect("layout")
+        .width();
+    style.max_width = width + 5.0;
+    style.text_align = TextAlign::Start;
+    let natural = engine
+        .layout_paragraph("ภาษาไทย ไม่ มีการ", &style)
+        .expect("layout");
+    style.text_align = TextAlign::Justify;
+    let justified = engine
+        .layout_paragraph("ภาษาไทย ไม่ มีการ", &style)
+        .expect("layout");
+    let line = &justified.lines()[0];
+    let last = justified.lines().last().expect("last line");
+    assert_eq!(line_text(&justified, line), first);
+    assert!((line.width() - style.max_width).abs() < 1e-3);
+    assert!((line.word_spacing() - (style.max_width - natural.lines()[0].width())).abs() < 1e-3);
+    assert_eq!(last.word_spacing(), 0.0);
+}
+
+#[test]
 fn right_to_left_and_mixed_font_lines_justify_alike() {
     let corpus = corpus();
     let engine = corpus_engine(&corpus);

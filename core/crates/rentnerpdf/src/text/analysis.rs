@@ -81,11 +81,13 @@ impl Analysis {
         self.offsets[..self.chars.len()].binary_search(&offset).ok()
     }
 
-    /// A break between Han or kana letters can also take extra space.
-    /// Require the preceding cluster to contain its entire last grapheme.
-    pub(super) fn cjk_gap_before(&self, index: usize, previous_text_start: usize) -> bool {
+    /// A safe inter-cluster gap can also take extra space. The preceding
+    /// shaped cluster must contain its entire last grapheme.
+    pub(super) fn expansion_gap_before(&self, index: usize, previous_text_start: usize) -> bool {
+        let script = &self.scripts[index];
+        let thai = cfg!(feature = "line-break-dictionaries") && script == b"Thai";
         if index == 0
-            || !matches!(&self.scripts[index], b"Hani" | b"Hira" | b"Kana")
+            || !(thai || matches!(script, b"Hani" | b"Hira" | b"Kana"))
             || !self.break_before[index]
             || !self.grapheme_start[index]
             || self.levels[index] % 2 == 1
@@ -99,6 +101,12 @@ impl Analysis {
         else {
             return false;
         };
+        if self.offsets[previous] < previous_text_start {
+            return false;
+        }
+        if thai {
+            return self.thai_gap(previous, index);
+        }
         let scripts = CodePointMapData::<Script>::new();
         let categories = CodePointMapData::<GeneralCategory>::new();
         let letter = |c| {
@@ -107,12 +115,38 @@ impl Analysis {
                 Script::Han | Script::Hiragana | Script::Katakana
             ) && categories.get(c) == GeneralCategory::OtherLetter
         };
-        self.offsets[previous] >= previous_text_start
-            && letter(self.chars[index])
+        letter(self.chars[index])
             && letter(self.chars[previous])
             && self.chars[previous + 1..index]
                 .iter()
                 .all(|&c| GeneralCategoryGroup::Mark.contains(categories.get(c)))
+    }
+
+    /// ICU line opportunities narrow the set of Thai spacing positions.
+    /// They also include fallback offsets, so keep written vowel sequences intact.
+    fn thai_gap(&self, previous: usize, index: usize) -> bool {
+        let right = self.chars[index];
+        let starts_letter = thai_base(right)
+            || (matches!(right, '\u{0e40}'..='\u{0e44}')
+                && self.chars.get(index + 1).copied().is_some_and(thai_base));
+        if !starts_letter {
+            return false;
+        }
+
+        let left = self.chars[previous];
+        let follows_base = thai_base(left)
+            || (thai_following_vowel(left)
+                && self.chars[..previous]
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|&c| !thai_mark(c) && !thai_following_vowel(c))
+                    .is_some_and(thai_base));
+
+        follows_base
+            && self.chars[previous + 1..index]
+                .iter()
+                .all(|&c| thai_mark(c) || c == '\u{0e33}')
     }
 
     fn analyze_bidi(&mut self, direction: TextDirection) {
@@ -172,6 +206,20 @@ impl Analysis {
     }
 }
 
+/// Thai consonants and the vocalics RU and LU, before punctuation.
+fn thai_base(c: char) -> bool {
+    matches!(c, '\u{0e01}'..='\u{0e2e}')
+}
+
+/// Vowels which follow a base in source order but have their own advance.
+fn thai_following_vowel(c: char) -> bool {
+    matches!(c, '\u{0e30}' | '\u{0e32}' | '\u{0e33}' | '\u{0e45}')
+}
+
+fn thai_mark(c: char) -> bool {
+    matches!(c, '\u{0e31}' | '\u{0e34}'..='\u{0e3a}' | '\u{0e47}'..='\u{0e4e}')
+}
+
 /// Matches ICU's ascending byte offsets to character indices in one pass.
 fn boundary_chars(
     offsets: &[usize],
@@ -197,16 +245,45 @@ mod tests {
     use super::*;
 
     #[test]
+    fn thai_gap_eligibility_protects_attached_vowels_marks_controls_and_punctuation() {
+        let mut analysis = Analysis::default();
+        for (left, right, allowed) in [
+            ("กิน", "ข้าว", true),
+            ("ภาษา", "ไทย", true),
+            ("น้ำ", "กิน", true),
+            ("เ", "ข้าว", false),
+            ("ก", "า", false),
+            ("ก", "้", false),
+            ("ก", "เ", false),
+            ("ก\u{200d}", "ข้าว", false),
+            ("ก\u{200c}", "ข้าว", false),
+            ("ก", "ฯ", false),
+            ("ๆ", "ข้าว", false),
+            ("!", "ข้าว", false),
+            ("า", "ข้าว", false),
+        ] {
+            analysis.analyze(&format!("{left}{right}"), TextDirection::Auto);
+            // Exercise the guard even when ICU proposes a fallback boundary.
+            analysis.break_before.fill(true);
+            assert_eq!(
+                analysis.expansion_gap_before(left.chars().count(), 0),
+                allowed && cfg!(feature = "line-break-dictionaries"),
+                "{left}|{right}"
+            );
+        }
+    }
+
+    #[test]
     fn han_and_kana_gaps_respect_graphemes_and_punctuation() {
         let mut analysis = Analysis::default();
         analysis.analyze("漢か\u{3099}字カ。漢", TextDirection::Auto);
         let offsets = &analysis.offsets;
-        assert!(analysis.cjk_gap_before(1, offsets[0]));
-        assert!(!analysis.cjk_gap_before(2, offsets[1]));
-        assert!(analysis.cjk_gap_before(3, offsets[1]));
-        assert!(!analysis.cjk_gap_before(3, offsets[2]));
-        assert!(analysis.cjk_gap_before(4, offsets[3]));
-        assert!(!analysis.cjk_gap_before(5, offsets[4]));
-        assert!(!analysis.cjk_gap_before(6, offsets[5]));
+        assert!(analysis.expansion_gap_before(1, offsets[0]));
+        assert!(!analysis.expansion_gap_before(2, offsets[1]));
+        assert!(analysis.expansion_gap_before(3, offsets[1]));
+        assert!(!analysis.expansion_gap_before(3, offsets[2]));
+        assert!(analysis.expansion_gap_before(4, offsets[3]));
+        assert!(!analysis.expansion_gap_before(5, offsets[4]));
+        assert!(!analysis.expansion_gap_before(6, offsets[5]));
     }
 }

@@ -432,7 +432,7 @@ fn shape_run(
         let gap_before = paragraph.clusters.last().is_some_and(|previous| {
             previous.text.end == start
                 && !previous.glyphs.is_empty()
-                && analysis.cjk_gap_before(first_char, previous.text.start)
+                && analysis.expansion_gap_before(first_char, previous.text.start)
         });
         paragraph.clusters.push(Cluster {
             text: start..end,

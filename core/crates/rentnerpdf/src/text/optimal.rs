@@ -5,8 +5,8 @@
 //! over the active breakpoints finds the breaks with the fewest total
 //! demerits. A line's badness grows with the cube of its adjustment ratio:
 //! its free space divided by its stretchability. Justified lines stretch
-//! by half the width of their word separators, or a quarter em per Han or
-//! kana gap. Ragged lines stretch by a third of the line width. Lines are
+//! by half the width of their word separators, or a quarter em per eligible
+//! inter-cluster gap. Ragged lines stretch by a third of the line width. Lines are
 //! never compressed, so no line exceeds the line width
 //! unless it holds a single unbreakable segment (it overflows, as with
 //! greedy breaking).
@@ -52,8 +52,8 @@ const INFINITE_BADNESS: f64 = 1e6;
 const OVERFLOW_DEMERITS: f64 = 1e15;
 /// A justified line stretches by this part of its word separators' width.
 const SEPARATOR_STRETCH: f32 = 0.5;
-/// Stretchability used to score an eligible Han or kana gap, in em.
-const CJK_GAP_STRETCH: f32 = 0.25;
+/// Stretchability used to score an eligible inter-cluster gap, in em.
+const INTER_CLUSTER_STRETCH: f32 = 0.25;
 /// A ragged line stretches by this part of the line width.
 const RAGGED_STRETCH: f32 = 1.0 / 3.0;
 /// Active nodes kept at most, the newest ones. A line of ordinary text
@@ -70,7 +70,7 @@ const LAST_LINE_STRETCH: f32 = 1.0 / 4.0;
 
 /// What the breaker needs to know about the paragraph's alignment.
 pub(crate) struct Options {
-    /// Justified lines stretch separators or Han/kana gaps; other lines are
+    /// Justified lines stretch separators or inter-cluster gaps; other lines are
     /// ragged.
     pub(crate) justify: bool,
 }
@@ -346,7 +346,7 @@ impl Segment<'_> {
                     running.separators += cluster.advance * SEPARATOR_STRETCH;
                 }
                 if index > start && cluster.gap_before {
-                    running.gaps += self.paragraph.runs[cluster.run].size * CJK_GAP_STRETCH;
+                    running.gaps += self.paragraph.runs[cluster.run].size * INTER_CLUSTER_STRETCH;
                 }
             }
             running.end = visible_end;
