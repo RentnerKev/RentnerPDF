@@ -146,7 +146,7 @@ const placeholderKinds: ReadonlySet<unknown> = new Set([
 const isPlaceholder = (value: unknown): value is Placeholder =>
     typeof value === 'object' &&
     value !== null &&
-    placeholderKinds.has(Reflect.get(value, 't'))
+    placeholderKinds.has((value as { t?: unknown }).t)
 
 /** Whether a cell's content is text (strings, numbers, placeholders). */
 const isTextInput = (
@@ -162,24 +162,24 @@ const isTextInput = (
 
 /** Joins adjacent strings; plain text stays a string. */
 const textContent = (input: TextInput): string | TextPart[] => {
-    const parts: TextPart[] = []
+    if (typeof input === 'string') return input
     const list: readonly (TextValue | Placeholder)[] = Array.isArray(input)
         ? input
         : [input as TextValue | Placeholder]
+    let text = ''
+    let parts: TextPart[] | undefined
     for (const part of list) {
         if (isPlaceholder(part)) {
+            parts ??= []
+            if (text !== '') parts.push(text)
             parts.push({ ...part })
-            continue
+            text = ''
+        } else {
+            text += String(part)
         }
-        const value = String(part)
-        const last = parts.at(-1)
-        if (typeof last === 'string') parts[parts.length - 1] = last + value
-        else if (value !== '') parts.push(value)
     }
-    // Adjacent strings were merged, so plain text has at most one part.
-    const [first] = parts
-    if (first === undefined) return ''
-    if (parts.length === 1 && typeof first === 'string') return first
+    if (parts === undefined) return text
+    if (text !== '') parts.push(text)
     return parts
 }
 

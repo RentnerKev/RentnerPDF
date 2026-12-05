@@ -1,7 +1,7 @@
 import type { PdfElement } from '../jsx/Types/element.ts'
 import type { HostName } from './Types/host.ts'
 
-const hosts = new WeakMap<object, HostName>()
+const HOST_NAME = Symbol()
 
 /** Creates a built-in component; rendering builds its IR node from the props. */
 export function host<P>(name: HostName): (props: P) => PdfElement {
@@ -11,11 +11,13 @@ export function host<P>(name: HostName): (props: P) => PdfElement {
         )
     }
     Object.defineProperty(component, 'name', { value: name })
-    hosts.set(component, name)
+    Object.defineProperty(component, HOST_NAME, { value: name })
     return component
 }
 
 /** Returns the built-in component's name, or `undefined` for other types. */
 export function hostName(type: unknown): HostName | undefined {
-    return typeof type === 'function' ? hosts.get(type) : undefined
+    return typeof type === 'function'
+        ? (type as { [HOST_NAME]?: HostName })[HOST_NAME]
+        : undefined
 }

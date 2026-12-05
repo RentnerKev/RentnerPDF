@@ -33,21 +33,35 @@ import type { EncodedDocument } from './Types/backend.ts'
 let utf8: TextEncoder | undefined
 
 class DocumentEncoder {
-    readonly assets: Assets
-    readonly channel = new ColumnarChannel()
+    #assets: Assets | undefined
+    #channel: ColumnarChannel | undefined
     /** IR path of the page, header or footer being encoded. */
     #root = 'pages[0]'
     /** Child indices of the node being encoded below `#root`. */
     #path: number[] = []
 
-    constructor(transfer?: ArrayBuffer[]) {
-        this.assets = new Assets(transfer)
+    constructor(private readonly transfer?: ArrayBuffer[]) {}
+
+    get #assetRegistry(): Assets {
+        return (this.#assets ??= new Assets(this.transfer))
+    }
+
+    get buffers(): Uint8Array[] {
+        return this.#assets?.buffers ?? []
+    }
+
+    finishChannel() {
+        return this.#channel?.finish((buffer) =>
+            this.#assetRegistry.pushOwned(buffer),
+        )
     }
 
     pages(pages: readonly PageInput[]): Page[] {
         const mapped: Page[] = []
-        for (const [index, page] of pages.entries()) {
-            mapped.push(this.#page(page, `pages[${index}]`))
+        for (let index = 0; index < pages.length; index++) {
+            mapped.push(
+                this.#page(pages[index] as PageInput, `pages[${index}]`),
+            )
         }
         return mapped
     }
@@ -110,7 +124,7 @@ class DocumentEncoder {
                     `attachments[${index}].src`,
                 )
             }
-            return { asset: this.assets.attachment(src), ...fields }
+            return { asset: this.#assetRegistry.attachment(src), ...fields }
         })
     }
 
@@ -123,7 +137,7 @@ class DocumentEncoder {
                 `${path}.src`,
             )
         }
-        return { ...position, asset: this.assets.index(src) }
+        return { ...position, asset: this.#assetRegistry.index(src) }
     }
 
     /** Runs `encode` with `root` as the IR path of the current node. */
@@ -156,7 +170,7 @@ class DocumentEncoder {
                         `${this.#pathText()}.src`,
                     )
                 }
-                return { ...rest, asset: this.assets.index(src) }
+                return { ...rest, asset: this.#assetRegistry.index(src) }
             }
             case 'svg': {
                 const { src, ...rest } = node
@@ -167,7 +181,7 @@ class DocumentEncoder {
                         `${this.#pathText()}.src`,
                     )
                 }
-                return { ...rest, asset: this.assets.index(src) }
+                return { ...rest, asset: this.#assetRegistry.index(src) }
             }
             case 'view': {
                 const children = this.#nodes(node.children)
@@ -212,7 +226,12 @@ class DocumentEncoder {
                           ),
                       },
         )
-        const encoded = encodeDataTable(data, withCells, this.channel, path)
+        const encoded = encodeDataTable(
+            data,
+            withCells,
+            (this.#channel ??= new ColumnarChannel()),
+            path,
+        )
         // `rest` keeps `t` as the first key.
         const rows = this.#rows(children)
         return rows === undefined
@@ -259,7 +278,8 @@ class DocumentEncoder {
      */
     #list<I, O>(items: readonly I[], map: (item: I) => O): O[] {
         let mapped: O[] | undefined
-        for (const [index, item] of items.entries()) {
+        for (let index = 0; index < items.length; index++) {
+            const item = items[index] as I
             this.#path.push(index)
             const result = map(item)
             this.#path.pop()
@@ -292,9 +312,7 @@ export function encodeDocument(
 ): EncodedDocument {
     const encoder = new DocumentEncoder(transfer)
     const pages = encoder.pages(document.pages)
-    const channel = encoder.channel.finish((buffer) =>
-        encoder.assets.pushOwned(buffer),
-    )
+    const channel = encoder.finishChannel()
     const encoded: Record<string, unknown> = {
         ...document,
         v: document.v ?? IR_VERSION,
@@ -306,5 +324,5 @@ export function encodeDocument(
     }
     const ir = (utf8 ??= new TextEncoder()).encode(JSON.stringify(encoded))
     transfer?.push(ir.buffer)
-    return { ir, assets: encoder.assets.buffers }
+    return { ir, assets: encoder.buffers }
 }
