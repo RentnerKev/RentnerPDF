@@ -57,6 +57,7 @@ fn a_link_box_opens_its_uri() {
     let pdf_text = text(&pdf);
     assert!(pdf_text.contains("/Subtype/Link"), "a link annotation");
     assert!(pdf_text.contains("/URI(https://example.com/invoice?id=42)"));
+    assert!(!pdf_text.contains("/Tabs"));
     // 100 × 20 pt below a 40 pt box; PDF coordinates start at the bottom.
     let rects = rects(&pdf);
     assert_eq!(rects.len(), 1);
@@ -281,6 +282,7 @@ fn creator_and_creation_date_are_opt_in_metadata() {
     // Without a date the PDF has none: the same input gives the same bytes.
     let plain = render(&document(&[page("")])).expect("render");
     assert!(!contains(&plain, "/CreationDate") && !contains(&plain, "CreateDate"));
+    assert!(!contains(&plain, "/Metadata"));
 
     let error = render(&format!(
         r#"{{"v":1,"meta":{{"creationDate":"01.12.2026"}},"pages":[{}]}}"#,
