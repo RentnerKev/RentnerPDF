@@ -74,6 +74,7 @@ test('mixed raw completions retain their own result, error and input after close
                 return expect(
                     engine.renderDetailed(Buffer.from('{"v":0,"pages":[]}')),
                 ).rejects.toMatchObject({
+                    code: 'GenericFailure',
                     rentnerpdf: { code: 'INVALID_DOCUMENT', path: 'v' },
                 })
         }

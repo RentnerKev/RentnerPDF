@@ -26,6 +26,41 @@ pub(crate) fn check(status: raw::Status) -> Result<()> {
     }
 }
 
+// Node-API status codes are contiguous. Keep the Error.code strings exposed
+// by the previous binding, in addition to the structured engine payload.
+fn status_name(status: raw::Status) -> &'static str {
+    const NAMES: &[&str] = &[
+        "Ok",
+        "InvalidArg",
+        "ObjectExpected",
+        "StringExpected",
+        "NameExpected",
+        "FunctionExpected",
+        "NumberExpected",
+        "BooleanExpected",
+        "ArrayExpected",
+        "GenericFailure",
+        "PendingException",
+        "Cancelled",
+        "EscapeCalledTwice",
+        "HandleScopeMismatch",
+        "CallbackScopeMismatch",
+        "QueueFull",
+        "Closing",
+        "BigintExpected",
+        "DateExpected",
+        "ArrayBufferExpected",
+        "DetachableArraybufferExpected",
+        "WouldDeadlock",
+        "NoExternalBuffersAllowed",
+    ];
+    usize::try_from(status)
+        .ok()
+        .and_then(|index| NAMES.get(index))
+        .copied()
+        .unwrap_or("Unknown")
+}
+
 impl From<rentnerpdf::Error> for Error {
     fn from(error: rentnerpdf::Error) -> Self {
         Self::Engine(error)
@@ -43,8 +78,11 @@ impl Error {
                 // SAFETY: The host reported a pending exception in this environment.
                 unsafe { (raw::api().napi_get_and_clear_last_exception)(env.raw, out) }
             }),
-            Self::Api(status) => env.error(&format!("Node-API error {status}")),
-            Self::Argument(message) | Self::Internal(message) => env.error(message),
+            Self::Api(status) => {
+                env.coded_error(status_name(status), &format!("Node-API error {status}"))
+            }
+            Self::Argument(message) => env.coded_error("InvalidArg", message),
+            Self::Internal(message) => env.error(message),
             Self::Engine(error) => crate::js_error(env, &error),
         }
     }
@@ -127,10 +165,15 @@ impl<'js> Env<'js> {
     }
 
     pub(crate) fn error(&self, text: &str) -> Result<Value<'js>> {
+        self.coded_error("GenericFailure", text)
+    }
+
+    fn coded_error(&self, code: &str, text: &str) -> Result<Value<'js>> {
+        let code = self.string(code)?;
         let text = self.string(text)?;
-        // SAFETY: text is a string in this scope and the error code is optional.
+        // SAFETY: code and text are strings in this scope.
         self.value(|out| unsafe {
-            (raw::api().napi_create_error)(self.raw, ptr::null_mut(), text.raw, out)
+            (raw::api().napi_create_error)(self.raw, code.raw, text.raw, out)
         })
     }
 
