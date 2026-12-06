@@ -13,12 +13,32 @@ bun add @rentnerkev/pdf
 bun add -d wrangler
 ```
 
-`wrangler.toml`:
+Add these options to the Worker's `tsconfig.json`.
+
+```json
+{
+    "compilerOptions": {
+        "target": "ES2023",
+        "lib": ["ES2023", "DOM"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "jsx": "react-jsx",
+        "jsxImportSource": "@rentnerkev/pdf",
+        "strict": true,
+        "noEmit": true,
+        "skipLibCheck": true
+    },
+    "include": ["src"]
+}
+```
+
+Set the entry file and TypeScript configuration in `wrangler.toml`.
 
 ```toml
 name = "pdf-worker"
 main = "src/index.tsx"
 compatibility_date = "2026-11-01"
+tsconfig = "tsconfig.json"
 
 [[rules]]
 type = "Data"
@@ -40,7 +60,6 @@ declare module '*.ttf' {
 `src/index.tsx`:
 
 ```tsx
-/** @jsxImportSource @rentnerkev/pdf */
 import {
     createEngine,
     Document,

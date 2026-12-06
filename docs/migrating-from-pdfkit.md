@@ -2,7 +2,7 @@
 
 How PDFKit (0.17 and later) code maps to RentnerPDF. The [usage guide](usage.md) documents everything referenced here. RentnerPDF code blocks are type-checked and rendered by `bun test` ([`web/src/tests/docs/`](../web/src/tests/docs/)). PDFKit blocks are not; they were type-checked and rendered by hand with PDFKit 0.21.0.
 
-PDFKit draws: you move a cursor, place text and shapes at coordinates and decide where pages break. RentnerPDF lays out: you describe boxes with components and Tailwind classes, and the engine measures, wraps and paginates them. Most migrations therefore delete code (position bookkeeping, page-break checks, repeated headers) rather than translate it. The examples use RentnerPDF's own JSX runtime, which needs no React; the factories (`document()`, `page()`, `text()`, …) build the same documents without JSX ([authoring paths](usage.md#authoring-paths)).
+PDFKit draws: you move a cursor, place text and shapes at coordinates and decide where pages break. RentnerPDF lays out: you describe boxes with components and Tailwind classes, and the engine measures, wraps and paginates them. Most migrations therefore delete code (position bookkeeping, page-break checks, repeated headers) rather than translate it. For the examples, set up [RentnerPDF's JSX runtime in `tsconfig.json`](usage.md#quick-start). The factories (`document()`, `page()`, `text()`, …) build the same documents with plain TypeScript ([authoring paths](usage.md#authoring-paths)).
 
 ## Differences that change output
 

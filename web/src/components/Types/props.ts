@@ -529,8 +529,8 @@ export type TableColumnKey<Row extends object> = {
  */
 export interface TableColumnBase<
     Key extends string,
-    Row = never,
-    TCell = unknown,
+    Row = unknown,
+    TCell = never,
 > {
     /** The row property the column shows. */
     readonly key: Key
@@ -557,8 +557,8 @@ export interface TableColumnBase<
 /** A text column: strings, and numbers written with `String()`. */
 export interface TextTableColumn<
     Key extends string,
-    Row = never,
-    TCell = unknown,
+    Row = unknown,
+    TCell = never,
 > extends TableColumnBase<Key, Row, TCell> {
     readonly sum?: false
     readonly format?: undefined
@@ -570,8 +570,8 @@ export interface TextTableColumn<
  */
 export interface NumberTableColumn<
     Key extends string,
-    Row = never,
-    TCell = unknown,
+    Row = unknown,
+    TCell = never,
 > extends TableColumnBase<Key, Row, TCell> {
     /** Add the column's values in the running totals and the totals row. */
     readonly sum?: boolean
@@ -579,11 +579,15 @@ export interface NumberTableColumn<
     readonly format?: NumberFormat
 }
 
+/** Plain columns can be reused with any rows whose keys and cell types match. */
+type TableColumnRow<Row, TCell> = [TCell] extends [never] ? unknown : Row
+
 /**
  * A column of `<Table data columns>`: which property of the rows it shows,
  * its header, width, alignment and classes. Columns with `format` or
  * `sum` hold numbers in integer minor units; the others show text. `cell`
- * renders a column's cells with content of their own.
+ * renders a column's cells with content of their own. Supply the cell's
+ * return type as the second type argument when annotating such columns.
  *
  * ```ts
  * const columns = [
@@ -595,11 +599,11 @@ export interface NumberTableColumn<
  */
 export type TableColumn<
     Row extends object = Record<string, TableCellValue>,
-    TCell = unknown,
+    TCell = never,
 > = {
     [Key in TableColumnKey<Row>]: [Row[Key]] extends [number | null | undefined]
-        ? NumberTableColumn<Key, Row, TCell>
-        : TextTableColumn<Key, Row, TCell>
+        ? NumberTableColumn<Key, TableColumnRow<Row, TCell>, TCell>
+        : TextTableColumn<Key, TableColumnRow<Row, TCell>, TCell>
 }[TableColumnKey<Row>]
 
 /** What the `cell` of a data table column returns with the factories. */

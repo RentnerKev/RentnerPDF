@@ -369,9 +369,9 @@ struct Painter<'t, 'f> {
     artifact: Option<ArtifactKind>,
     /// Atomic boxes painted before, on any page.
     seen: &'t mut HashSet<BoxId>,
-    /// Boxes whose overflow clip the page's fragments are inside, outermost
-    /// first; each pushed a clip.
-    clips: Vec<BoxId>,
+    /// Active overflow clips, outermost first. Link annotations use the
+    /// rectangular bounds of each padding box. An empty clip hides all links.
+    clips: Vec<(BoxId, Option<Bounds>)>,
 }
 
 impl Painter<'_, '_> {
@@ -466,10 +466,13 @@ impl Painter<'_, '_> {
         let Some(nav) = node.nav() else {
             return;
         };
-        let width = node.layout.size.width;
         if let Some(target) = &nav.link
-            && width > 0.0
-            && height > 0.0
+            && let Some(bounds) = self.visible_link_area(Bounds {
+                x,
+                y,
+                width: node.layout.size.width,
+                height,
+            })
         {
             let alt = match self.tags {
                 Some(tags) => tags.link_alt(id).map(str::to_owned),
@@ -477,15 +480,28 @@ impl Painter<'_, '_> {
                 None => None,
             };
             self.links.push(LinkArea {
-                x,
-                y,
-                width,
-                height,
+                x: bounds.x,
+                y: bounds.y,
+                width: bounds.width,
+                height: bounds.height,
                 target: target.clone(),
                 key: key(id),
                 alt,
             });
         }
+    }
+
+    fn visible_link_area(&self, mut bounds: Bounds) -> Option<Bounds> {
+        for &(_, clip) in &self.clips {
+            let clip = clip?;
+            let right = (bounds.x + bounds.width).min(clip.x + clip.width);
+            let bottom = (bounds.y + bounds.height).min(clip.y + clip.height);
+            bounds.x = bounds.x.max(clip.x);
+            bounds.y = bounds.y.max(clip.y);
+            bounds.width = right - bounds.x;
+            bounds.height = bottom - bounds.y;
+        }
+        (bounds.width > 0.0 && bounds.height > 0.0).then_some(bounds)
     }
 
     fn rect(&mut self, x: f32, y: f32, width: f32, height: f32, fill: Fill) {
@@ -519,10 +535,7 @@ impl Painter<'_, '_> {
                     width: self.tree.node(fragment.node).layout.size.width,
                     height: fragment.height,
                 };
-                if let Some(clip) = self.overflow_clip(fragment.node, bounds, *first, *last) {
-                    self.items.push(DisplayItem::PushClip(clip));
-                    self.clips.push(fragment.node);
-                }
+                self.push_overflow_clip(fragment.node, bounds, *first, *last);
             }
             FragmentKind::Lines { lines, .. } => {
                 self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
@@ -569,12 +582,11 @@ impl Painter<'_, '_> {
     /// Pops the clips of the boxes `fragment` is not inside; all of them
     /// without a fragment.
     fn leave_clips(&mut self, fragment: Option<&Fragment>) {
-        while let Some(&clip) = self.clips.last() {
+        while let Some(&(clip, _)) = self.clips.last() {
             if fragment.is_some_and(|fragment| self.is_inside(clip, fragment)) {
                 break;
             }
-            self.clips.pop();
-            self.items.push(DisplayItem::PopClip);
+            self.pop_overflow_clip();
         }
     }
 
@@ -633,19 +645,12 @@ impl Painter<'_, '_> {
             .fit(size.width, height)
     }
 
-    /// The clip of the padding box of box `id`'s fragment `bounds` when
-    /// its overflow is hidden or clipped.
-    fn overflow_clip(
-        &self,
-        id: BoxId,
-        bounds: Bounds,
-        first: bool,
-        last: bool,
-    ) -> Option<VectorPath> {
+    /// Starts a padding-box clip when this fragment hides or clips its overflow.
+    fn push_overflow_clip(&mut self, id: BoxId, bounds: Bounds, first: bool, last: bool) -> bool {
         let node = self.tree.node(id);
         let overflow = node.style.overflow;
         if overflow.x == taffy::Overflow::Visible && overflow.y == taffy::Overflow::Visible {
-            return None;
+            return false;
         }
         let border = node.layout.border;
         let insets = [
@@ -656,13 +661,18 @@ impl Painter<'_, '_> {
         ];
         let radii = self.radii(id, first, last, bounds.height).inset(insets);
         // A box without a padding box shows none of its content.
-        Some(
-            bounds
-                .inset(insets)
-                .map_or_else(VectorPath::default, |inner| {
-                    shapes::rounded_path(inner, &radii)
-                }),
-        )
+        let padding_box = bounds.inset(insets);
+        let path = padding_box.map_or_else(VectorPath::default, |inner| {
+            shapes::rounded_path(inner, &radii)
+        });
+        self.items.push(DisplayItem::PushClip(path));
+        self.clips.push((id, padding_box));
+        true
+    }
+
+    fn pop_overflow_clip(&mut self) {
+        self.clips.pop();
+        self.items.push(DisplayItem::PopClip);
     }
 
     /// A running-total row: its label and empty cells as built, its sum
@@ -871,11 +881,7 @@ impl Painter<'_, '_> {
             width: node.layout.size.width,
             height,
         };
-        let clip = self.overflow_clip(id, bounds, true, true);
-        let clipped = clip.is_some();
-        if let Some(clip) = clip {
-            self.items.push(DisplayItem::PushClip(clip));
-        }
+        let clipped = self.push_overflow_clip(id, bounds, true, true);
         match &node.kind {
             BoxKind::Text(leaf) => {
                 let top = y + node.flow.head;
@@ -913,7 +919,7 @@ impl Painter<'_, '_> {
         }
         painted_children(self.tree, id, x, y, |child, x, y| self.subtree(child, x, y));
         if clipped {
-            self.items.push(DisplayItem::PopClip);
+            self.pop_overflow_clip();
         }
     }
 }

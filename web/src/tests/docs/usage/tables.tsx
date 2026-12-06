@@ -85,7 +85,7 @@ const ledger = (
 // #endregion data-table
 
 // #region data-table-rows
-import { Text } from '@rentnerkev/pdf'
+import { type PdfNode, Text } from '@rentnerkev/pdf'
 
 const statementColumns = [
     { key: 'date', header: 'Date', width: '25mm' },
@@ -111,7 +111,7 @@ const statementColumns = [
         cell: (booking) =>
             booking.cents < 0 ? <Cell className="text-red-700" /> : null,
     },
-] satisfies TableColumn<Booking>[]
+] satisfies TableColumn<Booking, PdfNode>[]
 
 const statement = (
     <Table

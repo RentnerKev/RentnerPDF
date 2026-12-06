@@ -1,5 +1,36 @@
 # Changelog
 
+## v1.1.0
+
+[v1.0.2...v1.1.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.0.2...v1.1.0)
+
+### Features
+
+- Generate Factur-X EN 16931 and XRechnung CII or UBL XML for invoices and credit notes from one invoice model. Embed Factur-X XML in PDF/A-3. [#128](https://github.com/RentnerKev/RentnerPDF/pull/128)
+- Add fillable text fields, checkboxes and optional external PAdES B-B and B-T signing. [#148](https://github.com/RentnerKev/RentnerPDF/pull/148) · [#149](https://github.com/RentnerKev/RentnerPDF/pull/149)
+- Extend tagged PDF structure and PDF/A support. Add custom XMP metadata, letterheads, trim and bleed boxes. [#137](https://github.com/RentnerKev/RentnerPDF/pull/137) · [#123](https://github.com/RentnerKev/RentnerPDF/pull/123) · [#120](https://github.com/RentnerKev/RentnerPDF/pull/120)
+- Add table-of-contents entries, page references, custom data-table cells, rows that can split across pages and mirrored margins. [#134](https://github.com/RentnerKev/RentnerPDF/pull/134) · [#121](https://github.com/RentnerKev/RentnerPDF/pull/121)
+- Add language-aware font fallback, document-level hyphenation, opt-in synthetic font faces and OpenType SVG color glyphs. Improve justification for Japanese, Chinese and Thai text. [#133](https://github.com/RentnerKev/RentnerPDF/pull/133) · [#150](https://github.com/RentnerKev/RentnerPDF/pull/150) · [#136](https://github.com/RentnerKev/RentnerPDF/pull/136) · [#140](https://github.com/RentnerKev/RentnerPDF/pull/140) · [#146](https://github.com/RentnerKev/RentnerPDF/pull/146) · [#147](https://github.com/RentnerKev/RentnerPDF/pull/147)
+
+### Installation and runtime
+
+- `@rentnerkev/pdf` ships WebAssembly and declares six same-version optional native packages. Package managers select the matching addon by OS, architecture and Linux libc. Install dependencies for the deployment target. Omitting optional packages gives a WebAssembly-only installation with the default `auto` backend. [#159](https://github.com/RentnerKev/RentnerPDF/pull/159)
+- Support Cloudflare Workers and verify Deno, Next.js standalone and Nitro from the installed packages. Keep engine assets out of client bundles and exercise browser previews in Chromium and Firefox. [#122](https://github.com/RentnerKev/RentnerPDF/pull/122) · [#119](https://github.com/RentnerKev/RentnerPDF/pull/119) · [#116](https://github.com/RentnerKev/RentnerPDF/pull/116) · [#118](https://github.com/RentnerKev/RentnerPDF/pull/118)
+
+### Performance
+
+- Stream page output to lower peak memory. Reduce text shaping, layout, PDF writing and TypeScript-to-engine overhead. Shrink the WebAssembly download and improve its startup. [#154](https://github.com/RentnerKev/RentnerPDF/pull/154) · [#155](https://github.com/RentnerKev/RentnerPDF/pull/155) · [#156](https://github.com/RentnerKev/RentnerPDF/pull/156) · [#157](https://github.com/RentnerKev/RentnerPDF/pull/157) · [#158](https://github.com/RentnerKev/RentnerPDF/pull/158)
+- In paired GitHub-hosted tests of the native engine, the 10,000-invoice batch gained 34% throughput and the 500-page statement used 33% less peak memory against the December 3 baseline `cbe94c1`. The current build under test was `473b2ea`. [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591)
+
+### Fixes
+
+- Validate PDF streams before embedding letterheads, report structured engine errors with paths and honor explicit soft hyphens in right-to-left text. [#152](https://github.com/RentnerKev/RentnerPDF/pull/152) · [#117](https://github.com/RentnerKev/RentnerPDF/pull/117) · [#145](https://github.com/RentnerKev/RentnerPDF/pull/145)
+- Count unread results toward the `renderMany().concurrency` limit.
+- Accept explicitly typed and reusable plain `TableColumn<Row>[]` in JSX, React and the table factory.
+- Clip PDF link hit areas to their visible overflow bounds on each page.
+- Reject non-ASCII PostScript names when registering fonts and report `UNSUPPORTED_FONT` before rendering.
+- Use the upstream TrueType reader fix for empty glyphs with padding.
+
 ## v1.0.2
 
 [v1.0.1...v1.0.2](https://github.com/RentnerKev/RentnerPDF/compare/v1.0.1...v1.0.2)

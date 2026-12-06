@@ -1,4 +1,3 @@
-/** @jsxImportSource @rentnerkev/pdf */
 // The Worker's invoice: the own JSX runtime with an async component that
 // loads its data, a context and a table across two pages.
 import {

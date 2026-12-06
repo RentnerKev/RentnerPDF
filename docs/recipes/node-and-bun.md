@@ -1,11 +1,29 @@
 # Node.js, Bun and Deno services
 
-Services without React use the own JSX runtime: no React, no build plugin, no configuration besides the JSX setting. Verified locally on Windows with Node.js 25 and Bun 1.4.5: `node:http`, Express 5.3, Fastify 5.12 and Hono 4.13 on Node.js, and `Bun.serve`, all five returning byte-identical PDFs.
+Services can write PDF components using RentnerPDF's JSX runtime. Verified locally on Windows with Node.js 25 and Bun 1.4.5: `node:http`, Express 5.3, Fastify 5.12 and Hono 4.13 on Node.js, and `Bun.serve`, all five returning byte-identical PDFs.
 
-## Install
+## Install and configure JSX
 
 ```sh
 bun add @rentnerkev/pdf
+```
+
+Add the configuration below to your project's `tsconfig.json`. Node.js uses it to compile TSX. Bun reads the same configuration when it runs TSX directly.
+
+```json
+{
+    "compilerOptions": {
+        "target": "ES2023",
+        "module": "nodenext",
+        "jsx": "react-jsx",
+        "jsxImportSource": "@rentnerkev/pdf",
+        "rewriteRelativeImportExtensions": true,
+        "rootDir": "src",
+        "outDir": "dist",
+        "strict": true
+    },
+    "include": ["src"]
+}
 ```
 
 ## The document
@@ -79,25 +97,9 @@ export const engine = await createEngine()
 
 ## Node.js
 
-Node.js runs `.ts` files but not JSX, so compile the service with `tsc` (or run it with a TypeScript loader). `tsconfig.json`:
+Set `type` to `module` in `package.json` and install the development dependencies with `npm install -D typescript @types/node`. Compile the TSX with `npx tsc` before running the emitted JavaScript.
 
-```json
-{
-    "compilerOptions": {
-        "target": "ES2023",
-        "module": "nodenext",
-        "jsx": "react-jsx",
-        "jsxImportSource": "@rentnerkev/pdf",
-        "rewriteRelativeImportExtensions": true,
-        "rootDir": "src",
-        "outDir": "dist",
-        "strict": true
-    },
-    "include": ["src"]
-}
-```
-
-`node:http` (`src/server.tsx`, then `tsc && node dist/server.js`):
+Save the `node:http` example as `src/server.tsx` and run `node dist/server.js` after compilation.
 
 ```tsx
 import { createServer } from 'node:http'
@@ -138,11 +140,11 @@ app.get('/invoice.pdf', async (c) => {
 })
 ```
 
-**The pitfall:** forgetting `jsxImportSource`. Without it, the JSX compiles to React's runtime (`react/jsx-runtime`) instead of RentnerPDF's. Set it in the tsconfig of the service (or of a `pdf/` folder) or per file with `/** @jsxImportSource @rentnerkev/pdf */`. Without JSX, the factories (`document()`, `page()`, `table()`, …) build the same documents and run as plain `.ts` (`node server.ts`).
+The [factories](../usage.md#factories) build the same documents from plain TypeScript.
 
 ## Bun
 
-Bun runs the `.tsx` files directly with the same JSX settings from the project's `tsconfig.json` (or the per-file pragma), no build step:
+Save this example as `src/server.tsx` and run `bun src/server.tsx`.
 
 ```tsx
 import { engine } from './pdf/engine.ts'
@@ -162,7 +164,7 @@ Bun.serve({
 })
 ```
 
-**The pitfall:** the same `jsxImportSource` setting as on Node.js. Deploy the service with its `node_modules` (or in a container image built on the target platform): the engine loads its native addon and the bundled fonts from the installed package.
+Install dependencies on the deployment target so the package manager selects its native addon.
 
 ## Deno
 

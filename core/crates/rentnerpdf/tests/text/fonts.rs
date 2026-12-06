@@ -458,6 +458,43 @@ fn fonts_whose_name_table_the_pdf_writer_cannot_subset_are_refused() {
 }
 
 #[test]
+fn postscript_names_use_ascii_and_family_names_can_use_unicode() {
+    let font_with_name = |postscript: &str| {
+        let family: Vec<u8> = "Café".encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let postscript: Vec<u8> = postscript
+            .encode_utf16()
+            .flat_map(u16::to_be_bytes)
+            .collect();
+        let family_len = u16::try_from(family.len()).expect("short family name");
+        let postscript_len = u16::try_from(postscript.len()).expect("short PostScript name");
+        let storage: Vec<u8> = family.into_iter().chain(postscript).collect();
+        let records = [
+            [3, 1, 1, family_len, 0],
+            [3, 1, 6, postscript_len, family_len],
+        ];
+        noto_sans_with_table(b"name", &name_table(&records, &storage))
+    };
+    let engine = Engine::new(EngineOptions {
+        fonts: vec![font_with_name("Cafe-Regular")],
+        ..EngineOptions::default()
+    })
+    .expect("an ASCII PostScript name and a localized family are valid");
+    let json = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"Café"}]}]}"#;
+    assert!(
+        engine
+            .render(json.as_bytes())
+            .expect("render")
+            .starts_with(b"%PDF-")
+    );
+
+    assert_refused(
+        "non-ASCII PostScript name",
+        font_with_name("Café-Regular"),
+        "non-ASCII PostScript name",
+    );
+}
+
+#[test]
 fn name_records_the_pdf_writer_drops_are_not_checked() {
     // subsetter keeps only Unicode records of name IDs 0 to 14 but 10:
     // broken Macintosh, description and font-specific records do not matter.

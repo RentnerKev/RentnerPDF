@@ -116,10 +116,22 @@ Numbers are finite JSON numbers and integers stay within the JavaScript safe-int
 
 ## Quick start
 
+Add these compiler options to your project's `tsconfig.json` for the examples that import JSX components from `@rentnerkev/pdf`.
+
+```json
+{
+    "compilerOptions": {
+        "jsx": "react-jsx",
+        "jsxImportSource": "@rentnerkev/pdf"
+    }
+}
+```
+
+Save the example as `invoice.tsx`. Run it directly with Bun or use the [Node.js compilation setup](recipes/node-and-bun.md#nodejs).
+
 <!-- snippet: web/src/tests/docs/usage/quick-start.tsx#quick-start -->
 
 ```tsx
-/** @jsxImportSource @rentnerkev/pdf */
 import { writeFile } from 'node:fs/promises'
 import { Document, Page, render, Text, View } from '@rentnerkev/pdf'
 
@@ -153,22 +165,11 @@ Text sizes, spacing and colors are Tailwind CSS v4 utilities; `p-page` is Rentne
 | React (`@rentnerkev/pdf/react`)                        | React projects: hooks, context, `use()`, the app's JSX setup   | `@rentnerkev/pdf/react` + engine from `@rentnerkev/pdf` |
 | Factories (`document()`, `page()`, `view()`, …)        | Generated documents, tools, tests; what both JSX paths build   | `@rentnerkev/pdf`                                       |
 
-Both JSX paths use the same component names and props and render byte-identical PDFs, so switching is an import change.
+Both JSX paths use the same component names and render byte-identical PDFs from equivalent documents. When you switch paths, update the import and select its JSX runtime in your project configuration.
 
 ### Own JSX runtime
 
-Per file, put `/** @jsxImportSource @rentnerkev/pdf */` first (as in the quick start). For a folder of PDF components, give it a tsconfig:
-
-```json
-{
-    "extends": "../../tsconfig.json",
-    "compilerOptions": {
-        "jsx": "react-jsx",
-        "jsxImportSource": "@rentnerkev/pdf"
-    },
-    "include": ["."]
-}
-```
+Apply the [quick-start compiler options](#quick-start) to the TypeScript project that builds your PDF components. In a workspace with a separate PDF service or library, set them in that project. Components in a React app use the app's JSX configuration and the `@rentnerkev/pdf/react` entry.
 
 - Components run inside `render()`, so they may be `async` and load their data.
 - `createContext()`/`useContext()` work like React's; in an `async` component, read context before the first `await`.
@@ -321,7 +322,6 @@ const pdf = await render(report)
 <!-- snippet: web/src/tests/docs/usage/factories.tsx#ir -->
 
 ```tsx
-/** @jsxImportSource @rentnerkev/pdf */
 import { Document, Page, renderToIr, Text } from '@rentnerkev/pdf'
 
 const ir = await renderToIr(
@@ -456,7 +456,7 @@ const inTime = await engine.render(letter, {
 
 ### Many documents
 
-`renderMany()` takes an array, a generator or an async iterable (a database cursor) of documents and yields each document's result in input order: `{ ok: true, index, pdf, pageCount, warnings, diagnostics }` or `{ ok: false, index, error }`. At most `concurrency` documents are evaluated or rendered at once (default: twice the engine's threads on the native backend and one on WebAssembly). The number of documents in progress or waiting to be read is bounded by `concurrency` plus the smaller of the native thread count and `concurrency - 1`. WebAssembly has no additional slots. Limits apply to each document on its own. `stopOnError: true` ends the batch at the first failure instead; `signal` and breaking out of the loop cancel the documents in progress.
+`renderMany()` takes an array, a generator or an async iterable (a database cursor) of documents and yields each document's result in input order: `{ ok: true, index, pdf, pageCount, warnings, diagnostics }` or `{ ok: false, index, error }`. The `concurrency` limit counts documents being evaluated, rendered or waiting to be read. The batch advances the input when a slot is free. The default is twice the engine's thread count on native and one on WebAssembly. Limits apply to each document on its own. `stopOnError: true` ends the batch at the first failure instead; `signal` and breaking out of the loop cancel the documents in progress.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#many -->
 
@@ -917,7 +917,7 @@ const ledger = (
 <!-- snippet: web/src/tests/docs/usage/tables.tsx#data-table-rows -->
 
 ```tsx
-import { Text } from '@rentnerkev/pdf'
+import { type PdfNode, Text } from '@rentnerkev/pdf'
 
 const statementColumns = [
     { key: 'date', header: 'Date', width: '25mm' },
@@ -943,7 +943,7 @@ const statementColumns = [
         cell: (booking) =>
             booking.cents < 0 ? <Cell className="text-red-700" /> : null,
     },
-] satisfies TableColumn<Booking>[]
+] satisfies TableColumn<Booking, PdfNode>[]
 
 const statement = (
     <Table
@@ -1387,15 +1387,12 @@ import { serveRenderWorker } from '@rentnerkev/pdf'
 serveRenderWorker()
 ```
 
-The document, written with the own JSX runtime (or the factories):
+Build the PDF document with the factories. The React preview uses the application's JSX configuration.
 
-<!-- snippet: web/src/tests/docs/usage/preview/invoice-document.tsx -->
+<!-- snippet: web/src/tests/docs/usage/preview/invoice-document.ts -->
 
-```tsx
-/** @jsxImportSource @rentnerkev/pdf */
-// invoice-document.tsx: documents for the worker engine use the own JSX
-// runtime (or the factories); React elements do not cross to the worker.
-import { Document, Page, Text } from '@rentnerkev/pdf'
+```ts
+import { document, page, text } from '@rentnerkev/pdf'
 
 export interface Draft {
     readonly number: string
@@ -1403,16 +1400,15 @@ export interface Draft {
 }
 
 export function invoiceDocument(draft: Draft) {
-    return (
-        <Document title={`Invoice ${draft.number}`} lang="en">
-            <Page size="A4" className="p-page text-sm">
-                <Text role="h1" className="text-2xl font-bold">
-                    Invoice {draft.number}
-                </Text>
-                <Text>Customer: {draft.customer}</Text>
-            </Page>
-        </Document>
-    )
+    return document({ title: `Invoice ${draft.number}`, lang: 'en' }, [
+        page({ size: 'A4', className: 'p-page text-sm' }, [
+            text(
+                { role: 'h1', className: 'text-2xl font-bold' },
+                `Invoice ${draft.number}`,
+            ),
+            text({}, `Customer: ${draft.customer}`),
+        ]),
+    ])
 }
 ```
 
@@ -1423,7 +1419,7 @@ The preview in the React app:
 ```tsx
 import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
 import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.tsx'
+import { invoiceDocument, type Draft } from './invoice-document.ts'
 
 // One worker engine per page, created on first use, so server rendering
 // never creates a worker.

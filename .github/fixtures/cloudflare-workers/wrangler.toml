@@ -1,6 +1,7 @@
 name = "rentnerpdf-fixture"
 main = "src/index.tsx"
 compatibility_date = "2026-11-01"
+tsconfig = "tsconfig.json"
 
 # A Worker has no file system: the fonts reach it as Data modules
 # (ArrayBuffer imports) inside the bundle.

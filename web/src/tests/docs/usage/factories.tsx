@@ -48,7 +48,6 @@ const pdf = await render(report)
 // #endregion factories
 
 // #region ir
-/** @jsxImportSource @rentnerkev/pdf */
 import { Document, Page, renderToIr, Text } from '@rentnerkev/pdf'
 
 const ir = await renderToIr(

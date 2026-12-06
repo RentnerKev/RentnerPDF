@@ -1,4 +1,3 @@
-/** @jsxImportSource @rentnerkev/pdf */
 // A Cloudflare Worker that renders PDFs. Wrangler resolves
 // `@rentnerkev/pdf` through its `workerd` export condition, which bundles
 // the WebAssembly engine; the fonts arrive as Data modules.

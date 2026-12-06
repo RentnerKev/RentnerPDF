@@ -249,6 +249,23 @@ impl FontRegistry {
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
+        // The PDF writer expects the OpenType PostScript name to be ASCII.
+        if shaper
+            .names()
+            .get(NameId::POSTSCRIPT_NAME)
+            .is_some_and(|name| {
+                name.iter()
+                    .any(|entry| entry.name().chars().any(|character| !character.is_ascii()))
+            })
+        {
+            return Err(Error::new(
+                ErrorCode::UnsupportedFont,
+                format!(
+                    "font {}: its name table has a non-ASCII PostScript name",
+                    id.0
+                ),
+            ));
+        }
         let pdf = krilla::text::Font::new(krilla::Data::from(Arc::clone(&data)), 0)
             .ok_or_else(invalid)?;
         let face = Face::new(shaper, pdf, data, color);

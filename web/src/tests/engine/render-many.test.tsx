@@ -63,7 +63,7 @@ const pdfOf = (item: BatchResult | undefined): Uint8Array => {
 }
 
 describe('renderMany', () => {
-    test('refills execution behind a blocked head within the reorder window', async () => {
+    test('counts completed documents waiting to be read toward concurrency', async () => {
         const { state, documents } = counted(
             Array.from({ length: 10 }, (_, index) =>
                 labelDocument(String(index)),
@@ -101,8 +101,8 @@ describe('renderMany', () => {
         try {
             // Give the pump a turn to exceed the limit if the bound is broken.
             await Bun.sleep(0)
-            expect(started).toBe(3)
-            expect(state.pulled).toBe(3)
+            expect(started).toBe(2)
+            expect(state.pulled).toBe(2)
         } finally {
             blocked.resolve(result)
         }
@@ -263,7 +263,6 @@ describe('renderMany', () => {
     test('reads the input only when a slot is free', async () => {
         const engine = await createEngine({ threads: 2 })
         const concurrency = 2
-        const capacity = concurrency + 1
         const { state, documents } = counted(
             Array.from({ length: 12 }, (_, index) =>
                 labelDocument(`document ${index}`),
@@ -277,10 +276,10 @@ describe('renderMany', () => {
         for await (const item of batch) {
             consumed += 1
             expect(item.index).toBe(consumed - 1)
-            expect(state.pulled).toBeLessThanOrEqual(consumed + capacity)
+            expect(state.pulled).toBeLessThanOrEqual(consumed + concurrency)
             // A slow consumer: the batch does not read ahead meanwhile.
             await new Promise((resolve) => setTimeout(resolve, 5))
-            expect(state.pulled).toBeLessThanOrEqual(consumed + capacity)
+            expect(state.pulled).toBeLessThanOrEqual(consumed + concurrency)
         }
         expect(consumed).toBe(12)
         expect(state.closed).toBe(true)

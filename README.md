@@ -16,31 +16,31 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly on macOS and in browsers.
 
 > [!IMPORTANT]
-> RentnerPDF `1.0.0` stabilizes the documented TypeScript API and IR v1 under SemVer. `@rentnerkev/pdf` bundles WebAssembly and declares an optional native package for each supported target. The worker engine, React preview, Vite plugin and `renderToStream()` are experimental. [Development](#development) · [Install](docs/usage.md#install) · [1.1.0 milestone](https://github.com/RentnerKev/RentnerPDF/milestone/1)
+> RentnerPDF 1.1.0 adds EN 16931 e-invoices, fillable form fields and optional external PAdES signing. The npm package bundles WebAssembly and installs the matching optional native addon. The documented TypeScript API and IR v1 follow SemVer. The worker APIs, React preview, Vite plugin and `renderToStream()` are experimental. [Release notes](CHANGELOG.md#v110) · [Install](docs/usage.md#install)
 
 ## Features
 
 - **Three ways to write documents:** an own zero-dependency JSX runtime, React 19 components (`@rentnerkev/pdf/react` with hooks, context, `use()` and Suspense) or plain factory functions; all render byte-identical PDFs.
 - **Tailwind styling:** `className` with Tailwind CSS v4 semantics and print units, your app's design tokens, IntelliSense, `clsx` and `tailwind-merge`.
-- **Layout for business documents:** block, flex and grid; page templates with headers, footers, page numbers and letterheads; keep rules, widows and orphans, and diagnostics that explain every page break.
-- **Tables:** element tables and data tables for 10,000+ rows with repeated headers, sums, running totals and number formats for amounts in cents.
+- **Layout for business documents** with block, flex and grid, page templates, letterheads, tables of contents and page references. Keep rules and page-break diagnostics give you control over pagination.
+- **Tables** for 10,000+ rows with custom cells, split rows, repeated headers, running totals and number formats for amounts in cents.
 - **Typography and languages:** bundled Noto Sans, font fallback, color emoji, variable fonts, right-to-left and complex scripts, hyphenation, justification and optimal line breaking.
-- **Standards:** PDF/A-1 to PDF/A-4, tagged PDF/UA-1, letterheads from existing PDFs, custom XMP metadata and ZUGFeRD/Factur-X attachments, validated with veraPDF and Mustang in CI.
+- **Standards** include PDF/A-1 through PDF/A-4, tagged PDF/UA-1, Factur-X and XRechnung CII or UBL. CI validates output with veraPDF, Mustang and KoSIT.
 - **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output and a Web Worker preview for browsers.
-- **Supply chain:** zero runtime dependencies, no install scripts.
+- **Packaging** uses first-party native addons and bundles WebAssembly. Rendering requires no third-party runtime dependencies or install scripts.
 
 ## Performance
 
-From the [benchmark report](docs/benchmarks.md): GitHub-hosted Linux runners with 4 vCPUs, Node.js 24, 03.12.2026, against React-PDF 4.9.2 and pdfmake 0.3.15. The numbers shown passed the same correctness gate.
+Measured on December 6, 2026 on GitHub-hosted Linux runners with 4 vCPUs and Node.js 24.22.3. The native RentnerPDF build at `473b2ea` ran against pdfmake 0.3.15 and React-PDF 4.9.2. Each row used the same runner for all libraries, and the measured outputs passed the same PDF correctness checks. [Benchmark run and raw results](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591)
 
-| Focus area                                          | RentnerPDF           | pdfmake             | React-PDF           |
-| --------------------------------------------------- | -------------------- | ------------------- | ------------------- |
-| Mass generation: 10,000 invoices on 4 workers       | 943 docs/s, 203 MiB  | 75 docs/s, 1.23 GiB | 60 docs/s, 7.59 GiB |
-| Event loop while serving invoices: timer drift p99  | 3.8 ms at 749 PDFs/s | 323 ms at 27 PDFs/s | 457 ms at 20 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 798 ms, 642 MiB      | not supported       | not supported       |
-| 100-page text report                                | 108 ms, 204 MiB      | 681 ms, 589 MiB     | 3.04 s, 1.69 GiB    |
+| Focus area                                          | RentnerPDF              | pdfmake             | React-PDF           |
+| --------------------------------------------------- | ----------------------- | ------------------- | ------------------- |
+| Mass generation, 10,000 invoices on 4 workers       | 1,212 docs/s, 187 MiB   | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |
+| Event loop while serving invoices, timer drift p99  | 3.16 ms at 1,354 PDFs/s | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 767 ms, 432 MiB         | Not supported       | Not supported       |
+| 100-page text report                                | 87.5 ms, 192 MiB        | 707 ms, 589 MiB     | 3.02 s, 1.85 GiB    |
 
-The report also covers the WebAssembly engine, cases where another library wins, and how to reproduce each number.
+The [December 3 benchmark report](docs/benchmarks.md) covers more scenarios, WebAssembly and how to reproduce the measurements.
 
 ## Requirements
 
@@ -51,12 +51,28 @@ What CI checks on which runtime, platform and framework: [compatibility](docs/us
 
 ## Quick start
 
-Write a document as components with the own JSX runtime (no React needed) and render it to a `Uint8Array`:
+Install the package and configure RentnerPDF's JSX runtime in your project.
+
+```sh
+npm install @rentnerkev/pdf
+```
+
+Add these compiler options to `tsconfig.json`.
+
+```json
+{
+    "compilerOptions": {
+        "jsx": "react-jsx",
+        "jsxImportSource": "@rentnerkev/pdf"
+    }
+}
+```
+
+Save this example as `invoice.tsx`.
 
 <!-- snippet: web/src/tests/docs/usage/quick-start.tsx#quick-start -->
 
 ```tsx
-/** @jsxImportSource @rentnerkev/pdf */
 import { writeFile } from 'node:fs/promises'
 import { Document, Page, render, Text, View } from '@rentnerkev/pdf'
 
@@ -80,8 +96,10 @@ const pdf = await render(<Invoice number="2026-001" total="1.234,56 €" />)
 await writeFile('invoice.pdf', pdf)
 ```
 
-- **JSX setup:** the per-file pragma above, or `"jsx": "react-jsx"` and `"jsxImportSource": "@rentnerkev/pdf"` in a tsconfig.
-- **React projects** import the same components from `@rentnerkev/pdf/react` and render with `renderToPdf()`.
+Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first as shown in the [Node.js recipe](docs/recipes/node-and-bun.md#nodejs).
+
+- **React projects** use their existing JSX configuration. Import components from `@rentnerkev/pdf/react` and render with `renderToPdf()`.
+- **Plain TypeScript** can build the same documents with the [factory functions](docs/usage.md#factories).
 - **Your fonts, theme and limits:** create one engine per process with `createEngine({ fonts, theme })` and call `engine.render()`.
 
 ## Documentation
@@ -94,7 +112,7 @@ await writeFile('invoice.pdf', pdf)
 | Migrating from [React-PDF](docs/migrating-from-react-pdf.md), [pdfmake](docs/migrating-from-pdfmake.md), [PDFKit](docs/migrating-from-pdfkit.md) | Concept mappings, side-by-side examples, what has no equivalent                                                |
 | [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                               |
 | [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
-| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Every scenario against React-PDF and pdfmake, how to reproduce it; re-measured weekly                          |
+| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Full benchmark across libraries and engines, with reproduction steps                                           |
 | [IR versioning](docs/usage.md#ir-versioning)                                                                                                     | IR compatibility, validation, and evolution                                                                    |
 | [Local documentation for tools](docs/usage.md#local-documentation-for-tools)                                                                     | `@rentnerkev/pdf/ai`: guides and declarations of the installed version for AI agents                           |
 
