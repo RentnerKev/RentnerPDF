@@ -2,7 +2,6 @@
 // the guide; web/src/tests/docs checks and renders them). All names and
 // numbers are placeholders.
 // #region quick-start
-/** @jsxImportSource @rentnerkev/pdf */
 import { writeFile } from 'node:fs/promises'
 import { Document, Page, render, Text, View } from '@rentnerkev/pdf'
 

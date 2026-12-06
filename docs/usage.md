@@ -116,10 +116,22 @@ Numbers are finite JSON numbers and integers stay within the JavaScript safe-int
 
 ## Quick start
 
+Add these compiler options to your project's `tsconfig.json` for the examples that import JSX components from `@rentnerkev/pdf`.
+
+```json
+{
+    "compilerOptions": {
+        "jsx": "react-jsx",
+        "jsxImportSource": "@rentnerkev/pdf"
+    }
+}
+```
+
+Save the example as `invoice.tsx`. Run it directly with Bun or use the [Node.js compilation setup](recipes/node-and-bun.md#nodejs).
+
 <!-- snippet: web/src/tests/docs/usage/quick-start.tsx#quick-start -->
 
 ```tsx
-/** @jsxImportSource @rentnerkev/pdf */
 import { writeFile } from 'node:fs/promises'
 import { Document, Page, render, Text, View } from '@rentnerkev/pdf'
 
@@ -157,18 +169,7 @@ Both JSX paths use the same component names and props and render byte-identical 
 
 ### Own JSX runtime
 
-Per file, put `/** @jsxImportSource @rentnerkev/pdf */` first (as in the quick start). For a folder of PDF components, give it a tsconfig:
-
-```json
-{
-    "extends": "../../tsconfig.json",
-    "compilerOptions": {
-        "jsx": "react-jsx",
-        "jsxImportSource": "@rentnerkev/pdf"
-    },
-    "include": ["."]
-}
-```
+Apply the [quick-start compiler options](#quick-start) to the TypeScript project that builds your PDF components. In a workspace with a separate PDF service or library, set them in that project. Components in a React app use the app's JSX configuration and the `@rentnerkev/pdf/react` entry.
 
 - Components run inside `render()`, so they may be `async` and load their data.
 - `createContext()`/`useContext()` work like React's; in an `async` component, read context before the first `await`.
@@ -321,7 +322,6 @@ const pdf = await render(report)
 <!-- snippet: web/src/tests/docs/usage/factories.tsx#ir -->
 
 ```tsx
-/** @jsxImportSource @rentnerkev/pdf */
 import { Document, Page, renderToIr, Text } from '@rentnerkev/pdf'
 
 const ir = await renderToIr(
@@ -1387,15 +1387,12 @@ import { serveRenderWorker } from '@rentnerkev/pdf'
 serveRenderWorker()
 ```
 
-The document, written with the own JSX runtime (or the factories):
+Build the PDF document with the factories. The React preview uses the application's JSX configuration.
 
-<!-- snippet: web/src/tests/docs/usage/preview/invoice-document.tsx -->
+<!-- snippet: web/src/tests/docs/usage/preview/invoice-document.ts -->
 
-```tsx
-/** @jsxImportSource @rentnerkev/pdf */
-// invoice-document.tsx: documents for the worker engine use the own JSX
-// runtime (or the factories); React elements do not cross to the worker.
-import { Document, Page, Text } from '@rentnerkev/pdf'
+```ts
+import { document, page, text } from '@rentnerkev/pdf'
 
 export interface Draft {
     readonly number: string
@@ -1403,16 +1400,15 @@ export interface Draft {
 }
 
 export function invoiceDocument(draft: Draft) {
-    return (
-        <Document title={`Invoice ${draft.number}`} lang="en">
-            <Page size="A4" className="p-page text-sm">
-                <Text role="h1" className="text-2xl font-bold">
-                    Invoice {draft.number}
-                </Text>
-                <Text>Customer: {draft.customer}</Text>
-            </Page>
-        </Document>
-    )
+    return document({ title: `Invoice ${draft.number}`, lang: 'en' }, [
+        page({ size: 'A4', className: 'p-page text-sm' }, [
+            text(
+                { role: 'h1', className: 'text-2xl font-bold' },
+                `Invoice ${draft.number}`,
+            ),
+            text({}, `Customer: ${draft.customer}`),
+        ]),
+    ])
 }
 ```
 
@@ -1423,7 +1419,7 @@ The preview in the React app:
 ```tsx
 import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
 import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.tsx'
+import { invoiceDocument, type Draft } from './invoice-document.ts'
 
 // One worker engine per page, created on first use, so server rendering
 // never creates a worker.

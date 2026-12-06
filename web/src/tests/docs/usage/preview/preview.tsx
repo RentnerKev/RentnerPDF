@@ -6,7 +6,7 @@
 // #region preview
 import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
 import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.tsx'
+import { invoiceDocument, type Draft } from './invoice-document.ts'
 
 // One worker engine per page, created on first use, so server rendering
 // never creates a worker.

@@ -1,4 +1,3 @@
-/** @jsxImportSource @rentnerkev/pdf */
 // Snippets of docs/migrating-from-pdfkit.md: the RentnerPDF side of each
 // PDFKit example, with the own JSX runtime. Placeholder data only.
 const longText = 'Placeholder text. '.repeat(60)

@@ -297,7 +297,7 @@ describe('browser preview snippets', () => {
             'pdfEngine',
         )()
         const { invoiceDocument } =
-            await import('./usage/preview/invoice-document.tsx')
+            await import('./usage/preview/invoice-document.ts')
         const result = await engine.renderDetailed(invoiceDocument(draft))
         expect(isPdf(result.pdf)).toBe(true)
         expect(result.warnings).toEqual([])

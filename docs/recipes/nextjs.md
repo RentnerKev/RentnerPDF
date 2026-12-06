@@ -1,6 +1,6 @@
 # Next.js
 
-CI uses Next.js 16.5.0 (Turbopack) and React 19.3.1 in the [Next.js fixture](../../.github/fixtures/nextjs). It runs the standalone server away from the project and renders both routes below on the native and WebAssembly engines. `next dev` was checked locally on Windows with Next.js 16.4.6.
+CI uses Next.js 16.5.0 (Turbopack) and React 19.3.1 in the [Next.js fixture](../../.github/fixtures/nextjs). It runs the standalone server away from the project and renders an App Router route and a Pages Router API route on the native and WebAssembly engines. `next dev` was checked locally on Windows with Next.js 16.4.6.
 
 ## Install and configuration
 
@@ -28,55 +28,48 @@ Install dependencies on the deployment target so the package manager selects the
 
 ## App Router route handler
 
-Route handlers run in the React Server Components layer, which uses Next.js' own React build. Use the own JSX runtime there (recommended): it brings its own `createContext`/`useContext`, and components may be `async`. `app/invoices/[number]/route.tsx`:
+The route can build the PDF with RentnerPDF's factories using the app's existing TypeScript configuration. Save this example as `app/invoices/[number]/route.ts`.
 
-```tsx
-/** @jsxImportSource @rentnerkev/pdf */
+```ts
 import {
     createEngine,
-    Document,
-    Page,
-    PageNumber,
-    Text,
-    TotalPages,
+    document,
+    page,
+    pageNumber,
+    text,
+    totalPages,
     type Engine,
 } from '@rentnerkev/pdf'
 
 let engine: Promise<Engine> | undefined
-
-async function Invoice({ number }: { number: string }) {
-    const invoice = await loadInvoice(number)
-    return (
-        <Document title={`Rechnung ${number}`} lang="de-DE">
-            <Page
-                size="A4"
-                className="p-[20mm]"
-                footer={
-                    <Text className="text-right text-[8pt]">
-                        Seite <PageNumber /> von <TotalPages />
-                    </Text>
-                }
-            >
-                <Text className="text-xl font-bold">
-                    Rechnung {invoice.number}
-                </Text>
-            </Page>
-        </Document>
-    )
-}
 
 export async function GET(
     _request: Request,
     { params }: { params: Promise<{ number: string }> },
 ): Promise<Response> {
     const { number } = await params
+    const invoice = document({ title: `Rechnung ${number}`, lang: 'de-DE' }, [
+        page(
+            {
+                size: 'A4',
+                className: 'p-[20mm]',
+                footer: text({ className: 'text-right text-[8pt]' }, [
+                    'Seite ',
+                    pageNumber(),
+                    ' von ',
+                    totalPages(),
+                ]),
+            },
+            [text({ className: 'text-xl font-bold' }, `Rechnung ${number}`)],
+        ),
+    ])
     engine ??= createEngine()
-    const pdf = await (await engine).render(<Invoice number={number} />)
+    const pdf = await (await engine).render(invoice)
     return new Response(pdf, { headers: { 'content-type': 'application/pdf' } })
 }
 ```
 
-React components from `@rentnerkev/pdf/react` also render in a route handler with `renderToPdf()`, as long as they use no hooks or context.
+React PDF components that use no hooks or context can also render in a route handler with `renderToPdf()` from `@rentnerkev/pdf/react`.
 
 ## React with hooks: Pages Router API route
 
@@ -105,4 +98,4 @@ export default async function handler(
 }
 ```
 
-**The pitfall:** React hooks in an App Router route handler. The build rejects `createContext` there ("only available in Client Components"), and `use()` or other hooks fail at render time with `TypeError: Cannot read properties of null (reading 'use')`: the route's components run on Next.js' server-components React, while `renderToPdf` renders with `react-dom/static` from `node_modules`. Use the own JSX runtime in route handlers, or move hook-based PDF components to a Pages Router API route.
+**The pitfall:** React hooks in an App Router route handler. The build rejects `createContext` there ("only available in Client Components"), and `use()` or other hooks fail at render time with `TypeError: Cannot read properties of null (reading 'use')`: the route's components run on Next.js' server-components React, while `renderToPdf` renders with `react-dom/static` from `node_modules`. For hook-based PDF components, use the Pages Router API route above.

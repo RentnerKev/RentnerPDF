@@ -6,6 +6,7 @@
         "module": "ESNext",
         "moduleResolution": "bundler",
         "jsx": "react-jsx",
+        "jsxImportSource": "@rentnerkev/pdf",
         "types": [],
         "allowImportingTsExtensions": true,
         "verbatimModuleSyntax": true,
