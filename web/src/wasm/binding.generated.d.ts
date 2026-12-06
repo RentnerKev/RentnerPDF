@@ -1,64 +1,16 @@
 /* tslint:disable */
 /* eslint-disable */
 
-/** The result of `renderDetailed`: plain data, nothing to free. */
-export interface RenderResult {
-    pdf: Uint8Array;
-    pageCount: number;
-    warnings: RenderWarning[];
-    diagnostics: WrapDiagnostic[];
+/** Supplies one fixed byte view at a time, in the order requested by the engine. */
+export interface WasmBufferSource {
+    read(index: number): Uint8Array;
 }
 
-/** Why content moved to another page or was forced onto one. */
-export interface WrapDiagnostic {
-    /** Index of the output page, from 0. */
-    pageIndex: number;
-    /** IR path of the node, for example `pages[0].children[2]`. */
-    path: string;
-    /** Stable reason such as `KEEP_WITH_NEXT`. */
-    reason: string;
-    message: string;
-}
-
-/** Where the columnar channel's buffers are among a markup render's assets. */
-export interface DataChannel {
-    /** Asset index of the text cells (UTF-8). */
-    text?: number;
-    /** Asset index of the text cells' UTF-16 end offsets (`u32` each). */
-    ends?: number;
-    /** Asset index of the number cells (`f64` each). */
-    values?: number;
-}
-
-/** Cache sizes and hit counts, and the renders in progress. */
-export interface EngineStats {
-    shapedRuns: number;
-    shapedRunHits: number;
-    shapedRunMisses: number;
-    imageCacheBytes: number;
-    rendersActive: number;
-    rendersQueued: number;
-}
-
-/** An element of React markup with a `debug` id and its IR path. */
-export interface DebugPath {
-    /** IR path, for example `pages[0].children[2]`; `""` for the document. */
-    path: string;
-    /** The element's `debug` attribute. */
-    debug: string;
-}
-
-/** A warning from `renderDetailed` or `themeWarnings`. */
-export interface RenderWarning {
-    /** Stable code such as `UNKNOWN_CLASS`. */
-    code: string;
-    message: string;
-    /** IR path of the node, for example `pages[0].children[2]`. */
-    path?: string;
-    /** The class the warning is about. */
-    className?: string;
-    /** A replacement class ("did you mean"). */
-    suggestion?: string;
+/** Collects detailed rendering values and theme warnings in TypeScript. */
+export interface WasmRenderReport {
+    pages(count: number): void;
+    warning(code: string, message: string, path: string | undefined, className: string | undefined, suggestion: string | undefined): void;
+    diagnostic(pageIndex: number, path: string, reason: string, message: string): void;
 }
 
 
@@ -77,47 +29,44 @@ export class Engine {
      * Registers a default font (such as the bundled Noto Sans family); it
      * serves its family only while no `registerFont` font defines it.
      */
-    registerDefaultFont(data: Uint8Array): void;
+    registerDefaultFont(data: Uint8Array | number[]): void;
     /**
      * Registers a TrueType or OpenType font, also after renders: later
      * renders use it. The family of the engine's first font is the
      * default family; later fonts never change it.
      */
-    registerFont(data: Uint8Array): void;
+    registerFont(data: Uint8Array | number[]): void;
     /**
-     * Renders like `render` and also returns the page count, warnings and
-     * wrap diagnostics as a plain object.
+     * Renders like `render` and reports the page count, warnings and diagnostics.
      */
-    renderDetailed(input: Uint8Array, assets?: Uint8Array[] | null): RenderResult;
+    renderDetailed(lengths: Uint32Array | number[], buffers: WasmBufferSource, report: WasmRenderReport): Uint8Array;
     /**
-     * Renders markup like `renderMarkup` and returns the result like
-     * `renderDetailed`.
+     * Renders markup with the same reporting as `renderDetailed`.
      */
-    renderMarkupDetailed(markup: Uint8Array, assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): RenderResult;
+    renderMarkupDetailed(lengths: Uint32Array | number[], buffers: WasmBufferSource, channel: Float64Array | number[] | null | undefined, report: WasmRenderReport): Uint8Array;
     /**
      * Renders the markup of the React path (`@rentnerkev/pdf/react`) to PDF
      * bytes; `channel` says which assets hold the columnar channel.
      */
-    renderMarkup(markup: Uint8Array, assets: Uint8Array[] | null | undefined, channel: DataChannel | undefined): Uint8Array;
+    renderMarkup(lengths: Uint32Array | number[], buffers: WasmBufferSource, channel?: Float64Array | number[] | null): Uint8Array;
     /**
-     * Renders UTF-8 IR JSON to PDF bytes; `assets` are the buffers image
-     * nodes reference by index.
+     * Renders UTF-8 IR JSON followed by its assets in index order.
      */
-    render(input: Uint8Array, assets?: Uint8Array[] | null): Uint8Array;
+    render(lengths: Uint32Array | number[], buffers: WasmBufferSource): Uint8Array;
     /**
-     * Cache sizes and hit counts as a plain object, like the Node-API
-     * binding's `stats()`; nothing is queued on WebAssembly.
+     * Shaped run count, hits, misses, image cache bytes, active and queued renders.
      */
-    stats(): EngineStats;
+    stats(): Float64Array;
     /**
      * `INVALID_THEME` warnings for the parts of the theme the engine could
-     * not read, as plain objects.
+     * not read.
      */
-    themeWarnings(): RenderWarning[];
+    themeWarnings(report: WasmRenderReport): void;
     /**
-     * Creates an engine with the given (bytes, isDefault) fonts in order.
+     * Requests and parses one font at a time in registration order. Each
+     * flag indicates whether the corresponding font is a default face.
      */
-    static withFonts(options: EngineOptions, fonts: ReadonlyArray<readonly [Uint8Array, boolean]>): Engine;
+    static withFonts(options: EngineOptions, defaults: Uint8Array | number[], buffers: WasmBufferSource): Engine;
     /**
      * `limits.maxAssetBytes` of this engine: the most bytes all asset
      * buffers of a render may have together.
@@ -132,6 +81,23 @@ export class Engine {
      * markup a render accepts.
      */
     readonly maxInputBytes: number;
+}
+
+/**
+ * An owned engine error consumed by the TypeScript adapter.
+ */
+export class EngineFailure {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Alternating detail names and values.
+     */
+    details(): string[];
+    readonly code: string;
+    readonly display: string;
+    readonly message: string;
+    readonly path: string | undefined;
 }
 
 /**
@@ -166,6 +132,10 @@ export class EngineOptions {
      */
     get imageCacheBytes(): number | undefined;
     set imageCacheBytes(value: number | null | undefined);
+    /**
+     * The font size limit used before the adapter supplies a font buffer.
+     */
+    readonly maxFontBytes: number;
     /**
      * Root font size of the theme in CSS pixels; 16 when unset.
      */
@@ -203,32 +173,39 @@ export function irVersion(): number;
  * traced back to components. Invalid markup gives the paths read before
  * the problem.
  */
-export function markupDebugPaths(markup: Uint8Array): DebugPath[];
+export function markupDebugPaths(length: number, buffers: WasmBufferSource): string[];
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_engine_free: (a: number, b: number) => void;
+    readonly __wbg_enginefailure_free: (a: number, b: number) => void;
     readonly __wbg_engineoptions_free: (a: number, b: number) => void;
     readonly engineVersion: () => [number, number];
     readonly engine_maxAssetBytes: (a: number) => number;
     readonly engine_maxFontBytes: (a: number) => number;
     readonly engine_maxInputBytes: (a: number) => number;
     readonly engine_new: (a: number) => [number, number, number];
-    readonly engine_registerDefaultFont: (a: number, b: any) => [number, number];
-    readonly engine_registerFont: (a: number, b: any) => [number, number];
-    readonly engine_render: (a: number, b: any, c: number, d: number) => [number, number, number, number];
-    readonly engine_renderDetailed: (a: number, b: any, c: number, d: number) => [number, number, number];
-    readonly engine_renderMarkup: (a: number, b: any, c: number, d: number, e: any) => [number, number, number, number];
-    readonly engine_renderMarkupDetailed: (a: number, b: any, c: number, d: number, e: any) => [number, number, number];
-    readonly engine_stats: (a: number) => [number, number, number];
-    readonly engine_themeWarnings: (a: number) => [number, number, number];
-    readonly engine_withFonts: (a: number, b: any) => [number, number, number];
+    readonly engine_registerDefaultFont: (a: number, b: number, c: number) => [number, number];
+    readonly engine_registerFont: (a: number, b: number, c: number) => [number, number];
+    readonly engine_render: (a: number, b: number, c: number, d: any) => [number, number, number, number];
+    readonly engine_renderDetailed: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
+    readonly engine_renderMarkup: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number, number];
+    readonly engine_renderMarkupDetailed: (a: number, b: number, c: number, d: any, e: number, f: number, g: any) => [number, number, number, number];
+    readonly engine_stats: (a: number) => [number, number];
+    readonly engine_themeWarnings: (a: number, b: any) => [number, number];
+    readonly engine_withFonts: (a: number, b: number, c: number, d: any) => [number, number, number];
+    readonly enginefailure_code: (a: number) => [number, number];
+    readonly enginefailure_details: (a: number) => [number, number];
+    readonly enginefailure_display: (a: number) => [number, number];
+    readonly enginefailure_message: (a: number) => [number, number];
+    readonly enginefailure_path: (a: number) => [number, number];
     readonly engineoptions_addFontFallback: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeStylesheet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeVariable: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engineoptions_imageCacheBytes: (a: number) => number;
+    readonly engineoptions_maxFontBytes: (a: number) => number;
     readonly engineoptions_new: () => number;
     readonly engineoptions_rootFontSize: (a: number) => [number, number];
     readonly engineoptions_setLimit: (a: number, b: number, c: number, d: number) => [number, number];
@@ -239,7 +216,7 @@ export interface InitOutput {
     readonly engineoptions_shapedRunsMax: (a: number) => number;
     readonly engineoptions_strict: (a: number) => number;
     readonly irVersion: () => number;
-    readonly markupDebugPaths: (a: any) => [number, number, number];
+    readonly markupDebugPaths: (a: number, b: any) => [number, number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

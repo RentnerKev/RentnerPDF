@@ -1,12 +1,18 @@
 import { assertIrVersion } from '../../ir/version.ts'
 import type { WasmBinding } from '../../wasm/loader.ts'
+import {
+    decodeWasmError,
+    instantiateEngine,
+    isWasmTrap,
+    markupDebugPaths,
+    prepareDebugMarkup,
+    prepareFont,
+    prepareRenderBuffers,
+    type RegisteredFont,
+    type WasmEngine,
+} from '../../wasm/values.ts'
 import { engineError } from '../errors.ts'
-import type { Backend, BackendOptions } from '../Types/backend.ts'
-
-type WasmEngine = InstanceType<WasmBinding['Engine']>
-
-/** A font as the engine registered it: a user font or a default font. */
-type RegisteredFont = readonly [bytes: Uint8Array, isDefault: boolean]
+import type { Backend, BackendOptions, EncodedDocument } from '../Types/backend.ts'
 
 /**
  * How often each loaded module was instantiated again, keyed by its
@@ -44,19 +50,6 @@ function resetModule(binding: WasmBinding, trap: Error): unknown {
     return undefined
 }
 
-/**
- * Whether an error means the module trapped: `WebAssembly.RuntimeError`
- * (a Rust panic, `panic = abort`, or an out-of-bounds access) or a stack
- * overflow (`RangeError` in V8 and JavaScriptCore, `InternalError` in
- * SpiderMonkey). By name: no DOM types needed. The engine's own errors are
- * plain `Error`s with engine error data.
- */
-const isTrap = (error: unknown): error is Error =>
-    error instanceof Error &&
-    (error.name === 'RuntimeError' ||
-        error.name === 'RangeError' ||
-        error.name === 'InternalError')
-
 const stoppedError = (trap: Error): Error =>
     engineError(
         'INTERNAL',
@@ -64,16 +57,6 @@ const stoppedError = (trap: Error): Error =>
         undefined,
         { cause: trap },
     )
-
-/** Rejects an oversized font before passing its bytes through the binding. */
-function checkFontSize(font: Uint8Array, limit: number): void {
-    if (font.byteLength > limit) {
-        throw engineError(
-            'LIMIT_EXCEEDED',
-            `font has ${font.byteLength} bytes, the limit is ${limit}`,
-        )
-    }
-}
 
 /** Creates an engine with its options and registers `fonts` in order. */
 function createInstance(
@@ -107,25 +90,7 @@ function createInstance(
     for (const { script, language, families } of fontFallback ?? []) {
         options.addFontFallback(script, families, language)
     }
-    if (typeof binding.Engine.withFonts === 'function')
-        return binding.Engine.withFonts(options, fonts)
-    // Older glue from RENTNERPDF_WASM_PATH can still use the same IR.
-    const engine = new binding.Engine(options)
-    try {
-        for (const [bytes, isDefault] of fonts) {
-            checkFontSize(bytes, engine.maxFontBytes)
-            if (isDefault) engine.registerDefaultFont(bytes)
-            else engine.registerFont(bytes)
-        }
-    } catch (error) {
-        try {
-            engine.free()
-        } catch {
-            // A trapped module may fail to free; the error below says why.
-        }
-        throw error
-    }
-    return engine
+    return instantiateEngine(binding, options, fonts)
 }
 
 /**
@@ -151,11 +116,19 @@ export function createWasmBackend(
         ...options.fonts.map((font) => [font, false] as const),
         ...options.defaultFonts.map((font) => [font, true] as const),
     ]
+    const invoke = <T>(run: () => T): T => {
+        try {
+            return run()
+        } catch (error) {
+            throw decodeWasmError(binding, error)
+        }
+    }
+    const newEngine = () => invoke(() => createInstance(binding, options, fonts))
     let engine: WasmEngine
     try {
-        engine = createInstance(binding, options, fonts)
+        engine = newEngine()
     } catch (error) {
-        if (!isTrap(error)) throw error
+        if (!isWasmTrap(error)) throw error
         resetModule(binding, error)
         throw stoppedError(error)
     }
@@ -179,10 +152,10 @@ export function createWasmBackend(
         const latest = restartsOf(binding)
         if (generation !== latest) {
             try {
-                engine = createInstance(binding, options, fonts)
+                engine = newEngine()
             } catch (error) {
                 stopped = error
-                if (isTrap(error)) resetModule(binding, error)
+                if (isWasmTrap(error)) resetModule(binding, error)
                 throw engineError(
                     'INTERNAL',
                     `the WebAssembly engine could not be created again: ${error instanceof Error ? error.message : String(error)}`,
@@ -198,72 +171,54 @@ export function createWasmBackend(
     const guard = <T>(run: (engine: WasmEngine) => T): T => {
         const target = current()
         try {
-            return run(target)
+            return invoke(() => run(target))
         } catch (error) {
-            if (!isTrap(error)) throw error
+            if (!isWasmTrap(error)) throw error
             stopped = resetModule(binding, error)
             throw stoppedError(error)
         }
     }
 
-    // The engine's own first checks (decode.rs), with its messages.
-    const checkSizes = (input: Uint8Array, assets: readonly Uint8Array[]) => {
-        const assetBytes = assets.reduce(
-            (total, asset) => total + asset.byteLength,
-            0,
-        )
-        if (assetBytes > maxAssetBytes) {
-            throw engineError(
-                'LIMIT_EXCEEDED',
-                `assets have ${assetBytes} bytes, the limit is ${maxAssetBytes}`,
-            )
-        }
-        if (input.byteLength > maxInputBytes) {
-            throw engineError(
-                'LIMIT_EXCEEDED',
-                `input has ${input.byteLength} bytes, the limit is ${maxInputBytes}`,
-            )
-        }
+    const prepareBuffers = (input: Uint8Array, assets: Uint8Array[]) =>
+        prepareRenderBuffers(input, assets, maxInputBytes, maxAssetBytes)
+    const renderSync = ({ ir, assets }: EncodedDocument): Uint8Array => {
+        const buffers = prepareBuffers(ir, assets)
+        return guard((target) => target.render(...buffers))
     }
 
     return {
         name: 'wasm',
         version: binding.engineVersion(),
-        themeWarnings: engine.themeWarnings(),
+        themeWarnings: guard((target) => target.themeWarnings()),
         threads: 1,
-        render: async ({ ir, assets }) => {
-            checkSizes(ir, assets)
-            return guard((target) => target.render(ir, assets))
-        },
+        render: async (document) => renderSync(document),
         renderDetailed: async ({ ir, assets }) => {
-            checkSizes(ir, assets)
-            return guard((target) => target.renderDetailed(ir, assets))
+            const buffers = prepareBuffers(ir, assets)
+            return guard((target) => target.renderDetailed(...buffers))
         },
-        renderSync: ({ ir, assets }) => {
-            checkSizes(ir, assets)
-            return guard((target) => target.render(ir, assets))
-        },
+        renderSync,
         renderMarkup: async ({ markup, assets, channel }) => {
-            checkSizes(markup, assets)
+            const buffers = prepareBuffers(markup, assets)
             return guard((target) =>
-                target.renderMarkup(markup, assets, channel),
+                target.renderMarkup(...buffers, channel),
             )
         },
         renderMarkupDetailed: async ({ markup, assets, channel }) => {
-            checkSizes(markup, assets)
+            const buffers = prepareBuffers(markup, assets)
             return guard((target) =>
-                target.renderMarkupDetailed(markup, assets, channel),
+                target.renderMarkupDetailed(...buffers, channel),
             )
         },
-        // Larger markup has no paths: the engine refused to render it.
-        markupDebugPaths: (markup) =>
-            markup.byteLength > maxInputBytes
+        markupDebugPaths: (markup) => {
+            const view = prepareDebugMarkup(markup, maxInputBytes)
+            return view === undefined
                 ? []
-                : guard(() => binding.markupDebugPaths(markup)),
+                : guard(() => markupDebugPaths(binding, view))
+        },
         stats: () => guard((target) => target.stats()),
         registerFont: (font) => {
-            checkFontSize(font, maxFontBytes)
-            guard((target) => target.registerFont(font))
+            const bytes = prepareFont(font, maxFontBytes)
+            guard((target) => target.registerFont(bytes))
             fonts.push([font, false])
         },
         close: () => {
