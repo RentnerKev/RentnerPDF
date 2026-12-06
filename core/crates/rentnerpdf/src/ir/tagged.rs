@@ -1,7 +1,9 @@
 //! Discriminated IR objects preserve the source path for the common leading
 //! `t` case. The legacy buffered forms report payload errors at the aggregate.
 
-use crate::decode::wire::{Keyword, ReadError, ReadJson, Reader};
+use std::collections::{BTreeMap, btree_map::Entry};
+
+use crate::decode::wire::{BufferedValue, Keyword, ReadError, ReadJson, Reader};
 
 pub(super) fn read<T, K: ReadJson>(
     reader: &mut Reader<'_>,
@@ -22,7 +24,7 @@ pub(super) fn read<T, K: ReadJson>(
     // Late tags originally buffered fields in a JSON map. Keep that
     // normalization and duplicate detection for existing inputs.
     let (kind, fields) = reader.object(|reader| {
-        let mut fields = serde_json::Map::new();
+        let mut fields = BTreeMap::new();
         let mut kind = None;
         while let Some(key) = reader.next_field()? {
             if key == "t" {
@@ -32,16 +34,20 @@ pub(super) fn read<T, K: ReadJson>(
                 kind = Some(reader.read().map_err(|error| error.field("t"))?);
             } else {
                 let value = reader.buffered_value().map_err(|error| error.field(&key))?;
-                if fields.insert(key.clone().into_owned(), value).is_some() {
-                    return Err(reader.error(format!("duplicate field `{key}`")).field(&key));
+                match fields.entry(key) {
+                    Entry::Vacant(entry) => {
+                        entry.insert(value);
+                    }
+                    Entry::Occupied(entry) => return Err(reader.duplicate_field(entry.key())),
                 }
             }
         }
         let kind = kind.ok_or_else(|| reader.error("missing field `t`"))?;
         Ok((kind, fields))
     })?;
-    let text = serde_json::to_vec(&fields).map_err(|error| reader.error(error.to_string()))?;
-    let mut buffered = Reader::new(&text);
+    let mut text = String::new();
+    BufferedValue::write_object(&fields, &mut text);
+    let mut buffered = Reader::new(text.as_bytes());
     payload(kind, &mut buffered).map_err(|error| error.at_aggregate(reader.position(), false))
 }
 

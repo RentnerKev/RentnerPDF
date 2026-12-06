@@ -110,7 +110,9 @@ pub(super) fn quote(text: &str) -> String {
     } else {
         Cow::Borrowed(text)
     };
-    serde_json::to_string(&shortened).unwrap_or_default()
+    let mut quoted = String::with_capacity(shortened.len() + 2);
+    wire::write_quoted(&mut quoted, &shortened);
+    quoted
 }
 
 /// A string attribute.

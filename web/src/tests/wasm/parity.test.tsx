@@ -667,6 +667,65 @@ describe('WebAssembly backend', () => {
         }
     })
 
+    test('reads escaped JSON and late tags on both backends', async () => {
+        const [native, wasm] = await engines()
+        const bytes = new TextEncoder()
+        const normalized = bytes.encode(
+            '{"v":1,"meta":{"title":"Café 😀","xmp":[{"namespace":"https://example.com/archive/","prefix":"archive","properties":[{"name":"amount","value":-12.5}]}]},"pages":[{"children":[{"t":"text","style":{"fontSize":12},"text":"Café"}]}]}',
+        )
+        const escaped = bytes.encode(
+            String.raw`{"v":1,"meta":{"title":"Caf\u00e9 \uD83D\uDE00","xmp":[{"namespace":"https:\/\/example.com\/archive\/","prefix":"archive","properties":[{"name":"amount","value":-125e-1}]}]},"pages":[{"children":[{"style":{"fontSize":8,"fontSize":1.2e1},"text":"Caf\u00e9","\u0074":"text"}]}]}`,
+        )
+        const expected = internalsOf(native).backend.renderSync({
+            ir: normalized,
+            assets: [],
+        })
+        for (const engine of [native, wasm]) {
+            const pdf = internalsOf(engine).backend.renderSync({
+                ir: escaped,
+                assets: [],
+            })
+            expect(Buffer.compare(pdf, expected)).toBe(0)
+        }
+    })
+
+    test('keeps JSON byte columns and version priority on both backends', async () => {
+        const both = await engines()
+        const bytes = new TextEncoder()
+        const invalid = bytes.encode(
+            String.raw`{"v":1,"meta":{
+  "title":"é\q"
+},"pages":[{}]}`,
+        )
+        const future = bytes.encode(
+            '{"futureField":[1e9999],"v":18446744073709551615,"pages":[{}]}',
+        )
+        await Promise.all(
+            both.map(async (engine) => {
+                const { backend } = internalsOf(engine)
+                const invalidJson = await backend
+                    .render({ ir: invalid, assets: [] })
+                    .catch((caught: unknown) => caught)
+                expect(invalidJson).toMatchObject({
+                    code: 'INVALID_DOCUMENT',
+                    message: expect.stringContaining(
+                        'invalid escape at line 2 column 15',
+                    ),
+                })
+                const invalidVersion = await backend
+                    .render({ ir: future, assets: [] })
+                    .catch((caught: unknown) => caught)
+                expect(invalidVersion).toMatchObject({
+                    code: 'INVALID_DOCUMENT',
+                    path: 'v',
+                    message: expect.stringContaining(
+                        'IR version 18446744073709551615 is not supported',
+                    ),
+                })
+            }),
+        )
+    })
+
     test('locates the JSX source of a field error like the native backend', async () => {
         const both = await engines()
         const errors = both.map((engine) => {
