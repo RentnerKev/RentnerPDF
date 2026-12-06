@@ -1,13 +1,11 @@
 //! Validated automatic hyphenation settings, prepared once per render.
 
-use icu_properties::CodePointMapData;
-use icu_properties::props::{GeneralCategory, Script};
 use icu_segmenter::GraphemeClusterSegmenter;
 
 use super::patterns::Language;
 use crate::error::{Error, ErrorCode};
 use crate::ir::Hyphenation;
-use crate::text::analysis::is_default_ignorable;
+use crate::text::unicode::{self, Category, is_default_ignorable};
 
 const MAX_LIMIT: u16 = 256;
 const MAX_EXCEPTIONS: usize = 512;
@@ -173,11 +171,8 @@ fn grapheme_boundaries(word: &str) -> Vec<usize> {
 /// Nonspacing marks that can be part of the Latin letter to their left.
 pub(super) fn is_word_mark(c: char) -> bool {
     !c.is_ascii()
-        && CodePointMapData::<GeneralCategory>::new().get(c) == GeneralCategory::NonspacingMark
-        && matches!(
-            CodePointMapData::<Script>::new().get(c),
-            Script::Latin | Script::Inherited
-        )
+        && unicode::category(c) == Category::NonspacingMark
+        && matches!(&unicode::script(c), b"Latn" | b"Zinh")
         && !is_default_ignorable(c)
 }
 
@@ -196,11 +191,10 @@ fn parse_exception(word: &str) -> Option<(String, Exception)> {
     }
 
     let boundaries = grapheme_boundaries(&plain);
-    let scripts = CodePointMapData::<Script>::new();
     for pair in boundaries.windows(2) {
         let mut chars = plain[pair[0]..pair[1]].chars();
         let base = chars.next()?;
-        if scripts.get(base) != Script::Latin || !base.is_alphabetic() || !chars.all(is_word_mark) {
+        if unicode::script(base) != *b"Latn" || !base.is_alphabetic() || !chars.all(is_word_mark) {
             return None;
         }
     }

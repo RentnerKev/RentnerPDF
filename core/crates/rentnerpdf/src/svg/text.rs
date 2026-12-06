@@ -8,7 +8,6 @@
 
 use std::rc::Rc;
 
-use icu_properties::{CodePointMapData, props::VerticalOrientation};
 use roxmltree::Node;
 
 use super::convert::{Axis, Converter};
@@ -18,6 +17,7 @@ use super::tree::is_svg;
 use super::{Rect, Viewport};
 use crate::display::{Fill, FillRule, Paint, TextItem, VectorFill, VectorOp};
 use crate::error::{Error, ErrorCode};
+use crate::text::unicode::is_upright_vertical;
 use crate::text::{ParagraphStyle, TextDirection};
 
 /// Font sizes are shaped at most at this size and scaled beyond it (the
@@ -536,13 +536,9 @@ fn switch_groups(
 
 /// Upright glyphs and glyphs with upright vertical forms (UAX #50).
 fn upright_text(text: &str) -> bool {
-    let orientation = CodePointMapData::<VerticalOrientation>::new();
     text.chars().all(|ch| {
         ch == ' '
-            || matches!(
-                orientation.get(ch),
-                VerticalOrientation::Upright | VerticalOrientation::TransformedUpright
-            )
+            || is_upright_vertical(ch)
             || matches!(ch, '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}')
     })
 }

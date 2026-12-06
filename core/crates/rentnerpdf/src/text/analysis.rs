@@ -14,10 +14,7 @@ use std::sync::LazyLock;
 
 use super::bidi::{is_ascii_paragraph_separator, resolve_levels};
 use super::style::TextDirection;
-use icu_properties::props::{
-    DefaultIgnorableCodePoint, GeneralCategory, GeneralCategoryGroup, Script,
-};
-use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesShortBorrowed};
+use super::unicode::{self, Category};
 #[cfg(feature = "line-break-dictionaries")]
 use icu_segmenter::LineSegmenterBorrowed;
 use icu_segmenter::options::LineBreakOptions;
@@ -175,19 +172,15 @@ impl Analysis {
         if thai {
             return self.thai_gap(previous, index);
         }
-        let scripts = CodePointMapData::<Script>::new();
-        let categories = CodePointMapData::<GeneralCategory>::new();
         let letter = |c| {
-            matches!(
-                scripts.get(c),
-                Script::Han | Script::Hiragana | Script::Katakana
-            ) && categories.get(c) == GeneralCategory::OtherLetter
+            matches!(&unicode::script(c), b"Hani" | b"Hira" | b"Kana")
+                && unicode::category(c) == Category::OtherLetter
         };
         letter(self.chars[index])
             && letter(self.chars[previous])
             && self.chars[previous + 1..index]
                 .iter()
-                .all(|&c| GeneralCategoryGroup::Mark.contains(categories.get(c)))
+                .all(|&c| unicode::category(c).is_mark())
     }
 
     /// ICU line opportunities narrow the set of Thai spacing positions.
@@ -228,15 +221,9 @@ impl Analysis {
     }
 
     fn analyze_scripts(&mut self) {
-        let scripts = CodePointMapData::<Script>::new();
-        let names = PropertyNamesShortBorrowed::<Script>::new();
         self.scripts.clear();
-        self.scripts.extend(self.chars.iter().map(|&c| {
-            names
-                .get_locale_script(scripts.get(c))
-                .and_then(|tag| tag.as_str().as_bytes().try_into().ok())
-                .unwrap_or(UNKNOWN)
-        }));
+        self.scripts
+            .extend(self.chars.iter().copied().map(unicode::script));
         // Common, Inherited and Unknown characters take the previous script;
         // leading ones take the first real script of the text.
         let is_real = |tag: &ScriptTag| ![COMMON, INHERITED, UNKNOWN].contains(tag);
@@ -318,12 +305,6 @@ fn boundary_chars(
         }
         (offsets.get(index) == Some(&boundary)).then_some(index)
     })
-}
-
-/// Default-ignorable characters (joiners, variation selectors, soft hyphen,
-/// bidi controls, tags) never decide which font covers a grapheme.
-pub(crate) fn is_default_ignorable(c: char) -> bool {
-    !c.is_ascii() && CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(c)
 }
 
 #[cfg(test)]

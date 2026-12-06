@@ -6,8 +6,8 @@
 //! 1. `white_space`: CSS `white-space: pre-line` (collapsible spaces, `\n`
 //!    as forced break).
 //! 2. `analysis`: grapheme clusters and line break opportunities
-//!    (`icu_segmenter`), scripts (`icu_properties`) and bidi levels
-//!    (`bidi`, using ICU character data).
+//!    (`icu_segmenter`), scripts (Unicode property tables) and bidi levels
+//!    (`bidi`).
 //! 3. `shaping`: itemization into runs of one bidi level, script and font,
 //!    with the font of every grapheme from `fallback` (the paragraph's
 //!    fallback chain, emoji presentation, missing characters), shaped with
@@ -40,6 +40,7 @@ mod paint;
 mod run_cache;
 mod shaping;
 mod style;
+pub(crate) mod unicode;
 mod white_space;
 
 pub use fonts::{FaceInfo, FontFallbackRule, FontId};

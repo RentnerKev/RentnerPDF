@@ -447,7 +447,7 @@ impl Face {
     pub(crate) fn covers(&self, chars: &[char]) -> bool {
         chars
             .iter()
-            .filter(|&&c| !super::analysis::is_default_ignorable(c))
+            .filter(|&&c| !super::unicode::is_default_ignorable(c))
             .all(|&c| self.covers_char(c))
     }
 
