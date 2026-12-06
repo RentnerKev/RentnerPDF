@@ -18,11 +18,8 @@
 //!   character, else the primary font, and draws `.notdef` for what is
 //!   missing; those characters are reported (`MISSING_GLYPH`).
 
-use icu_properties::CodePointSetData;
-use icu_properties::props::{EmojiModifier, EmojiPresentation, RegionalIndicator};
-
-use super::analysis::is_default_ignorable;
 use super::fonts::{FontInstance, FontRegistry, GlyphColor};
+use super::unicode::{self, is_default_ignorable};
 
 const ZERO_WIDTH_JOINER: char = '\u{200D}';
 const TEXT_PRESENTATION: char = '\u{FE0E}';
@@ -154,19 +151,17 @@ fn is_emoji_presentation(grapheme: &[char]) -> bool {
     if grapheme.iter().all(char::is_ascii) || grapheme.contains(&TEXT_PRESENTATION) {
         return false;
     }
-    let modifiers = CodePointSetData::new::<EmojiModifier>();
     if grapheme.iter().enumerate().any(|(index, &c)| {
         c == EMOJI_PRESENTATION
             || c == COMBINING_KEYCAP
             || TAGS.contains(&c)
-            || (index > 0 && (c == ZERO_WIDTH_JOINER || modifiers.contains(c)))
+            || (index > 0 && (c == ZERO_WIDTH_JOINER || unicode::is_emoji_modifier(c)))
     }) {
         return true;
     }
-    grapheme.first().is_some_and(|&c| {
-        CodePointSetData::new::<EmojiPresentation>().contains(c)
-            || CodePointSetData::new::<RegionalIndicator>().contains(c)
-    })
+    grapheme
+        .first()
+        .is_some_and(|&c| unicode::has_emoji_presentation(c) || unicode::is_regional_indicator(c))
 }
 
 #[cfg(test)]

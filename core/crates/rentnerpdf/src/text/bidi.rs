@@ -1,5 +1,5 @@
 //! Bidirectional text (UAX #9): the embedding levels of every character
-//! and the bidi paragraphs of a text ([`algorithm`] on ICU's character
+//! and the bidi paragraphs of a text ([`algorithm`] on Unicode character
 //! [`data`]), the base direction of a text from its first strong
 //! character (rules P2/P3, `dir="auto"`) and the visual order of a line's
 //! runs (rule L2). Lines break in logical order and are reordered here
@@ -10,11 +10,8 @@ mod data;
 
 use std::ops::Range;
 
-use icu_properties::CodePointMapData;
-use icu_properties::props::BidiClass;
-
 use super::style::TextDirection;
-use algorithm::Class;
+pub(super) use algorithm::Class;
 
 /// The embedding level of every character of `chars` (one per character)
 /// and its bidi paragraphs, which end after each paragraph separator:
@@ -93,18 +90,13 @@ fn left_to_right_paragraphs(chars: &[char]) -> Option<Vec<(Range<usize>, u8)>> {
 /// left-to-right letters, `None` without a strong character. Isolates
 /// (`U+2066`–`U+2069`) and their content are skipped, as P2 requires.
 pub(crate) fn first_strong_direction(text: &str) -> Option<TextDirection> {
-    let classes = CodePointMapData::<BidiClass>::new();
     let mut isolates = 0usize;
     for c in text.chars() {
-        match classes.get(c) {
-            BidiClass::LeftToRightIsolate
-            | BidiClass::RightToLeftIsolate
-            | BidiClass::FirstStrongIsolate => isolates += 1,
-            BidiClass::PopDirectionalIsolate => isolates = isolates.saturating_sub(1),
-            BidiClass::LeftToRight if isolates == 0 => return Some(TextDirection::Ltr),
-            BidiClass::RightToLeft | BidiClass::ArabicLetter if isolates == 0 => {
-                return Some(TextDirection::Rtl);
-            }
+        match data::class(c) {
+            Class::LRI | Class::RLI | Class::FSI => isolates += 1,
+            Class::PDI => isolates = isolates.saturating_sub(1),
+            Class::L if isolates == 0 => return Some(TextDirection::Ltr),
+            Class::R | Class::AL if isolates == 0 => return Some(TextDirection::Rtl),
             _ => {}
         }
     }

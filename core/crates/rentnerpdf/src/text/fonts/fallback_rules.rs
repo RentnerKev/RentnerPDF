@@ -1,11 +1,9 @@
 use std::cmp::Reverse;
 use std::sync::Arc;
 
-use icu_properties::props::Script;
-use icu_properties::{PropertyNamesShortBorrowed, PropertyParser};
-
 use crate::error::{Error, ErrorCode};
 use crate::text::analysis::ScriptTag;
+use crate::text::unicode::script_alias;
 
 /// A list of registered families to try for one Unicode script and language range.
 #[derive(Debug, Clone)]
@@ -23,25 +21,18 @@ impl FontFallbackRule {
     /// Normalizes the keys once. A more specific matching language comes
     /// first, with configuration order breaking ties.
     pub(super) fn compile(mut rules: Vec<Self>) -> Result<Arc<[Self]>, Error> {
-        let scripts = PropertyParser::<Script>::new();
-        let names = PropertyNamesShortBorrowed::<Script>::new();
         for (index, rule) in rules.iter_mut().enumerate() {
             let invalid = |field: &str, message: &str| {
                 Error::new(ErrorCode::InvalidDocument, message)
                     .at(format!("fontFallback[{index}].{field}"))
             };
-            let script = &rule.script;
-            let tag = scripts
-                .get_loose(script)
-                .filter(|_| script.len() == 4 && script.bytes().all(|c| c.is_ascii_alphabetic()))
-                .and_then(|script| names.get_locale_script(script))
-                .ok_or_else(|| {
-                    invalid(
-                        "script",
-                        "expected a Unicode Script short name such as Hani",
-                    )
-                })?;
-            rule.script = tag.as_str().to_owned();
+            let tag = script_alias(&rule.script).ok_or_else(|| {
+                invalid(
+                    "script",
+                    "expected a Unicode Script short name such as Hani",
+                )
+            })?;
+            rule.script = tag.to_owned();
 
             if let Some(language) = &rule.language
                 && !is_language_range(language)
