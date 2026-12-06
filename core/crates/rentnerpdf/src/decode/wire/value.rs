@@ -164,8 +164,24 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn skip(&mut self) -> Result<(), ReadError> {
+        self.skip_value::<false>()
+    }
+
+    /// Validate the buffered grammar without constructing a value tree. On
+    /// failure the original reader supplies the buffered diagnostic positions.
+    pub(crate) fn skip_buffered(&mut self) -> Result<(), ReadError> {
+        let mut probe = *self;
+        if probe.skip_value::<true>().is_ok() {
+            self.offset = probe.offset;
+            Ok(())
+        } else {
+            self.buffered_value().map(drop)
+        }
+    }
+
+    fn skip_value<const CHECKED: bool>(&mut self) -> Result<(), ReadError> {
         let start = self.peek();
-        self.raw_value()?;
+        self.raw_value::<CHECKED>()?;
         if matches!(start, Some(b'"' | b'[' | b'{')) {
             Ok(())
         } else {
@@ -173,10 +189,13 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(super) fn raw_value(&mut self) -> Result<(), ReadError> {
-        let start = self.position();
-        self.scan_raw_value()?;
-        if let Err(error) = std::str::from_utf8(&self.input[start..self.offset]) {
+    pub(super) fn raw_value<const CHECKED: bool>(&mut self) -> Result<(), ReadError> {
+        self.skip_ws();
+        let start = self.offset;
+        self.scan_raw_value::<CHECKED>()?;
+        if self.utf8.is_none()
+            && let Err(error) = std::str::from_utf8(&self.input[start..self.offset])
+        {
             return Err(ReadError::new(
                 "invalid unicode code point".into(),
                 start + error.valid_up_to() + 1,
@@ -188,25 +207,37 @@ impl<'a> Reader<'a> {
 
     /// Version negotiation skips values of an unknown schema. It validates
     /// their syntax without allocating values or recursing on the Rust stack.
-    fn scan_raw_value(&mut self) -> Result<(), ReadError> {
+    fn scan_raw_value<const CHECKED: bool>(&mut self) -> Result<(), ReadError> {
         let mut containers = Vec::new();
+        let mut bounded = [0; MAX_CONTAINERS as usize];
+        let mut depth = 0;
         loop {
-            self.offset = self.position();
-            match self.input.get(self.offset) {
+            match self.peek() {
                 Some(b'n') => self.literal(b"null")?,
                 Some(b't') => self.literal(b"true")?,
                 Some(b'f') => self.literal(b"false")?,
+                Some(b'-' | b'0'..=b'9') if CHECKED => {
+                    self.number()?;
+                }
                 Some(b'-' | b'0'..=b'9') => self.skip_number()?,
-                Some(b'"') => self.skip_string()?,
-                Some(&open @ (b'[' | b'{')) => {
+                Some(b'"') => self.skip_string::<CHECKED>()?,
+                Some(open @ (b'[' | b'{')) => {
+                    if CHECKED && depth + usize::from(self.depth) >= bounded.len() {
+                        return Err(ReadError::recursion_limit(self.offset));
+                    }
                     self.offset += 1;
                     let close = if open == b'[' { b']' } else { b'}' };
                     match self.peek() {
-                        Some(byte) if byte == close => self.offset = self.position() + 1,
+                        Some(byte) if byte == close => self.offset += 1,
                         Some(_) => {
-                            containers.push(close);
+                            if CHECKED {
+                                bounded[depth] = close;
+                                depth += 1;
+                            } else {
+                                containers.push(close);
+                            }
                             if close == b'}' {
-                                self.raw_key()?;
+                                self.raw_key::<CHECKED>()?;
                             }
                             continue;
                         }
@@ -218,19 +249,27 @@ impl<'a> Reader<'a> {
             }
 
             loop {
-                let Some(&close) = containers.last() else {
+                let close = if CHECKED {
+                    depth.checked_sub(1).map(|index| bounded[index])
+                } else {
+                    containers.last().copied()
+                };
+                let Some(close) = close else {
                     return Ok(());
                 };
-                self.offset = self.position();
-                match self.input.get(self.offset) {
-                    Some(&byte) if byte == close => {
+                match self.peek() {
+                    Some(byte) if byte == close => {
                         self.offset += 1;
-                        containers.pop();
+                        if CHECKED {
+                            depth -= 1;
+                        } else {
+                            containers.pop();
+                        }
                     }
                     Some(b',') => {
                         self.offset += 1;
                         if close == b'}' {
-                            self.raw_key()?;
+                            self.raw_key::<CHECKED>()?;
                         }
                         break;
                     }
@@ -241,9 +280,9 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn raw_key(&mut self) -> Result<(), ReadError> {
+    fn raw_key<const CHECKED: bool>(&mut self) -> Result<(), ReadError> {
         match self.peek() {
-            Some(b'"') => self.skip_string()?,
+            Some(b'"') => self.skip_string::<CHECKED>()?,
             Some(_) => return Err(self.syntax_here("key must be a string")),
             None => return Err(self.syntax_here(container_eof(b'}'))),
         }

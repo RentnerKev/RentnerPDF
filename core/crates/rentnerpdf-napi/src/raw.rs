@@ -234,7 +234,6 @@ node_api! {
 pub(crate) enum LoadError {
     HostUnavailable,
     MissingSymbol(&'static CStr),
-    #[cfg(windows)]
     PinAddon,
 }
 
@@ -243,7 +242,6 @@ static API: OnceLock<Result<Api, LoadError>> = OnceLock::new();
 pub(crate) fn load() -> Result<&'static Api, LoadError> {
     API.get_or_init(|| {
         let api = Api::from_host(&Host::current()?)?;
-        #[cfg(windows)]
         pin_addon()?;
         Ok(api)
     })
@@ -277,7 +275,6 @@ pub(crate) unsafe fn throw_load_error(env: Env, error: LoadError) {
                 symbol.to_string_lossy()
             )
         }
-        #[cfg(windows)]
         LoadError::PinAddon => "RentnerPDF could not keep its native addon loaded".to_owned(),
     };
     let Ok(message) = CString::new(message) else {
@@ -294,6 +291,10 @@ pub(crate) unsafe fn throw_load_error(env: Env, error: LoadError) {
     unsafe { throw_error(env, std::ptr::null(), message.as_ptr()) };
 }
 
+#[cfg(windows)]
+struct Host([Option<NonNull<c_void>>; 3]);
+
+#[cfg(unix)]
 struct Host(NonNull<c_void>);
 
 #[cfg(windows)]
@@ -315,16 +316,26 @@ fn pin_addon() -> Result<(), LoadError> {
 #[cfg(windows)]
 impl Host {
     fn current() -> Result<Self, LoadError> {
+        fn loaded(name: &str) -> Option<NonNull<c_void>> {
+            let name: Vec<_> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            // SAFETY: name is NUL-terminated. Only already loaded host modules are considered.
+            NonNull::new(unsafe { GetModuleHandleW(name.as_ptr()) })
+        }
         // SAFETY: A null name requests the main executable's process-lifetime handle.
-        NonNull::new(unsafe { GetModuleHandleW(std::ptr::null()) })
-            .map(Self)
-            .ok_or(LoadError::HostUnavailable)
+        let exe = NonNull::new(unsafe { GetModuleHandleW(std::ptr::null()) });
+        let modules = [exe, loaded("node.dll"), loaded("libnode.dll")];
+        if modules.iter().all(Option::is_none) {
+            return Err(LoadError::HostUnavailable);
+        }
+        Ok(Self(modules))
     }
 
     fn symbol(&self, name: &CStr) -> Option<NonNull<c_void>> {
-        // SAFETY: The module handle is valid and the symbol name is NUL-terminated.
-        let address = unsafe { GetProcAddress(self.0.as_ptr(), name.as_ptr()) }?;
-        NonNull::new(address as *mut c_void)
+        self.0.iter().flatten().find_map(|module| {
+            // SAFETY: The host module is loaded and the symbol name is NUL-terminated.
+            let address = unsafe { GetProcAddress(module.as_ptr(), name.as_ptr()) }?;
+            NonNull::new(address as *mut c_void)
+        })
     }
 }
 
@@ -361,8 +372,58 @@ impl Host {
 }
 
 #[cfg(unix)]
+fn pin_addon() -> Result<(), LoadError> {
+    const RTLD_NOW: c_int = 2;
+    // Use a private symbol so another addon's registration export cannot
+    // interpose the address used to find this image.
+    let image = image_at(pin_addon as *const c_void).ok_or(LoadError::PinAddon)?;
+    if image.file.is_null() {
+        return Err(LoadError::PinAddon);
+    }
+    // SAFETY: The loader's file name is a NUL-terminated path to the live image.
+    let handle =
+        NonNull::new(unsafe { dlopen(image.file, RTLD_NOW) }).ok_or(LoadError::PinAddon)?;
+    // SAFETY: The handle is live and the symbol name is NUL-terminated.
+    let resolved = unsafe { dlsym(handle.as_ptr(), c"napi_register_module_v1".as_ptr()) };
+    if !image_at(resolved).is_some_and(|loaded| loaded.base == image.base) {
+        // SAFETY: This reference came from our dlopen and will not be used.
+        unsafe { dlclose(handle.as_ptr()) };
+        return Err(LoadError::PinAddon);
+    }
+    // Retain this loader reference for the life of the process. A worker
+    // can unload its reference while native code still owns a render job.
+    Ok(())
+}
+
+#[cfg(unix)]
+fn image_at(address: *const c_void) -> Option<DlInfo> {
+    if address.is_null() {
+        return None;
+    }
+    let mut image = std::mem::MaybeUninit::<DlInfo>::uninit();
+    // SAFETY: dladdr looks up the address without dereferencing it and
+    // initializes the output on success.
+    if unsafe { dladdr(address, image.as_mut_ptr()) } == 0 {
+        return None;
+    }
+    // SAFETY: The lookup succeeded and supplied all fields.
+    Some(unsafe { image.assume_init() })
+}
+
+#[cfg(unix)]
+#[repr(C)]
+struct DlInfo {
+    file: *const c_char,
+    base: *mut c_void,
+    symbol: *const c_char,
+    symbol_address: *mut c_void,
+}
+
+#[cfg(unix)]
 #[cfg_attr(any(target_os = "linux", target_os = "android"), link(name = "dl"))]
 unsafe extern "C" {
     fn dlopen(name: *const c_char, flags: c_int) -> *mut c_void;
+    fn dlclose(handle: *mut c_void) -> c_int;
+    fn dladdr(address: *const c_void, info: *mut DlInfo) -> c_int;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 }

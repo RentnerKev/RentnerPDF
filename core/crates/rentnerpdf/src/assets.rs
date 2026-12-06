@@ -23,6 +23,8 @@ pub(crate) use raster::{RasterImage, read_embedded as read_embedded_raster};
 pub(crate) use svg::SvgImage;
 
 use crate::cancel::CancelToken;
+use std::borrow::Cow;
+
 use crate::channel::Channel;
 use crate::engine::FontSet;
 use crate::error::{Error, ErrorCode};
@@ -91,16 +93,16 @@ impl Asset {
 /// The assets of one render by buffer index; `None` for buffers that no
 /// node references. The columnar channel's buffers are taken out first.
 #[derive(Default)]
-pub(crate) struct Assets {
+pub(crate) struct Assets<'a> {
     slots: Vec<Option<Asset>>,
-    channel: Channel,
+    channel: Channel<'a>,
     pub(crate) remaining_asset_bytes: usize,
     pub(crate) remaining_image_pixels: u64,
 }
 
-impl Assets {
+impl<'a> Assets<'a> {
     /// The cells of the document's data-driven tables.
-    pub(crate) fn channel(&self) -> &Channel {
+    pub(crate) fn channel(&self) -> &Channel<'a> {
         &self.channel
     }
 
@@ -172,14 +174,14 @@ pub(crate) struct LoadContext<'a> {
 /// including cache hits. Exceeding a limit returns [`ErrorCode::LimitExceeded`].
 /// A buffer referenced as two kinds or a malformed channel returns
 /// [`ErrorCode::InvalidDocument`].
-pub(crate) fn load(
+pub(crate) fn load<'a>(
     document: &Document,
-    mut buffers: Vec<Vec<u8>>,
+    mut buffers: Vec<Cow<'a, [u8]>>,
     context: &LoadContext<'_>,
-) -> Result<(Assets, Vec<Warning>), Error> {
+) -> Result<(Assets<'a>, Vec<Warning>), Error> {
     let bytes = buffers
         .iter()
-        .map(Vec::len)
+        .map(|buffer| buffer.len())
         .fold(0_usize, usize::saturating_add);
     let channel = Channel::take(document.channel.as_ref(), &mut buffers)?;
     let remaining_asset_bytes = context.limits.max_asset_bytes.saturating_sub(bytes);
@@ -237,10 +239,10 @@ pub(crate) fn load(
     Ok((loader.assets, loader.warnings))
 }
 
-struct Loader<'a> {
-    assets: Assets,
+struct Loader<'a, 'bytes> {
+    assets: Assets<'bytes>,
     /// Buffers not read yet.
-    pending: Vec<Option<Vec<u8>>>,
+    pending: Vec<Option<Cow<'bytes, [u8]>>>,
     context: &'a LoadContext<'a>,
     warnings: Vec<Warning>,
     /// IR path of the page or header or footer being read, for example
@@ -257,7 +259,7 @@ struct Loader<'a> {
     pngs: Vec<PngJob>,
     png_pixels: u64,
     #[cfg(not(target_arch = "wasm32"))]
-    svgs: Vec<SvgJob>,
+    svgs: Vec<SvgJob<'bytes>>,
     #[cfg(not(target_arch = "wasm32"))]
     svg_bytes: usize,
 }
@@ -281,14 +283,14 @@ struct PngJob {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-struct SvgJob {
+struct SvgJob<'a> {
     slot: usize,
     path: String,
-    source: Arc<Vec<u8>>,
+    source: Cow<'a, [u8]>,
     key: Option<cache::Key>,
 }
 
-impl Loader<'_> {
+impl<'bytes> Loader<'_, 'bytes> {
     fn pages(&mut self, document: &Document) -> Result<(), Error> {
         for (index, page) in document.pages.iter().enumerate() {
             for (path, letterhead) in page.letterheads(index) {
@@ -466,7 +468,7 @@ impl Loader<'_> {
             )
             .at(format!("attachments[{position}].asset")));
         };
-        *target = Some(Asset::File(Arc::new(bytes)));
+        *target = Some(Asset::File(Arc::new(bytes.into_owned())));
         Ok(())
     }
 
@@ -578,7 +580,11 @@ impl Loader<'_> {
     /// Vector-only documents have no raster pixel charge shared with earlier
     /// assets. An XML name cannot hide "image" or "text" in an entity.
     #[cfg(not(target_arch = "wasm32"))]
-    fn queue_svg(&mut self, slot: usize, bytes: Vec<u8>) -> Result<Option<Vec<u8>>, Error> {
+    fn queue_svg(
+        &mut self,
+        slot: usize,
+        bytes: Cow<'bytes, [u8]>,
+    ) -> Result<Option<Cow<'bytes, [u8]>>, Error> {
         let context = self.context;
         if !(1024..=MAX_BATCH_SVG_BYTES).contains(&bytes.len())
             || !context.parallel.is_enabled()
@@ -606,7 +612,7 @@ impl Loader<'_> {
         self.svgs.push(SvgJob {
             slot,
             path: self.ir_path(),
-            source: Arc::new(bytes),
+            source: bytes,
             key,
         });
         Ok(None)
@@ -634,7 +640,9 @@ impl Loader<'_> {
         for (job, result) in jobs.drain(..).zip(results) {
             let asset = Asset::Svg(Arc::new(result?));
             let asset = match job.key {
-                Some(key) => context.cache.insert(key, job.source, asset),
+                Some(key) => context
+                    .cache
+                    .insert(key, Arc::new(job.source.into_owned()), asset),
                 None => asset,
             };
             if let Asset::Svg(svg) = &asset {
@@ -646,16 +654,17 @@ impl Loader<'_> {
         Ok(())
     }
 
-    fn raster(&mut self, slot: usize, bytes: Vec<u8>) -> Result<(), Error> {
+    fn raster(&mut self, slot: usize, bytes: Cow<'_, [u8]>) -> Result<(), Error> {
         let context = self.context;
         let cache = context.cache;
         let key = cache.key(Kind::Raster, 0, &bytes);
         if !self.pngs.is_empty()
             && key.is_some_and(|key| {
                 cache.contains(key, &bytes)
-                    || self.pngs.iter().any(|job| {
-                        job.key == Some(key) && job.source.as_slice() == bytes.as_slice()
-                    })
+                    || self
+                        .pngs
+                        .iter()
+                        .any(|job| job.key == Some(key) && job.source.as_slice() == bytes.as_ref())
             })
         {
             // Earlier insertions can evict a hit or create a hit for an
@@ -687,7 +696,7 @@ impl Loader<'_> {
             self.flush_pngs()?;
             context.cancel.check()?;
         }
-        let source = Arc::new(bytes);
+        let source = Arc::new(bytes.into_owned());
         if batch {
             self.png_pixels += header.pixels;
             self.pngs.push(PngJob {

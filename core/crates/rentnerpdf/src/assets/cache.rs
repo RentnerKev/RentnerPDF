@@ -14,6 +14,7 @@
 //! are dropped, and a render that still runs with the old fonts never
 //! stores its SVGs for later renders.
 
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::hash::{BuildHasher, RandomState};
@@ -130,21 +131,22 @@ impl AssetCache {
     /// # Errors
     ///
     /// The errors of `read`.
-    pub(crate) fn load(
+    pub(crate) fn load<'a>(
         &self,
         kind: Kind,
         fonts: u64,
-        bytes: Vec<u8>,
+        bytes: impl Into<Cow<'a, [u8]>>,
         read: impl FnOnce(Arc<Vec<u8>>) -> Result<Asset, Error>,
     ) -> Result<Asset, Error> {
+        let bytes = bytes.into();
         let Some(key) = self.key(kind, fonts, &bytes) else {
-            return read(Arc::new(bytes));
+            return read(Arc::new(bytes.into_owned()));
         };
         if let Some(asset) = self.find(key, &bytes) {
             return Ok(asset);
         }
         // Read without the lock, so other renders are not blocked.
-        let source = Arc::new(bytes);
+        let source = Arc::new(bytes.into_owned());
         let asset = read(Arc::clone(&source))?;
         Ok(self.insert(key, source, asset))
     }

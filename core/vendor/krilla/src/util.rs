@@ -6,7 +6,6 @@ use std::ops::Deref;
 
 use crate::geom::Rect;
 use crate::graphics::paint::Stroke;
-use base64::Engine;
 pub(crate) use deferred::*;
 use pdf_writer::Name;
 use siphasher::sip128::{Hasher128, SipHasher13};
@@ -148,7 +147,20 @@ where
 
 /// Create a base64-encoded hash of the value.
 pub(crate) fn stable_hash_base64<T: Hash + ?Sized>(value: &T) -> String {
-    base64::engine::general_purpose::STANDARD.encode(stable_hash128(value).to_be_bytes())
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bytes = stable_hash128(value).to_be_bytes();
+    let mut encoded = String::with_capacity(24);
+    for &[a, b, c] in bytes.as_chunks::<3>().0 {
+        encoded.push(char::from(ALPHABET[(a >> 2) as usize]));
+        encoded.push(char::from(ALPHABET[((a & 3) << 4 | b >> 4) as usize]));
+        encoded.push(char::from(ALPHABET[((b & 15) << 2 | c >> 6) as usize]));
+        encoded.push(char::from(ALPHABET[(c & 63) as usize]));
+    }
+    let last = bytes[15];
+    encoded.push(char::from(ALPHABET[(last >> 2) as usize]));
+    encoded.push(char::from(ALPHABET[((last & 3) << 4) as usize]));
+    encoded.push_str("==");
+    encoded
 }
 
 /// Calculate a 128-bit siphash of a value.

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { compile } from '../../wasm/instance.ts'
 import { loadWasmBinding, type WasmBinding } from '../../wasm/loader.ts'
 import { notoSans } from '../fixtures.ts'
 
@@ -8,6 +9,22 @@ const ir = new TextEncoder().encode(
 )
 
 describe('RentnerPDF WebAssembly ABI', () => {
+    test('streams WebAssembly when the MIME essence matches', async () => {
+        const module = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0)
+        const response = new Response(module, {
+            headers: { 'Content-Type': ' Application/Wasm ; charset=binary ' },
+        })
+        // The original response body is streamed without using the
+        // arrayBuffer fallback or requiring mutable fetch headers.
+        Object.defineProperty(response, 'arrayBuffer', {
+            value: () => {
+                throw new Error('expected streaming compilation')
+            },
+        })
+        expect(await compile(response)).toBeDefined()
+        expect(response.bodyUsed).toBe(true)
+    })
+
     test('retries failed initialization and shares the successful instance', async () => {
         // Isolate the glue's singleton from the other package tests.
         const source = Buffer.from(await Bun.file(glue).text()).toString(
@@ -55,6 +72,22 @@ describe('RentnerPDF WebAssembly ABI', () => {
             expect(pdf.buffer).not.toBe(raw.memory.buffer)
             released()
 
+            try {
+                expect(
+                    engine.render(lengths, {
+                        read: () => {
+                            Object.defineProperty(raw.memory, 'buffer', {
+                                value: new ArrayBuffer(0),
+                                configurable: true,
+                            })
+                            return supplied
+                        },
+                    }),
+                ).toEqual(expected)
+            } finally {
+                Reflect.deleteProperty(raw.memory, 'buffer')
+            }
+
             raw.memory.grow(1)
             const failure = new Error('the byte supplier stopped')
             expect(() =>
@@ -70,6 +103,35 @@ describe('RentnerPDF WebAssembly ABI', () => {
             released()
         } finally {
             engine.free()
+            engine.free()
+        }
+    })
+
+    test('raw report callbacks can grow memory while consuming their metadata', async () => {
+        const binding = await loadWasmBinding()
+        const raw = await binding.default()
+        const engine = binding.Engine.withFonts(
+            new binding.EngineOptions(),
+            Uint8Array.of(0),
+            { read: () => notoSans },
+        )
+        try {
+            let pages = 0
+            const pdf = engine.renderDetailed(
+                Uint32Array.of(ir.byteLength),
+                { read: () => ir },
+                {
+                    pages: (value) => {
+                        raw.memory.grow(1)
+                        pages = value
+                    },
+                    warning: () => {},
+                    diagnostic: () => {},
+                },
+            )
+            expect(pages).toBe(1)
+            expect(new TextDecoder().decode(pdf.subarray(0, 5))).toBe('%PDF-')
+        } finally {
             engine.free()
         }
     })

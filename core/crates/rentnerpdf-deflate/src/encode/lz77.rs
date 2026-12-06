@@ -1,18 +1,16 @@
 use crate::WINDOW;
 
+use super::{Frequencies, Token};
+
 pub(super) const MAX_MATCH: u16 = 258;
 
 const HASH_BYTES: usize = 4;
 const MAX_HASH_BITS: u32 = 15;
 const MAX_CHAIN: usize = 48;
 const MAX_LAZY_LENGTH: u16 = 32;
-const NO_POSITION: u64 = u64::MAX;
-
-#[derive(Clone, Copy)]
-pub(super) enum Token {
-    Literal(u8),
-    Match { length: u16, distance: u16 },
-}
+const MAX_INSERT_LENGTH: u16 = 32;
+const GOOD_LENGTH: usize = 192;
+const NICE_LENGTH: usize = MAX_MATCH as usize;
 
 #[derive(Clone, Copy)]
 struct Match {
@@ -20,21 +18,35 @@ struct Match {
     distance: u16,
 }
 
+#[derive(Clone, Copy)]
+struct Prefix {
+    word: u32,
+    hash: usize,
+}
+
+#[derive(Default)]
 pub(super) struct MatchFinder {
-    heads: Vec<u64>,
-    previous: Vec<u64>,
+    // Heads are positions relative to origin, plus one. Links are backward
+    // distances, so they stay valid when the heads are rebased.
+    heads: Vec<u16>,
+    previous: Vec<u16>,
+    previous_mask: usize,
+    origin: u64,
     hash_shift: u32,
 }
 
 impl MatchFinder {
-    pub(super) fn new(input_len: usize) -> Self {
+    pub(super) fn reset(&mut self, input_len: usize) {
         let history = input_len.min(WINDOW).next_power_of_two();
         let hash_bits = history.trailing_zeros().clamp(4, MAX_HASH_BITS);
-        Self {
-            heads: vec![NO_POSITION; 1 << hash_bits],
-            previous: vec![NO_POSITION; history],
-            hash_shift: u32::BITS - hash_bits,
+        self.heads.clear();
+        self.heads.resize(1 << hash_bits, 0);
+        if self.previous.len() < history {
+            self.previous.resize(history, 0);
         }
+        self.previous_mask = history - 1;
+        self.origin = 0;
+        self.hash_shift = u32::BITS - hash_bits;
     }
 
     pub(super) fn tokenize(
@@ -43,103 +55,199 @@ impl MatchFinder {
         start: usize,
         base: u64,
         tokens: &mut Vec<Token>,
-    ) {
+    ) -> Frequencies {
         tokens.clear();
+        let mut stats = Frequencies::new();
 
         // Reinsert the history positions whose lookahead crossed the block edge.
-        for position in start.saturating_sub(HASH_BYTES - 1)..start {
-            self.insert(input, position, base);
-        }
+        self.insert_range(input, start.saturating_sub(HASH_BYTES - 1)..start, base);
 
         let mut position = start;
         let mut pending = None;
-        while position < input.len() {
-            let found = pending.take().or_else(|| self.find(input, position, base));
-            self.insert(input, position, base);
+        while let Some(bytes) = input[position..].first_chunk::<HASH_BYTES>() {
+            let current = base + position as u64;
+            let target = &input[position..];
+            let (prefix, found) = pending.take().map_or_else(
+                || (self.prefix(bytes), None),
+                |(prefix, found)| (prefix, Some(found)),
+            );
+            let distance = self.insert(current, prefix.hash);
+            let found = found.or_else(|| self.find(input, position, current, prefix, distance));
             if let Some(found) = found {
+                let mut insert_start = position + 1;
                 if found.length < MAX_LAZY_LENGTH
-                    && let Some(next) = self.find(input, position + 1, base)
-                    && next.length > found.length
+                    && let Some(bytes) = target[1..].first_chunk::<HASH_BYTES>()
                 {
-                    tokens.push(Token::Literal(input[position]));
-                    pending = Some(next);
-                    position += 1;
-                    continue;
+                    let prefix = self.prefix(bytes);
+                    let distance = self.distance(current + 1, prefix.hash);
+                    if let Some(next) = self
+                        .find(input, position + 1, current + 1, prefix, distance)
+                        .filter(|next| next.length > found.length)
+                    {
+                        tokens.push(stats.literal(input[position]));
+                        pending = Some((prefix, next));
+                        position += 1;
+                        continue;
+                    }
+                    self.insert(current + 1, prefix.hash);
+                    insert_start += 1;
                 }
 
-                tokens.push(Token::Match {
-                    length: found.length,
-                    distance: found.distance,
-                });
+                tokens.push(stats.matched(found.length, found.distance));
                 let next_position = position + usize::from(found.length);
-                for position in position + 1..next_position {
-                    self.insert(input, position, base);
+                if found.length > MAX_INSERT_LENGTH {
+                    // An overlapping match repeats every distance bytes. A
+                    // skipped prefix has a whole search chain of newer copies,
+                    // all of which stay in the window longer than that prefix.
+                    let keep = MAX_CHAIN * usize::from(found.distance) + HASH_BYTES - 1;
+                    insert_start = insert_start.max(next_position.saturating_sub(keep));
                 }
+                self.insert_range(input, insert_start..next_position, base);
                 position = next_position;
             } else {
-                tokens.push(Token::Literal(input[position]));
+                tokens.push(stats.literal(input[position]));
                 position += 1;
             }
         }
+        tokens.extend(input[position..].iter().map(|&byte| stats.literal(byte)));
+        stats
     }
 
-    fn hash(&self, input: &[u8], position: usize) -> Option<usize> {
-        let prefix = input.get(position..)?.first_chunk::<HASH_BYTES>()?;
-        let word = u32::from_be_bytes(*prefix);
-        Some((word.wrapping_mul(0x1e35_a7bd) >> self.hash_shift) as usize)
+    fn prefix(&self, bytes: &[u8; HASH_BYTES]) -> Prefix {
+        let word = u32::from_le_bytes(*bytes);
+        let hash = (word.swap_bytes().wrapping_mul(0x1e35_a7bd) >> self.hash_shift) as usize;
+        Prefix { word, hash }
     }
 
-    fn insert(&mut self, input: &[u8], position: usize, base: u64) {
-        if let Some(hash) = self.hash(input, position) {
-            let position = base + position as u64;
-            let slot = position as usize & (self.previous.len() - 1);
-            self.previous[slot] = self.heads[hash];
-            self.heads[hash] = position;
+    fn insert_range(&mut self, input: &[u8], range: std::ops::Range<usize>, base: u64) {
+        let end = range.end.min(input.len().saturating_sub(HASH_BYTES - 1));
+        if range.start >= end {
+            return;
+        }
+        let start = base + range.start as u64;
+        let last = base + (end - 1) as u64;
+        if last - self.origin >= u64::from(u16::MAX) {
+            self.rebase(start - WINDOW as u64);
+        }
+        let first = (start - self.origin + 1) as u16;
+        for (offset, bytes) in input[range.start..end + HASH_BYTES - 1]
+            .array_windows::<HASH_BYTES>()
+            .enumerate()
+        {
+            let slot = (start as usize).wrapping_add(offset) & self.previous_mask;
+            let hash = self.prefix(bytes).hash;
+            self.insert_at(first + offset as u16, hash, slot);
         }
     }
 
-    fn find(&self, input: &[u8], position: usize, base: u64) -> Option<Match> {
-        let limit = (input.len() - position).min(usize::from(MAX_MATCH));
-        if limit < HASH_BYTES {
+    #[inline]
+    fn insert(&mut self, position: u64, hash: usize) -> u16 {
+        if position - self.origin >= u64::from(u16::MAX) {
+            self.rebase(position - WINDOW as u64);
+        }
+        let current = (position - self.origin + 1) as u16;
+        let slot = position as usize & self.previous_mask;
+        self.insert_at(current, hash, slot)
+    }
+
+    #[inline]
+    fn insert_at(&mut self, current: u16, hash: usize, slot: usize) -> u16 {
+        let head = std::mem::replace(&mut self.heads[hash], current);
+        let distance = if head == 0 { u16::MAX } else { current - head };
+        self.previous[slot] = distance;
+        distance
+    }
+
+    fn distance(&self, position: u64, hash: usize) -> u16 {
+        let head = self.heads[hash];
+        if head == 0 {
+            u16::MAX
+        } else {
+            (position - self.origin + 1 - u64::from(head)) as u16
+        }
+    }
+
+    #[cold]
+    fn rebase(&mut self, origin: u64) {
+        let shift = (origin - self.origin) as u16;
+        for head in &mut self.heads {
+            *head = head.saturating_sub(shift);
+        }
+        self.origin = origin;
+    }
+
+    fn find(
+        &self,
+        input: &[u8],
+        position: usize,
+        current: u64,
+        prefix: Prefix,
+        distance: u16,
+    ) -> Option<Match> {
+        let mut distance = usize::from(distance);
+        if distance > WINDOW {
             return None;
         }
-        let current = base + position as u64;
-        let mut candidate = self.heads[self.hash(input, position)?];
-        let earliest = current.saturating_sub(WINDOW as u64);
+        let limit = (input.len() - position).min(usize::from(MAX_MATCH));
         let target = &input[position..position + limit];
         let mut best = HASH_BYTES - 1;
         let mut found = None;
-        for _ in 0..MAX_CHAIN {
-            if candidate == NO_POSITION || candidate < earliest {
-                break;
-            }
-            let distance = (current - candidate) as usize;
+        let mut remaining = MAX_CHAIN;
+        while remaining != 0 && distance <= WINDOW {
+            remaining -= 1;
             let source = &input[position - distance..position - distance + limit];
-            // Hash collisions still need a prefix check. The next byte beyond
-            // the best result rules out candidates that cannot beat it.
-            if source[best] == target[best] && source[..HASH_BYTES] == target[..HASH_BYTES] {
-                let mut length = HASH_BYTES;
-                while length + 8 <= limit
-                    && source[length..length + 8] == target[length..length + 8]
-                {
-                    length += 8;
-                }
-                while length < limit && source[length] == target[length] {
-                    length += 1;
-                }
+            // Reject candidates with a different prefix or a mismatch at the
+            // first byte they would need to match to beat the best result.
+            if source[best] == target[best]
+                && let Some(bytes) = source.first_chunk::<HASH_BYTES>()
+                && u32::from_le_bytes(*bytes) == prefix.word
+            {
+                let length = match_length(source, target);
                 if length > best {
                     best = length;
                     found = Some(Match {
                         length: length as u16,
                         distance: distance as u16,
                     });
-                    if length == limit {
+                    if length >= limit.min(NICE_LENGTH) {
                         break;
+                    }
+                    if length >= GOOD_LENGTH && distance < length {
+                        remaining = remaining.min(MAX_CHAIN / 4);
                     }
                 }
             }
-            candidate = self.previous[candidate as usize & (self.previous.len() - 1)];
+            let slot = (current as usize).wrapping_sub(distance) & self.previous_mask;
+            distance += usize::from(self.previous[slot]);
         }
         found
     }
+}
+
+fn match_length(source: &[u8], target: &[u8]) -> usize {
+    let (source_words, _) = source[HASH_BYTES..].as_chunks::<8>();
+    let (target_words, tail) = target[HASH_BYTES..].as_chunks::<8>();
+    for (index, (left, right)) in source_words.iter().zip(target_words).enumerate() {
+        let mismatch = u64::from_le_bytes(*left) ^ u64::from_le_bytes(*right);
+        if mismatch != 0 {
+            return HASH_BYTES + 8 * index + mismatch.trailing_zeros() as usize / 8;
+        }
+    }
+    if tail.is_empty() {
+        return target.len();
+    }
+
+    // Read a full word at the end, overlapping bytes already compared.
+    if let (Some(left), Some(right)) = (source.last_chunk::<8>(), target.last_chunk::<8>()) {
+        let mismatch = u64::from_le_bytes(*left) ^ u64::from_le_bytes(*right);
+        return target.len() - 8 + mismatch.trailing_zeros() as usize / 8;
+    }
+    if let (Some(left), Some(right)) = (
+        source.last_chunk::<HASH_BYTES>(),
+        target.last_chunk::<HASH_BYTES>(),
+    ) {
+        let mismatch = u32::from_le_bytes(*left) ^ u32::from_le_bytes(*right);
+        return target.len() - HASH_BYTES + mismatch.trailing_zeros() as usize / 8;
+    }
+    HASH_BYTES
 }

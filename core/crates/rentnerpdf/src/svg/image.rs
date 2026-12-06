@@ -69,51 +69,84 @@ pub(super) fn read(
     }
 }
 
-fn decode_base64(payload: &[u8]) -> Option<Vec<u8>> {
-    let compact: Cow<'_, [u8]> = if payload.iter().any(u8::is_ascii_whitespace) {
-        Cow::Owned(
-            payload
-                .iter()
-                .copied()
-                .filter(|byte| !byte.is_ascii_whitespace())
-                .collect(),
-        )
-    } else {
-        Cow::Borrowed(payload)
-    };
-    let end = compact
-        .iter()
-        .rposition(|&byte| byte != b'=')
-        .map_or(0, |index| index + 1);
-    let (symbols, padding) = compact.split_at(end);
-    let mut decoded = Vec::with_capacity(symbols.len() / 4 * 3 + symbols.len() % 4 * 6 / 8);
-    let mut pending = 0_u16;
-    let mut bits = 0;
-    let mut standard = false;
-    let mut url_safe = false;
-    for &byte in symbols {
-        standard |= matches!(byte, b'+' | b'/');
-        url_safe |= matches!(byte, b'-' | b'_');
-        let value = match byte {
-            b'A'..=b'Z' => byte - b'A',
-            b'a'..=b'z' => byte - b'a' + 26,
-            b'0'..=b'9' => byte - b'0' + 52,
-            b'+' | b'-' => 62,
-            b'/' | b'_' => 63,
-            _ => return None,
-        };
-        pending = (pending << 6) | u16::from(value);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            decoded.push((pending >> bits) as u8);
-            pending &= (1 << bits) - 1;
+const STANDARD: u8 = 0x40;
+const URL_SAFE: u8 = 0x80;
+const INVALID: u8 = 0xff;
+const BASE64: [u8; 256] = {
+    let mut table = [INVALID; 256];
+    let alphabet = *b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut index = 0;
+    while index < alphabet.len() {
+        table[alphabet[index] as usize] = index as u8 | if index >= 62 { STANDARD } else { 0 };
+        index += 1;
+    }
+    table[b'-' as usize] = URL_SAFE | 62;
+    table[b'_' as usize] = URL_SAFE | 63;
+    table
+};
+
+fn decode_quartet([a, b, c, d]: [u8; 4]) -> [u8; 3] {
+    [
+        a << 2 | (b & 63) >> 4,
+        b << 4 | (c & 63) >> 2,
+        c << 6 | (d & 63),
+    ]
+}
+
+fn decode_base64(mut payload: &[u8]) -> Option<Vec<u8>> {
+    // Whitespace and padding need no output space. Bound the initial
+    // reservation so a long run of these does not allocate proportionally.
+    let mut decoded = Vec::with_capacity(payload.len().min(16 * 1024) / 4 * 3);
+    let mut alphabet = 0;
+    while let Some((group, tail)) = payload.split_first_chunk::<4>() {
+        let digits = group.map(|byte| BASE64[usize::from(byte)]);
+        let flags = digits[0] | digits[1] | digits[2] | digits[3];
+        if flags == INVALID {
+            break;
+        }
+        alphabet |= flags;
+        decoded.extend_from_slice(&decode_quartet(digits));
+        payload = tail;
+    }
+
+    let mut digits = [0; 4];
+    let mut used = 0;
+    let mut padding = 0;
+    for &byte in payload {
+        if byte.is_ascii_whitespace() {
+            continue;
+        }
+        if byte == b'=' {
+            padding += 1;
+            continue;
+        }
+        let digit = BASE64[usize::from(byte)];
+        if digit == INVALID || padding != 0 {
+            return None;
+        }
+        alphabet |= digit;
+        digits[used] = digit;
+        used += 1;
+        if used == digits.len() {
+            decoded.extend_from_slice(&decode_quartet(digits));
+            used = 0;
         }
     }
 
-    // The URL-safe fallback has always stripped all trailing padding.
-    // Standard Base64 allows up to one '=' per two spare bits.
-    if bits == 6 || pending != 0 || (standard && (url_safe || padding.len() > bits / 2)) {
+    let pad_limit = match used {
+        0 => 0,
+        2 if digits[1] & 15 == 0 => {
+            decoded.push(decode_quartet(digits)[0]);
+            2
+        }
+        3 if digits[2] & 3 == 0 => {
+            decoded.extend_from_slice(&decode_quartet(digits)[..2]);
+            1
+        }
+        _ => return None,
+    };
+    // The URL-safe fallback historically strips all trailing padding.
+    if alphabet & STANDARD != 0 && (alphabet & URL_SAFE != 0 || padding > pad_limit) {
         return None;
     }
     Some(decoded)
@@ -151,11 +184,24 @@ mod tests {
             (b"_w====", b"\xff"),
             (b"+/8=", b"\xfb\xff"),
             (b"-_8=", b"\xfb\xff"),
+            (b"QUJDREVG", b"ABCDEF"),
+            (b"QU JD RE VG", b"ABCDEF"),
+            (b"QUJD /w = =", b"ABC\xff"),
+            (b"QUJD -_8=\n", b"ABC\xfb\xff"),
         ] {
             assert_eq!(decode_base64(encoded).as_deref(), Some(expected));
         }
 
-        for encoded in [b"Z".as_slice(), b"Zh==", b"Zw=0", b"+_8=", b"/w==="] {
+        for encoded in [
+            b"Z".as_slice(),
+            b"Zh==",
+            b"Zw=0",
+            b"+_8=",
+            b"/w===",
+            b"+/_-",
+            b"QUJD=/w==",
+            b"QUJD \xff",
+        ] {
             assert_eq!(decode_base64(encoded), None, "{encoded:?}");
         }
     }

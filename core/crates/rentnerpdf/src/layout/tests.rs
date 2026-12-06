@@ -72,7 +72,7 @@ fn load_assets(
     buffers: Vec<Vec<u8>>,
     fonts: &FontSet,
     limits: &Limits,
-) -> Result<Assets, crate::Error> {
+) -> Result<Assets<'static>, crate::Error> {
     let cache = AssetCache::new(0);
     let context = assets::LoadContext {
         cache: &cache,
@@ -83,6 +83,7 @@ fn load_assets(
         cancel: &NOT_CANCELLED,
         strict: false,
     };
+    let buffers = buffers.into_iter().map(std::borrow::Cow::Owned).collect();
     assets::load(document, buffers, &context).map(|(assets, _)| assets)
 }
 

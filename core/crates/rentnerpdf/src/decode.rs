@@ -31,7 +31,11 @@ const MAX_TABLE_COLUMNS: usize = MAX_COL_SPAN as usize;
 const PAGE_EDGE: std::ops::RangeInclusive<f32> = 3.0..=14_400.0;
 
 /// Decodes IR JSON and validates it.
-pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<Document, Error> {
+pub(crate) fn decode(
+    input: &[u8],
+    assets: &[impl AsRef<[u8]>],
+    limits: &Limits,
+) -> Result<Document, Error> {
     check_sizes(input, assets, limits)?;
     let document = Document::from_json(input)?;
     check(&document, assets, limits)?;
@@ -101,7 +105,7 @@ fn unsupported_version(v: impl std::fmt::Display) -> Error {
 pub(crate) fn decode_markup(
     input: &[u8],
     channel: Option<DataChannel>,
-    assets: &[Vec<u8>],
+    assets: &[impl AsRef<[u8]>],
     limits: &Limits,
 ) -> Result<Document, Error> {
     check_sizes(input, assets, limits)?;
@@ -168,12 +172,12 @@ fn check_form_fields(fields: &[crate::ir::FormField], limits: &Limits) -> Result
     Ok(())
 }
 
-fn check_sizes(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
-    limits.check_input_sizes(input.len(), assets.iter().map(Vec::len))
+fn check_sizes(input: &[u8], assets: &[impl AsRef<[u8]>], limits: &Limits) -> Result<(), Error> {
+    limits.check_input_sizes(input.len(), assets.iter().map(|asset| asset.as_ref().len()))
 }
 
 /// The checks both input formats share once they are a document.
-fn check(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
+fn check(document: &Document, assets: &[impl AsRef<[u8]>], limits: &Limits) -> Result<(), Error> {
     validate(document, assets, limits)?;
     crate::metadata::validate(&document.meta)?;
     crate::navigation::validate(document)?;
@@ -201,7 +205,11 @@ struct ChannelSizes {
     values: Option<usize>,
 }
 
-fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<(), Error> {
+fn validate(
+    document: &Document,
+    assets: &[impl AsRef<[u8]>],
+    limits: &Limits,
+) -> Result<(), Error> {
     if document.v != IR_VERSION {
         return Err(unsupported_version(document.v));
     }
@@ -218,7 +226,7 @@ fn validate(document: &Document, assets: &[Vec<u8>], limits: &Limits) -> Result<
     }
     let channel = match &document.channel {
         Some(channel) => check_channel(channel, assets.len(), |index| {
-            assets.get(index).map(Vec::len)
+            assets.get(index).map(|asset| asset.as_ref().len())
         })?,
         None => ChannelSizes::default(),
     };

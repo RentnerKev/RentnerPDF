@@ -3,8 +3,8 @@
 //! hayro-syntax decodes a stream completely and without a size limit, one
 //! filter after another, so a few kilobytes of nested `FlateDecode` can
 //! expand far beyond the encoded size. [`measure`] checks each stage's
-//! expansion in small buffers before asking hayro-syntax for the exact
-//! intermediate bytes. Predictors affect those bytes and must be applied
+//! expansion in small buffers and retains intermediate bytes directly when
+//! their decoder agrees with hayro-syntax. Predictors must be applied
 //! before reading cross-references, object offsets or the next filter.
 //!
 //! Predictors (`/DecodeParms`) allocate a row of `Columns × Colors ×
@@ -15,7 +15,7 @@
 use std::borrow::Cow;
 
 use hayro_syntax::object::{FromBytes, Stream};
-use rentnerpdf_deflate::{InflateError, inflate_pdf};
+use rentnerpdf_deflate::{InflateError, PdfInflate, inflate_pdf_with_layout};
 
 use super::meter::{Exceeded, Meter};
 
@@ -199,9 +199,27 @@ pub(super) fn measure(
             continue;
         }
         let before = meter.used();
-        let mut emit = |bytes| Ok(meter.charge_bytes(bytes, 1)?);
-        match measure_filter(&input, filter, params, &mut emit) {
-            Ok(()) => {}
+        let measured = if materialize && filter == Filter::Flate && params.predictor == 1 {
+            let mut output = Vec::new();
+            measure_flate(&input, |bytes| {
+                meter.charge_bytes(bytes.len(), 1)?;
+                output.extend_from_slice(bytes);
+                Ok(())
+            })
+            .map(|report| (!report.requires_replay).then_some(output))
+        } else {
+            measure_filter(&input, filter, params, &mut |bytes| {
+                Ok(meter.charge_bytes(bytes, 1)?)
+            })
+            .map(|()| None)
+        };
+        match measured {
+            Ok(Some(decoded)) => {
+                meter.charge_bytes(input.len(), 1)?;
+                input = Cow::Owned(decoded);
+                continue;
+            }
+            Ok(None) => {}
             Err(Stop::Exceeded) => return Err(Refusal::Budget),
             // The lenient Flate fallback may read beyond the decoded prefix.
             Err(Stop::Irregular) => meter.charge_bytes(input.len(), filter.ratio())?,
@@ -267,6 +285,16 @@ fn replay(raw: &[u8], filter: Filter, params: Params) -> Option<Vec<u8>> {
         .map(Cow::into_owned)
 }
 
+fn measure_flate(
+    input: &[u8],
+    emit: impl FnMut(&[u8]) -> Result<(), Stop>,
+) -> Result<PdfInflate<'_>, Stop> {
+    inflate_pdf_with_layout(input, emit).map_err(|error| match error {
+        InflateError::Invalid => Stop::Irregular,
+        InflateError::Output(stop) => stop,
+    })
+}
+
 fn measure_filter(
     input: &[u8],
     filter: Filter,
@@ -278,14 +306,7 @@ fn measure_filter(
         Filter::Ascii85 => Box::new(Ascii85::default()),
         Filter::RunLength => Box::new(RunLength::default()),
         Filter::Lzw => Box::new(Lzw::new(params.early_change)),
-        Filter::Flate => {
-            return inflate_pdf(input, |bytes| emit(bytes.len()))
-                .map(|_| ())
-                .map_err(|error| match error {
-                    InflateError::Invalid => Stop::Irregular,
-                    InflateError::Output(stop) => stop,
-                });
-        }
+        Filter::Flate => return measure_flate(input, |bytes| emit(bytes.len())).map(|_| ()),
         // Excluded by `measure`.
         Filter::Crypt | Filter::Image => return Ok(()),
     };
@@ -688,7 +709,7 @@ impl Stage for Lzw {
 
 #[cfg(test)]
 mod tests {
-    use super::{Filter, Meter, Params, Refusal, measure, packed_hex, replay};
+    use super::{Filter, Meter, Params, Refusal, measure, measure_flate, packed_hex, replay};
 
     #[test]
     fn packed_hex_matches_replay_and_keeps_its_work_charge() {
@@ -730,5 +751,93 @@ mod tests {
             measure(input, &chain, &mut Meter::new(expected - 1), None),
             Err(Refusal::Budget),
         );
+        let expected = expected + input.len() as u64;
+        let mut output = Vec::new();
+        let mut meter = Meter::new(expected);
+        assert_eq!(
+            measure(input, &chain, &mut meter, Some(&mut output)),
+            Ok(())
+        );
+        assert_eq!(meter.used(), expected);
+        assert_eq!(
+            Some(output),
+            replay(input, Filter::Flate, Params::default())
+        );
+    }
+
+    #[test]
+    fn materialized_flate_preserves_bytes_and_replay_work_charge() {
+        let params = Params::default();
+        let chain = [(Filter::Flate, params)];
+        for raw in [
+            b"\x01\x03\x00\xfc\xffabc".as_slice(),
+            b"\x78\x01\x01\x03\x00\xfc\xffabc\x02\x4d\x01\x27",
+        ] {
+            let work = (raw.len() * 2 + 3) as u64;
+            let mut meter = Meter::new(work);
+            let mut output = Vec::new();
+            assert_eq!(measure(raw, &chain, &mut meter, Some(&mut output)), Ok(()));
+            assert_eq!(Some(output), replay(raw, Filter::Flate, params));
+            assert_eq!(meter.used(), work);
+            assert_eq!(
+                measure(
+                    raw,
+                    &chain,
+                    &mut Meter::new(work - 1),
+                    Some(&mut Vec::new())
+                ),
+                Err(Refusal::Budget),
+            );
+        }
+    }
+
+    #[test]
+    fn materialized_multiblock_flate_replays_only_incompatible_layouts() {
+        let stored_then_fixed = b"\x00\x01\x00\xfe\xffA\x8b\x00\x00";
+        // The dynamic block has a 15-bit maximum and a one-bit end code.
+        // Hayro's safe reader can prefetch the remaining raw fixed block or
+        // the length bytes of a following stored block during that lookup.
+        let dynamic_then_fixed = b"\x04\xe0\x81\x92\x24\x49\x92\x24\xc9\x12\x8b\x9a\x47\x56\xcf\xde\x7b\xff\xff\xb9\x08\x65\x11\x00";
+        let dynamic_then_stored = b"\x04\xe0\x81\x92\x24\x49\x92\x24\xc9\x12\x8b\x9a\x47\x56\xcf\xde\x7b\xff\xff\xb9\x08\x25\x03\x00\xfc\xffabc";
+        let zlib = [
+            b"\x78\x01".as_slice(),
+            dynamic_then_fixed,
+            b"\x00\x5b\x00\x59",
+        ]
+        .concat();
+        let params = Params::default();
+        let chain = [(Filter::Flate, params)];
+        for (raw, bytes, requires_replay) in [
+            (stored_then_fixed.as_slice(), b"AX".as_slice(), false),
+            (dynamic_then_fixed, b"\0\0X", true),
+            (dynamic_then_stored, b"\0\0abc", true),
+            (zlib.as_slice(), b"\0\0X", false),
+        ] {
+            let mut decoded = Vec::new();
+            let result = measure_flate(raw, |chunk| {
+                decoded.extend_from_slice(chunk);
+                Ok(())
+            });
+            assert!(
+                matches!(result, Ok(report) if report.requires_replay == requires_replay && report.remaining.is_empty())
+            );
+            assert_eq!(decoded, bytes);
+
+            let work = (raw.len() * 2 + bytes.len()) as u64;
+            let mut output = Vec::new();
+            let mut meter = Meter::new(work);
+            assert_eq!(measure(raw, &chain, &mut meter, Some(&mut output)), Ok(()));
+            assert_eq!(Some(output), replay(raw, Filter::Flate, params));
+            assert_eq!(meter.used(), work);
+            assert_eq!(
+                measure(
+                    raw,
+                    &chain,
+                    &mut Meter::new(work - 1),
+                    Some(&mut Vec::new())
+                ),
+                Err(Refusal::Budget),
+            );
+        }
     }
 }

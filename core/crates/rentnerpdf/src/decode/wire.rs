@@ -137,20 +137,26 @@ impl StructMember<'_> {
 #[derive(Clone, Copy)]
 pub(crate) struct Reader<'a> {
     input: &'a [u8],
+    // Validate the source once so unescaped strings can borrow text directly.
+    // Keep scanning invalid input to report its original wire coordinates.
+    utf8: Option<&'a str>,
     offset: usize,
+    ignored: usize,
     depth: u8,
     first: bool,
-    ignored: Option<usize>,
+    object_tail: bool,
 }
 
 impl<'a> Reader<'a> {
     pub(crate) fn new(input: &'a [u8]) -> Self {
         Self {
             input,
+            utf8: std::str::from_utf8(input).ok(),
             offset: 0,
+            ignored: 0,
             depth: 0,
             first: true,
-            ignored: None,
+            object_tail: false,
         }
     }
 
@@ -166,8 +172,18 @@ impl<'a> Reader<'a> {
                 .count()
     }
 
-    pub(crate) fn peek(&self) -> Option<u8> {
-        self.input.get(self.position()).copied()
+    fn skip_ws(&mut self) {
+        while matches!(
+            self.input.get(self.offset),
+            Some(b' ' | b'\n' | b'\r' | b'\t')
+        ) {
+            self.offset += 1;
+        }
+    }
+
+    pub(crate) fn peek(&mut self) -> Option<u8> {
+        self.skip_ws();
+        self.input.get(self.offset).copied()
     }
 
     pub(crate) fn finish(&mut self) -> Result<(), ReadError> {
@@ -188,13 +204,14 @@ impl<'a> Reader<'a> {
     #[inline(never)]
     pub(crate) fn value_error(&self, message: impl Into<String>) -> ReadError {
         let mut error = self.error(message);
-        error.skip_next = match self.peek() {
+        let position = self.position();
+        error.skip_next = match self.input.get(position) {
             Some(b'}') => Some(PathLead::Field),
             Some(b']') => Some(PathLead::Index),
             _ => None,
         };
         if error.skip_next.is_some() {
-            error.offset = self.position() + 1;
+            error.offset = position + 1;
         }
         error
     }
@@ -212,7 +229,10 @@ impl<'a> Reader<'a> {
         // error path, scan the full input with the same raw JSON grammar used
         // for version negotiation to recover the first syntax error.
         let mut probe = Self::new(self.input);
-        probe.raw_value().and_then(|()| probe.finish()).err()
+        probe
+            .raw_value::<false>()
+            .and_then(|()| probe.finish())
+            .err()
     }
 
     #[cold]
@@ -303,10 +323,14 @@ impl<'a> Reader<'a> {
         type_name: &'static str,
         read: &mut dyn FnMut(&mut Self, StructMember<'a>) -> Result<(), ReadError>,
     ) -> Result<(), ReadError> {
-        let (open, close) = match self.peek() {
-            Some(b'{') => (b'{', b'}'),
-            Some(b'[') => (b'[', b']'),
-            _ => return Err(self.expected(&format!("struct {type_name}"))),
+        let (open, close) = if self.object_tail {
+            (b'{', b'}')
+        } else {
+            match self.peek() {
+                Some(b'{') => (b'{', b'}'),
+                Some(b'[') => (b'[', b']'),
+                _ => return Err(self.expected(&format!("struct {type_name}"))),
+            }
         };
         self.container(open, close, "a struct", |reader| {
             let mut index = 0;
@@ -375,13 +399,23 @@ impl<'a> Reader<'a> {
         self.container(b'[', b']', "a sequence", read)
     }
 
-    pub(crate) fn scan_object<T>(
-        &self,
-        scan: impl FnOnce(&mut Self) -> Result<T, ReadError>,
-    ) -> Result<T, ReadError> {
+    pub(crate) fn open_object(&self) -> Result<Self, ReadError> {
         let mut probe = *self;
         probe.enter(b'{', "a map")?;
-        scan(&mut probe)
+        Ok(probe)
+    }
+
+    /// Decode the struct payload from a cursor that already read its tag.
+    pub(crate) fn continue_object<T>(
+        &mut self,
+        mut probe: Self,
+        read: impl FnOnce(&mut Self) -> Result<T, ReadError>,
+    ) -> Result<T, ReadError> {
+        probe.object_tail = true;
+        let value = read(&mut probe)?;
+        debug_assert!(!probe.object_tail);
+        self.offset = probe.offset;
+        Ok(value)
     }
 
     fn container<T>(
@@ -392,7 +426,9 @@ impl<'a> Reader<'a> {
         read: impl FnOnce(&mut Self) -> Result<T, ReadError>,
     ) -> Result<T, ReadError> {
         let first = self.first;
-        self.enter(open, expected)?;
+        if !std::mem::take(&mut self.object_tail) {
+            self.enter(open, expected)?;
+        }
         let value = read(self);
         self.depth -= 1;
         self.first = first;
@@ -400,12 +436,13 @@ impl<'a> Reader<'a> {
         if self.peek() != Some(close) {
             return Err(self.syntax("expected end of container"));
         }
-        self.offset = self.position() + 1;
+        self.offset += 1;
         Ok(value)
     }
 
     fn enter(&mut self, open: u8, expected: &str) -> Result<(), ReadError> {
-        let position = self.position();
+        self.skip_ws();
+        let position = self.offset;
         if self.input.get(position) != Some(&open) {
             return Err(self.expected(expected));
         }
@@ -424,14 +461,14 @@ impl<'a> Reader<'a> {
     }
 
     fn next_member(&mut self, close: u8) -> Result<bool, ReadError> {
-        self.offset = self.position();
+        self.skip_ws();
         match self.input.get(self.offset) {
             None => return Err(self.syntax_here(container_eof(close))),
             Some(&byte) if byte == close => return Ok(false),
             Some(_) if self.first => self.first = false,
             Some(b',') => {
                 self.offset += 1;
-                self.offset = self.position();
+                self.skip_ws();
                 match self.input.get(self.offset) {
                     None => return Err(self.syntax_here("EOF while parsing a value")),
                     Some(&byte) if byte == close => {
@@ -447,13 +484,13 @@ impl<'a> Reader<'a> {
 
     pub(crate) fn next_field(&mut self) -> Result<Option<Cow<'a, str>>, ReadError> {
         while self.member(b'}')? {
-            if self.peek() != Some(b'"') {
+            if self.input.get(self.offset) != Some(&b'"') {
                 return Err(self.syntax("key must be a string"));
             }
             let key = self.string()?;
             self.colon()
                 .map_err(|error| self.raw_diagnostic().unwrap_or(error))?;
-            if self.ignored != Some(self.position()) {
+            if self.ignored == 0 || self.ignored != self.position() {
                 return Ok(Some(key));
             }
             self.skip()?;
@@ -469,10 +506,9 @@ impl<'a> Reader<'a> {
     }
 
     fn colon(&mut self) -> Result<(), ReadError> {
-        let position = self.position();
-        match self.input.get(position) {
+        match self.peek() {
             Some(b':') => {
-                self.offset = position + 1;
+                self.offset += 1;
                 Ok(())
             }
             Some(_) => Err(self.syntax_here("expected `:`")),
@@ -482,7 +518,7 @@ impl<'a> Reader<'a> {
 
     pub(crate) fn next_item(&mut self) -> Result<bool, ReadError> {
         while self.member(b']')? {
-            if self.ignored != Some(self.position()) {
+            if self.ignored == 0 || self.ignored != self.offset {
                 return Ok(true);
             }
             self.skip()?;
@@ -495,7 +531,7 @@ impl<'a> Reader<'a> {
         position: usize,
         read: impl FnOnce(&mut Self) -> Result<T, ReadError>,
     ) -> Result<T, ReadError> {
-        let previous = self.ignored.replace(position);
+        let previous = std::mem::replace(&mut self.ignored, position);
         let value = read(self);
         self.ignored = previous;
         value
@@ -518,7 +554,7 @@ impl<'a> Reader<'a> {
     }
 
     fn literal(&mut self, token: &[u8]) -> Result<(), ReadError> {
-        self.offset = self.position();
+        self.skip_ws();
         for &expected in token {
             match self.input.get(self.offset) {
                 None => return Err(self.syntax_here("EOF while parsing a value")),

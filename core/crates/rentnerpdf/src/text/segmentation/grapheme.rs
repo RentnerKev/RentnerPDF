@@ -1,31 +1,47 @@
-use std::str::CharIndices;
-
 use super::{GRAPHEME_RULES, Transition};
 
 pub(in crate::text) fn grapheme_boundaries(text: &str) -> impl Iterator<Item = usize> + Clone + '_ {
     GraphemeBoundaries {
         cursor: Cursor {
-            remaining: text.char_indices(),
+            text,
+            next: 0,
             current: None,
         },
         start: true,
-        end: text.len(),
     }
 }
 
 #[derive(Clone)]
 struct Cursor<'a> {
-    remaining: CharIndices<'a>,
+    text: &'a str,
+    next: usize,
     current: Option<(usize, u8)>,
 }
 
 impl Cursor<'_> {
+    #[inline]
     fn advance(&mut self) -> Option<(usize, u8)> {
-        self.current = self
-            .remaining
-            .next()
-            .map(|(offset, ch)| (offset, GRAPHEME_RULES.property(ch)));
+        let offset = self.next;
+        self.current = self.text[offset..].chars().next().map(|ch| {
+            self.next += ch.len_utf8();
+            (offset, GRAPHEME_RULES.property(ch))
+        });
         self.current
+    }
+
+    #[inline]
+    fn advance_ascii_pair(&mut self, offset: usize) -> Option<usize> {
+        let [left, right, ..] = self.text.as_bytes().get(offset..)? else {
+            return None;
+        };
+        // CR followed by LF is the only ASCII pair without a boundary.
+        if !left.is_ascii() || !right.is_ascii() || *left == b'\r' {
+            return None;
+        }
+        let right_offset = offset + 1;
+        self.next = right_offset + 1;
+        self.current = Some((right_offset, GRAPHEME_RULES.latin1(*right)));
+        Some(right_offset)
     }
 }
 
@@ -33,7 +49,6 @@ impl Cursor<'_> {
 struct GraphemeBoundaries<'a> {
     cursor: Cursor<'a>,
     start: bool,
-    end: usize,
 }
 
 impl Iterator for GraphemeBoundaries<'_> {
@@ -54,9 +69,12 @@ impl Iterator for GraphemeBoundaries<'_> {
         }
 
         'scan: loop {
-            let (_, left) = self.cursor.current?;
+            let (left_offset, left) = self.cursor.current?;
+            if let Some(offset) = self.cursor.advance_ascii_pair(left_offset) {
+                return Some(offset);
+            }
             let Some((offset, right)) = self.cursor.advance() else {
-                return Some(self.end);
+                return Some(self.cursor.text.len());
             };
             let mut state = match GRAPHEME_RULES.transition(left, right) {
                 Transition::Break | Transition::NoMatch => return Some(offset),
@@ -75,7 +93,7 @@ impl Iterator for GraphemeBoundaries<'_> {
                         self.cursor = checkpoint;
                         return self.cursor.current.map(|(offset, _)| offset);
                     }
-                    return Some(self.end);
+                    return Some(self.cursor.text.len());
                 };
                 match GRAPHEME_RULES.transition(state, property) {
                     Transition::Break => return Some(offset),

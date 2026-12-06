@@ -7,19 +7,25 @@ mod value;
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Cow;
-use std::collections::{HashMap, HashSet, hash_map::Entry};
+use std::borrow::{Borrow, Cow};
+use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::hash::Hash;
+use std::num::NonZeroU16;
+
+use foldhash::fast::RandomState;
 
 pub(super) use document::{Document, Node, NodeId};
 
 use document::{AttributeData, Kind};
 use tokenizer::{Name, SpannedToken, SyntaxError, Token, Tokenizer, is_xml_space};
-use value::{ValueKind, normalize};
+use value::{RawValue, ValueKind, normalize};
 
 const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NS: &str = "http://www.w3.org/2000/xmlns/";
 const MAX_NAMESPACES: usize = u16::MAX as usize + 1;
+const LINEAR_LIMIT: usize = 16;
+const XML_NAMESPACE_ID: NonZeroU16 = NonZeroU16::MIN;
 
 pub(super) struct Limits {
     pub(super) nodes: usize,
@@ -75,9 +81,8 @@ struct Frame<'input> {
 
 struct Attribute<'input> {
     name: Name<'input>,
-    value: &'input str,
+    value: RawValue<'input>,
     offset: usize,
-    value_offset: usize,
 }
 
 struct Builder<'input> {
@@ -86,7 +91,8 @@ struct Builder<'input> {
     open: Vec<Frame<'input>>,
     pending: Option<(Name<'input>, usize)>,
     attributes: Vec<Attribute<'input>>,
-    attribute_names: HashSet<(Option<usize>, &'input str)>,
+    declarations: Vec<(&'input str, Attribute<'input>)>,
+    attribute_names: HashSet<(Option<NonZeroU16>, &'input str), RandomState>,
     namespaces: Namespaces<'input>,
 }
 
@@ -100,13 +106,9 @@ impl<'input> Builder<'input> {
             open: Vec::new(),
             pending: None,
             attributes: Vec::new(),
-            attribute_names: HashSet::new(),
-            namespaces: Namespaces {
-                bindings: HashMap::from([("xml", 0)]),
-                uri_indices: HashMap::from([(Cow::Borrowed(XML_NS), 0)]),
-                known_bindings: HashSet::from([("xml", 0)]),
-                changes: Vec::new(),
-            },
+            declarations: Vec::new(),
+            attribute_names: HashSet::default(),
+            namespaces: Namespaces::new(),
         }
     }
 
@@ -121,29 +123,29 @@ impl<'input> Builder<'input> {
                 }
                 self.pending = Some((name, offset));
             }
-            Token::Attribute {
-                name,
-                value,
-                value_offset,
-            } => {
-                self.attributes.push(Attribute {
+            Token::Attribute { name, value } => {
+                let attribute = Attribute {
                     name,
                     value,
                     offset,
-                    value_offset,
-                });
+                };
+                if let Some(prefix) = declaration(name) {
+                    self.declarations.push((prefix, attribute));
+                } else {
+                    self.attributes.push(attribute);
+                }
             }
             Token::OpenEnd { empty } => self.open_element(empty, offset)?,
             Token::End(name) => self.close_element(name, offset)?,
-            Token::Text(text) if self.open.is_empty() && text.chars().all(is_xml_space) => {}
+            Token::Text(text) if self.open.is_empty() && text.raw.bytes().all(is_xml_space) => {}
             Token::Text(_) | Token::Cdata(_) if self.open.is_empty() => {
                 return Err(Error::invalid(offset, "text outside the XML root element"));
             }
             Token::Text(text) => {
-                self.append(Kind::Text(normalize(text, ValueKind::Text, offset)?))?;
+                self.append(Kind::Text(normalize(text, ValueKind::Text)?))?;
             }
             Token::Cdata(text) => {
-                self.append(Kind::Text(normalize(text, ValueKind::Cdata, offset + 9)?))?;
+                self.append(Kind::Text(normalize(text, ValueKind::Cdata)?))?;
             }
             Token::Pi(target) => {
                 self.append(Kind::Pi(target))?;
@@ -168,52 +170,42 @@ impl<'input> Builder<'input> {
             .take()
             .ok_or_else(|| Error::invalid(offset, "missing XML start tag"))?;
         let namespace_mark = self.namespaces.changes.len();
-        let mut declarations = HashSet::new();
         // Declarations apply to every name in the tag, regardless of order.
-        for attribute in &self.attributes {
-            if let Some(prefix) = declaration(attribute.name) {
-                if !declarations.insert(prefix) {
-                    return Err(Error::invalid(attribute.offset, "duplicate XML namespace"));
-                }
-                let uri = normalize(
-                    attribute.value,
-                    ValueKind::Attribute,
-                    attribute.value_offset,
-                )?;
-                self.namespaces.bind(
-                    prefix,
-                    uri,
-                    &mut self.document.namespaces,
-                    attribute.offset,
-                )?;
-            }
+        for (prefix, attribute) in self.declarations.drain(..) {
+            self.namespaces.bind(
+                prefix,
+                attribute,
+                namespace_mark,
+                &mut self.document.namespaces,
+            )?;
         }
         let namespace = self.namespaces.resolve(name.prefix, start)?;
         let first = self.document.attributes.len();
-        self.attribute_names.clear();
+        let many_attributes = self.attributes.len() > LINEAR_LIMIT;
+        if many_attributes {
+            self.attribute_names.clear();
+        }
         for attribute in self.attributes.drain(..) {
-            if declaration(attribute.name).is_some() {
-                continue;
-            }
             // Unprefixed attributes never take the element's default namespace.
             let namespace = match attribute.name.prefix {
                 None => None,
                 prefix => self.namespaces.resolve(prefix, attribute.offset)?,
             };
-            if !self
-                .attribute_names
-                .insert((namespace, attribute.name.local))
-            {
+            let local = attribute.name.local;
+            let duplicate = if many_attributes {
+                !self.attribute_names.insert((namespace, local))
+            } else {
+                self.document.attributes[first..]
+                    .iter()
+                    .any(|attribute| attribute.namespace == namespace && attribute.local == local)
+            };
+            if duplicate {
                 return Err(Error::invalid(attribute.offset, "duplicate XML attribute"));
             }
-            let value = normalize(
-                attribute.value,
-                ValueKind::Attribute,
-                attribute.value_offset,
-            )?;
+            let value = normalize(attribute.value, ValueKind::Attribute)?;
             self.document.attributes.push(AttributeData {
                 namespace,
-                local: attribute.name.local,
+                local,
                 value,
             });
         }
@@ -225,10 +217,12 @@ impl<'input> Builder<'input> {
         if self.document.elements >= self.limits.elements {
             return Err(Error::ElementLimit);
         }
+        let first = u32::try_from(first).map_err(|_| Error::NodeLimit)?;
+        let end = u32::try_from(self.document.attributes.len()).map_err(|_| Error::NodeLimit)?;
         let node = self.append(Kind::Element {
             local: name.local,
             namespace,
-            attributes: first..self.document.attributes.len(),
+            attributes: first..end,
         })?;
         self.document.elements += 1;
         self.document.max_depth = self.document.max_depth.max(depth);
@@ -277,65 +271,170 @@ fn declaration(name: Name<'_>) -> Option<&str> {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Binding {
+    namespace: Option<NonZeroU16>,
+    scope: usize,
+}
+
 struct Namespaces<'input> {
-    bindings: HashMap<&'input str, usize>,
-    uri_indices: HashMap<Cow<'input, str>, usize>,
-    known_bindings: HashSet<(&'input str, usize)>,
-    changes: Vec<(&'input str, Option<usize>)>,
+    bindings: CompactMap<&'input str, Binding>,
+    uri_indices: CompactMap<Cow<'input, str>, NonZeroU16>,
+    known_bindings: CompactMap<(&'input str, Option<NonZeroU16>), ()>,
+    changes: Vec<(&'input str, Option<Binding>)>,
 }
 
 impl<'input> Namespaces<'input> {
+    fn new() -> Self {
+        Self {
+            bindings: CompactMap::Flat(Vec::new()),
+            uri_indices: CompactMap::Flat(Vec::new()),
+            known_bindings: CompactMap::Flat(Vec::new()),
+            changes: Vec::new(),
+        }
+    }
+
     fn bind(
         &mut self,
         prefix: &'input str,
-        uri: Cow<'input, str>,
+        attribute: Attribute<'input>,
+        scope: usize,
         uris: &mut Vec<Cow<'input, str>>,
-        offset: usize,
     ) -> Result<(), Error> {
+        let offset = attribute.offset;
+        if self
+            .bindings
+            .get(prefix)
+            .is_some_and(|binding| binding.scope == scope)
+        {
+            return Err(Error::invalid(offset, "duplicate XML namespace"));
+        }
+        let uri = normalize(attribute.value, ValueKind::Attribute)?;
         if prefix == "xmlns" || uri == XMLNS_NS || ((prefix == "xml") != (uri == XML_NS)) {
             return Err(Error::invalid(
                 offset,
                 "invalid binding of a reserved XML namespace",
             ));
         }
-        // Aliases share a URI index so attribute matching only hashes each
-        // namespace's bytes where a declaration appears in the input.
-        let index = match self.uri_indices.entry(uri) {
-            Entry::Occupied(entry) => *entry.get(),
-            Entry::Vacant(entry) => {
-                let index = uris.len();
-                uris.push(entry.key().clone());
-                entry.insert(index);
-                index
+        let namespace = if uri.is_empty() {
+            if !prefix.is_empty() {
+                return Err(Error::invalid(offset, "empty XML namespace for a prefix"));
             }
+            None
+        } else if uri == XML_NS {
+            Some(XML_NAMESPACE_ID)
+        } else if let Some(&known) = self.uri_indices.get(uri.as_ref()) {
+            Some(known)
+        } else {
+            // Aliases share the same URI ID, including escaped declarations.
+            let index = u16::try_from(uris.len())
+                .ok()
+                .and_then(|index| index.checked_add(1))
+                .and_then(NonZeroU16::new)
+                .ok_or_else(|| {
+                    Error::invalid(offset, "too many distinct XML namespace bindings")
+                })?;
+            uris.push(uri.clone());
+            self.uri_indices.insert(uri, index);
+            Some(index)
         };
-        if self.known_bindings.insert((prefix, index)) && self.known_bindings.len() > MAX_NAMESPACES
-        {
+        if prefix != "xml" {
+            self.known_bindings.insert((prefix, namespace), ());
+        }
+        // The implicit "xml" binding counts toward the limit too.
+        if self.known_bindings.len() >= MAX_NAMESPACES {
             return Err(Error::invalid(
                 offset,
                 "too many distinct XML namespace bindings",
             ));
         }
-        let prior = self.bindings.insert(prefix, index);
+        let prior = self.bindings.insert(prefix, Binding { namespace, scope });
         self.changes.push((prefix, prior));
         Ok(())
     }
 
     fn restore(&mut self, mark: usize) {
         for (prefix, prior) in self.changes.drain(mark..).rev() {
-            if let Some(index) = prior {
-                self.bindings.insert(prefix, index);
+            if let Some(binding) = prior {
+                self.bindings.insert(prefix, binding);
             } else {
-                self.bindings.remove(prefix);
+                self.bindings.remove(&prefix);
             }
         }
     }
 
-    fn resolve(&self, prefix: Option<&str>, offset: usize) -> Result<Option<usize>, Error> {
-        let index = self.bindings.get(prefix.unwrap_or("")).copied();
+    fn resolve(&self, prefix: Option<&str>, offset: usize) -> Result<Option<NonZeroU16>, Error> {
+        if prefix == Some("xml") {
+            return Ok(Some(XML_NAMESPACE_ID));
+        }
+        let index = self
+            .bindings
+            .get(prefix.unwrap_or(""))
+            .and_then(|binding| binding.namespace);
         if prefix.is_some() && index.is_none() {
             return Err(Error::invalid(offset, "undeclared XML namespace prefix"));
         }
         Ok(index)
+    }
+}
+
+/// Most SVGs declare only their default namespace. Promote unusually large
+/// sets to a hash table to keep lookup costs bounded as the document grows.
+enum CompactMap<K, V> {
+    Flat(Vec<(K, V)>),
+    Hashed(HashMap<K, V, RandomState>),
+}
+
+impl<K: Eq + Hash, V> CompactMap<K, V> {
+    fn get<Q: ?Sized + Eq + Hash>(&self, key: &Q) -> Option<&V>
+    where
+        K: Borrow<Q>,
+    {
+        match self {
+            Self::Flat(entries) => entries
+                .iter()
+                .find_map(|(name, value)| (name.borrow() == key).then_some(value)),
+            Self::Hashed(entries) => entries.get(key),
+        }
+    }
+
+    fn insert(&mut self, key: K, value: V) -> Option<V> {
+        match self {
+            Self::Hashed(entries) => entries.insert(key, value),
+            Self::Flat(entries) => {
+                if let Some((_, prior)) = entries.iter_mut().find(|(name, _)| *name == key) {
+                    return Some(std::mem::replace(prior, value));
+                }
+                if entries.len() < LINEAR_LIMIT {
+                    entries.push((key, value));
+                } else {
+                    let mut hashed: HashMap<_, _, RandomState> =
+                        std::mem::take(entries).into_iter().collect();
+                    hashed.insert(key, value);
+                    *self = Self::Hashed(hashed);
+                }
+                None
+            }
+        }
+    }
+
+    fn remove(&mut self, key: &K) {
+        match self {
+            Self::Flat(entries) => {
+                if let Some(index) = entries.iter().position(|(name, _)| name == key) {
+                    entries.swap_remove(index);
+                }
+            }
+            Self::Hashed(entries) => {
+                entries.remove(key);
+            }
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Self::Flat(entries) => entries.len(),
+            Self::Hashed(entries) => entries.len(),
+        }
     }
 }

@@ -5,6 +5,8 @@
     reason = "test code asserts invariants"
 )]
 
+use std::borrow::Cow;
+
 use super::Channel;
 use crate::error::ErrorCode;
 use crate::ir::{ChannelRange, DataChannel};
@@ -31,7 +33,8 @@ const ALL: DataChannel = DataChannel {
     values: Some(2),
 };
 
-fn take(mut buffers: Vec<Vec<u8>>) -> Result<Channel, crate::Error> {
+fn take(buffers: Vec<Vec<u8>>) -> Result<Channel<'static>, crate::Error> {
+    let mut buffers: Vec<_> = buffers.into_iter().map(Cow::Owned).collect();
     Channel::take(Some(&ALL), &mut buffers)
 }
 
@@ -73,12 +76,15 @@ fn mixed_ascii_words_stop_at_cell_and_character_boundaries() {
 
 #[test]
 fn taking_moves_the_buffers_out() {
-    let mut list = buffers(&["a"], &[1.0]);
-    list.push(vec![1, 2, 3]);
+    let mut list: Vec<Cow<'_, [u8]>> = buffers(&["a"], &[1.0])
+        .into_iter()
+        .map(Cow::Owned)
+        .collect();
+    list.push(Cow::Borrowed(&[1, 2, 3]));
     let channel = Channel::take(Some(&ALL), &mut list).unwrap();
     assert_eq!(channel.text(range(0, 1), 0), "a");
     assert!(list[0].is_empty() && list[1].is_empty() && list[2].is_empty());
-    assert_eq!(list[3], [1, 2, 3]);
+    assert_eq!(list[3].as_ref(), [1, 2, 3]);
 }
 
 #[test]

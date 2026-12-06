@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 import { decodeRustBytes, readIcuData } from './segmentation-data.ts'
+import { compactProperty, rows } from './unicode-table.ts'
 
 const sources = [
     {
@@ -29,8 +30,7 @@ function field(source: string, name: string): number {
     return Number(value)
 }
 
-// Decode ICU's Small CodePointTrie once during generation. The Rust engine
-// needs only the ASCII values and sorted ranges of the resulting property map.
+// Decode ICU's Small CodePointTrie once during generation.
 function propertyMap(
     indexBytes: Uint8Array,
     data: Uint8Array,
@@ -72,26 +72,6 @@ function dataAt(data: Uint8Array, offset: number): number {
     return value
 }
 
-function rows(
-    values: number[],
-    columns: number,
-    format: (value: number) => string,
-) {
-    const lines: string[] = []
-    for (let start = 0; start < values.length; start += columns)
-        lines.push(
-            `        ${values
-                .slice(start, start + columns)
-                .map(format)
-                .join(', ')},`,
-        )
-    return lines.join('\n')
-}
-
-function hex(value: number): string {
-    return `0x${value.toString(16).padStart(8, '0')}`
-}
-
 function rules({ name, file, checksum }: (typeof sources)[number]): string {
     const source = readIcuData(file, checksum)
     if (!source.includes('TrieType::Small'))
@@ -104,6 +84,7 @@ function rules({ name, file, checksum }: (typeof sources)[number]): string {
         throw new Error(`Missing ICU4X rule arrays in ${file}`)
     const width = field(source, 'property_count')
     const lastCodepoint = field(source, 'last_codepoint_property')
+    const complex = field(source, 'complex_property')
     if (
         states.length !== width * width ||
         states.some(
@@ -114,27 +95,35 @@ function rules({ name, file, checksum }: (typeof sources)[number]): string {
         throw new Error(`Invalid ICU4X transition table in ${file}`)
 
     const at = propertyMap(index, properties, field(source, 'high_start'))
-    const ascii = Array.from({ length: 128 }, (_, code) => at(code))
-    const ranges: number[] = []
-    let previous = -1
-    for (let code = 128; code <= 0x10ffff; code++) {
+    const table = new Uint8Array(0x110000)
+    for (let code = 0; code < table.length; code++) {
         const property = at(code)
         if (property > lastCodepoint)
             throw new Error(`Invalid ICU4X code point property in ${file}`)
-        if (property !== previous) {
-            ranges.push((code << 8) | property)
-            previous = property
-        }
+        table[code] = property
+    }
+    if (name === 'LINE_RULES' && table.subarray(0, 128).includes(complex))
+        throw new Error(
+            'ASCII line rules unexpectedly require dictionary breaks',
+        )
+    if (name === 'GRAPHEME_RULES') {
+        for (const [left, before] of table.subarray(0, 128).entries())
+            for (const [right, after] of table.subarray(0, 128).entries()) {
+                const action = states[before * width + after]
+                const matches =
+                    left === 13 && right === 10
+                        ? action === 255
+                        : action === 253 || action === 254
+                if (!matches)
+                    throw new Error(
+                        'ASCII grapheme pair differs from fast path',
+                    )
+            }
     }
     return [
         '#[rustfmt::skip]',
         `pub(super) static ${name}: Rules = Rules {`,
-        '    ascii: &[',
-        rows(ascii, 24, String),
-        '    ],',
-        '    ranges: &[',
-        rows(ranges, 7, hex),
-        '    ],',
+        `    properties: ${compactProperty(table, '    ')},`,
         '    states: &[',
         rows(Array.from(states), 24, String),
         '    ],',
@@ -142,7 +131,7 @@ function rules({ name, file, checksum }: (typeof sources)[number]): string {
         `    last_codepoint: ${lastCodepoint},`,
         `    start: ${field(source, 'sot_property')},`,
         `    end: ${field(source, 'eot_property')},`,
-        `    complex: ${field(source, 'complex_property')},`,
+        `    complex: ${complex},`,
         '};',
     ].join('\n')
 }
@@ -156,7 +145,7 @@ const generated = [
     '// Set RENTNERPDF_ICU_SEGMENTER_DATA_DIR to the extracted crate data directory.',
     '// Regenerate with bun --no-env-file scripts/generate-segmentation-rules.ts.',
     '',
-    'use super::Rules;',
+    'use super::{Property, Rules};',
     '',
     ...sources.flatMap((source) => [rules(source), '']),
 ].join('\n')

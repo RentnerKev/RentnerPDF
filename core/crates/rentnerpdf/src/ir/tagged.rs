@@ -9,16 +9,10 @@ pub(super) fn read<T, K: ReadJson>(
     reader: &mut Reader<'_>,
     payload: impl FnOnce(K, &mut Reader<'_>) -> Result<T, ReadError>,
 ) -> Result<T, ReadError> {
-    let first = reader.scan_object(|probe| {
-        if probe.next_field()?.as_deref() != Some("t") {
-            return Ok(None);
-        }
-        let position = probe.position();
+    let mut probe = reader.open_object()?;
+    if probe.next_field()?.as_deref() == Some("t") {
         let kind = probe.read().map_err(|error| error.field("t"))?;
-        Ok(Some((kind, position)))
-    })?;
-    if let Some((kind, position)) = first {
-        return reader.without(position, |reader| payload(kind, reader));
+        return reader.continue_object(probe, |reader| payload(kind, reader));
     }
 
     // Late tags originally buffered fields in a JSON map. Keep that
@@ -67,7 +61,7 @@ pub(super) fn read_buffered<T, K: Keyword>(
             let position = probe.position();
             let kind = string_kind(probe).map_err(|error| error.index(0))?;
             while probe.next_item()? {
-                probe.buffered_value()?;
+                probe.skip_buffered()?;
             }
             Ok((kind, position))
         })?
@@ -83,7 +77,7 @@ pub(super) fn read_buffered<T, K: Keyword>(
                     let kind = string_kind(probe).map_err(|error| error.field(tag))?;
                     found = Some((kind, position));
                 } else {
-                    probe.buffered_value()?;
+                    probe.skip_buffered()?;
                 }
             }
             found.ok_or_else(|| probe.error(format!("missing field `{tag}`")))

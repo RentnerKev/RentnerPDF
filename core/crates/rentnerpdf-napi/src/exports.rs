@@ -5,7 +5,7 @@ use std::ptr;
 use rentnerpdf::{CancelToken, Limits};
 
 use crate::completion::OutputKind;
-use crate::js::{self, Class, Env, Result, Value, getter, method};
+use crate::js::{self, Class, Env, Field, Result, Value, getter, method};
 use crate::{Format, Input, NativeEngine, guarded, options, raw, warnings};
 
 // SAFETY: Each tag is used only for the corresponding wrapped Rust type.
@@ -37,7 +37,7 @@ macro_rules! callback {
 
 fn byte_array<'js>(env: &Env<'js>, value: Value<'js>) -> Result<Vec<Value<'js>>> {
     env.read_array(value, |value| {
-        env.byte_len(value)?;
+        env.require_byte_kind(value)?;
         Ok(value)
     })
 }
@@ -53,7 +53,9 @@ fn input<'js, const N: usize>(
     markup: bool,
 ) -> Result<Input<'js>> {
     let data = args.required(0)?;
-    env.byte_len(data)?;
+    if args.arg(1).is_some() || (markup && args.arg(2).is_some()) {
+        env.require_byte_kind(data)?;
+    }
     let assets = optional_bytes(env, args.arg(1))?;
     let format = if markup {
         Format::Markup(options::channel(env, args.arg(2))?)
@@ -61,8 +63,11 @@ fn input<'js, const N: usize>(
         Format::Json
     };
     Ok(Input {
-        data,
-        assets,
+        data: env.inspect_bytes(data)?,
+        assets: assets
+            .into_iter()
+            .map(|asset| env.inspect_bytes(asset))
+            .collect::<Result<_>>()?,
         format,
     })
 }
@@ -82,6 +87,14 @@ callback!(new_engine, 3, |env, args| {
     let fonts = byte_array(env, args.required(0)?)?;
     let default_fonts = optional_bytes(env, args.arg(1))?;
     let options = options::engine(env, args.arg(2))?;
+    let inspect = |fonts: Vec<_>| {
+        fonts
+            .into_iter()
+            .map(|font| env.inspect_bytes(font))
+            .collect::<Result<_>>()
+    };
+    let fonts = inspect(fonts)?;
+    let default_fonts = inspect(default_fonts)?;
     let engine = NativeEngine::create(env, fonts, default_fonts, options)?;
     ENGINE.wrap(env, args.this, engine)?;
     Ok(args.this)
@@ -117,18 +130,20 @@ callback!(threads, 0, |env, args| {
 callback!(stats, 0, |env, args| {
     let open = ENGINE.unwrap(env, args.this)?.open()?;
     let stats = open.engine.stats();
-    let object = env.object()?;
-    for (name, value) in [
-        (c"shapedRuns", stats.shaped_runs as f64),
-        (c"shapedRunHits", stats.shaped_run_hits as f64),
-        (c"shapedRunMisses", stats.shaped_run_misses as f64),
-        (c"imageCacheBytes", stats.image_cache_bytes as f64),
-        (c"rendersActive", stats.renders_active as f64),
-        (c"rendersQueued", stats.renders_queued as f64),
-    ] {
-        env.set(object, name, env.number(value)?)?;
-    }
-    Ok(object)
+    env.object_with(&[
+        Field::named(c"shapedRuns", env.number(stats.shaped_runs as f64)?),
+        Field::named(c"shapedRunHits", env.number(stats.shaped_run_hits as f64)?),
+        Field::named(
+            c"shapedRunMisses",
+            env.number(stats.shaped_run_misses as f64)?,
+        ),
+        Field::named(
+            c"imageCacheBytes",
+            env.number(stats.image_cache_bytes as f64)?,
+        ),
+        Field::named(c"rendersActive", env.number(stats.renders_active as f64)?),
+        Field::named(c"rendersQueued", env.number(stats.renders_queued as f64)?),
+    ])
 });
 
 callback!(render_sync, 2, |env, args| {
@@ -197,9 +212,9 @@ callback!(ir_version, 0, |env, _args| {
 });
 
 callback!(markup_debug_paths, 1, |env, args| {
-    let markup = args.required(0)?;
+    let markup = env.inspect_bytes(args.required(0)?)?;
     let limits = Limits::default();
-    let entries = if env.byte_len(markup)? > limits.max_input_bytes {
+    let entries = if markup.len() > limits.max_input_bytes {
         Vec::new()
     } else {
         let markup = env.snapshot_shared(markup)?;
@@ -207,10 +222,10 @@ callback!(markup_debug_paths, 1, |env, args| {
         guarded(|| Ok(rentnerpdf::markup::debug_paths(view, &limits)))?
     };
     env.array(entries.iter(), |entry| {
-        let object = env.object()?;
-        env.set(object, c"path", env.string(&entry.path)?)?;
-        env.set(object, c"debug", env.string(&entry.debug)?)?;
-        Ok(object)
+        env.object_with(&[
+            Field::named(c"path", env.string(&entry.path)?),
+            Field::named(c"debug", env.string(&entry.debug)?),
+        ])
     })
 });
 
@@ -242,7 +257,6 @@ pub(crate) unsafe extern "C" fn napi_register_module_v1(
                     getter(c"cancelled", cancelled),
                 ],
             )?;
-            env.set(exports, c"NativeCancelToken", cancel)?;
             let engine = ENGINE.define(
                 env,
                 new_engine,
@@ -261,14 +275,22 @@ pub(crate) unsafe extern "C" fn napi_register_module_v1(
                     getter(c"threads", threads),
                 ],
             )?;
-            env.set(exports, c"NativeEngine", engine)?;
-            for (name, handler) in [
-                (c"engineVersion", engine_version as raw::Callback),
-                (c"irVersion", ir_version),
-                (c"markupDebugPaths", markup_debug_paths),
-            ] {
-                env.set(exports, name, env.function(name, handler)?)?;
-            }
+            env.define(
+                exports,
+                &[
+                    Field::named(c"NativeCancelToken", cancel),
+                    Field::named(c"NativeEngine", engine),
+                    Field::named(
+                        c"engineVersion",
+                        env.function(c"engineVersion", engine_version)?,
+                    ),
+                    Field::named(c"irVersion", env.function(c"irVersion", ir_version)?),
+                    Field::named(
+                        c"markupDebugPaths",
+                        env.function(c"markupDebugPaths", markup_debug_paths)?,
+                    ),
+                ],
+            )?;
             Ok(exports)
         })
     }

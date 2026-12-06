@@ -39,11 +39,24 @@ const wasm = (
                 module: object,
                 imports: WasmImports,
             ) => { exports: InitOutput }
+            Memory: { prototype: InitOutput['memory'] }
             compile: (bytes: WasmBytes) => Promise<object>
             compileStreaming?: (response: Response) => Promise<object>
         }
     }
 ).WebAssembly
+
+// The copy import may follow a user-supplied byte source callback. Use
+// captured intrinsics to initialize the complete Rust allocation.
+const ByteArray = Uint8Array
+// oxlint-disable-next-line typescript/unbound-method -- called with the destination as its receiver
+const copyBytes = Uint8Array.prototype.set
+const apply = Reflect.apply
+// oxlint-disable-next-line typescript/unbound-method -- invoked with the actual WebAssembly memory
+const memoryBuffer = Object.getOwnPropertyDescriptor(
+    wasm.Memory.prototype,
+    'buffer',
+)?.get as (this: InitOutput['memory']) => ArrayBuffer
 
 export type InitInput = string | URL | Request | Response | SyncInitInput
 export type SyncInitInput = WasmBytes | object
@@ -114,7 +127,7 @@ export class WasmInstance {
                 }
                 return 1
             }
-            this.#memory(pointer, length).set(view)
+            apply(copyBytes, this.#memory(pointer, length), [view])
             return 0
         } catch (thrown) {
             frame.failure = { thrown }
@@ -123,7 +136,8 @@ export class WasmInstance {
     }
 
     #memory(pointer: number, length: number): Uint8Array<ArrayBuffer> {
-        return new Uint8Array(this.exports.memory.buffer, pointer, length)
+        const buffer = apply(memoryBuffer, this.exports.memory, [])
+        return new ByteArray(buffer, pointer, length)
     }
 
     #result(part: number): Uint8Array<ArrayBuffer> {
@@ -193,11 +207,20 @@ export async function compile(source: InitInput): Promise<object> {
             `cannot load RentnerPDF WebAssembly (${response.status})`,
         )
     }
+    const mime = response.headers.get('Content-Type')
     if (
-        response.headers.get('Content-Type') === 'application/wasm' &&
+        mime?.split(';', 1)[0]?.trim().toLowerCase() === 'application/wasm' &&
         wasm.compileStreaming !== undefined
     ) {
-        return wasm.compileStreaming(response)
+        // The streaming API requires a canonical, parameter-free header.
+        // The fetch layer has already performed its origin checks.
+        const streamingResponse =
+            mime === 'application/wasm'
+                ? response
+                : new Response(response.body, {
+                      headers: { 'Content-Type': 'application/wasm' },
+                  })
+        return wasm.compileStreaming(streamingResponse)
     }
     return wasm.compile(await response.arrayBuffer())
 }

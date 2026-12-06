@@ -1,5 +1,3 @@
-use std::{cmp::Reverse, collections::BinaryHeap};
-
 use crate::CODE_LENGTH_ORDER;
 
 use super::{Bits, DISTANCE_COUNT, END_OF_BLOCK, Frequencies, LITERAL_COUNT};
@@ -37,7 +35,7 @@ pub(super) struct Dynamic {
     distance_count: usize,
     header_codes: [Code; CODE_LENGTH_ORDER.len()],
     header_code_count: usize,
-    header_runs: Vec<Run>,
+    header_runs: Runs,
 }
 
 impl Dynamic {
@@ -58,7 +56,7 @@ impl Dynamic {
         );
 
         let mut run_frequencies = [0; CODE_LENGTH_ORDER.len()];
-        for run in &runs {
+        for run in runs.as_slice() {
             run_frequencies[usize::from(run.symbol)] += 1;
         }
         // The header alphabet must have a complete tree even if all runs
@@ -75,6 +73,7 @@ impl Dynamic {
         let literals = codes(&literals);
         let distances = codes(&distances);
         let run_cost = runs
+            .as_slice()
             .iter()
             .map(|run| usize::from(header_codes[usize::from(run.symbol)].width + run.width))
             .sum::<usize>();
@@ -93,15 +92,18 @@ impl Dynamic {
     }
 
     pub(super) fn write_header(&self, bits: &mut Bits) {
-        bits.write((self.literal_count - END_OF_BLOCK - 1) as u16, 5);
-        bits.write((self.distance_count - 1) as u16, 5);
-        bits.write((self.header_code_count - 4) as u16, 4);
+        bits.write((self.literal_count - END_OF_BLOCK - 1) as u32, 5);
+        bits.write((self.distance_count - 1) as u32, 5);
+        bits.write((self.header_code_count - 4) as u32, 4);
         for &symbol in &CODE_LENGTH_ORDER[..self.header_code_count] {
-            bits.write(u16::from(self.header_codes[symbol].width), 3);
+            bits.write(u32::from(self.header_codes[symbol].width), 3);
         }
-        for run in &self.header_runs {
-            bits.code(self.header_codes[usize::from(run.symbol)]);
-            bits.write(u16::from(run.extra), run.width);
+        for run in self.header_runs.as_slice() {
+            bits.code_with_extra(
+                self.header_codes[usize::from(run.symbol)],
+                u32::from(run.extra),
+                run.width,
+            );
         }
     }
 }
@@ -149,62 +151,122 @@ const fn codes<const N: usize>(lengths: &[u8; N]) -> [Code; N] {
 }
 
 fn lengths<const N: usize>(frequencies: &[u32; N], limit: u8) -> [u8; N] {
-    let mut parents = Vec::with_capacity(2 * N - 1);
-    let mut tree = BinaryHeap::with_capacity(N);
-    let mut minimum = 1;
-    loop {
-        parents.clear();
-        parents.resize(N, 0);
-        tree.clear();
-        for (symbol, &frequency) in frequencies.iter().enumerate() {
-            if frequency != 0 {
-                tree.push(Reverse((frequency.max(minimum), symbol)));
-            }
+    const MAX_NODES: usize = 2 * LITERAL_COUNT - 1;
+    let mut nodes = [(0_u32, 0_u16); MAX_NODES];
+    let mut leaf_count = 0;
+    for (symbol, &frequency) in frequencies.iter().enumerate() {
+        if frequency != 0 {
+            nodes[leaf_count] = (frequency, symbol as u16);
+            leaf_count += 1;
         }
-
-        // Order equal weights by node index for deterministic code lengths.
-        while let (Some(Reverse((left_weight, left))), Some(Reverse((right_weight, right)))) =
-            (tree.pop(), tree.pop())
-        {
-            let parent = parents.len();
-            parents[left] = parent;
-            parents[right] = parent;
-            parents.push(0);
-            tree.push(Reverse((left_weight + right_weight, parent)));
+    }
+    let mut output = [0; N];
+    if leaf_count < 2 {
+        if leaf_count == 1 {
+            output[usize::from(nodes[0].1)] = 1;
         }
-
-        // Walk from root to leaves, replacing parent indices with depths.
-        for node in (0..parents.len()).rev() {
-            let parent = parents[node];
-            parents[node] = if parent == 0 { 0 } else { parents[parent] + 1 };
-        }
-        if parents[..N]
-            .iter()
-            .all(|&depth| depth <= usize::from(limit))
-        {
-            return std::array::from_fn(|symbol| {
-                if frequencies[symbol] == 0 {
-                    0
+        return output;
+    }
+    nodes[..leaf_count].sort_unstable();
+    let mut parents = [0_u16; MAX_NODES];
+    let mut leaf = 0;
+    let mut branch = leaf_count;
+    let root = 2 * leaf_count - 2;
+    for parent in leaf_count..=root {
+        // Merges produce branches in increasing weight order. Merge the two
+        // queues in order, preferring leaves and older branches on ties.
+        let mut next = || {
+            let front =
+                if leaf < leaf_count && (branch == parent || nodes[leaf].0 <= nodes[branch].0) {
+                    &mut leaf
                 } else {
-                    parents[symbol].max(1) as u8
-                }
-            });
+                    &mut branch
+                };
+            let node = *front;
+            *front += 1;
+            parents[node] = parent as u16;
+            nodes[node].0
+        };
+        nodes[parent].0 = next() + next();
+    }
+
+    // Walk from root to leaves, replacing parent indices with depths.
+    for node in (0..root).rev() {
+        parents[node] = parents[usize::from(parents[node])] + 1;
+    }
+    let mut counts = [0_usize; MAX_CODE_BITS as usize + 1];
+    let limit = usize::from(limit);
+    for (node, &(_, symbol)) in nodes[..leaf_count].iter().enumerate() {
+        let depth = usize::from(parents[node]).min(limit);
+        output[usize::from(symbol)] = depth as u8;
+        counts[depth] += 1;
+    }
+    let used: usize = (1..=limit)
+        .map(|width| counts[width] << (limit - width))
+        .sum();
+    if used == 1 << limit {
+        return output;
+    }
+    limit_lengths(
+        &nodes[..leaf_count],
+        &mut counts[..=limit],
+        used,
+        &mut output,
+    );
+    output
+}
+
+fn limit_lengths(leaves: &[(u32, u16)], counts: &mut [usize], used: usize, output: &mut [u8]) {
+    let limit = counts.len() - 1;
+    // Truncation overfills the tree. Each step opens one slot at maximum
+    // depth while preserving the number of leaves. Then give shorter codes
+    // to the more frequent symbols.
+    for _ in (1 << limit)..used {
+        let mut width = limit - 1;
+        while counts[width] == 0 {
+            width -= 1;
         }
-        // Raising the frequency floor shortens the deepest codes. It
-        // eventually balances the tree if the block's weights are skewed.
-        minimum *= 2;
+        counts[width] -= 1;
+        counts[width + 1] += 2;
+        counts[limit] -= 1;
+    }
+    let mut leaves = leaves.iter();
+    for (width, &count) in counts.iter().enumerate().rev() {
+        for &(_, symbol) in leaves.by_ref().take(count) {
+            output[usize::from(symbol)] = width as u8;
+        }
     }
 }
 
+#[derive(Clone, Copy, Default)]
 struct Run {
     symbol: u8,
     extra: u8,
     width: u8,
 }
 
-fn run_lengths(lengths: impl Iterator<Item = u8>) -> Vec<Run> {
+struct Runs {
+    entries: [Run; LITERAL_COUNT + DISTANCE_COUNT],
+    len: usize,
+}
+
+impl Runs {
+    fn push(&mut self, run: Run) {
+        self.entries[self.len] = run;
+        self.len += 1;
+    }
+
+    fn as_slice(&self) -> &[Run] {
+        &self.entries[..self.len]
+    }
+}
+
+fn run_lengths(lengths: impl Iterator<Item = u8>) -> Runs {
     let mut lengths = lengths.peekable();
-    let mut runs = Vec::new();
+    let mut runs = Runs {
+        entries: [Run::default(); LITERAL_COUNT + DISTANCE_COUNT],
+        len: 0,
+    };
     while let Some(length) = lengths.next() {
         let mut count = 1;
         while lengths.next_if_eq(&length).is_some() {
@@ -236,4 +298,37 @@ fn run_lengths(lengths: impl Iterator<Item = u8>) -> Vec<Run> {
         }
     }
     runs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_CODE_BITS, MAX_HEADER_CODE_BITS, lengths};
+
+    #[test]
+    fn limits_skewed_lengths_to_a_complete_tree() {
+        let mut frequencies = [1_u32; 22];
+        for index in 2..frequencies.len() {
+            frequencies[index] = frequencies[index - 1] + frequencies[index - 2];
+        }
+
+        for (frequencies, limit) in [
+            (frequencies, MAX_CODE_BITS),
+            (
+                std::array::from_fn(|i| if i < 13 { frequencies[i] } else { 0 }),
+                MAX_HEADER_CODE_BITS,
+            ),
+        ] {
+            let widths = lengths(&frequencies, limit);
+            let mut used = 0;
+            for (&width, frequency) in widths.iter().zip(frequencies) {
+                if frequency == 0 {
+                    assert_eq!(width, 0);
+                } else {
+                    assert!((1..=limit).contains(&width));
+                    used += 1 << (limit - width);
+                }
+            }
+            assert_eq!(used, 1 << limit);
+        }
+    }
 }

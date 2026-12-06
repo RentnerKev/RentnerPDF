@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { compactProperty } from './unicode-table.ts'
+
 const version = '18.0.0'
 const archive = `https://www.unicode.org/Public/${version}/ucd/UCD.zip`
 const sources = {
@@ -208,6 +210,33 @@ const bracket = ([code, , kind]: Row): string => {
 const constant = (name: string, type: string, entries: string[]): string =>
     `#[rustfmt::skip]\npub(super) const ${name}: &[${type}] = &[\n    ${entries.join(',\n    ')},\n];`
 
+const indexed = (name: string, type: string, table: string[]): string => {
+    const palette = [...new Set(table)]
+    if (palette.length > 256)
+        throw new Error(`Unicode property ${name} has more than 256 values`)
+    const indexes = new Map(palette.map((value, index) => [value, index]))
+    const codes = Uint8Array.from(table, (value) => {
+        const index = indexes.get(value)
+        if (index === undefined)
+            throw new Error(`Missing palette value for ${name}`)
+        return index
+    })
+    return [
+        `#[rustfmt::skip]\npub(super) static ${name}: Property = ${compactProperty(codes)};`,
+        constant(`${name}_VALUES`, type, palette),
+    ].join('\n\n')
+}
+
+function assertBinaryRange(
+    source: string,
+    property: string,
+    expected: string,
+): void {
+    const actual = binaryRanges(source, property)
+    if (actual.length !== 1 || actual[0] !== expected)
+        throw new Error(`Unicode fast path for ${property} differs from UCD`)
+}
+
 const [
     aliasesSource,
     scriptSource,
@@ -252,6 +281,23 @@ const bidiValues = values(
     'L',
     (name) => `Class::${shortName(bidi, name)}`,
 )
+const categoryValues = values(categorySource, 'Cn', category)
+const uprightValues = values(verticalSource, 'R', (value) =>
+    String(value === 'U' || value === 'Tu'),
+)
+const emojiPresentation = binaryRanges(emojiSource, 'Emoji_Presentation')
+if (
+    scriptValues.slice(0, 128).some((value, code) => {
+        const latin = /[a-z]/i.test(String.fromCharCode(code))
+        return value !== (latin ? '*b"Latn"' : '*b"Zyyy"')
+    }) ||
+    categoryValues.slice(0, 128).some((value) => value !== 'Category::Other') ||
+    uprightValues.slice(0, 128).some((value) => value === 'true') ||
+    !emojiPresentation[0]?.startsWith('(0x231A, ')
+)
+    throw new Error('Unicode ASCII fast paths differ from UCD')
+assertBinaryRange(emojiSource, 'Emoji_Modifier', '(0x1F3FB, 0x1F3FF)')
+assertBinaryRange(listSource, 'Regional_Indicator', '(0x1F1E6, 0x1F1FF)')
 
 const output = new URL(
     '../core/crates/rentnerpdf/src/text/unicode/tables.rs',
@@ -262,21 +308,15 @@ const data = [
     '// Set RENTNERPDF_UCD_DIR to the extracted UCD directory.',
     '// Regenerate with bun --no-env-file scripts/generate-unicode-properties.ts.',
     '',
-    'use super::{BracketType, Category, Class, ScriptTag};',
+    'use super::{BracketType, Category, Class, Property, ScriptTag};',
     '',
-    constant('SCRIPTS', '(u32, ScriptTag)', starts(scriptValues)),
+    indexed('SCRIPTS', 'ScriptTag', scriptValues),
     '',
     constant('SCRIPT_ALIASES', '(ScriptTag, &str)', shortScripts),
     '',
-    constant(
-        'CATEGORIES',
-        '(u32, Category)',
-        starts(values(categorySource, 'Cn', category)),
-    ),
+    indexed('CATEGORIES', 'Category', categoryValues),
     '',
-    constant('ASCII_BIDI_CLASSES', 'Class; 128', bidiValues.slice(0, 128)),
-    '',
-    constant('BIDI_CLASSES', '(u32, Class)', starts(bidiValues)),
+    indexed('BIDI_CLASSES', 'Class', bidiValues),
     '',
     constant(
         'BRACKET_TYPES',
@@ -296,33 +336,9 @@ const data = [
         binaryRanges(coreSource, 'Default_Ignorable_Code_Point'),
     ),
     '',
-    constant(
-        'EMOJI_MODIFIER',
-        '(u32, u32)',
-        binaryRanges(emojiSource, 'Emoji_Modifier'),
-    ),
+    constant('EMOJI_PRESENTATION', '(u32, u32)', emojiPresentation),
     '',
-    constant(
-        'EMOJI_PRESENTATION',
-        '(u32, u32)',
-        binaryRanges(emojiSource, 'Emoji_Presentation'),
-    ),
-    '',
-    constant(
-        'REGIONAL_INDICATOR',
-        '(u32, u32)',
-        binaryRanges(listSource, 'Regional_Indicator'),
-    ),
-    '',
-    constant(
-        'UPRIGHT_VERTICAL',
-        '(u32, bool)',
-        starts(
-            values(verticalSource, 'R', (value) =>
-                String(value === 'U' || value === 'Tu'),
-            ),
-        ),
-    ),
+    constant('UPRIGHT_VERTICAL', '(u32, bool)', starts(uprightValues)),
     '',
 ].join('\n')
 

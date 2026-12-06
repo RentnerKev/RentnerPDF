@@ -15,6 +15,7 @@ mod options;
 mod raw;
 
 use std::cell::RefCell;
+use std::ffi::CStr;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -25,65 +26,72 @@ use rentnerpdf::{
 };
 
 use completion::{Completions, OutputKind};
-use js::{Env, Result, Value};
+use js::{ByteView, Env, Field, Result, Value};
 
 type EngineResult<T> = std::result::Result<T, rentnerpdf::Error>;
 
 fn js_error<'js>(env: &Env<'js>, error: &rentnerpdf::Error) -> Result<Value<'js>> {
     let object = env.error(&error.to_string())?;
-    let fields = env.object()?;
-    env.set(fields, c"code", env.string(error.code().as_str())?)?;
-    env.set(fields, c"message", env.string(error.message())?)?;
-    if let Some(path) = error.path() {
-        env.set(fields, c"path", env.string(path)?)?;
-    }
-    let mut details = error.details().peekable();
-    if details.peek().is_some() {
-        let detail_object = env.object()?;
-        for (name, value) in details {
-            env.set_key(detail_object, name, env.string(value)?)?;
-        }
-        env.set(fields, c"details", detail_object)?;
-    }
+    let details = error
+        .details()
+        .map(|(name, value)| env.string_key(name, value))
+        .collect::<Result<Vec<_>>>()?;
+    let details = if details.is_empty() {
+        None
+    } else {
+        Some(Field::named(c"details", env.object_with(&details)?))
+    };
+    let fields = env.object_with_optional([
+        Some(Field::named(c"code", env.string(error.code().as_str())?)),
+        Some(Field::named(c"message", env.string(error.message())?)),
+        optional_field(env, c"path", error.path())?,
+        details,
+    ])?;
     env.set(object, c"rentnerpdf", fields)?;
     Ok(object)
 }
 
+fn optional_field<'js>(
+    env: &Env<'js>,
+    name: &'static CStr,
+    value: Option<&str>,
+) -> Result<Option<Field<'js>>> {
+    value
+        .map(|value| env.string(value).map(|value| Field::named(name, value)))
+        .transpose()
+}
+
 fn warnings<'js>(env: &Env<'js>, warnings: &[rentnerpdf::Warning]) -> Result<Value<'js>> {
     env.array(warnings.iter(), |warning| {
-        let object = env.object()?;
-        env.set(object, c"code", env.string(warning.code().as_str())?)?;
-        env.set(object, c"message", env.string(warning.message())?)?;
-        for (name, value) in [
-            (c"path", warning.path()),
-            (c"className", warning.class()),
-            (c"suggestion", warning.suggestion()),
-        ] {
-            if let Some(value) = value {
-                env.set(object, name, env.string(value)?)?;
-            }
-        }
-        Ok(object)
+        env.object_with_optional([
+            Some(Field::named(c"code", env.string(warning.code().as_str())?)),
+            Some(Field::named(c"message", env.string(warning.message())?)),
+            optional_field(env, c"path", warning.path())?,
+            optional_field(env, c"className", warning.class())?,
+            optional_field(env, c"suggestion", warning.suggestion())?,
+        ])
     })
 }
 
 fn render_result<'js>(env: &Env<'js>, output: RenderOutput) -> Result<Value<'js>> {
-    let object = env.object()?;
-    env.set(object, c"pdf", env.buffer(output.pdf)?)?;
+    let pdf = env.buffer(output.pdf)?;
     let pages = u32::try_from(output.page_count).unwrap_or(u32::MAX);
-    env.set(object, c"pageCount", env.number(f64::from(pages))?)?;
-    env.set(object, c"warnings", warnings(env, &output.warnings)?)?;
+    let warnings = warnings(env, &output.warnings)?;
     let diagnostics = env.array(output.diagnostics.iter(), |diagnostic| {
-        let object = env.object()?;
         let page = u32::try_from(diagnostic.page_index()).unwrap_or(u32::MAX);
-        env.set(object, c"pageIndex", env.number(f64::from(page))?)?;
-        env.set(object, c"path", env.string(diagnostic.path())?)?;
-        env.set(object, c"reason", env.string(diagnostic.reason().as_str())?)?;
-        env.set(object, c"message", env.string(diagnostic.message())?)?;
-        Ok(object)
+        env.object_with(&[
+            Field::named(c"pageIndex", env.number(f64::from(page))?),
+            Field::named(c"path", env.string(diagnostic.path())?),
+            Field::named(c"reason", env.string(diagnostic.reason().as_str())?),
+            Field::named(c"message", env.string(diagnostic.message())?),
+        ])
     })?;
-    env.set(object, c"diagnostics", diagnostics)?;
-    Ok(object)
+    env.object_with(&[
+        Field::named(c"pdf", pdf),
+        Field::named(c"pageCount", env.number(f64::from(pages))?),
+        Field::named(c"warnings", warnings),
+        Field::named(c"diagnostics", diagnostics),
+    ])
 }
 
 fn closed() -> rentnerpdf::Error {
@@ -137,25 +145,25 @@ impl Format {
         }
     }
 
-    fn borrowed(self, input: &[u8]) -> RenderInput<'_> {
+    fn channel(self) -> Option<rentnerpdf::ir::DataChannel> {
         match self {
-            Self::Json => RenderInput::new(input),
-            Self::Markup(_) => RenderInput::markup(input),
+            Self::Json => None,
+            Self::Markup(channel) => channel,
         }
     }
 }
 
-/// Only JavaScript handles survive argument getters. Acquire byte slices
-/// after the last operation that could resize or detach a backing buffer.
+/// Inspect byte views after reading arguments that could run JavaScript.
+/// Borrow their bytes only after all shared stores have been copied.
 struct Input<'js> {
-    data: Value<'js>,
-    assets: Vec<Value<'js>>,
+    data: ByteView<'js>,
+    assets: Vec<ByteView<'js>>,
     format: Format,
 }
 
 struct Prepared<'a> {
     data: &'a [u8],
-    assets: Vec<Vec<u8>>,
+    assets: Vec<&'a [u8]>,
     format: Format,
 }
 
@@ -165,13 +173,9 @@ impl<'js> Input<'js> {
         env: &'a mut Env<'js>,
         limits: &Limits,
     ) -> Result<EngineResult<Prepared<'a>>> {
-        let length = env.byte_len(self.data)?;
-        let lengths = self
-            .assets
-            .iter()
-            .map(|&asset| env.byte_len(asset))
-            .collect::<Result<Vec<_>>>()?;
-        if let Err(error) = limits.check_input_sizes(length, lengths.into_iter()) {
+        if let Err(error) =
+            limits.check_input_sizes(self.data.len(), self.assets.iter().map(|asset| asset.len()))
+        {
             return Ok(Err(error));
         }
         self.data = env.snapshot_shared(self.data)?;
@@ -189,7 +193,7 @@ impl<'js> Input<'js> {
             .check_input_sizes(data.len(), assets.iter().map(|asset| asset.len()))
             .map(|()| Prepared {
                 data,
-                assets: assets.into_iter().map(<[u8]>::to_vec).collect(),
+                assets,
                 format: self.format,
             }))
     }
@@ -231,19 +235,19 @@ struct NativeEngine(RefCell<Option<Rc<OpenEngine>>>);
 impl NativeEngine {
     fn create<'js>(
         env: &mut Env<'js>,
-        mut fonts: Vec<Value<'js>>,
-        mut default_fonts: Vec<Value<'js>>,
+        mut fonts: Vec<ByteView<'js>>,
+        mut default_fonts: Vec<ByteView<'js>>,
         mut options: EngineOptions,
     ) -> Result<Self> {
         for (index, &font) in fonts.iter().chain(&default_fonts).enumerate() {
-            options.limits.check_font_size(env.byte_len(font)?, index)?;
+            options.limits.check_font_size(font.len(), index)?;
         }
         for font in fonts.iter_mut().chain(&mut default_fonts) {
             *font = env.snapshot_shared(*font)?;
         }
         let slices = env.bytes();
         let mut index = 0;
-        let mut collect = |fonts: Vec<Value<'js>>| {
+        let mut collect = |fonts: Vec<ByteView<'js>>| {
             fonts
                 .into_iter()
                 .map(|font| {
@@ -278,10 +282,11 @@ impl NativeEngine {
 
     fn register_font<'js>(&self, env: &mut Env<'js>, font: Value<'js>) -> Result<()> {
         let initial = self.open()?;
+        let font = env.inspect_bytes(font)?;
         initial
             .engine
             .limits()
-            .check_font_size(env.byte_len(font)?, initial.engine.fonts().faces().len())?;
+            .check_font_size(font.len(), initial.engine.fonts().faces().len())?;
         let font = env.snapshot_shared(font)?;
         let open = self.open()?;
         let bytes = env.bytes().view(font)?;
@@ -299,11 +304,12 @@ impl NativeEngine {
         let input = input.prepare(env, initial.engine.limits())??;
         let open = self.open()?;
         let output = guarded(|| {
-            open.engine.render(input.format.input(
-                input.format.borrowed(input.data),
-                input.assets,
-                None,
-            ))
+            open.engine.render_borrowed_assets(
+                input.data,
+                input.format.kind(),
+                input.format.channel(),
+                &input.assets,
+            )
         })?;
         env.buffer(output)
     }
@@ -322,7 +328,7 @@ impl NativeEngine {
                 .prepare(env, initial.engine.limits())?
                 .map(|input| Job {
                     data: input.data.to_vec(),
-                    assets: input.assets,
+                    assets: input.assets.into_iter().map(<[u8]>::to_vec).collect(),
                     format: input.format,
                     cancel,
                     fonts: initial.engine.fonts(),

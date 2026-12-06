@@ -11,13 +11,11 @@ mod tests;
 pub(super) use grapheme::grapheme_boundaries;
 pub(super) use line::line_boundaries;
 
+use super::property::Property;
 use tables::{GRAPHEME_RULES, LINE_RULES};
 
 struct Rules {
-    ascii: &'static [u8; 128],
-    /// Ranges start at U+0080. The start scalar occupies the upper bits and
-    /// the property occupies the low byte.
-    ranges: &'static [u32],
+    properties: Property,
     states: &'static [u8],
     width: u8,
     last_codepoint: u8,
@@ -38,12 +36,12 @@ enum Transition {
 impl Rules {
     #[inline]
     fn property(&self, character: char) -> u8 {
-        let code = u32::from(character);
-        if character.is_ascii() {
-            return self.ascii[code as usize];
-        }
-        let index = self.ranges.partition_point(|&entry| entry >> 8 <= code);
-        self.ranges[index - 1] as u8
+        self.properties.get(character)
+    }
+
+    #[inline]
+    fn latin1(&self, byte: u8) -> u8 {
+        self.properties.latin1(byte)
     }
 
     #[inline]

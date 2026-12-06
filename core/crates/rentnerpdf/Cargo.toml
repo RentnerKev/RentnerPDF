@@ -39,6 +39,9 @@ self_cell = "1.2.2"
 taffy.workspace = true
 ts-rs = { workspace = true, optional = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rentnerpdf-work = { path = "../rentnerpdf-work" }
+
 [dev-dependencies]
 # Derives fixture-only types in the style tests.
 serde.workspace = true
