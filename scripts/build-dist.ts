@@ -147,8 +147,16 @@ for (const binding of ['native', 'wasm']) {
     )
 }
 
-for (const file of ['package.json', 'host.cjs', 'host.d.cts', 'unavailable.mjs']) {
-    copyFileSync(resolve(source, 'native', file), resolve(output, 'native', file))
+for (const file of [
+    'package.json',
+    'host.cjs',
+    'host.d.cts',
+    'unavailable.mjs',
+]) {
+    copyFileSync(
+        resolve(source, 'native', file),
+        resolve(output, 'native', file),
+    )
 }
 for (const file of readdirSync(resolve(source, 'native'))) {
     if (/^rentnerpdf\.[\w-]+\.node$/.test(file))

@@ -23,7 +23,9 @@ function loadOptionalBinding(target) {
                 throw new Error(`Unsupported native target ${target}`)
         }
     } catch (error) {
-        throw new Error(`Cannot load @rentnerkev/pdf-${target}`, { cause: error })
+        throw new Error(`Cannot load @rentnerkev/pdf-${target}`, {
+            cause: error,
+        })
     }
 }
 
