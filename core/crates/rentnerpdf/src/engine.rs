@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::sync::{Mutex, PoisonError, RwLock};
 
 pub use fonts::FontSet;
@@ -22,6 +22,8 @@ use crate::ir::DataChannel;
 use crate::layout::prepare;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::parallel::WorkPool;
 use crate::pdf::{WriteDocInfo, write};
 use crate::style::{StyleSystem, ThemeOptions, style_document};
 use crate::text::{
@@ -319,10 +321,9 @@ pub struct Engine {
     assets: AssetCache,
     runs: RunCache,
     threads: usize,
-    /// The pool for the work units of renders, created on first use;
-    /// `None` with one thread or when no thread could be started.
+    /// Shared admission and thread budget for the work units of renders.
     #[cfg(not(target_arch = "wasm32"))]
-    pool: OnceLock<Option<rayon::ThreadPool>>,
+    pool: WorkPool,
     #[cfg(not(target_arch = "wasm32"))]
     workers: Workers,
     active: AtomicUsize,
@@ -410,7 +411,7 @@ impl Engine {
             runs: RunCache::new(options.cache.max_shaped_runs),
             threads,
             #[cfg(not(target_arch = "wasm32"))]
-            pool: OnceLock::new(),
+            pool: WorkPool::new(threads),
             #[cfg(not(target_arch = "wasm32"))]
             workers: Workers::new(threads),
             active: AtomicUsize::new(0),
@@ -532,28 +533,11 @@ impl Engine {
         self.workers.spawn(Box::new(move || job(&engine)));
     }
 
-    /// Selects the pool when dispatching work. Concurrent renders use
-    /// their calling threads. Only an actual pool initialization is cached.
+    /// Selects the work pool for one active render. Each dispatch checks
+    /// again so that overlapping renders use their calling threads.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn parallel_pool(&self) -> Option<&rayon::ThreadPool> {
-        if self.threads < 2 || self.active.load(Ordering::Relaxed) > 1 {
-            return None;
-        }
-        if let Some(pool) = self.pool.get() {
-            return pool.as_ref();
-        }
-        let pool = self.pool.get_or_init(|| {
-            rayon::ThreadPoolBuilder::new()
-                .num_threads(self.threads)
-                .thread_name(|index| format!("rentnerpdf-work-{index}"))
-                .build()
-                .ok()
-        });
-        // Another render may have started while the pool was being created.
-        if self.active.load(Ordering::Relaxed) > 1 {
-            return None;
-        }
-        pool.as_ref()
+    pub(crate) fn parallel_pool(&self) -> Option<&WorkPool> {
+        (self.threads > 1 && self.active.load(Ordering::Relaxed) <= 1).then_some(&self.pool)
     }
 
     fn text_context<'a>(
@@ -727,7 +711,6 @@ mod tests {
             assert!(!parallel.is_enabled());
             assert!(expensive().iter().all(|&thread| thread == caller));
             assert!(map().iter().all(|&thread| thread == caller));
-            assert!(engine.pool.get().is_none());
         }
 
         assert!(parallel.is_enabled());

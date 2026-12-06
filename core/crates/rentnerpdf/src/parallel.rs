@@ -1,43 +1,139 @@
-//! Work units of one render on the engine's thread pool (concurrency model).
+//! Work units of one render (concurrency model).
 //!
-//! Native engines with more than one thread own a rayon pool, created on
-//! first use. A sole render hands independent, ordered work to it (shaping every
-//! paragraph before layout); results come back in input order, so the
-//! output is the same for every thread count. Whole renders never run as
-//! rayon jobs: a render thread that waits for its work units blocks instead
-//! of picking up another render (see `workers`). WebAssembly has no pool
-//! and maps sequentially.
+//! A native engine admits one parallel dispatch at a time. Its helpers borrow
+//! the render's data and are joined before it continues with the ordered
+//! results. Overlapping renders and WebAssembly map on their calling thread.
 
 #[cfg(not(target_arch = "wasm32"))]
-use rayon::prelude::*;
+use std::panic::resume_unwind;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(target_arch = "wasm32"))]
+use std::thread;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine::Engine;
 
-/// Fewer items are mapped on the calling thread: handing them to the pool
-/// costs more than it saves.
+/// Smaller shaping batches cost less to map on the calling thread.
 #[cfg(not(target_arch = "wasm32"))]
 const MIN_PARALLEL_ITEMS: usize = 64;
 
-/// Items one pool thread takes at a time.
 #[cfg(not(target_arch = "wasm32"))]
 const MIN_CHUNK: usize = 16;
 
-/// Where a render's work units run: the engine's pool, or the calling
-/// thread.
+/// The shared budget for helpers on one engine.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) struct WorkPool {
+    threads: usize,
+    busy: AtomicBool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl WorkPool {
+    pub(crate) const fn new(threads: usize) -> Self {
+        Self {
+            threads,
+            busy: AtomicBool::new(false),
+        }
+    }
+
+    fn is_available(&self) -> bool {
+        self.threads > 1 && !self.busy.load(Ordering::Acquire)
+    }
+
+    /// Reserve all helpers for this dispatch. Busy and nested dispatches can
+    /// run serially without waiting for another caller or a helper.
+    fn try_batch(&self, items: usize, minimum: usize) -> Option<Batch<'_>> {
+        let workers = self.threads.min(items / minimum);
+        if workers < 2 {
+            return None;
+        }
+        self.busy
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .ok()?;
+        Some(Batch {
+            pool: self,
+            workers,
+        })
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct Batch<'a> {
+    pool: &'a WorkPool,
+    workers: usize,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for Batch<'_> {
+    fn drop(&mut self) {
+        self.pool.busy.store(false, Ordering::Release);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Batch<'_> {
+    fn map<T: Sync, S, R: Send>(
+        self,
+        items: &[T],
+        init: impl Fn() -> S + Sync,
+        f: impl Fn(&mut S, &T) -> R + Sync,
+    ) -> Vec<R> {
+        thread::scope(|scope| {
+            let mut workers = Vec::new();
+            let mut remaining = items;
+            let (init, f) = (&init, &f);
+            for index in 0..self.workers {
+                let length = remaining.len().div_ceil(self.workers - index);
+                let (chunk, tail) = remaining.split_at(length);
+                let started = thread::Builder::new()
+                    .name(format!("rentnerpdf-work-{index}"))
+                    .spawn_scoped(scope, move || map_chunk(chunk, init, f));
+                let Ok(worker) = started else {
+                    // Finish the unstarted suffix on the caller after joining
+                    // the helpers. A successful chunk is never run twice.
+                    break;
+                };
+                workers.push(worker);
+                remaining = tail;
+            }
+
+            let mut results = Vec::with_capacity(items.len());
+            let mut panic = None;
+            for worker in workers {
+                match worker.join() {
+                    Ok(mut chunk) => results.append(&mut chunk),
+                    Err(payload) => {
+                        panic.get_or_insert(payload);
+                    }
+                }
+            }
+            if let Some(payload) = panic {
+                resume_unwind(payload);
+            }
+            if !remaining.is_empty() {
+                let mut state = init();
+                results.extend(remaining.iter().map(|item| f(&mut state, item)));
+            }
+            results
+        })
+    }
+}
+
+/// Where a render's work units run.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Parallel<'a> {
     #[cfg(not(target_arch = "wasm32"))]
     engine: Option<&'a Engine>,
     #[cfg(all(test, not(target_arch = "wasm32")))]
-    pool: Option<&'a rayon::ThreadPool>,
+    pool: Option<&'a WorkPool>,
     #[cfg(target_arch = "wasm32")]
     _pool: std::marker::PhantomData<&'a ()>,
 }
 
 impl<'a> Parallel<'a> {
     #[cfg(all(test, not(target_arch = "wasm32")))]
-    pub(crate) fn new(pool: Option<&'a rayon::ThreadPool>) -> Self {
+    pub(crate) fn new(pool: Option<&'a WorkPool>) -> Self {
         Self { engine: None, pool }
     }
 
@@ -51,7 +147,7 @@ impl<'a> Parallel<'a> {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn pool(self) -> Option<&'a rayon::ThreadPool> {
+    fn pool(self) -> Option<&'a WorkPool> {
         if let Some(engine) = self.engine {
             return engine.parallel_pool();
         }
@@ -61,9 +157,19 @@ impl<'a> Parallel<'a> {
         None
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn batch(self, items: usize, minimum: usize) -> Option<Batch<'a>> {
+        let batch = self.pool()?.try_batch(items, minimum)?;
+        // A second render can start between selecting the pool and reserving
+        // it. Confirm eligibility before starting any helper.
+        self.pool()?;
+        Some(batch)
+    }
+
+    /// A preview for callers that collect batches before dispatching.
     pub(crate) fn is_enabled(self) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
-        return self.pool().is_some();
+        return self.pool().is_some_and(WorkPool::is_available);
         #[cfg(target_arch = "wasm32")]
         false
     }
@@ -75,17 +181,13 @@ impl<'a> Parallel<'a> {
         f: impl Fn(&T) -> R + Sync + Send,
     ) -> Vec<R> {
         #[cfg(not(target_arch = "wasm32"))]
-        if items.len() > 1
-            && let Some(pool) = self.pool()
-        {
-            return pool.install(|| items.par_iter().map(&f).collect());
+        if let Some(batch) = self.batch(items.len(), 1) {
+            return batch.map(items, || (), |(), item| f(item));
         }
         items.iter().map(f).collect()
     }
 
-    /// `f` applied to every item, in item order. Each thread of the pool
-    /// gets its own state from `init` (for example a typesetter with its
-    /// scratch buffers).
+    /// Maps in input order with one scratch state per worker or serial chunk.
     pub(crate) fn map<T, S, R>(
         self,
         items: &[T],
@@ -98,18 +200,18 @@ impl<'a> Parallel<'a> {
     {
         #[cfg(not(target_arch = "wasm32"))]
         if items.len() >= MIN_PARALLEL_ITEMS
-            && let Some(pool) = self.pool()
-            && pool.current_num_threads() > 1
+            && let Some(batch) = self.batch(items.len(), MIN_CHUNK)
         {
-            return pool.install(|| {
-                items
-                    .par_iter()
-                    .with_min_len(MIN_CHUNK)
-                    .map_init(&init, |state, item| f(state, item))
-                    .collect()
-            });
+            return batch.map(items, init, f);
         }
-        let mut state = init();
-        items.iter().map(|item| f(&mut state, item)).collect()
+        map_chunk(items, init, f)
     }
 }
+
+fn map_chunk<T, S, R>(items: &[T], init: impl Fn() -> S, f: impl Fn(&mut S, &T) -> R) -> Vec<R> {
+    let mut state = init();
+    items.iter().map(|item| f(&mut state, item)).collect()
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;

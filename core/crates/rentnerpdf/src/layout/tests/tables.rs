@@ -11,6 +11,8 @@ use super::{FONTS, Laid, STYLES, assert_close, lay_out, load_assets, text_contex
 use crate::decode::decode;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::parallel::WorkPool;
 use crate::style::style_document;
 use crate::table::format_value;
 
@@ -535,10 +537,7 @@ fn value_cells_and_running_totals_show_formatted_numbers() {
     assert!(texts.len() >= 64, "enough sum cells to use the pool");
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(4)
-            .build()
-            .expect("pool");
+        let pool = WorkPool::new(4);
         let parallel = shape_totals(
             &laid.tree,
             &mut laid.pagination,
