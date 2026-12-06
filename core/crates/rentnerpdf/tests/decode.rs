@@ -26,6 +26,20 @@ fn malformed_json_is_an_invalid_document() {
 }
 
 #[test]
+fn malformed_buffered_values_report_syntax_before_total_depth() {
+    let node = |value| {
+        format!(r#"{{"v":1,"pages":[{{"children":[{{"extra":{value},"t":"text","text":"x"}}]}}]}}"#)
+    };
+    let nested = |value| format!("{}{value}{}", "[".repeat(123), "]".repeat(123));
+    let malformed = render_error(&node(nested(r#""\q""#)));
+    assert_eq!(malformed.code(), ErrorCode::InvalidDocument);
+    assert!(malformed.message().starts_with("invalid escape"));
+    let too_deep = render_error(&node(nested("null")));
+    assert_eq!(too_deep.code(), ErrorCode::InvalidDocument);
+    assert!(too_deep.message().starts_with("recursion limit exceeded"));
+}
+
+#[test]
 fn unknown_fields_and_node_kinds_are_rejected() {
     let unknown_field = render_error(r#"{"v":1,"pages":[],"colour":"red"}"#);
     assert_eq!(unknown_field.code(), ErrorCode::InvalidDocument);

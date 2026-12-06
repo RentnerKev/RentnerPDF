@@ -135,7 +135,7 @@ fn unlimited_lifts_every_configurable_limit() {
 
 #[test]
 fn the_parsers_keep_their_fixed_depth_with_unlimited_limits() {
-    // serde_json reads at most 128 nested values: two per node level, five
+    // The IR reader accepts up to 127 JSON containers: two per node level, five
     // around the nodes. Nodes are decoded in place, so a document beyond
     // that depth takes as much stack as the deepest one the parser reads;
     // both fit the render threads hosts render on.
@@ -150,13 +150,14 @@ fn the_parsers_keep_their_fixed_depth_with_unlimited_limits() {
     let (sender, receiver) = mpsc::channel();
     engine.spawn(move |engine| {
         let deepest = engine.render(&nested(61)).map(drop);
-        let deeper = engine.render(&nested(100)).map(drop);
+        let deeper = engine.render(&nested(62)).map(drop);
         sender.send((deepest, deeper)).expect("the test waits");
     });
     let (deepest, deeper) = receiver.recv().expect("render thread");
     deepest.expect("the deepest document the parser reads");
     let error = deeper.expect_err("too deep for the parser");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert!(error.message().starts_with("recursion limit exceeded"));
 }
 
 #[test]

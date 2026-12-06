@@ -1,12 +1,17 @@
-//! The IR's typed JSON input. Serde JSON still reads the individual JSON
-//! tokens and supplies syntax diagnostics. The cursor preserves source order
-//! and duplicate members so the IR converters can validate them at the field.
+//! The IR's typed JSON reader. The cursor preserves source order and duplicate
+//! members so the converters can validate them at the field.
+
+mod number;
+mod string;
+mod value;
 
 use std::borrow::Cow;
 
-use serde_json::value::RawValue;
+use number::Number;
+pub(crate) use string::write_quoted;
+pub(crate) use value::BufferedValue;
 
-// Match the existing serde_json limit, including the root container.
+// The IR's JSON nesting limit includes the root container.
 const MAX_CONTAINERS: u8 = 127;
 
 pub(crate) trait ReadJson: Sized {
@@ -50,6 +55,11 @@ impl ReadError {
             path_lead: None,
             skip_next: None,
         }
+    }
+
+    #[cold]
+    fn recursion_limit(position: usize) -> Self {
+        Self::new("recursion limit exceeded".into(), position + 1, true)
     }
 
     #[cold]
@@ -101,16 +111,6 @@ impl ReadError {
             .map_or(prefix.len(), |newline| prefix.len() - newline - 1);
         format!("{} at line {line} column {column}", self.message)
     }
-}
-
-// Instantiate the existing reader only for concrete lexer types.
-macro_rules! json_token {
-    ($reader:ident, $type:ty) => {
-        $reader.token(|input| {
-            let mut tokens = serde_json::Deserializer::from_slice(input).into_iter::<$type>();
-            (tokens.next(), tokens.byte_offset())
-        })
-    };
 }
 
 pub(crate) struct StructMember<'a> {
@@ -174,7 +174,7 @@ impl<'a> Reader<'a> {
         if self.peek().is_none() {
             Ok(())
         } else {
-            Err(self.syntax("trailing characters"))
+            Err(self.syntax_here("trailing characters"))
         }
     }
 
@@ -201,10 +201,23 @@ impl<'a> Reader<'a> {
     #[cold]
     #[inline(never)]
     fn syntax(&self, message: &'static str) -> ReadError {
-        // Use the JSON reader's diagnostics when it recognizes the failure.
-        if let Err(error) = serde_json::from_slice::<&RawValue>(self.input) {
-            return json_error(self.input, 0, error);
-        }
+        self.raw_diagnostic()
+            .unwrap_or_else(|| self.syntax_here(message))
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn raw_diagnostic(&self) -> Option<ReadError> {
+        // A structural mismatch may follow an earlier syntax error. On the
+        // error path, scan the full input with the same raw JSON grammar used
+        // for version negotiation to recover the first syntax error.
+        let mut probe = Self::new(self.input);
+        probe.raw_value().and_then(|()| probe.finish()).err()
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn syntax_here(&self, message: &'static str) -> ReadError {
         let offset = (self.position() + 1).min(self.input.len());
         ReadError::new(message.into(), offset, true)
     }
@@ -212,35 +225,74 @@ impl<'a> Reader<'a> {
     #[cold]
     #[inline(never)]
     pub(crate) fn expected(&self, expected: &str) -> ReadError {
+        self.type_error(expected, false)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn invalid_type(&self, expected: &str) -> ReadError {
+        self.type_error(expected, true)
+    }
+
+    fn type_error(&self, expected: &str, detailed: bool) -> ReadError {
         let start = self.position();
         let mut probe = *self;
+        match probe.found_type(detailed) {
+            Ok(actual) => ReadError::new(
+                format!("invalid type: {actual}, expected {expected}"),
+                probe.offset.max(start + usize::from(!detailed)),
+                false,
+            ),
+            Err(error) => error,
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn found_type(&mut self, detailed: bool) -> Result<Cow<'static, str>, ReadError> {
         let actual = match self.peek() {
             Some(b'{') => "map",
             Some(b'[') => "sequence",
-            Some(b'"') => match probe.string() {
-                Ok(_) => "string",
-                Err(error) => return error,
-            },
-            Some(b't' | b'f') => match probe.read::<bool>() {
-                Ok(_) => "boolean",
-                Err(error) => return error,
-            },
-            Some(b'n') => match probe.null() {
-                Ok(()) => "null",
-                Err(error) => return error,
-            },
-            Some(b'-' | b'0'..=b'9') => match json_token!(probe, serde_json::Number) {
-                Ok(number) if number.is_f64() => "floating point",
-                Ok(_) => "integer",
-                Err(error) => return error,
-            },
-            _ => return self.syntax("expected value"),
+            Some(b'"') => {
+                let text = self.string()?;
+                if detailed {
+                    return Ok(Cow::Owned(format!("string {text:?}")));
+                }
+                "string"
+            }
+            Some(b't' | b'f') => {
+                let value = self.boolean()?;
+                if detailed {
+                    return Ok(Cow::Owned(format!("boolean `{value}`")));
+                }
+                self.end_scalar()?;
+                "boolean"
+            }
+            Some(b'n') => {
+                self.literal(b"null")?;
+                if detailed {
+                    "unit value"
+                } else {
+                    self.end_scalar()?;
+                    "null"
+                }
+            }
+            Some(b'-' | b'0'..=b'9') => {
+                let number = self.number()?;
+                if detailed {
+                    return Ok(Cow::Owned(number.unexpected()));
+                }
+                self.end_scalar()?;
+                match number {
+                    Number::Float(_) => "floating point",
+                    Number::Unsigned(_) | Number::Signed(_) => "integer",
+                }
+            }
+            None if detailed => return Err(self.syntax("EOF while parsing a value")),
+            _ if detailed => return Err(self.syntax_here("expected value")),
+            _ => return Err(self.syntax("expected value")),
         };
-        ReadError::new(
-            format!("invalid type: {actual}, expected {expected}"),
-            probe.offset.max(start + 1),
-            false,
-        )
+        Ok(Cow::Borrowed(actual))
     }
     /// Named and positional structs share the member loop and call the
     /// type-specific conversion only for a supplied field.
@@ -358,11 +410,7 @@ impl<'a> Reader<'a> {
             return Err(self.expected(expected));
         }
         if self.depth == MAX_CONTAINERS {
-            return Err(ReadError::new(
-                "recursion limit exceeded".into(),
-                position + 1,
-                true,
-            ));
+            return Err(ReadError::recursion_limit(position));
         }
         self.offset = position + 1;
         self.depth += 1;
@@ -371,21 +419,29 @@ impl<'a> Reader<'a> {
     }
 
     fn member(&mut self, close: u8) -> Result<bool, ReadError> {
+        self.next_member(close)
+            .map_err(|error| self.raw_diagnostic().unwrap_or(error))
+    }
+
+    fn next_member(&mut self, close: u8) -> Result<bool, ReadError> {
         self.offset = self.position();
-        if self.peek() == Some(close) {
-            return Ok(false);
-        }
-        if !self.first {
-            if self.peek() != Some(b',') {
-                return Err(self.syntax("expected comma or end of container"));
+        match self.input.get(self.offset) {
+            None => return Err(self.syntax_here(container_eof(close))),
+            Some(&byte) if byte == close => return Ok(false),
+            Some(_) if self.first => self.first = false,
+            Some(b',') => {
+                self.offset += 1;
+                self.offset = self.position();
+                match self.input.get(self.offset) {
+                    None => return Err(self.syntax_here("EOF while parsing a value")),
+                    Some(&byte) if byte == close => {
+                        return Err(self.syntax_here("trailing comma"));
+                    }
+                    _ => {}
+                }
             }
-            self.offset += 1;
-            self.offset = self.position();
-            if self.peek() == Some(close) {
-                return Err(self.syntax("trailing comma"));
-            }
+            Some(_) => return Err(self.syntax_here(container_separator(close))),
         }
-        self.first = false;
         Ok(true)
     }
 
@@ -395,16 +451,33 @@ impl<'a> Reader<'a> {
                 return Err(self.syntax("key must be a string"));
             }
             let key = self.string()?;
-            if self.peek() != Some(b':') {
-                return Err(self.syntax("expected `:`"));
-            }
-            self.offset = self.position() + 1;
+            self.colon()
+                .map_err(|error| self.raw_diagnostic().unwrap_or(error))?;
             if self.ignored != Some(self.position()) {
                 return Ok(Some(key));
             }
             self.skip()?;
         }
         Ok(None)
+    }
+
+    fn key(&mut self) -> Result<Cow<'a, str>, ReadError> {
+        if self.peek() != Some(b'"') {
+            return Err(self.syntax_here("key must be a string"));
+        }
+        self.string()
+    }
+
+    fn colon(&mut self) -> Result<(), ReadError> {
+        let position = self.position();
+        match self.input.get(position) {
+            Some(b':') => {
+                self.offset = position + 1;
+                Ok(())
+            }
+            Some(_) => Err(self.syntax_here("expected `:`")),
+            None => Err(self.syntax_here("EOF while parsing an object")),
+        }
     }
 
     pub(crate) fn next_item(&mut self) -> Result<bool, ReadError> {
@@ -429,127 +502,76 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn null(&mut self) -> Result<(), ReadError> {
-        json_token!(self, ())
-    }
-
-    pub(crate) fn skip(&mut self) -> Result<(), ReadError> {
-        json_token!(self, &RawValue).map(|_| ())
-    }
-
-    /// Borrow ordinary keys and discriminator strings. The scalar parser also
-    /// handles escaped keys, invalid UTF-8 and Unicode escapes.
-    pub(crate) fn string(&mut self) -> Result<Cow<'a, str>, ReadError> {
-        let position = self.position();
-        if self.input.get(position) == Some(&b'"') {
-            let start = position + 1;
-            let rest = &self.input[start..];
-            if let Some(end) = rest
-                .iter()
-                .position(|&byte| byte == b'"' || byte == b'\\' || byte < 0x20)
-                && rest[end] == b'"'
-                && let Ok(text) = std::str::from_utf8(&rest[..end])
-            {
-                self.offset = start + end + 1;
-                return Ok(Cow::Borrowed(text));
-            }
+        if self.peek() != Some(b'n') {
+            return Err(self.invalid_type("unit"));
         }
-        json_token!(self, String).map(Cow::Owned)
+        self.literal(b"null")?;
+        self.end_scalar()
     }
 
-    fn token<T>(
-        &mut self,
-        read: impl FnOnce(&'a [u8]) -> (Option<Result<T, serde_json::Error>>, usize),
-    ) -> Result<T, ReadError> {
-        let start = self.position();
-        let (token, consumed) = read(&self.input[start..]);
-        match token {
-            Some(Ok(value)) => {
-                self.offset = start + consumed;
-                Ok(value)
-            }
-            Some(Err(error)) => Err(json_error(self.input, start, error)),
-            None => Err(self.syntax("EOF while parsing a value")),
+    fn boolean(&mut self) -> Result<bool, ReadError> {
+        match self.peek() {
+            Some(b't') => self.literal(b"true").map(|()| true),
+            Some(b'f') => self.literal(b"false").map(|()| false),
+            _ => Err(self.invalid_type("a boolean")),
         }
     }
 
-    pub(crate) fn buffered_value(&mut self) -> Result<serde_json::Value, ReadError> {
-        let start = self.position();
-        let value = json_token!(self, serde_json::Value)?;
-        self.check_buffered_depth(start)?;
-        Ok(value)
-    }
-
-    /// The JSON parser starts a fresh depth budget for the buffered token.
-    /// Include the surrounding IR containers when checking its depth.
-    fn check_buffered_depth(&self, start: usize) -> Result<(), ReadError> {
-        let mut depth = self.depth;
-        let mut string = false;
-        let mut escaped = false;
-        for (index, &byte) in self.input[start..self.offset].iter().enumerate() {
-            if string {
-                if escaped {
-                    escaped = false;
-                } else if byte == b'\\' {
-                    escaped = true;
-                } else if byte == b'"' {
-                    string = false;
+    fn literal(&mut self, token: &[u8]) -> Result<(), ReadError> {
+        self.offset = self.position();
+        for &expected in token {
+            match self.input.get(self.offset) {
+                None => return Err(self.syntax_here("EOF while parsing a value")),
+                Some(&actual) if expected != actual => {
+                    return Err(ReadError::new(
+                        "expected ident".into(),
+                        self.offset + 1,
+                        true,
+                    ));
                 }
-                continue;
-            }
-            match byte {
-                b'"' => string = true,
-                b'{' | b'[' => {
-                    if depth == MAX_CONTAINERS {
-                        return Err(ReadError::new(
-                            "recursion limit exceeded".into(),
-                            start + index + 1,
-                            true,
-                        ));
-                    }
-                    depth += 1;
-                }
-                b'}' | b']' => depth -= 1,
-                _ => {}
+                Some(_) => self.offset += 1,
             }
         }
         Ok(())
     }
-}
 
-#[cold]
-#[inline(never)]
-fn json_error(input: &[u8], start: usize, error: serde_json::Error) -> ReadError {
-    let position = format!(" at line {} column {}", error.line(), error.column());
-    let message = error.to_string();
-    let message = message
-        .strip_suffix(&position)
-        .unwrap_or(&message)
-        .to_owned();
-    let offset = if error.line() <= 1 {
-        start + error.column()
-    } else {
-        input[start..]
-            .iter()
-            .enumerate()
-            .filter(|&(_, &byte)| byte == b'\n')
-            .nth(error.line() - 2)
-            .map_or(start, |(newline, _)| start + newline + 1 + error.column())
-    };
-    ReadError::new(message, offset, !error.is_data())
-}
-
-macro_rules! scalar {
-    ($($type:ty),+ $(,)?) => {$(
-        impl ReadJson for $type {
-            #[inline(never)]
-            fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-                json_token!(reader, $type)
+    /// Scalar tokens must end at a boundary even when a caller reads only
+    /// part of a document. Strings and containers end at their delimiter.
+    fn end_scalar(&self) -> Result<(), ReadError> {
+        match self.input.get(self.offset) {
+            None
+            | Some(b' ' | b'\n' | b'\r' | b'\t' | b'"' | b'[' | b']' | b'{' | b'}' | b',' | b':') => {
+                Ok(())
             }
+            Some(_) => Err(self.syntax_here("trailing characters")),
         }
-    )+};
+    }
 }
 
-scalar!(bool, f32, f64, i32, i64, u8, u16, u32, u64, usize);
+fn container_eof(close: u8) -> &'static str {
+    if close == b']' {
+        "EOF while parsing a list"
+    } else {
+        "EOF while parsing an object"
+    }
+}
+
+fn container_separator(close: u8) -> &'static str {
+    if close == b']' {
+        "expected `,` or `]`"
+    } else {
+        "expected `,` or `}`"
+    }
+}
+
+impl ReadJson for bool {
+    #[inline(never)]
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        let value = reader.boolean()?;
+        reader.end_scalar()?;
+        Ok(value)
+    }
+}
 
 impl ReadJson for String {
     #[inline(never)]

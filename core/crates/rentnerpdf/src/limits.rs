@@ -137,7 +137,7 @@ impl Default for Limits {
             max_input_bytes: 256 * 1024 * 1024,
             max_pages: 100_000,
             max_nodes: 10_000_000,
-            // serde_json stops at 128 nested JSON values; a node level uses two
+            // The IR reader accepts up to 127 JSON containers; a node level uses two
             // (object and `children` array), so deeper trees fail during parsing.
             max_depth: 60,
             max_class_name_bytes: 16 * 1024,
