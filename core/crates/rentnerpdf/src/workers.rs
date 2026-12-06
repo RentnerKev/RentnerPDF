@@ -2,8 +2,8 @@
 //! `threads` jobs run at a time, the others wait in arrival order.
 //!
 //! Threads start on demand and stay until the engine is dropped; a job
-//! that panics leaves its thread running. They are plain threads, not rayon
-//! workers: a render that waits for its work units (see `parallel`) blocks
+//! that panics leaves its thread running. They are separate from the work
+//! helpers: a render that waits for its work units (see `parallel`) blocks
 //! instead of picking up another queued render, so renders never nest on
 //! one stack and a short render never waits behind a long one it stole.
 

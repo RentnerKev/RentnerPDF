@@ -39,11 +39,6 @@ self_cell = "1.2.2"
 taffy.workspace = true
 ts-rs = { workspace = true, optional = true }
 
-# The engine's pool for the work units of a render (concurrency model);
-# WebAssembly renders on the calling thread.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rayon.workspace = true
-
 [dev-dependencies]
 # Derives fixture-only types in the style tests.
 serde.workspace = true

@@ -21,6 +21,8 @@ use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::parallel::WorkPool;
 use crate::style::{StyleSystem, ThemeOptions, ThemeStylesheet, style_document};
 use crate::text::{FontOrigin, FontRegistry};
 
@@ -31,12 +33,8 @@ const CONTEXT: usize = 2;
 /// Documents with more pages are abridged to selected pages and a hash.
 const FULL_PAGES: usize = 24;
 
-static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
-    rayon::ThreadPoolBuilder::new()
-        .num_threads(4)
-        .build()
-        .expect("thread pool")
-});
+#[cfg(not(target_arch = "wasm32"))]
+static POOL: LazyLock<WorkPool> = LazyLock::new(|| WorkPool::new(4));
 
 /// The corpus fonts (`fixtures/fonts/corpus.json`) as user fonts: the four
 /// bundled Noto Sans faces, then the fonts of the S6 typography documents.
@@ -316,7 +314,10 @@ fn snapshot(document: &Document) -> String {
     let (styles, _) = style_document(&ir, &STYLES, false).expect("styles");
     // Texts are shaped on four threads, so the snapshots also cover
     // parallel shaping.
+    #[cfg(not(target_arch = "wasm32"))]
     let parallel = Parallel::new(Some(&POOL));
+    #[cfg(target_arch = "wasm32")]
+    let parallel = Parallel::default();
     let text = super::text_context(FAMILY.registry(), &limits);
     let output = layout(&ir, styles, text, parallel, &assets).expect("layout");
     abridge(dump(&document.name, &output.display, FAMILY.registry()))
