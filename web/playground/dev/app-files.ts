@@ -7,12 +7,12 @@ import type {
     AppFileBuild,
     AppFileError,
     AppFileSummary,
-} from '../../web/playground/src/lib/dev/Types/dev-server.ts'
+} from '../src/lib/dev/Types/dev-server.ts'
 import type {
     AppFiles,
     AppFilesOptions,
     BuildMessageLike,
-} from './Types/playground.ts'
+} from '../../../scripts/playground/Types/playground.ts'
 
 // The preview of an application's own document files
 // (`bun run playground:dev -- --file <path>`). Each file is bundled for the

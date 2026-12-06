@@ -2,6 +2,9 @@
     "name": "@rentnerkev/pdf",
     "version": "1.1.0",
     "private": true,
+    "workspaces": [
+        "web/playground"
+    ],
     "description": "Native-speed PDF engine for TypeScript with a Rust core, React-style components and Tailwind-style classes.",
     "author": "RentnerKev",
     "license": "MIT",
@@ -165,15 +168,6 @@
         }
     },
     "devDependencies": {
-        "@codemirror/autocomplete": "6.20.4",
-        "@codemirror/commands": "6.11.2",
-        "@codemirror/lang-javascript": "6.2.5",
-        "@codemirror/language": "6.13.1",
-        "@codemirror/lint": "6.9.8",
-        "@codemirror/search": "6.7.3",
-        "@codemirror/state": "6.7.6",
-        "@codemirror/view": "6.44.2",
-        "@lezer/highlight": "1.2.5",
         "@libpdf/core": "0.5.3",
         "@types/bun": "^1.4.5",
         "@types/node": "^26.6.6",
@@ -186,7 +180,6 @@
         "pkijs": "3.4.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
-        "sucrase": "3.35.1",
         "tailwind-merge": "3.7.3",
         "tailwindcss": "4.3.5",
         "typescript": "7.0.2"

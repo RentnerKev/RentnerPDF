@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAppFiles } from '../../../../scripts/playground/app-files.ts'
+import { createAppFiles } from '../../../playground/dev/app-files.ts'
 import { createDevEventStream } from '../../../../scripts/playground/events.ts'
 import { servePlayground } from '../../../../scripts/playground/serve.ts'
 import type {

@@ -5,7 +5,7 @@ linker = "isolated"
 globalStore = false
 
 [test]
-root = "web/src/tests"
+root = "web"
 pathIgnorePatterns = ["**/types/**"]
 
 [fmt]

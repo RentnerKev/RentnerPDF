@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAppFiles } from '../../../../scripts/playground/app-files.ts'
+import { createAppFiles } from '../../../playground/dev/app-files.ts'
 import type { AppFiles } from '../../../../scripts/playground/Types/playground.ts'
 
 let app: string

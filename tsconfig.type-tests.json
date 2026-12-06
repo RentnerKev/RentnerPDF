@@ -6,6 +6,6 @@
         "jsx": "react-jsxdev",
         "types": ["bun", "node"]
     },
-    "include": ["web/src", "scripts"],
+    "include": ["web/src", "web/playground/tests", "scripts"],
     "exclude": ["dist", "node_modules", "web/src/wasm/pkg"]
 }

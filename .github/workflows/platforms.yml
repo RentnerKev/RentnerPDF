@@ -231,8 +231,8 @@ jobs:
                   bun-version: ${{ env.BUN_VERSION }}
                   no-cache: ${{ github.event_name == 'release' }}
 
-            - name: Install dependencies
-              run: bun install --frozen-lockfile --ignore-scripts
+            - name: Install library dependencies
+              run: bun install --filter './' --frozen-lockfile --ignore-scripts
 
             - name: Install pinned Rust toolchain for Cargo license metadata
               working-directory: core

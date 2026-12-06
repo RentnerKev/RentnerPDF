@@ -8,7 +8,7 @@ import {
     addImport,
     packageCompletions,
     packageExports,
-} from '../../../playground/src/lib/editor/completions.ts'
+} from '../src/lib/editor/completions.ts'
 
 const stateOf = (doc: string): EditorState => {
     const state = EditorState.create({
