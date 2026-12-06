@@ -1,22 +1,32 @@
 import { assertIrVersion } from '../../ir/version.ts'
+import type { EngineOptions } from '../../wasm/binding.generated.js'
 import type { WasmBinding } from '../../wasm/loader.ts'
-import {
-    decodeWasmError,
-    instantiateEngine,
-    isWasmTrap,
-    markupDebugPaths,
-    prepareDebugMarkup,
-    prepareFont,
-    prepareRenderBuffers,
-    type RegisteredFont,
-    type WasmEngine,
+import type {
+    RegisteredFont,
+    WasmEngine,
+    WasmValues,
 } from '../../wasm/values.ts'
-import { engineError } from '../errors.ts'
+import { engineError, withEngineErrorData } from '../errors.ts'
 import type {
     Backend,
+    BackendDebugPath,
     BackendOptions,
     EncodedDocument,
 } from '../Types/backend.ts'
+
+/** A same-IR override from before the typed value boundary. */
+interface LegacyBinding {
+    readonly Engine: {
+        new (options: EngineOptions): WasmEngine & {
+            registerDefaultFont(font: Uint8Array): void
+        }
+        withFonts?(
+            options: EngineOptions,
+            fonts: readonly RegisteredFont[],
+        ): WasmEngine
+    }
+    markupDebugPaths(markup: Uint8Array): BackendDebugPath[]
+}
 
 /**
  * How often each loaded module was instantiated again, keyed by its
@@ -54,6 +64,13 @@ function resetModule(binding: WasmBinding, trap: Error): unknown {
     return undefined
 }
 
+/** Runtime errors and the stack overflow names used by browsers. */
+const isWasmTrap = (error: unknown): error is Error =>
+    error instanceof Error &&
+    (error.name === 'RuntimeError' ||
+        error.name === 'RangeError' ||
+        error.name === 'InternalError')
+
 const stoppedError = (trap: Error): Error =>
     engineError(
         'INTERNAL',
@@ -61,6 +78,15 @@ const stoppedError = (trap: Error): Error =>
         undefined,
         { cause: trap },
     )
+
+function checkSize(bytes: number, limit: number, subject: string): void {
+    if (bytes > limit) {
+        throw engineError(
+            'LIMIT_EXCEEDED',
+            `${subject} ${bytes} bytes, the limit is ${limit}`,
+        )
+    }
+}
 
 /** Creates an engine with its options and registers `fonts` in order. */
 function createInstance(
@@ -74,6 +100,7 @@ function createInstance(
         fontFallback,
     }: BackendOptions,
     fonts: readonly RegisteredFont[],
+    values: WasmValues | undefined,
 ): WasmEngine {
     const options = new binding.EngineOptions()
     options.strict = strict
@@ -94,7 +121,30 @@ function createInstance(
     for (const { script, language, families } of fontFallback ?? []) {
         options.addFontFallback(script, families, language)
     }
-    return instantiateEngine(binding, options, fonts)
+    if (values !== undefined) return values.instantiateEngine(options, fonts)
+
+    const { Engine } = binding as unknown as LegacyBinding
+    if (typeof Engine.withFonts === 'function') {
+        return Engine.withFonts(options, fonts)
+    }
+    const engine = new Engine(options)
+    try {
+        for (const [font, isDefault] of fonts) {
+            checkSize(font.byteLength, engine.maxFontBytes, 'font has')
+            if (isDefault) engine.registerDefaultFont(font)
+            else engine.registerFont(font)
+        }
+    } catch (error) {
+        if (!isWasmTrap(error)) {
+            try {
+                engine.free()
+            } catch {
+                // Preserve the registration error.
+            }
+        }
+        throw error
+    }
+    return engine
 }
 
 /**
@@ -114,21 +164,23 @@ export function createWasmBackend(
     options: BackendOptions,
 ): Backend {
     assertIrVersion('WebAssembly', binding.irVersion())
+    const values = binding.createWasmValues?.(binding, {
+        engineError,
+        withEngineErrorData,
+    })
     // Every font in registration order; the same buffers are registered
     // again after a reset.
     const fonts: RegisteredFont[] = [
         ...options.fonts.map((font) => [font, false] as const),
         ...options.defaultFonts.map((font) => [font, true] as const),
     ]
-    const invoke = <T>(run: () => T): T => {
+    const newEngine = () => {
         try {
-            return run()
+            return createInstance(binding, options, fonts, values)
         } catch (error) {
-            throw decodeWasmError(binding, error)
+            throw values?.decodeWasmError(error) ?? error
         }
     }
-    const newEngine = () =>
-        invoke(() => createInstance(binding, options, fonts))
     let engine: WasmEngine
     try {
         engine = newEngine()
@@ -176,7 +228,7 @@ export function createWasmBackend(
     const guard = <T>(run: (engine: WasmEngine) => T): T => {
         const target = current()
         try {
-            return invoke(() => run(target))
+            return run(target)
         } catch (error) {
             if (!isWasmTrap(error)) throw error
             stopped = resetModule(binding, error)
@@ -184,11 +236,18 @@ export function createWasmBackend(
         }
     }
 
-    const prepareBuffers = (input: Uint8Array, assets: Uint8Array[]) =>
-        prepareRenderBuffers(input, assets, maxInputBytes, maxAssetBytes)
+    const checkSizes = (input: Uint8Array, assets: Uint8Array[]) => {
+        if (values !== undefined) return
+        const assetBytes = assets.reduce(
+            (total, asset) => total + asset.byteLength,
+            0,
+        )
+        checkSize(assetBytes, maxAssetBytes, 'assets have')
+        checkSize(input.byteLength, maxInputBytes, 'input has')
+    }
     const renderSync = ({ ir, assets }: EncodedDocument): Uint8Array => {
-        const buffers = prepareBuffers(ir, assets)
-        return guard((target) => target.render(...buffers))
+        checkSizes(ir, assets)
+        return guard((target) => target.render(ir, assets))
     }
 
     return {
@@ -198,30 +257,38 @@ export function createWasmBackend(
         threads: 1,
         render: async (document) => renderSync(document),
         renderDetailed: async ({ ir, assets }) => {
-            const buffers = prepareBuffers(ir, assets)
-            return guard((target) => target.renderDetailed(...buffers))
+            checkSizes(ir, assets)
+            return guard((target) => target.renderDetailed(ir, assets))
         },
         renderSync,
         renderMarkup: async ({ markup, assets, channel }) => {
-            const buffers = prepareBuffers(markup, assets)
-            return guard((target) => target.renderMarkup(...buffers, channel))
+            checkSizes(markup, assets)
+            return guard((target) =>
+                target.renderMarkup(markup, assets, channel),
+            )
         },
         renderMarkupDetailed: async ({ markup, assets, channel }) => {
-            const buffers = prepareBuffers(markup, assets)
+            checkSizes(markup, assets)
             return guard((target) =>
-                target.renderMarkupDetailed(...buffers, channel),
+                target.renderMarkupDetailed(markup, assets, channel),
             )
         },
         markupDebugPaths: (markup) => {
-            const view = prepareDebugMarkup(markup, maxInputBytes)
-            return view === undefined
-                ? []
-                : guard(() => markupDebugPaths(binding, view))
+            const view =
+                values === undefined
+                    ? markup.byteLength <= maxInputBytes
+                        ? markup
+                        : undefined
+                    : values.prepareDebugMarkup(markup, maxInputBytes)
+            if (view === undefined) return []
+            const debug = values ?? (binding as unknown as LegacyBinding)
+            return guard(() => debug.markupDebugPaths(view))
         },
         stats: () => guard((target) => target.stats()),
         registerFont: (font) => {
-            const bytes = prepareFont(font, maxFontBytes)
-            guard((target) => target.registerFont(bytes))
+            if (values === undefined)
+                checkSize(font.byteLength, maxFontBytes, 'font has')
+            guard((target) => target.registerFont(font))
             fonts.push([font, false])
         },
         close: () => {

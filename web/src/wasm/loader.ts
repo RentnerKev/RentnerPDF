@@ -4,8 +4,13 @@
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
 
-/** Exports of the wasm-bindgen module, typed by the generated declarations. */
-export type WasmBinding = typeof import('./binding.generated.js')
+/** Exports emitted by wasm-bindgen before the TypeScript adapter is appended. */
+export type RawWasmBinding = typeof import('./binding.generated.js')
+
+/** Builds with the typed value boundary include its adapter in the glue. */
+export type WasmBinding = RawWasmBinding & {
+    readonly createWasmValues?: typeof import('./values.ts').createWasmValues
+}
 
 /**
  * The compiled `rentnerpdf_wasm_bg.wasm`: its bytes, its URL or a compiled
