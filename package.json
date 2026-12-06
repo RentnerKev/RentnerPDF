@@ -2,7 +2,9 @@
     "name": "@rentnerkev/pdf",
     "version": "1.1.0",
     "private": true,
-    "workspaces": ["web/playground"],
+    "workspaces": [
+        "web/playground"
+    ],
     "description": "Native-speed PDF engine for TypeScript with a Rust core, React-style components and Tailwind-style classes.",
     "author": "RentnerKev",
     "license": "MIT",
