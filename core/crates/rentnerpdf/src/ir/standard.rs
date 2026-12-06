@@ -2,7 +2,7 @@
 //! conformance levels and PDF/UA-1, attachments with their relationship to the
 //! document, and the Factur-X / ZUGFeRD descriptor in the XMP metadata.
 
-use serde::Deserialize;
+use crate::decode::wire::{wire_keyword, wire_struct};
 
 /// A standard the PDF conforms to. krilla validates the document while
 /// writing it; content the standard forbids fails the render with
@@ -28,34 +28,49 @@ use serde::Deserialize;
 /// viewers show in their title bar, with the PDF/UA identification in the
 /// XMP metadata. It needs `meta.title`, `meta.lang` and alt text for every
 /// image, SVG and figure that is not decorative.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum Standard {
-    #[serde(rename = "pdf-a-1a")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-1a"))]
     PdfA1a,
-    #[serde(rename = "pdf-a-1b")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-1b"))]
     PdfA1b,
-    #[serde(rename = "pdf-a-2a")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-2a"))]
     PdfA2a,
-    #[serde(rename = "pdf-a-2b")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-2b"))]
     PdfA2b,
-    #[serde(rename = "pdf-a-2u")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-2u"))]
     PdfA2u,
-    #[serde(rename = "pdf-a-3a")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-3a"))]
     PdfA3a,
-    #[serde(rename = "pdf-a-3b")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-3b"))]
     PdfA3b,
-    #[serde(rename = "pdf-a-3u")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-3u"))]
     PdfA3u,
-    #[serde(rename = "pdf-a-4")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-4"))]
     PdfA4,
-    #[serde(rename = "pdf-a-4f")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-4f"))]
     PdfA4f,
-    #[serde(rename = "pdf-a-4e")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-4e"))]
     PdfA4e,
-    #[serde(rename = "pdf-ua-1")]
+    #[cfg_attr(feature = "typescript", ts(rename = "pdf-ua-1"))]
     PdfUa1,
 }
+
+wire_keyword!(Standard {
+    "pdf-a-1a" => PdfA1a,
+    "pdf-a-1b" => PdfA1b,
+    "pdf-a-2a" => PdfA2a,
+    "pdf-a-2b" => PdfA2b,
+    "pdf-a-2u" => PdfA2u,
+    "pdf-a-3a" => PdfA3a,
+    "pdf-a-3b" => PdfA3b,
+    "pdf-a-3u" => PdfA3u,
+    "pdf-a-4" => PdfA4,
+    "pdf-a-4f" => PdfA4f,
+    "pdf-a-4e" => PdfA4e,
+    "pdf-ua-1" => PdfUa1,
+});
 
 impl Standard {
     /// The name in the IR and in messages, for example `pdf-a-3b`.
@@ -114,9 +129,8 @@ impl Standard {
 /// A file embedded in the PDF, listed in the viewer's attachments panel:
 /// for example the XML of an electronic invoice (ZUGFeRD, Factur-X), the
 /// data a chart was drawn from, or the source spreadsheet.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct Attachment {
     /// Index of the file's bytes in the asset buffers passed next to the
     /// JSON (D-06); an attachment needs a buffer no node uses.
@@ -126,34 +140,37 @@ pub struct Attachment {
     pub name: String,
     /// MIME type, for example `text/xml` or `application/pdf`. Required by
     /// PDF/A-3 and PDF/A-4.
-    #[serde(default, with = "crate::ir::present")]
-    #[serde(rename = "mimeType")]
     #[cfg_attr(feature = "typescript", ts(as = "_", rename = "mimeType"))]
     pub mime_type: Option<String>,
     /// A description viewers show next to the file. Required by PDF/A-3 and
     /// PDF/A-4.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub description: Option<String>,
     /// How the file relates to the document (`/AFRelationship`); default
     /// `Unspecified`. Written in PDF/A-3 and PDF/A-4 (PDF 2.0), whose
     /// associated files carry it; other PDFs (PDF 1.7) have no associated
     /// files.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub relationship: Option<Relationship>,
     /// The file's modification date, in the format of `meta.creationDate`.
     /// The engine never reads the clock: without it the file has no date,
     /// except in PDF/A-3 and PDF/A-4, which get the document's
     /// `creationDate`.
-    #[serde(default, with = "crate::ir::present")]
-    #[serde(rename = "modificationDate")]
     #[cfg_attr(feature = "typescript", ts(as = "_", rename = "modificationDate"))]
     pub modification_date: Option<String>,
 }
 
+wire_struct!(Attachment {
+    asset: "asset" => required,
+    name: "name" => required,
+    mime_type: "mimeType" => optional,
+    description: "description" => optional,
+    relationship: "relationship" => optional,
+    modification_date: "modificationDate" => optional,
+});
+
 /// How an attachment relates to the document (ISO 32000-2, 14.13).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum Relationship {
     /// The document was created from this file.
@@ -171,26 +188,35 @@ pub enum Relationship {
     Unspecified,
 }
 
+wire_keyword!(Relationship {
+    "Source" => Source,
+    "Data" => Data,
+    "Alternative" => Alternative,
+    "Supplement" => Supplement,
+    "Unspecified" => Unspecified,
+});
+
 /// The Factur-X / ZUGFeRD (2.1 and later) descriptor written to the XMP
 /// metadata, with its PDF/A extension schema: `fx:DocumentType` `INVOICE`,
 /// `fx:DocumentFileName`, `fx:Version` `1.0` and `fx:ConformanceLevel`.
 /// It needs a PDF/A-3 standard and an attachment named
 /// `documentFileName`; the invoice XML itself comes from the caller.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct FacturX {
     /// The profile of the invoice XML.
-    #[serde(rename = "conformanceLevel")]
     #[cfg_attr(feature = "typescript", ts(rename = "conformanceLevel"))]
     pub conformance_level: FacturXLevel,
     /// The attachment that holds the invoice XML; default `factur-x.xml`
     /// (XRechnung in ZUGFeRD uses `xrechnung.xml`).
-    #[serde(default, with = "crate::ir::present")]
-    #[serde(rename = "documentFileName")]
     #[cfg_attr(feature = "typescript", ts(as = "_", rename = "documentFileName"))]
     pub document_file_name: Option<String>,
 }
+
+wire_struct!(FacturX {
+    conformance_level: "conformanceLevel" => required,
+    document_file_name: "documentFileName" => optional,
+});
 
 impl FacturX {
     /// The default name of the invoice attachment.
@@ -206,22 +232,31 @@ impl FacturX {
 }
 
 /// A Factur-X / ZUGFeRD profile, as written to `fx:ConformanceLevel`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum FacturXLevel {
-    #[serde(rename = "MINIMUM")]
+    #[cfg_attr(feature = "typescript", ts(rename = "MINIMUM"))]
     Minimum,
-    #[serde(rename = "BASIC WL")]
+    #[cfg_attr(feature = "typescript", ts(rename = "BASIC WL"))]
     BasicWl,
-    #[serde(rename = "BASIC")]
+    #[cfg_attr(feature = "typescript", ts(rename = "BASIC"))]
     Basic,
-    #[serde(rename = "EN 16931")]
+    #[cfg_attr(feature = "typescript", ts(rename = "EN 16931"))]
     En16931,
-    #[serde(rename = "EXTENDED")]
+    #[cfg_attr(feature = "typescript", ts(rename = "EXTENDED"))]
     Extended,
-    #[serde(rename = "XRECHNUNG")]
+    #[cfg_attr(feature = "typescript", ts(rename = "XRECHNUNG"))]
     XRechnung,
 }
+
+wire_keyword!(FacturXLevel {
+    "MINIMUM" => Minimum,
+    "BASIC WL" => BasicWl,
+    "BASIC" => Basic,
+    "EN 16931" => En16931,
+    "EXTENDED" => Extended,
+    "XRECHNUNG" => XRechnung,
+});
 
 impl FacturXLevel {
     /// The value of `fx:ConformanceLevel`.

@@ -2,18 +2,14 @@
 //! to the document's XMP packet next to the fields of `meta`, for example
 //! the identifiers of a document management system.
 
-use std::fmt;
-
-use serde::de::{SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use crate::decode::wire::{ReadError, ReadJson, Reader, wire_struct};
 
 /// The properties of one namespace. In PDF/A-1 to PDF/A-3 the engine also
 /// writes the namespace's PDF/A extension schema, which describes every
 /// property; PDF/A-4f and PDF/A-4e get a RELAX NG schema as an associated
 /// file instead.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct XmpSchema {
     /// The namespace URI, for example `https://example.com/ns/archive/1.0/`;
     /// unique in the document. The namespaces of the XMP schemas the engine
@@ -26,17 +22,14 @@ pub struct XmpSchema {
     pub prefix: String,
     /// A human-readable name of the schema in the PDF/A extension schema;
     /// default `"<prefix> schema"`.
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub name: Option<String>,
     /// The properties in the order they are written; at least one.
     pub properties: Vec<XmpProperty>,
 }
 
 /// A property of a custom XMP schema.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct XmpProperty {
     /// The property name, an XML name without a colon such as `recordId`;
     /// unique in its schema.
@@ -46,8 +39,6 @@ pub struct XmpProperty {
     pub value: XmpValue,
     /// What the property means. PDF/A-1 to PDF/A-3 need it for the PDF/A
     /// extension schema; without a standard it is not written.
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub description: Option<String>,
 }
 
@@ -61,52 +52,27 @@ pub enum XmpValue {
     List(Vec<String>),
 }
 
-impl<'de> Deserialize<'de> for XmpValue {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ValueVisitor;
+wire_struct!(XmpSchema {
+    namespace: "namespace" => required,
+    prefix: "prefix" => required,
+    name: "name" => optional,
+    properties: "properties" => required,
+});
 
-        impl<'de> Visitor<'de> for ValueVisitor {
-            type Value = XmpValue;
+wire_struct!(XmpProperty {
+    name: "name" => required,
+    value: "value" => required,
+    description: "description" => optional,
+});
 
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a string, a number, a boolean or a list of strings")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
-                Ok(XmpValue::Text(text.to_owned()))
-            }
-
-            fn visit_string<E: serde::de::Error>(self, text: String) -> Result<Self::Value, E> {
-                Ok(XmpValue::Text(text))
-            }
-
-            fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<Self::Value, E> {
-                Ok(XmpValue::Boolean(value))
-            }
-
-            // JSON numbers are f64 in JavaScript; larger integers lose
-            // precision there too.
-            fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Self::Value, E> {
-                Ok(XmpValue::Number(value as f64))
-            }
-
-            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Self::Value, E> {
-                Ok(XmpValue::Number(value as f64))
-            }
-
-            fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<Self::Value, E> {
-                Ok(XmpValue::Number(value))
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                let mut items = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(64));
-                while let Some(item) = seq.next_element::<String>()? {
-                    items.push(item);
-                }
-                Ok(XmpValue::List(items))
-            }
+impl ReadJson for XmpValue {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        match reader.peek() {
+            Some(b'"') => reader.read().map(Self::Text),
+            Some(b'-' | b'0'..=b'9') => reader.read::<f64>().map(Self::Number),
+            Some(b't' | b'f') => reader.read().map(Self::Boolean),
+            Some(b'[') => reader.read().map(Self::List),
+            _ => Err(reader.expected("a string, a number, a boolean or a list of strings")),
         }
-
-        deserializer.deserialize_any(ValueVisitor)
     }
 }

@@ -193,6 +193,16 @@ fn v1_rejects_null_on_optional_fields_and_accepts_it_for_page_overrides() {
         assert!(error.message().contains("null"), "{error}");
     }
 
+    for (json, path) in [
+        (
+            r#"{"v":1,"pages":[{"header":null,"children":[]}]}"#,
+            "pages[0].header",
+        ),
+        (r#"{"v":1,"pages":[{"header":null}]}"#, "pages[0]"),
+        (r#"{"v":1,"pages":[{"size":"Bogus"}]}"#, "pages[0]"),
+    ] {
+        assert_eq!(render_error(json).path(), Some(path));
+    }
     engine()
         .render(br#"{"v":1,"pages":[{"first":{"header":null,"footer":null,"letterhead":null}}]}"#)
         .expect("page variants can remove inherited regions");
@@ -217,6 +227,52 @@ fn the_ir_version_is_checked_before_unknown_fields() {
     let text = render_error(r#"{"v":"1","pages":[]}"#);
     assert!(text.message().contains("invalid type"), "{text}");
     assert_eq!(text.path(), Some("v"));
+}
+
+#[test]
+fn legacy_positional_form_fields_and_unit_enum_maps_render_like_named_ir() {
+    let named = concat!(
+        r#"{"v":1,"pages":[{"children":[{"t":"table","children":["#,
+        r#"{"t":"row","header":true,"children":[{"t":"cell","scope":"col","children":[{"t":"text","text":"Heading"}]}]}]}]}],"#,
+        r#""formFields":[{"type":"text","name":"field","label":"Field","page":1,"rect":{"x":8,"y":8,"width":100,"height":24},"value":"ok"}]}"#,
+    );
+    let legacy = concat!(
+        r#"{"v":1,"pages":[{"children":[{"t":"table","children":["#,
+        r#"{"t":"row","header":true,"children":[{"t":"cell","scope":{"col":null},"children":[{"t":"text","text":"Heading"}]}]}]}]}],"#,
+        r#""formFields":[["text","field","Field",1,[8,8,100,24],"ok"]]}"#,
+    );
+    let engine = engine();
+    let named_pdf = engine.render(named.as_bytes()).expect("named IR");
+    let legacy_pdf = engine
+        .render(legacy.as_bytes())
+        .expect("legacy positional form field");
+    assert_eq!(legacy_pdf, named_pdf);
+
+    // Positional Document and Page can omit trailing fields with defaults.
+    let positional = engine.render(b"[1,{},[[]]]").expect("legacy positional IR");
+    let named = engine
+        .render(br#"{"v":1,"pages":[{}]}"#)
+        .expect("named IR with defaults");
+    assert_eq!(positional, named);
+}
+
+#[test]
+fn maximum_legacy_version_wins_over_earlier_unknown_fields_and_duplicates_are_data_errors() {
+    let newer = render_error(r#"{"futureField":true,"v":18446744073709551615,"pages":[]}"#);
+    assert_eq!(newer.code(), ErrorCode::InvalidDocument);
+    assert_eq!(newer.path(), Some("v"));
+    assert_eq!(
+        newer.message(),
+        "IR version 18446744073709551615 is not supported, this engine reads version 1"
+    );
+
+    let duplicate = render_error(r#"{"v":1,"v":2,"pages":[]}"#);
+    assert_eq!(duplicate.code(), ErrorCode::InvalidDocument);
+    assert_eq!(duplicate.path(), Some("v"));
+    assert!(
+        duplicate.message().contains("duplicate field `v`"),
+        "{duplicate}"
+    );
 }
 
 #[test]
@@ -367,4 +423,14 @@ fn input_size_and_page_limits_apply_before_and_after_layout() {
     )
     .expect_err("overflow pages exceed the limit");
     assert_eq!(overflow.code(), ErrorCode::LimitExceeded);
+}
+
+#[test]
+fn object_keys_that_look_like_path_syntax_remain_fields() {
+    for (name, path) in [("", "pages[0]."), ("[0]", "pages[0].[0]")] {
+        let input = format!(r#"{{"v":1,"pages":[{{"{name}":true}}]}}"#);
+        let error = render_error(&input);
+        assert_eq!(error.code(), ErrorCode::InvalidDocument);
+        assert_eq!(error.path(), Some(path));
+    }
 }

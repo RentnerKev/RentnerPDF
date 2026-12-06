@@ -153,8 +153,8 @@ fn typed_style_sits_between_normal_and_important_classes() {
 #[test]
 fn typed_styles_without_classes_leave_the_class_cache_empty() {
     let system = system();
-    let document = serde_json::from_str(
-        r#"{"v":1,"pages":[{"style":{"padding":4,"paddingTop":8,"color":"red"},
+    let document = crate::ir::Document::from_json(
+        br#"{"v":1,"pages":[{"style":{"padding":4,"paddingTop":8,"color":"red"},
             "children":[{"t":"text","text":"Sample","style":{"fontSize":18}}]}]}"#,
     )
     .expect("document");

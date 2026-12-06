@@ -2,7 +2,7 @@
 //! markup React renders decodes to the same IR and renders to the same
 //! PDF bytes.
 
-use rentnerpdf::ir::{DataChannel, Document, FontStretch, LineHeight, Style, StyleLength};
+use rentnerpdf::ir::{DataChannel, Document, FontStretch, LineHeight, StyleLength};
 use rentnerpdf::{Limits, RenderInput};
 use serde_json::Value;
 
@@ -12,14 +12,14 @@ use crate::support::{Noise, decode, json, markup};
 /// The corpus document as markup, with the channel that travels next to it.
 fn as_markup(document: &CorpusDocument, noise: &mut Noise) -> (String, Option<DataChannel>) {
     let value: Value = serde_json::from_slice(&document.ir).expect("corpus JSON");
-    let ir: Document = serde_json::from_slice(&document.ir).expect("corpus IR");
+    let ir = Document::from_json(&document.ir).expect("corpus IR");
     (markup(&value, noise), ir.channel)
 }
 
 #[test]
 fn every_corpus_document_decodes_to_the_same_ir() {
     for document in corpus_documents() {
-        let expected: Document = serde_json::from_slice(&document.ir).expect("corpus IR");
+        let expected = Document::from_json(&document.ir).expect("corpus IR");
         for seed in [0, 1, 7, 42] {
             let mut noise = if seed == 0 {
                 Noise::quiet()
@@ -70,15 +70,23 @@ fn markup_and_json_render_the_same_pdf() {
 
 #[test]
 fn style_scalars_accept_numbers_and_css_strings() -> Result<(), Box<dyn std::error::Error>> {
-    let numeric: Style =
-        serde_json::from_str(r#"{"width":17,"lineHeight":1.25,"fontStretch":-75}"#)?;
+    fn document_with_style(style: &str) -> Result<Document, rentnerpdf::Error> {
+        let input = format!(r#"{{"v":1,"pages":[{{"style":{style}}}]}}"#);
+        Document::from_json(input.as_bytes())
+    }
+
+    let numeric = document_with_style(r#"{"width":17,"lineHeight":1.25,"fontStretch":-75}"#)?;
+    let numeric = numeric.pages[0]
+        .style
+        .as_deref()
+        .ok_or("missing numeric style")?;
     assert_eq!(numeric.width, Some(StyleLength::Points(17.0)));
     assert_eq!(numeric.line_height, Some(LineHeight::Multiplier(1.25)));
     assert_eq!(numeric.font_stretch, Some(FontStretch::Percent(-75.0)));
 
-    let css: Style = serde_json::from_str(
-        r#"{"width":"12mm","lineHeight":"normal","fontStretch":"condensed"}"#,
-    )?;
+    let css =
+        document_with_style(r#"{"width":"12mm","lineHeight":"normal","fontStretch":"condensed"}"#)?;
+    let css = css.pages[0].style.as_deref().ok_or("missing CSS style")?;
     assert_eq!(css.width, Some(StyleLength::Css("12mm".into())));
     assert_eq!(css.line_height, Some(LineHeight::Css("normal".into())));
     assert_eq!(css.font_stretch, Some(FontStretch::Css("condensed".into())));
@@ -88,11 +96,9 @@ fn style_scalars_accept_numbers_and_css_strings() -> Result<(), Box<dyn std::err
         (r#"{"lineHeight":[1.25]}"#, "LineHeight"),
         (r#"{"fontStretch":{"percentage":75}}"#, "FontStretch"),
     ] {
-        let error = serde_json::from_str::<Style>(json)
-            .err()
-            .ok_or("accepted an invalid style type")?;
+        let error = document_with_style(json).expect_err("invalid style type");
         assert!(
-            error.to_string().starts_with(&format!(
+            error.message().starts_with(&format!(
                 "data did not match any variant of untagged enum {kind}"
             )),
             "{error}"

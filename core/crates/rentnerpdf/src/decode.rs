@@ -9,7 +9,7 @@
 //! silently dropped. Such errors name the IR path of the field they are
 //! about (`pages[0].children[1].colour`).
 
-mod json_path;
+pub(crate) mod wire;
 
 use std::fmt::Display;
 
@@ -33,39 +33,59 @@ const PAGE_EDGE: std::ops::RangeInclusive<f32> = 3.0..=14_400.0;
 /// Decodes IR JSON and validates it.
 pub(crate) fn decode(input: &[u8], assets: &[Vec<u8>], limits: &Limits) -> Result<Document, Error> {
     check_sizes(input, assets, limits)?;
-    let document: Document = serde_json::from_slice(input)
-        .map_err(|error| other_version(input).unwrap_or_else(|| json_error(input, &error)))?;
+    let document = Document::from_json(input)?;
     check(&document, assets, limits)?;
     Ok(document)
 }
 
-/// A JSON error of a document in this IR version. Errors in the data, such
-/// as an unknown field or a wrong type, name the path where reading stopped;
-/// malformed JSON keeps just its line and column.
-fn json_error(input: &[u8], error: &serde_json::Error) -> Error {
-    let decoded = Error::new(ErrorCode::InvalidDocument, error.to_string());
-    if !error.is_data() {
-        return decoded;
+pub(crate) fn read_ir(input: &[u8]) -> Result<Document, Error> {
+    let document: Document = wire::from_slice(input)
+        .map_err(|error| other_version(input).unwrap_or_else(|| json_error(input, &error)))?;
+    if document.v != IR_VERSION {
+        return Err(unsupported_version(document.v));
     }
-    match json_path::at(input, error.line(), error.column()) {
+    Ok(document)
+}
+
+fn json_error(input: &[u8], error: &wire::ReadError) -> Error {
+    let decoded = Error::new(ErrorCode::InvalidDocument, error.message(input));
+    match error.path() {
         Some(path) => decoded.at(path),
         None => decoded,
     }
 }
 
-/// Just the version of an IR document; every other field is skipped.
-#[derive(serde::Deserialize)]
-struct VersionOnly {
-    v: Option<u64>,
-}
-
-/// The version error for a document that failed to decode because it is
-/// written in another IR version, whose fields this engine need not know.
-/// Read only after a failure, so valid documents are parsed once.
+/// If typed reading fails, check whether a different IR version would
+/// explain the failure. Unknown values are skipped during version negotiation.
 fn other_version(input: &[u8]) -> Option<Error> {
-    let VersionOnly { v } = serde_json::from_slice(input).ok()?;
-    v.filter(|&v| v != u64::from(IR_VERSION))
-        .map(unsupported_version)
+    let mut reader = wire::Reader::new(input);
+    let version = match reader.peek() {
+        Some(b'{') => reader.object(|reader| {
+            let mut version = None;
+            while let Some(field) = reader.next_field()? {
+                if field == "v" {
+                    if version.is_some() {
+                        return Err(reader.error("duplicate field `v`"));
+                    }
+                    version = Some(reader.read::<Option<u64>>()?);
+                } else {
+                    reader.skip()?;
+                }
+            }
+            Ok(version.flatten())
+        }),
+        Some(b'[') => reader.array(|reader| {
+            if reader.next_item()? {
+                reader.read::<Option<u64>>()
+            } else {
+                Ok(None)
+            }
+        }),
+        _ => return None,
+    }
+    .ok()??;
+    reader.finish().ok()?;
+    (version != u64::from(IR_VERSION)).then(|| unsupported_version(version))
 }
 
 fn unsupported_version(v: impl std::fmt::Display) -> Error {

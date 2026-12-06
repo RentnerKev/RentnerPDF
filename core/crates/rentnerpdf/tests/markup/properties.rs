@@ -336,7 +336,8 @@ proptest! {
 
     #[test]
     fn random_documents_decode_like_their_json(document in document(), seed in any::<u64>()) {
-        let expected: Document = serde_json::from_value(document.clone()).expect("generated IR");
+        let input = serde_json::to_vec(&document).expect("serialize generated IR");
+        let expected = Document::from_json(&input).expect("generated IR");
         let mut noise = if seed % 4 == 0 { Noise::quiet() } else { Noise::seeded(seed) };
         let markup = markup(&document, &mut noise);
         let decoded = crate::support::decode(&markup)
