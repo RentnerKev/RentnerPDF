@@ -1114,7 +1114,6 @@ dependencies = [
  "hypher",
  "imagesize 0.15.0",
  "krilla",
- "miniz_oxide 0.9.1",
  "png",
  "proptest",
  "rayon",

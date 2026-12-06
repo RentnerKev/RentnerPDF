@@ -580,7 +580,6 @@ dependencies = [
  "harfrust",
  "hayro-syntax",
  "krilla",
- "miniz_oxide 0.9.1",
  "rayon",
  "self_cell",
  "serde",

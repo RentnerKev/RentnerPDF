@@ -36,7 +36,6 @@ harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
 hayro-syntax.workspace = true
 krilla.workspace = true
-miniz_oxide.workspace = true
 self_cell = "1.2.2"
 serde.workspace = true
 serde_json.workspace = true
