@@ -305,12 +305,10 @@ dependencies = [
 [[package]]
 name = "hayro-write"
 version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2228fd814ee38dbfc3bc29222c0bae024be9ed0e1594f0ec0d84b02b7161241"
 dependencies = [
- "flate2",
  "hayro-syntax",
  "pdf-writer",
+ "rentnerpdf-deflate",
  "rustc-hash",
 ]
 
@@ -477,12 +475,10 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 [[package]]
 name = "krilla"
 version = "0.8.2"
-source = "git+https://github.com/LaurenzV/krilla?rev=e750d27eeb5c5f2ce534209fd90b3206c522d39e#e750d27eeb5c5f2ce534209fd90b3206c522d39e"
 dependencies = [
  "base64",
  "bumpalo",
  "crc32fast",
- "flate2",
  "float-cmp",
  "gif",
  "hayro-write",
@@ -491,6 +487,7 @@ dependencies = [
  "indexmap",
  "pdf-writer",
  "png",
+ "rentnerpdf-deflate",
  "rustc-hash",
  "siphasher",
  "skrifa 0.44.0",
@@ -772,17 +769,21 @@ dependencies = [
 name = "rentnerpdf"
 version = "1.1.0"
 dependencies = [
- "flate2",
  "foldhash",
  "harfrust 0.16.2",
  "hayro-syntax",
  "krilla",
  "rayon",
+ "rentnerpdf-deflate",
  "self_cell",
  "serde",
  "serde_json",
  "taffy",
 ]
+
+[[package]]
+name = "rentnerpdf-deflate"
+version = "1.1.0"
 
 [[package]]
 name = "rustc-hash"

@@ -4,10 +4,9 @@
 
 pub mod extract;
 
-use std::io::Read;
 use std::path::PathBuf;
 
-use flate2::read::ZlibDecoder;
+use hayro_syntax::object::{FromBytes, Stream};
 use rentnerpdf::{
     CacheOptions, Engine, EngineOptions, FontFallbackRule, ThemeOptions, ThemeStylesheet, Threads,
 };
@@ -357,18 +356,14 @@ pub fn streams(pdf: &[u8]) -> Vec<String> {
         let Some(length) = find(&pdf[body_start..], b"endstream") else {
             break;
         };
-        let dictionary = pdf[..header_end]
+        if let Some(start) = pdf[..header_end]
             .windows(2)
             .rposition(|window| window == b"<<")
-            .map_or(&pdf[..0], |start| &pdf[start..header_end]);
-        if find(dictionary, b"/FlateDecode").is_some() {
-            let mut data = Vec::new();
-            if ZlibDecoder::new(&pdf[body_start..body_start + length])
-                .read_to_end(&mut data)
-                .is_ok()
-            {
-                out.push(String::from_utf8_lossy(&data).into_owned());
-            }
+            && find(&pdf[start..header_end], b"/FlateDecode").is_some()
+            && let Some(stream) = Stream::from_bytes(&pdf[start..])
+            && let Ok(data) = stream.decoded_data()
+        {
+            out.push(String::from_utf8_lossy(&data).into_owned());
         }
         position = body_start + length;
     }

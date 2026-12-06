@@ -341,10 +341,13 @@ export function appendEngineNotices(
                           .join(', ')
                 licenses.set(licenseKey, links)
             }
+            const pathSource = local
+                ? 'workspace'
+                : portablePackageId(core, crate.id, crate.manifest_path)
             const source =
                 crate.source === cratesIo
                     ? 'crates.io'
-                    : (crate.source ?? 'workspace')
+                    : (crate.source ?? pathSource)
             const cells = [
                 crate.name,
                 crate.version,

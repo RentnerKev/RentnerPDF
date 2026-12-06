@@ -15,10 +15,9 @@
 use std::borrow::Cow;
 
 use hayro_syntax::object::{FromBytes, Stream};
+use rentnerpdf_deflate::{InflateError, inflate_pdf};
 
 use super::meter::{Exceeded, Meter};
-
-mod flate;
 
 /// Longest predictor row accepted (bytes), with any limits.
 pub(crate) const MAX_PREDICTOR_ROW: usize = 64 * 1024 * 1024;
@@ -279,7 +278,14 @@ fn measure_filter(
         Filter::Ascii85 => Box::new(Ascii85::default()),
         Filter::RunLength => Box::new(RunLength::default()),
         Filter::Lzw => Box::new(Lzw::new(params.early_change)),
-        Filter::Flate => return flate::measure(input, emit),
+        Filter::Flate => {
+            return inflate_pdf(input, |bytes| emit(bytes.len()))
+                .map(|_| ())
+                .map_err(|error| match error {
+                    InflateError::Invalid => Stop::Irregular,
+                    InflateError::Output(stop) => stop,
+                });
+        }
         // Excluded by `measure`.
         Filter::Crypt | Filter::Image => return Ok(()),
     };

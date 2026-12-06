@@ -2,9 +2,11 @@
 resolver = "3"
 members = [
     "crates/rentnerpdf",
+    "crates/rentnerpdf-deflate",
     "crates/rentnerpdf-napi",
     "crates/rentnerpdf-wasm",
 ]
+exclude = ["vendor/krilla", "vendor/hayro-write"]
 
 [workspace.package]
 version = "1.1.0"
@@ -16,6 +18,7 @@ authors = ["RentnerKev"]
 
 [workspace.dependencies]
 rentnerpdf = { path = "crates/rentnerpdf", version = "1.1.0" }
+rentnerpdf-deflate = { path = "crates/rentnerpdf-deflate" }
 napi = "3.16.3"
 napi-derive = "3.7.2"
 napi-build = "2.7.0"
@@ -35,14 +38,13 @@ taffy = { version = "0.16.1", default-features = false, features = ["std", "flex
 rayon = "1.12.0"
 # Property tests for pagination (dev-dependency); without fork/timeout/bit-set.
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-# PDF writer (D-20): krilla main pinned until 0.9 is released. `raster-images`
-# embeds PNG, JPEG, GIF and WebP with pure-Rust decoders (png, zune-jpeg, gif,
-# image-webp); JPEGs and opaque PNGs pass through without decoding. `pdf`
-# embeds pages of existing PDFs (letterheads) through hayro-write.
-krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false, features = ["raster-images", "pdf"] }
+# PDF writer (D-20): the local snapshots of krilla and hayro-write encode
+# generated streams with rentnerpdf-deflate before computing PDF identifiers.
+# JPEGs and opaque PNGs still pass through without decoding.
+krilla = { path = "vendor/krilla", default-features = false, features = ["raster-images", "pdf"] }
 # The letterhead budget (07 - Security, D-14): hayro-syntax's page and stream
-# API measures what embedding a letterhead page decodes. Keep the version
-# aligned with hayro-write through the [patch] below.
+# API measures what embedding a letterhead page decodes. Keep its version
+# aligned with the local hayro-write snapshot.
 hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"] }
 # Letterheads in documents with a standard (PDF/A, PDF/UA): krilla does not
 # embed PDF pages there, so the engine interprets the page and draws it
@@ -58,27 +60,12 @@ hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"]
 # Identity-V are built into hayro-font), so letterheads whose fonts use
 # another predefined CMap are refused like a font that is not embedded.
 hayro-interpret = { version = "0.9.0", default-features = false }
-# flate2's zlib-rs backend in both engines. krilla and hayro-write compress
-# with flate2; hayro-interpret selects zlib-rs through hayro-syntax's `unsafe`
-# feature in the native binding only, and the WebAssembly module must write
-# the same bytes, so the engine selects it too.
-flate2 = { version = "1.1.11", features = ["zlib-rs"] }
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 
-# Letterheads (07 – Security, "Security review (Phase 7)"): krilla's revision
-# pins hayro-write to hayro a728f7c (hayro-syntax 0.7.2), whose parser
-# unwraps entries it cannot read and recurses without a depth limit, so
-# malformed PDFs panic or overflow the stack. hayro-write 0.9.0, released with
-# hayro-syntax 0.9.0 (the version tests/visual.rs rasterizes with), fixes both
-# and keeps the API krilla calls. pdf-writer is patched to krilla's own
-# revision so both write the same chunk type. The same patches are in
-# core/fuzz and core/oracles/text. Remove all three when krilla's pin
-# reaches hayro-write 0.9 (D-20).
-[patch."https://github.com/LaurenzV/hayro"]
-hayro-write = "0.9.0"
-
 [patch.crates-io]
+# Align hayro-write with krilla's pdf-writer revision so both write the same
+# chunk type. The standalone fuzz and text oracle workspaces use the same pin.
 pdf-writer = { git = "https://github.com/typst/pdf-writer", rev = "fdf090125f1e7209fa630c4ca1f5f29910c87c93" }
 # Fontations #1965 handles padded empty glyphs in the 0.41 line used by Krilla.
 read-fonts = { git = "https://github.com/googlefonts/fontations", rev = "81cd26741b1e12d378849c1c744ec01754cc4ae3" }
