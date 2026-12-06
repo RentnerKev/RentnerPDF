@@ -29,9 +29,8 @@ const raw = {
     homepage: 'https://github.com/RentnerKev/RentnerPDF',
     bugs: { url: 'https://github.com/RentnerKev/RentnerPDF/issues' },
     publishConfig: { access: 'public', registry: 'https://registry.npmjs.org' },
-    napi: {
+    native: {
         binaryName: 'rentnerpdf',
-        packageName: '@rentnerkev/pdf',
         targets: [
             'x86_64-pc-windows-msvc',
             'aarch64-pc-windows-msvc',
@@ -55,9 +54,12 @@ describe('root manifest validation', () => {
             { ...raw, license: 'Apache-2.0' },
             {
                 ...raw,
-                napi: { ...raw.napi, targets: ['riscv64gc-unknown-linux-gnu'] },
+                native: {
+                    ...raw.native,
+                    targets: ['riscv64gc-unknown-linux-gnu'],
+                },
             },
-            { ...raw, napi: { ...raw.napi, targets: [] } },
+            { ...raw, native: { ...raw.native, targets: [] } },
         ])
             expect(validRootManifest(changed)).toBe(false)
     })
@@ -65,7 +67,7 @@ describe('root manifest validation', () => {
 
 describe('native targets', () => {
     test('requires exactly six distinct native inputs for a release and accepts a partial local build', () => {
-        const files = raw.napi.targets.map(
+        const files = raw.native.targets.map(
             (triple) => `rentnerpdf.${nativeTarget(triple).name}.node`,
         )
         expect(selectNativeInputs(raw, files, true)).toHaveLength(6)
@@ -82,7 +84,7 @@ describe('native targets', () => {
             selectNativeInputs(raw, [...files, 'unexpected.node'], true),
         ).toThrow('Unexpected')
     })
-    test('maps hosts to napi-rs target names', () => {
+    test('maps hosts to native package platform names', () => {
         expect(hostTargetName('win32', 'arm64')).toBe('win32-arm64-msvc')
         expect(hostTargetName('linux', 'x64')).toBe('linux-x64-gnu')
         expect(hostTargetName('linux', 'arm64', true)).toBe('linux-arm64-musl')
@@ -100,7 +102,7 @@ describe('published package', () => {
             'private',
             'scripts',
             'devDependencies',
-            'napi',
+            'native',
             'packageManager',
             'os',
             'cpu',
@@ -112,7 +114,7 @@ describe('published package', () => {
         expect(manifest.exports).toEqual(raw.exports)
         expect(manifest.optionalDependencies).toEqual(
             Object.fromEntries(
-                raw.napi.targets.map((triple) => [
+                raw.native.targets.map((triple) => [
                     `@rentnerkev/pdf-${nativeTarget(triple).name}`,
                     raw.version,
                 ]),
@@ -156,14 +158,14 @@ describe('published package', () => {
         expect(() =>
             releasePackageManifest({
                 ...raw,
-                napi: { ...raw.napi, targets: raw.napi.targets.slice(1) },
+                native: { ...raw.native, targets: raw.native.targets.slice(1) },
             }),
         ).toThrow()
     })
 })
 
 test('platform manifests expose only the matching binding and npm platform selectors', () => {
-    for (const triple of raw.napi.targets) {
+    for (const triple of raw.native.targets) {
         const target = nativeTarget(triple)
         const platform = nativePackageManifest(raw, target)
         expect(platform.main).toBe(`rentnerpdf.${target.name}.node`)

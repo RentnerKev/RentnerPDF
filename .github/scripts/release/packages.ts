@@ -95,7 +95,7 @@ export function nativeTargetByName(name: string): NativeTarget {
     return target
 }
 
-/** napi-rs platform name of the running host (glibc assumed on Linux). */
+/** Native package platform name of the running host (glibc assumed on Linux). */
 export function hostTargetName(
     platform: string = process.platform,
     arch: string = process.arch,
@@ -116,12 +116,12 @@ export function binaryFileName(
     root: RootManifest,
     target: NativeTarget,
 ): string {
-    return `${root.napi.binaryName}.${target.name}.node`
+    return `${root.native.binaryName}.${target.name}.node`
 }
 
 export function validRootManifest(value: unknown): value is RootManifest {
-    if (!isRecord(value) || !isRecord(value.napi)) return false
-    const { napi } = value
+    if (!isRecord(value) || !isRecord(value.native)) return false
+    const { native } = value
     return (
         value.name === npmPackageName &&
         typeof value.version === 'string' &&
@@ -135,11 +135,10 @@ export function validRootManifest(value: unknown): value is RootManifest {
         typeof value.homepage === 'string' &&
         isRecord(value.bugs) &&
         isRecord(value.publishConfig) &&
-        napi.binaryName === 'rentnerpdf' &&
-        napi.packageName === value.name &&
-        Array.isArray(napi.targets) &&
-        napi.targets.length > 0 &&
-        napi.targets.every(
+        native.binaryName === 'rentnerpdf' &&
+        Array.isArray(native.targets) &&
+        native.targets.length > 0 &&
+        native.targets.every(
             (triple) =>
                 typeof triple === 'string' &&
                 nativeTargets.some((entry) => entry.triple === triple),
@@ -156,8 +155,8 @@ export function releasePackageManifest(
         raw.private !== true ||
         raw.publishConfig.access !== 'public' ||
         raw.publishConfig.registry !== 'https://registry.npmjs.org' ||
-        new Set(raw.napi.targets).size !== nativeTargets.length ||
-        raw.napi.targets.length !== nativeTargets.length
+        new Set(raw.native.targets).size !== nativeTargets.length ||
+        raw.native.targets.length !== nativeTargets.length
     )
         throw new Error(
             'Expected the private source manifest and all native targets',
@@ -186,7 +185,7 @@ export function releasePackageManifest(
         private: _private,
         scripts: _scripts,
         devDependencies: _devDependencies,
-        napi: _napi,
+        native: _native,
         packageManager: _packageManager,
         ...published
     } = raw

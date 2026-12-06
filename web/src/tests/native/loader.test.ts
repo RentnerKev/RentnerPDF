@@ -5,7 +5,7 @@ import { linuxUsesMusl } from '../../native/linux-libc.ts'
 import { loadNativeBinding, nativeTargetName } from '../../native/loader.ts'
 
 describe('nativeTargetName', () => {
-    test('maps every supported platform to its napi-rs target', () => {
+    test('maps every supported platform to its package name suffix', () => {
         expect(nativeTargetName('win32', 'x64', false)).toBe('win32-x64-msvc')
         expect(nativeTargetName('win32', 'arm64', false)).toBe(
             'win32-arm64-msvc',

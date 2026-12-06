@@ -13,13 +13,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-napi.workspace = true
-napi-derive.workspace = true
 # The native engine draws letterheads again in documents with a standard.
 rentnerpdf = { workspace = true, features = ["letterhead-redraw"] }
-
-[build-dependencies]
-napi-build.workspace = true
 
 [lints]
 workspace = true

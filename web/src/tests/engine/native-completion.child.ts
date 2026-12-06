@@ -3,13 +3,12 @@ import { parentPort, Worker, workerData } from 'node:worker_threads'
 import { nativeBinding } from '../../native/loader.ts'
 
 const mode = workerData ?? process.argv[2]
-const binding = nativeBinding()
 const font = readFileSync(
     new URL('../../fonts/NotoSans-Regular.ttf', import.meta.url),
 )
 const document = Buffer.from('{"v":1,"pages":[{"children":[]}]}')
 
-async function renderToExit(engine: InstanceType<typeof binding.NativeEngine>) {
+async function renderToExit(engine: ReturnType<typeof create>) {
     const pdf = await engine.render(document)
     if (pdf.toString('ascii', 0, 5) === '%PDF-') {
         process.exitCode = 0
@@ -18,6 +17,7 @@ async function renderToExit(engine: InstanceType<typeof binding.NativeEngine>) {
 }
 
 function create() {
+    const binding = nativeBinding()
     return new binding.NativeEngine([font], [], { threads: 2 })
 }
 

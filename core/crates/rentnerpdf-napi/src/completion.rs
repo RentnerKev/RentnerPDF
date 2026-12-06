@@ -1,18 +1,18 @@
-//! Async renders share one event-loop handle. Workers enqueue owned results;
-//! promise creation and settlement run on the environment's JavaScript thread.
+//! One thread-safe function per engine delivers owned results in batches.
+//! Native deferreds stay on the JavaScript thread that created them.
 
-#![forbid(unsafe_code)]
+#![allow(unsafe_code)]
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
+use std::ffi::c_void;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::ptr::null_mut;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use napi::bindgen_prelude::{Buffer, Either, Function, FunctionRef, JsObjectValue, Object};
-use napi::threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode};
-use napi::{Env, Error, Result, Status, sys};
-
-use super::{EngineResult, NativeRenderResult, js_error, render_result};
+use crate::js::{Env, Error, Result, Value, check};
+use crate::{EngineResult, js_error, raw, render_result};
 
 pub(super) enum OutputKind {
     Pdf,
@@ -20,171 +20,329 @@ pub(super) enum OutputKind {
 }
 
 type Rendered = EngineResult<rentnerpdf::RenderOutput>;
-type Signal = ThreadsafeFunction<(), (), (), Status, false, true>;
-type Value = Either<Buffer, NativeRenderResult>;
 
 struct Resolver {
     kind: OutputKind,
-    resolve: FunctionRef<Value, ()>,
-    reject: FunctionRef<Error, ()>,
+    deferred: raw::Deferred,
+    _notifier: Rc<Notifier>,
 }
 
 impl Resolver {
-    fn settle(self, env: &Env, rendered: Rendered) -> Result<()> {
-        let result = rendered
-            .map_err(|error| js_error(env, &error))
-            .and_then(|output| {
-                let value = match self.kind {
-                    OutputKind::Pdf => Either::A(Buffer::from(output.pdf)),
-                    OutputKind::Detailed => Either::B(render_result(output)),
-                };
-                self.resolve.borrow_back(env)?.call(value)
-            });
-        if let Err(error) = result {
-            self.reject.borrow_back(env)?.call(error)?;
-        }
-        Ok(())
-    }
-}
-
-const BATCH_SIZE: usize = 32;
-type Ready = Arc<Mutex<VecDeque<(u64, Rendered)>>>;
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    // These locks protect only standard collection operations and the N-API
-    // handle. No application callback or render runs with either lock held.
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-pub(super) struct Ticket {
-    id: u64,
-    ready: Ready,
-    signal: Arc<Mutex<Signal>>,
-}
-
-impl Ticket {
-    pub(super) fn complete(self, rendered: Rendered) {
-        let notify = {
-            let mut ready = lock(&self.ready);
-            let notify = ready.len().is_multiple_of(BATCH_SIZE);
-            ready.push_back((self.id, rendered));
-            notify
+    fn settle(self, env: &Env<'_>, rendered: Rendered) {
+        let output = catch_unwind(AssertUnwindSafe(|| match rendered {
+            Ok(output) => match self.kind {
+                OutputKind::Pdf => env.buffer(output.pdf),
+                OutputKind::Detailed => render_result(env, output),
+            }
+            .map(|value| (value, true)),
+            Err(error) => js_error(env, &error).map(|value| (value, false)),
+        }))
+        .unwrap_or_else(|_| Err(Error::internal("could not convert the render result")));
+        let value = match output {
+            Ok(value) => Ok(value),
+            Err(error) => error.into_value(env).map(|value| (value, false)),
         };
-        if notify {
-            // Reserve one wakeup for each batch, including a partial final
-            // batch. The unbounded TSFN only refuses calls during shutdown.
-            if lock(&self.signal).call((), ThreadsafeFunctionCallMode::NonBlocking) != Status::Ok {
-                lock(&self.ready).clear();
+        let api = raw::api();
+        let value = value.or_else(|_| {
+            let mut exception = null_mut();
+            // SAFETY: the live callback scope accepts an exception output slot.
+            check(unsafe { (api.napi_get_and_clear_last_exception)(env.raw(), &mut exception) })?;
+            // SAFETY: the successful call supplied the exception or undefined.
+            Ok::<_, Error>((unsafe { Value::from_raw(exception) }, false))
+        });
+        if let Ok((value, resolve)) = value {
+            let finish = if resolve {
+                api.napi_resolve_deferred
+            } else {
+                api.napi_reject_deferred
+            };
+            // SAFETY: this resolver was removed from the originating environment's
+            // pending map. Settlement consumes it, so even on failure we cannot retry.
+            let status = unsafe { finish(env.raw(), self.deferred, value.raw()) };
+            if status != raw::OK {
+                // An undeliverable exception must not block other jobs in this batch.
+                let mut exception = null_mut();
+                // SAFETY: the live callback scope accepts an exception output slot.
+                unsafe { (api.napi_get_and_clear_last_exception)(env.raw(), &mut exception) };
             }
         }
     }
 }
 
-type Pending = Rc<RefCell<HashMap<u64, Resolver>>>;
+const BATCH_SIZE: usize = 32;
 
-pub(super) struct Completions {
-    factory: FunctionRef<(), Object<'static>>,
-    pending: Pending,
-    next_id: Cell<u64>,
-    ready: Ready,
-    signal: Arc<Mutex<Signal>>,
+struct Signal(raw::ThreadsafeFunction);
+
+// SAFETY: Node-API permits using the TSFN handle from native threads. Queue's
+// mutex serializes access to its single native acquisition, including release.
+// Calls requiring an environment are made exclusively on the JavaScript thread.
+unsafe impl Send for Signal {}
+
+#[derive(Default)]
+struct Queue {
+    signal: Option<Signal>,
+    ready: VecDeque<(u64, Rendered)>,
 }
 
-// N-API calls this after its Rust TSFN callback has settled the batch.
-extern "C" fn noop(_: sys::napi_env, _: sys::napi_callback_info) -> sys::napi_value {
-    std::ptr::null_mut()
+impl Queue {
+    fn release_signal(&mut self, abort: bool) {
+        if let Some(Signal(handle)) = self.signal.take() {
+            let mode = if abort {
+                raw::TSFN_ABORT
+            } else {
+                raw::TSFN_RELEASE
+            };
+            // SAFETY: taking the handle consumes our initial acquisition. The
+            // queue mutex excludes all other calls and future calls see None.
+            unsafe { (raw::api().napi_release_threadsafe_function)(handle, mode) };
+        }
+    }
+
+    fn keep_alive(&self, env: &Env<'_>, refer: bool) -> Result<()> {
+        let Some(Signal(handle)) = self.signal else {
+            return Err(Error::internal("render completion queue is closed"));
+        };
+        let api = raw::api();
+        let set_ref = if refer {
+            api.napi_ref_threadsafe_function
+        } else {
+            api.napi_unref_threadsafe_function
+        };
+        // SAFETY: callers are on the originating JavaScript thread and hold the
+        // queue lock, which prevents releasing the handle during this call.
+        check(unsafe { set_ref(env.raw(), handle) })
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    // Queue bookkeeping and nonblocking TSFN operations run under this lock.
+    // No render, JavaScript execution or value conversion holds it.
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+struct Notifier(Arc<Mutex<Queue>>);
+
+impl Drop for Notifier {
+    fn drop(&mut self) {
+        // The engine and all its deferreds have finished using the signal.
+        lock(&self.0).release_signal(false);
+    }
+}
+
+pub(super) struct Ticket {
+    id: Option<u64>,
+    queue: Arc<Mutex<Queue>>,
+}
+
+impl Ticket {
+    pub(super) fn complete(mut self, rendered: Rendered) {
+        if let Some(id) = self.id.take() {
+            self.enqueue(id, rendered);
+        }
+    }
+
+    fn enqueue(&self, id: u64, rendered: Rendered) {
+        let mut queue = lock(&self.queue);
+        let Some(Signal(handle)) = queue.signal else {
+            return;
+        };
+        let notify = queue.ready.len().is_multiple_of(BATCH_SIZE);
+        queue.ready.push_back((id, rendered));
+        if notify {
+            // SAFETY: the lock protects the shared TSFN acquisition. Each wakeup
+            // has null data, so it needs no disposal if JS is no longer callable.
+            let status = unsafe {
+                (raw::api().napi_call_threadsafe_function)(
+                    handle,
+                    null_mut(),
+                    raw::TSFN_NONBLOCKING,
+                )
+            };
+            if status == raw::CLOSING {
+                // A closing return consumes the acquisition, so there is no release.
+                queue.signal = None;
+                queue.ready.clear();
+            }
+        }
+    }
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        if let Some(id) = self.id.take() {
+            self.enqueue(
+                id,
+                Err(rentnerpdf::Error::new(
+                    rentnerpdf::ErrorCode::Internal,
+                    "render job ended before reporting its result",
+                )),
+            );
+        }
+    }
+}
+
+struct Local {
+    pending: RefCell<HashMap<u64, Resolver>>,
+    next_id: Cell<u64>,
+    cleanup_hook: Cell<bool>,
+    queue: Arc<Mutex<Queue>>,
+}
+
+pub(super) struct Completions {
+    local: Rc<Local>,
+    notifier: Rc<Notifier>,
+}
+
+unsafe extern "C" fn deliver(env: raw::Env, _: raw::Value, context: *mut c_void, _: *mut c_void) {
+    if env.is_null() {
+        return;
+    }
+    // SAFETY: the TSFN owns an Rc<Local> at callback entry. Keep another
+    // reference while delivery may release the last notifier. A non-null env
+    // denotes an active callback scope on the owning JavaScript thread.
+    let (local, env) = unsafe {
+        let context = context.cast::<Local>();
+        Rc::increment_strong_count(context);
+        (Rc::from_raw(context), Env::from_raw(env))
+    };
+    let batch = {
+        let mut queue = lock(&local.queue);
+        let count = queue.ready.len().min(BATCH_SIZE);
+        queue.ready.drain(..count).collect::<Vec<_>>()
+    };
+    for (id, rendered) in batch {
+        // Release the borrow before conversion/settlement, which may reenter JS.
+        let resolver = local.pending.borrow_mut().remove(&id);
+        if let Some(resolver) = resolver {
+            resolver.settle(&env, rendered);
+        }
+    }
+    if local.pending.borrow().is_empty() {
+        let _ = lock(&local.queue).keep_alive(&env, false);
+    }
+}
+
+unsafe extern "C" fn cleanup(context: *mut c_void) {
+    // SAFETY: the registered cleanup hook owns exactly one Rc strong count.
+    let local = unsafe { Rc::from_raw(context.cast::<Local>()) };
+    local.cleanup_hook.set(false);
+    let mut queue = lock(&local.queue);
+    // The host runs cleanup on the owning thread before tearing down the env.
+    // Serialize the last release with workers that may still be rendering.
+    queue.release_signal(true);
+    queue.ready.clear();
+    drop(queue);
+    // Deferreds can only be settled with a live JS callback scope.
+    local.pending.borrow_mut().clear();
+}
+
+unsafe extern "C" fn finalize(env: raw::Env, context: *mut c_void, _: *mut c_void) {
+    // SAFETY: finalization consumes the TSFN's Rc on its originating thread.
+    let local = unsafe { Rc::from_raw(context.cast::<Local>()) };
+    if local.cleanup_hook.get() && !env.is_null() {
+        // SAFETY: this environment and context are the pair passed at registration.
+        let status =
+            unsafe { (raw::api().napi_remove_env_cleanup_hook)(env, Some(cleanup), context) };
+        if status == raw::OK {
+            local.cleanup_hook.set(false);
+            // SAFETY: removal transfers back the Rc count that belonged to the hook.
+            unsafe { drop(Rc::from_raw(context.cast::<Local>())) };
+        }
+    }
 }
 
 impl Completions {
-    pub(super) fn new(env: &Env) -> Result<Self> {
-        let promise: Function<(), ()> = env.get_global()?.get_named_property("Promise")?;
-        let factory: Function<(), Object> = promise.get_named_property("withResolvers")?;
-        let factory = factory.bind(promise)?.create_ref()?;
-
-        let pending = Pending::default();
-        let ready = Ready::default();
-        // The TSFN owns its callback until finalization. A weak back-reference
-        // lets it unref after the last result without keeping itself alive.
-        let backref = Rc::new(std::cell::OnceCell::<Weak<Mutex<Signal>>>::new());
-        let signal = env
-            .create_function::<(), ()>("rentnerPdfCompletion", noop)?
-            .build_threadsafe_function::<()>()
-            .weak::<true>()
-            .callee_handled::<false>()
-            .build_callback({
-                let pending = Rc::clone(&pending);
-                let ready = Arc::clone(&ready);
-                let backref = Rc::clone(&backref);
-                let mut batch = Vec::new();
-                move |ctx| {
-                    {
-                        let mut ready = lock(&ready);
-                        let count = ready.len().min(BATCH_SIZE);
-                        batch.extend(ready.drain(..count));
-                    }
-                    // Release both the borrow and the queue lock before
-                    // converting values or calling any JavaScript function.
-                    let mut first_failure = None;
-                    for (id, rendered) in batch.drain(..) {
-                        let resolver = pending.borrow_mut().remove(&id);
-                        if let Some(resolver) = resolver
-                            && let Err(error) = resolver.settle(&ctx.env, rendered)
-                        {
-                            first_failure.get_or_insert(error);
-                        }
-                    }
-                    if pending.borrow().is_empty()
-                        && let Some(signal) = backref.get().and_then(Weak::upgrade)
-                    {
-                        // Cloning an Arc does not change libuv's keep-alive flag.
-                        #[allow(deprecated)]
-                        lock(&signal).unref(&ctx.env)?;
-                    }
-                    first_failure.map_or(Ok(()), Err)
-                }
-            })?;
-        let signal = Arc::new(Mutex::new(signal));
-        backref.get_or_init(|| Arc::downgrade(&signal));
-        Ok(Self {
-            factory,
-            pending,
+    pub(super) fn new(env: &Env<'_>) -> Result<Self> {
+        let name = env.string("rentnerPdfCompletion")?;
+        let queue = Arc::new(Mutex::new(Queue::default()));
+        let local = Rc::new(Local {
+            pending: RefCell::default(),
             next_id: Cell::new(0),
-            ready,
-            signal,
-        })
+            cleanup_hook: Cell::new(false),
+            queue: Arc::clone(&queue),
+        });
+        let notifier = Rc::new(Notifier(queue));
+        let context = Rc::into_raw(Rc::clone(&local)).cast_mut().cast();
+        let mut handle = null_mut();
+        let api = raw::api();
+        // SAFETY: a custom call callback allows a null JS function. A successful
+        // call transfers one Rc count to the TSFN's finalizer on this thread.
+        let status = unsafe {
+            (api.napi_create_threadsafe_function)(
+                env.raw(),
+                null_mut(),
+                null_mut(),
+                name.raw(),
+                0,
+                1,
+                context,
+                Some(finalize),
+                context,
+                Some(deliver),
+                &mut handle,
+            )
+        };
+        if let Err(error) = check(status) {
+            // SAFETY: failed creation did not transfer ownership to the runtime.
+            unsafe { drop(Rc::from_raw(context.cast::<Local>())) };
+            return Err(error);
+        }
+        lock(&local.queue).signal = Some(Signal(handle));
+        let hook_context = Rc::into_raw(Rc::clone(&local)).cast_mut().cast();
+        // SAFETY: register after TSFN creation so cleanup runs before the host's
+        // TSFN cleanup. A successful registration owns the extra Rc count.
+        let status =
+            unsafe { (api.napi_add_env_cleanup_hook)(env.raw(), Some(cleanup), hook_context) };
+        if let Err(error) = check(status) {
+            // SAFETY: failed registration did not take ownership of the hook count.
+            unsafe { drop(Rc::from_raw(hook_context.cast::<Local>())) };
+            return Err(error);
+        }
+        local.cleanup_hook.set(true);
+        lock(&local.queue).keep_alive(env, false)?;
+        Ok(Self { local, notifier })
     }
 
     pub(super) fn register<'env>(
         &self,
-        env: &'env Env,
+        env: &Env<'env>,
         kind: OutputKind,
-    ) -> Result<(Ticket, Object<'env>)> {
-        let capability = self.factory.borrow_back(env)?.call(())?;
-        let promise = capability.get_named_property("promise")?;
-        let resolve: Function<Value, ()> = capability.get_named_property("resolve")?;
-        let reject: Function<Error, ()> = capability.get_named_property("reject")?;
-        let resolver = Resolver {
-            kind,
-            resolve: resolve.create_ref()?,
-            reject: reject.create_ref()?,
-        };
-        let id = self.next_id.get();
+    ) -> Result<(Ticket, Value<'env>)> {
+        let id = self.local.next_id.get();
         let next = id
             .checked_add(1)
-            .ok_or_else(|| Error::from_reason("render id exhausted"))?;
-        if self.pending.borrow().is_empty() {
-            #[allow(deprecated)]
-            lock(&self.signal).refer(env)?;
+            .ok_or_else(|| Error::internal("render id exhausted"))?;
+        self.local.next_id.set(next);
+        if self.local.pending.borrow().is_empty() {
+            lock(&self.local.queue).keep_alive(env, true)?;
         }
-        self.next_id.set(next);
-        self.pending.borrow_mut().insert(id, resolver);
+        let mut deferred = null_mut();
+        let mut promise = null_mut();
+        // SAFETY: this is the owning JS thread and both outputs are writable.
+        let status =
+            unsafe { (raw::api().napi_create_promise)(env.raw(), &mut deferred, &mut promise) };
+        if let Err(error) = check(status) {
+            if self.local.pending.borrow().is_empty() {
+                let _ = lock(&self.local.queue).keep_alive(env, false);
+            }
+            return Err(error);
+        }
+        self.local.pending.borrow_mut().insert(
+            id,
+            Resolver {
+                kind,
+                deferred,
+                _notifier: Rc::clone(&self.notifier),
+            },
+        );
+        // SAFETY: Node-API created the promise in this environment's active scope.
+        let promise = unsafe { Value::from_raw(promise) };
         Ok((
             Ticket {
-                id,
-                ready: Arc::clone(&self.ready),
-                signal: Arc::clone(&self.signal),
+                id: Some(id),
+                queue: Arc::clone(&self.local.queue),
             },
             promise,
         ))

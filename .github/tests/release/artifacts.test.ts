@@ -100,7 +100,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         contents['package/LICENSE'] = readFileSync('LICENSE', 'utf8')
         contents['package/package.json'] = JSON.stringify(expected)
         const platforms = await Promise.all(
-            manifest.napi.targets.map(async (triple) => {
+            manifest.native.targets.map(async (triple) => {
                 const platform = nativePackageManifest(
                     manifest,
                     nativeTarget(triple),

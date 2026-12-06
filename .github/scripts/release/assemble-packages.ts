@@ -232,7 +232,7 @@ export function selectNativeInputs(
     const binaries = new Map(paths.map((path) => [basename(path), path]))
     if (binaries.size !== paths.length)
         throw new Error('Duplicate native build output')
-    const selected = rootManifest.napi.targets.flatMap((triple) => {
+    const selected = rootManifest.native.targets.flatMap((triple) => {
         const target = nativeTarget(triple)
         const file = binaryFileName(rootManifest, target)
         const source = binaries.get(file)

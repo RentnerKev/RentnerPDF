@@ -8,7 +8,7 @@ export type NativeBinding = typeof import('./binding.generated.js')
 export interface NativeLoadOptions {
     /** Absolute path to a `.node` file that is tried first (development override). */
     libraryPath?: string | undefined
-    /** napi-rs target name such as `linux-x64-gnu`; detected when omitted. */
+    /** Native package platform name such as `linux-x64-gnu`; detected when omitted. */
     target?: string | undefined
 }
 
@@ -18,7 +18,7 @@ const nativeTargetPattern =
 let cachedBinding: NativeBinding | undefined
 
 /**
- * Returns the napi-rs target name for a platform, for example `linux-x64-musl`,
+ * Returns the native package platform name, for example `linux-x64-musl`,
  * or `undefined` when RentnerPDF ships no native binary for it.
  */
 export function nativeTargetName(

@@ -62,11 +62,6 @@ const embeddedAssetLicenses: Readonly<Record<string, AssetLicense>> = {
 const missingRegistryLicenses: Readonly<
     Record<string, readonly [string, string]>
 > = {
-    'napi@3.16.3': ['7c3a64925749715400e29d51c36395a9d4ed3783', 'napi-rs.txt'],
-    'napi-sys@3.4.1': [
-        'd9cb526c15e63ba30e06b4d169068c9854180595',
-        'napi-rs.txt',
-    ],
     'taffy@0.16.1': ['d0ab9cf7344d702d2d24774d31e5237bde989c14', 'taffy.txt'],
 }
 
