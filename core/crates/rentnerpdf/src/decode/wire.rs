@@ -52,10 +52,14 @@ impl ReadError {
         }
     }
 
+    #[cold]
+    #[inline(never)]
     pub(crate) fn field(self, field: &str) -> Self {
         self.prepend(field, PathLead::Field)
     }
 
+    #[cold]
+    #[inline(never)]
     pub(crate) fn index(self, index: usize) -> Self {
         self.prepend(&format!("[{index}]"), PathLead::Index)
     }
@@ -109,6 +113,25 @@ macro_rules! json_token {
     };
 }
 
+pub(crate) struct StructMember<'a> {
+    name: Cow<'a, str>,
+    index: Option<usize>,
+}
+
+impl StructMember<'_> {
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn locate(&self, error: ReadError) -> ReadError {
+        match self.index {
+            Some(index) => error.index(index),
+            None => error.field(&self.name),
+        }
+    }
+}
 /// A source cursor. An enclosing object or array owns the separator state
 /// while its callback reads members. Scalars are consumed one at a time.
 #[derive(Clone, Copy)]
@@ -161,6 +184,8 @@ impl<'a> Reader<'a> {
 
     /// A custom validation error after a complete value uses the position of
     /// the closing delimiter when the value was the last member.
+    #[cold]
+    #[inline(never)]
     pub(crate) fn value_error(&self, message: impl Into<String>) -> ReadError {
         let mut error = self.error(message);
         error.skip_next = match self.peek() {
@@ -173,6 +198,8 @@ impl<'a> Reader<'a> {
         }
         error
     }
+    #[cold]
+    #[inline(never)]
     fn syntax(&self, message: &'static str) -> ReadError {
         // Use the JSON reader's diagnostics when it recognizes the failure.
         if let Err(error) = serde_json::from_slice::<&RawValue>(self.input) {
@@ -182,6 +209,8 @@ impl<'a> Reader<'a> {
         ReadError::new(message.into(), offset, true)
     }
 
+    #[cold]
+    #[inline(never)]
     pub(crate) fn expected(&self, expected: &str) -> ReadError {
         let start = self.position();
         let mut probe = *self;
@@ -212,6 +241,73 @@ impl<'a> Reader<'a> {
             probe.offset.max(start + 1),
             false,
         )
+    }
+    /// Named and positional structs share the member loop and call the
+    /// type-specific conversion only for a supplied field.
+    #[inline(never)]
+    pub(crate) fn structure(
+        &mut self,
+        names: &'static [&'static str],
+        type_name: &'static str,
+        read: &mut dyn FnMut(&mut Self, StructMember<'a>) -> Result<(), ReadError>,
+    ) -> Result<(), ReadError> {
+        let (open, close) = match self.peek() {
+            Some(b'{') => (b'{', b'}'),
+            Some(b'[') => (b'[', b']'),
+            _ => return Err(self.expected(&format!("struct {type_name}"))),
+        };
+        self.container(open, close, "a struct", |reader| {
+            let mut index = 0;
+            loop {
+                let member = if open == b'{' {
+                    let Some(name) = reader.next_field()? else {
+                        break;
+                    };
+                    StructMember { name, index: None }
+                } else {
+                    if !reader.next_item()? {
+                        break;
+                    }
+                    let Some(&name) = names.get(index) else {
+                        return Err(reader.error(format!(
+                            "invalid length {}, expected struct {type_name}",
+                            index + 1
+                        )));
+                    };
+                    let member = StructMember {
+                        name: Cow::Borrowed(name),
+                        index: Some(index),
+                    };
+                    index += 1;
+                    member
+                };
+                read(reader, member)?;
+            }
+            Ok(())
+        })
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn duplicate_field(&self, field: &str) -> ReadError {
+        self.error(format!("duplicate field `{field}`"))
+            .field(field)
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn unknown_field(&self, field: &str, names: &[&str]) -> ReadError {
+        self.error(format!(
+            "unknown field `{field}`, expected one of {}",
+            names.join(", ")
+        ))
+        .field(field)
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn missing_field(&self, field: &str) -> ReadError {
+        self.error(format!("missing field `{field}`"))
     }
     pub(crate) fn object<T>(
         &mut self,
@@ -420,6 +516,8 @@ impl<'a> Reader<'a> {
     }
 }
 
+#[cold]
+#[inline(never)]
 fn json_error(input: &[u8], start: usize, error: serde_json::Error) -> ReadError {
     let position = format!(" at line {} column {}", error.line(), error.column());
     let message = error.to_string();
@@ -443,6 +541,7 @@ fn json_error(input: &[u8], start: usize, error: serde_json::Error) -> ReadError
 macro_rules! scalar {
     ($($type:ty),+ $(,)?) => {$(
         impl ReadJson for $type {
+            #[inline(never)]
             fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
                 json_token!(reader, $type)
             }
@@ -453,6 +552,7 @@ macro_rules! scalar {
 scalar!(bool, f32, f64, i32, i64, u8, u16, u32, u64, usize);
 
 impl ReadJson for String {
+    #[inline(never)]
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
         reader.string().map(Cow::into_owned)
     }
@@ -515,46 +615,21 @@ macro_rules! wire_struct {
             fn read(
                 reader: &mut $crate::decode::wire::Reader<'_>,
             ) -> Result<Self, $crate::decode::wire::ReadError> {
+                const FIELDS: &[&str] = &[$($name),*];
                 $(let mut $field = None;)*
-                match reader.peek() {
-                    Some(b'{') => reader.object(|reader| {
-                        while let Some(key) = reader.next_field()? {
-                            match key.as_ref() {
-                                $($name => {
-                                    if $field.is_some() {
-                                        return Err(reader.error(concat!("duplicate field `", $name, "`"))
-                                            .field($name));
-                                    }
-                                    $field = Some($crate::decode::wire::wire_field!(reader, $mode)
-                                        .map_err(|error| error.field($name))?);
-                                })*
-                                _ => return Err(reader.error(format!(
-                                    "unknown field `{key}`, expected one of {}",
-                                    [$($name),*].join(", ")
-                                )).field(&key)),
+                reader.structure(FIELDS, stringify!($type), &mut |reader, member| {
+                    match member.name() {
+                        $($name => {
+                            if $field.is_some() {
+                                return Err(reader.duplicate_field($name));
                             }
-                        }
-                        Ok(())
-                    })?,
-                    Some(b'[') => reader.array(|reader| {
-                        let mut index = 0;
-                        $(
-                            if reader.next_item()? {
-                                $field = Some($crate::decode::wire::wire_field!(reader, $mode)
-                                    .map_err(|error| error.index(index))?);
-                                index += 1;
-                            }
-                        )*
-                        if reader.next_item()? {
-                            return Err(reader.error(format!(
-                                "invalid length {}, expected struct {}",
-                                index + 1, stringify!($type)
-                            )));
-                        }
-                        Ok(())
-                    })?,
-                    _ => return Err(reader.expected(concat!("struct ", stringify!($type)))),
-                }
+                            $field = Some($crate::decode::wire::wire_field!(reader, $mode)
+                                .map_err(|error| member.locate(error))?);
+                        })*
+                        name => return Err(reader.unknown_field(name, FIELDS)),
+                    }
+                    Ok(())
+                })?;
                 Ok(Self {
                     $($field: $crate::decode::wire::wire_default!(reader, $field, $name, $mode)),*
                 })
@@ -562,7 +637,6 @@ macro_rules! wire_struct {
         }
     };
 }
-
 macro_rules! wire_field {
     ($reader:ident, optional) => {
         if $reader.peek() == Some(b'n') {
@@ -580,7 +654,7 @@ macro_rules! wire_field {
 
 macro_rules! wire_default {
     ($reader:ident, $field:ident, $name:literal, required) => {
-        $field.ok_or_else(|| $reader.error(concat!("missing field `", $name, "`")))?
+        $field.ok_or_else(|| $reader.missing_field($name))?
     };
     ($reader:ident, $field:ident, $name:literal, $mode:ident) => {
         $field.unwrap_or_default()
