@@ -60,6 +60,16 @@ export const wasmFiles = [
 const packageVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 export const npmPackageName = '@rentnerkev/pdf'
+export const maxTarballBytes = 64 * 1024 * 1024
+
+export function nativePackageName(target: NativeTarget): string {
+    return `${npmPackageName}-${target.name}`
+}
+
+export const releasePackageNames = [
+    npmPackageName,
+    ...nativeTargets.map(nativePackageName),
+]
 
 /**
  * License files every package ships: the project license and the notices for
@@ -69,8 +79,7 @@ export const thirdPartyNoticesFile = 'THIRD_PARTY_NOTICES.md'
 export const legalFiles = ['LICENSE', thirdPartyNoticesFile] as const
 
 /**
- * Guides every package ships; the `/ai` entry reads exactly these files from
- * the installed package.
+ * The main package's `/ai` entry reads these installed guides.
  */
 export const documentationFiles = ['README.md', 'docs/usage.md'] as const
 
@@ -120,6 +129,9 @@ export function validRootManifest(value: unknown): value is RootManifest {
         typeof value.description === 'string' &&
         value.license === 'MIT' &&
         isRecord(value.repository) &&
+        value.repository.type === 'git' &&
+        value.repository.url ===
+            'git+https://github.com/RentnerKev/RentnerPDF.git' &&
         typeof value.homepage === 'string' &&
         isRecord(value.bugs) &&
         isRecord(value.publishConfig) &&
@@ -136,7 +148,9 @@ export function validRootManifest(value: unknown): value is RootManifest {
 }
 
 /** Publishable manifest derived from the private source manifest. */
-export function releasePackageManifest(raw: Record<string, unknown>) {
+export function releasePackageManifest(
+    raw: Record<string, unknown>,
+): Record<string, unknown> {
     if (
         !validRootManifest(raw) ||
         raw.private !== true ||
@@ -148,11 +162,7 @@ export function releasePackageManifest(raw: Record<string, unknown>) {
         throw new Error(
             'Expected the private source manifest and all native targets',
         )
-    for (const field of [
-        'dependencies',
-        'optionalDependencies',
-        'peerDependencies',
-    ]) {
+    for (const field of ['dependencies', 'peerDependencies']) {
         const dependencies = raw[field]
         if (
             isRecord(dependencies) &&
@@ -161,9 +171,17 @@ export function releasePackageManifest(raw: Record<string, unknown>) {
             )
         )
             throw new Error(
-                'All RentnerPDF engines must ship in @rentnerkev/pdf',
+                'Platform dependencies are generated only for the published manifest',
             )
     }
+    if (
+        raw.optionalDependencies !== undefined &&
+        (!isRecord(raw.optionalDependencies) ||
+            Object.keys(raw.optionalDependencies).length > 0)
+    )
+        throw new Error(
+            'Platform dependencies are generated only for the published manifest',
+        )
     const {
         private: _private,
         scripts: _scripts,
@@ -172,7 +190,30 @@ export function releasePackageManifest(raw: Record<string, unknown>) {
         packageManager: _packageManager,
         ...published
     } = raw
-    return published
+    const optionalDependencies = Object.fromEntries(
+        nativeTargets.map((target) => [nativePackageName(target), raw.version]),
+    )
+    return { ...published, optionalDependencies }
+}
+
+export function nativePackageManifest(
+    root: RootManifest,
+    target: NativeTarget,
+) {
+    const binary = binaryFileName(root, target)
+    return {
+        name: nativePackageName(target),
+        version: root.version,
+        description: `RentnerPDF native engine for ${target.name}`,
+        license: root.license,
+        repository: root.repository,
+        publishConfig: root.publishConfig,
+        main: binary,
+        files: [binary, ...legalFiles],
+        os: [target.os],
+        cpu: [target.cpu],
+        ...(target.libc ? { libc: [target.libc] } : {}),
+    }
 }
 
 export function validPackageIndex(
@@ -180,19 +221,25 @@ export function validPackageIndex(
 ): value is PackageIndexEntry[] {
     return (
         Array.isArray(value) &&
-        value.length === 1 &&
+        value.length > 0 &&
+        value.length <= releasePackageNames.length &&
         value.every(
             (entry) =>
                 isRecord(entry) &&
-                entry.name === npmPackageName &&
+                typeof entry.name === 'string' &&
+                releasePackageNames.includes(entry.name) &&
                 typeof entry.version === 'string' &&
                 packageVersion.test(entry.version) &&
                 typeof entry.file === 'string' &&
-                /^[\w.@-]+\.tgz$/.test(entry.file) &&
+                entry.file ===
+                    `${entry.name.slice(1).replace('/', '-')}-${entry.version}.tgz` &&
                 isRecord(entry.manifest) &&
                 entry.manifest.name === entry.name &&
                 entry.manifest.version === entry.version,
-        )
+        ) &&
+        value.some((entry) => entry.name === npmPackageName) &&
+        new Set(value.map((entry) => entry.name)).size === value.length &&
+        new Set(value.map((entry) => entry.version)).size === 1
     )
 }
 

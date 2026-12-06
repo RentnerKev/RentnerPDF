@@ -6,17 +6,29 @@ import { loadInvoice } from '../pdf/invoice-data.ts'
 // The app's tokens, read at build time: the server output needs no CSS files.
 import appCss from '../styles.css?raw'
 
-let engine: Promise<Engine> | undefined
+type Backend = 'auto' | 'wasm'
 
-/** One engine per server process; fonts, theme and caches are reused. */
-const pdfEngine = (): Promise<Engine> =>
-    (engine ??= createEngine({
-        theme: themeFromCss(appCss, { source: 'src/styles.css' }),
-    }))
+const engines = new Map<Backend, Promise<Engine>>()
+
+/** Reuses each backend's engine, fonts, theme and caches. */
+function pdfEngine(backend: Backend): Promise<Engine> {
+    let engine = engines.get(backend)
+    if (engine === undefined) {
+        engine = createEngine({
+            backend,
+            theme: themeFromCss(appCss, { source: 'src/styles.css' }),
+        })
+        engines.set(backend, engine)
+    }
+    return engine
+}
 
 /** Renders the invoice and answers with the PDF. */
-export async function invoicePdfResponse(number: string): Promise<Response> {
-    const current = await pdfEngine()
+export async function invoicePdfResponse(
+    number: string,
+    backend: Backend = 'auto',
+): Promise<Response> {
+    const current = await pdfEngine(backend)
     const result = await renderToPdfDetailed(
         createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
         { engine: current, timeoutMs: 10_000 },

@@ -6,15 +6,33 @@ import {
     smokeSource,
 } from '../../scripts/ci/consumer-smoke.ts'
 
-test('both smokes use engines bundled inside the same package', () => {
-    expect(smokeSource(false)).toContain('dist/native/rentnerpdf.')
-    expect(smokeSource(true)).toContain('@rentnerkev/pdf/wasm-binary')
+test('the installed package resolves its own optional native dependency', () => {
+    const native = smokeSource('native')
+    expect(native).toContain('createRequire(new URL(entry))')
+    expect(native).toContain('bindings.size !== 1')
+    expect(native).toContain('Main package contains native binaries')
+    expect(native).toContain("auto.backend !== 'native'")
+    expect(smokeSource('native', true)).toContain(
+        'Platform package is visible outside its owning package',
+    )
+    expect(smokeSource('wasm')).toContain('@rentnerkev/pdf/wasm-binary')
+})
+
+test('omitted and foreign optional packages exercise auto and forced native', () => {
+    for (const mode of ['omit-optional', 'foreign'] as const) {
+        const source = smokeSource(mode)
+        expect(source).toContain('bindings.size !== 0')
+        expect(source).toContain("auto.backend !== 'wasm'")
+        expect(source).toContain("createEngine({ backend: 'native' })")
+    }
 })
 
 test('pins the package manager versions', () => {
     expect(installCommand('npm')[0]).toBe('npm')
     expect(installCommand('pnpm')[1]).toMatch(/^pnpm@\d+\.\d+\.\d+$/)
     expect(installCommand('yarn')[1]).toMatch(/^yarn@\d+\.\d+\.\d+$/)
+    expect(installCommand('npm', true)).toContain('--omit=optional')
+    expect(installCommand('bun', true)).toContain('--omit=optional')
 })
 
 test('routes only the @rentnerkev scope to the local registry', () => {
@@ -38,7 +56,7 @@ test('routes only the @rentnerkev scope to the local registry', () => {
 })
 
 test('the WebAssembly smoke also renders through the worker from the root', () => {
-    const wasm = smokeSource(true)
+    const wasm = smokeSource('wasm')
     expect(wasm).toContain(
         "import { createEngine, createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf'",
     )
@@ -48,15 +66,15 @@ test('the WebAssembly smoke also renders through the worker from the root', () =
     expect(wasm).toContain('createWorkerEngine({ worker: channel.port1,')
     expect(wasm).toContain('await worker.close()')
     expect(wasm).toContain("error.code !== 'ENGINE_CLOSED'")
-    expect(smokeSource(false)).not.toContain('@rentnerkev/pdf/worker')
+    expect(smokeSource('native')).not.toContain('@rentnerkev/pdf/worker')
 })
 
 test('both smokes check Engine.version against the package version', () => {
-    const native = smokeSource(false)
+    const native = smokeSource('native')
     expect(native).toContain("createEngine({ backend: 'native' })")
     expect(native).toContain('engine.version')
     expect(native).not.toContain('engineVersion')
-    const wasm = smokeSource(true)
+    const wasm = smokeSource('wasm')
     expect(wasm).toContain('const actual = engine.version')
     expect(wasm).toContain('actual !== process.argv[2]')
     expect(wasm).toContain('worker.version !== actual')
@@ -74,11 +92,13 @@ test('Deno runs the smoke with only the permissions the engine needs', () => {
         'smoke.mjs',
     ])
     expect(runtimeCommand('deno', true)).not.toContain('--allow-ffi')
-    for (const wasm of [false, true]) {
-        const source = smokeSource(wasm)
+    for (const mode of ['native', 'wasm'] as const) {
+        const source = smokeSource(mode)
         expect(source).toContain("import process from 'node:process'")
         expect(source).toContain("import.meta.resolve('@rentnerkev/pdf')")
         expect(source).toContain("entry.endsWith('/dist/index.js')")
     }
-    expect(smokeSource(true)).toContain("import { Buffer } from 'node:buffer'")
+    expect(smokeSource('wasm')).toContain(
+        "import { Buffer } from 'node:buffer'",
+    )
 })

@@ -385,6 +385,13 @@ export function verifyEngineNotices(
             throw new Error(
                 `Missing packaged third-party notices for ${target}`,
             )
+    const engineRows = appendix
+        .split('\n')
+        .filter((line) => /^\| `[^`]+` \| `[^`]+` \|$/.test(line))
+    if (engineRows.length !== targets.length)
+        throw new Error(
+            'Unexpected packaged engine targets in third-party notices',
+        )
     if (!rows.has('### Cargo license text 1'))
         throw new Error('Missing packaged Cargo license texts')
 }

@@ -1,10 +1,10 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { npmPackageName, releasePackageNames } from '../release/packages.ts'
 
 // What a framework's server output (Nitro's `.output/server`, Next.js'
 // `.next/standalone`) carries of `@rentnerkev/pdf` after file tracing:
-// the fonts, the WebAssembly engine as fallback and the native bindings,
-// all of them or only the deployment target's.
+// the fonts, the WebAssembly engine and the deployment target's addon.
 
 /** A file of a server output and its size in bytes. */
 export interface OutputFile {
@@ -12,70 +12,72 @@ export interface OutputFile {
     readonly size: number
 }
 
-/** All files below `directory`, with their sizes. */
+/** All physical files below `directory`, without following package aliases. */
 export function outputFiles(directory: string): OutputFile[] {
-    return readdirSync(directory, { withFileTypes: true, recursive: true })
-        .filter((entry) => entry.isFile())
-        .map((entry) => {
-            const path = join(entry.parentPath, entry.name)
-            return { path, size: statSync(path).size }
-        })
+    // Bun's recursive readdir follows directory junctions on Windows, even
+    // though its directory entries correctly identify them as symlinks.
+    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(directory, entry.name)
+        if (entry.isDirectory()) return outputFiles(path)
+        if (entry.isFile()) return [{ path, size: statSync(path).size }]
+        return []
+    })
 }
 
-const packageFile = /[\\/]@rentnerkev[\\/]pdf[\\/](.+)$/
-
-/** The package's files in an output, by path inside the package, with sizes. */
-export function packageFiles(
-    files: readonly OutputFile[],
-): Map<string, number> {
-    const found = new Map<string, number>()
-    for (const { path, size } of files) {
-        const inside = packageFile.exec(path)?.[1]?.replaceAll('\\', '/')
-        if (inside !== undefined) found.set(inside, size)
-    }
-    return found
-}
-
-const nativeBinding = /^dist\/native\/rentnerpdf\.([\w-]+)\.node$/
-
-/** What a server output holds of the package. */
-export interface TracedPackage {
-    /** The napi-rs targets of the native bindings, sorted. */
-    readonly targets: string[]
-    /** Bytes of all package files in the output. */
-    readonly bytes: number
-}
+const nativeBinding = /^rentnerpdf\.[\w-]+\.node$/
+const packageFile = /^(.*\/node_modules\/)(@rentnerkev\/[^/]+)\/(.+)$/
+const releasePackages = new Set(releasePackageNames)
 
 /**
- * Checks the package files of a server output: the fonts, the WebAssembly
- * engine and the host's native binding must be there; with `only`, no
- * other native binding may be.
+ * Checks the traced main package, the host's single native package and
+ * the placement of its addon. Returns the total size of the traced packages.
  */
 export function checkTracedPackage(
-    files: ReadonlyMap<string, number>,
+    files: readonly OutputFile[],
     host: string,
-    only?: string,
-): TracedPackage {
-    const targets = [...files.keys()]
-        .flatMap((path) => nativeBinding.exec(path)?.[1] ?? [])
-        .toSorted()
+): number {
+    const hostPackage = `${npmPackageName}-${host}`
+    const hostBinding = `rentnerpdf.${host}.node`
+    const nativeRoots = new Set<string>()
+    const addons: string[] = []
+    const found = new Set<string>()
+    let bytes = 0
+    for (const { path, size } of files) {
+        const normalized = path.replaceAll('\\', '/')
+        const [, modules, name, inside] = packageFile.exec(normalized) ?? []
+        if (nativeBinding.test(normalized.split('/').at(-1) ?? ''))
+            addons.push(normalized)
+        if (
+            modules === undefined ||
+            name === undefined ||
+            !releasePackages.has(name)
+        )
+            continue
+        if (name !== npmPackageName) nativeRoots.add(`${modules}${name}`)
+        found.add(`${name}/${inside}`)
+        bytes += size
+    }
+
     const required = [
-        'dist/fonts/NotoSans-Regular.ttf',
-        'dist/wasm/pkg/rentnerpdf_wasm.js',
-        'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
-        `dist/native/rentnerpdf.${host}.node`,
+        `${npmPackageName}/package.json`,
+        `${npmPackageName}/dist/fonts/NotoSans-Regular.ttf`,
+        `${npmPackageName}/dist/wasm/pkg/rentnerpdf_wasm.js`,
+        `${npmPackageName}/dist/wasm/pkg/rentnerpdf_wasm_bg.wasm`,
+        `${hostPackage}/package.json`,
+        `${hostPackage}/${hostBinding}`,
     ]
-    const missing = required.filter((path) => !files.has(path))
+    const missing = required.filter((path) => !found.has(path))
     if (missing.length > 0)
+        throw new Error(`The server output lacks ${missing.join(', ')}`)
+    if (nativeRoots.size !== 1)
         throw new Error(
-            `The server output lacks ${missing.map((path) => `@rentnerkev/pdf/${path}`).join(', ')}`,
+            `Expected only the ${hostPackage} native package; found ${[...nativeRoots].join(', ')}`,
         )
-    if (only !== undefined && targets.join() !== only)
+    if (addons.length !== 1)
         throw new Error(
-            `The server output has the native bindings ${targets.join(', ')}; expected only ${only}`,
+            `Expected only ${hostPackage}/${hostBinding}; found ${addons.join(', ')}`,
         )
-    const bytes = [...files.values()].reduce((sum, size) => sum + size, 0)
-    return { targets, bytes }
+    return bytes
 }
 
 /** A size in megabytes with one decimal. */

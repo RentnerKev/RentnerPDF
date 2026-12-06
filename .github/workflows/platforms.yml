@@ -1,7 +1,7 @@
 name: Platforms
 
 # Distribution proof: builds every native target and WebAssembly, then installs
-# the single tarball from a local registry on the platform runners (Node.js,
+# the staged packages from a local registry on the platform runners (Node.js,
 # Bun, Deno), in the TanStack Start fixture (D-23), in the Next.js fixture, in
 # the Cloudflare Workers fixture, which runs in local workerd, and in the Vite
 # preview fixture, which runs in Chromium and Firefox.
@@ -264,10 +264,10 @@ jobs:
                   path: artifacts/wasm
                   digest-mismatch: error
 
-            - name: Pack the npm package with all engines
+            - name: Pack the SDK and six native platform packages
               run: bun .github/scripts/release/assemble-packages.ts --native artifacts/native --wasm artifacts/wasm --out packages --require-all
 
-            - name: Verify the tarball and record its checksums
+            - name: Verify all seven tarballs and record their checksums
               shell: bash
               run: |
                   test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
@@ -275,19 +275,15 @@ jobs:
 
             - name: Dry-run npm publication
               shell: bash
-              env:
-                  EVENT_NAME: ${{ github.event_name }}
               run: |
                   tarballs=(packages/tarballs/*.tgz)
-                  test "${#tarballs[@]}" = 1
-                  registry_checks=()
-                  # Between releases, main keeps the version that is already on
-                  # npm, so npm's registry checks (unpublished version, latest
-                  # tag) can only pass for a release. Other runs skip just those
-                  # checks; the release keeps them, and publish.ts guards the
-                  # real publication.
-                  if [ "$EVENT_NAME" != release ]; then registry_checks=(--force); fi
-                  npm publish --dry-run --ignore-scripts "${registry_checks[@]}" "${tarballs[0]}"
+                  test "${#tarballs[@]}" = 7
+                  # The dry run checks the tarballs, including versions already
+                  # public after a partial release. publish.ts checks registry
+                  # versions and integrity before any real upload.
+                  for tarball in "${tarballs[@]}"; do
+                      npm publish --dry-run --force --ignore-scripts "$tarball"
+                  done
 
             - name: Upload packages
               id: upload
@@ -406,12 +402,33 @@ jobs:
                   for runtime in $RUNTIMES; do args+=(--runtime "$runtime"); done
                   bun .github/scripts/ci/consumer-smoke.ts "${args[@]}"
 
+            - name: Check optional dependency omission and foreign targets
+              if: matrix.wasm
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: |
+                  args=(--expect-target "$TARGET" --manager npm --manager bun --runtime node --runtime bun)
+                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}" --omit-optional
+                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}" --foreign
+
+            - name: Bundle an isolated pnpm consumer with esbuild
+              if: matrix.wasm
+              run: bun .github/scripts/ci/consumer-smoke.ts --manager pnpm --runtime node --esbuild
+
+            - name: Install and render with musl Bun in Alpine
+              if: matrix.docker != ''
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+                  BUN_ALPINE: oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
+              run: bun .github/scripts/ci/consumer-smoke.ts --expect-target "$TARGET" --manager bun --runtime bun --docker-image "$BUN_ALPINE"
+
     framework:
         # D-23: the staged packages in the TanStack Start fixture
         # (.github/fixtures/tanstack-start) with the Vite plugin, built with
-        # Nitro's node-server preset (only the host's native binding traced) and
-        # bun preset, each output run away from the project, plus the Vite dev
-        # server.
+        # Nitro's node-server and bun presets, each tracing the installed
+        # host addon and tested away from the project, plus Vite dev server.
         name: framework ${{ matrix.target }}
         needs: packages
         runs-on: ${{ matrix.host }}
@@ -507,8 +524,8 @@ jobs:
         # (.github/fixtures/nextjs), built with `output: 'standalone'`: the
         # App Router route with the own JSX runtime and the Pages Router API
         # route with React hooks render on the native and the WebAssembly
-        # engine from the standalone server, run away from the project; a
-        # second build keeps only the host's native binding.
+        # engine from the standalone server, run away from the project with
+        # only the installed native platform package.
         name: nextjs
         needs: packages
         runs-on: ubuntu-latest

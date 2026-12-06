@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const engineModules = [
     'native/loader',
+    'native/host.cjs',
     'engine/backends/',
     'engine/default-fonts',
     'wasm/loader',
@@ -63,7 +64,7 @@ const selections = [
         // element rows and custom cells.
         // Document hyphenation adds a copy of the options and exceptions.
         budget: 43 * 1024 + 128,
-        excluded: ['wasm/node-path', 'invoice/'],
+        excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
 
@@ -130,9 +131,8 @@ for (const { entry, symbol, budget, excluded } of selections) {
         const code = await entryOutput.text()
         expect(code).not.toContain('react-dom/static')
         expect(code).not.toMatch(/node:(?:url|fs|module)|pathToFileURL/)
-        if (symbol !== 'createEngine') {
-            expect(code).not.toContain('rentnerpdf.linux-x64-gnu.node')
-        }
+        expect(code).not.toMatch(/rentnerpdf\.(?:linux|win32)-[\w-]+\.node/)
+        expect(code).not.toMatch(/@rentnerkev\/pdf-(?:linux|win32)-[\w-]+/)
         if (symbol === 'serveRenderWorker' || symbol === 'createEngine') {
             expect(code).toContain('rentnerpdf_wasm_bg.wasm')
             expect(code).toMatch(defaultFontAsset)

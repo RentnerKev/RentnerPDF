@@ -1,0 +1,13 @@
+{
+    "type": "module",
+    "imports": {
+        "#rentnerpdf-native": {
+            "types": "./host.d.cts",
+            "browser": "./unavailable.mjs",
+            "workerd": "./unavailable.mjs",
+            "deno": "./host.cjs",
+            "node": "./host.cjs",
+            "default": "./unavailable.mjs"
+        }
+    }
+}

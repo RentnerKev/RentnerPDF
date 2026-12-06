@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
+import { selectNativeInputs } from '../../scripts/release/assemble-packages.ts'
 import {
     hostTargetName,
     nativeTarget,
+    nativePackageManifest,
     releasePackageManifest,
     validPackageIndex,
     validRootManifest,
@@ -62,6 +64,24 @@ describe('root manifest validation', () => {
 })
 
 describe('native targets', () => {
+    test('requires exactly six distinct native inputs for a release and accepts a partial local build', () => {
+        const files = raw.napi.targets.map(
+            (triple) => `rentnerpdf.${nativeTarget(triple).name}.node`,
+        )
+        expect(selectNativeInputs(raw, files, true)).toHaveLength(6)
+        expect(selectNativeInputs(raw, files.slice(0, 1), false)).toHaveLength(
+            1,
+        )
+        expect(() => selectNativeInputs(raw, files.slice(1), true)).toThrow(
+            'Missing native',
+        )
+        expect(() =>
+            selectNativeInputs(raw, [...files, files[0]!], true),
+        ).toThrow('Duplicate')
+        expect(() =>
+            selectNativeInputs(raw, [...files, 'unexpected.node'], true),
+        ).toThrow('Unexpected')
+    })
     test('maps hosts to napi-rs target names', () => {
         expect(hostTargetName('win32', 'arm64')).toBe('win32-arm64-msvc')
         expect(hostTargetName('linux', 'x64')).toBe('linux-x64-gnu')
@@ -85,12 +105,20 @@ describe('published package', () => {
             'os',
             'cpu',
             'libc',
-            'optionalDependencies',
             'peerDependencies',
         ])
             expect(manifest).not.toHaveProperty(field)
         expect(manifest.name).toBe('@rentnerkev/pdf')
         expect(manifest.exports).toEqual(raw.exports)
+        expect(manifest.optionalDependencies).toEqual(
+            Object.fromEntries(
+                raw.napi.targets.map((triple) => [
+                    `@rentnerkev/pdf-${nativeTarget(triple).name}`,
+                    raw.version,
+                ]),
+            ),
+        )
+        expect(raw).not.toHaveProperty('optionalDependencies')
     })
 
     test('preserves the optional React peers', () => {
@@ -119,7 +147,7 @@ describe('published package', () => {
                     '@rentnerkev/pdf-linux-x64-gnu': '1.2.3',
                 },
             }),
-        ).toThrow('All RentnerPDF engines must ship in @rentnerkev/pdf')
+        ).toThrow('Platform dependencies are generated')
     })
     test('requires the complete build matrix and a private source manifest', () => {
         expect(() =>
@@ -134,6 +162,32 @@ describe('published package', () => {
     })
 })
 
+test('platform manifests expose only the matching binding and npm platform selectors', () => {
+    for (const triple of raw.napi.targets) {
+        const target = nativeTarget(triple)
+        const platform = nativePackageManifest(raw, target)
+        expect(platform.main).toBe(`rentnerpdf.${target.name}.node`)
+        expect(platform.files).toEqual([
+            platform.main,
+            'LICENSE',
+            'THIRD_PARTY_NOTICES.md',
+        ])
+        expect(platform.os).toEqual([target.os])
+        expect(platform.cpu).toEqual([target.cpu])
+        expect(platform.libc).toEqual(target.libc ? [target.libc] : undefined)
+        expect(platform.version).toBe(raw.version)
+        expect(platform.repository).toEqual(raw.repository)
+        for (const key of [
+            'scripts',
+            'dependencies',
+            'optionalDependencies',
+            'peerDependencies',
+            'devDependencies',
+        ])
+            expect(platform).not.toHaveProperty(key)
+    }
+})
+
 describe('package index', () => {
     test('accepts staged entries and rejects foreign names or unsafe files', () => {
         const entry = {
@@ -143,6 +197,16 @@ describe('package index', () => {
             manifest: { name: '@rentnerkev/pdf', version: '1.2.3' },
         }
         expect(validPackageIndex([entry])).toBe(true)
+        const platformName = '@rentnerkev/pdf-win32-x64-msvc'
+        const platform = (version: string) => ({
+            name: platformName,
+            version,
+            file: `rentnerkev-pdf-win32-x64-msvc-${version}.tgz`,
+            manifest: { name: platformName, version },
+        })
+        expect(validPackageIndex([platform(entry.version), entry])).toBe(true)
+        expect(validPackageIndex([platform(entry.version)])).toBe(false)
+        expect(validPackageIndex([entry, platform('1.2.4')])).toBe(false)
         for (const changed of [
             { ...entry, name: 'left-pad' },
             { ...entry, file: '../evil.tgz' },

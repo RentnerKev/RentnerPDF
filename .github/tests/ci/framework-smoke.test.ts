@@ -67,12 +67,17 @@ test('finds engine code and addons in client files', () => {
             { path: 'assets/c.node', text: '' },
             { path: 'assets/d.js', text: "Symbol.for('rentnerpdf.element')" },
             { path: 'assets/e.js', text: "'./rentnerpdf.linux-x64-gnu.node'" },
+            {
+                path: 'assets/f.js',
+                text: "require('@rentnerkev/pdf-linux-x64-gnu')",
+            },
         ]),
     ).toEqual([
         'assets/a.js: NativeEngine',
         'assets/b.js: rentnerpdf_wasm',
         'assets/c.node: native addon',
         'assets/e.js: rentnerpdf.linux-x64-gnu.node',
+        'assets/f.js: @rentnerkev/pdf-linux-x64-gnu',
     ])
 })
 
