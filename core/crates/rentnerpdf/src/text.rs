@@ -6,7 +6,7 @@
 //! 1. `white_space`: CSS `white-space: pre-line` (collapsible spaces, `\n`
 //!    as forced break).
 //! 2. `analysis`: grapheme clusters and line break opportunities
-//!    (`icu_segmenter`), scripts (Unicode property tables) and bidi levels
+//!    (`segmentation`), scripts (Unicode property tables) and bidi levels
 //!    (`bidi`).
 //! 3. `shaping`: itemization into runs of one bidi level, script and font,
 //!    with the font of every grapheme from `fallback` (the paragraph's
@@ -38,6 +38,7 @@ mod model;
 mod optimal;
 mod paint;
 mod run_cache;
+mod segmentation;
 mod shaping;
 mod style;
 pub(crate) mod unicode;
