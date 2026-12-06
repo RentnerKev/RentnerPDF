@@ -77,6 +77,19 @@ Dependency Review checks pull-request dependency changes and rejects newly intro
 
 OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practice assessment, and uploads SARIF findings to GitHub code scanning. Its isolated job runs only the approved pinned actions and uses short-lived GitHub credentials, with OIDC and security-event permissions limited to that job. The README badge links to the public assessment. A successful analysis is not a promise of a perfect score or proof that the package has no vulnerabilities.
 
+## GitHub release notes
+
+Use `RentnerPDF X.Y.Z` as the title. Start with the shared banner, the release channel and date, and a short summary of what users gain. Use the versioned changelog entry and the range from the previous release tag to the verified release commit as sources. [Changelog](../CHANGELOG.md) · [Example release](https://github.com/RentnerKev/RentnerPDF/releases/tag/v1.1.0)
+
+Use these sections in order when they apply.
+
+1. **Highlights** groups the main user-facing changes and links the relevant pull requests.
+2. **Performance** shows before-and-after values, the measured builds, the workload, and the runner setup. Identify whether the comparison used the same runner and link the raw results.
+3. **Install and upgrade** gives the exact package version, registry availability, and any installation or migration changes.
+4. **Fixes and compatibility** lists behavior changes and supported runtimes or platforms. Put any breaking change or required migration above the highlights.
+5. **Contributors** credits each verified contributor once. Use GitHub's generated release notes or the merged pull requests in the release range to verify the handles. Credit dependency automation separately. [Generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)
+6. **Full changelog** links the GitHub compare range from the previous tag to the release tag.
+
 ## Release banner
 
-Use the generated changelog entry and the shared banner when preparing the GitHub release. [Changelog](../CHANGELOG.md) · [Banner](assets/release-banners/new-release-banner.png)
+Attach the shared banner to the draft as `release-banner.png` and reference it at the top of the notes with the release asset URL and descriptive alt text. [Banner](assets/release-banners/new-release-banner.png)
