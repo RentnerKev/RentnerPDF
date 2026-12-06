@@ -22,7 +22,7 @@ pub fn page(content: &str) -> String {
 
 /// The IR JSON path's document.
 pub fn json(json: &str) -> Document {
-    serde_json::from_str(json).expect("valid IR JSON")
+    Document::from_json(json.as_bytes()).expect("valid IR JSON")
 }
 
 /// Pseudo-random choices for markup noise (xorshift); `quiet()` makes none.

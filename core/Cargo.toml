@@ -61,7 +61,7 @@ hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"]
 # another predefined CMap are refused like a font that is not embedded.
 hayro-interpret = { version = "0.9.0", default-features = false }
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
-ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
+ts-rs = { version = "12.0.1", default-features = false }
 
 [patch.crates-io]
 # Align hayro-write with krilla's pdf-writer revision so both write the same

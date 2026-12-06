@@ -4,10 +4,7 @@
 //! strings may use `var(--token)` from the theme. Invalid string values are
 //! `INVALID_VALUE` warnings, like invalid classes.
 
-use std::fmt;
-
-use serde::de::{Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
 
 /// A length: points as a number, or a CSS length as a string. Margins also
 /// take `"auto"`; sizes take `"auto"`, `"min-content"`, `"max-content"`,
@@ -37,27 +34,27 @@ pub enum FontStretch {
     Css(String),
 }
 
-impl<'de> Deserialize<'de> for StyleLength {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match read_style_scalar(deserializer, "StyleLength")? {
+impl ReadJson for StyleLength {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(match read_style_scalar(reader, "StyleLength")? {
             StyleScalar::Number(value) => Self::Points(value),
             StyleScalar::Css(value) => Self::Css(value),
         })
     }
 }
 
-impl<'de> Deserialize<'de> for LineHeight {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match read_style_scalar(deserializer, "LineHeight")? {
+impl ReadJson for LineHeight {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(match read_style_scalar(reader, "LineHeight")? {
             StyleScalar::Number(value) => Self::Multiplier(value),
             StyleScalar::Css(value) => Self::Css(value),
         })
     }
 }
 
-impl<'de> Deserialize<'de> for FontStretch {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match read_style_scalar(deserializer, "FontStretch")? {
+impl ReadJson for FontStretch {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(match read_style_scalar(reader, "FontStretch")? {
             StyleScalar::Number(value) => Self::Percent(value),
             StyleScalar::Css(value) => Self::Css(value),
         })
@@ -69,294 +66,229 @@ enum StyleScalar {
     Css(String),
 }
 
-/// Share the scalar decoding and error paths across the three style types.
 #[inline(never)]
-fn read_style_scalar<'de, D: Deserializer<'de>>(
-    deserializer: D,
-    name: &'static str,
-) -> Result<StyleScalar, D::Error> {
-    deserializer.deserialize_any(StyleValue(name))
-}
-
-struct StyleValue(&'static str);
-
-impl StyleValue {
-    fn invalid<E: Error>(&self) -> E {
-        E::custom(format_args!(
-            "data did not match any variant of untagged enum {}",
-            self.0
-        ))
-    }
-}
-
-impl<'de> Visitor<'de> for StyleValue {
-    type Value = StyleScalar;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a number or a string")
-    }
-
-    fn visit_f32<E: Error>(self, value: f32) -> Result<Self::Value, E> {
-        Ok(StyleScalar::Number(value))
-    }
-
-    fn visit_f64<E: Error>(self, value: f64) -> Result<Self::Value, E> {
-        self.visit_f32(value as f32)
-    }
-
-    fn visit_i64<E: Error>(self, value: i64) -> Result<Self::Value, E> {
-        self.visit_f32(value as f32)
-    }
-
-    fn visit_u64<E: Error>(self, value: u64) -> Result<Self::Value, E> {
-        self.visit_f32(value as f32)
-    }
-
-    fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
-        self.visit_string(value.to_owned())
-    }
-
-    fn visit_string<E: Error>(self, value: String) -> Result<Self::Value, E> {
-        Ok(StyleScalar::Css(value))
-    }
-
-    fn visit_char<E: Error>(self, _: char) -> Result<Self::Value, E> {
-        Err(self.invalid())
-    }
-
-    fn visit_bytes<E: Error>(self, value: &[u8]) -> Result<Self::Value, E> {
-        let value = std::str::from_utf8(value).map_err(|_| self.invalid())?;
-        self.visit_str(value)
-    }
-
-    fn visit_byte_buf<E: Error>(self, value: Vec<u8>) -> Result<Self::Value, E> {
-        let value = String::from_utf8(value).map_err(|_| self.invalid())?;
-        self.visit_string(value)
-    }
-
-    fn visit_bool<E: Error>(self, _: bool) -> Result<Self::Value, E> {
-        Err(self.invalid())
-    }
-
-    fn visit_unit<E: Error>(self) -> Result<Self::Value, E> {
-        Err(self.invalid())
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut values: A) -> Result<Self::Value, A::Error> {
-        // Keep malformed-value errors and the position after a valid array.
-        while values.next_element::<IgnoredAny>()?.is_some() {}
-        Err(self.invalid())
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, mut values: A) -> Result<Self::Value, A::Error> {
-        while values.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
-        Err(self.invalid())
+fn read_style_scalar(reader: &mut Reader<'_>, name: &str) -> Result<StyleScalar, ReadError> {
+    match reader.peek() {
+        Some(b'"') => reader.read().map(StyleScalar::Css),
+        Some(b'-' | b'0'..=b'9') => reader.read().map(StyleScalar::Number),
+        _ => {
+            reader.skip()?;
+            Err(reader.error(format!(
+                "data did not match any variant of untagged enum {name}"
+            )))
+        }
     }
 }
 
 /// Typed style properties of a page, view or text node.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(optional_fields, rename_all = "camelCase")
+)]
 pub struct Style {
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub display: Option<Display>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub width: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub height: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub min_width: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub min_height: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub max_width: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub max_height: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_top: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_right: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_bottom: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_left: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_top: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_right: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_bottom: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_left: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_direction: Option<FlexDirection>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_wrap: Option<FlexWrap>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_grow: Option<f32>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_shrink: Option<f32>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_basis: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub align_items: Option<AlignItems>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub align_self: Option<AlignSelf>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub justify_content: Option<JustifyContent>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub gap: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub row_gap: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub column_gap: Option<StyleLength>,
     /// A CSS track list, for example `"30mm 1fr auto"` or `"repeat(3, 1fr)"`.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub grid_template_columns: Option<String>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub grid_template_rows: Option<String>,
     /// A CSS color: hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
     /// `color-mix()` or a basic named color.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub background_color: Option<String>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_width: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_color: Option<String>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_style: Option<BorderStyle>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_radius: Option<StyleLength>,
     /// 0 to 1.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub opacity: Option<f32>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub color: Option<String>,
     /// A CSS font family list, for example `"Inter, sans-serif"`.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_family: Option<String>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_size: Option<StyleLength>,
     /// 1 to 1000; 400 is normal, 700 bold.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_weight: Option<u16>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_style: Option<FontStyle>,
     /// Which missing outline font faces may be synthesized. Inherits from
     /// the parent and defaults to `"none"`.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_synthesis: Option<FontSynthesis>,
     /// Width of the face: condensed or expanded faces, the `wdth` axis of
     /// variable fonts.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_stretch: Option<FontStretch>,
     /// Axis positions of variable fonts as CSS `font-variation-settings`,
     /// for example `"'wght' 650, 'GRAD' 50"`, or `"normal"`.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_variation_settings: Option<String>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub line_height: Option<LineHeight>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub letter_spacing: Option<StyleLength>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_align: Option<TextAlign>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_decoration: Option<TextDecoration>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_transform: Option<TextTransform>,
     /// Where words may be hyphenated; `auto` uses the patterns of the
     /// node's `lang`.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub hyphens: Option<Hyphens>,
     /// How lines are chosen: `pretty` breaks the whole paragraph at once
     /// (Knuth–Plass), `balance` evens out the line lengths.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_wrap_style: Option<TextWrapStyle>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_before: Option<BreakBetween>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_after: Option<BreakBetween>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_inside: Option<BreakInside>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub widows: Option<u16>,
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub orphans: Option<u16>,
     /// How an image fills its content box.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub object_fit: Option<ObjectFit>,
     /// Where an image sits in its content box when it does not fill it.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub object_position: Option<ObjectPosition>,
     /// Vertical alignment of a table cell's content (rows pass theirs to
     /// their cells); cells default to `middle`, as in HTML.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub vertical_align: Option<VerticalAlign>,
 }
+
+wire_struct!(Style {
+    display: "display" => optional,
+    width: "width" => optional,
+    height: "height" => optional,
+    min_width: "minWidth" => optional,
+    min_height: "minHeight" => optional,
+    max_width: "maxWidth" => optional,
+    max_height: "maxHeight" => optional,
+    padding: "padding" => optional,
+    padding_top: "paddingTop" => optional,
+    padding_right: "paddingRight" => optional,
+    padding_bottom: "paddingBottom" => optional,
+    padding_left: "paddingLeft" => optional,
+    margin: "margin" => optional,
+    margin_top: "marginTop" => optional,
+    margin_right: "marginRight" => optional,
+    margin_bottom: "marginBottom" => optional,
+    margin_left: "marginLeft" => optional,
+    flex_direction: "flexDirection" => optional,
+    flex_wrap: "flexWrap" => optional,
+    flex_grow: "flexGrow" => optional,
+    flex_shrink: "flexShrink" => optional,
+    flex_basis: "flexBasis" => optional,
+    align_items: "alignItems" => optional,
+    align_self: "alignSelf" => optional,
+    justify_content: "justifyContent" => optional,
+    gap: "gap" => optional,
+    row_gap: "rowGap" => optional,
+    column_gap: "columnGap" => optional,
+    grid_template_columns: "gridTemplateColumns" => optional,
+    grid_template_rows: "gridTemplateRows" => optional,
+    background_color: "backgroundColor" => optional,
+    border_width: "borderWidth" => optional,
+    border_color: "borderColor" => optional,
+    border_style: "borderStyle" => optional,
+    border_radius: "borderRadius" => optional,
+    opacity: "opacity" => optional,
+    color: "color" => optional,
+    font_family: "fontFamily" => optional,
+    font_size: "fontSize" => optional,
+    font_weight: "fontWeight" => optional,
+    font_style: "fontStyle" => optional,
+    font_synthesis: "fontSynthesis" => optional,
+    font_stretch: "fontStretch" => optional,
+    font_variation_settings: "fontVariationSettings" => optional,
+    line_height: "lineHeight" => optional,
+    letter_spacing: "letterSpacing" => optional,
+    text_align: "textAlign" => optional,
+    text_decoration: "textDecoration" => optional,
+    text_transform: "textTransform" => optional,
+    hyphens: "hyphens" => optional,
+    text_wrap_style: "textWrapStyle" => optional,
+    break_before: "breakBefore" => optional,
+    break_after: "breakAfter" => optional,
+    break_inside: "breakInside" => optional,
+    widows: "widows" => optional,
+    orphans: "orphans" => optional,
+    object_fit: "objectFit" => optional,
+    object_position: "objectPosition" => optional,
+    vertical_align: "verticalAlign" => optional,
+});
 
 impl Style {
     /// All CSS strings accepted by the inline style parser.
@@ -414,9 +346,12 @@ impl Style {
 }
 
 /// `object-fit` of an image.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum ObjectFit {
     Fill,
     Contain,
@@ -425,33 +360,56 @@ pub enum ObjectFit {
     ScaleDown,
 }
 
+wire_keyword!(ObjectFit {
+    "fill" => Fill,
+    "contain" => Contain,
+    "cover" => Cover,
+    "none" => None,
+    "scale-down" => ScaleDown,
+});
+
 /// `object-position` keywords, as Tailwind's `object-*` position utilities.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum ObjectPosition {
-    #[serde(rename = "center")]
+    #[cfg_attr(feature = "typescript", ts(rename = "center"))]
     Center,
-    #[serde(rename = "top")]
+    #[cfg_attr(feature = "typescript", ts(rename = "top"))]
     Top,
-    #[serde(rename = "bottom")]
+    #[cfg_attr(feature = "typescript", ts(rename = "bottom"))]
     Bottom,
-    #[serde(rename = "left")]
+    #[cfg_attr(feature = "typescript", ts(rename = "left"))]
     Left,
-    #[serde(rename = "right")]
+    #[cfg_attr(feature = "typescript", ts(rename = "right"))]
     Right,
-    #[serde(rename = "top left")]
+    #[cfg_attr(feature = "typescript", ts(rename = "top left"))]
     TopLeft,
-    #[serde(rename = "top right")]
+    #[cfg_attr(feature = "typescript", ts(rename = "top right"))]
     TopRight,
-    #[serde(rename = "bottom left")]
+    #[cfg_attr(feature = "typescript", ts(rename = "bottom left"))]
     BottomLeft,
-    #[serde(rename = "bottom right")]
+    #[cfg_attr(feature = "typescript", ts(rename = "bottom right"))]
     BottomRight,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(ObjectPosition {
+    "center" => Center,
+    "top" => Top,
+    "bottom" => Bottom,
+    "left" => Left,
+    "right" => Right,
+    "top left" => TopLeft,
+    "top right" => TopRight,
+    "bottom left" => BottomLeft,
+    "bottom right" => BottomRight,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum Display {
     Block,
     Inline,
@@ -463,9 +421,23 @@ pub enum Display {
     None,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(Display {
+    "block" => Block,
+    "inline" => Inline,
+    "inline-block" => InlineBlock,
+    "flex" => Flex,
+    "inline-flex" => InlineFlex,
+    "grid" => Grid,
+    "inline-grid" => InlineGrid,
+    "none" => None,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum FlexDirection {
     Row,
     RowReverse,
@@ -473,18 +445,37 @@ pub enum FlexDirection {
     ColumnReverse,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(FlexDirection {
+    "row" => Row,
+    "row-reverse" => RowReverse,
+    "column" => Column,
+    "column-reverse" => ColumnReverse,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum FlexWrap {
     Nowrap,
     Wrap,
     WrapReverse,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(FlexWrap {
+    "nowrap" => Nowrap,
+    "wrap" => Wrap,
+    "wrap-reverse" => WrapReverse,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum AlignItems {
     Start,
     End,
@@ -495,9 +486,22 @@ pub enum AlignItems {
     Stretch,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(AlignItems {
+    "start" => Start,
+    "end" => End,
+    "flex-start" => FlexStart,
+    "flex-end" => FlexEnd,
+    "center" => Center,
+    "baseline" => Baseline,
+    "stretch" => Stretch,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum AlignSelf {
     Auto,
     Start,
@@ -509,9 +513,23 @@ pub enum AlignSelf {
     Stretch,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(AlignSelf {
+    "auto" => Auto,
+    "start" => Start,
+    "end" => End,
+    "flex-start" => FlexStart,
+    "flex-end" => FlexEnd,
+    "center" => Center,
+    "baseline" => Baseline,
+    "stretch" => Stretch,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum JustifyContent {
     Normal,
     Start,
@@ -525,9 +543,25 @@ pub enum JustifyContent {
     Stretch,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(JustifyContent {
+    "normal" => Normal,
+    "start" => Start,
+    "end" => End,
+    "flex-start" => FlexStart,
+    "flex-end" => FlexEnd,
+    "center" => Center,
+    "space-between" => SpaceBetween,
+    "space-around" => SpaceAround,
+    "space-evenly" => SpaceEvenly,
+    "stretch" => Stretch,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum BorderStyle {
     Solid,
     Dashed,
@@ -537,26 +571,53 @@ pub enum BorderStyle {
     None,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(BorderStyle {
+    "solid" => Solid,
+    "dashed" => Dashed,
+    "dotted" => Dotted,
+    "double" => Double,
+    "hidden" => Hidden,
+    "none" => None,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum FontStyle {
     Normal,
     Italic,
 }
 
+wire_keyword!(FontStyle {
+    "normal" => Normal,
+    "italic" => Italic,
+});
+
 /// Synthetic bold and oblique allowed for missing faces.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "lowercase")
+)]
 pub enum FontSynthesis {
     #[default]
     None,
     Weight,
     Style,
-    #[serde(rename = "weight style")]
+    #[cfg_attr(feature = "typescript", ts(rename = "weight style"))]
     WeightStyle,
 }
+
+wire_keyword!(FontSynthesis {
+    "none" => None,
+    "weight" => Weight,
+    "style" => Style,
+    "weight style" => WeightStyle,
+});
 
 impl FontSynthesis {
     pub(crate) fn weight(self) -> bool {
@@ -568,9 +629,12 @@ impl FontSynthesis {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum TextAlign {
     Left,
     Center,
@@ -580,12 +644,24 @@ pub enum TextAlign {
     End,
 }
 
+wire_keyword!(TextAlign {
+    "left" => Left,
+    "center" => Center,
+    "right" => Right,
+    "justify" => Justify,
+    "start" => Start,
+    "end" => End,
+});
+
 /// `vertical-align`. Table cells align their content at the top, middle or
 /// bottom of the row; the other keywords align it like `baseline`, which
 /// is the top for now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum VerticalAlign {
     Baseline,
     Top,
@@ -597,10 +673,24 @@ pub enum VerticalAlign {
     Super,
 }
 
+wire_keyword!(VerticalAlign {
+    "baseline" => Baseline,
+    "top" => Top,
+    "middle" => Middle,
+    "bottom" => Bottom,
+    "text-top" => TextTop,
+    "text-bottom" => TextBottom,
+    "sub" => Sub,
+    "super" => Super,
+});
+
 /// The line of `text-decoration` (`text-decoration-line`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum TextDecoration {
     None,
     Underline,
@@ -608,9 +698,19 @@ pub enum TextDecoration {
     LineThrough,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(TextDecoration {
+    "none" => None,
+    "underline" => Underline,
+    "overline" => Overline,
+    "line-through" => LineThrough,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum TextTransform {
     None,
     Uppercase,
@@ -618,31 +718,59 @@ pub enum TextTransform {
     Capitalize,
 }
 
+wire_keyword!(TextTransform {
+    "none" => None,
+    "uppercase" => Uppercase,
+    "lowercase" => Lowercase,
+    "capitalize" => Capitalize,
+});
+
 /// `hyphens`: `manual` (the default) breaks only at soft hyphens (U+00AD),
 /// `none` not even there.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum Hyphens {
     None,
     Manual,
     Auto,
 }
 
+wire_keyword!(Hyphens {
+    "none" => None,
+    "manual" => Manual,
+    "auto" => Auto,
+});
+
 /// `text-wrap-style`; `auto` (the default) breaks greedily.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum TextWrapStyle {
     Auto,
     Balance,
     Pretty,
 }
 
+wire_keyword!(TextWrapStyle {
+    "auto" => Auto,
+    "balance" => Balance,
+    "pretty" => Pretty,
+});
+
 /// `break-before` / `break-after` (CSS Fragmentation 3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum BreakBetween {
     Auto,
     Avoid,
@@ -654,12 +782,33 @@ pub enum BreakBetween {
     All,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+wire_keyword!(BreakBetween {
+    "auto" => Auto,
+    "avoid" => Avoid,
+    "avoid-page" => AvoidPage,
+    "page" => Page,
+    "left" => Left,
+    "right" => Right,
+    "column" => Column,
+    "all" => All,
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum BreakInside {
     Auto,
     Avoid,
     AvoidPage,
     AvoidColumn,
 }
+
+wire_keyword!(BreakInside {
+    "auto" => Auto,
+    "avoid" => Avoid,
+    "avoid-page" => AvoidPage,
+    "avoid-column" => AvoidColumn,
+});

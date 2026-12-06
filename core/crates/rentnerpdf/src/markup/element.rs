@@ -1,7 +1,7 @@
 //! The dialect's vocabulary: element names, where they may appear, and how
 //! their attributes map to IR fields.
 
-use serde::Deserialize;
+use crate::decode::wire::wire_struct;
 
 use super::values::{self, ValueError};
 use crate::error::{Error, ErrorCode};
@@ -267,12 +267,11 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
 }
 
 /// A variant's letterhead; its header and footer come from slots.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct VariantAttribute {
-    #[serde(default)]
     letterhead: Override<Letterhead>,
 }
+
+wire_struct!(VariantAttribute { letterhead: "letterhead" => default });
 
 fn variant(value: &str) -> Result<Box<PageVariant>, ValueError> {
     let VariantAttribute { letterhead } = values::json(value)?;

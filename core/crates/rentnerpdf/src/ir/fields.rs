@@ -3,11 +3,8 @@
 //! Content nodes set markers like CSS `string-set` and `string()`.
 
 use std::borrow::Cow;
-use std::fmt;
 
-use serde::de::value::MapAccessDeserializer;
-use serde::de::{Error as _, MapAccess, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
 
 /// The text of a text node: a string, or strings and placeholders that the
 /// engine fills per page (`["Page ", { t: "pageNumber" }, " of ",
@@ -79,9 +76,12 @@ pub enum TextPart {
 }
 
 /// A value the engine writes into text once the pages are known.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(tag = "t", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(tag = "t", rename_all = "camelCase")
+)]
 pub enum Placeholder {
     PageNumber(PageNumberField),
     PageReference(PageReferenceField),
@@ -91,62 +91,51 @@ pub enum Placeholder {
 
 /// The number of the page the text is on: counted from 1 over the whole
 /// document unless a page template restarts it (`numbering`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct PageNumberField {
     /// How the number is written; default the page template's
     /// `numbering.format`, else decimal.
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
 
 /// The number of the first page where the node with the `target` id is
 /// placed. Without a `format`, it uses that page's numbering format.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct PageReferenceField {
     pub target: String,
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
 
 /// The number of pages of the document, or of the page template's run of
 /// pages (`scope: "section"`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct TotalPagesField {
     /// Default `document`.
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub scope: Option<PageScope>,
     /// How the count is written; default decimal.
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
 
 /// The value of a running marker on the page, like CSS `string()`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct MarkerField {
     /// The marker's name, as content nodes set it (`markers`).
     pub name: String,
     /// Which value: default `first`.
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub select: Option<MarkerSelect>,
 }
 
 /// Which pages a page count covers.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "camelCase")
+)]
 pub enum PageScope {
     /// Every page of the document.
     #[default]
@@ -158,9 +147,12 @@ pub enum PageScope {
 /// Which value of a running marker a page shows, as in CSS `string()`.
 /// The value in effect where a page starts is the last one set on earlier
 /// pages (empty before the first). Values are spelled like CSS keywords.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum MarkerSelect {
     /// The first value set on the page, else the value in effect where the
     /// page starts.
@@ -179,9 +171,12 @@ pub enum MarkerSelect {
 
 /// How page numbers are written; the same styles as PDF page labels,
 /// spelled like CSS `list-style-type` keywords.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
 pub enum PageNumberFormat {
     /// `1, 2, 3`.
     #[default]
@@ -198,76 +193,94 @@ pub enum PageNumberFormat {
 
 /// A running marker a content node sets where it starts, like CSS
 /// `string-set`: headers and footers show it with a `marker` placeholder.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct MarkerSet {
     pub name: String,
     /// The marker's value; a text node defaults to its text, other nodes
     /// need one.
-    #[serde(default, with = "crate::ir::present")]
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub value: Option<String>,
 }
 
-impl<'de> Deserialize<'de> for TextContent {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ContentVisitor;
-
-        impl<'de> Visitor<'de> for ContentVisitor {
-            type Value = TextContent;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a string or a list of strings and placeholders")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
-                Ok(TextContent::Plain(text.to_owned()))
-            }
-
-            fn visit_string<E: serde::de::Error>(self, text: String) -> Result<Self::Value, E> {
-                Ok(TextContent::Plain(text))
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                let mut parts = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(64));
-                while let Some(part) = seq.next_element()? {
-                    parts.push(part);
-                }
-                Ok(TextContent::Parts(parts))
-            }
+impl ReadJson for TextContent {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        match reader.peek() {
+            Some(b'"') => reader.read().map(Self::Plain),
+            Some(b'[') => reader.read().map(Self::Parts),
+            _ => Err(reader.expected("a string or a list of strings and placeholders")),
         }
-
-        deserializer.deserialize_any(ContentVisitor)
     }
 }
 
-impl<'de> Deserialize<'de> for TextPart {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct PartVisitor;
-
-        impl<'de> Visitor<'de> for PartVisitor {
-            type Value = TextPart;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a string or a placeholder such as {\"t\":\"pageNumber\"}")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
-                Ok(TextPart::Text(text.to_owned()))
-            }
-
-            fn visit_string<E: serde::de::Error>(self, text: String) -> Result<Self::Value, E> {
-                Ok(TextPart::Text(text))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                Placeholder::deserialize(MapAccessDeserializer::new(map))
-                    .map(TextPart::Field)
-                    .map_err(A::Error::custom)
-            }
+impl ReadJson for TextPart {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        match reader.peek() {
+            Some(b'"') => reader.read().map(Self::Text),
+            Some(b'{') => reader.read().map(Self::Field),
+            _ => Err(reader.expected(r#"a string or a placeholder such as {"t":"pageNumber"}"#)),
         }
-
-        deserializer.deserialize_any(PartVisitor)
     }
 }
+
+enum PlaceholderKind {
+    PageNumber,
+    PageReference,
+    TotalPages,
+    Marker,
+}
+
+wire_keyword!(PlaceholderKind {
+    "pageNumber" => PageNumber,
+    "pageReference" => PageReference,
+    "totalPages" => TotalPages,
+    "marker" => Marker,
+});
+
+impl ReadJson for Placeholder {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        super::tagged::read_buffered(reader, "t", |kind, payload| match kind {
+            PlaceholderKind::PageNumber => payload.read().map(Self::PageNumber),
+            PlaceholderKind::PageReference => payload.read().map(Self::PageReference),
+            PlaceholderKind::TotalPages => payload.read().map(Self::TotalPages),
+            PlaceholderKind::Marker => payload.read().map(Self::Marker),
+        })
+    }
+}
+
+wire_struct!(PageNumberField {
+    format: "format" => optional,
+});
+wire_struct!(PageReferenceField {
+    target: "target" => required,
+    format: "format" => optional,
+});
+wire_struct!(TotalPagesField {
+    scope: "scope" => optional,
+    format: "format" => optional,
+});
+wire_struct!(MarkerField {
+    name: "name" => required,
+    select: "select" => optional,
+});
+wire_struct!(MarkerSet {
+    name: "name" => required,
+    value: "value" => optional,
+});
+
+wire_keyword!(PageScope {
+    "document" => Document,
+    "section" => Section,
+});
+wire_keyword!(MarkerSelect {
+    "first" => First,
+    "last" => Last,
+    "start" => Start,
+    "first-except" => FirstExcept,
+});
+wire_keyword!(PageNumberFormat {
+    "decimal" => Decimal,
+    "lower-roman" => LowerRoman,
+    "upper-roman" => UpperRoman,
+    "lower-alpha" => LowerAlpha,
+    "upper-alpha" => UpperAlpha,
+});

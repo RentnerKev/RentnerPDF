@@ -776,7 +776,6 @@ dependencies = [
  "rayon",
  "rentnerpdf-deflate",
  "self_cell",
- "serde",
  "serde_json",
  "taffy",
 ]

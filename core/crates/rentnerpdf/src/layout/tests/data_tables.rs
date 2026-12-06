@@ -412,8 +412,9 @@ fn ledger(rows: usize) -> DataSpec {
 fn generated_body_rows_share_templates_without_losing_their_box_count() {
     let styled_ledger = |rows| {
         let (table, _) = ledger(rows).data();
-        let document = serde_json::from_str(&templated(300, 0, table, true, true))
-            .expect("data table document");
+        let document =
+            crate::ir::Document::from_json(templated(300, 0, table, true, true).as_bytes())
+                .expect("data table document");
         let (styles, _) =
             crate::style::style_document(&document, &super::STYLES, true).expect("valid styles");
         styles

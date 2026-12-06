@@ -8,7 +8,7 @@
 
 use std::fmt;
 
-use serde::{Deserialize, Deserializer};
+use crate::decode::wire::{ReadError, ReadJson, Reader, wire_struct};
 
 use super::fields::PageNumberFormat;
 use super::{Letterhead, Node, Page};
@@ -17,26 +17,28 @@ use super::{Letterhead, Node, Page};
 /// the first variant that sets it, in the order `last`, `first`, `odd` or
 /// `even`, then the template itself; `null` removes the template's header,
 /// footer or letterhead on those pages.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(deny_unknown_fields)]
 pub struct PageVariant {
     /// The header of these pages; `null` for none.
-    #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
     pub header: Override<Box<Node>>,
     /// The footer of these pages; `null` for none.
-    #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
     pub footer: Override<Box<Node>>,
     /// The letterhead of these pages; `null` for none.
-    #[serde(default)]
     #[cfg_attr(
         feature = "typescript",
         ts(as = "Option<Option<Letterhead>>", optional)
     )]
     pub letterhead: Override<Letterhead>,
 }
+
+wire_struct!(PageVariant {
+    header: "header" => default,
+    footer: "footer" => default,
+    letterhead: "letterhead" => default,
+});
 
 /// A variant's field: not set (the next variant in line decides), `null`
 /// (removed) or a value.
@@ -61,32 +63,36 @@ impl<T> Override<T> {
 }
 
 /// A present field: `null` removes, any other value sets. A missing field
-/// is [`Override::Unset`] through `#[serde(default)]`.
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Override<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match Option::<T>::deserialize(deserializer)? {
-            Some(value) => Self::Set(value),
-            None => Self::Remove,
-        })
+/// is [`Override::Unset`] through the containing struct's default.
+impl<T: ReadJson> ReadJson for Override<T> {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        if reader.peek() == Some(b'n') {
+            reader.null()?;
+            Ok(Self::Remove)
+        } else {
+            reader.read().map(Self::Set)
+        }
     }
 }
 
 /// Page numbers of a template's pages.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
-#[serde(deny_unknown_fields)]
 pub struct PageNumbering {
     /// The number of the template's first page; without it, numbering
     /// continues from the previous page. From 1.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub start: Option<u32>,
     /// How `pageNumber` placeholders and the PDF page labels write the
     /// numbers; default decimal.
-    #[serde(default, with = "crate::ir::present")]
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
+
+wire_struct!(PageNumbering {
+    start: "start" => optional,
+    format: "format" => optional,
+});
 
 /// The most a numbering may start at, so page numbers stay PDF integers.
 pub(crate) const MAX_NUMBERING_START: u32 = 999_999_999;

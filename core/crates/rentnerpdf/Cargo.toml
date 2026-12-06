@@ -36,8 +36,7 @@ hayro-syntax.workspace = true
 krilla.workspace = true
 rentnerpdf-deflate.workspace = true
 self_cell = "1.2.2"
-serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 taffy.workspace = true
 ts-rs = { workspace = true, optional = true }
 
@@ -47,6 +46,8 @@ ts-rs = { workspace = true, optional = true }
 rayon.workspace = true
 
 [dev-dependencies]
+# Derives fixture-only types in the style tests.
+serde.workspace = true
 # The image header readers are compared with imagesize, which the engine
 # used before its own readers (src/assets/raster/header/tests.rs).
 imagesize = "0.15.0"

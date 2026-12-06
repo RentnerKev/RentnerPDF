@@ -4,9 +4,7 @@
 use std::borrow::Cow;
 use std::str::FromStr;
 
-use serde::de::DeserializeOwned;
-use serde::de::IntoDeserializer;
-use serde::de::value::{Error as KeywordError, StrDeserializer};
+use crate::decode::wire::{self, Keyword, ReadJson};
 
 /// Why a value is invalid; the caller adds the attribute and element.
 pub(super) type ValueError = String;
@@ -146,23 +144,16 @@ pub(super) fn integer<T: FromStr>(raw: &str, negative: bool) -> Result<T, ValueE
         .map_err(|_| format!("{} is out of range", quote(raw)))
 }
 
-/// A keyword such as `landscape` or `lower-roman`, read like the JSON IR's
-/// string of the same field.
-pub(super) fn keyword<T: DeserializeOwned>(raw: &str) -> Result<T, ValueError> {
-    let value = decode(raw)?;
-    let deserializer: StrDeserializer<'_, KeywordError> = value.as_ref().into_deserializer();
-    T::deserialize(deserializer).map_err(|error| error.to_string())
+/// A keyword such as landscape or lower-roman, using the IR's names.
+pub(super) fn keyword<T: Keyword>(raw: &str) -> Result<T, ValueError> {
+    T::from_keyword(&decode(raw)?)
 }
 
-/// A JSON value read with the JSON IR's rules for the field.
-///
-/// Read from bytes like the JSON IR (`decode.rs`), so both share one
-/// deserializer per type: `from_str` would compile a second copy of every
-/// IR type's deserializer into the binaries. The text is valid UTF-8 either
-/// way, and both readers report the same values and errors.
-pub(super) fn json<T: DeserializeOwned>(raw: &str) -> Result<T, ValueError> {
+/// A JSON attribute with the same typed rules as the document IR.
+pub(super) fn json<T: ReadJson>(raw: &str) -> Result<T, ValueError> {
     let value = decode(raw)?;
-    serde_json::from_slice(value.as_bytes()).map_err(|error| error.to_string())
+    let bytes = value.as_bytes();
+    wire::from_slice(bytes).map_err(|error| error.message(bytes))
 }
 
 /// Debug ids that React's development build writes: decimal digits.
