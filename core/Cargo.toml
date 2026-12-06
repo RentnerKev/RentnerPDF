@@ -41,11 +41,9 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # embeds pages of existing PDFs (letterheads) through hayro-write.
 krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false, features = ["raster-images", "pdf"] }
 # The letterhead budget (07 - Security, D-14): hayro-syntax's page and stream
-# API to measure what embedding a letterhead page decodes (the version
-# hayro-write 0.9 uses through the [patch] below; keep them equal), and
-# miniz_oxide to inflate streams in bounded steps (the version flate2 uses).
+# API measures what embedding a letterhead page decodes. Keep the version
+# aligned with hayro-write through the [patch] below.
 hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"] }
-miniz_oxide = "0.9.1"
 # Letterheads in documents with a standard (PDF/A, PDF/UA): krilla does not
 # embed PDF pages there, so the engine interprets the page and draws it
 # again with krilla's own drawing API, which krilla validates. Only the

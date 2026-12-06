@@ -1,8 +1,10 @@
 //! Letterheads: a page of an existing PDF drawn behind page content.
 mod common;
 
+use std::io::Write;
+
 use common::{engine, fixture, noto_sans, page_contents, page_count};
-use miniz_oxide::deflate::compress_to_vec_zlib;
+use flate2::{Compression, write::ZlibEncoder};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput};
 
 fn letterhead() -> Vec<u8> {
@@ -131,7 +133,9 @@ fn write_object(pdf: &mut Vec<u8>, number: usize, object: &[u8]) -> usize {
 }
 
 fn flate_stream(dictionary: &str, data: &[u8]) -> Vec<u8> {
-    let data = compress_to_vec_zlib(data, 3);
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::new(3));
+    encoder.write_all(data).expect("write fixture stream");
+    let data = encoder.finish().expect("compress fixture stream");
     let mut stream = format!(
         "<< {dictionary} /Filter /FlateDecode /Length {} >>\nstream\n",
         data.len()
