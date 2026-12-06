@@ -26,6 +26,7 @@
 
 - Validate PDF streams before embedding letterheads, report structured engine errors with paths and honor explicit soft hyphens in right-to-left text. [#152](https://github.com/RentnerKev/RentnerPDF/pull/152) · [#117](https://github.com/RentnerKev/RentnerPDF/pull/117) · [#145](https://github.com/RentnerKev/RentnerPDF/pull/145)
 - Count unread results toward the `renderMany().concurrency` limit. Accept explicitly typed `TableColumn<Row>[]` in JSX, React and the table factory.
+- Reject non-ASCII PostScript names when registering fonts and report `UNSUPPORTED_FONT` before rendering.
 
 ## v1.0.2
 
