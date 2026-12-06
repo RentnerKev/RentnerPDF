@@ -165,7 +165,7 @@ Text sizes, spacing and colors are Tailwind CSS v4 utilities; `p-page` is Rentne
 | React (`@rentnerkev/pdf/react`)                        | React projects: hooks, context, `use()`, the app's JSX setup   | `@rentnerkev/pdf/react` + engine from `@rentnerkev/pdf` |
 | Factories (`document()`, `page()`, `view()`, …)        | Generated documents, tools, tests; what both JSX paths build   | `@rentnerkev/pdf`                                       |
 
-Both JSX paths use the same component names and props and render byte-identical PDFs, so switching is an import change.
+Both JSX paths use the same component names and render byte-identical PDFs from equivalent documents. When you switch paths, update the import and select its JSX runtime in your project configuration.
 
 ### Own JSX runtime
 
