@@ -25,6 +25,7 @@ import {
     View,
     view,
 } from '../../index.ts'
+import { toRentnerPdfError } from '../../engine/errors.ts'
 import { internalsOf } from '../../engine/markup.ts'
 import { renderToPdf } from '../../react.ts'
 import { corpusDocuments } from '../corpus/documents.tsx'
@@ -693,9 +694,7 @@ describe('WebAssembly backend', () => {
         const both = await engines()
         const bytes = new TextEncoder()
         const invalid = bytes.encode(
-            String.raw`{"v":1,"meta":{
-  "title":"é\q"
-},"pages":[{}]}`,
+            '{"v":1,"meta":{\n  "title":"\u00e9\\q"\n},"pages":[{}]}',
         )
         const future = bytes.encode(
             '{"futureField":[1e9999],"v":18446744073709551615,"pages":[{}]}',
@@ -705,7 +704,7 @@ describe('WebAssembly backend', () => {
                 const { backend } = internalsOf(engine)
                 const invalidJson = await backend
                     .render({ ir: invalid, assets: [] })
-                    .catch((caught: unknown) => caught)
+                    .catch((caught: unknown) => toRentnerPdfError(caught))
                 expect(invalidJson).toMatchObject({
                     code: 'INVALID_DOCUMENT',
                     message: expect.stringContaining(
@@ -714,7 +713,7 @@ describe('WebAssembly backend', () => {
                 })
                 const invalidVersion = await backend
                     .render({ ir: future, assets: [] })
-                    .catch((caught: unknown) => caught)
+                    .catch((caught: unknown) => toRentnerPdfError(caught))
                 expect(invalidVersion).toMatchObject({
                     code: 'INVALID_DOCUMENT',
                     path: 'v',
