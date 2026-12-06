@@ -1,12 +1,12 @@
 //! Runs krilla's SVG glyph callback through the engine's bounded SVG converter.
 
+mod gzip;
+
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io::Read;
 use std::ops::Range;
 
-use flate2::bufread::MultiGzDecoder;
 use krilla::color::rgb;
 use krilla::surface::Surface;
 use krilla::text::GlyphId;
@@ -115,7 +115,7 @@ impl State {
         if let Some(prepared) = self.prepared.get(&key) {
             self.cancel.check()?;
             charge(&mut self.bytes, data.len())?;
-            if data.starts_with(&[0x1f, 0x8b]) {
+            if data.starts_with(&gzip::MAGIC) {
                 charge(&mut self.bytes, prepared.len())?;
             }
             return prepared.convert(glyph, &self.limits, &self.cancel, &mut self.work);
@@ -175,46 +175,32 @@ fn decode<'a>(
 ) -> Result<Cow<'a, [u8]>, Error> {
     cancel.check()?;
     charge(bytes, data.len())?;
-    if !data.starts_with(&[0x1f, 0x8b]) {
+    if !data.starts_with(&gzip::MAGIC) {
         return Ok(Cow::Borrowed(data));
     }
-    let mut decoder = MultiGzDecoder::new(data);
-    let mut decoded = Vec::new();
-    let mut chunk = [0; 8192];
-    loop {
-        cancel.check()?;
-        let size = chunk.len().min(bytes.saturating_add(1));
-        let count = decoder.read(&mut chunk[..size]).map_err(|_| {
-            Error::new(
-                ErrorCode::UnsupportedImage,
-                "the OpenType SVG glyph has invalid gzip data",
-            )
-        })?;
-        if count == 0 {
-            return Ok(Cow::Owned(decoded));
-        }
-        charge(bytes, count)?;
-        decoded.extend_from_slice(&chunk[..count]);
-    }
+    gzip::decode(data, bytes, cancel).map(Cow::Owned)
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, reason = "test code asserts invariants")]
 
-    use std::io::Write;
-
-    use flate2::{Compression, write::GzEncoder};
-
     use super::*;
+
+    // zlib-compressed "<svg>" with FTEXT, extra, name, comment and FHCRC.
+    const GZIP_OPEN_TAG: &[u8] =
+        b"\x1f\x8b\x08\x1f\0\0\0\0\x02\xff\x05\0XY\x01\0\x07glyph.svg\0glyph member\0\
+          \x22\x2d\xb3\x29\x2e\x4b\xb7\x03\0\xc1\x59\xd8\x60\x05\0\0\0";
+
+    const GZIP_EMPTY: &[u8] = b"\x1f\x8b\x08\0\0\0\0\0\x02\xff\x03\0\0\0\0\0\0\0\0\0";
+    const GZIP_CLOSE_TAG: &[u8] =
+        b"\x1f\x8b\x08\0\0\0\0\0\x02\xff\xb3\xd1\x2f\x2e\x4b\xb7\x03\0\xfb\x25\xc0\x43\x06\0\0\0";
 
     #[test]
     fn glyphs_share_a_prepared_slice_with_distinct_colors_and_full_charges()
     -> Result<(), Box<dyn std::error::Error>> {
         let markup = b"<svg xmlns='http://www.w3.org/2000/svg'><path id='glyph1' fill='currentColor' d='M0 0h8v8Z'/><path id='glyph2' fill='currentColor' d='M10 10h8v8Z'/></svg>";
-        let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
-        encoder.write_all(markup)?;
-        let encoded = encoder.finish()?;
+        let encoded = gzip::stored_fixture(markup);
         let charge = encoded.len() + markup.len();
         let initial_elements = 64;
         let pointers = encoded.as_ptr_range();
@@ -260,9 +246,7 @@ mod tests {
     fn opentype_svg_bounds_encoded_and_decoded_bytes() {
         let markup = b"<svg xmlns='http://www.w3.org/2000/svg'><g id='glyph1'/></svg>";
         let cancel = CancelToken::new();
-        let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
-        encoder.write_all(markup).expect("encode SVG");
-        let gzip = encoder.finish().expect("gzip");
+        let gzip = gzip::stored_fixture(markup);
 
         let mut remaining = gzip.len() + markup.len();
         assert_eq!(
@@ -285,5 +269,81 @@ mod tests {
         let truncated = &gzip[..gzip.len() - 1];
         let error = decode(truncated, &mut remaining, &cancel).expect_err("truncated gzip");
         assert_eq!(error.code(), ErrorCode::UnsupportedImage);
+    }
+
+    #[test]
+    fn opentype_svg_decodes_concatenated_members_with_optional_headers() {
+        let data = [GZIP_OPEN_TAG, GZIP_EMPTY, GZIP_CLOSE_TAG].concat();
+        let markup = b"<svg></svg>";
+        let mut budget = data.len() + markup.len();
+        let decoded = decode(&data, &mut budget, &CancelToken::new()).expect("valid gzip members");
+        assert_eq!(decoded.as_ref(), markup);
+        assert_eq!(budget, 0);
+    }
+
+    #[test]
+    fn opentype_svg_charges_gzip_output_across_chunks() {
+        let markup = vec![b'x'; 40 * 1024];
+        let data = gzip::stored_fixture(&markup);
+        let cancel = CancelToken::new();
+        let mut budget = data.len() + markup.len();
+        let decoded = decode(&data, &mut budget, &cancel).expect("gzip larger than one window");
+        assert_eq!(decoded.as_ref(), markup);
+        assert_eq!(budget, 0);
+
+        let mut budget = data.len() + markup.len() - 1;
+        let error = decode(&data, &mut budget, &cancel).expect_err("byte limit");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    }
+
+    #[test]
+    fn opentype_svg_rejects_invalid_gzip_framing() {
+        let cancel = CancelToken::new();
+        let invalid = |data: &[u8]| {
+            let mut budget = data.len() + 16;
+            let error = decode(data, &mut budget, &cancel).expect_err("invalid gzip framing");
+            assert_eq!(error.code(), ErrorCode::UnsupportedImage);
+        };
+        let crc = GZIP_OPEN_TAG.len() - 8;
+        let size = GZIP_OPEN_TAG.len() - 4;
+        for (index, mask) in [(2, 1), (3, 0x20), (10, 0x80), (40, 1), (crc, 1), (size, 1)] {
+            let mut data = GZIP_OPEN_TAG.to_vec();
+            data[index] ^= mask;
+            invalid(&data);
+        }
+        for len in 2..GZIP_OPEN_TAG.len() {
+            invalid(&GZIP_OPEN_TAG[..len]);
+        }
+        invalid(&[GZIP_OPEN_TAG, GZIP_EMPTY, &[0]].concat());
+    }
+
+    #[test]
+    fn opentype_svg_preserves_the_gzip_text_field_limit() {
+        let mut data = GZIP_EMPTY[..10].to_vec();
+        data[3] = 0x10; // FCOMMENT
+        data.extend(std::iter::repeat_n(b'a', usize::from(u16::MAX)));
+        let end = data.len();
+        data.push(0);
+        data.extend_from_slice(&GZIP_EMPTY[10..]);
+        let cancel = CancelToken::new();
+        let mut budget = data.len();
+        let decoded = decode(&data, &mut budget, &cancel).expect("comment at the limit");
+        assert!(decoded.is_empty());
+        assert_eq!(budget, 0);
+
+        data.insert(end, b'a');
+        let mut budget = data.len();
+        let error = decode(&data, &mut budget, &cancel).expect_err("comment exceeds the limit");
+        assert_eq!(error.code(), ErrorCode::UnsupportedImage);
+    }
+
+    #[test]
+    fn opentype_svg_honors_cancellation_before_charging_gzip() {
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let mut budget = GZIP_OPEN_TAG.len();
+        let error = decode(GZIP_OPEN_TAG, &mut budget, &cancel).expect_err("cancelled render");
+        assert_eq!(error.code(), ErrorCode::Aborted);
+        assert_eq!(budget, GZIP_OPEN_TAG.len());
     }
 }

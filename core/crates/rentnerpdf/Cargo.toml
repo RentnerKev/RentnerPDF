@@ -29,13 +29,12 @@ hyphenation-dutch = []
 letterhead-redraw = ["dep:hayro-interpret"]
 
 [dependencies]
-# SVG glyph gzip decoding, and the backend used by krilla and hayro-write.
-flate2.workspace = true
 foldhash = "0.2.0"
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
 hayro-syntax.workspace = true
 krilla.workspace = true
+rentnerpdf-deflate.workspace = true
 self_cell = "1.2.2"
 serde.workspace = true
 serde_json.workspace = true

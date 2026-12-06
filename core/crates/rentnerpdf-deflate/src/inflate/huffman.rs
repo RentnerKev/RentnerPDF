@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
-use super::{Bits, Stop};
+use super::{Bits, Invalid};
+use crate::CODE_LENGTH_ORDER;
 
 const MAX_CODE_BITS: u8 = 15;
 const FAST_BITS: u8 = 9;
@@ -8,9 +9,6 @@ const MAX_SYMBOLS: usize = 288;
 const MAX_LITERAL_CODES: usize = 286;
 // Preserve the dynamic header limit accepted by zlib and miniz_oxide.
 const MAX_DISTANCE_CODES: usize = 30;
-const CODE_LENGTH_ORDER: [usize; 19] = [
-    16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
-];
 
 pub(super) struct Tables {
     pub(super) literals: Huffman,
@@ -18,8 +16,8 @@ pub(super) struct Tables {
 }
 
 impl Tables {
-    pub(super) fn fixed() -> Result<&'static Self, Stop> {
-        static FIXED: LazyLock<Result<Tables, Stop>> = LazyLock::new(|| {
+    pub(super) fn fixed() -> Result<&'static Self, Invalid> {
+        static FIXED: LazyLock<Result<Tables, Invalid>> = LazyLock::new(|| {
             let mut literals = [8; MAX_SYMBOLS];
             literals[144..256].fill(9);
             literals[256..280].fill(7);
@@ -28,15 +26,15 @@ impl Tables {
                 distances: Huffman::new(&[5; 32], false)?,
             })
         });
-        FIXED.as_ref().map_err(|_| Stop::Irregular)
+        FIXED.as_ref().map_err(|_| Invalid)
     }
 
-    pub(super) fn dynamic(bits: &mut Bits<'_>) -> Result<Self, Stop> {
+    pub(super) fn dynamic(bits: &mut Bits<'_>) -> Result<Self, Invalid> {
         let literal_count = usize::from(bits.read(5)?) + 257;
         let distance_count = usize::from(bits.read(5)?) + 1;
         let code_length_count = usize::from(bits.read(4)?) + 4;
         if literal_count > MAX_LITERAL_CODES || distance_count > MAX_DISTANCE_CODES {
-            return Err(Stop::Irregular);
+            return Err(Invalid);
         }
 
         let mut code_lengths = [0; CODE_LENGTH_ORDER.len()];
@@ -55,19 +53,16 @@ impl Tables {
                 16 if written != 0 => (lengths[written - 1], 3 + usize::from(bits.read(2)?)),
                 17 => (0, 3 + usize::from(bits.read(3)?)),
                 18 => (0, 11 + usize::from(bits.read(7)?)),
-                _ => return Err(Stop::Irregular),
+                _ => return Err(Invalid),
             };
             let end = written + count;
-            lengths
-                .get_mut(written..end)
-                .ok_or(Stop::Irregular)?
-                .fill(length);
+            lengths.get_mut(written..end).ok_or(Invalid)?.fill(length);
             written = end;
         }
 
         let (literals, distances) = lengths.split_at(literal_count);
         if literals[256] == 0 {
-            return Err(Stop::Irregular);
+            return Err(Invalid);
         }
         Ok(Self {
             literals: Huffman::new(literals, true)?,
@@ -92,9 +87,9 @@ pub(super) struct Huffman {
 }
 
 impl Huffman {
-    fn new(lengths: &[u8], allow_degenerate: bool) -> Result<Self, Stop> {
+    fn new(lengths: &[u8], allow_degenerate: bool) -> Result<Self, Invalid> {
         if lengths.len() > MAX_SYMBOLS {
-            return Err(Stop::Irregular);
+            return Err(Invalid);
         }
         let mut table = Self {
             ranges: [CodeRange::default(); MAX_CODE_BITS as usize + 1],
@@ -107,7 +102,7 @@ impl Huffman {
                 table
                     .ranges
                     .get_mut(usize::from(length))
-                    .ok_or(Stop::Irregular)?
+                    .ok_or(Invalid)?
                     .count += 1;
                 table.max_length = table.max_length.max(length);
             }
@@ -123,13 +118,13 @@ impl Huffman {
             end_code = range.first_code + range.count;
             end_symbol += range.count;
             if end_code > 1 << length {
-                return Err(Stop::Irregular);
+                return Err(Invalid);
             }
         }
         // Literal and distance alphabets may have a single one-bit code.
         // An empty distance alphabet is also legal for literal-only blocks.
         if end_code != 1 << table.max_length && !(allow_degenerate && table.max_length <= 1) {
-            return Err(Stop::Irregular);
+            return Err(Invalid);
         }
 
         let fast_size = 1 << table.max_length.min(FAST_BITS);
@@ -155,9 +150,9 @@ impl Huffman {
         Ok(table)
     }
 
-    pub(super) fn symbol(&self, bits: &mut Bits<'_>) -> Result<u16, Stop> {
+    pub(super) fn symbol(&self, bits: &mut Bits<'_>) -> Result<u16, Invalid> {
         if self.max_length == 0 {
-            return Err(Stop::Irregular);
+            return Err(Invalid);
         }
 
         let mut code = 0;
@@ -185,6 +180,6 @@ impl Huffman {
                 return Ok(self.symbols[usize::from(range.first_symbol + offset)]);
             }
         }
-        Err(Stop::Irregular)
+        Err(Invalid)
     }
 }
