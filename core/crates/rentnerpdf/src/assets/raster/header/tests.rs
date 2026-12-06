@@ -143,6 +143,43 @@ fn gif(width: u16, height: u16) -> Vec<u8> {
     bytes
 }
 
+#[test]
+fn gif_first_frame_follows_color_tables_and_extensions() {
+    let mut image = gif(1, 1);
+    // Two entries in the global color table.
+    image[10] = 0x80;
+    image.extend([0; 6]);
+    // Graphic control and a comment with two sub-blocks.
+    image.extend_from_slice(b"\x21\xF9\x04\0\0\0\0\0");
+    image.extend_from_slice(b"\x21\xFE\x02ok\x01!\0");
+    // A 4 × 3 first frame with its own color table.
+    image.extend_from_slice(b"\x2C\0\0\0\0\x04\0\x03\0\x80");
+    image.extend([0; 6]);
+    // LZW code size and first data sub-block size suffice for metadata.
+    image.extend([2, 1]);
+    assert_eq!(
+        super::gif_first_frame_size(&image),
+        Ok(ImageSize {
+            width: 4,
+            height: 3
+        })
+    );
+    for len in 0..image.len() {
+        assert_eq!(
+            super::gif_first_frame_size(&image[..len]),
+            Err(HeaderError::Truncated),
+            "prefix of {len} bytes"
+        );
+    }
+
+    let mut frameless = gif(1, 1);
+    frameless.push(0x3B);
+    assert_eq!(
+        super::gif_first_frame_size(&frameless),
+        Err(HeaderError::Corrupt("no image frame"))
+    );
+}
+
 fn webp(chunk: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     let mut bytes = b"RIFF\0\0\0\0WEBP".to_vec();
     bytes.extend(chunk);

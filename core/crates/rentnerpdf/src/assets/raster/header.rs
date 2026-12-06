@@ -6,15 +6,13 @@
 //! - PNG: the `IHDR` chunk, which must come first.
 //! - JPEG: the first frame header (any SOF marker), after the segments
 //!   before it, skipping fill bytes (`FF FF …`) between markers.
-//! - GIF: the logical screen descriptor. The caller also checks the first
-//!   frame's metadata before decoding.
+//! - GIF: the logical screen descriptor and the first frame header.
 //! - WebP: the first chunk, `VP8 ` (lossy, the 14-bit size without the
 //!   scale bits), `VP8L` (lossless) or `VP8X` (extended, the canvas). An
 //!   extended WebP also has frame and payload headers checked separately.
 //!
-//! Every read is bounds-checked and nothing is allocated. The JPEG walk
-//! only moves forward and stops at the first frame header, so its work is
-//! linear in the input.
+//! Every read is bounds-checked and nothing is allocated. The JPEG and GIF
+//! walks move forward to the first frame header, with work linear in the input.
 
 use std::fmt;
 
@@ -214,6 +212,71 @@ fn gif_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
         width: u32::from(le_u16(bytes, 6)?),
         height: u32::from(le_u16(bytes, 8)?),
     })
+}
+
+/// Reads the first GIF frame's dimensions, which can differ from the canvas.
+/// The metadata reader skips color tables and extensions without allocating.
+pub(super) fn gif_first_frame_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
+    let flags = *bytes.get(10).ok_or(HeaderError::Truncated)?;
+    let global_table = gif_color_table_len(flags);
+    let mut blocks = bytes
+        .get(13 + global_table..)
+        .ok_or(HeaderError::Truncated)?;
+    let frame = loop {
+        let (&kind, rest) = blocks.split_first().ok_or(HeaderError::Truncated)?;
+        match kind {
+            0x21 => blocks = skip_gif_extension(rest)?,
+            0x2C => break rest,
+            0x3B => return Err(HeaderError::Corrupt("no image frame")),
+            _ => return Err(HeaderError::Corrupt("unknown block type encountered")),
+        }
+    };
+    let (descriptor, image_data) = frame
+        .split_first_chunk::<9>()
+        .ok_or(HeaderError::Truncated)?;
+    let local_table = gif_color_table_len(descriptor[8]);
+    // Match the pixel reader's LZW size check. The first data sub-block
+    // length must be present before the frame metadata is complete.
+    let [code_size, _] = array(image_data, local_table)?;
+    if !(1..=11).contains(&code_size) {
+        return Err(HeaderError::Corrupt("invalid minimal code size"));
+    }
+    if global_table == 0 && local_table == 0 {
+        return Err(HeaderError::Corrupt(
+            "no color table available for current frame",
+        ));
+    }
+    Ok(ImageSize {
+        width: u32::from(le_u16(descriptor, 4)?),
+        height: u32::from(le_u16(descriptor, 6)?),
+    })
+}
+
+fn gif_color_table_len(flags: u8) -> usize {
+    if flags & 0x80 == 0 {
+        0
+    } else {
+        3 * (1 << ((flags & 7) + 1))
+    }
+}
+
+fn skip_gif_extension(bytes: &[u8]) -> Result<&[u8], HeaderError> {
+    let (&label, mut blocks) = bytes.split_first().ok_or(HeaderError::Truncated)?;
+    if !matches!(label, 0x01 | 0xF9 | 0xFE | 0xFF) {
+        return Err(HeaderError::Corrupt("unknown extension block encountered"));
+    }
+    let mut last_len = 0;
+    loop {
+        let (&len, rest) = blocks.split_first().ok_or(HeaderError::Truncated)?;
+        if len == 0 {
+            if label == 0xF9 && last_len != 4 {
+                return Err(HeaderError::Corrupt("control extension has wrong length"));
+            }
+            return Ok(rest);
+        }
+        blocks = rest.get(usize::from(len)..).ok_or(HeaderError::Truncated)?;
+        last_len = len;
+    }
 }
 
 /// The size of a WebP from its first chunk after the RIFF header.

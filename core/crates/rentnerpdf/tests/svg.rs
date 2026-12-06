@@ -222,6 +222,16 @@ fn raster_images_inside_svgs_count_against_the_pixel_limit() {
     let pdf = render_svg(&markup).expect("embedded image");
     assert!(contains(&pdf, "/Subtype/Image"));
 
+    let url_safe = base64
+        .trim_end_matches('=')
+        .replace('+', "%2D")
+        .replace('/', "%5F");
+    let url_markup = markup.replace(&base64, &format!("%20{url_safe}%0A"));
+    assert_eq!(
+        render_svg(&url_markup).expect("URL-safe embedded image"),
+        pdf
+    );
+
     let encoded: String = png.iter().map(|byte| format!("%{byte:02X}")).collect();
     let percent_markup = markup.replace(&format!(";base64,{base64}"), &format!(",{encoded}"));
     assert_eq!(

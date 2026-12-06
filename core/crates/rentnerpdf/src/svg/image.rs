@@ -5,10 +5,6 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
-use base64::engine::{DecodePaddingMode, general_purpose};
-
 use crate::assets::{RasterImage, read_embedded_raster};
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
@@ -23,11 +19,6 @@ pub(super) enum Skipped {
     /// Invalid encoding, an unknown format or unreadable data.
     Unreadable,
 }
-
-const BASE64: GeneralPurpose = GeneralPurpose::new(
-    &base64::alphabet::STANDARD,
-    GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
-);
 
 pub(super) fn is_data_url(href: &str) -> bool {
     href.get(..5)
@@ -61,27 +52,10 @@ pub(super) fn read(
         return Ok(Err(Skipped::Unreadable));
     };
     let bytes = if parameters.any(|parameter| parameter.eq_ignore_ascii_case("base64")) {
-        let compact: Cow<'_, [u8]> = if payload.iter().any(u8::is_ascii_whitespace) {
-            Cow::Owned(
-                payload
-                    .iter()
-                    .copied()
-                    .filter(|byte| !byte.is_ascii_whitespace())
-                    .collect(),
-            )
-        } else {
-            payload
+        let Some(decoded) = decode_base64(&payload) else {
+            return Ok(Err(Skipped::Unreadable));
         };
-        match BASE64.decode(&compact).or_else(|_| {
-            let end = compact
-                .iter()
-                .rposition(|&byte| byte != b'=')
-                .map_or(0, |end| end + 1);
-            general_purpose::URL_SAFE_NO_PAD.decode(&compact[..end])
-        }) {
-            Ok(bytes) => bytes,
-            Err(_) => return Ok(Err(Skipped::Unreadable)),
-        }
+        decoded
     } else {
         payload.into_owned()
     };
@@ -93,6 +67,56 @@ pub(super) fn read(
         )),
         Err(_) => Ok(Err(Skipped::Unreadable)),
     }
+}
+
+fn decode_base64(payload: &[u8]) -> Option<Vec<u8>> {
+    let compact: Cow<'_, [u8]> = if payload.iter().any(u8::is_ascii_whitespace) {
+        Cow::Owned(
+            payload
+                .iter()
+                .copied()
+                .filter(|byte| !byte.is_ascii_whitespace())
+                .collect(),
+        )
+    } else {
+        Cow::Borrowed(payload)
+    };
+    let end = compact
+        .iter()
+        .rposition(|&byte| byte != b'=')
+        .map_or(0, |index| index + 1);
+    let (symbols, padding) = compact.split_at(end);
+    let mut decoded = Vec::with_capacity(symbols.len() / 4 * 3 + symbols.len() % 4 * 6 / 8);
+    let mut pending = 0_u16;
+    let mut bits = 0;
+    let mut standard = false;
+    let mut url_safe = false;
+    for &byte in symbols {
+        standard |= matches!(byte, b'+' | b'/');
+        url_safe |= matches!(byte, b'-' | b'_');
+        let value = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            _ => return None,
+        };
+        pending = (pending << 6) | u16::from(value);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            decoded.push((pending >> bits) as u8);
+            pending &= (1 << bits) - 1;
+        }
+    }
+
+    // The URL-safe fallback has always stripped all trailing padding.
+    // Standard Base64 allows up to one '=' per two spare bits.
+    if bits == 6 || pending != 0 || (standard && (url_safe || padding.len() > bits / 2)) {
+        return None;
+    }
+    Some(decoded)
 }
 
 fn percent_decode(payload: &[u8]) -> Option<Cow<'_, [u8]>> {
@@ -111,4 +135,28 @@ fn percent_decode(payload: &[u8]) -> Option<Cow<'_, [u8]>> {
         }
     }
     Some(Cow::Owned(decoded))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_base64;
+
+    #[test]
+    fn base64_data_url_alphabets_padding_and_whitespace() {
+        for (encoded, expected) in [
+            (b" Zg \r\n= \t=".as_slice(), b"f".as_slice()),
+            (b"Zg====", b"f"),
+            (b"/w=", b"\xff"),
+            (b"/w", b"\xff"),
+            (b"_w====", b"\xff"),
+            (b"+/8=", b"\xfb\xff"),
+            (b"-_8=", b"\xfb\xff"),
+        ] {
+            assert_eq!(decode_base64(encoded).as_deref(), Some(expected));
+        }
+
+        for encoded in [b"Z".as_slice(), b"Zh==", b"Zw=0", b"+_8=", b"/w==="] {
+            assert_eq!(decode_base64(encoded), None, "{encoded:?}");
+        }
+    }
 }

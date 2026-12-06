@@ -88,21 +88,7 @@ pub(super) fn header(source: &[u8], limit: u64) -> Result<Header, Error> {
     let mut pixels = check_pixels(canvas, limit)?;
     let frame = match format {
         Format::Gif => {
-            // krilla decodes the first frame, which can differ from the GIF canvas.
-            let mut options = gif::DecodeOptions::new();
-            options.set_color_output(gif::ColorOutput::RGBA);
-            options.skip_frame_decoding(true);
-            let mut reader = options
-                .read_info(source)
-                .map_err(|error| unreadable(format, error))?;
-            let frame = reader
-                .next_frame_info()
-                .map_err(|error| unreadable(format, error))?
-                .ok_or_else(|| unreadable(format, "no image frame"))?;
-            Some(ImageSize {
-                width: u32::from(frame.width),
-                height: u32::from(frame.height),
-            })
+            Some(header::gif_first_frame_size(source).map_err(|error| unreadable(format, error))?)
         }
         Format::Webp => header::webp_frame_size(source),
         Format::Png | Format::Jpeg => None,

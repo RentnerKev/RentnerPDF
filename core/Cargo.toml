@@ -51,8 +51,6 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # image-webp); JPEGs and opaque PNGs pass through without decoding. `pdf`
 # embeds pages of existing PDFs (letterheads) through hayro-write.
 krilla = { git = "https://github.com/LaurenzV/krilla", rev = "e750d27eeb5c5f2ce534209fd90b3206c522d39e", default-features = false, features = ["raster-images", "pdf"] }
-# Read the first GIF frame's dimensions using the same metadata reader as krilla.
-gif = "0.14.2"
 # The letterhead budget (07 - Security, D-14): hayro-syntax's page and stream
 # API to measure what embedding a letterhead page decodes (the version
 # hayro-write 0.9 uses through the [patch] below; keep them equal), and
@@ -80,8 +78,6 @@ hayro-interpret = { version = "0.9.0", default-features = false }
 flate2 = { version = "1.1.11", features = ["zlib-rs"] }
 # XML parser for the SVG converter. SVG documents disable DTD processing.
 roxmltree = { version = "0.21.2", default-features = false, features = ["std"] }
-# Base64 `data:` URLs of images inside SVGs.
-base64 = "0.22"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 
