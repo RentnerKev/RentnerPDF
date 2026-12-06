@@ -84,7 +84,7 @@ interface JsxRuntime {
     ) => PdfElement
 }
 
-/** The wasm-bindgen glue's init function; repeated calls return the exports. */
+/** The WebAssembly glue's init function; repeated calls return the exports. */
 interface WasmGlue {
     default(): Promise<{ readonly memory: { readonly buffer: ArrayBuffer } }>
 }

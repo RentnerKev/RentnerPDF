@@ -16,7 +16,7 @@ const nativeDir = join(repositoryRoot, 'web', 'src', 'native')
 const wasmDir = join(repositoryRoot, 'web', 'src', 'wasm', 'pkg')
 
 export interface WasmBuild {
-    /** The wasm-bindgen glue, `rentnerpdf_wasm.js`. */
+    /** The WebAssembly glue, `rentnerpdf_wasm.js`. */
     readonly glue: string
     /** The compiled module, `rentnerpdf_wasm_bg.wasm`. */
     readonly module: string

@@ -17,7 +17,6 @@ crate-type = ["cdylib"]
 # Without `letterhead-redraw`: hayro-interpret stays out of the module, and
 # letterheads in documents with a standard fail with UNSUPPORTED_LETTERHEAD.
 rentnerpdf.workspace = true
-wasm-bindgen.workspace = true
 
 [lints]
 workspace = true

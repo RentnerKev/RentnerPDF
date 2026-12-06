@@ -28,8 +28,6 @@ on:
             - bun.lock
             - .github/workflows/performance.yml
             - .github/scripts/ci/performance-acceptance.ts
-            - .github/scripts/ci/install-release-binary.sh
-            - .github/scripts/ci/install-wasm-bindgen.sh
     push:
         branches: [main]
         paths:
@@ -40,8 +38,6 @@ on:
             - package.json
             - bun.lock
             - .github/workflows/performance.yml
-            - .github/scripts/ci/install-release-binary.sh
-            - .github/scripts/ci/install-wasm-bindgen.sh
     schedule:
         - cron: '41 3 * * 1'
     workflow_dispatch:
@@ -117,16 +113,10 @@ jobs:
             - name: Build RentnerPDF
               run: bun run build
 
-            - name: Install verified wasm-bindgen
+            - name: Build WebAssembly engine
               # The WebAssembly module is the same on every platform; its
               # size budgets apply on Linux.
               if: runner.os == 'Linux' && matrix.sample == 0
-              run: bash .github/scripts/ci/install-wasm-bindgen.sh
-
-            - name: Build WebAssembly engine
-              if: runner.os == 'Linux' && matrix.sample == 0
-              env:
-                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
               run: bun run build:wasm
 
             - name: Install harness dependencies

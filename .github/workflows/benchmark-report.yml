@@ -96,12 +96,7 @@ jobs:
             - name: Build RentnerPDF
               run: bun run build
 
-            - name: Install verified wasm-bindgen
-              run: bash .github/scripts/ci/install-wasm-bindgen.sh
-
             - name: Build WebAssembly engine
-              env:
-                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
               run: bun run build:wasm
 
             - name: Install harness dependencies

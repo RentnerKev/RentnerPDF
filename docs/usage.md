@@ -1466,7 +1466,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 
 ### Browser assets
 
-The worker and `createEngine({ backend: 'wasm' })` in a browser need the WebAssembly engine (the wasm-bindgen glue `rentnerpdf_wasm.js` and `rentnerpdf_wasm_bg.wasm`) and, unless `defaultFont: false`, the bundled fonts. Bundlers do not copy them for you: importing from `@rentnerkev/pdf` in client code adds no engine files to a Vite build, whether or not the bundle renders. Serve them yourself:
+The worker and `createEngine({ backend: 'wasm' })` in a browser need the WebAssembly engine (`rentnerpdf_wasm.js` and `rentnerpdf_wasm_bg.wasm`) and, unless `defaultFont: false`, the bundled fonts. Bundlers do not copy them for you: importing from `@rentnerkev/pdf` in client code adds no engine files to a Vite build, whether or not the bundle renders. Serve them yourself:
 
 1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/` in a Vite app. Copy them in a build step, so they always match the installed version.
 2. Pass the directory to the engine: `createWorkerEngine({ worker, assetBaseUrl: '/rentnerpdf/' })` or `createEngine({ backend: 'wasm', assetBaseUrl: '/rentnerpdf/' })`. A relative URL resolves against the page; the worker engine resolves it on the page and hands the absolute URL to the worker.

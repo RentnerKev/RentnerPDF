@@ -1,4 +1,4 @@
-// Real wasm-bindgen value boundaries: use views whose visible bytes begin
+// Real WebAssembly value boundaries: use views whose visible bytes begin
 // after unrelated prefix data, then compare them with the same plain values.
 import { describe, expect, test } from 'bun:test'
 import { createWasmBackend } from '../../engine/backends/wasm.ts'

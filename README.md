@@ -140,14 +140,13 @@ Requirements: [Bun](https://bun.com) 1.4.5 and [rustup](https://rustup.rs). The 
 
 ```bash
 bun install --frozen-lockfile
-cargo install wasm-bindgen-cli --version 0.2.130 --locked
 bun run build:native:debug
 bun run build:wasm:debug
 bun run test
 bun run verify
 ```
 
-The WebAssembly tests load the local build from `bun run build:wasm` (wasm-bindgen must match the version in `core/Cargo.lock`).
+The WebAssembly tests load the local build from `bun run build:wasm`.
 
 | Path             | Content                                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------------------------- |

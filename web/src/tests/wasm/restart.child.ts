@@ -60,13 +60,16 @@ class TrappingEngine extends binding.Engine {
     ) {
         const engine = binding.Engine.withFonts(...args)
         const render = engine.render.bind(engine)
-        engine.render = (...input) => {
-            if (trapNext) {
-                trapNext = false
-                trap()
-            }
-            return render(...input)
-        }
+        engine.render = (lengths, buffers) =>
+            render(lengths, {
+                read(index) {
+                    if (trapNext) {
+                        trapNext = false
+                        trap()
+                    }
+                    return buffers.read(index)
+                },
+            })
         return engine
     }
 }

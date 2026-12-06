@@ -168,7 +168,7 @@ test('no module of the package makes bundlers copy its files into client output'
     const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
     const copied = readdirSync(dist, { recursive: true, encoding: 'utf8' })
         .map((file) => file.replaceAll('\\', '/'))
-        // The wasm-bindgen glue loads through a runtime URL that bundlers do
+        // The WebAssembly glue loads through a runtime URL that bundlers do
         // not follow; `/ai` reads files on the host and fails client builds.
         .filter(
             (file) =>

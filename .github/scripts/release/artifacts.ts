@@ -38,10 +38,6 @@ const fontFiles = [
     'OFL.txt',
     'sources.json',
 ]
-const bindingFiles = [
-    'dist/native/binding.generated.d.ts',
-    'dist/wasm/binding.generated.d.ts',
-]
 
 function readArtifact(path: string, maxBytes: number): Buffer {
     const limits = { minBytes: 1, maxBytes }
@@ -132,7 +128,7 @@ function verifyTarball(
         ...allowed.filter((file) => file !== 'dist'),
         ...(main ? exportFiles(manifest.exports) : []),
         ...(main ? fontFiles.map((file) => `dist/fonts/${file}`) : []),
-        ...(main ? bindingFiles : []),
+        ...(main ? ['dist/native/binding.generated.d.ts'] : []),
         ...engineFiles,
     ])
     const packagedPaths = new Set(paths)

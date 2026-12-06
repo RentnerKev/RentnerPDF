@@ -50,12 +50,10 @@ const nativeTargets: readonly NativeTarget[] = [
     },
 ]
 
-/** Bundled files produced by `wasm-bindgen --target web`. */
+/** WebAssembly runtime files produced by `bun run build:wasm`. */
 export const wasmFiles = [
     'rentnerpdf_wasm.js',
-    'rentnerpdf_wasm.d.ts',
     'rentnerpdf_wasm_bg.wasm',
-    'rentnerpdf_wasm_bg.wasm.d.ts',
 ] as const
 const packageVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 

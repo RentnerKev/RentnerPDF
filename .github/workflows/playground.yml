@@ -84,16 +84,10 @@ jobs:
                   workspaces: core
                   cache-bin: false
 
-            - name: Install verified wasm-bindgen
-              shell: bash
-              run: bash .github/scripts/ci/install-wasm-bindgen.sh
-
             - name: Install dependencies
               run: bun install --frozen-lockfile --ignore-scripts
 
             - name: Build the WebAssembly engine
-              env:
-                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
               run: bun run build:wasm
 
             - name: Build the playground and run it in Chromium and Firefox
