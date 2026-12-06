@@ -15,10 +15,10 @@
 use std::borrow::Cow;
 
 use hayro_syntax::object::{FromBytes, Stream};
-use miniz_oxide::inflate::stream::{InflateState, inflate};
-use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 
 use super::meter::{Exceeded, Meter};
+
+mod flate;
 
 /// Longest predictor row accepted (bytes), with any limits.
 pub(crate) const MAX_PREDICTOR_ROW: usize = 64 * 1024 * 1024;
@@ -200,16 +200,11 @@ pub(super) fn measure(
             continue;
         }
         let before = meter.used();
-        let mut stage = stage(filter, params);
         let mut emit = |bytes| Ok(meter.charge_bytes(bytes, 1)?);
-        let measured = input
-            .chunks(CHUNK)
-            .try_for_each(|piece| stage.push(piece, &mut emit))
-            .and_then(|()| stage.finish(&mut emit));
-        match measured {
+        match measure_filter(&input, filter, params, &mut emit) {
             Ok(()) => {}
             Err(Stop::Exceeded) => return Err(Refusal::Budget),
-            // The lenient Flate fallback can continue where miniz stopped.
+            // The lenient Flate fallback may read beyond the decoded prefix.
             Err(Stop::Irregular) => meter.charge_bytes(input.len(), filter.ratio())?,
         }
         let expanded = meter.used() - before;
@@ -273,16 +268,25 @@ fn replay(raw: &[u8], filter: Filter, params: Params) -> Option<Vec<u8>> {
         .map(Cow::into_owned)
 }
 
-fn stage(filter: Filter, params: Params) -> Box<dyn Stage> {
-    match filter {
+fn measure_filter(
+    input: &[u8],
+    filter: Filter,
+    params: Params,
+    emit: &mut Emit<'_>,
+) -> Result<(), Stop> {
+    let mut stage: Box<dyn Stage> = match filter {
         Filter::AsciiHex => Box::new(AsciiHex::default()),
         Filter::Ascii85 => Box::new(Ascii85::default()),
         Filter::RunLength => Box::new(RunLength::default()),
         Filter::Lzw => Box::new(Lzw::new(params.early_change)),
-        Filter::Flate => Box::new(Flate::default()),
+        Filter::Flate => return flate::measure(input, emit),
         // Excluded by `measure`.
-        Filter::Crypt | Filter::Image => Box::new(Ended),
-    }
+        Filter::Crypt | Filter::Image => return Ok(()),
+    };
+    input
+        .chunks(CHUNK)
+        .try_for_each(|piece| stage.push(piece, emit))?;
+    stage.finish(emit)
 }
 
 /// Why a pipeline stopped early.
@@ -341,19 +345,6 @@ impl Out {
         if self.bytes != 0 {
             emit(std::mem::take(&mut self.bytes))?;
         }
-        Ok(())
-    }
-}
-
-/// A stage that produces nothing.
-struct Ended;
-
-impl Stage for Ended {
-    fn push(&mut self, _: &[u8], _: &mut Emit<'_>) -> Result<(), Stop> {
-        Ok(())
-    }
-
-    fn finish(&mut self, _: &mut Emit<'_>) -> Result<(), Stop> {
         Ok(())
     }
 }
@@ -689,90 +680,9 @@ impl Stage for Lzw {
     }
 }
 
-/// `FlateDecode`: zlib data (its header recognized like hayro-syntax does,
-/// the checksum ignored) or raw deflate data.
-#[derive(Default)]
-struct Flate {
-    state: Option<Box<InflateState>>,
-    /// The first bytes, until the header can be recognized.
-    head: Vec<u8>,
-    output: Vec<u8>,
-    done: bool,
-}
-
-impl Flate {
-    fn inflate(&mut self, mut input: &[u8], emit: &mut Emit<'_>, last: bool) -> Result<(), Stop> {
-        let Some(state) = self.state.as_mut() else {
-            return Ok(());
-        };
-        self.output.resize(CHUNK, 0);
-        let flush = if last { MZFlush::Finish } else { MZFlush::None };
-        loop {
-            let result = inflate(state, input, &mut self.output, flush);
-            input = input.get(result.bytes_consumed..).unwrap_or_default();
-            if result.bytes_written > 0 {
-                emit(result.bytes_written)?;
-            }
-            match result.status {
-                Ok(MZStatus::StreamEnd) => {
-                    self.done = true;
-                    return Ok(());
-                }
-                Ok(MZStatus::Ok) if result.bytes_consumed > 0 || result.bytes_written > 0 => {}
-                Ok(_) | Err(MZError::Buf) if !last => return Ok(()),
-                Ok(_) | Err(_) => return Err(Stop::Irregular),
-            }
-        }
-    }
-}
-
-impl Stage for Flate {
-    fn push(&mut self, input: &[u8], emit: &mut Emit<'_>) -> Result<(), Stop> {
-        if self.done {
-            return Ok(());
-        }
-        if self.state.is_some() {
-            return self.inflate(input, emit, false);
-        }
-        self.head.extend_from_slice(input);
-        if self.head.len() < 2 {
-            return Ok(());
-        }
-        let head = std::mem::take(&mut self.head);
-        let format = if is_zlib_header(&head) {
-            DataFormat::Zlib
-        } else {
-            DataFormat::Raw
-        };
-        self.state = Some(InflateState::new_boxed(format));
-        self.inflate(&head, emit, false)
-    }
-
-    fn finish(&mut self, emit: &mut Emit<'_>) -> Result<(), Stop> {
-        if self.done {
-            return Ok(());
-        }
-        if self.state.is_none() {
-            // Fewer than two bytes: raw deflate data.
-            self.state = Some(InflateState::new_boxed(DataFormat::Raw));
-            let head = std::mem::take(&mut self.head);
-            return self.inflate(&head, emit, true);
-        }
-        self.inflate(&[], emit, true)
-    }
-}
-
-/// hayro-syntax's test for a zlib header in front of deflate data.
-fn is_zlib_header(data: &[u8]) -> bool {
-    let (Some(&cmf), Some(&flg)) = (data.first(), data.get(1)) else {
-        return false;
-    };
-    cmf & 0x0F == 0x08 && ((u16::from(cmf) << 8) | u16::from(flg)) % 31 == 0 && flg & 0x20 == 0
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Filter, Meter, Params, measure, packed_hex, replay};
+    use super::{Filter, Meter, Params, Refusal, measure, packed_hex, replay};
 
     #[test]
     fn packed_hex_matches_replay_and_keeps_its_work_charge() {
@@ -799,5 +709,20 @@ mod tests {
         for raw in [b"00 7a".as_slice(), b"7", b"00>FF"] {
             assert!(packed_hex(raw, u64::MAX).is_none());
         }
+    }
+
+    #[test]
+    fn irregular_flate_keeps_the_conservative_fallback_charge() {
+        // A zlib stream containing "abc" with a mismatched Adler-32.
+        let input = b"\x78\x01\x01\x03\x00\xfc\xffabc\x02\x4d\x01\x26";
+        let chain = [(Filter::Flate, Params::default())];
+        let expected = input.len() as u64 * (1 + Filter::Flate.ratio()) + 3;
+        let mut meter = Meter::new(expected);
+        assert_eq!(measure(input, &chain, &mut meter, None), Ok(()));
+        assert_eq!(meter.used(), expected);
+        assert_eq!(
+            measure(input, &chain, &mut Meter::new(expected - 1), None),
+            Err(Refusal::Budget),
+        );
     }
 }

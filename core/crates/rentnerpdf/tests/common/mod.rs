@@ -4,8 +4,10 @@
 
 pub mod extract;
 
+use std::io::Read;
 use std::path::PathBuf;
 
+use flate2::read::ZlibDecoder;
 use rentnerpdf::{
     CacheOptions, Engine, EngineOptions, FontFallbackRule, ThemeOptions, ThemeStylesheet, Threads,
 };
@@ -359,11 +361,14 @@ pub fn streams(pdf: &[u8]) -> Vec<String> {
             .windows(2)
             .rposition(|window| window == b"<<")
             .map_or(&pdf[..0], |start| &pdf[start..header_end]);
-        if find(dictionary, b"/FlateDecode").is_some()
-            && let Ok(data) =
-                miniz_oxide::inflate::decompress_to_vec_zlib(&pdf[body_start..body_start + length])
-        {
-            out.push(String::from_utf8_lossy(&data).into_owned());
+        if find(dictionary, b"/FlateDecode").is_some() {
+            let mut data = Vec::new();
+            if ZlibDecoder::new(&pdf[body_start..body_start + length])
+                .read_to_end(&mut data)
+                .is_ok()
+            {
+                out.push(String::from_utf8_lossy(&data).into_owned());
+            }
         }
         position = body_start + length;
     }
