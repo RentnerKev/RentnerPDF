@@ -523,7 +523,11 @@ impl<'a> Reader<'a> {
             match self.input.get(self.offset) {
                 None => return Err(self.syntax_here("EOF while parsing a value")),
                 Some(&actual) if expected != actual => {
-                    return Err(ReadError::new("expected ident".into(), self.offset + 1, true));
+                    return Err(ReadError::new(
+                        "expected ident".into(),
+                        self.offset + 1,
+                        true,
+                    ));
                 }
                 Some(_) => self.offset += 1,
             }

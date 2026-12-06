@@ -28,9 +28,7 @@ fn malformed_json_is_an_invalid_document() {
 #[test]
 fn malformed_buffered_values_report_syntax_before_total_depth() {
     let node = |value| {
-        format!(
-            r#"{{"v":1,"pages":[{{"children":[{{"extra":{value},"t":"text","text":"x"}}]}}]}}"#
-        )
+        format!(r#"{{"v":1,"pages":[{{"children":[{{"extra":{value},"t":"text","text":"x"}}]}}]}}"#)
     };
     let nested = |value| format!("{}{value}{}", "[".repeat(123), "]".repeat(123));
     let malformed = render_error(&node(nested(r#""\q""#)));
