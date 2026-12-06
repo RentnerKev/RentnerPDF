@@ -515,7 +515,9 @@ impl Engine {
         let limits = options.limits;
         let limit = limits.max_font_bytes;
         let fonts = fonts.iter().flat_map(Array::iter).map(|record| {
-            let record = record.dyn_into::<Array>().map_err(|_| invalid_font_record())?;
+            let record = record
+                .dyn_into::<Array>()
+                .map_err(|_| invalid_font_record())?;
             let is_default = record.get(1).as_bool().ok_or_else(invalid_font_record)?;
             Ok((copy_font(record.get(0), limit)?, is_default))
         });

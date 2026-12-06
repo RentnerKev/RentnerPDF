@@ -64,11 +64,13 @@ async function bundleRoot(): Promise<void> {
         if (modules.has(path)) {
             if (code.includes('import.meta')) return
         } else if (path !== entry) {
-            const shared = parser.scanImports(code).some(
-                ({ path: specifier }) =>
-                    specifier.startsWith('.') &&
-                    modules.has(resolve(dirname(path), specifier)),
-            )
+            const shared = parser
+                .scanImports(code)
+                .some(
+                    ({ path: specifier }) =>
+                        specifier.startsWith('.') &&
+                        modules.has(resolve(dirname(path), specifier)),
+                )
             if (shared) return
         }
     }
@@ -87,10 +89,10 @@ async function bundleRoot(): Promise<void> {
                         ({ path, importer }) => {
                             const target = resolve(dirname(importer), path)
                             if (modules.has(target)) return
-                            const specifier = relative(output, target).replaceAll(
-                                '\\',
-                                '/',
-                            )
+                            const specifier = relative(
+                                output,
+                                target,
+                            ).replaceAll('\\', '/')
                             return { path: `./${specifier}`, external: true }
                         },
                     )
@@ -100,7 +102,9 @@ async function bundleRoot(): Promise<void> {
     })
     const bundle = result.outputs.find(({ kind }) => kind === 'entry-point')
     if (!result.success || bundle === undefined)
-        throw new Error('Cannot bundle the package root', { cause: result.logs })
+        throw new Error('Cannot bundle the package root', {
+            cause: result.logs,
+        })
     writeFileSync(entry, await bundle.text())
     for (const path of modules) rmSync(path)
 }
