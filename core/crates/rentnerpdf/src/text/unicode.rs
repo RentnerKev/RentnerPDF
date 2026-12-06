@@ -1,8 +1,9 @@
 //! Unicode character properties used by text analysis and font selection.
-//! The generated ranges use one version of the Unicode Character Database.
+//! The generated tables use one version of the Unicode Character Database.
 
 use super::analysis::ScriptTag;
 use super::bidi::Class;
+use super::property::Property;
 
 mod tables;
 
@@ -47,7 +48,14 @@ fn point_value<T: Copy>(points: &[(u32, T)], c: char) -> Option<T> {
 }
 
 pub(super) fn script(c: char) -> ScriptTag {
-    range_value(tables::SCRIPTS, c)
+    if c.is_ascii() {
+        return if c.is_ascii_alphabetic() {
+            *b"Latn"
+        } else {
+            *b"Zyyy"
+        };
+    }
+    tables::SCRIPTS_VALUES[usize::from(tables::SCRIPTS.get(c))]
 }
 
 /// Canonical short name for a four-letter script alias in font fallback rules.
@@ -65,15 +73,14 @@ pub(super) fn script_alias(name: &str) -> Option<&'static str> {
 }
 
 pub(super) fn category(c: char) -> Category {
-    range_value(tables::CATEGORIES, c)
+    if c.is_ascii() {
+        return Category::Other;
+    }
+    tables::CATEGORIES_VALUES[usize::from(tables::CATEGORIES.get(c))]
 }
 
 pub(super) fn bidi_class(c: char) -> Class {
-    if c.is_ascii() {
-        tables::ASCII_BIDI_CLASSES[c as usize]
-    } else {
-        range_value(tables::BIDI_CLASSES, c)
-    }
+    tables::BIDI_CLASSES_VALUES[usize::from(tables::BIDI_CLASSES.get(c))]
 }
 
 pub(super) fn bracket_type(c: char) -> Option<BracketType> {
@@ -91,19 +98,19 @@ pub(super) fn is_default_ignorable(c: char) -> bool {
 }
 
 pub(super) fn is_emoji_modifier(c: char) -> bool {
-    contains(tables::EMOJI_MODIFIER, c)
+    matches!(c, '\u{1F3FB}'..='\u{1F3FF}')
 }
 
 pub(super) fn has_emoji_presentation(c: char) -> bool {
-    contains(tables::EMOJI_PRESENTATION, c)
+    c >= '\u{231A}' && contains(tables::EMOJI_PRESENTATION, c)
 }
 
 pub(super) fn is_regional_indicator(c: char) -> bool {
-    contains(tables::REGIONAL_INDICATOR, c)
+    matches!(c, '\u{1F1E6}'..='\u{1F1FF}')
 }
 
 pub(crate) fn is_upright_vertical(c: char) -> bool {
-    range_value(tables::UPRIGHT_VERTICAL, c)
+    !c.is_ascii() && range_value(tables::UPRIGHT_VERTICAL, c)
 }
 
 #[cfg(test)]
@@ -125,5 +132,26 @@ mod tests {
         assert_eq!(bidi_class('\u{0590}'), Class::R);
         assert_eq!(bidi_class('\u{20CF}'), Class::ET);
         assert_eq!(bidi_class('\u{0378}'), Class::L);
+    }
+
+    #[test]
+    fn fast_properties_preserve_their_boundaries() {
+        assert_eq!(script('a'), *b"Latn");
+        assert_eq!(script('7'), *b"Zyyy");
+        assert_eq!(script('é'), *b"Latn");
+        assert!(category('\u{00aa}') == Category::OtherLetter);
+        assert!(category('a') == Category::Other);
+        assert!(!is_upright_vertical('a'));
+        assert!(is_upright_vertical('界'));
+        assert!(!has_emoji_presentation('\u{2319}'));
+        assert!(has_emoji_presentation('\u{231a}'));
+        assert!(!is_emoji_modifier('\u{1f3fa}'));
+        assert!(is_emoji_modifier('\u{1f3fb}'));
+        assert!(is_emoji_modifier('\u{1f3ff}'));
+        assert!(!is_emoji_modifier('\u{1f400}'));
+        assert!(!is_regional_indicator('\u{1f1e5}'));
+        assert!(is_regional_indicator('\u{1f1e6}'));
+        assert!(is_regional_indicator('\u{1f1ff}'));
+        assert!(!is_regional_indicator('\u{1f200}'));
     }
 }

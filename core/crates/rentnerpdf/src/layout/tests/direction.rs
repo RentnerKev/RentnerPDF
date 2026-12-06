@@ -38,7 +38,8 @@ fn display(meta: &str, children: &str) -> DisplayList {
 
 fn display_document(json: &str) -> DisplayList {
     let limits = Limits::default();
-    let ir = crate::decode::decode(json.as_bytes(), &[], &limits).expect("valid document");
+    let ir =
+        crate::decode::decode(json.as_bytes(), &[] as &[&[u8]], &limits).expect("valid document");
     let assets = super::load_assets(&ir, Vec::new(), &FONTS, &limits).expect("assets");
     let (styles, warnings) = style_document(&ir, &super::STYLES, false).expect("styles");
     assert!(warnings.is_empty(), "{warnings:?}");

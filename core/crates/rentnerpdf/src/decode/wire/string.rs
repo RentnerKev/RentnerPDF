@@ -14,7 +14,8 @@ enum Escape {
 
 impl<'a> Reader<'a> {
     pub(crate) fn string(&mut self) -> Result<Cow<'a, str>, ReadError> {
-        let start = self.position();
+        self.skip_ws();
+        let start = self.offset;
         if self.input.get(start) != Some(&b'"') {
             return Err(self.invalid_type("a string"));
         }
@@ -31,12 +32,16 @@ impl<'a> Reader<'a> {
                 b'"' => {
                     // Legacy diagnostics use the decoded length for this column.
                     let text = if decoded.is_empty() {
-                        Cow::Borrowed(std::str::from_utf8(literal).map_err(|error| {
-                            string_error(
-                                INVALID_UNICODE,
-                                cursor.offset - literal.len() + error.valid_up_to(),
-                            )
-                        })?)
+                        Cow::Borrowed(if let Some(text) = cursor.utf8 {
+                            &text[start..end]
+                        } else {
+                            std::str::from_utf8(literal).map_err(|error| {
+                                string_error(
+                                    INVALID_UNICODE,
+                                    cursor.offset - literal.len() + error.valid_up_to(),
+                                )
+                            })?
+                        })
                     } else {
                         decoded.extend_from_slice(literal);
                         Cow::Owned(String::from_utf8(decoded).map_err(|error| {
@@ -68,8 +73,9 @@ impl<'a> Reader<'a> {
 
     /// Scan a raw string as part of a raw JSON value. The raw value reader
     /// validates UTF-8 once the entire value has been scanned.
-    pub(super) fn skip_string(&mut self) -> Result<(), ReadError> {
-        let start = self.position();
+    pub(super) fn skip_string<const CHECKED: bool>(&mut self) -> Result<(), ReadError> {
+        self.skip_ws();
+        let start = self.offset;
         debug_assert_eq!(self.input.get(start), Some(&b'"'));
         self.offset = start + 1;
         loop {
@@ -81,7 +87,10 @@ impl<'a> Reader<'a> {
                 }
                 b'\\' => {
                     self.offset = end + 1;
-                    self.string_escape()?;
+                    let escape = self.string_escape()?;
+                    if CHECKED && let Escape::CodeUnit(unit) = escape {
+                        self.unicode_character(unit)?;
+                    }
                 }
                 _ => return Err(string_error(CONTROL_CHARACTER, end)),
             }
@@ -89,12 +98,31 @@ impl<'a> Reader<'a> {
     }
 
     fn string_boundary(&self) -> Result<(usize, u8), ReadError> {
+        const ONES: u64 = 0x0101_0101_0101_0101;
+        const HIGH_BITS: u64 = ONES * 0x80;
+        fn matching(word: u64, byte: u8) -> u64 {
+            let different = word ^ (ONES * u64::from(byte));
+            different.wrapping_sub(ONES) & !different & HIGH_BITS
+        }
+
         let rest = &self.input[self.offset..];
-        let end = rest
+        let (words, tail) = rest.as_chunks::<8>();
+        for (index, word) in words.iter().enumerate() {
+            let word = u64::from_le_bytes(*word);
+            // These additions fit within each byte lane.
+            let controls = !((word & !HIGH_BITS) + ONES * 0x60) & !word & HIGH_BITS;
+            let hit = matching(word, b'"') | matching(word, b'\\') | controls;
+            if hit != 0 {
+                // A borrow can flag a later lane, so use only the first hit.
+                let end = index * 8 + hit.trailing_zeros() as usize / 8;
+                return Ok((self.offset + end, rest[end]));
+            }
+        }
+        let end = tail
             .iter()
             .position(|&byte| matches!(byte, b'"' | b'\\' | 0..=0x1f))
             .ok_or_else(|| string_error(STRING_EOF, self.input.len()))?;
-        Ok((self.offset + end, rest[end]))
+        Ok((self.offset + words.len() * 8 + end, tail[end]))
     }
 
     fn string_escape(&mut self) -> Result<Escape, ReadError> {

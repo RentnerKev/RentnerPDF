@@ -167,6 +167,14 @@ pub(super) struct ResultParts {
 }
 
 impl ResultParts {
+    pub(super) fn clear(&mut self) {
+        self.pdf = Vec::new();
+        self.metadata.0.clear();
+        if self.metadata.0.capacity() > crate::WIRE_CACHE_BYTES {
+            self.metadata = Writer::default();
+        }
+    }
+
     pub(super) fn part(&self, part: u32) -> &[u8] {
         match part {
             0 => &self.metadata.0,
@@ -175,9 +183,9 @@ impl ResultParts {
         }
     }
 
-    pub(super) fn error(error: &Error) -> Result<Self, Error> {
-        let mut result = Self::default();
-        let out = &mut result.metadata;
+    pub(super) fn error(&mut self, error: &Error) -> Result<(), Error> {
+        self.clear();
+        let out = &mut self.metadata;
         out.str(error.code().as_str())?;
         out.str(error.message())?;
         out.optional_str(error.path())?;
@@ -187,6 +195,6 @@ impl ResultParts {
             out.str(name)?;
             out.str(value)?;
         }
-        Ok(result)
+        Ok(())
     }
 }

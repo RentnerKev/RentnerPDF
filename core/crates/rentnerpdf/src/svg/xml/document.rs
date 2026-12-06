@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 use std::fmt;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU16, NonZeroU32};
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -23,8 +23,8 @@ pub(super) enum Kind<'input> {
     Root,
     Element {
         local: &'input str,
-        namespace: Option<usize>,
-        attributes: Range<usize>,
+        namespace: Option<NonZeroU16>,
+        attributes: Range<u32>,
     },
     Text(Cow<'input, str>),
     Comment,
@@ -32,7 +32,7 @@ pub(super) enum Kind<'input> {
 }
 
 pub(super) struct AttributeData<'input> {
-    pub(super) namespace: Option<usize>,
+    pub(super) namespace: Option<NonZeroU16>,
     pub(super) local: &'input str,
     pub(super) value: Cow<'input, str>,
 }
@@ -137,8 +137,8 @@ impl<'input> Document<'input> {
         self.max_depth
     }
 
-    fn namespace(&self, id: Option<usize>) -> Option<&str> {
-        id.map(|id| self.namespaces[id].as_ref())
+    fn namespace(&self, id: Option<NonZeroU16>) -> Option<&str> {
+        id.map(|id| self.namespaces[usize::from(id.get()) - 1].as_ref())
     }
 }
 
@@ -206,7 +206,9 @@ impl<'a, 'input> Node<'a, 'input> {
 
     pub(in crate::svg) fn attributes(self) -> impl Iterator<Item = Attribute<'a, 'input>> {
         let attributes = match &self.data().kind {
-            Kind::Element { attributes, .. } => &self.doc.attributes[attributes.clone()],
+            Kind::Element { attributes, .. } => {
+                &self.doc.attributes[attributes.start as usize..attributes.end as usize]
+            }
             _ => &[],
         };
         attributes.iter().map(move |data| Attribute {

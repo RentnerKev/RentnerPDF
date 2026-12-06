@@ -1,123 +1,22 @@
 //! Work units of one render (concurrency model).
 //!
-//! A native engine admits one parallel dispatch at a time. The calling
-//! thread processes one chunk and joins its helpers before returning the
+//! A native engine admits one parallel dispatch at a time. The caller
+//! and persistent helpers share the work and synchronize before returning
 //! ordered results. Overlapping renders and WebAssembly map serially.
 
 #[cfg(not(target_arch = "wasm32"))]
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use rentnerpdf_work::Batch;
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
-use std::thread;
+pub(crate) use rentnerpdf_work::WorkPool;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine::Engine;
 
-/// Keep enough shaping jobs per worker to amortize starting scoped threads.
+/// Keep enough shaping jobs per worker to amortize waking parked helpers.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) const SHAPING_ITEMS_PER_WORKER: usize = 96;
-
-/// The shared budget for native work units on one engine.
+pub(crate) const SHAPING_ITEMS_PER_WORKER: usize = 32;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) struct WorkPool {
-    threads: usize,
-    busy: AtomicBool,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl WorkPool {
-    pub(crate) const fn new(threads: usize) -> Self {
-        Self {
-            threads,
-            busy: AtomicBool::new(false),
-        }
-    }
-
-    fn is_available(&self) -> bool {
-        self.threads > 1 && !self.busy.load(Ordering::Acquire)
-    }
-
-    /// Reserve all helpers for this dispatch. Busy and nested dispatches can
-    /// run serially without waiting for another caller or a helper.
-    fn try_batch(&self, items: usize, minimum: usize) -> Option<Batch<'_>> {
-        let workers = self.threads.min(items / minimum);
-        if workers < 2 {
-            return None;
-        }
-        self.busy
-            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .ok()?;
-        Some(Batch {
-            pool: self,
-            workers,
-        })
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-struct Batch<'a> {
-    pool: &'a WorkPool,
-    workers: usize,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl Drop for Batch<'_> {
-    fn drop(&mut self) {
-        self.pool.busy.store(false, Ordering::Release);
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl Batch<'_> {
-    fn map<T: Sync, S, R: Send>(
-        self,
-        items: &[T],
-        init: impl Fn() -> S + Sync,
-        f: impl Fn(&mut S, &T) -> R + Sync,
-    ) -> Vec<R> {
-        thread::scope(|scope| {
-            let mut workers = Vec::new();
-            let mut remaining = items;
-            let (init, f) = (&init, &f);
-            for index in 0..self.workers - 1 {
-                let length = remaining.len().div_ceil(self.workers - index);
-                let (chunk, tail) = remaining.split_at(length);
-                let started = thread::Builder::new()
-                    .name(format!("rentnerpdf-work-{index}"))
-                    .spawn_scoped(scope, move || map_chunk(chunk, init, f));
-                let Ok(worker) = started else {
-                    // The caller handles the entire unstarted suffix.
-                    break;
-                };
-                workers.push(worker);
-                remaining = tail;
-            }
-
-            if workers.is_empty() {
-                return map_chunk(remaining, init, f);
-            }
-            // Join every helper, including when the caller's chunk unwinds.
-            let last = catch_unwind(AssertUnwindSafe(|| map_chunk(remaining, init, f)));
-            let mut results = Vec::with_capacity(items.len());
-            let mut panic = None;
-            for worker in workers {
-                match worker.join() {
-                    Ok(mut chunk) => results.append(&mut chunk),
-                    Err(payload) => {
-                        panic.get_or_insert(payload);
-                    }
-                }
-            }
-            let mut last = last.unwrap_or_else(|payload| resume_unwind(payload));
-            if let Some(payload) = panic {
-                resume_unwind(payload);
-            }
-            results.append(&mut last);
-            results
-        })
-    }
-}
+const SHAPING_CHUNK_SIZE: usize = 8;
 
 /// Where a render's work units run.
 #[derive(Clone, Copy, Default)]
@@ -181,7 +80,7 @@ impl<'a> Parallel<'a> {
     ) -> Vec<R> {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(batch) = self.batch(items.len(), 1) {
-            return batch.map(items, || (), |(), item| f(item));
+            return batch.map(items, 1, || (), |(), item| f(item));
         }
         items.iter().map(f).collect()
     }
@@ -199,7 +98,7 @@ impl<'a> Parallel<'a> {
     {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(batch) = self.batch(items.len(), SHAPING_ITEMS_PER_WORKER) {
-            return batch.map(items, init, f);
+            return batch.map(items, SHAPING_CHUNK_SIZE, init, f);
         }
         map_chunk(items, init, f)
     }

@@ -9,6 +9,7 @@ import {
     type WasmBufferSource,
     WasmInstance,
 } from './instance.ts'
+import { canReadReportInPlace } from './values.ts'
 import { EngineFailure, WireReader, WireWriter } from './wire.ts'
 
 export type {
@@ -313,6 +314,15 @@ function reportRender(metadata: WireReader, report: WasmRenderReport): void {
     }
 }
 
+function reportReader(
+    bytes: Uint8Array<ArrayBuffer>,
+    report: WasmRenderReport,
+): WireReader {
+    // The internal collector consumes the bytes during this call. Raw
+    // callbacks can directly access and grow the exported WASM memory.
+    return new WireReader(canReadReportInPlace(report) ? bytes : bytes.slice())
+}
+
 const finalizers =
     typeof FinalizationRegistry === 'undefined'
         ? undefined
@@ -496,7 +506,7 @@ export class Engine {
             (result) => {
                 const pdf = result(1).slice()
                 if (report !== undefined)
-                    reportRender(new WireReader(result(0).slice()), report)
+                    reportRender(reportReader(result(0), report), report)
                 return pdf
             },
         )
@@ -526,7 +536,7 @@ export class Engine {
             undefined,
             undefined,
             (result) => {
-                reportWarnings(new WireReader(result(0).slice()), report)
+                reportWarnings(reportReader(result(0), report), report)
             },
         )
     }

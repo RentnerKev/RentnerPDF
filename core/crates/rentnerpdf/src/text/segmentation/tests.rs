@@ -1,6 +1,27 @@
 use super::{grapheme_boundaries, line_boundaries};
 
 #[test]
+fn ascii_break_paths_match_control_and_printable_pairs() -> Result<(), std::str::Utf8Error> {
+    for left in 0..=127 {
+        for right in 0..=127 {
+            let bytes = [left, right];
+            let text = std::str::from_utf8(&bytes)?;
+            let expected: &[usize] = if bytes == *b"\r\n" {
+                &[0, 2]
+            } else {
+                &[0, 1, 2]
+            };
+            assert!(grapheme_boundaries(text).eq(expected.iter().copied()));
+            assert!(line_boundaries(text).eq(super::line::unicode_line_boundaries(text)));
+        }
+    }
+    for text in ["(1,234.56%) $7.00", "a\x00b\r\nc\t  d", "([foo]) #bar:word"] {
+        assert!(line_boundaries(text).eq(super::line::unicode_line_boundaries(text)));
+    }
+    Ok(())
+}
+
+#[test]
 fn graphemes_use_byte_offsets_for_crlf_emoji_and_combining_marks() {
     let text = "\r\n👩🏽‍🚀e\u{301}🇩🇪";
     assert_eq!(

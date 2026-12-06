@@ -38,7 +38,7 @@ fn namespace_declarations_resolve_attributes_and_restore_sibling_scopes() {
         [
             Some("urn:inner"),
             Some("urn:svg"),
-            Some(""),
+            None,
             Some("urn:default")
         ],
     );
@@ -51,6 +51,81 @@ fn namespace_declarations_resolve_attributes_and_restore_sibling_scopes() {
         assert_eq!(node.id().get_usize(), index);
         assert_eq!(document.get_node(node.id()), Some(node));
     }
+}
+
+#[test]
+fn empty_default_namespace_unbinds_names_until_the_scope_ends() {
+    const SVG: &str = "http://www.w3.org/2000/svg";
+    let document = read(concat!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg">"#,
+        r#"<g xmlns="" xml:lang="en"><rect/></g><rect/></svg>"#,
+    ));
+    let root = document.root_element().expect("root");
+    let mut children = root.children();
+    let group = children.next().expect("group");
+    let unqualified = group.children().next().expect("inner rect");
+    let qualified = children.next().expect("outer rect");
+    assert_eq!(root.tag_name().namespace(), Some(SVG));
+    assert_eq!(group.tag_name().namespace(), None);
+    assert_eq!(unqualified.tag_name().namespace(), None);
+    assert_eq!(qualified.tag_name().namespace(), Some(SVG));
+    assert_eq!(group.attribute((super::XML_NS, "lang")), Some("en"));
+    assert!(matches!(
+        parse("<svg xmlns:p=''/>", limits()),
+        Err(Error::Invalid {
+            offset: 5,
+            reason: "empty XML namespace for a prefix",
+        })
+    ));
+    assert!(matches!(
+        parse("<svg xmlns='' xmlns=''/>", limits()),
+        Err(Error::Invalid {
+            offset: 14,
+            reason: "duplicate XML namespace",
+        })
+    ));
+}
+
+#[test]
+fn many_namespace_declarations_preserve_aliases_and_shadowing() {
+    use std::fmt::Write as _;
+
+    let mut markup = String::from("<svg");
+    for index in 0..20 {
+        write!(
+            &mut markup,
+            " xmlns:p{index}='urn:{index}' p{index}:a='{index}'"
+        )
+        .expect("write fixture");
+    }
+    let duplicate = format!("{markup} xmlns:alias='urn:19' alias:a='duplicate'/>");
+    assert!(matches!(
+        parse(&duplicate, limits()),
+        Err(Error::Invalid {
+            reason: "duplicate XML attribute",
+            ..
+        })
+    ));
+    markup.push_str("><p19:g xmlns:p19='urn:inner'><p19:rect/></p19:g><p19:g/></svg>");
+    let document = read(&markup);
+    let root = document.root_element().expect("root");
+    assert_eq!(root.attribute(("urn:19", "a")), Some("19"));
+    let mut nodes = root.children();
+    let inner = nodes.next().expect("shadowed group");
+    assert_eq!(inner.tag_name().namespace(), Some("urn:inner"));
+    assert_eq!(
+        inner
+            .children()
+            .next()
+            .expect("rect")
+            .tag_name()
+            .namespace(),
+        Some("urn:inner")
+    );
+    assert_eq!(
+        nodes.next().expect("sibling").tag_name().namespace(),
+        Some("urn:19")
+    );
 }
 
 #[test]
@@ -75,6 +150,30 @@ fn values_preserve_order_and_distinguish_references_from_literal_whitespace() {
             .find_map(|node| node.pi().map(|pi| pi.target)),
         Some("svg-note"),
     );
+}
+
+#[test]
+fn scanning_reports_byte_offsets_and_checks_unicode_names_and_values() {
+    let document = read("<svg><läbel· a='é\r&amp;\t🙂'>é&#10;🙂</läbel·></svg>");
+    let root = document.root_element().expect("root");
+    let child = root.children().next().expect("child");
+    assert_eq!(child.tag_name().name(), "läbel·");
+    assert_eq!(child.attribute("a"), Some("é & 🙂"));
+    assert_eq!(child.text(), Some("é\n🙂"));
+
+    for (markup, marker, reason) in [
+        ("<svg a='é\u{fffe}'/>", "\u{fffe}", "invalid XML character"),
+        ("<svg>é]]>bad\u{1}</svg>", "\u{1}", "invalid XML character"),
+        ("<svg>é]]></svg>", "]]>", "unexpected ']]>' in XML text"),
+        ("<svg a='é<'>", "<'>", "unexpected '<' in quoted XML value"),
+        ("<svg a='é&unknown;'/>", "&", "unknown XML entity"),
+    ] {
+        let expected = markup.find(marker).expect("marker");
+        assert!(matches!(
+            parse(markup, limits()),
+            Err(Error::Invalid { offset, reason: actual }) if offset == expected && actual == reason
+        ));
+    }
 }
 
 #[test]

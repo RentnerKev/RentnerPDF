@@ -14,18 +14,20 @@
 //! ends to byte offsets in one pass (a plain copy for ASCII text) and
 //! validates every value once; cells are then read in place.
 
+use std::borrow::Cow;
+
 use crate::error::{Error, ErrorCode};
 use crate::ir::{ChannelRange, DataChannel};
 use crate::table::MAX_VALUE;
 
 /// The decoded channel of one render; empty without data tables.
 #[derive(Debug, Default)]
-pub(crate) struct Channel {
-    text: String,
+pub(crate) struct Channel<'a> {
+    text: Cow<'a, str>,
     /// Byte offset in `text` where each text cell ends.
     ends: Vec<u32>,
     /// Little-endian `f64` values, validated.
-    values: Vec<u8>,
+    values: Cow<'a, [u8]>,
 }
 
 /// Bytes per entry of the `ends` buffer.
@@ -38,7 +40,7 @@ fn invalid(message: impl Into<String>, path: &str) -> Error {
     Error::new(ErrorCode::InvalidDocument, message).at(path)
 }
 
-impl Channel {
+impl<'a> Channel<'a> {
     /// Takes the channel's buffers out of `buffers` and validates them.
     /// Decoding has checked that the indices exist and that the column
     /// ranges fit the buffer sizes.
@@ -50,7 +52,7 @@ impl Channel {
     /// that are not safe integers or NaN.
     pub(crate) fn take(
         channel: Option<&DataChannel>,
-        buffers: &mut [Vec<u8>],
+        buffers: &mut [Cow<'a, [u8]>],
     ) -> Result<Self, Error> {
         let Some(channel) = channel else {
             return Ok(Self::default());
@@ -65,8 +67,13 @@ impl Channel {
         let text = take(channel.text);
         let ends = take(channel.ends);
         let values = take(channel.values);
-        let text = String::from_utf8(text)
-            .map_err(|error| invalid(format!("the text is not UTF-8: {error}"), "channel.text"))?;
+        let text = match text {
+            Cow::Borrowed(text) => std::str::from_utf8(text).map(Cow::Borrowed),
+            Cow::Owned(text) => String::from_utf8(text)
+                .map(Cow::Owned)
+                .map_err(|error| error.utf8_error()),
+        }
+        .map_err(|error| invalid(format!("the text is not UTF-8: {error}"), "channel.text"))?;
         let ends = byte_ends(&text, &ends)?;
         check_values(&values)?;
         Ok(Self { text, ends, values })

@@ -87,7 +87,7 @@ pub extern "C" fn rpdf_release() {
 pub extern "C" fn rpdf_engine_drop(handle: u32) {
     RUNTIME.with(|runtime| {
         if let Ok(mut runtime) = runtime.try_borrow_mut() {
-            runtime.engines.remove(&handle);
+            runtime.drop_engine(handle);
         }
     });
 }
@@ -127,23 +127,24 @@ pub(super) fn read_buffer(index: u32, len: u32) -> Result<Vec<u8>, Error> {
     bytes
         .try_reserve_exact((len as usize).max(1))
         .map_err(|_| allocation_failed())?;
-    bytes.resize(len as usize, 0);
-
     #[cfg(target_arch = "wasm32")]
-    // SAFETY: the pointer and length refer to a Rust-owned writable slice.
-    // The host may write only into that slice, must validate the source
-    // length, and must finish the copy before returning.
-    let status = unsafe { host_copy(index, bytes.as_mut_ptr() as u32, len) };
-    #[cfg(not(target_arch = "wasm32"))]
-    let status = {
-        let _ = index;
-        1
-    };
-
-    if status != 0 {
-        return Err(buffer_unavailable());
+    {
+        let spare = bytes.spare_capacity_mut();
+        // SAFETY: this allocation has room for len bytes. The synchronous
+        // facade checks the actual view length and copies exactly len bytes
+        // into this range before returning 0. No borrow of initialized bytes
+        // exists during the copy, and a failed copy leaves the length zero.
+        unsafe {
+            if host_copy(index, spare.as_mut_ptr() as u32, len) == 0 {
+                bytes.set_len(len as usize);
+                return Ok(bytes);
+            }
+        }
     }
-    Ok(bytes)
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = index;
+
+    Err(buffer_unavailable())
 }
 
 fn buffer_unavailable() -> Error {

@@ -759,13 +759,20 @@ fn decode_gif(data: Data) -> Result<Repr, String> {
 }
 
 fn gif_metadata(data: &[u8]) -> Result<ImageMetadata, String> {
-    let size = imagesize::blob_size(data).map_err(|e| e.to_string().to_ascii_lowercase())?;
+    if !data.starts_with(b"GIF87a") && !data.starts_with(b"GIF89a") {
+        return Err("could not decode image".into());
+    }
+    let Some(&[w0, w1, h0, h1]) = data.get(6..).and_then(|bytes| bytes.first_chunk()) else {
+        return Err("failed to fill whole buffer".into());
+    };
+    let width = u16::from_le_bytes([w0, w1]);
+    let height = u16::from_le_bytes([h0, h1]);
 
     Ok(ImageMetadata {
         // We always decode GIFs using RGBA, see `decode_gif`
         has_alpha: true,
         bits_per_component: BitsPerComponent::Eight,
-        size: (size.width as u32, size.height as u32),
+        size: (u32::from(width), u32::from(height)),
         color_space: ImageColorspace::Rgb,
         icc: None,
     })

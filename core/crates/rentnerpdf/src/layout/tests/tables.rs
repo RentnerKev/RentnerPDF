@@ -131,7 +131,7 @@ fn simple_cells_match_the_taffy_layout_bit_for_bit() {
         })],
     );
     let limits = Limits::default();
-    let document = decode(ir.as_bytes(), &[], &limits).expect("document");
+    let document = decode(ir.as_bytes(), &[] as &[&[u8]], &limits).expect("document");
     let assets = load_assets(&document, Vec::new(), &FONTS, &limits).expect("assets");
     let (styles, _) = style_document(&document, &STYLES, false).expect("styles");
     let build = |fast| {
@@ -348,7 +348,7 @@ fn header_repetition_uses_ir_then_computed_style_then_default() {
                 table["repeatHeader"] = json!(explicit);
             }
             let json = document(200.0, 120.0, vec![table]);
-            let document = decode(json.as_bytes(), &[], &limits).expect("document");
+            let document = decode(json.as_bytes(), &[] as &[&[u8]], &limits).expect("document");
             let assets = load_assets(&document, Vec::new(), &FONTS, &limits).expect("assets");
             let (mut styles, _) = style_document(&document, &STYLES, false).expect("styles");
             // The public utility only produces true. Set false directly

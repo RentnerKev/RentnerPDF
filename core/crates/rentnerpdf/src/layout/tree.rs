@@ -441,7 +441,7 @@ struct Builder<'a> {
     typesetter: Typesetter<'a>,
     text: TextContext<'a>,
     fonts: &'a FontRegistry,
-    assets: &'a Assets,
+    assets: &'a Assets<'a>,
     /// Text leaves to shape once the tree is built, in document order.
     pending: Vec<PendingText<'a>>,
     /// Marker names to their index.

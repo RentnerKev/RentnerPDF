@@ -655,7 +655,7 @@ impl<'a> Builder<'a> {
 fn cell_text<'c>(
     column: &TableColumn,
     row: usize,
-    channel: &'c crate::channel::Channel,
+    channel: &'c crate::channel::Channel<'c>,
 ) -> Cow<'c, str> {
     if let Some(range) = column.text {
         return Cow::Borrowed(channel.text(range, row));

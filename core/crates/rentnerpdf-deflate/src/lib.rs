@@ -6,7 +6,10 @@ mod encode;
 mod inflate;
 
 pub use encode::{ZlibEncoder, zlib as encode_zlib};
-pub use inflate::{InflateError, pdf as inflate_pdf, raw as inflate_raw};
+pub use inflate::{
+    InflateError, PdfInflate, pdf as inflate_pdf, pdf_with_layout as inflate_pdf_with_layout,
+    raw as inflate_raw,
+};
 
 const WINDOW: usize = 32 * 1024;
 
@@ -45,9 +48,23 @@ impl Adler32 {
 
     fn update(&mut self, bytes: &[u8]) {
         const MODULUS: u32 = 65_521;
+        const WEIGHTS: [u16; 16] = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
         // The worst-case sum for 5,552 bytes fits in u32 before reduction.
         for chunk in bytes.chunks(5_552) {
-            for &byte in chunk {
+            let (groups, tail) = chunk.as_chunks::<16>();
+            for group in groups {
+                let values = group.map(u16::from);
+                // Both sums fit in 16 bits, including 255 * (16 + ... + 1).
+                let sum: u16 = values.iter().sum();
+                let weighted: u16 = values
+                    .iter()
+                    .zip(WEIGHTS)
+                    .map(|(&byte, weight)| byte * weight)
+                    .sum();
+                self.b += 16 * self.a + u32::from(weighted);
+                self.a += u32::from(sum);
+            }
+            for &byte in tail {
                 self.a += u32::from(byte);
                 self.b += self.a;
             }

@@ -1,46 +1,52 @@
-use super::{Bytes, InflateError};
+use super::InflateError;
 use crate::WINDOW;
 
 /// The same window holds the pending output and history from the last emission.
-pub(super) struct Output {
-    window: Box<[u8]>,
+pub(super) struct Output<F> {
+    window: Vec<u8>,
     cursor: usize,
-    wrapped: bool,
+    emit: F,
 }
 
-impl Output {
-    pub(super) fn new() -> Self {
+impl<E, F: FnMut(&[u8]) -> Result<(), E>> Output<F> {
+    pub(super) fn new(emit: F) -> Self {
         Self {
-            window: vec![0; WINDOW].into_boxed_slice(),
+            window: Vec::new(),
             cursor: 0,
-            wrapped: false,
+            emit,
         }
     }
 
-    pub(super) fn literal<E>(&mut self, byte: u8, emit: &mut Bytes<'_, E>) -> Result<(), E> {
-        self.window[self.cursor] = byte;
-        self.advance(1, emit)
+    pub(super) fn start_block(&mut self) -> Result<(), E> {
+        (self.emit)(&[])
     }
 
-    pub(super) fn stored<E>(&mut self, mut bytes: &[u8], emit: &mut Bytes<'_, E>) -> Result<(), E> {
+    pub(super) fn literal(&mut self, byte: u8) -> Result<(), E> {
+        if self.cursor == self.window.len() {
+            self.window.push(byte);
+        } else {
+            self.window[self.cursor] = byte;
+        }
+        self.advance(1)
+    }
+
+    pub(super) fn stored(&mut self, mut bytes: &[u8]) -> Result<(), E> {
         while !bytes.is_empty() {
             let count = bytes.len().min(WINDOW - self.cursor);
             let (chunk, rest) = bytes.split_at(count);
-            self.window[self.cursor..self.cursor + count].copy_from_slice(chunk);
-            self.advance(count, emit)?;
+            if self.cursor == self.window.len() {
+                self.window.extend_from_slice(chunk);
+            } else {
+                self.window[self.cursor..self.cursor + count].copy_from_slice(chunk);
+            }
+            self.advance(count)?;
             bytes = rest;
         }
         Ok(())
     }
 
-    pub(super) fn copy<E>(
-        &mut self,
-        distance: usize,
-        mut len: usize,
-        emit: &mut Bytes<'_, E>,
-    ) -> Result<(), InflateError<E>> {
-        let history = if self.wrapped { WINDOW } else { self.cursor };
-        if distance == 0 || distance > history {
+    pub(super) fn copy(&mut self, distance: usize, mut len: usize) -> Result<(), InflateError<E>> {
+        if distance == 0 || distance > self.window.len() {
             return Err(InflateError::Invalid);
         }
 
@@ -48,7 +54,21 @@ impl Output {
             let start = self.cursor;
             let count = len.min(WINDOW - start);
             let source = (WINDOW + start - distance) % WINDOW;
-            if distance == 1 {
+            if start == self.window.len() {
+                // Before the first wrap, append initialized bytes and stop
+                // growing the history as soon as the first window is full.
+                if distance == 1 {
+                    self.window.resize(start + count, self.window[source]);
+                } else {
+                    let mut copied = distance.min(count);
+                    self.window.extend_from_within(source..source + copied);
+                    while copied < count {
+                        let chunk = copied.min(count - copied);
+                        self.window.extend_from_within(start..start + chunk);
+                        copied += chunk;
+                    }
+                }
+            } else if distance == 1 {
                 let byte = self.window[source];
                 self.window[start..start + count].fill(byte);
             } else {
@@ -67,27 +87,27 @@ impl Output {
                     copied += chunk;
                 }
             }
-            self.advance(count, emit).map_err(InflateError::Output)?;
+            self.advance(count).map_err(InflateError::Output)?;
             len -= count;
         }
         Ok(())
     }
 
-    fn advance<E>(&mut self, count: usize, emit: &mut Bytes<'_, E>) -> Result<(), E> {
+    fn advance(&mut self, count: usize) -> Result<(), E> {
         self.cursor += count;
         if self.cursor == WINDOW {
-            self.wrapped = true;
-            self.flush(emit)?;
+            self.flush()?;
         }
         Ok(())
     }
 
     /// Emits a full window during decoding, or the remaining prefix at the end.
-    pub(super) fn flush<E>(&mut self, emit: &mut Bytes<'_, E>) -> Result<(), E> {
+    #[cold]
+    pub(super) fn flush(&mut self) -> Result<(), E> {
         let count = std::mem::take(&mut self.cursor);
         if count == 0 {
             return Ok(());
         }
-        emit(&self.window[..count])
+        (self.emit)(&self.window[..count])
     }
 }

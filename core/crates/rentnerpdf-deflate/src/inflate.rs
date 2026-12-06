@@ -25,8 +25,6 @@ impl<E> From<Invalid> for InflateError<E> {
     }
 }
 
-type Bytes<'a, E> = dyn FnMut(&[u8]) -> Result<(), E> + 'a;
-
 /// Decodes one raw DEFLATE stream and returns its unconsumed byte-aligned suffix.
 ///
 /// The callback receives output in chunks of at most 32 KiB. An empty chunk
@@ -34,18 +32,27 @@ type Bytes<'a, E> = dyn FnMut(&[u8]) -> Result<(), E> + 'a;
 /// when no output is produced. Any callback error stops decoding.
 pub fn raw<E>(
     input: &[u8],
-    mut emit: impl FnMut(&[u8]) -> Result<(), E>,
+    emit: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<&[u8], InflateError<E>> {
+    decode(input, emit).map(|result| result.remaining)
+}
+
+fn decode<E>(
+    input: &[u8],
+    emit: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<PdfInflate<'_>, InflateError<E>> {
     let mut bits = Bits::new(input);
-    let mut output = Output::new();
-    let result = blocks(&mut bits, &mut output, &mut emit);
+    let mut output = Output::new(emit);
+    let result = blocks(&mut bits, &mut output);
     if let Err(InflateError::Output(error)) = result {
         return Err(InflateError::Output(error));
     }
     // Charge the decoded prefix even when corruption stops a block early.
-    output.flush(&mut emit).map_err(InflateError::Output)?;
-    result?;
-    Ok(bits.remaining())
+    output.flush().map_err(InflateError::Output)?;
+    Ok(PdfInflate {
+        remaining: bits.remaining(),
+        requires_replay: result?,
+    })
 }
 
 /// Decodes a PDF Flate stream and returns its unconsumed suffix.
@@ -54,8 +61,27 @@ pub fn raw<E>(
 /// The callback follows the same contract as the raw decoder.
 pub fn pdf<E>(
     input: &[u8],
-    mut emit: impl FnMut(&[u8]) -> Result<(), E>,
+    emit: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<&[u8], InflateError<E>> {
+    pdf_with_layout(input, emit).map(|result| result.remaining)
+}
+
+/// A checked PDF Flate stream and its compatibility with the lenient decoder.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PdfInflate<'a> {
+    /// The unconsumed suffix after the zlib trailer or raw DEFLATE data.
+    pub remaining: &'a [u8],
+    /// Whether hayro-syntax 0.9 may decode a different prefix because of lookahead.
+    pub requires_replay: bool,
+}
+
+/// Decodes a PDF Flate stream and also reports whether it needs lenient replay.
+///
+/// The callback follows the same contract as [`pdf`].
+pub fn pdf_with_layout<E>(
+    input: &[u8],
+    mut emit: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<PdfInflate<'_>, InflateError<E>> {
     match input {
         [cmf, flg, rest @ ..]
             if cmf & 0x0f == 8
@@ -66,47 +92,62 @@ pub fn pdf<E>(
                 return Err(InflateError::Invalid);
             }
             let mut adler = Adler32::new();
-            let rest = raw(rest, |bytes| {
+            let decoded = decode(rest, |bytes| {
                 adler.update(bytes);
                 emit(bytes)
             })?;
-            let (trailer, rest) = rest.split_first_chunk::<4>().ok_or(Invalid)?;
+            let (trailer, rest) = decoded.remaining.split_first_chunk::<4>().ok_or(Invalid)?;
             if u32::from_be_bytes(*trailer) != adler.checksum() {
                 return Err(InflateError::Invalid);
             }
-            Ok(rest)
+            Ok(PdfInflate {
+                remaining: rest,
+                requires_replay: decoded.requires_replay,
+            })
         }
-        _ => raw(input, emit),
+        _ => decode(input, emit),
     }
 }
 
-fn blocks<E>(
+fn blocks<E, F: FnMut(&[u8]) -> Result<(), E>>(
     bits: &mut Bits<'_>,
-    output: &mut Output,
-    emit: &mut Bytes<'_, E>,
-) -> Result<(), InflateError<E>> {
+    output: &mut Output<F>,
+) -> Result<bool, InflateError<E>> {
+    let mut previous_coded = false;
+    let mut requires_replay = false;
     loop {
-        emit(&[]).map_err(InflateError::Output)?;
+        output.start_block().map_err(InflateError::Output)?;
         let last = bits.read(1)? != 0;
-        match bits.read(2)? {
-            0 => stored_block(bits, output, emit)?,
-            1 => coded_block(bits, Tables::fixed()?, output, emit)?,
+        let kind = bits.read(2)?;
+        match kind {
+            0 => {
+                // Hayro's stored block reader drops any whole bytes already
+                // buffered while looking up a code in the preceding block.
+                requires_replay |= previous_coded;
+                stored_block(bits, output)?;
+            }
+            1 => coded_block(bits, Tables::fixed()?, output)?,
             2 => {
                 let tables = Tables::dynamic(bits)?;
-                coded_block(bits, &tables, output, emit)?;
+                coded_block(bits, &tables, output)?;
             }
             _ => return Err(InflateError::Invalid),
         }
         if last {
-            return Ok(());
+            return Ok(requires_replay);
+        }
+        previous_coded = kind != 0;
+        if previous_coded && bits.remaining().len() <= 2 {
+            // A 15-bit Huffman lookup can prefetch up to two bytes past the
+            // consumed bits. Hayro stops starting blocks once it reaches EOF.
+            requires_replay = true;
         }
     }
 }
 
-fn stored_block<E>(
+fn stored_block<E, F: FnMut(&[u8]) -> Result<(), E>>(
     bits: &mut Bits<'_>,
-    output: &mut Output,
-    emit: &mut Bytes<'_, E>,
+    output: &mut Output<F>,
 ) -> Result<(), InflateError<E>> {
     let [low, high, inverse_low, inverse_high] = bits.aligned(4) else {
         return Err(InflateError::Invalid);
@@ -116,24 +157,21 @@ fn stored_block<E>(
         return Err(InflateError::Invalid);
     }
     let bytes = bits.aligned(usize::from(length));
-    output.stored(bytes, emit).map_err(InflateError::Output)?;
+    output.stored(bytes).map_err(InflateError::Output)?;
     if bytes.len() != usize::from(length) {
         return Err(InflateError::Invalid);
     }
     Ok(())
 }
 
-fn coded_block<E>(
+fn coded_block<E, F: FnMut(&[u8]) -> Result<(), E>>(
     bits: &mut Bits<'_>,
     tables: &Tables,
-    output: &mut Output,
-    emit: &mut Bytes<'_, E>,
+    output: &mut Output<F>,
 ) -> Result<(), InflateError<E>> {
     loop {
         match tables.literals.symbol(bits)? {
-            byte @ 0..=255 => output
-                .literal(byte as u8, emit)
-                .map_err(InflateError::Output)?,
+            byte @ 0..=255 => output.literal(byte as u8).map_err(InflateError::Output)?,
             256 => return Ok(()),
             code @ 257..=285 => {
                 let (base, extra) = LENGTHS[usize::from(code - 257)];
@@ -141,7 +179,7 @@ fn coded_block<E>(
                 let symbol = usize::from(tables.distances.symbol(bits)?);
                 let &(base, extra) = DISTANCES.get(symbol).ok_or(Invalid)?;
                 let distance = usize::from(base) + usize::from(bits.read(extra)?);
-                output.copy(distance, length, emit)?;
+                output.copy(distance, length)?;
             }
             _ => return Err(InflateError::Invalid),
         }
@@ -151,7 +189,7 @@ fn coded_block<E>(
 struct Bits<'a> {
     input: &'a [u8],
     next: usize,
-    buffer: u32,
+    buffer: u64,
     count: u8,
 }
 
@@ -174,13 +212,29 @@ impl<'a> Bits<'a> {
     /// Fetches up to 16 low bits without consuming them. A short read still
     /// leaves the remaining bits available for a shorter Huffman code.
     fn peek(&mut self, width: u8) -> Option<u16> {
+        if self.count < width {
+            self.refill(width)?;
+        }
+        Some((self.buffer & ((1_u64 << width) - 1)) as u16)
+    }
+
+    fn refill(&mut self, width: u8) -> Option<()> {
+        if let Some(word) = self.input[self.next..].first_chunk::<8>() {
+            // Advance only by complete bytes that fit beside the buffered bits.
+            let bytes = (64 - self.count) / 8;
+            let word = u64::from_le_bytes(*word) & (u64::MAX >> (64 - bytes * 8));
+            self.buffer |= word << self.count;
+            self.count += bytes * 8;
+            self.next += usize::from(bytes);
+            return Some(());
+        }
         while self.count < width {
             let byte = *self.input.get(self.next)?;
             self.next += 1;
-            self.buffer |= u32::from(byte) << self.count;
+            self.buffer |= u64::from(byte) << self.count;
             self.count += 8;
         }
-        Some((self.buffer & ((1_u32 << width) - 1)) as u16)
+        Some(())
     }
 
     fn discard(&mut self, width: u8) {

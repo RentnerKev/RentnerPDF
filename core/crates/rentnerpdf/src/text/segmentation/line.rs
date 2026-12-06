@@ -1,6 +1,8 @@
 //! UAX #14 with the strict default line rules and dictionary tailoring.
 //! Rule traversal is adapted from ICU4X 2.4.0 (Unicode-3.0).
 
+use std::iter::Enumerate;
+use std::slice::Iter;
 use std::str::Chars;
 
 use super::{LINE_RULES, Transition, dictionary};
@@ -16,48 +18,108 @@ const ZW: u8 = 53;
 const ZWJ: u8 = 54;
 
 pub(in crate::text) fn line_boundaries(text: &str) -> impl Iterator<Item = usize> + '_ {
-    let mut breaks = LineBreaks {
-        text,
-        cursor: Cursor {
-            tail: text.chars(),
-            offset: 0,
-            class: LINE_RULES.end,
-        },
-        start: true,
-        dictionary_start: 0,
-        dictionary_offsets: Vec::new().into_iter(),
-    };
-    breaks.advance();
-    breaks
+    if text.is_ascii() {
+        Boundaries::Ascii(LineBreaks::new(text, text.as_bytes().iter().enumerate()))
+    } else {
+        Boundaries::Unicode(LineBreaks::new(text, text.chars()))
+    }
+}
+
+enum Boundaries<'a> {
+    Ascii(LineBreaks<'a, Enumerate<Iter<'a, u8>>>),
+    Unicode(LineBreaks<'a, Chars<'a>>),
+}
+
+impl Iterator for Boundaries<'_> {
+    type Item = usize;
+
+    #[inline]
+    fn next(&mut self) -> Option<usize> {
+        match self {
+            Self::Ascii(breaks) => breaks.next(),
+            Self::Unicode(breaks) => breaks.next(),
+        }
+    }
+
+    fn fold<B, F>(self, initial: B, f: F) -> B
+    where
+        F: FnMut(B, usize) -> B,
+    {
+        match self {
+            Self::Ascii(breaks) => breaks.fold(initial, f),
+            Self::Unicode(breaks) => breaks.fold(initial, f),
+        }
+    }
+}
+
+trait ClassIndices: Clone {
+    const MAY_USE_DICTIONARY: bool;
+    fn next_class(&mut self, length: usize) -> Option<(usize, u8)>;
+}
+
+impl ClassIndices for Enumerate<Iter<'_, u8>> {
+    const MAY_USE_DICTIONARY: bool = false;
+
+    #[inline]
+    fn next_class(&mut self, _: usize) -> Option<(usize, u8)> {
+        self.next()
+            .map(|(offset, &byte)| (offset, LINE_RULES.latin1(byte)))
+    }
+}
+
+impl ClassIndices for Chars<'_> {
+    const MAY_USE_DICTIONARY: bool = true;
+
+    #[inline]
+    fn next_class(&mut self, length: usize) -> Option<(usize, u8)> {
+        let offset = length - self.as_str().len();
+        self.next()
+            .map(|character| (offset, LINE_RULES.property(character)))
+    }
 }
 
 #[derive(Clone)]
-struct Cursor<'a> {
-    tail: Chars<'a>,
+struct Cursor<C> {
+    tail: C,
     offset: usize,
     class: u8,
 }
 
-impl Cursor<'_> {
+impl<C: ClassIndices> Cursor<C> {
     #[inline]
     fn advance(&mut self, length: usize) {
-        self.offset = length - self.tail.as_str().len();
-        self.class = self
+        (self.offset, self.class) = self
             .tail
-            .next()
-            .map_or(LINE_RULES.end, |character| LINE_RULES.property(character));
+            .next_class(length)
+            .unwrap_or((length, LINE_RULES.end));
     }
 }
 
-struct LineBreaks<'a> {
+struct LineBreaks<'a, C> {
     text: &'a str,
-    cursor: Cursor<'a>,
+    cursor: Cursor<C>,
     start: bool,
     dictionary_start: usize,
     dictionary_offsets: std::vec::IntoIter<usize>,
 }
 
-impl LineBreaks<'_> {
+impl<'a, C: ClassIndices> LineBreaks<'a, C> {
+    fn new(text: &'a str, tail: C) -> Self {
+        let mut breaks = Self {
+            text,
+            cursor: Cursor {
+                tail,
+                offset: 0,
+                class: LINE_RULES.end,
+            },
+            start: true,
+            dictionary_start: 0,
+            dictionary_offsets: Vec::new().into_iter(),
+        };
+        breaks.advance();
+        breaks
+    }
+
     #[inline]
     fn advance(&mut self) {
         self.cursor.advance(self.text.len());
@@ -134,14 +196,16 @@ impl LineBreaks<'_> {
     }
 }
 
-impl Iterator for LineBreaks<'_> {
+impl<C: ClassIndices> Iterator for LineBreaks<'_, C> {
     type Item = usize;
 
     fn next(&mut self) -> Option<Self::Item> {
         if std::mem::take(&mut self.start) {
             return Some(0);
         }
-        if let Some(offset) = self.next_dictionary_break() {
+        if C::MAY_USE_DICTIONARY
+            && let Some(offset) = self.next_dictionary_break()
+        {
             return Some(offset);
         }
         if self.cursor.class == LINE_RULES.end {
@@ -161,7 +225,7 @@ impl Iterator for LineBreaks<'_> {
                 return Some(self.cursor.offset);
             }
 
-            if left == LINE_RULES.complex && right == LINE_RULES.complex {
+            if C::MAY_USE_DICTIONARY && left == LINE_RULES.complex && right == LINE_RULES.complex {
                 self.start_dictionary_run(start);
                 if let Some(offset) = self.next_dictionary_break() {
                     return Some(offset);
@@ -196,4 +260,9 @@ impl Iterator for LineBreaks<'_> {
 #[inline]
 fn extends_class(left: u8, right: u8) -> bool {
     matches!(right, CM | ZWJ) && !matches!(left, BK | CR | LF | NL | SP | ZW)
+}
+
+#[cfg(test)]
+pub(super) fn unicode_line_boundaries(text: &str) -> impl Iterator<Item = usize> + '_ {
+    LineBreaks::new(text, text.chars())
 }

@@ -8,13 +8,11 @@ use rentnerpdf::{
 };
 
 use crate::abi::{buffer_length, read_buffer};
-use crate::wire::{Reader, ResultParts, allocation_failed, invalid};
+use crate::wire::{Reader, ResultParts, Writer, allocation_failed, invalid};
 
-pub(super) fn version(request: &[u8]) -> Result<ResultParts, Error> {
+pub(super) fn version(request: &[u8], out: &mut Writer) -> Result<(), Error> {
     Reader::new(request).finish()?;
-    let mut result = ResultParts::default();
-    result.metadata.str(rentnerpdf::engine_version())?;
-    Ok(result)
+    out.str(rentnerpdf::engine_version())
 }
 
 pub(super) fn create_engine(request: &[u8]) -> Result<Engine, Error> {
@@ -123,7 +121,7 @@ fn read_font(limits: &Limits, source_index: u32, font_index: usize) -> Result<Ve
     read_buffer(source_index, len)
 }
 
-pub(super) fn register_font(engine: &Engine, request: &[u8]) -> Result<ResultParts, Error> {
+pub(super) fn register_font(engine: &Engine, request: &[u8]) -> Result<(), Error> {
     let mut input = Reader::new(request);
     let is_default = input.bool()?;
     input.finish()?;
@@ -134,7 +132,7 @@ pub(super) fn register_font(engine: &Engine, request: &[u8]) -> Result<ResultPar
     } else {
         engine.register_font(font)?;
     }
-    Ok(ResultParts::default())
+    Ok(())
 }
 
 pub(super) fn render(
@@ -142,7 +140,8 @@ pub(super) fn render(
     request: &[u8],
     format: InputFormat,
     detailed: bool,
-) -> Result<ResultParts, Error> {
+    result: &mut ResultParts,
+) -> Result<(), Error> {
     let mut input = Reader::new(request);
     // The document is followed by all assets in index order. Markup also
     // supplies the optional text, ends and value buffer indices.
@@ -156,17 +155,12 @@ pub(super) fn render(
 
     let input = read_render_input(engine.limits(), &lengths, format, channel)?;
     if !detailed {
-        return Ok(ResultParts {
-            pdf: engine.render(input)?,
-            ..ResultParts::default()
-        });
+        result.pdf = engine.render(input)?;
+        return Ok(());
     }
 
     let output = engine.render_detailed(input)?;
-    let mut result = ResultParts {
-        pdf: output.pdf,
-        ..ResultParts::default()
-    };
+    result.pdf = output.pdf;
     let out = &mut result.metadata;
     out.u32(u32::try_from(output.page_count).unwrap_or(u32::MAX))?;
     out.warnings(&output.warnings)?;
@@ -177,7 +171,7 @@ pub(super) fn render(
         out.str(diagnostic.reason().as_str())?;
         out.str(diagnostic.message())?;
     }
-    Ok(result)
+    Ok(())
 }
 
 fn markup_channel(input: &mut Reader<'_>) -> Result<DataChannel, Error> {
@@ -230,31 +224,28 @@ fn read_render_input(
     })
 }
 
-pub(super) fn debug_paths(request: &[u8]) -> Result<ResultParts, Error> {
+pub(super) fn debug_paths(request: &[u8], out: &mut Writer) -> Result<(), Error> {
     let mut input = Reader::new(request);
     let length = input.u32()?;
     input.finish()?;
 
     let limits = Limits::default();
-    let mut result = ResultParts::default();
     if length as usize > limits.max_input_bytes {
-        result.metadata.u32(0)?;
-        return Ok(result);
+        return out.u32(0);
     }
     let markup = read_buffer(0, length)?;
     let paths = rentnerpdf::markup::debug_paths(&markup, &limits);
-    result.metadata.count(paths.len())?;
+    out.count(paths.len())?;
     for entry in paths {
-        result.metadata.str(&entry.path)?;
-        result.metadata.str(&entry.debug)?;
+        out.str(&entry.path)?;
+        out.str(&entry.debug)?;
     }
-    Ok(result)
+    Ok(())
 }
 
-pub(super) fn stats(engine: &Engine, request: &[u8]) -> Result<ResultParts, Error> {
+pub(super) fn stats(engine: &Engine, request: &[u8], out: &mut Writer) -> Result<(), Error> {
     Reader::new(request).finish()?;
     let stats = engine.stats();
-    let mut result = ResultParts::default();
     for value in [
         stats.shaped_runs as f64,
         stats.shaped_run_hits as f64,
@@ -263,16 +254,18 @@ pub(super) fn stats(engine: &Engine, request: &[u8]) -> Result<ResultParts, Erro
         stats.renders_active as f64,
         stats.renders_queued as f64,
     ] {
-        result.metadata.f64(value)?;
+        out.f64(value)?;
     }
-    Ok(result)
+    Ok(())
 }
 
-pub(super) fn theme_warnings(engine: &Engine, request: &[u8]) -> Result<ResultParts, Error> {
+pub(super) fn theme_warnings(
+    engine: &Engine,
+    request: &[u8],
+    out: &mut Writer,
+) -> Result<(), Error> {
     Reader::new(request).finish()?;
-    let mut result = ResultParts::default();
-    result.metadata.warnings(engine.theme_warnings())?;
-    Ok(result)
+    out.warnings(engine.theme_warnings())
 }
 
 #[cfg(test)]

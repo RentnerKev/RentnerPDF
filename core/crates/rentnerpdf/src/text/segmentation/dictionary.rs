@@ -204,13 +204,15 @@ fn follow_edge(trie: &[u8], key: u8) -> Option<&[u8]> {
 
 #[cfg(feature = "line-break-dictionaries")]
 fn branch_offset(offsets: &[u8], stride: usize, index: usize) -> Option<usize> {
-    offsets
-        .iter()
-        .skip(index)
-        .step_by(stride)
-        .try_fold(0usize, |offset, &byte| {
-            offset.checked_mul(256)?.checked_add(usize::from(byte))
-        })
+    let mut offset = 0u32;
+    let mut position = index;
+    // The branch header limits offsets to four bytes and the caller
+    // supplies one column of each offset byte per stride.
+    while position < offsets.len() {
+        offset = (offset << 8) | u32::from(offsets[position]);
+        position += stride;
+    }
+    usize::try_from(offset).ok()
 }
 
 #[cfg(feature = "line-break-dictionaries")]

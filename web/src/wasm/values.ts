@@ -56,11 +56,14 @@ export interface WasmValues {
 
 const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype)
 
-const typedArrayGetter = <T>(key: PropertyKey) =>
-    // oxlint-disable-next-line typescript/unbound-method -- called with the actual byte view as the receiver
-    Object.getOwnPropertyDescriptor(typedArrayPrototype, key)?.get as (
-        this: unknown,
-    ) => T
+const apply = Reflect.apply
+
+const typedArrayGetter = <T>(key: PropertyKey) => {
+    // oxlint-disable-next-line typescript/unbound-method -- invoked with the actual byte view
+    const getter = Object.getOwnPropertyDescriptor(typedArrayPrototype, key)
+        ?.get as (this: unknown) => T
+    return (view: unknown): T => apply(getter, view, [])
+}
 
 const viewType = typedArrayGetter<string | undefined>(Symbol.toStringTag)
 const byteLength = typedArrayGetter<number>('byteLength')
@@ -69,10 +72,18 @@ const buffer = typedArrayGetter<ArrayBufferLike>('buffer')
 
 /** Reads the actual length, including on views with shadowed properties. */
 export function byteViewLength(view: Uint8Array): number {
-    if (viewType.call(view) !== 'Uint8Array') {
+    if (viewType(view) !== 'Uint8Array') {
         throw new TypeError('expected a Uint8Array')
     }
-    return byteLength.call(view)
+    return byteLength(view)
+}
+
+const borrowedReports = new WeakSet<WasmRenderReport>()
+export const canReadReportInPlace = borrowedReports.has.bind(borrowedReports)
+
+function borrowedReport(report: WasmRenderReport): WasmRenderReport {
+    borrowedReports.add(report)
+    return report
 }
 
 /* oxlint-disable unicorn/consistent-function-scoping -- each adapter captures its loaded binding */
@@ -89,11 +100,7 @@ export function createWasmValues(
 ): WasmValues {
     /** The actual dimensions, independent of properties shadowed on the input. */
     function fixedView(bytes: Uint8Array, length: number): Uint8Array {
-        return new Uint8Array(
-            buffer.call(bytes),
-            byteOffset.call(bytes),
-            length,
-        )
+        return new Uint8Array(buffer(bytes), byteOffset(bytes), length)
     }
 
     /** Checks asset and input sizes before any of their bytes cross the binding. */
@@ -127,10 +134,10 @@ export function createWasmValues(
 
     /** Checks a font and creates a fixed view over the same bytes. */
     function prepareFont(font: Uint8Array, limit: number): Uint8Array {
-        if (viewType.call(font) !== 'Uint8Array') {
+        if (viewType(font) !== 'Uint8Array') {
             throw engineError('INVALID_DOCUMENT', 'invalid registered font')
         }
-        const length = byteLength.call(font)
+        const length = byteLength(font)
         if (length > limit) {
             throw engineError(
                 'LIMIT_EXCEEDED',
@@ -219,15 +226,17 @@ export function createWasmValues(
         const { warning, warnings } = warningCollector()
         const diagnostics: BackendWrapDiagnostic[] = []
         let pageCount = 0
-        const pdf = run({
-            pages: (count) => {
-                pageCount = count
-            },
-            warning,
-            diagnostic: (pageIndex, path, reason, message) => {
-                diagnostics.push({ pageIndex, path, reason, message })
-            },
-        })
+        const pdf = run(
+            borrowedReport({
+                pages: (count) => {
+                    pageCount = count
+                },
+                warning,
+                diagnostic: (pageIndex, path, reason, message) => {
+                    diagnostics.push({ pageIndex, path, reason, message })
+                },
+            }),
+        )
         return { pdf, pageCount, warnings, diagnostics }
     }
 
@@ -304,11 +313,13 @@ export function createWasmValues(
             themeWarnings: () => {
                 const { warning, warnings } = warningCollector()
                 invoke(() =>
-                    engine.themeWarnings({
-                        warning,
-                        pages: () => {},
-                        diagnostic: () => {},
-                    }),
+                    engine.themeWarnings(
+                        borrowedReport({
+                            warning,
+                            pages: () => {},
+                            diagnostic: () => {},
+                        }),
+                    ),
                 )
                 return warnings
             },

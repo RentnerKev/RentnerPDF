@@ -1,5 +1,6 @@
 //! JavaScript handles and conversions within one Node-API callback scope.
 
+use std::cell::Cell;
 use std::ffi::{CStr, c_void};
 use std::marker::PhantomData;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -110,6 +111,7 @@ impl Value<'_> {
 
 pub(crate) struct Env<'js> {
     raw: raw::Env,
+    revision: Cell<u64>,
     scope: PhantomData<&'js mut ()>,
 }
 
@@ -119,6 +121,7 @@ impl<'js> Env<'js> {
     pub(crate) unsafe fn from_raw(raw: raw::Env) -> Self {
         Self {
             raw,
+            revision: Cell::new(0),
             scope: PhantomData,
         }
     }
@@ -194,35 +197,62 @@ impl<'js> Env<'js> {
     }
 
     pub(crate) fn get(&self, object: Value<'js>, name: &CStr) -> Result<Value<'js>> {
+        self.invalidate_byte_views();
         // SAFETY: The handles and terminated property name are valid during the call.
         self.value(|out| unsafe {
             (raw::api().napi_get_named_property)(self.raw, object.raw, name.as_ptr(), out)
         })
     }
 
-    pub(crate) fn set(&self, object: Value<'js>, name: &CStr, value: Value<'js>) -> Result<()> {
-        let mut field = property(name, raw::DEFAULT_JSPROPERTY);
-        field.value = value.raw;
-        self.define_properties(object, &[field])
-    }
-
-    pub(crate) fn set_key(&self, object: Value<'js>, key: &str, value: Value<'js>) -> Result<()> {
-        let name = self.string(key)?;
-        let mut field = property(c"", raw::DEFAULT_JSPROPERTY);
-        field.utf8name = ptr::null();
-        field.name = name.raw;
-        field.value = value.raw;
-        self.define_properties(object, &[field])
-    }
-
-    fn define_properties(
+    pub(crate) fn set(
         &self,
         object: Value<'js>,
-        fields: &[raw::PropertyDescriptor],
+        name: &'static CStr,
+        value: Value<'js>,
     ) -> Result<()> {
+        self.define(object, &[Field::named(name, value)])
+    }
+
+    pub(crate) fn object_with(&self, fields: &[Field<'js>]) -> Result<Value<'js>> {
+        let object = self.object()?;
+        self.define(object, fields)?;
+        Ok(object)
+    }
+
+    pub(crate) fn string_key(&self, key: &str, value: &str) -> Result<Field<'js>> {
+        let name = self.string(key)?;
+        let value = self.string(value)?;
+        let mut raw = property(c"", raw::DEFAULT_JSPROPERTY);
+        raw.utf8name = ptr::null();
+        raw.name = name.raw;
+        raw.value = value.raw;
+        Ok(Field(raw, PhantomData))
+    }
+
+    pub(crate) fn object_with_optional<const N: usize>(
+        &self,
+        fields: [Option<Field<'js>>; N],
+    ) -> Result<Value<'js>> {
+        let object = self.object()?;
+        let mut subset: [_; N] = std::array::from_fn(|_| Field::named(c"", object));
+        let mut count = 0;
+        for field in fields.into_iter().flatten() {
+            subset[count] = field;
+            count += 1;
+        }
+        self.define(object, &subset[..count])?;
+        Ok(object)
+    }
+
+    pub(crate) fn define(&self, object: Value<'js>, fields: &[Field<'js>]) -> Result<()> {
         // SAFETY: Descriptors point to live strings and values in this scope.
         check(unsafe {
-            (raw::api().napi_define_properties)(self.raw, object.raw, fields.len(), fields.as_ptr())
+            (raw::api().napi_define_properties)(
+                self.raw,
+                object.raw,
+                fields.len(),
+                fields.as_ptr().cast(),
+            )
         })
     }
 
@@ -242,6 +272,7 @@ impl<'js> Env<'js> {
         check(unsafe { (raw::api().napi_get_array_length)(self.raw, value.raw, &mut length) })?;
         let mut values = Vec::new();
         for index in 0..length {
+            self.invalidate_byte_views();
             // SAFETY: The array is rooted in this scope. The access may run JS.
             let item = self.value(|out| unsafe {
                 (raw::api().napi_get_element)(self.raw, value.raw, index, out)
@@ -321,15 +352,40 @@ impl<'js> Env<'js> {
         Ok(boolean)
     }
 
-    fn typed_array(&self, value: Value<'js>) -> Result<ByteView<'js>> {
+    fn invalidate_byte_views(&self) {
+        self.revision.set(self.revision.get().wrapping_add(1));
+    }
+
+    /// Validate before invoking another argument getter. Length and backing
+    /// storage are only inspected after the getters finish.
+    pub(crate) fn require_byte_kind(&self, value: Value<'js>) -> Result<()> {
+        let mut kind = -1;
+        // SAFETY: The handle and type output are live. No storage is requested.
+        check(unsafe {
+            (raw::api().napi_get_typedarray_info)(
+                self.raw,
+                value.raw,
+                &mut kind,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        })?;
+        check_byte_kind(kind)
+    }
+
+    pub(crate) fn inspect_bytes(&self, value: Value<'js>) -> Result<ByteView<'js>> {
         let mut view = ByteView {
+            value,
+            revision: self.revision.get(),
             len: 0,
             data: ptr::null(),
-            backing: ptr::null_mut(),
-            scope: PhantomData,
+            ordinary: true,
         };
         let mut kind = -1;
         let mut data = ptr::null_mut();
+        let mut backing = ptr::null_mut();
         // SAFETY: All requested outputs are initialised slots of the ABI types.
         check(unsafe {
             (raw::api().napi_get_typedarray_info)(
@@ -338,56 +394,55 @@ impl<'js> Env<'js> {
                 &mut kind,
                 &mut view.len,
                 &mut data,
-                &mut view.backing,
+                &mut backing,
                 ptr::null_mut(),
             )
         })?;
-        if kind != raw::UINT8_ARRAY {
-            return Err(Error::Argument("expected a Uint8Array"));
-        }
+        check_byte_kind(kind)?;
         if view.len > isize::MAX as usize || (view.len != 0 && data.is_null()) {
             return Err(Error::Argument("invalid Uint8Array storage"));
+        }
+        if view.len != 0 {
+            if backing.is_null() {
+                return Err(Error::Argument("missing Uint8Array backing buffer"));
+            }
+            // SAFETY: The backing buffer is rooted in this scope by the typed array.
+            check(unsafe {
+                (raw::api().napi_is_arraybuffer)(self.raw, backing, &mut view.ordinary)
+            })?;
         }
         view.data = data.cast();
         Ok(view)
     }
 
-    pub(crate) fn byte_len(&self, value: Value<'js>) -> Result<usize> {
-        self.typed_array(value).map(|view| view.len)
-    }
-
-    fn ordinary_buffer(&self, view: &ByteView<'js>) -> Result<bool> {
-        if view.len == 0 {
-            return Ok(true);
+    fn current_view(&self, view: ByteView<'js>) -> Result<ByteView<'js>> {
+        if view.revision == self.revision.get() {
+            Ok(view)
+        } else {
+            self.inspect_bytes(view.value)
         }
-        if view.backing.is_null() {
-            return Err(Error::Argument("missing Uint8Array backing buffer"));
-        }
-        let mut ordinary = false;
-        // SAFETY: The backing buffer is rooted in this scope by the typed array.
-        check(unsafe { (raw::api().napi_is_arraybuffer)(self.raw, view.backing, &mut ordinary) })?;
-        Ok(ordinary)
     }
 
     /// JavaScript copies shared backing stores with its shared-memory rules.
     /// Call this before borrowing any plain buffers.
-    pub(crate) fn snapshot_shared(&self, value: Value<'js>) -> Result<Value<'js>> {
-        let view = self.typed_array(value)?;
-        if self.ordinary_buffer(&view)? {
-            return Ok(value);
+    pub(crate) fn snapshot_shared(&mut self, view: ByteView<'js>) -> Result<ByteView<'js>> {
+        let view = self.current_view(view)?;
+        if view.ordinary {
+            return Ok(view);
         }
         // SAFETY: The environment and output slot are valid during this call.
         let global = self.value(|out| unsafe { (raw::api().napi_get_global)(self.raw, out) })?;
         let constructor = self.get(global, c"Uint8Array")?;
+        self.invalidate_byte_views();
         // SAFETY: Both handles are live during the call. Rust holds no byte slices.
         let copy = self.value(|out| unsafe {
-            (raw::api().napi_new_instance)(self.raw, constructor.raw, 1, &value.raw, out)
+            (raw::api().napi_new_instance)(self.raw, constructor.raw, 1, &view.value.raw, out)
         })?;
-        let copied = self.typed_array(copy)?;
-        if copied.len != view.len || !self.ordinary_buffer(&copied)? {
+        let copied = self.inspect_bytes(copy)?;
+        if copied.len != view.len || !copied.ordinary {
             return Err(Error::Argument("could not copy a shared Uint8Array"));
         }
-        Ok(copy)
+        Ok(copied)
     }
 
     pub(crate) fn bytes(&mut self) -> Bytes<'_, 'js> {
@@ -395,6 +450,8 @@ impl<'js> Env<'js> {
     }
 
     pub(crate) fn buffer(&self, bytes: Vec<u8>) -> Result<Value<'js>> {
+        // Node and Bun mark external Buffers untransferable. Keep PDF backing
+        // stores transferable through structured cloning and worker messages.
         // SAFETY: The runtime copies the bytes before returning. Its Buffer
         // no longer depends on a Rust allocation or an addon finalizer.
         self.value(|out| unsafe {
@@ -442,11 +499,27 @@ impl<'js> Env<'js> {
     }
 }
 
-struct ByteView<'js> {
+fn check_byte_kind(kind: raw::TypedarrayType) -> Result<()> {
+    if kind == raw::UINT8_ARRAY {
+        Ok(())
+    } else {
+        Err(Error::Argument("expected a Uint8Array"))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ByteView<'js> {
+    value: Value<'js>,
+    revision: u64,
     len: usize,
     data: *const u8,
-    backing: raw::Value,
-    scope: PhantomData<&'js ()>,
+    ordinary: bool,
+}
+
+impl ByteView<'_> {
+    pub(crate) fn len(self) -> usize {
+        self.len
+    }
 }
 
 /// Borrows the environment exclusively while any Rust slices are alive.
@@ -454,12 +527,12 @@ struct ByteView<'js> {
 pub(crate) struct Bytes<'env, 'js>(&'env mut Env<'js>);
 
 impl<'env, 'js> Bytes<'env, 'js> {
-    pub(crate) fn view(&self, value: Value<'js>) -> Result<&'env [u8]> {
-        let view = self.0.typed_array(value)?;
+    pub(crate) fn view(&self, view: ByteView<'js>) -> Result<&'env [u8]> {
+        let view = self.0.current_view(view)?;
         if view.len == 0 {
             return Ok(&[]);
         }
-        if !self.0.ordinary_buffer(&view)? {
+        if !view.ordinary {
             return Err(Error::Argument("expected an unshared byte view"));
         }
         // SAFETY: Node supplied a live, length-checked Uint8Array pointer.
@@ -573,6 +646,20 @@ fn property(name: &CStr, attributes: raw::PropertyAttributes) -> raw::PropertyDe
         value: ptr::null_mut(),
         attributes,
         data: ptr::null_mut(),
+    }
+}
+
+#[repr(transparent)]
+pub(crate) struct Field<'js>(
+    raw::PropertyDescriptor,
+    PhantomData<(&'js (), &'static CStr)>,
+);
+
+impl<'js> Field<'js> {
+    pub(crate) fn named(name: &'static CStr, value: Value<'js>) -> Self {
+        let mut field = property(name, raw::DEFAULT_JSPROPERTY);
+        field.value = value.raw;
+        Self(field, PhantomData)
     }
 }
 

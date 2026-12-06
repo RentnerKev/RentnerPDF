@@ -37,6 +37,7 @@ mod lines;
 mod model;
 mod optimal;
 mod paint;
+mod property;
 mod run_cache;
 mod segmentation;
 mod shaping;

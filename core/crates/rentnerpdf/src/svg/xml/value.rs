@@ -9,16 +9,35 @@ pub(super) enum ValueKind {
     Attribute,
 }
 
-pub(super) fn normalize(raw: &str, kind: ValueKind, offset: usize) -> Result<Cow<'_, str>, Error> {
-    let separators: &[char] = match kind {
-        ValueKind::Text => &['&', '\r'],
-        ValueKind::Cdata => &['\r'],
-        ValueKind::Attribute => &['&', '\r', '\n', '\t'],
-    };
-    let Some(mut index) = raw.find(separators) else {
+impl ValueKind {
+    pub(super) fn normalizes(self, byte: u8) -> bool {
+        match self {
+            Self::Text => matches!(byte, b'&' | b'\r'),
+            Self::Cdata => byte == b'\r',
+            Self::Attribute => matches!(byte, b'&' | b'\r' | b'\n' | b'\t'),
+        }
+    }
+}
+
+/// A lexically checked value, with its first character requiring XML
+/// normalization recorded while the tokenizer was looking for its end.
+#[derive(Debug)]
+pub(super) struct RawValue<'input> {
+    pub(super) raw: &'input str,
+    pub(super) offset: usize,
+    pub(super) first_normalization: Option<usize>,
+}
+
+pub(super) fn normalize(value: RawValue<'_>, kind: ValueKind) -> Result<Cow<'_, str>, Error> {
+    let RawValue {
+        raw,
+        offset,
+        first_normalization,
+    } = value;
+    let Some(mut index) = first_normalization else {
         return Ok(Cow::Borrowed(raw));
     };
-    let mut value = String::new();
+    let mut value = String::with_capacity(raw.len());
     let mut tail = raw;
     loop {
         let (prefix, rest) = tail.split_at(index);
@@ -44,7 +63,7 @@ pub(super) fn normalize(raw: &str, kind: ValueKind, offset: usize) -> Result<Cow
                 ValueKind::Text | ValueKind::Cdata => '\n',
             });
         }
-        let Some(next) = tail.find(separators) else {
+        let Some(next) = tail.bytes().position(|byte| kind.normalizes(byte)) else {
             value.push_str(tail);
             return Ok(Cow::Owned(value));
         };

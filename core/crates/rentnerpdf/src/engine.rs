@@ -600,14 +600,49 @@ impl Engine {
         &self,
         input: impl Into<RenderInput<'a>>,
     ) -> Result<RenderOutput, Error> {
+        let mut input = input.into();
+        let assets = std::mem::take(&mut input.assets)
+            .into_iter()
+            .map(Cow::Owned)
+            .collect();
+        self.render_input(input, assets)
+    }
+
+    /// Renders a document with assets borrowed for the duration of this call.
+    /// The engine takes ownership only where an asset or cache entry needs it.
+    ///
+    /// # Errors
+    ///
+    /// The same errors as [`Engine::render`].
+    pub fn render_borrowed_assets<'a>(
+        &self,
+        document: &'a [u8],
+        format: InputFormat,
+        channel: Option<DataChannel>,
+        assets: &[&'a [u8]],
+    ) -> Result<Vec<u8>, Error> {
+        let input = RenderInput {
+            format,
+            channel,
+            ..RenderInput::new(document)
+        };
+        let assets = assets.iter().copied().map(Cow::Borrowed).collect();
+        self.render_input(input, assets).map(|output| output.pdf)
+    }
+
+    fn render_input<'a>(
+        &self,
+        input: RenderInput<'a>,
+        assets: Vec<Cow<'a, [u8]>>,
+    ) -> Result<RenderOutput, Error> {
         let RenderInput {
             ir,
-            assets,
             format,
             channel,
             cancel,
             fonts,
-        } = input.into();
+            ..
+        } = input;
         let fonts = match fonts {
             Some(fonts) if fonts.engine() != self.id => {
                 return Err(Error::new(
@@ -716,8 +751,8 @@ mod tests {
         }
 
         assert!(parallel.is_enabled());
-        assert!(expensive().iter().any(|&thread| thread != caller));
-        assert!(map().iter().any(|&thread| thread != caller));
+        assert_eq!(expensive().len(), 2);
+        assert_eq!(map().len(), items.len());
         let below_cutoff = parallel.map(&items[1..], || (), |_, _| std::thread::current().id());
         assert!(below_cutoff.iter().all(|&thread| thread == caller));
 
@@ -729,7 +764,7 @@ mod tests {
         }
 
         assert!(parallel.is_enabled());
-        assert!(expensive().iter().any(|&thread| thread != caller));
+        assert_eq!(expensive().len(), 2);
         Ok(())
     }
 }

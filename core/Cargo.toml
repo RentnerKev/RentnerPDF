@@ -5,6 +5,7 @@ members = [
     "crates/rentnerpdf-deflate",
     "crates/rentnerpdf-napi",
     "crates/rentnerpdf-wasm",
+    "crates/rentnerpdf-work",
 ]
 exclude = ["vendor/krilla", "vendor/hayro-write"]
 
