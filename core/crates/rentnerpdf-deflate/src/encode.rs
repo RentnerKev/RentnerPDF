@@ -8,9 +8,10 @@ mod tests;
 
 use super::{Adler32, DISTANCES, LENGTHS, WINDOW};
 use huffman::{Code, Dynamic, FIXED_DISTANCES, FIXED_LITERALS};
-use lz77::{MAX_MATCH, MIN_MATCH, MatchFinder, Token};
+use lz77::{MAX_MATCH, MatchFinder, Token};
 
 const MAX_BLOCK: usize = u16::MAX as usize;
+const MIN_MATCH: u16 = 3;
 const END_OF_BLOCK: usize = 256;
 const FIRST_LENGTH: usize = END_OF_BLOCK + 1;
 const LITERAL_COUNT: usize = FIRST_LENGTH + LENGTHS.len();

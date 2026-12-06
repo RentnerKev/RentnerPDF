@@ -1,12 +1,11 @@
 use crate::WINDOW;
 
-pub(super) const MIN_MATCH: u16 = 3;
 pub(super) const MAX_MATCH: u16 = 258;
 
+const HASH_BYTES: usize = 4;
 const MAX_HASH_BITS: u32 = 15;
 const MAX_CHAIN: usize = 48;
 const MAX_LAZY_LENGTH: u16 = 32;
-const MAX_SHORT_DISTANCE: usize = 4096;
 const NO_POSITION: u64 = u64::MAX;
 
 #[derive(Clone, Copy)]
@@ -47,8 +46,8 @@ impl MatchFinder {
     ) {
         tokens.clear();
 
-        // The last two history positions now have enough lookahead for a hash.
-        for position in start.saturating_sub(2)..start {
+        // Reinsert the history positions whose lookahead crossed the block edge.
+        for position in start.saturating_sub(HASH_BYTES - 1)..start {
             self.insert(input, position, base);
         }
 
@@ -85,10 +84,8 @@ impl MatchFinder {
     }
 
     fn hash(&self, input: &[u8], position: usize) -> Option<usize> {
-        let [first, second, third] = input.get(position..position + 3)? else {
-            return None;
-        };
-        let word = u32::from_be_bytes([0, *first, *second, *third]);
+        let prefix = input.get(position..)?.first_chunk::<HASH_BYTES>()?;
+        let word = u32::from_be_bytes(*prefix);
         Some((word.wrapping_mul(0x1e35_a7bd) >> self.hash_shift) as usize)
     }
 
@@ -103,15 +100,14 @@ impl MatchFinder {
 
     fn find(&self, input: &[u8], position: usize, base: u64) -> Option<Match> {
         let limit = (input.len() - position).min(usize::from(MAX_MATCH));
-        let minimum = usize::from(MIN_MATCH);
-        if limit < minimum {
+        if limit < HASH_BYTES {
             return None;
         }
         let current = base + position as u64;
         let mut candidate = self.heads[self.hash(input, position)?];
         let earliest = current.saturating_sub(WINDOW as u64);
         let target = &input[position..position + limit];
-        let mut best = minimum - 1;
+        let mut best = HASH_BYTES - 1;
         let mut found = None;
         for _ in 0..MAX_CHAIN {
             if candidate == NO_POSITION || candidate < earliest {
@@ -121,8 +117,8 @@ impl MatchFinder {
             let source = &input[position - distance..position - distance + limit];
             // Hash collisions still need a prefix check. The next byte beyond
             // the best result rules out candidates that cannot beat it.
-            if source[best] == target[best] && source[..minimum] == target[..minimum] {
-                let mut length = minimum;
+            if source[best] == target[best] && source[..HASH_BYTES] == target[..HASH_BYTES] {
+                let mut length = HASH_BYTES;
                 while length + 8 <= limit
                     && source[length..length + 8] == target[length..length + 8]
                 {
@@ -131,7 +127,7 @@ impl MatchFinder {
                 while length < limit && source[length] == target[length] {
                     length += 1;
                 }
-                if length > best && (length > minimum || distance <= MAX_SHORT_DISTANCE) {
+                if length > best {
                     best = length;
                     found = Some(Match {
                         length: length as u16,
