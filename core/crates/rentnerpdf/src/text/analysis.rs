@@ -1,29 +1,17 @@
 //! Per-character text analysis: bidi levels (UAX #9), scripts (UAX #24),
 //! grapheme clusters (UAX #29) and line break opportunities (UAX #14).
 //!
-//! Line breaking uses ICU4X's rule-based segmenter. With the
-//! `line-break-dictionaries` feature (on by default, so native and
-//! WebAssembly builds break alike) Thai, Lao, Khmer and Myanmar text, which
-//! has no spaces between words, breaks between words found in ICU's
-//! dictionaries; without it, those scripts break at spaces only (D-04: the
-//! dictionaries add about 1.8 MB to a build).
+//! Native and WebAssembly use the same break rules. The default
+//! `line-break-dictionaries` feature supplies dictionary breaks within Thai,
+//! Lao, Khmer and Myanmar text. Without the feature, only the rule-based
+//! breaks and transitions between scripts are available.
 
 use std::ops::Range;
-#[cfg(feature = "line-break-dictionaries")]
-use std::sync::LazyLock;
 
 use super::bidi::{is_ascii_paragraph_separator, resolve_levels};
+use super::segmentation::{grapheme_boundaries, line_boundaries};
 use super::style::TextDirection;
 use super::unicode::{self, Category};
-#[cfg(feature = "line-break-dictionaries")]
-use icu_segmenter::LineSegmenterBorrowed;
-use icu_segmenter::options::LineBreakOptions;
-use icu_segmenter::{GraphemeClusterSegmenter, LineSegmenter};
-
-// The compiled-data segmenter borrows static ICU tables and is Send + Sync.
-#[cfg(feature = "line-break-dictionaries")]
-static DICTIONARY_LINE_SEGMENTER: LazyLock<LineSegmenterBorrowed<'static>> =
-    LazyLock::new(|| LineSegmenter::new_dictionary(LineBreakOptions::default()));
 
 /// ISO 15924 tag of a script, for example `Latn`.
 pub(crate) type ScriptTag = [u8; 4];
@@ -183,7 +171,7 @@ impl Analysis {
                 .all(|&c| unicode::category(c).is_mark())
     }
 
-    /// ICU line opportunities narrow the set of Thai spacing positions.
+    /// Dictionary line opportunities narrow the set of Thai spacing positions.
     /// They also include fallback offsets, so keep written vowel sequences intact.
     fn thai_gap(&self, previous: usize, index: usize) -> bool {
         let right = self.chars[index];
@@ -242,7 +230,7 @@ impl Analysis {
         let offsets = &self.offsets[..count];
         self.grapheme_start.clear();
         self.grapheme_start.resize(count, false);
-        for index in boundary_chars(offsets, GraphemeClusterSegmenter::new().segment_str(text)) {
+        for index in boundary_chars(offsets, grapheme_boundaries(text)) {
             self.grapheme_start[index] = true;
         }
     }
@@ -253,28 +241,19 @@ impl Analysis {
         self.break_before.resize(count, false);
         // Only soft wrap opportunities: the boundary after a forced break is
         // mandatory and handled by the forced break itself.
-        #[cfg(feature = "line-break-dictionaries")]
-        let segmenter = *DICTIONARY_LINE_SEGMENTER;
-        #[cfg(not(feature = "line-break-dictionaries"))]
-        let segmenter = LineSegmenter::new_for_non_complex_scripts(LineBreakOptions::default());
         let mut mark_soft = |index: usize| {
             if index > 0 && self.chars[index - 1] != '\n' {
                 self.break_before[index] = true;
             }
         };
+        let breaks = line_boundaries(text);
         if self.ascii {
-            // ASCII offsets are already character indices. On WebAssembly,
-            // share the UTF-8 segmenter to keep only one ICU implementation.
-            #[cfg(target_arch = "wasm32")]
-            let breaks = segmenter.segment_str(text);
-            #[cfg(not(target_arch = "wasm32"))]
-            let breaks = segmenter.segment_latin1(text.as_bytes());
+            // ASCII offsets are already character indices.
             breaks
                 .take_while(|&index| index < count)
                 .for_each(mark_soft);
         } else {
-            boundary_chars(&self.offsets[..count], segmenter.segment_str(text))
-                .for_each(&mut mark_soft);
+            boundary_chars(&self.offsets[..count], breaks).for_each(&mut mark_soft);
         }
     }
 }
@@ -293,7 +272,7 @@ fn thai_mark(c: char) -> bool {
     matches!(c, '\u{0e31}' | '\u{0e34}'..='\u{0e3a}' | '\u{0e47}'..='\u{0e4e}')
 }
 
-/// Matches ICU's ascending byte offsets to character indices in one pass.
+/// Matches ascending byte offsets to character indices in one pass.
 fn boundary_chars(
     offsets: &[usize],
     boundaries: impl Iterator<Item = usize>,

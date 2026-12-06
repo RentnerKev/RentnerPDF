@@ -1,10 +1,9 @@
 //! Validated automatic hyphenation settings, prepared once per render.
 
-use icu_segmenter::GraphemeClusterSegmenter;
-
 use super::patterns::Language;
 use crate::error::{Error, ErrorCode};
 use crate::ir::Hyphenation;
+use crate::text::segmentation::grapheme_boundaries;
 use crate::text::unicode::{self, Category, is_default_ignorable};
 
 const MAX_LIMIT: u16 = 256;
@@ -134,7 +133,7 @@ impl HyphenationRules {
             return Some(Vec::new());
         }
 
-        let boundaries = grapheme_boundaries(word);
+        let boundaries: Vec<_> = grapheme_boundaries(word).collect();
         if boundaries.len() != exception.graphemes + 1 {
             return None;
         }
@@ -163,11 +162,6 @@ fn exception_error(index: usize, code: ErrorCode, message: String) -> Error {
     Error::new(code, message).at(format!("hyphenation.exceptions[{index}]"))
 }
 
-#[inline(never)]
-fn grapheme_boundaries(word: &str) -> Vec<usize> {
-    GraphemeClusterSegmenter::new().segment_str(word).collect()
-}
-
 /// Nonspacing marks that can be part of the Latin letter to their left.
 pub(super) fn is_word_mark(c: char) -> bool {
     !c.is_ascii()
@@ -190,7 +184,7 @@ fn parse_exception(word: &str) -> Option<(String, Exception)> {
         plain.push_str(piece);
     }
 
-    let boundaries = grapheme_boundaries(&plain);
+    let boundaries: Vec<_> = grapheme_boundaries(&plain).collect();
     for pair in boundaries.windows(2) {
         let mut chars = plain[pair[0]..pair[1]].chars();
         let base = chars.next()?;

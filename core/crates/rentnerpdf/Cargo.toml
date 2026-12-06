@@ -14,9 +14,8 @@ publish = false
 default = ["line-break-dictionaries"]
 # Derives the TypeScript IR declarations; used by examples/generate-ir-types.rs.
 typescript = ["dep:ts-rs"]
-# ICU's word dictionaries for line breaking in Thai, Lao, Khmer and Myanmar
-# (about 1.8 MB); without them these scripts break at spaces only. Both
-# bindings keep the default, so native and WebAssembly output stay equal.
+# Word dictionaries for line breaking in Thai, Lao, Khmer and Myanmar.
+# Both bindings keep the default, so native and WebAssembly output stay equal.
 line-break-dictionaries = []
 # Dutch hyphenation patterns under LPPL 1 or later, outside the permissive
 # license policy. The maintainer kept them optional on 02.12.2026.
@@ -36,7 +35,6 @@ foldhash = "0.2.0"
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
 hayro-syntax.workspace = true
-icu_segmenter.workspace = true
 krilla.workspace = true
 miniz_oxide.workspace = true
 roxmltree.workspace = true
