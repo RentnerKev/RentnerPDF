@@ -1,11 +1,11 @@
 //! Work units of one render (concurrency model).
 //!
-//! A native engine admits one parallel dispatch at a time. Its helpers borrow
-//! the render's data and are joined before it continues with the ordered
-//! results. Overlapping renders and WebAssembly map on their calling thread.
+//! A native engine admits one parallel dispatch at a time. The calling
+//! thread processes one chunk and joins its helpers before returning the
+//! ordered results. Overlapping renders and WebAssembly map serially.
 
 #[cfg(not(target_arch = "wasm32"))]
-use std::panic::resume_unwind;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
@@ -14,14 +14,11 @@ use std::thread;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine::Engine;
 
-/// Smaller shaping batches cost less to map on the calling thread.
+/// Keep enough shaping jobs per worker to amortize starting scoped threads.
 #[cfg(not(target_arch = "wasm32"))]
-const MIN_PARALLEL_ITEMS: usize = 64;
+pub(crate) const SHAPING_ITEMS_PER_WORKER: usize = 96;
 
-#[cfg(not(target_arch = "wasm32"))]
-const MIN_CHUNK: usize = 16;
-
-/// The shared budget for helpers on one engine.
+/// The shared budget for native work units on one engine.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct WorkPool {
     threads: usize,
@@ -83,21 +80,25 @@ impl Batch<'_> {
             let mut workers = Vec::new();
             let mut remaining = items;
             let (init, f) = (&init, &f);
-            for index in 0..self.workers {
+            for index in 0..self.workers - 1 {
                 let length = remaining.len().div_ceil(self.workers - index);
                 let (chunk, tail) = remaining.split_at(length);
                 let started = thread::Builder::new()
                     .name(format!("rentnerpdf-work-{index}"))
                     .spawn_scoped(scope, move || map_chunk(chunk, init, f));
                 let Ok(worker) = started else {
-                    // Finish the unstarted suffix on the caller after joining
-                    // the helpers. A successful chunk is never run twice.
+                    // The caller handles the entire unstarted suffix.
                     break;
                 };
                 workers.push(worker);
                 remaining = tail;
             }
 
+            if workers.is_empty() {
+                return map_chunk(remaining, init, f);
+            }
+            // Join every helper, including when the caller's chunk unwinds.
+            let last = catch_unwind(AssertUnwindSafe(|| map_chunk(remaining, init, f)));
             let mut results = Vec::with_capacity(items.len());
             let mut panic = None;
             for worker in workers {
@@ -108,13 +109,11 @@ impl Batch<'_> {
                     }
                 }
             }
+            let mut last = last.unwrap_or_else(|payload| resume_unwind(payload));
             if let Some(payload) = panic {
                 resume_unwind(payload);
             }
-            if !remaining.is_empty() {
-                let mut state = init();
-                results.extend(remaining.iter().map(|item| f(&mut state, item)));
-            }
+            results.append(&mut last);
             results
         })
     }
@@ -199,9 +198,7 @@ impl<'a> Parallel<'a> {
         R: Send,
     {
         #[cfg(not(target_arch = "wasm32"))]
-        if items.len() >= MIN_PARALLEL_ITEMS
-            && let Some(batch) = self.batch(items.len(), MIN_CHUNK)
-        {
+        if let Some(batch) = self.batch(items.len(), SHAPING_ITEMS_PER_WORKER) {
             return batch.map(items, init, f);
         }
         map_chunk(items, init, f)

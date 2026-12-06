@@ -691,6 +691,8 @@ impl Engine {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
+    use crate::parallel::SHAPING_ITEMS_PER_WORKER;
+
     use super::{Active, Engine, EngineOptions, Error, NonZeroUsize, Parallel, Threads};
 
     #[test]
@@ -702,7 +704,7 @@ mod tests {
         let parallel = Parallel::for_engine(&engine);
         let _first = Active::new(&engine.active);
         let caller = std::thread::current().id();
-        let items = [(); 64];
+        let items = [(); 2 * SHAPING_ITEMS_PER_WORKER];
         let expensive = || parallel.map_expensive(&items[..2], |_| std::thread::current().id());
         let map = || parallel.map(&items, || (), |_, _| std::thread::current().id());
 
@@ -714,8 +716,10 @@ mod tests {
         }
 
         assert!(parallel.is_enabled());
-        assert!(expensive().iter().all(|&thread| thread != caller));
-        assert!(map().iter().all(|&thread| thread != caller));
+        assert!(expensive().iter().any(|&thread| thread != caller));
+        assert!(map().iter().any(|&thread| thread != caller));
+        let below_cutoff = parallel.map(&items[1..], || (), |_, _| std::thread::current().id());
+        assert!(below_cutoff.iter().all(|&thread| thread == caller));
 
         {
             let _second = Active::new(&engine.active);
@@ -725,7 +729,7 @@ mod tests {
         }
 
         assert!(parallel.is_enabled());
-        assert!(expensive().iter().all(|&thread| thread != caller));
+        assert!(expensive().iter().any(|&thread| thread != caller));
         Ok(())
     }
 }

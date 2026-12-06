@@ -12,7 +12,7 @@ use crate::decode::decode;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::parallel::WorkPool;
+use crate::parallel::{SHAPING_ITEMS_PER_WORKER, WorkPool};
 use crate::style::style_document;
 use crate::table::format_value;
 
@@ -516,7 +516,7 @@ fn text_of(laid: &Laid, id: BoxId) -> String {
 #[test]
 fn value_cells_and_running_totals_show_formatted_numbers() {
     let mut laid = lay_out(&long_table(
-        240,
+        960,
         json!({ "runningTotals": { "carryForwardLabel": "Übertrag", "broughtForwardLabel": "Vortrag" } }),
     ));
     let cell = laid.node("pages[0].children[0].children[1].children[1]");
@@ -534,9 +534,9 @@ fn value_cells_and_running_totals_show_formatted_numbers() {
         Parallel::default(),
     )
     .expect("shaped");
-    assert!(texts.len() >= 64, "enough sum cells to use the pool");
     #[cfg(not(target_arch = "wasm32"))]
     {
+        assert!(texts.len() >= 2 * SHAPING_ITEMS_PER_WORKER);
         let pool = WorkPool::new(4);
         let parallel = shape_totals(
             &laid.tree,

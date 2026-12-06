@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use super::{Parallel, WorkPool};
+use super::{Parallel, SHAPING_ITEMS_PER_WORKER, WorkPool};
 
 #[test]
 fn an_in_flight_batch_leaves_other_dispatches_on_their_caller() {
@@ -19,7 +19,11 @@ fn an_in_flight_batch_leaves_other_dispatches_on_their_caller() {
         let _contender = scope.spawn(move || {
             let caller = thread::current().id();
             let mapped = parallel.map_expensive(&[(), ()], |()| {
-                let shaped = parallel.map(&[(); 64], || (), |_, ()| thread::current().id());
+                let shaped = parallel.map(
+                    &[(); 2 * SHAPING_ITEMS_PER_WORKER],
+                    || (),
+                    |_, ()| thread::current().id(),
+                );
                 thread::current().id() == caller && shaped.into_iter().all(|id| id == caller)
             });
             let _ = sender.send(mapped == [true, true]);
@@ -38,7 +42,7 @@ fn an_in_flight_batch_leaves_other_dispatches_on_their_caller() {
 fn stateful_mapping_preserves_order_within_the_worker_bound() {
     let pool = WorkPool::new(3);
     let parallel = Parallel::new(Some(&pool));
-    let items: [usize; 97] = std::array::from_fn(|index| index);
+    let items: [usize; 3 * SHAPING_ITEMS_PER_WORKER + 1] = std::array::from_fn(|index| index);
 
     let results = parallel.map(
         &items,
@@ -52,6 +56,7 @@ fn stateful_mapping_preserves_order_within_the_worker_bound() {
 
     assert!(results.iter().map(|&(index, _)| index).eq(items));
     let threads: HashSet<_> = results.iter().map(|&(_, thread)| thread).collect();
+    assert!(threads.contains(&thread::current().id()));
     assert!(threads.len() <= 3);
 }
 
@@ -63,19 +68,21 @@ fn a_panicking_work_unit_releases_the_batch_and_preserves_its_payload() {
     let pool = WorkPool::new(3);
     let parallel = Parallel::new(Some(&pool));
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        parallel.map_expensive(&[1, 2, 3], |&item| {
-            if item == 2 {
-                resume_unwind(Box::new(WorkPanic));
-            }
-            item
-        })
-    }));
+    for failing_item in [2, 3] {
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            parallel.map_expensive(&[1, 2, 3], |&item| {
+                if item == failing_item {
+                    resume_unwind(Box::new(WorkPanic));
+                }
+                item
+            })
+        }));
 
-    let payload = result
-        .err()
-        .and_then(|panic| panic.downcast::<WorkPanic>().ok());
-    assert_eq!(payload.as_deref(), Some(&WorkPanic));
-    assert!(pool.try_batch(64, 1).is_some());
+        let payload = result
+            .err()
+            .and_then(|panic| panic.downcast::<WorkPanic>().ok());
+        assert_eq!(payload.as_deref(), Some(&WorkPanic));
+        assert!(pool.try_batch(64, 1).is_some());
+    }
     assert_eq!(parallel.map_expensive(&[4, 5, 6], |&item| item), [4, 5, 6]);
 }
