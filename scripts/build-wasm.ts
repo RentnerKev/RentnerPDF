@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, copyFileSync, readFileSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -93,6 +93,14 @@ execFileSync(
         inputs.binary,
     ],
     { stdio: 'inherit' },
+)
+// Every runtime already loads this file with the module. Keeping the adapter
+// here also keeps it out of the browser and worker entry bundles.
+const values = readFileSync(resolve(root, 'web/src/wasm/values.ts'), 'utf8')
+const adapter = new Bun.Transpiler({ loader: 'ts', target: 'browser' })
+appendFileSync(
+    resolve(output, 'rentnerpdf_wasm.js'),
+    `\n${adapter.transformSync(values)}`,
 )
 copyFileSync(
     resolve(output, 'rentnerpdf_wasm.d.ts'),
