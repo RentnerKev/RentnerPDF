@@ -456,7 +456,7 @@ const inTime = await engine.render(letter, {
 
 ### Many documents
 
-`renderMany()` takes an array, a generator or an async iterable (a database cursor) of documents and yields each document's result in input order: `{ ok: true, index, pdf, pageCount, warnings, diagnostics }` or `{ ok: false, index, error }`. At most `concurrency` documents are evaluated or rendered at once (default: twice the engine's threads on the native backend and one on WebAssembly). The number of documents in progress or waiting to be read is bounded by `concurrency` plus the smaller of the native thread count and `concurrency - 1`. WebAssembly has no additional slots. Limits apply to each document on its own. `stopOnError: true` ends the batch at the first failure instead; `signal` and breaking out of the loop cancel the documents in progress.
+`renderMany()` takes an array, a generator or an async iterable (a database cursor) of documents and yields each document's result in input order: `{ ok: true, index, pdf, pageCount, warnings, diagnostics }` or `{ ok: false, index, error }`. The `concurrency` limit counts documents being evaluated, rendered or waiting to be read. The batch advances the input when a slot is free. The default is twice the engine's thread count on native and one on WebAssembly. Limits apply to each document on its own. `stopOnError: true` ends the batch at the first failure instead; `signal` and breaking out of the loop cancel the documents in progress.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#many -->
 
@@ -917,7 +917,7 @@ const ledger = (
 <!-- snippet: web/src/tests/docs/usage/tables.tsx#data-table-rows -->
 
 ```tsx
-import { Text } from '@rentnerkev/pdf'
+import { type PdfNode, Text } from '@rentnerkev/pdf'
 
 const statementColumns = [
     { key: 'date', header: 'Date', width: '25mm' },
@@ -943,7 +943,7 @@ const statementColumns = [
         cell: (booking) =>
             booking.cents < 0 ? <Cell className="text-red-700" /> : null,
     },
-] satisfies TableColumn<Booking>[]
+] satisfies TableColumn<Booking, PdfNode>[]
 
 const statement = (
     <Table

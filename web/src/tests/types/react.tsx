@@ -139,7 +139,7 @@ function Heading({
     )
 }
 
-const invoiceColumns = [
+const invoiceColumns: react.TableColumn<Item>[] = [
     { key: 'name', header: 'Item', width: '1fr' },
     {
         key: 'amountCents',
@@ -148,7 +148,7 @@ const invoiceColumns = [
         format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
         sum: true,
     },
-] satisfies react.TableColumn<Item>[]
+]
 
 export function Invoice({
     invoice,

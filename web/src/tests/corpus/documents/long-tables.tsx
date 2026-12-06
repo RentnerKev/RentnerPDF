@@ -16,6 +16,7 @@ import {
     Marker,
     Page,
     PageNumber,
+    type PdfNode,
     Row,
     Table,
     type TableColumn,
@@ -100,7 +101,7 @@ const columns = [
         cell: (booking) =>
             booking.amount < 0 ? <Cell className="text-red-700" /> : null,
     },
-] satisfies TableColumn<Booking>[]
+] satisfies TableColumn<Booking, PdfNode>[]
 
 const appendix = [
     ['Kontoführung', sentences('Gebühr', 3), false],

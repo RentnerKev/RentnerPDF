@@ -16,6 +16,7 @@ import {
     type KeepProps,
     Link,
     Marker,
+    type NumberTableColumn,
     Page,
     PageBreak,
     PageNumber,
@@ -305,9 +306,15 @@ interface Item {
 }
 
 // Data-driven tables: columns typed against the row type.
-const itemColumns = [
+const qtyColumn: NumberTableColumn<'qty'> = {
+    key: 'qty',
+    header: 'Qty',
+    width: '15mm',
+    align: 'right',
+}
+const itemColumns: TableColumn<Item>[] = [
     { key: 'name', header: 'Item', width: '1fr' },
-    { key: 'qty', header: 'Qty', width: '15mm', align: 'right' },
+    qtyColumn,
     {
         key: 'amountCents',
         header: 'Amount',
@@ -317,7 +324,7 @@ const itemColumns = [
         sum: true,
         className: 'font-mono',
     },
-] satisfies TableColumn<Item>[]
+]
 
 const items: Item[] = []
 
@@ -377,9 +384,12 @@ export const dataWithRowsAndCells = (
 )
 
 export const typedCellRenderer = [
-    // @ts-expect-error -- the renderer gets the row type.
-    { key: 'name', cell: (item: { other: string }) => item.other },
-] satisfies TableColumn<Item>[]
+    {
+        key: 'name',
+        // @ts-expect-error -- the renderer gets the row type.
+        cell: (item: { other: string }) => <Cell>{item.other}</Cell>,
+    },
+] satisfies TableColumn<Item, PdfNode>[]
 
 export const factoryCellRenderer = table({
     data: items,

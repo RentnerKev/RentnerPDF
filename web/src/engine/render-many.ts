@@ -1,5 +1,5 @@
-// renderMany admits renders up to its execution limit and keeps a bounded
-// window of their results in input order.
+// renderMany bounds active renders and unread results together and yields
+// results in input order.
 import { throwIfAborted } from './abort.ts'
 import type { EngineLifecycle } from './lifecycle.ts'
 import type { RenderInput } from './Types/engine.ts'
@@ -36,15 +36,10 @@ export async function* renderBatch(
             ? documents[Symbol.asyncIterator]()
             : documents[Symbol.iterator]()
         const controller = new AbortController()
-        const capacity = Math.min(
-            Number.MAX_SAFE_INTEGER,
-            concurrency + Math.min(threads, concurrency - 1),
-        )
         // Sparse ring: an empty batch allocates no slots even with a large limit.
         const window = new Map<number, Promise<BatchResult>>()
         let resumePull: (() => void) | undefined
         let resumeRead: (() => void) | undefined
-        let inFlight = 0
         let ended = false
         let inputDone = false
         let inputError: { error: unknown } | undefined
@@ -66,9 +61,6 @@ export async function* renderBatch(
                 }
             } catch (error) {
                 return { index, ok: false, error }
-            } finally {
-                inFlight -= 1
-                resumePull?.()
             }
         }
 
@@ -77,8 +69,8 @@ export async function* renderBatch(
             let syncBurst = 0
             try {
                 while (!controller.signal.aborted) {
-                    if (inFlight >= concurrency || window.size >= capacity) {
-                        // oxlint-disable-next-line no-await-in-loop -- wait for execution or reorder space
+                    if (window.size >= concurrency) {
+                        // oxlint-disable-next-line no-await-in-loop -- wait for a result to be read
                         await new Promise<void>((resolve) => {
                             resumePull = resolve
                         })
@@ -95,8 +87,7 @@ export async function* renderBatch(
                         break
                     }
                     if (controller.signal.aborted) break
-                    inFlight += 1
-                    window.set(index % capacity, start(next.value, index))
+                    window.set(index % concurrency, start(next.value, index))
                     index += 1
                     resumeRead?.()
                     // A very large limit must still give timers and abort
@@ -145,7 +136,7 @@ export async function* renderBatch(
                 throwIfAborted(signal)
                 if (!item.ok && stopOnError) throw item.error
                 window.delete(head)
-                head = (head + 1) % capacity
+                head = (head + 1) % concurrency
                 resumePull?.()
                 yield item
             }
