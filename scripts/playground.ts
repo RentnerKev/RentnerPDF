@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util'
-import { createAppFiles } from './playground/app-files.ts'
+import { createAppFiles } from '../web/playground/dev/app-files.ts'
 import { buildPlayground, defaultOutDir } from './playground/build.ts'
 import { createDevEventStream } from './playground/events.ts'
 import { servePlayground } from './playground/serve.ts'

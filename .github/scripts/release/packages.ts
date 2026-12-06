@@ -187,6 +187,7 @@ export function releasePackageManifest(
         devDependencies: _devDependencies,
         native: _native,
         packageManager: _packageManager,
+        workspaces: _workspaces,
         ...published
     } = raw
     const optionalDependencies = Object.fromEntries(
