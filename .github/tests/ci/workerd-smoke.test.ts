@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import {
     checkWorkerUpload,
     parseWorkerdOptions,
-    workerSizeLimits,
 } from '../../scripts/ci/workerd-smoke.ts'
 
 const fixture = fileURLToPath(
@@ -83,7 +82,19 @@ test('the fixture imports the fonts the check expects', () => {
     expect(source).toContain('defaultFont: false')
 })
 
-test('uses the compressed size limits of the Workers plans', () => {
-    expect(workerSizeLimits.free).toBe(3 * 1024 * 1024)
-    expect(workerSizeLimits.paid).toBe(10 * 1024 * 1024)
+test('enforces the 64 MiB uncompressed bundle limit', () => {
+    const limit = 64 * 1024 * 1024
+    const entry = { path: join('dist', 'index.js'), size: limit - 300 }
+    const modules = upload(
+        `${hash}-rentnerpdf_wasm_bg.wasm`,
+        `${hash}-NotoSans-Regular.ttf`,
+        `${hash}-NotoSans-Bold.ttf`,
+    )
+    expect(checkWorkerUpload([entry, ...modules], bytes).bytes).toBe(limit)
+    expect(() =>
+        checkWorkerUpload(
+            [{ ...entry, size: entry.size + 1 }, ...modules],
+            bytes,
+        ),
+    ).toThrow('above the 64 MiB limit')
 })

@@ -15,12 +15,12 @@
                     "tolerance": 0.02
                 },
                 "windows": {
-                    "baseline": 9992704,
+                    "baseline": 14002688,
                     "tolerance": 0.02
                 }
             },
             "tier": "pull-request",
-            "variance": "The release size is deterministic per commit and platform. The Linux baseline uses the size from Actions run 47464641538 after the 1.1.0 letterhead fix and hyphenation controls. The Windows baseline uses the size after replacing the SVG renderer, measured before the letterhead redraw. The 2% tolerance allows incremental growth."
+            "variance": "The release size is deterministic per commit and platform. The Linux baseline uses the size from Actions run 47464641538 after the 1.1.0 letterhead fix and hyphenation controls. The Windows baseline uses the Phase E1 x64 MSVC release build with letterhead redraw and Rust 1.99.1. The 2% tolerance allows incremental growth."
         },
         {
             "id": "wasm-binary-size",

@@ -115,6 +115,10 @@ export class Engine {
      */
     themeWarnings(): RenderWarning[];
     /**
+     * Creates an engine with the given (bytes, isDefault) fonts in order.
+     */
+    static withFonts(options: EngineOptions, fonts: ReadonlyArray<readonly [Uint8Array, boolean]>): Engine;
+    /**
      * `limits.maxAssetBytes` of this engine: the most bytes all asset
      * buffers of a render may have together.
      */
@@ -220,6 +224,7 @@ export interface InitOutput {
     readonly engine_renderMarkupDetailed: (a: number, b: any, c: number, d: number, e: any) => [number, number, number];
     readonly engine_stats: (a: number) => [number, number, number];
     readonly engine_themeWarnings: (a: number) => [number, number, number];
+    readonly engine_withFonts: (a: number, b: any) => [number, number, number];
     readonly engineoptions_addFontFallback: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeStylesheet: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engineoptions_addThemeVariable: (a: number, b: number, c: number, d: number, e: number) => void;

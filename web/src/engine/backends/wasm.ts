@@ -6,7 +6,7 @@ import type { Backend, BackendOptions } from '../Types/backend.ts'
 type WasmEngine = InstanceType<WasmBinding['Engine']>
 
 /** A font as the engine registered it: a user font or a default font. */
-type RegisteredFont = readonly [bytes: Uint8Array, kind: 'user' | 'default']
+type RegisteredFont = readonly [bytes: Uint8Array, isDefault: boolean]
 
 /**
  * How often each loaded module was instantiated again, keyed by its
@@ -107,12 +107,15 @@ function createInstance(
     for (const { script, language, families } of fontFallback ?? []) {
         options.addFontFallback(script, families, language)
     }
+    if (typeof binding.Engine.withFonts === 'function')
+        return binding.Engine.withFonts(options, fonts)
+    // Older glue from RENTNERPDF_WASM_PATH can still use the same IR.
     const engine = new binding.Engine(options)
     try {
-        for (const [bytes, kind] of fonts) {
+        for (const [bytes, isDefault] of fonts) {
             checkFontSize(bytes, engine.maxFontBytes)
-            if (kind === 'user') engine.registerFont(bytes)
-            else engine.registerDefaultFont(bytes)
+            if (isDefault) engine.registerDefaultFont(bytes)
+            else engine.registerFont(bytes)
         }
     } catch (error) {
         try {
@@ -145,8 +148,8 @@ export function createWasmBackend(
     // Every font in registration order; the same buffers are registered
     // again after a reset.
     const fonts: RegisteredFont[] = [
-        ...options.fonts.map((font) => [font, 'user'] as const),
-        ...options.defaultFonts.map((font) => [font, 'default'] as const),
+        ...options.fonts.map((font) => [font, false] as const),
+        ...options.defaultFonts.map((font) => [font, true] as const),
     ]
     let engine: WasmEngine
     try {
@@ -261,7 +264,7 @@ export function createWasmBackend(
         registerFont: (font) => {
             checkFontSize(font, maxFontBytes)
             guard((target) => target.registerFont(font))
-            fonts.push([font, 'user'])
+            fonts.push([font, false])
         },
         close: () => {
             // An engine of an earlier or trapped instance is left to the

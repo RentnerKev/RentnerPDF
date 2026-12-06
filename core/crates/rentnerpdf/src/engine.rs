@@ -354,22 +354,45 @@ impl Engine {
     /// [`ErrorCode::LimitExceeded`] beyond [`Limits::max_font_bytes`], or
     /// [`ErrorCode::InvalidDocument`] for an invalid font fallback rule.
     pub fn new(options: EngineOptions) -> Result<Self, Error> {
+        Self::new_with_fonts(options, std::iter::empty())
+    }
+
+    /// Binding constructor: after the fonts in `options`, registers a lazy,
+    /// ordered sequence of (bytes, is_default) fonts. Fetching one item at a
+    /// time lets the binding check lengths before copying, and stops at the
+    /// first load or parse error. Only the complete registry is published.
+    #[doc(hidden)]
+    pub fn new_with_fonts(
+        options: EngineOptions,
+        fonts: impl IntoIterator<Item = Result<(Vec<u8>, bool), Error>>,
+    ) -> Result<Self, Error> {
         let (styles, theme_warnings) = StyleSystem::from_options(&options.theme);
         let threads = options.threads.resolve();
         let id = NEXT_ENGINE.fetch_add(1, Ordering::Relaxed);
         let mut registry = FontRegistry::with_fallback(options.font_fallback)?;
         let mut generation = 0;
-        for (origin, fonts) in [
-            (FontOrigin::User, options.fonts),
-            (FontOrigin::Default, options.default_fonts),
-        ] {
-            for font in fonts {
+        let configured = options
+            .fonts
+            .into_iter()
+            .map(|font| Ok((font, false)))
+            .chain(
                 options
-                    .limits
-                    .check_font_size(font.len(), registry.infos().len())?;
-                registry.register(font, origin)?;
-                generation += 1;
-            }
+                    .default_fonts
+                    .into_iter()
+                    .map(|font| Ok((font, true))),
+            );
+        for font in configured.chain(fonts) {
+            let (font, is_default) = font?;
+            let origin = if is_default {
+                FontOrigin::Default
+            } else {
+                FontOrigin::User
+            };
+            options
+                .limits
+                .check_font_size(font.len(), registry.infos().len())?;
+            registry.register(font, origin)?;
+            generation += 1;
         }
         let assets = AssetCache::new(options.cache.max_image_bytes);
         if generation != 0 {

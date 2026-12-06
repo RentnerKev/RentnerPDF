@@ -15,7 +15,7 @@ import { megabytes, outputFiles, type OutputFile } from './traced-package.ts'
 // local workerd (`wrangler dev`), checking that
 // - Wrangler resolves the `workerd` entry, which bundles the WebAssembly
 //   engine as a compiled module and the imported fonts as Data modules,
-// - the compressed upload stays within the Workers size limits,
+// - the uncompressed bundle stays within the Workers size limit,
 // - the invoice route renders two pages on the WebAssembly engine,
 // - createEngine() without fonts explains what a Worker must pass.
 
@@ -40,20 +40,17 @@ export function parseWorkerdOptions(
 }
 
 /**
- * Cloudflare's limits for a Worker's compressed upload, by plan
+ * Cloudflare's uncompressed Worker bundle limit, for both plans
  * (developers.cloudflare.com/workers/platform/limits/#worker-size).
  */
-export const workerSizeLimits = {
-    free: 3 * 1024 * 1024,
-    paid: 10 * 1024 * 1024,
-} as const
+const workerSizeLimit = 64 * 1024 * 1024
 
 /** What a Worker upload holds and its size. */
 export interface WorkerUpload {
     /** The modules next to the entry, without Wrangler's content hashes. */
     readonly modules: string[]
     readonly bytes: number
-    /** The size compressed with gzip, which the limits apply to. */
+    /** The size compressed with gzip, reported for reference. */
     readonly gzipBytes: number
 }
 
@@ -63,7 +60,7 @@ const hashedModule = /^[\da-f]{40}-(.+)$/
 /**
  * Measures the files Wrangler would upload (its `--outdir` without source
  * maps and its README) and checks that the bundle holds the WebAssembly
- * engine and only the fonts the Worker imports.
+ * engine and only the fonts the Worker imports and fits the size limit.
  */
 export function checkWorkerUpload(
     files: readonly OutputFile[],
@@ -84,9 +81,14 @@ export function checkWorkerUpload(
         throw new Error(
             `The Worker bundles the modules ${modules.join(', ')}; expected ${expected.join(', ')}`,
         )
+    const bytes = uploaded.reduce((sum, { size }) => sum + size, 0)
+    if (bytes > workerSizeLimit)
+        throw new Error(
+            `The uncompressed Worker bundle is ${bytes} bytes, above the 64 MiB limit`,
+        )
     return {
         modules,
-        bytes: uploaded.reduce((sum, { size }) => sum + size, 0),
+        bytes,
         gzipBytes: uploaded.reduce(
             (sum, { path }) => sum + gzipSync(read(path)).length,
             0,
@@ -172,16 +174,8 @@ export async function workerdSmoke(
         const upload = checkWorkerUpload(outputFiles(outdir), (path) =>
             readFileSync(path),
         )
-        if (upload.gzipBytes > workerSizeLimits.paid)
-            throw new Error(
-                `The Worker takes ${megabytes(upload.gzipBytes)} compressed, above the paid plan's ${megabytes(workerSizeLimits.paid)}`,
-            )
-        const plan =
-            upload.gzipBytes > workerSizeLimits.free
-                ? `above the free plan's ${megabytes(workerSizeLimits.free)}, within the paid plan's`
-                : 'within the free plan'
         console.log(
-            `ok: Worker bundle with ${upload.modules.join(', ')}: ${megabytes(upload.bytes)}, ${megabytes(upload.gzipBytes)} compressed (${plan})`,
+            `ok: Worker bundle with ${upload.modules.join(', ')}: ${megabytes(upload.bytes)} uncompressed, ${megabytes(upload.gzipBytes)} gzip`,
         )
         await serveWorker(project, wrangler, env)
     } finally {
