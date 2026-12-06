@@ -119,6 +119,56 @@ fn positioned_descendants_are_clipped_by_boxes_around_their_containing_block() {
 }
 
 #[test]
+fn nested_overflow_clips_link_rectangles_and_restores_siblings() {
+    let link = |class: &str| {
+        format!(r##"{{"t":"view","href":"#dest","className":"{class}","children":[]}}"##)
+    };
+    let list = paint(
+        200.0,
+        &[
+            view(
+                "relative overflow-hidden w-[70pt] h-[50pt] border-[2pt]",
+                &[view(
+                    "absolute left-[20pt] top-[10pt] overflow-clip w-[80pt] h-[30pt]",
+                    &[
+                        link("absolute left-[30pt] top-[20pt] w-[40pt] h-[20pt]"),
+                        link("absolute left-[50pt] top-0 w-[10pt] h-[10pt]"),
+                        link("absolute left-0 top-[30pt] w-[10pt] h-[10pt]"),
+                    ],
+                )],
+            ),
+            link("overflow-hidden border-[2pt] w-[80pt] h-[10pt]"),
+            r#"{"t":"view","id":"dest","children":[]}"#.to_owned(),
+        ],
+    );
+    let areas: Vec<_> = list.pages[0]
+        .links
+        .iter()
+        .map(|link| (link.x, link.y, link.width, link.height))
+        .collect();
+    assert_eq!(areas, [(52.0, 32.0, 16.0, 10.0), (0.0, 50.0, 80.0, 10.0)]);
+}
+
+#[test]
+fn split_links_are_clipped_on_each_output_page() {
+    let list = paint(
+        60.0,
+        &[view(
+            "overflow-hidden w-[40pt]",
+            &[r##"{"t":"view","id":"dest","href":"#dest","className":"w-[65pt]","children":[{"t":"text","text":"A\nB\nC\nD\nE\nF\nG\nH"}]}"##.to_owned()],
+        )],
+    );
+    assert!(list.pages.len() > 1);
+    for page in &list.pages {
+        let [link] = page.links.as_slice() else {
+            panic!("expected one link fragment on every page")
+        };
+        assert_eq!((link.x, link.width), (0.0, 40.0));
+        assert!(link.height > 0.0 && link.y + link.height <= page.height);
+    }
+}
+
+#[test]
 fn a_clipped_box_split_across_pages_clips_each_part() {
     let lines: Vec<String> = (1..=8).map(|line| format!("Line{line}")).collect();
     let list = paint(

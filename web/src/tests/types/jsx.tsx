@@ -346,6 +346,19 @@ export const dataTable = (
 
 export const dataTableFactory = table({ data: items, columns: itemColumns })
 
+type NamedItem = Item & { readonly name: 'Sample' }
+const namedItemColumns: readonly TableColumn<NamedItem>[] = itemColumns
+
+export const reusableItemColumns: readonly TableColumn<Item>[] =
+    namedItemColumns
+export const dataTableWithReusedColumns = (
+    <Table data={items} columns={namedItemColumns} />
+)
+export const factoryWithReusedColumns = table({
+    data: items,
+    columns: namedItemColumns,
+})
+
 // @ts-expect-error -- `key` must be a property of the rows.
 export const unknownKey = [{ key: 'price' }] satisfies TableColumn<Item>[]
 
@@ -390,6 +403,13 @@ export const typedCellRenderer = [
         cell: (item: { other: string }) => <Cell>{item.other}</Cell>,
     },
 ] satisfies TableColumn<Item, PdfNode>[]
+
+const namedItemCells: readonly TableColumn<NamedItem, PdfNode>[] = [
+    { key: 'name', cell: (item) => <Cell>{item.name}</Cell> },
+]
+// @ts-expect-error -- unlike plain columns, callbacks need the declared row type.
+export const mismatchedItemCells: readonly TableColumn<Item, PdfNode>[] =
+    namedItemCells
 
 export const factoryCellRenderer = table({
     data: items,

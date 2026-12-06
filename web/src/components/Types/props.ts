@@ -579,6 +579,9 @@ export interface NumberTableColumn<
     readonly format?: NumberFormat
 }
 
+/** Plain columns can be reused with any rows whose keys and cell types match. */
+type TableColumnRow<Row, TCell> = [TCell] extends [never] ? unknown : Row
+
 /**
  * A column of `<Table data columns>`: which property of the rows it shows,
  * its header, width, alignment and classes. Columns with `format` or
@@ -599,8 +602,8 @@ export type TableColumn<
     TCell = never,
 > = {
     [Key in TableColumnKey<Row>]: [Row[Key]] extends [number | null | undefined]
-        ? NumberTableColumn<Key, Row, TCell>
-        : TextTableColumn<Key, Row, TCell>
+        ? NumberTableColumn<Key, TableColumnRow<Row, TCell>, TCell>
+        : TextTableColumn<Key, TableColumnRow<Row, TCell>, TCell>
 }[TableColumnKey<Row>]
 
 /** What the `cell` of a data table column returns with the factories. */

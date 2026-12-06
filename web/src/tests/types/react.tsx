@@ -150,6 +150,14 @@ const invoiceColumns: react.TableColumn<Item>[] = [
     },
 ]
 
+type NamedItem = Item & { readonly name: 'Sample' }
+const namedInvoiceColumns: readonly react.TableColumn<NamedItem>[] =
+    invoiceColumns
+
+export const dataTableWithReusedColumns = (
+    <react.Table data={[] as Item[]} columns={namedInvoiceColumns} />
+)
+
 export function Invoice({
     invoice,
 }: {
