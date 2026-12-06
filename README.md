@@ -1,7 +1,7 @@
 # RentnerPDF
 
 <p align="center">
-    <img src="assets/readme/banner.png" alt="RentnerPDF, PDF engine for JavaScript and TypeScript" width="100%">
+    <img src="assets/readme/banner.svg" alt="RentnerPDF, PDF engine for JavaScript and TypeScript" width="100%">
 </p>
 
 > Native speed. TypeScript simplicity.
