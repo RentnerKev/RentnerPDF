@@ -73,20 +73,18 @@ jobs:
                       host: windows-latest
                     - target: aarch64-pc-windows-msvc
                       host: windows-latest
-                    # glibc 2.17 floor via the napi-rs cross toolchain.
+                    # The build script targets glibc 2.17 when using Zig.
                     - target: x86_64-unknown-linux-gnu
                       host: ubuntu-latest
-                      flags: --use-napi-cross
+                      zig: true
                     - target: aarch64-unknown-linux-gnu
                       host: ubuntu-latest
-                      flags: --use-napi-cross
+                      zig: true
                     - target: x86_64-unknown-linux-musl
                       host: ubuntu-latest
-                      flags: --cross-compile
                       zig: true
                     - target: aarch64-unknown-linux-musl
                       host: ubuntu-latest
-                      flags: --cross-compile
                       zig: true
         steps:
             - name: Checkout
@@ -137,19 +135,24 @@ jobs:
                     "$archive/cargo-zigbuild" "$RUNNER_TEMP/cargo-zigbuild"
                   printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
-            - name: Install dependencies
-              run: bun install --frozen-lockfile --ignore-scripts
-
             - name: Build native binding
               shell: bash
               env:
                   TARGET: ${{ matrix.target }}
-                  FLAGS: ${{ matrix.flags }}
+                  FLAGS: ${{ matrix.zig && '--zigbuild' || '' }}
               run: bun run build:native --target "$TARGET" ${FLAGS:+"$FLAGS"}
 
-            - name: Check generated binding typings
+            - name: Check the glibc 2.17 ABI floor
+              if: endsWith(matrix.target, '-linux-gnu')
               shell: bash
-              run: git diff --exit-code -- web/src/native
+              run: |
+                  info=$(readelf --version-info --wide web/src/native/rentnerpdf.*.node)
+                  latest=$(grep -oE 'Name: GLIBC_[0-9]+(\.[0-9]+)+' <<< "$info" \
+                    | cut -d_ -f2 | sort -V | tail -n 1)
+                  if [[ "$(printf '%s\n' 2.17 "$latest" | sort -V | tail -n 1)" != 2.17 ]]; then
+                    echo "::error::The native binding requires glibc $latest (maximum: 2.17)"
+                    exit 1
+                  fi
 
             - name: Upload native binding
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

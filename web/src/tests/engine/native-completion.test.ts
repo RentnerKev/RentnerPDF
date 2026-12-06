@@ -108,3 +108,23 @@ test('mixed raw completions retain their own result, error and input after close
     expect((await withAsset).equals(expected)).toBe(true)
     await Promise.all(jobs)
 })
+
+test('native renders use only the bytes of a view into a shared buffer', async () => {
+    const binding = nativeBinding()
+    const engine = new binding.NativeEngine([notoSans], [], { threads: 2 })
+    try {
+        const document = Buffer.from('{"v":1,"pages":[{}]}')
+        const backing = new SharedArrayBuffer(document.length + 8)
+        const shared = new Uint8Array(backing, 4, document.length)
+        shared.set(document)
+        const expected = engine.renderSync(document)
+        expect(engine.renderSync(shared).equals(expected)).toBe(true)
+        const pending = engine.render(shared)
+        shared.fill(0)
+        const pdf = await pending
+        expect(Buffer.isBuffer(pdf)).toBe(true)
+        expect(pdf.equals(expected)).toBe(true)
+    } finally {
+        engine.close()
+    }
+})

@@ -53,7 +53,7 @@ async function fixture() {
             homepage: 'https://example.invalid',
             repository: { type: 'git', url: 'fixture' },
             peerDependencies: { react: '^19' },
-            napi: { binaryName: 'excluded' },
+            native: { binaryName: 'excluded' },
             exports: {
                 '.': { types: './dist/index.d.ts', import: './dist/index.js' },
                 './react': { types: './dist/react.d.ts' },

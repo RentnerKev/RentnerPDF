@@ -195,7 +195,7 @@ export function inspectReleaseArtifacts(
             engineFiles: wasmFiles.map((file) => `dist/wasm/pkg/${file}`),
             target: wasmTarget,
         },
-        ...manifest.napi.targets.map((triple) => {
+        ...manifest.native.targets.map((triple) => {
             const target = nativeTarget(triple)
             const platform = nativePackageManifest(manifest, target)
             return {

@@ -19,9 +19,6 @@ authors = ["RentnerKev"]
 [workspace.dependencies]
 rentnerpdf = { path = "crates/rentnerpdf", version = "1.1.0" }
 rentnerpdf-deflate = { path = "crates/rentnerpdf-deflate" }
-napi = "3.16.3"
-napi-derive = "3.7.2"
-napi-build = "2.7.0"
 wasm-bindgen = "0.2.130"
 # Typed JavaScript arrays for the WASM binding's asset buffers; pinned to wasm-bindgen 0.2.130.
 js-sys = { version = "0.3.107", default-features = false }

@@ -8,13 +8,13 @@ export interface RootManifest {
     bugs: { url: string }
     publishConfig: { access: string; registry: string }
     engines?: Record<string, string>
-    napi: { binaryName: string; packageName: string; targets: string[] }
+    native: { binaryName: string; targets: string[] }
 }
 
 export interface NativeTarget {
     /** Rust target triple, for example `x86_64-unknown-linux-musl`. */
     triple: string
-    /** napi-rs platform name, for example `linux-x64-musl`. */
+    /** Native package platform name, for example `linux-x64-musl`. */
     name: string
     os: string
     cpu: string
