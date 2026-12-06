@@ -1,4 +1,5 @@
 // Generated from Unicode 18.0.0 character data (Unicode-3.0, see THIRD_PARTY_NOTICES.md).
+// Set RENTNERPDF_UCD_DIR to the extracted UCD directory.
 // Regenerate with bun --no-env-file scripts/generate-unicode-properties.ts.
 
 use super::{BracketType, Category, Class, ScriptTag};

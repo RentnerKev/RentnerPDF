@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const version = '18.0.0'
-const database = `https://www.unicode.org/Public/${version}/ucd`
+const archive = `https://www.unicode.org/Public/${version}/ucd/UCD.zip`
 const sources = {
     'Scripts.txt':
         '0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a',
@@ -69,19 +69,20 @@ const localeScriptTags = [
 
 type Row = [string, string, ...string[]]
 
+const args = Bun.argv.slice(2)
+if (args.length > 1 || (args.length === 1 && args[0] !== '--check'))
+    throw new Error(
+        'Usage: bun --no-env-file scripts/generate-unicode-properties.ts [--check]',
+    )
+
 const directory = Bun.env.RENTNERPDF_UCD_DIR
-const readSource = async (name: keyof typeof sources): Promise<string> => {
-    let bytes: Uint8Array
-    if (directory) {
-        bytes = readFileSync(join(directory, name))
-    } else {
-        const response = await fetch(`${database}/${name}`, {
-            signal: AbortSignal.timeout(30_000),
-        })
-        if (!response.ok)
-            throw new Error(`${name} returned HTTP ${response.status}`)
-        bytes = new Uint8Array(await response.arrayBuffer())
-    }
+if (!directory)
+    throw new Error(
+        `Set RENTNERPDF_UCD_DIR to the directory extracted from ${archive}`,
+    )
+
+const readSource = (name: keyof typeof sources): string => {
+    const bytes = readFileSync(join(directory, name))
     const digest = createHash('sha256').update(bytes).digest('hex')
     if (digest !== sources[name])
         throw new Error(`UCD checksum mismatch for ${name}`)
@@ -207,12 +208,6 @@ const bracket = ([code, , kind]: Row): string => {
 const constant = (name: string, type: string, entries: string[]): string =>
     `#[rustfmt::skip]\npub(super) const ${name}: &[${type}] = &[\n    ${entries.join(',\n    ')},\n];`
 
-const args = Bun.argv.slice(2)
-if (args.length > 1 || (args.length === 1 && args[0] !== '--check'))
-    throw new Error(
-        'Usage: bun scripts/generate-unicode-properties.ts [--check]',
-    )
-
 const [
     aliasesSource,
     scriptSource,
@@ -224,7 +219,7 @@ const [
     emojiSource,
     listSource,
     verticalSource,
-] = await Promise.all([
+] = [
     readSource('PropertyValueAliases.txt'),
     readSource('Scripts.txt'),
     readSource('extracted/DerivedGeneralCategory.txt'),
@@ -235,7 +230,7 @@ const [
     readSource('emoji/emoji-data.txt'),
     readSource('PropList.txt'),
     readSource('VerticalOrientation.txt'),
-])
+]
 
 const aliases = records(aliasesSource)
 const scripts = names(aliases, 'sc')
@@ -264,6 +259,7 @@ const output = new URL(
 )
 const data = [
     `// Generated from Unicode ${version} character data (Unicode-3.0, see THIRD_PARTY_NOTICES.md).`,
+    '// Set RENTNERPDF_UCD_DIR to the extracted UCD directory.',
     '// Regenerate with bun --no-env-file scripts/generate-unicode-properties.ts.',
     '',
     'use super::{BracketType, Category, Class, ScriptTag};',
