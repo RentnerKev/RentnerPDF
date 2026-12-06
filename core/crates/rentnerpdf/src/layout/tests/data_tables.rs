@@ -427,6 +427,59 @@ fn generated_body_rows_share_templates_without_losing_their_box_count() {
 }
 
 #[test]
+fn repeated_cells_share_shaping_only_with_the_same_prepared_style() {
+    let mut spec = ledger(72);
+    spec.columns.truncate(2);
+    spec.columns[0].header = None;
+    spec.columns[1].header = None;
+    spec.columns[1].class = Some("uppercase");
+    spec.rows = (0..72).map(|_| vec![text("Büro"), text("Büro")]).collect();
+    spec.totals_row = None;
+    spec.totals = false;
+    let (table, assets) = spec.data();
+    let ir = document(260, 0, table, true);
+    let laid = try_lay_out_with_assets(&ir, assets, &Limits::default()).unwrap();
+    let leaves = laid.tree.nodes.iter().filter_map(|node| node.text());
+    let mut regular = None;
+    let mut uppercase = None;
+    let mut count = 0;
+    for leaf in leaves {
+        let shaped = leaf.shaped();
+        let group = match shaped.paragraph.text.as_str() {
+            "Büro" => &mut regular,
+            "BÜRO" => &mut uppercase,
+            text => panic!("unexpected text {text:?}"),
+        };
+        assert!(std::ptr::eq(*group.get_or_insert(shaped), shaped));
+        count += 1;
+    }
+    assert_eq!(count, 144);
+    assert!(regular.is_some());
+    assert!(uppercase.is_some());
+
+    // This Greek letter occupies two UTF-8 bytes before uppercasing and
+    // six after. Report the first failing cell even when duplicates share
+    // its shaping result.
+    spec.rows = (0..72)
+        .map(|_| vec![text("\u{390}"), text("\u{390}")])
+        .collect();
+    let (table, assets) = spec.data();
+    let ir = document(260, 0, table, true);
+    let limits = Limits {
+        max_text_bytes: 4,
+        ..Limits::default()
+    };
+    let error = try_lay_out_with_assets(&ir, assets, &limits)
+        .err()
+        .expect("uppercase text exceeds the shaping limit");
+    assert_eq!(error.code(), crate::ErrorCode::LimitExceeded);
+    assert_eq!(
+        error.path(),
+        Some("pages[0].children[0].children[0].children[1]")
+    );
+}
+
+#[test]
 fn a_ledger_paginates_like_the_element_table() {
     let (data, element) = both(&ledger(60), 260, 1);
     assert!(data.page_count() > 2, "{} pages", data.page_count());

@@ -50,6 +50,41 @@ fn adler_checksum_matches_full_and_partial_groups() {
 }
 
 #[test]
+fn text_search_is_independent_of_streaming_chunk_boundaries() {
+    let input: Vec<u8> = (0..4096)
+        .flat_map(|row| format!("q\nBT /F1 14 Tf (Table row {row}) Tj ET\nQ\n").into_bytes())
+        .collect();
+    let encoded = zlib(&input);
+    roundtrip(&input, &encoded);
+    for chunk in [1, 255, 257, WINDOW - 1, MAX_BLOCK + 1] {
+        let mut streaming = ZlibEncoder::new();
+        for bytes in input.chunks(chunk) {
+            streaming.write(bytes);
+        }
+        assert_eq!(streaming.finish(), encoded);
+    }
+}
+
+#[test]
+fn periodic_blocks_resume_search_with_the_retained_history() {
+    let motif = "Öfters gehe ich Eis essen. 羽田空港. สวัสดีค่ะ!\n".as_bytes();
+    let mut input = motif.repeat((MAX_BLOCK * 3).div_ceil(motif.len()));
+    input.truncate(MAX_BLOCK * 3);
+    input.extend(b"Ordinary stream data follows the periodic blocks.\n");
+    input.extend_from_within(MAX_BLOCK * 3 - WINDOW..MAX_BLOCK * 3);
+
+    let encoded = zlib(&input);
+    roundtrip(&input, &encoded);
+    for chunk in [1, 17, 256, MAX_BLOCK + 1] {
+        let mut streaming = ZlibEncoder::new();
+        for bytes in input.chunks(chunk) {
+            streaming.write(bytes);
+        }
+        assert_eq!(streaming.finish(), encoded);
+    }
+}
+
+#[test]
 fn stored_block_history_and_streaming_chunks() {
     let mut state = 0x2a97_3e51_u32;
     let mut input: Vec<u8> = (0..MAX_BLOCK)

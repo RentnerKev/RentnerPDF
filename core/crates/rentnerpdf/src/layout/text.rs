@@ -1,7 +1,7 @@
 //! Text leaves: a text node's paragraph, shaped once while the tree is built
 //! and broken into lines for every width the layout algorithms ask about.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use taffy::AvailableSpace;
 
@@ -76,12 +76,12 @@ const WIDTH_TOLERANCE: f32 = 1e-3;
 pub(super) struct PreparedParagraph {
     style: ParagraphStyle,
     chain: Arc<FontChain>,
+    transform: TextTransform,
 }
 
 pub(crate) struct TextLeaf {
-    shaped: ShapedText,
+    shaped: Option<Arc<ShapedText>>,
     paragraph: Arc<PreparedParagraph>,
-    transform: TextTransform,
     pub(super) fill: Fill,
     /// Underline, overline and line-through, if the text has any.
     pub(super) decorations: Option<Box<[DecorationLine]>>,
@@ -98,12 +98,15 @@ pub(crate) struct TextLeaf {
 
 /// A text shaped with a leaf's style and the sizes measured from it; it
 /// becomes the leaf's text with [`TextLeaf::apply`].
+#[derive(Clone)]
 pub(super) struct Shaped {
-    shaped: ShapedText,
+    text: Arc<ShapedText>,
     min_content: f32,
     max_content: f32,
     max_content_height: f32,
 }
+
+static EMPTY_TEXT: LazyLock<ShapedText> = LazyLock::new(ShapedText::default);
 
 impl TextLeaf {
     /// A leaf with the style of a text node and no text yet: the tree
@@ -115,7 +118,7 @@ impl TextLeaf {
         paragraph: Arc<PreparedParagraph>,
     ) -> Self {
         Self {
-            shaped: ShapedText::default(),
+            shaped: None,
             decorations: decoration_lines(
                 &text_style.decorations,
                 &paragraph.style,
@@ -123,7 +126,6 @@ impl TextLeaf {
                 &paragraph.chain,
             ),
             paragraph,
-            transform: text_style.text_transform,
             fill: fill(text_style.color),
             min_content: 0.0,
             max_content: 0.0,
@@ -142,7 +144,7 @@ impl TextLeaf {
         typesetter: &mut Typesetter<'_>,
         text: &str,
     ) -> Result<Shaped, Error> {
-        let transformed = transform(text, self.transform);
+        let transformed = transform(text, self.paragraph.transform);
         // A zero font size draws nothing, as in CSS.
         let shaped = if self.paragraph.style.font_size > 0.0 {
             typesetter.shape(
@@ -159,17 +161,17 @@ impl TextLeaf {
             min_content,
             max_content,
             max_content_height,
-            shaped,
+            text: Arc::new(shaped),
         })
     }
 
     /// Makes a shaped text the leaf's text; lines are broken again by the
     /// next sizing.
     pub(super) fn apply(&mut self, shaped: Shaped) {
-        self.shaped = shaped.shaped;
         self.min_content = shaped.min_content;
         self.max_content = shaped.max_content;
         self.max_content_height = shaped.max_content_height;
+        self.shaped = Some(shaped.text);
         self.lines = LineLayout::default();
         self.line_width = None;
         self.measured_lines = None;
@@ -200,9 +202,8 @@ impl TextLeaf {
     ) -> Result<Self, Error> {
         let shaped = self.shape(typesetter, text)?;
         let mut leaf = Self {
-            shaped: ShapedText::default(),
+            shaped: None,
             paragraph: Arc::clone(&self.paragraph),
-            transform: self.transform,
             fill: self.fill,
             decorations: self.decorations.clone(),
             min_content: 0.0,
@@ -219,7 +220,13 @@ impl TextLeaf {
     }
 
     pub(super) fn shaped(&self) -> &ShapedText {
-        &self.shaped
+        self.shaped.as_deref().unwrap_or_else(|| &EMPTY_TEXT)
+    }
+
+    /// Identity of the prepared style, including language and transform.
+    /// Different leaves sharing this style can reuse the same shaped text.
+    pub(super) fn shape_style(&self) -> *const PreparedParagraph {
+        Arc::as_ptr(&self.paragraph)
     }
 
     /// Taffy's measure function: the content size for the known dimensions
@@ -231,7 +238,13 @@ impl TextLeaf {
         known: taffy::Size<Option<f32>>,
         available: taffy::Size<AvailableSpace>,
     ) -> taffy::Size<f32> {
-        let width = match (known.width, available.width) {
+        let width = self.width_at(known.width, available.width);
+        let height = known.height.unwrap_or_else(|| self.height_at(width));
+        taffy::Size { width, height }
+    }
+
+    pub(super) fn width_at(&self, known: Option<f32>, available: AvailableSpace) -> f32 {
+        match (known, available) {
             (Some(_), AvailableSpace::Definite(content)) => content,
             (Some(width), _) => width,
             (None, AvailableSpace::MinContent) => self.min_content,
@@ -239,9 +252,7 @@ impl TextLeaf {
             (None, AvailableSpace::Definite(width)) => {
                 width.min(self.max_content).max(self.min_content)
             }
-        };
-        let height = known.height.unwrap_or_else(|| self.height_at(width));
-        taffy::Size { width, height }
+        }
     }
 
     fn height_at(&mut self, width: f32) -> f32 {
@@ -254,7 +265,7 @@ impl TextLeaf {
         {
             return measured.height;
         }
-        let measured = self.shaped.measure_lines(&self.paragraph.style, width);
+        let measured = self.shaped().measure_lines(&self.paragraph.style, width);
         let height = measured.height;
         self.measured_lines = Some(measured);
         height
@@ -270,18 +281,19 @@ impl TextLeaf {
         {
             return;
         }
-        let clusters = &self.shaped.paragraph.clusters;
+        let shaped = self.shaped();
+        let clusters = &shaped.paragraph.clusters;
         // Without an internal breakpoint, a single line can only change its
         // alignment. Even a narrower box still holds the full line.
         if self.lines.lines.len() == 1
-            && !self.shaped.has_discretionary_breaks()
+            && !shaped.has_discretionary_breaks()
             && clusters
                 .windows(2)
                 .all(|pair| !pair[0].is_hard_break() && !pair[1].break_before())
         {
             self.lines.realign_single_line(&self.paragraph.style, width);
         } else {
-            self.lines = self.shaped.lines_at(&self.paragraph.style, width, measured);
+            self.lines = shaped.lines_at(&self.paragraph.style, width, measured);
         }
         self.line_width = Some(width);
     }
@@ -340,5 +352,9 @@ pub(super) fn prepare_paragraph(
                 TextLineHeight::Points((face.ascent + face.descent) * style.font_size)
             }),
     };
-    Arc::new(PreparedParagraph { style, chain })
+    Arc::new(PreparedParagraph {
+        style,
+        chain,
+        transform: text.text_transform,
+    })
 }

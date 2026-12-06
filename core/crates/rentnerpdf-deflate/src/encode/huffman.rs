@@ -151,8 +151,8 @@ const fn codes<const N: usize>(lengths: &[u8; N]) -> [Code; N] {
 }
 
 fn lengths<const N: usize>(frequencies: &[u32; N], limit: u8) -> [u8; N] {
-    const MAX_NODES: usize = 2 * LITERAL_COUNT - 1;
-    let mut nodes = [(0_u32, 0_u16); MAX_NODES];
+    let mut nodes = [[(0_u32, 0_u16); N]; 2];
+    let nodes = nodes.as_flattened_mut();
     let mut leaf_count = 0;
     for (symbol, &frequency) in frequencies.iter().enumerate() {
         if frequency != 0 {
@@ -168,7 +168,8 @@ fn lengths<const N: usize>(frequencies: &[u32; N], limit: u8) -> [u8; N] {
         return output;
     }
     nodes[..leaf_count].sort_unstable();
-    let mut parents = [0_u16; MAX_NODES];
+    let mut parents = [[0_u16; N]; 2];
+    let parents = parents.as_flattened_mut();
     let mut leaf = 0;
     let mut branch = leaf_count;
     let root = 2 * leaf_count - 2;

@@ -18,8 +18,9 @@ use crate::configure::ValidationError;
 use crate::error::{KrillaError, KrillaResult};
 use crate::geom::Rect;
 use crate::serialize::SerializeContext;
-use crate::stream::FilterStreamBuilder;
+use crate::stream::{deflate_encode, FilterStreamBuilder};
 use crate::surface::Location;
+use crate::text::font::FontSubset;
 use crate::text::outline::OutlineBuilder;
 use crate::text::Font;
 use crate::text::GlyphId;
@@ -234,24 +235,13 @@ impl CIDFont {
             sc.register_validation_error(ValidationError::RestrictedLicense(self.font.clone()));
         }
 
-        let (subsetted, global_bbox) = subset_font(self.font.clone(), glyph_remapper)?;
-        let num_glyphs = subsetted.num_glyphs();
-        let subsetted_data = subsetted.font_data().0;
-
-        let font_stream = {
-            let mut data = subsetted_data.as_ref().as_ref();
-
-            // If we have a CFF font, only embed the standalone CFF program.
-            let subsetted_ref = skrifa::FontRef::new(data).map_err(|_| {
-                KrillaError::Font(self.font.clone(), "failed to read font subset".to_string())
-            })?;
-
-            if let Some(cff) = subsetted_ref.data_for_tag(Cff::TAG) {
-                data = cff.as_bytes();
-            }
-
-            FilterStreamBuilder::new_from_binary_data(data).finish(&sc.serialize_settings())
-        };
+        let subset = self
+            .font
+            .subset(glyph_remapper, || subset_font(&self.font, glyph_remapper))?;
+        let global_bbox = subset.bbox;
+        let num_glyphs = subset.glyph_count;
+        let font_stream = FilterStreamBuilder::new_from_deflated(&subset.deflated)
+            .finish(&sc.serialize_settings());
 
         let base_font = base_font_name(&self.font, &self.glyph_remapper);
         let base_font_type0 = if is_cff {
@@ -433,8 +423,7 @@ pub(crate) fn base_font_name<T: Hash>(font: &Font, data: &T) -> String {
     format!("{subset_tag}+{trimmed}")
 }
 
-#[cfg_attr(feature = "comemo", comemo::memoize)]
-fn subset_font(font: Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<(Font, Rect)> {
+fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<FontSubset> {
     let mut bbox: Option<Rect> = None;
 
     let variation_coordinates = font
@@ -468,7 +457,17 @@ fn subset_font(font: Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<(Font
         }
     }
 
-    Ok((font, bbox.unwrap_or(global_bbox)))
+    let sfnt = font.font_data();
+    // Embed the standalone CFF program when the subset includes one.
+    let program = font
+        .font_ref()
+        .data_for_tag(Cff::TAG)
+        .map_or(sfnt.as_ref(), |cff| cff.as_bytes());
+    Ok(FontSubset {
+        deflated: deflate_encode(program),
+        bbox: bbox.unwrap_or(global_bbox),
+        glyph_count: font.num_glyphs(),
+    })
 }
 
 #[cfg_attr(feature = "comemo", comemo::memoize)]
