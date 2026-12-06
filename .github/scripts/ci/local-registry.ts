@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { releasePackageNames } from '../release/packages.ts'
 import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 
 // Minimal read-only npm registry for consumer tests. It serves the staged
@@ -14,6 +15,8 @@ import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
 
 export interface LocalRegistry {
     url: string
+    /** Successful tarball GETs, in request order. Metadata reads are separate. */
+    downloads: readonly string[]
     close(): Promise<void>
 }
 
@@ -116,6 +119,7 @@ export async function startLocalRegistry(
     relay?: Relay,
 ): Promise<LocalRegistry> {
     const tarballs = readTarballs(entries, tarballDirectory)
+    const downloads: string[] = []
     let baseUrl = ''
     const server = createServer((request, response) => {
         const path = decodeURIComponent(
@@ -126,11 +130,13 @@ export async function startLocalRegistry(
             return
         }
         if (path.startsWith('/-/tarballs/')) {
-            const tarball = tarballs.get(path.slice('/-/tarballs/'.length))
+            const file = path.slice('/-/tarballs/'.length)
+            const tarball = tarballs.get(file)
             if (!tarball) {
                 response.writeHead(404).end()
                 return
             }
+            if (request.method === 'GET') downloads.push(file)
             response
                 .writeHead(200, {
                     'content-type': 'application/octet-stream',
@@ -141,7 +147,12 @@ export async function startLocalRegistry(
         }
         const name = path.slice(1)
         const document = packument(entries, tarballs, name, baseUrl)
-        if (!document && relay !== undefined && isPackageName(name)) {
+        if (
+            !document &&
+            relay !== undefined &&
+            isPackageName(name) &&
+            !releasePackageNames.includes(name)
+        ) {
             relayed(relay, name, request.headers.accept).then(
                 ({ status, type, body }) =>
                     response
@@ -168,6 +179,7 @@ export async function startLocalRegistry(
     baseUrl = `http://127.0.0.1:${port}`
     return {
         url: baseUrl,
+        downloads,
         close: () =>
             new Promise<void>((resolveClose, rejectClose) =>
                 server.close((error) =>

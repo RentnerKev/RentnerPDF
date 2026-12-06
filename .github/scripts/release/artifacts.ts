@@ -14,12 +14,14 @@ import { wasmTarget } from '../../../scripts/engine-inputs.ts'
 import { readRegularDescriptor, readRegularFile } from '../lib/regularFile.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import { verifyEngineNotices } from './engine-notices.ts'
-import type { ExpectedArtifact } from './Types/registry.types.ts'
+import type { ReleaseArtifact } from './Types/registry.types.ts'
 import {
     binaryFileName,
     documentationFiles,
     legalFiles,
+    maxTarballBytes,
     nativeTarget,
+    nativePackageManifest,
     releasePackageManifest,
     thirdPartyNoticesFile,
     validPackageIndex,
@@ -27,12 +29,7 @@ import {
     wasmFiles,
 } from './packages.ts'
 
-interface ReleaseArtifact extends ExpectedArtifact {
-    tarball: string
-}
-
 const receiptName = 'verification.json'
-const maxTarballBytes = 64 * 1024 * 1024
 const fontFiles = [
     'NotoSans-Regular.ttf',
     'NotoSans-Italic.ttf',
@@ -94,6 +91,7 @@ function verifyTarball(
     manifest: Record<string, unknown>,
     engineFiles: readonly string[],
     engineTargets: readonly string[],
+    main: boolean,
 ): void {
     // List and inspect the archive as data, without unpacking it to the runner.
     const paths = command('tar', ['-tzf', tarball]).split(/\r?\n/)
@@ -103,7 +101,7 @@ function verifyTarball(
     const allowed = [
         'package.json',
         ...legalFiles,
-        ...documentationFiles,
+        ...(main ? documentationFiles : []),
         ...files,
     ]
     if (
@@ -132,9 +130,9 @@ function verifyTarball(
         throw new Error('Unexpected files in npm tarball')
     const requiredFiles = new Set([
         ...allowed.filter((file) => file !== 'dist'),
-        ...exportFiles(manifest.exports),
-        ...fontFiles.map((file) => `dist/fonts/${file}`),
-        ...bindingFiles,
+        ...(main ? exportFiles(manifest.exports) : []),
+        ...(main ? fontFiles.map((file) => `dist/fonts/${file}`) : []),
+        ...(main ? bindingFiles : []),
         ...engineFiles,
     ])
     const packagedPaths = new Set(paths)
@@ -149,6 +147,12 @@ function verifyTarball(
         throw new Error(
             'Packed manifest differs from the committed package configuration',
         )
+    const license = readFileSync(
+        new URL('../../../LICENSE', import.meta.url),
+        'utf8',
+    ).trim()
+    if (command('tar', ['-xOzf', tarball, 'package/LICENSE']) !== license)
+        throw new Error('Packaged license differs from the project license')
     verifyEngineNotices(
         command('tar', ['-xOzf', tarball, `package/${thirdPartyNoticesFile}`]),
         readFileSync(
@@ -181,44 +185,64 @@ export function inspectReleaseArtifacts(
     )
         throw new Error('Invalid release artifact directory')
     const indexBytes = readArtifact(join(directory, 'index.json'), 256 * 1024)
-    const [entry] = parseJson(indexBytes.toString('utf8'), validPackageIndex)
+    const entries = parseJson(indexBytes.toString('utf8'), validPackageIndex)
     if (!validRootManifest(manifest))
         throw new Error('Missing release package identity')
-    const expected = releasePackageManifest(manifest)
-    const { name, version } = manifest
-    const file = `${name.replace('@', '').replace('/', '-')}-${version}.tgz`
-    if (
-        !entry ||
-        entry.name !== name ||
-        entry.file !== file ||
-        entry.version !== version ||
-        !isDeepStrictEqual(entry.manifest, expected)
-    )
-        throw new Error(`Invalid package index entry for ${name}`)
-    if (readdirSync(tarballs).length !== 1)
-        throw new Error('Expected exactly one npm tarball')
-    const engineFiles = [
-        ...manifest.napi.targets.map(
-            (triple) =>
-                `dist/native/${binaryFileName(manifest, nativeTarget(triple))}`,
-        ),
-        ...wasmFiles.map((wasmFile) => `dist/wasm/pkg/${wasmFile}`),
+    const expected = [
+        {
+            manifest: releasePackageManifest(manifest),
+            name: manifest.name,
+            engineFiles: wasmFiles.map((file) => `dist/wasm/pkg/${file}`),
+            target: wasmTarget,
+        },
+        ...manifest.napi.targets.map((triple) => {
+            const target = nativeTarget(triple)
+            const platform = nativePackageManifest(manifest, target)
+            return {
+                manifest: platform,
+                name: platform.name,
+                engineFiles: [binaryFileName(manifest, target)],
+                target: triple,
+            }
+        }),
     ]
-    const tarball = resolve(tarballs, file)
-    const integrity = artifactIntegrity(readArtifact(tarball, maxTarballBytes))
-    verifyTarball(tarball, expected, engineFiles, [
-        ...manifest.napi.targets,
-        wasmTarget,
-    ])
-    const identity = { name, version, integrity }
-    const packages: ReleaseArtifact[] = [{ ...identity, tarball }]
+    if (
+        entries.length !== expected.length ||
+        readdirSync(tarballs).length !== expected.length
+    )
+        throw new Error('Expected the main package and all six native tarballs')
+    const packages: ReleaseArtifact[] = expected.map((pkg) => {
+        const entry = entries.find(({ name }) => name === pkg.name)
+        if (
+            !entry ||
+            entry.version !== manifest.version ||
+            !isDeepStrictEqual(entry.manifest, pkg.manifest)
+        )
+            throw new Error(`Invalid package index entry for ${pkg.name}`)
+        const tarball = resolve(tarballs, entry.file)
+        const integrity = artifactIntegrity(
+            readArtifact(tarball, maxTarballBytes),
+        )
+        verifyTarball(
+            tarball,
+            pkg.manifest,
+            pkg.engineFiles,
+            [pkg.target],
+            pkg.name === manifest.name,
+        )
+        return { name: entry.name, version: entry.version, integrity, tarball }
+    })
     const indexSha256 = createHash('sha256').update(indexBytes).digest('hex')
     return {
         packages,
         receipt: {
             commit,
             indexSha256,
-            packages: [identity],
+            packages: packages.map(({ name, version, integrity }) => ({
+                name,
+                version,
+                integrity,
+            })),
         },
     }
 }
@@ -260,7 +284,5 @@ if (isMain(import.meta.url)) {
     } else {
         verifyReleaseArtifacts(directory, commit, manifest)
     }
-    console.log(
-        `Verified the npm tarball and all bundled engines for ${commit}`,
-    )
+    console.log(`Verified all seven npm tarballs for ${commit}`)
 }

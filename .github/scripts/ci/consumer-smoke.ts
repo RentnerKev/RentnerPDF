@@ -1,11 +1,21 @@
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+    copyFileSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { isMain, parseJson } from '../lib/runtime.ts'
+import { linuxUsesMusl } from '../../../web/src/native/linux-libc.ts'
+import { isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import {
     hostTargetName,
     nativeTargetByName,
+    npmPackageName,
     validPackageIndex,
 } from '../release/packages.ts'
 import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
@@ -18,6 +28,7 @@ import { startLocalRegistry } from './local-registry.ts'
 
 export type Manager = 'npm' | 'pnpm' | 'yarn' | 'bun'
 export type Runtime = 'node' | 'bun' | 'deno'
+export type SmokeMode = 'native' | 'wasm' | 'omit-optional' | 'foreign'
 
 const runtimeNames: ReadonlySet<string> = new Set(['node', 'bun', 'deno'])
 
@@ -27,10 +38,11 @@ export interface SmokeOptions {
     index: string
     managers: Manager[]
     runtimes: Runtime[]
-    expectTarget: string
+    expectTarget?: string | undefined
     dockerImage?: string
-    wasm: boolean
+    mode: SmokeMode
     publicRegistry?: boolean
+    esbuild?: boolean
 }
 
 function parseOptions(args: readonly string[]): SmokeOptions {
@@ -50,32 +62,61 @@ function parseOptions(args: readonly string[]): SmokeOptions {
         throw new Error('Unsupported --runtime')
     if (managers.length === 0 || runtimes.length === 0)
         throw new Error('At least one --manager and one --runtime are required')
-    const wasm = args.includes('--wasm')
-    const expectTarget = wasm
-        ? 'wasm'
-        : (values('--expect-target')[0] ?? hostTargetName())
-    if (!wasm) nativeTargetByName(expectTarget)
+    const modes = (['wasm', 'omit-optional', 'foreign'] as const).filter(
+        (mode) => args.includes(`--${mode}`),
+    )
+    if (modes.length > 1) throw new Error('Select one smoke mode')
+    const mode: SmokeMode = modes[0] ?? 'native'
+    const needsTarget = mode === 'native' || mode === 'foreign'
+    const expectTarget =
+        values('--expect-target')[0] ??
+        (needsTarget
+            ? hostTargetName(
+                  undefined,
+                  undefined,
+                  process.platform === 'linux' && linuxUsesMusl(),
+              )
+            : undefined)
+    if (expectTarget !== undefined) nativeTargetByName(expectTarget)
+    if (mode === 'foreign' && args.includes('--public'))
+        throw new Error(
+            'The foreign-platform check requires the local registry',
+        )
     return {
         index: resolve(values('--index')[0] ?? 'packages/index.json'),
         managers,
         runtimes,
         expectTarget,
         dockerImage: values('--docker-image')[0],
-        wasm,
+        mode,
         publicRegistry: args.includes('--public'),
+        esbuild: args.includes('--esbuild'),
     }
 }
 
-export function installCommand(manager: Manager): string[] {
+export function installCommand(
+    manager: Manager,
+    omitOptional = false,
+): string[] {
+    const omit = omitOptional ? ['--omit=optional'] : []
     switch (manager) {
         case 'npm':
-            return ['npm', 'install', '--no-audit', '--no-fund']
+            return ['npm', 'install', '--no-audit', '--no-fund', ...omit]
         case 'pnpm':
-            return ['corepack', `pnpm@${managerVersions.pnpm}`, 'install']
+            return [
+                'corepack',
+                `pnpm@${managerVersions.pnpm}`,
+                'install',
+                ...(omitOptional ? ['--no-optional'] : []),
+            ]
         case 'yarn':
+            if (omitOptional)
+                throw new Error(
+                    'Use npm, pnpm or Bun to omit optional packages',
+                )
             return ['corepack', `yarn@${managerVersions.yarn}`, 'install']
         case 'bun':
-            return ['bun', 'install']
+            return ['bun', 'install', ...omit]
     }
 }
 
@@ -106,6 +147,7 @@ export function registryConfig(
                     'unsafeHttpWhitelist:',
                     '  - 127.0.0.1',
                     'nodeLinker: node-modules',
+                    'enableGlobalCache: false',
                     'enableTelemetry: false',
                     '',
                 ].join('\n'),
@@ -136,57 +178,106 @@ export function runtimeCommand(runtime: Runtime, wasm: boolean): string[] {
 const rootEntryCheck = [
     "const entry = import.meta.resolve('@rentnerkev/pdf')",
     "if (!entry.endsWith('/dist/index.js')) throw new Error(`@rentnerkev/pdf resolves to ${entry}`)",
+    'const require = createRequire(new URL(entry))',
+    "const manifest = JSON.parse(readFileSync(new URL('../package.json', entry), 'utf8'))",
+    'if (manifest.version !== process.argv[2]) throw new Error(`Installed ${manifest.version}, expected ${process.argv[2]}`)',
+    "const local = readdirSync(new URL('./native/', entry)).filter(file => file.endsWith('.node'))",
+    'if (local.length) throw new Error(`Main package contains native binaries: ${local}`)',
+    'const target = process.argv[3]',
+    'const expected = `@rentnerkev/pdf-${target}`',
+    'const bindings = new Map()',
+    'for (const name of Object.keys(manifest.optionalDependencies)) {',
+    '    try { bindings.set(name, require.resolve(name)) }',
+    "    catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error }",
+    '}',
 ]
+
+const imports = [
+    "import { Buffer } from 'node:buffer'",
+    "import { readFileSync, readdirSync } from 'node:fs'",
+    "import { createRequire } from 'node:module'",
+    "import process from 'node:process'",
+]
+
+const document =
+    "const doc = { pages: [{ children: [{ t: 'text', text: 'Hello' }] }] }"
+const pdfCheck =
+    "if (Buffer.from(pdf.subarray(0, 5)).toString() !== '%PDF-') throw new Error('No PDF from the engine')"
 
 /**
  * The consumer project's `smoke.mjs`, run with each runtime. It imports
  * `process` and `Buffer`, which Deno does not provide as globals.
  */
-export function smokeSource(wasm: boolean): string {
-    if (!wasm)
+export function smokeSource(mode: SmokeMode, strict = false): string {
+    if (mode === 'native')
         return [
-            "import { existsSync } from 'node:fs'",
-            "import { createRequire } from 'node:module'",
-            "import { dirname, join } from 'node:path'",
-            "import process from 'node:process'",
+            ...imports,
             "import { createEngine } from '@rentnerkev/pdf'",
             ...rootEntryCheck,
-            'const require = createRequire(import.meta.url)',
-            "const root = dirname(require.resolve('@rentnerkev/pdf/package.json'))",
-            'const binary = join(root, `dist/native/rentnerpdf.${process.argv[3]}.node`)',
-            'if (!existsSync(binary)) throw new Error(`Missing bundled native binary ${binary}`)',
+            'const binary = bindings.get(expected)',
+            'if (bindings.size !== 1 || !binary?.endsWith(`rentnerpdf.${target}.node`)) throw new Error(`Expected only ${expected}: ${[...bindings.keys()]}`)',
+            ...(strict
+                ? [
+                      'let appResolution',
+                      'try { appResolution = createRequire(import.meta.url).resolve(expected) }',
+                      "catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error }",
+                      'if (appResolution) throw new Error(`Platform package is visible outside its owning package: ${appResolution}`)',
+                  ]
+                : []),
+            document,
             "const engine = await createEngine({ backend: 'native' })",
             'const actual = engine.version',
-            "const pdf = engine.renderSync({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
-            "if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') throw new Error('no PDF from the native engine')",
+            'const pdf = engine.renderSync(doc)',
+            pdfCheck,
             'await engine.close()',
             'if (actual !== process.argv[2]) throw new Error(`Engine.version ${actual}, expected ${process.argv[2]}`)',
-            'console.log(`native Engine.version ${actual}`)',
+            "const auto = await createEngine({ backend: 'auto' })",
+            "if (auto.backend !== 'native' || Buffer.compare(auto.renderSync(doc), pdf) !== 0) throw new Error('auto did not render the same native PDF')",
+            'await auto.close()',
+            'console.log(`native Engine.version ${actual}; installed ${expected}`)',
             '',
         ].join('\n')
+    const fallback = mode === 'omit-optional' || mode === 'foreign'
     return [
-        "import { Buffer } from 'node:buffer'",
-        "import { readFile } from 'node:fs/promises'",
-        "import { createRequire } from 'node:module'",
-        "import process from 'node:process'",
+        ...imports,
         "import { createEngine, createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf'",
-        ...rootEntryCheck,
         "import * as workerAlias from '@rentnerkev/pdf/worker'",
+        ...rootEntryCheck,
+        ...(fallback
+            ? [
+                  'if (bindings.size !== 0) throw new Error(`Unexpected optional packages: ${[...bindings.keys()]}`)',
+                  "const auto = await createEngine({ backend: 'auto' })",
+                  "if (auto.backend !== 'wasm') throw new Error('auto did not fall back to WebAssembly')",
+                  'let rejected = false',
+                  "try { await (await createEngine({ backend: 'native' })).close() }",
+                  'catch (error) {',
+                  "    if (target !== '-' && !error.message.includes(expected)) throw error",
+                  '    rejected = true',
+                  '}',
+                  "if (!rejected) throw new Error('Forced native unexpectedly loaded')",
+              ]
+            : []),
         "if (workerAlias.createWorkerEngine !== createWorkerEngine || workerAlias.serveRenderWorker !== serveRenderWorker) throw new Error('@rentnerkev/pdf/worker is not an alias of the root exports')",
-        'const require = createRequire(import.meta.url)',
-        "const wasm = await readFile(require.resolve('@rentnerkev/pdf/wasm-binary'))",
+        "const wasm = readFileSync(require.resolve('@rentnerkev/pdf/wasm-binary'))",
         "if (wasm.readUInt32BE(0) !== 0x0061736d) throw new Error('missing WebAssembly header')",
         "const engine = await createEngine({ backend: 'wasm' })",
         'const actual = engine.version',
         'if (actual !== process.argv[2]) throw new Error(`Engine.version ${actual}, expected ${process.argv[2]}`)',
-        "const pdf = engine.renderSync({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
-        "if (new TextDecoder().decode(pdf.subarray(0, 5)) !== '%PDF-') throw new Error('no PDF from the WebAssembly engine')",
+        document,
+        'const pdf = engine.renderSync(doc)',
+        pdfCheck,
+        ...(fallback
+            ? [
+                  "if (Buffer.compare(auto.renderSync(doc), pdf) !== 0) throw new Error('auto and explicit WASM rendered different PDFs')",
+                  'await auto.close()',
+              ]
+            : []),
         '// The browser worker protocol over a MessageChannel.',
         'const channel = new MessageChannel()',
         'serveRenderWorker(channel.port2)',
         'const worker = await createWorkerEngine({ worker: channel.port1, wasmModule: new Uint8Array(wasm) })',
         'if (worker.version !== actual) throw new Error(`WorkerEngine.version ${worker.version}, expected ${actual}`)',
-        "const fromWorker = await worker.render({ pages: [{ children: [{ t: 'text', text: 'Hello' }] }] })",
+        'const fromWorker = await worker.render(doc)',
         'await worker.close()',
         'channel.port2.close()',
         "if (Buffer.compare(fromWorker, pdf) !== 0) throw new Error('the worker engine rendered different bytes')",
@@ -203,16 +294,24 @@ function writeProject(
     manager: Manager,
     registry: string,
     dependency: PackageIndexEntry,
-    wasm: boolean,
+    mode: SmokeMode,
 ): void {
     const versions = { [dependency.name]: dependency.version }
     writeFileSync(
         join(project, 'package.json'),
         `${JSON.stringify({ name: 'rentnerpdf-consumer', private: true, type: 'module', dependencies: versions }, null, 4)}\n`,
     )
-    writeFileSync(join(project, 'smoke.mjs'), smokeSource(wasm))
+    writeFileSync(
+        join(project, 'smoke.mjs'),
+        smokeSource(mode, manager === 'pnpm'),
+    )
     const config = registryConfig(manager, registry)
     writeFileSync(join(project, config.file), config.content)
+    if (manager === 'pnpm')
+        writeFileSync(
+            join(project, 'pnpm-workspace.yaml'),
+            'nodeLinker: isolated\nhoist: false\nstoreDir: .pnpm-store\n',
+        )
 }
 
 const environment = {
@@ -220,6 +319,7 @@ const environment = {
     COREPACK_ENABLE_DOWNLOAD_PROMPT: '0',
     COREPACK_ENABLE_STRICT: '0',
     YARN_ENABLE_IMMUTABLE_INSTALLS: 'false',
+    RENTNERPDF_NATIVE_LIBRARY_PATH: '',
 }
 
 // Asynchronous on purpose: the local registry runs in this process and must
@@ -232,7 +332,11 @@ function run(
     return new Promise((resolveRun, rejectRun) => {
         const child = spawn(program, [...args], {
             cwd,
-            env: environment,
+            env: {
+                ...environment,
+                BUN_INSTALL_CACHE_DIR: join(cwd, '.bun-cache'),
+                npm_config_cache: join(cwd, '.npm-cache'),
+            },
             stdio: 'inherit',
             // Package manager shims on Windows are .cmd files; arguments are fixed.
             shell: process.platform === 'win32',
@@ -274,6 +378,10 @@ function runInDocker(
             'COREPACK_ENABLE_STRICT=0',
             '-e',
             'YARN_ENABLE_IMMUTABLE_INSTALLS=false',
+            '-e',
+            'BUN_INSTALL_CACHE_DIR=/consumer/.bun-cache',
+            '-e',
+            'npm_config_cache=/consumer/.npm-cache',
             '-v',
             `${project}:/consumer`,
             '-w',
@@ -287,17 +395,75 @@ function runInDocker(
     )
 }
 
+/** Probe the shipped Deno ESM condition with the Node alternative removed. */
+function denoResolverProbe(project: string): string {
+    const require = createRequire(join(project, 'package.json'))
+    const root = dirname(require.resolve(`${npmPackageName}/package.json`))
+    const source = join(root, 'dist', 'native')
+    const scope = parseJson(
+        readFileSync(join(source, 'package.json'), 'utf8'),
+        isRecord,
+    )
+    const specifier = '#rentnerpdf-native'
+    const conditions = isRecord(scope.imports)
+        ? scope.imports[specifier]
+        : undefined
+    if (
+        !isRecord(conditions) ||
+        conditions.deno !== './host.cjs' ||
+        conditions.default !== './unavailable.mjs' ||
+        Object.keys(conditions).indexOf('deno') >
+            Object.keys(conditions).indexOf('node')
+    )
+        throw new Error(
+            'Expected the dedicated Deno native resolver before node',
+        )
+    const { node: _node, ...denoConditions } = conditions
+    const directory = join(project, 'deno-resolver')
+    mkdirSync(directory)
+    for (const file of ['host.cjs', 'unavailable.mjs'])
+        copyFileSync(join(source, file), join(directory, file))
+    writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({ ...scope, imports: { [specifier]: denoConditions } }),
+    )
+    const probe = join(directory, 'resolution.mjs')
+    writeFileSync(
+        probe,
+        [
+            `const actual = import.meta.resolve('${specifier}')`,
+            "if (actual !== new URL('./host.cjs', import.meta.url).href) throw new Error(`Deno selected ${actual}`)",
+            "console.log('Deno ESM selected the deno condition: host.cjs')",
+            '',
+        ].join('\n'),
+    )
+    return probe
+}
+
 export async function consumerSmoke(options: SmokeOptions): Promise<void> {
     const entries = parseJson(
         readFileSync(options.index, 'utf8'),
         validPackageIndex,
     )
-    const [dependency] = entries
+    const dependency = entries.find(({ name }) => name === npmPackageName)
     if (!dependency) throw new Error('No package to install')
+    const { mode, expectTarget } = options
+    const expectedPackage = `${npmPackageName}-${expectTarget}`
+    const platformPackage = entries.find(({ name }) => name === expectedPackage)
+    if (mode === 'native' && !options.publicRegistry && !platformPackage)
+        throw new Error(`No staged tarball for ${expectedPackage}`)
+    const available =
+        mode === 'foreign'
+            ? entries.filter(({ name }) => name !== expectedPackage)
+            : entries
+    if (mode === 'foreign' && available.length < 2)
+        throw new Error(
+            'Stage at least one foreign platform package for this check',
+        )
     const registry = options.publicRegistry
         ? undefined
         : await startLocalRegistry(
-              entries,
+              available,
               join(dirname(options.index), 'tarballs'),
           )
     const projects: string[] = []
@@ -312,33 +478,82 @@ export async function consumerSmoke(options: SmokeOptions): Promise<void> {
                 manager,
                 registry?.url ?? 'https://registry.npmjs.org',
                 dependency,
-                options.wasm,
+                mode,
             )
-            const install = installCommand(manager)
+            const install = installCommand(manager, mode === 'omit-optional')
+            const repeat =
+                manager === 'npm' && mode === 'native'
+                    ? [['npm', 'ci', '--no-audit', '--no-fund']]
+                    : []
             const commands = options.runtimes.map((runtime) => [
-                ...runtimeCommand(runtime, options.wasm),
+                ...runtimeCommand(runtime, mode !== 'native'),
                 dependency.version,
-                options.expectTarget,
+                expectTarget ?? '-',
             ])
+            if (options.esbuild) {
+                commands.push(
+                    [
+                        'bun',
+                        'x',
+                        '--package',
+                        'esbuild@0.28.2',
+                        'esbuild',
+                        'smoke.mjs',
+                        '--bundle',
+                        '--platform=node',
+                        '--format=esm',
+                        `--external:${npmPackageName}`,
+                        '--outfile=smoke-bundle.mjs',
+                    ],
+                    [
+                        'node',
+                        'smoke-bundle.mjs',
+                        dependency.version,
+                        expectTarget ?? '-',
+                    ],
+                )
+            }
+            const downloadStart = registry?.downloads.length
             if (options.dockerImage) {
-                const runtimes = commands
+                if (options.runtimes.includes('deno'))
+                    throw new Error('Run the Deno resolver probe on the host')
+                const script = [install, ...repeat, ...commands]
                     .map((command) => command.join(' '))
                     .join(' && ')
                 // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
-                await runInDocker(
-                    options.dockerImage,
-                    project,
-                    `${install.join(' ')} && ${runtimes}`,
-                )
+                await runInDocker(options.dockerImage, project, script)
             } else {
                 // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
                 await run(install[0]!, install.slice(1), project)
-                for (const [program, ...args] of commands)
+                if (options.runtimes.includes('deno'))
                     // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
+                    await run(
+                        'deno',
+                        ['run', '--allow-read', denoResolverProbe(project)],
+                        project,
+                    )
+                for (const [program, ...args] of [...repeat, ...commands])
+                    // oxlint-disable-next-line no-await-in-loop -- the lockfile reinstall precedes rendering
                     await run(program!, args, project)
             }
+            if (registry && mode !== 'wasm') {
+                const fetched = [
+                    ...new Set(registry.downloads.slice(downloadStart)),
+                ]
+                    .toSorted()
+                    .join(', ')
+                const expected = [dependency.file]
+                if (mode === 'native' && platformPackage)
+                    expected.push(platformPackage.file)
+                const expectedDownloads = expected.toSorted().join(', ')
+                if (fetched !== expectedDownloads)
+                    throw new Error(
+                        `Unexpected tarball downloads: ${fetched}, expected ${expectedDownloads}`,
+                    )
+                console.log(`Tarballs fetched: ${fetched}`)
+            }
             console.log(
-                `ok: ${manager} (${options.runtimes.join(', ')}) ${options.wasm ? 'wasm' : options.expectTarget}`,
+                `ok: ${manager} (${options.runtimes.join(', ')}) ${mode === 'native' ? expectTarget : mode}`,
             )
         }
     } finally {

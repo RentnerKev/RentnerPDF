@@ -19,24 +19,17 @@ import { isMain } from '../lib/runtime.ts'
 import { hostTargetName } from '../release/packages.ts'
 import { checkPdf, clientLeaks } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
-import {
-    checkTracedPackage,
-    megabytes,
-    outputFiles,
-    packageFiles,
-    type TracedPackage,
-} from './traced-package.ts'
+import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 
 // Next.js consumer check (#83): installs the staged packages from the
 // local registry into the Next.js fixture, builds it with
 // `output: 'standalone'` and checks that
 // - the client output contains no part of the engine,
 // - the standalone server carries RentnerPDF's fonts, its WebAssembly
-//   engine and native bindings, and runs on its own outside the project,
+//   engine and the host's single native package, and runs on its own
+//   outside the project,
 // - the App Router route (own JSX runtime) and the Pages Router API route
-//   (React with hooks) answer with PDFs from both engines,
-// - with RENTNERPDF_NATIVE_TARGET, the output keeps only that native
-//   binding next to the WebAssembly engine, is smaller, and still renders.
+//   (React with hooks) answer with PDFs from both engines.
 
 export interface NextjsSmokeOptions {
     index: string
@@ -179,64 +172,28 @@ export async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
         const next = join(project, 'node_modules/next/dist/bin/next')
         if (!existsSync(next)) throw new Error(`No Next.js in ${project}`)
         const host = hostTargetName()
-        const builds = [
-            { label: 'all native bindings', target: undefined },
-            { label: `pruned to ${host}`, target: host },
-        ]
-        const traced: TracedPackage[] = []
-        for (const [index, build] of builds.entries()) {
-            rmSync(join(project, '.next'), { recursive: true, force: true })
-            const env: NodeJS.ProcessEnv = {
-                ...staged.env,
-                NEXT_TELEMETRY_DISABLED: '1',
-                ...(build.target === undefined
-                    ? {}
-                    : { RENTNERPDF_NATIVE_TARGET: build.target }),
-            }
-            // oxlint-disable-next-line no-await-in-loop -- builds one after another into the same .next
-            await run('node', [next, 'build'], project, env)
-            // next-env.d.ts comes from the first build.
-            if (index === 0)
-                // oxlint-disable-next-line no-await-in-loop -- runs once, after the first build
-                await run(
-                    'bun',
-                    [
-                        join(project, 'node_modules/typescript/bin/tsc'),
-                        '--noEmit',
-                    ],
-                    project,
-                    env,
-                )
-            checkClient(project)
-            const standalone = join(project, '.next/standalone')
-            const output = checkTracedPackage(
-                packageFiles(outputFiles(standalone)),
-                host,
-                build.target,
-            )
-            traced.push(output)
-            console.log(
-                `ok: standalone output with ${build.label}: ${output.targets.join(', ')}; @rentnerkev/pdf ${megabytes(output.bytes)}`,
-            )
-            // Run the output away from the project, as a deployment would.
-            const deployed = mkdtempSync(join(tmpdir(), 'rentnerpdf-next-'))
-            temporary.push(deployed)
-            copyStandalone(standalone, project, deployed)
-            // oxlint-disable-next-line no-await-in-loop -- one server at a time
-            await serveStandalone(deployed, env, build.label)
+        const env: NodeJS.ProcessEnv = {
+            ...staged.env,
+            NEXT_TELEMETRY_DISABLED: '1',
         }
-        const [full, pruned] = traced
-        if (
-            full === undefined ||
-            pruned === undefined ||
-            pruned.bytes >= full.bytes
+        await run('node', [next, 'build'], project, env)
+        // next-env.d.ts comes from the build.
+        await run(
+            'bun',
+            [join(project, 'node_modules/typescript/bin/tsc'), '--noEmit'],
+            project,
+            env,
         )
-            throw new Error(
-                'Pruning the native bindings did not shrink the output',
-            )
+        checkClient(project)
+        const standalone = join(project, '.next/standalone')
+        const deployed = mkdtempSync(join(tmpdir(), 'rentnerpdf-next-'))
+        temporary.push(deployed)
+        copyStandalone(standalone, project, deployed)
+        const bytes = checkTracedPackage(outputFiles(deployed), host)
         console.log(
-            `ok: pruning saves ${megabytes(full.bytes - pruned.bytes)} of @rentnerkev/pdf in the standalone output`,
+            `ok: standalone output with @rentnerkev/pdf-${host}; RentnerPDF packages ${megabytes(bytes)}`,
         )
+        await serveStandalone(deployed, env, 'standalone output')
     } finally {
         await staged.close()
         for (const directory of temporary)

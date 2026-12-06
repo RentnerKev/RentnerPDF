@@ -7,12 +7,13 @@ import {
     rmSync,
     writeFileSync,
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { freePort, run, runCaptured } from '../lib/process.ts'
 import { isMain } from '../lib/runtime.ts'
-import { clientLeaks } from './framework-smoke.ts'
+import { clientLeaks, nativeImport } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
+import { outputFiles } from './traced-package.ts'
 
 // Browser consumer check (#80): installs the staged package from the local
 // registry into the Vite preview fixture (.github/fixtures/vite-preview)
@@ -175,6 +176,20 @@ const wasmAssetUrl = /rentnerpdf_wasm_bg-[\w-]+\.wasm/g
 
 /** Checks the production build: engine code only in the render worker. */
 export function checkBuild(dist: string): void {
+    const nativeFiles = outputFiles(dist).flatMap(({ path }) => {
+        const name = relative(dist, path).replaceAll('\\', '/')
+        const native =
+            name.endsWith('.node') ||
+            nativeImport.test(name) ||
+            (/\.[cm]?js$/.test(path) &&
+                nativeImport.test(readFileSync(path, 'utf8')))
+        return native ? [name] : []
+    })
+    if (nativeFiles.length > 0)
+        throw new Error(
+            `The browser output contains native packages or addons:\n${nativeFiles.join('\n')}`,
+        )
+
     const assets = join(dist, 'assets')
     const scripts = readdirSync(assets).filter((name) => name.endsWith('.js'))
     const workers = scripts.filter((name) => name.startsWith('pdf.worker'))

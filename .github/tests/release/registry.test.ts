@@ -1,11 +1,13 @@
 import { expect, spyOn, test } from 'bun:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import {
     assertChannelProgression,
     lookupChannels,
     publishAndVerify,
     registryPackagePath,
+    publicTarballAvailable,
     registryPollDelays,
     registryVersion,
     registryWaitMilliseconds,
@@ -26,14 +28,46 @@ const failPublish = () => {
     throw new Error('npm command failed')
 }
 
+test('requires a downloadable public tarball with the original SHA-512', async () => {
+    const bytes = 'release artifact'
+    const artifact = {
+        ...expected,
+        name: '@rentnerkev/pdf-linux-x64-gnu',
+        integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}`,
+    }
+    const fetch = spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(new Response(null, { status: 403 }))
+        .mockResolvedValueOnce(new Response('different artifact'))
+        .mockResolvedValueOnce(new Response(bytes))
+    try {
+        expect(await publicTarballAvailable(artifact)).toBe(false)
+        await expect(publicTarballAvailable(artifact)).rejects.toThrow(
+            'download failed',
+        )
+        await expect(publicTarballAvailable(artifact)).rejects.toThrow(
+            'differ from the tested artifact',
+        )
+        expect(await publicTarballAvailable(artifact)).toBe(true)
+        expect(fetch).toHaveBeenLastCalledWith(
+            'https://registry.npmjs.org/@rentnerkev/pdf-linux-x64-gnu/-/pdf-linux-x64-gnu-1.2.3.tgz',
+            expect.objectContaining({ redirect: 'error' }),
+        )
+    } finally {
+        fetch.mockRestore()
+    }
+})
+
 test('limits registry requests to public suite identities and canonical stable versions', () => {
     expect(registryPackagePath('@rentnerkev/pdf')).toBe('@rentnerkev%2Fpdf')
+    expect(registryPackagePath('@rentnerkev/pdf-linux-x64-gnu')).toBe(
+        '@rentnerkev%2Fpdf-linux-x64-gnu',
+    )
     for (const invalid of [
         '@rentnerkev/menu',
         'https://evil.invalid',
         '@rentnerkev/tooltips/secret',
         '@rentnerkev/pdf-darwin-x64',
-        '@rentnerkev/pdf-linux-x64-gnu',
         '@rentnerkev/pdf-wasm',
         '@other/package',
     ]) {
@@ -52,16 +86,30 @@ test('limits registry requests to public suite identities and canonical stable v
     }
 })
 
-test('reads public package metadata for absent and published scoped packages', async () => {
+test('requires a public packument and recognizes packages initialized only with a bootstrap tag', async () => {
+    const name = '@rentnerkev/pdf'
     const fetch = spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response(null, { status: 404 }))
         .mockResolvedValueOnce(
-            Response.json({ 'dist-tags': { latest: '1.2.3' } }),
+            Response.json({
+                name,
+                'dist-tags': { bootstrap: '0.0.1' },
+                versions: { '0.0.1': { name, version: '0.0.1' } },
+            }),
+        )
+        .mockResolvedValueOnce(Response.json({ name, 'dist-tags': {} }))
+        .mockResolvedValueOnce(
+            Response.json({ name, 'dist-tags': { latest: '1.2.3' } }),
         )
         .mockResolvedValueOnce(new Response(null, { status: 401 }))
-    const name = '@rentnerkev/pdf'
     try {
-        expect(await lookupChannels(name)).toEqual({})
+        await expect(lookupChannels(name)).rejects.toThrow(
+            `Missing public npm package ${name}`,
+        )
+        expect(await lookupChannels(name)).toEqual({ latest: undefined })
+        await expect(lookupChannels(name)).rejects.toThrow(
+            'Missing verified bootstrap tag',
+        )
         expect(await lookupChannels(name)).toEqual({ latest: '1.2.3' })
         await expect(lookupChannels(name)).rejects.toThrow(
             'Registry channel lookup failed',
@@ -100,7 +148,7 @@ test('accepts the exact visible artifact and channel without waiting', async () 
     let pauses = 0
     await waitForPublication(
         expected,
-        async () => ({ published, latest: expected.version }),
+        async () => ({ available: true, published, latest: expected.version }),
         async () => {
             pauses++
         },
@@ -119,9 +167,9 @@ function readSnapshot(
 
 test('waits for version visibility and then channel propagation', async () => {
     const snapshots: RegistrySnapshot[] = [
-        { published: undefined, latest: '1.2.2' },
-        { published, latest: '1.2.2' },
-        { published, latest: expected.version },
+        { available: false, published: undefined, latest: '1.2.2' },
+        { available: true, published, latest: '1.2.2' },
+        { available: true, published, latest: expected.version },
     ]
     let reads = 0
     const pauses: number[] = []
@@ -155,7 +203,7 @@ test('keeps the visibility budget well inside the publish job timeout', () => {
         .jobs.publish['timeout-minutes']
     expect(typeof timeout).toBe('number')
     // Setup, the provenance upload and the polling requests need the rest.
-    expect(registryWaitMilliseconds + 20 * 60_000).toBeLessThanOrEqual(
+    expect(2 * registryWaitMilliseconds + 20 * 60_000).toBeLessThanOrEqual(
         (timeout as number) * 60_000,
     )
 })
@@ -169,6 +217,7 @@ test('rejects a conflicting immutable artifact immediately after an absent looku
             async () => {
                 reads++
                 return {
+                    available: false,
                     published:
                         reads === 1
                             ? undefined
@@ -196,7 +245,11 @@ test('bounds absent registry visibility without accepting a false success', asyn
             expected,
             async () => {
                 reads++
-                return { published: undefined, latest: undefined }
+                return {
+                    available: false,
+                    published: undefined,
+                    latest: undefined,
+                }
             },
             async (milliseconds) => {
                 pauses.push(milliseconds)
@@ -210,8 +263,8 @@ test('bounds absent registry visibility without accepting a false success', asyn
 test('publishes once and waits for the exact artifact and channel', async () => {
     const log = spyOn(console, 'log').mockImplementation(() => {})
     const snapshots: RegistrySnapshot[] = [
-        { published: undefined, latest: '1.2.2' },
-        { published, latest: expected.version },
+        { available: false, published: undefined, latest: '1.2.2' },
+        { available: true, published, latest: expected.version },
     ]
     let publishes = 0
     let reads = 0
@@ -236,10 +289,10 @@ test('accepts an earlier upload that npm shows only after a failed rerun publish
     const log = spyOn(console, 'log').mockImplementation(() => {})
     // A rerun sees 404 before publishing, but npm already holds the version.
     const snapshots: RegistrySnapshot[] = [
-        { published: undefined, latest: '1.2.2' },
-        { published: undefined, latest: '1.2.2' },
-        { published, latest: '1.2.2' },
-        { published, latest: expected.version },
+        { available: false, published: undefined, latest: '1.2.2' },
+        { available: false, published: undefined, latest: '1.2.2' },
+        { available: true, published, latest: '1.2.2' },
+        { available: true, published, latest: expected.version },
     ]
     let publishes = 0
     let reads = 0
@@ -283,7 +336,11 @@ test('reports the publish failure when no accepted upload appears', async () => 
                 },
                 async () => {
                     reads++
-                    return { published: undefined, latest: '1.2.2' }
+                    return {
+                        available: false,
+                        published: undefined,
+                        latest: '1.2.2',
+                    }
                 },
                 async (milliseconds) => {
                     pauses.push(milliseconds)
@@ -310,6 +367,7 @@ test('keeps the collision and channel checks after a failed publish', async () =
                 expected,
                 failPublish,
                 async () => ({
+                    available: false,
                     published: ++reads === 1 ? undefined : conflict,
                     latest: '1.2.2',
                 }),
@@ -322,7 +380,11 @@ test('keeps the collision and channel checks after a failed publish', async () =
             publishAndVerify(
                 expected,
                 failPublish,
-                async () => ({ published: undefined, latest: '1.2.4' }),
+                async () => ({
+                    available: false,
+                    published: undefined,
+                    latest: '1.2.4',
+                }),
                 async () => {},
             ),
         ).rejects.toThrow('older version')
@@ -332,7 +394,7 @@ test('keeps the collision and channel checks after a failed publish', async () =
             publishAndVerify(
                 expected,
                 failPublish,
-                async () => ({ published, latest: '1.2.2' }),
+                async () => ({ available: true, published, latest: '1.2.2' }),
                 async () => {},
             ),
         ).rejects.toThrow('did not become visible in time')

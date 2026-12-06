@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { NpmChannels, PublishedPackage } from './Types/registry.types.ts'
 import type {
     ExpectedArtifact,
@@ -5,7 +6,8 @@ import type {
 } from './Types/registry.types.ts'
 import { isRecord } from '../lib/runtime.ts'
 import { stableVersion } from './identity.ts'
-import { npmPackageName } from './packages.ts'
+import { maxTarballBytes, releasePackageNames } from './packages.ts'
+import { matchesReleaseProvenance } from './provenance.ts'
 
 async function registryResponse(
     url: string,
@@ -21,7 +23,7 @@ async function registryResponse(
 export function registryPackagePath(name: string): string {
     // Only public identities owned by this package suite can leave the runner.
     // File/event contents are never interpolated as an arbitrary registry path.
-    if (name !== npmPackageName)
+    if (!releasePackageNames.includes(name))
         throw new Error('Unexpected public registry package identity')
     return name.replaceAll('/', '%2F')
 }
@@ -31,6 +33,72 @@ export function registryVersion(version: string): string {
     if (parts.some((part) => !Number.isSafeInteger(part)))
         throw new Error('Registry version exceeds SemVer numeric limits')
     return parts.join('.')
+}
+
+function tarballUrl(name: string, version: string): string {
+    registryPackagePath(name)
+    return `https://registry.npmjs.org/${name}/-/${name.split('/')[1]}-${registryVersion(version)}.tgz`
+}
+
+export async function publicTarballAvailable(
+    expected: ExpectedArtifact,
+): Promise<boolean> {
+    const response = await fetch(tarballUrl(expected.name, expected.version), {
+        headers: { 'Cache-Control': 'no-cache' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(90_000),
+    })
+    if (response.status === 404) return false
+    if (!response.ok || !response.body)
+        throw new Error('Public npm tarball download failed')
+    const hash = createHash('sha512')
+    await consumeBody(response.body, maxTarballBytes, (chunk) =>
+        hash.update(chunk),
+    )
+    if (`sha512-${hash.digest('base64')}` !== expected.integrity)
+        throw new Error(
+            'Public npm tarball bytes differ from the tested artifact',
+        )
+    return true
+}
+
+async function consumeBody(
+    body: ReadableStream<Uint8Array>,
+    limit: number,
+    consume: (chunk: Uint8Array) => void,
+): Promise<void> {
+    const reader = body.getReader()
+    let bytes = 0
+    while (true) {
+        // oxlint-disable-next-line no-await-in-loop -- consume one bounded download in order
+        const { done, value } = await reader.read()
+        if (done) break
+        bytes += value.byteLength
+        if (bytes > limit) {
+            // oxlint-disable-next-line no-await-in-loop -- discard the rest of the response
+            await reader.cancel()
+            throw new Error(
+                'Public npm registry response exceeds the release size limit',
+            )
+        }
+        consume(value)
+    }
+}
+
+export async function publicProvenanceAvailable(
+    expected: ExpectedArtifact,
+    commit: string,
+): Promise<boolean> {
+    const response = await registryResponse(
+        `https://registry.npmjs.org/-/npm/v1/attestations/${registryPackagePath(expected.name)}@${registryVersion(expected.version)}`,
+    )
+    if (response.status === 404) return false
+    if (!response.ok || !response.body)
+        throw new Error('Public npm provenance download failed')
+    const chunks: Uint8Array[] = []
+    await consumeBody(response.body, 1024 * 1024, (chunk) => chunks.push(chunk))
+    const document: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    return matchesReleaseProvenance(document, expected, commit)
 }
 
 export async function lookupPackage(
@@ -49,7 +117,8 @@ export async function lookupPackage(
         typeof value.name !== 'string' ||
         typeof value.version !== 'string' ||
         !isRecord(value.dist) ||
-        typeof value.dist.integrity !== 'string'
+        typeof value.dist.integrity !== 'string' ||
+        value.dist.tarball !== tarballUrl(name, version)
     )
         throw new Error('Invalid registry package response')
     return {
@@ -80,15 +149,34 @@ export async function lookupChannels(name: string): Promise<NpmChannels> {
         `https://registry.npmjs.org/${registryPackagePath(name)}`,
         'application/vnd.npm.install-v1+json',
     )
-    if (response.status === 404) return {}
+    if (response.status === 404)
+        throw new Error(
+            `Missing public npm package ${name}; complete its maintainer bootstrap before publishing`,
+        )
     if (!response.ok) throw new Error('Registry channel lookup failed')
     const value: unknown = await response.json()
     const tags = isRecord(value) ? value['dist-tags'] : undefined
     if (
+        !isRecord(value) ||
+        value.name !== name ||
         !isRecord(tags) ||
         (tags.latest !== undefined && typeof tags.latest !== 'string')
     )
         throw new Error('Invalid registry channel response')
+    if (tags.latest === undefined) {
+        const bootstrap =
+            typeof tags.bootstrap === 'string' && isRecord(value.versions)
+                ? value.versions[registryVersion(tags.bootstrap)]
+                : undefined
+        if (
+            !isRecord(bootstrap) ||
+            bootstrap.name !== name ||
+            bootstrap.version !== tags.bootstrap
+        )
+            throw new Error(
+                `Missing verified bootstrap tag for npm package ${name}`,
+            )
+    }
     return { latest: tags.latest }
 }
 
@@ -115,8 +203,8 @@ async function pauseRegistry(milliseconds: number): Promise<void> {
     await new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 }
 
-// npm needed about 9 minutes to show the 64 MB 1.0.1 tarball. The budget
-// leaves room for larger packages and stays well inside the 60-minute job.
+// npm needed about 9 minutes to show the 64 MB 1.0.1 tarball. The platform batch and
+// the main package each get a separate visibility window within the job timeout.
 export const registryWaitMilliseconds = 25 * 60_000
 
 export function registryPollDelays(): number[] {
@@ -151,7 +239,12 @@ export async function waitForPublication(
             visible = true
         }
         assertChannelProgression(snapshot.latest, expected.version)
-        if (snapshot.published && snapshot.latest === expected.version) return
+        if (
+            snapshot.published &&
+            snapshot.latest === expected.version &&
+            snapshot.available
+        )
+            return
         if (delay !== undefined) await pause(delay)
     }
     /* eslint-enable no-await-in-loop */
@@ -162,28 +255,32 @@ export async function waitForPublication(
     )
 }
 
-async function readPublication(
+export async function readPublication(
     expected: ExpectedArtifact,
+    commit: string,
 ): Promise<RegistrySnapshot> {
-    const published = await lookupPackage(expected.name, expected.version)
-    const { latest } = await lookupChannels(expected.name)
-    return { published, latest }
-}
-
-export async function verifyPublication(
-    expected: ExpectedArtifact,
-): Promise<void> {
-    await waitForPublication(expected, () => readPublication(expected))
+    const [published, { latest }] = await Promise.all([
+        lookupPackage(expected.name, expected.version),
+        lookupChannels(expected.name),
+    ])
+    if (published) assertArtifactIdentity(published, expected)
+    assertChannelProgression(latest, expected.version)
+    const available =
+        !!published &&
+        (await publicProvenanceAvailable(expected, commit)) &&
+        latest === expected.version &&
+        (await publicTarballAvailable(expected))
+    return { published, latest, available }
 }
 
 export async function publishAndVerify(
     expected: ExpectedArtifact,
-    publish: () => void,
-    read: () => Promise<RegistrySnapshot> = () => readPublication(expected),
+    publish: () => void | Promise<void>,
+    read: () => Promise<RegistrySnapshot>,
     pause: (milliseconds: number) => Promise<void> = pauseRegistry,
 ): Promise<void> {
     try {
-        publish()
+        await publish()
     } catch (failure) {
         // A rerun can reach this point while npm still processes the upload of
         // an earlier attempt. Only the exact verified artifact and the latest

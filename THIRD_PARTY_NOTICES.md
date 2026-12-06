@@ -1,8 +1,8 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). The npm package `@rentnerkev/pdf` ships this notice and the Noto Sans files. Its bundled engines include Tailwind's default theme, hyphenation patterns, tiny-skia-path and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, tiny-skia-path and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
-The assembled npm tarball appends the Cargo dependency and license notices for the engine builds it contains.
+Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
 ## Noto Sans
 

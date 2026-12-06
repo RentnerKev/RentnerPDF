@@ -19,16 +19,17 @@ import {
     documentationFiles,
     legalFiles,
     nativeTarget,
+    nativePackageManifest,
     releasePackageManifest,
     thirdPartyNoticesFile,
     validRootManifest,
     wasmFiles,
 } from './packages.ts'
-import type { PackageIndexEntry } from './Types/packages.types.ts'
+import type { PackageIndexEntry, RootManifest } from './Types/packages.types.ts'
 import type { PackageIdentity } from './Types/release.types.ts'
 import { isPackedArtifacts } from './releaseValidation.ts'
 
-// Assembles a single npm tarball with the built engines and writes packages/index.json.
+// Assembles the JavaScript/WASM and available platform packages into one index.
 // It never publishes: publication is a separate, maintainer-approved step.
 
 interface Options {
@@ -115,22 +116,14 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
     if (!existsSync(join(dist, 'index.js')))
         throw new Error('Run bun run build:ts before assembling packages')
 
-    const nativeFiles = findFiles(
-        options.nativeDirectory,
-        /^rentnerpdf\..+\.node$/,
+    const bundledBinaries = selectNativeInputs(
+        raw,
+        findFiles(
+            options.nativeDirectory,
+            options.requireAll ? /\.node$/ : /^rentnerpdf\..+\.node$/,
+        ),
+        options.requireAll,
     )
-    const binaries = new Map(nativeFiles.map((path) => [basename(path), path]))
-    if (binaries.size !== nativeFiles.length)
-        throw new Error('Duplicate native build output')
-    const bundledBinaries = raw.napi.targets.flatMap((triple) => {
-        const target = nativeTarget(triple)
-        const file = binaryFileName(raw, target)
-        const source = binaries.get(file)
-        if (source) return [{ file, source, triple }]
-        if (options.requireAll)
-            throw new Error(`Missing native binary for ${target.name}`)
-        return []
-    })
     const wasmDirectory = options.wasmDirectory
     if (!wasmDirectory && options.requireAll)
         throw new Error('Missing --wasm output')
@@ -178,11 +171,22 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
             !source.endsWith('.node') &&
             relative(dist, source) !== join('wasm', 'pkg'),
     })
-    const engines = bundledBinaries.map(({ file, source, triple }) => {
-        const binary = join(directory, 'dist/native', file)
-        copyFileSync(source, binary)
-        return { target: triple, binary, inputsDirectory: dirname(source) }
-    })
+    const manual = readFileSync(join(root, thirdPartyNoticesFile), 'utf8')
+    const core = join(root, 'core')
+    const writeNotices = (
+        stage: string,
+        target: string,
+        binary: string,
+        source: string,
+    ) => {
+        const notices = appendEngineNotices(
+            manual,
+            core,
+            [{ target, binary, inputsDirectory: dirname(source) }],
+            options.requireAll,
+        )
+        writeFileSync(join(stage, thirdPartyNoticesFile), notices)
+    }
     if (bundledWasm.length > 0) {
         const wasm = join(directory, 'dist/wasm/pkg')
         mkdirSync(wasm, { recursive: true })
@@ -190,29 +194,56 @@ export function assemblePackages(options: Options): PackageIndexEntry[] {
             const binary = join(wasm, file)
             copyFileSync(source, binary)
             if (file.endsWith('.wasm'))
-                engines.push({
-                    target: wasmTarget,
-                    binary,
-                    inputsDirectory: dirname(source),
-                })
+                writeNotices(directory, wasmTarget, binary, source)
         }
-    }
-    const notices = appendEngineNotices(
-        readFileSync(join(root, thirdPartyNoticesFile), 'utf8'),
-        join(root, 'core'),
-        engines,
-        options.requireAll,
-    )
-    writeFileSync(join(directory, thirdPartyNoticesFile), notices)
+    } else writeFileSync(join(directory, thirdPartyNoticesFile), manual)
     writeManifest(directory, manifest)
     const { name, version } = raw
     const file = pack(directory, tarballs, { name, version })
     const index: PackageIndexEntry[] = [{ name, version, file, manifest }]
+    for (const { file: binaryName, source, target } of bundledBinaries) {
+        const platform = nativePackageManifest(raw, target)
+        const stage = join(options.outDirectory, 'stage', `pdf-${target.name}`)
+        mkdirSync(stage)
+        const binary = join(stage, binaryName)
+        copyFileSync(source, binary)
+        copyFileSync(join(root, 'LICENSE'), join(stage, 'LICENSE'))
+        writeNotices(stage, target.triple, binary, source)
+        writeManifest(stage, platform)
+        index.push({
+            name: platform.name,
+            version,
+            file: pack(stage, tarballs, platform),
+            manifest: platform,
+        })
+    }
     writeFileSync(
         join(options.outDirectory, 'index.json'),
         `${JSON.stringify(index, null, 4)}\n`,
     )
     return index
+}
+
+export function selectNativeInputs(
+    rootManifest: RootManifest,
+    paths: readonly string[],
+    requireAll: boolean,
+) {
+    const binaries = new Map(paths.map((path) => [basename(path), path]))
+    if (binaries.size !== paths.length)
+        throw new Error('Duplicate native build output')
+    const selected = rootManifest.napi.targets.flatMap((triple) => {
+        const target = nativeTarget(triple)
+        const file = binaryFileName(rootManifest, target)
+        const source = binaries.get(file)
+        if (source) return [{ file, source, target }]
+        if (requireAll)
+            throw new Error(`Missing native binary for ${target.name}`)
+        return []
+    })
+    if (requireAll && binaries.size !== selected.length)
+        throw new Error('Unexpected native build output')
+    return selected
 }
 
 if (isMain(import.meta.url)) {

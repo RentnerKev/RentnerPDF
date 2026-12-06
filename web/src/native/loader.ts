@@ -1,3 +1,4 @@
+import host from '#rentnerpdf-native'
 import { linuxUsesMusl } from './linux-libc.ts'
 
 /** Exports of the native Node-API module, typed by the generated declarations. */
@@ -11,60 +12,8 @@ export interface NativeLoadOptions {
     target?: string | undefined
 }
 
-/**
- * Literal URLs keep each bundled binary visible to server file tracers;
- * `@vite-ignore` keeps bundlers from copying them into client output,
- * where a native addon never loads.
- */
-function bundledBinary(id: string): URL {
-    switch (id) {
-        case 'win32-x64-msvc':
-            return new URL(
-                /* @vite-ignore */ './rentnerpdf.win32-x64-msvc.node',
-                import.meta.url,
-            )
-        case 'win32-arm64-msvc':
-            return new URL(
-                /* @vite-ignore */ './rentnerpdf.win32-arm64-msvc.node',
-                import.meta.url,
-            )
-        case 'linux-x64-gnu':
-            return new URL(
-                /* @vite-ignore */ './rentnerpdf.linux-x64-gnu.node',
-                import.meta.url,
-            )
-        case 'linux-x64-musl':
-            return new URL(
-                /* @vite-ignore */ './rentnerpdf.linux-x64-musl.node',
-                import.meta.url,
-            )
-        case 'linux-arm64-gnu':
-            return new URL(
-                /* @vite-ignore */ './rentnerpdf.linux-arm64-gnu.node',
-                import.meta.url,
-            )
-        case 'linux-arm64-musl':
-            return new URL(
-                /* @vite-ignore */ './rentnerpdf.linux-arm64-musl.node',
-                import.meta.url,
-            )
-        default:
-            throw new Error(`No bundled native binary for ${id}`)
-    }
-}
-
-let hostRequire: NodeJS.Require | undefined
-
-function loadHostModule(path: URL | string): NativeBinding {
-    hostRequire ??= process
-        .getBuiltinModule('module')
-        .createRequire(import.meta.url)
-    return hostRequire(
-        typeof path === 'string'
-            ? path
-            : process.getBuiltinModule('url').fileURLToPath(path),
-    ) as NativeBinding
-}
+const nativeTargetPattern =
+    /^(?:win32-(?:x64|arm64)-msvc|linux-(?:x64|arm64)-(?:gnu|musl))$/
 
 let cachedBinding: NativeBinding | undefined
 
@@ -84,8 +33,8 @@ export function nativeTargetName(
 }
 
 /**
- * Loads an explicit library path first, then the matching binary next to this
- * loader, whether built locally or installed from npm.
+ * Loads an explicit library path first, then the matching optional platform
+ * package, then a local binary next to this loader.
  */
 export function loadNativeBinding(
     options: NativeLoadOptions = {},
@@ -98,7 +47,7 @@ export function loadNativeBinding(
     const failures: unknown[] = []
     if (libraryPath) {
         try {
-            return loadHostModule(libraryPath)
+            return host.loadLibrary(libraryPath)
         } catch (error) {
             failures.push(error)
         }
@@ -111,15 +60,21 @@ export function loadNativeBinding(
             arch,
             platform === 'linux' && linuxUsesMusl(),
         )
-    if (target) {
+    const supportedTarget = target && nativeTargetPattern.test(target)
+    if (supportedTarget) {
         try {
-            return loadHostModule(bundledBinary(target))
+            return host.loadOptionalBinding(target)
+        } catch (error) {
+            failures.push(error)
+        }
+        try {
+            return host.loadLocalBinding(target)
         } catch (error) {
             failures.push(error)
         }
     }
-    const message = target
-        ? `Cannot load rentnerpdf.${target}.node from @rentnerkev/pdf. Reinstall the package or build the native binding from source.`
+    const message = supportedTarget
+        ? `Cannot load rentnerpdf.${target}.node. Install @rentnerkev/pdf-${target} via optional dependencies or build from source.`
         : `RentnerPDF has no native binding for ${platform}-${arch}. Use the bundled WebAssembly backend (\`backend: 'auto'\` or \`'wasm'\`).`
     throw new Error(message, { cause: failures })
 }

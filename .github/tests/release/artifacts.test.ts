@@ -16,6 +16,8 @@ import {
 } from '../../scripts/release/artifacts.ts'
 import {
     releasePackageManifest,
+    nativePackageManifest,
+    nativeTarget,
     thirdPartyNoticesFile,
     validRootManifest,
 } from '../../scripts/release/packages.ts'
@@ -33,8 +35,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
     try {
         mkdirSync(tarballs)
         const expected = releasePackageManifest(manifest)
-        const name = expected.name
-        const version = expected.version
+        const { name, version } = manifest
         const file = `rentnerkev-pdf-${version}.tgz`
         const index = [{ name, version, file, manifest: expected }]
         const bundle = join(tarballs, file)
@@ -73,12 +74,6 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/fonts/sources.json',
             'dist/native/binding.generated.d.ts',
             'dist/wasm/binding.generated.d.ts',
-            'dist/native/rentnerpdf.win32-x64-msvc.node',
-            'dist/native/rentnerpdf.win32-arm64-msvc.node',
-            'dist/native/rentnerpdf.linux-x64-gnu.node',
-            'dist/native/rentnerpdf.linux-x64-musl.node',
-            'dist/native/rentnerpdf.linux-arm64-gnu.node',
-            'dist/native/rentnerpdf.linux-arm64-musl.node',
             'dist/wasm/pkg/rentnerpdf_wasm.js',
             'dist/wasm/pkg/rentnerpdf_wasm.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
@@ -89,21 +84,55 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         )
         const noticePath = `package/${thirdPartyNoticesFile}`
         const manual = readFileSync(thirdPartyNoticesFile, 'utf8')
-        const notices = [
-            manual,
-            '## Bundled Cargo dependencies',
-            '',
-            ...manifest.napi.targets.map(
-                (target) => `| \`${target}\` | \`release\` |`,
-            ),
-            `| \`${wasmTarget}\` | \`wasm-release\` |`,
-            '',
-            '### Cargo license text 1',
-            '',
-            '    License text',
-        ].join('\n')
+        const noticesFor = (target: string, profile: string) =>
+            [
+                manual,
+                '## Bundled Cargo dependencies',
+                '',
+                `| \`${target}\` | \`${profile}\` |`,
+                '',
+                '### Cargo license text 1',
+                '',
+                '    License text',
+            ].join('\n')
+        const notices = noticesFor(wasmTarget, 'wasm-release')
         contents[noticePath] = notices
+        contents['package/LICENSE'] = readFileSync('LICENSE', 'utf8')
         contents['package/package.json'] = JSON.stringify(expected)
+        const platforms = await Promise.all(
+            manifest.napi.targets.map(async (triple) => {
+                const platform = nativePackageManifest(
+                    manifest,
+                    nativeTarget(triple),
+                )
+                const filename = `${platform.name.slice(1).replace('/', '-')}-${version}.tgz`
+                const platformContents = {
+                    'package/package.json': JSON.stringify(platform),
+                    'package/LICENSE': contents['package/LICENSE']!,
+                    [noticePath]: noticesFor(triple, 'release'),
+                    [`package/${platform.main}`]: 'native engine',
+                }
+                await Bun.Archive.write(
+                    join(tarballs, filename),
+                    platformContents,
+                    { compress: 'gzip' },
+                )
+                return {
+                    entry: {
+                        name: platform.name,
+                        version,
+                        file: filename,
+                        manifest: platform,
+                    },
+                    contents: platformContents,
+                }
+            }),
+        )
+        index.push(...platforms.map(({ entry }) => entry))
+        writeFileSync(indexPath, JSON.stringify(index.slice(0, -1)))
+        expect(() =>
+            inspectReleaseArtifacts(directory, commit, manifest),
+        ).toThrow('all six native tarballs')
         writeFileSync(indexPath, JSON.stringify(index))
         for (const missing of [
             'dist/jsx-runtime.js',
@@ -117,7 +146,6 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/binding.generated.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm.d.ts',
-            'dist/native/rentnerpdf.linux-arm64-musl.node',
             thirdPartyNoticesFile,
         ]) {
             const { [`package/${missing}`]: _missing, ...incomplete } = contents
@@ -151,6 +179,38 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         ).toThrow(`Missing packaged third-party notices for ${wasmTarget}`)
 
         await Bun.Archive.write(bundle, contents, { compress: 'gzip' })
+        await Bun.Archive.write(
+            bundle,
+            { ...contents, 'package/dist/native/extra.node': 'unexpected' },
+            { compress: 'gzip' },
+        )
+        expect(() =>
+            inspectReleaseArtifacts(directory, commit, manifest),
+        ).toThrow('Unexpected files')
+        await Bun.Archive.write(bundle, contents, { compress: 'gzip' })
+        const firstPlatform = platforms[0]!
+        const platformPath = join(tarballs, firstPlatform.entry.file)
+        const {
+            [`package/${firstPlatform.entry.manifest.main}`]: _binary,
+            ...withoutBinary
+        } = firstPlatform.contents
+        await Bun.Archive.write(platformPath, withoutBinary, {
+            compress: 'gzip',
+        })
+        expect(() =>
+            inspectReleaseArtifacts(directory, commit, manifest),
+        ).toThrow('Missing release package file')
+        await Bun.Archive.write(
+            platformPath,
+            { ...firstPlatform.contents, 'package/dist/index.js': 'extra' },
+            { compress: 'gzip' },
+        )
+        expect(() =>
+            inspectReleaseArtifacts(directory, commit, manifest),
+        ).toThrow('Unexpected files')
+        await Bun.Archive.write(platformPath, firstPlatform.contents, {
+            compress: 'gzip',
+        })
         const { receipt } = inspectReleaseArtifacts(directory, commit, manifest)
         writeFileSync(
             join(directory, 'verification.json'),
@@ -158,7 +218,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         )
         const artifacts = verifyReleaseArtifacts(directory, commit, manifest)
         const [verified] = artifacts
-        expect(artifacts).toHaveLength(1)
+        expect(artifacts).toHaveLength(7)
         assert.ok(verified)
         expect(verified.name).toBe('@rentnerkev/pdf')
         expect(() =>
@@ -187,4 +247,4 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
     } finally {
         rmSync(directory, { recursive: true, force: true })
     }
-})
+}, 30_000)

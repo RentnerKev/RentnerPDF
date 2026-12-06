@@ -125,3 +125,23 @@ test('rejects engine code in a page, a worker without the engine and missing fil
         }
     }
 })
+
+test('rejects native package imports and addon assets in the browser build', () => {
+    const output = build({
+        'index-a1.js': 'usePdf()',
+        'pdf.worker-b2.js': 'rentnerpdf_wasm',
+    })
+    try {
+        const worker = join(output.dist, 'assets/pdf.worker-b2.js')
+        writeFileSync(
+            worker,
+            'rentnerpdf_wasm; require("@rentnerkev/pdf-linux-x64-gnu")',
+        )
+        expect(() => checkBuild(output.dist)).toThrow('assets/pdf.worker-b2.js')
+        writeFileSync(worker, 'rentnerpdf_wasm')
+        writeFileSync(join(output.dist, 'rentnerpdf/addon.node'), '')
+        expect(() => checkBuild(output.dist)).toThrow('rentnerpdf/addon.node')
+    } finally {
+        output.remove()
+    }
+})

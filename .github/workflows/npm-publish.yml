@@ -63,7 +63,8 @@ jobs:
         name: Publish with npm Trusted Publishing
         needs: [source, platforms, audit]
         runs-on: ubuntu-latest
-        timeout-minutes: 60
+        # Native packages and then the main package each have a 25-minute visibility window.
+        timeout-minutes: 75
         environment: npm-publish
         permissions:
             contents: read

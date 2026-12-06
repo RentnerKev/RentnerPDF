@@ -91,4 +91,13 @@ describe('loadNativeBinding', () => {
             loadNativeBinding({ libraryPath: '', target: '' }),
         ).toThrow('no native binding')
     })
+
+    test('rejects unknown targets before trying package or file paths', () => {
+        expect(() =>
+            loadNativeBinding({
+                libraryPath: '',
+                target: '../linux-x64-gnu',
+            }),
+        ).toThrow('no native binding')
+    })
 })

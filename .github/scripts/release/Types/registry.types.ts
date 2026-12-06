@@ -4,14 +4,18 @@ export interface ExpectedArtifact extends PackageIdentity {
     integrity: string
 }
 
+export interface ReleaseArtifact extends ExpectedArtifact {
+    tarball: string
+}
+
 export interface RegistrySnapshot {
     published: PublishedPackage | undefined
     latest: string | undefined
+    available: boolean
 }
 
 export interface PublishedPackage extends PackageIdentity {
     dist: { integrity: string }
-    gitHead?: string
 }
 
 export interface NpmChannels {

@@ -27,13 +27,7 @@ import {
     stagePackages,
     type StagedPackages,
 } from './staged-fixture.ts'
-import {
-    checkTracedPackage,
-    megabytes,
-    outputFiles,
-    packageFiles,
-    type TracedPackage,
-} from './traced-package.ts'
+import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 
 // Framework consumer check (D-23): installs the staged packages from the
 // local registry into a Vite/Nitro app (the committed TanStack Start
@@ -41,9 +35,9 @@ import {
 // Nitro preset, and checks that
 // - the client bundle contains no part of the engine, also with a client
 //   page that evaluates components from the package root,
-// - the server output carries RentnerPDF, its native addon, its fonts and
-//   a single React, and runs on its own outside the project,
-// - the PDF route answers with a PDF from the native engine,
+// - the server output carries RentnerPDF, its host's native package, its
+//   fonts and the WebAssembly engine, as well as a single React,
+// - the relocated fixture renders a PDF with each engine,
 // - with --dev, the Vite dev server renders the same route,
 // - and, in the fixture, the Vite plugin rejects a client page that
 //   renders with the engine.
@@ -99,13 +93,16 @@ export function parseFrameworkOptions(
 }
 
 /** Patterns that only the engine, its loaders or its fonts match. */
+export const nativeImport =
+    /@rentnerkev[/+]pdf-(?:linux|win32)-[\w-]+|rentnerpdf\.[\w-]+\.node/
+
 export const engineMarkers: readonly RegExp[] = [
     /NativeEngine/,
     /renderMarkup/,
     /rentnerpdf_wasm/,
     // The native addons' file names; the JSX runtime's
     // `Symbol.for('rentnerpdf.element')` keys belong in client code.
-    /rentnerpdf\.[\w-]+\.node/,
+    nativeImport,
     /NotoSans/,
 ]
 
@@ -116,7 +113,7 @@ export function clientLeaks(
     return clientFiles.flatMap(({ path, text }) => {
         if (path.endsWith('.node')) return [`${path}: native addon`]
         const found = engineMarkers
-            .map((marker) => marker.exec(text)?.[0])
+            .map((marker) => marker.exec(text)?.[0] ?? marker.exec(path)?.[0])
             .find((match) => match !== undefined)
         return found === undefined ? [] : [`${path}: ${found}`]
     })
@@ -229,22 +226,27 @@ async function serve(
     port: number,
     options: FrameworkSmokeOptions,
     label: string,
+    checkWasm = false,
 ): Promise<void> {
     const child = spawn(program, [...args], { cwd, env, stdio: 'inherit' })
     try {
         const origin = `http://127.0.0.1:${port}`
         await waitForServer(`${origin}/`, child, 120_000)
         await checkPdf(`${origin}${options.route}`, options.pages, label)
+        if (checkWasm)
+            await checkPdf(
+                `${origin}${options.route}?backend=wasm`,
+                options.pages,
+                `${label} with WebAssembly`,
+                'wasm',
+            )
     } finally {
         await stopProcess(child)
     }
 }
 
-/**
- * Checks what the build put into `.output` before it runs anywhere; with
- * `only`, the output may hold no native binding but that target's.
- */
-function checkOutput(output: string, preset: Preset, only?: string): void {
+/** Checks the contents of the relocated build. */
+function checkOutput(output: string, preset: Preset): void {
     const leaks = clientLeaks(
         outputFiles(join(output, 'public')).map(({ path }) => ({
             path: relative(output, path),
@@ -265,13 +267,10 @@ function checkOutput(output: string, preset: Preset, only?: string): void {
         throw new Error(
             `${preset}: the server output lacks ${missing.join(', ')} (is React kept external?)`,
         )
-    let traced: TracedPackage
+    const host = hostTargetName()
+    let bytes: number
     try {
-        traced = checkTracedPackage(
-            packageFiles(outputFiles(modules)),
-            hostTargetName(),
-            only,
-        )
+        bytes = checkTracedPackage(outputFiles(join(output, 'server')), host)
     } catch (error) {
         throw new Error(
             `${preset}: ${error instanceof Error ? error.message : String(error)} (is @rentnerkev/pdf kept external?)`,
@@ -279,7 +278,7 @@ function checkOutput(output: string, preset: Preset, only?: string): void {
         )
     }
     console.log(
-        `ok: ${preset} output with ${traced.targets.join(', ')}; @rentnerkev/pdf ${megabytes(traced.bytes)}`,
+        `ok: ${preset} output with @rentnerkev/pdf-${host}; RentnerPDF packages ${megabytes(bytes)}`,
     )
 }
 
@@ -362,13 +361,6 @@ export async function frameworkSmoke(
         const vite = viteBin(project)
         for (const [index, preset] of options.presets.entries()) {
             const runtime = presetRuntime(preset)
-            // The fixture's node-server output keeps only the host's native
-            // binding (its vite.config.ts reads RENTNERPDF_NATIVE_TARGET);
-            // the bun output keeps all of them.
-            const only =
-                prepared.temporary && preset === 'node-server'
-                    ? hostTargetName()
-                    : undefined
             rmSync(join(project, '.output'), { recursive: true, force: true })
             // oxlint-disable-next-line no-await-in-loop -- presets build one after another into the same .output
             await run(
@@ -378,9 +370,6 @@ export async function frameworkSmoke(
                 {
                     ...env,
                     NITRO_PRESET: preset,
-                    ...(only === undefined
-                        ? {}
-                        : { RENTNERPDF_NATIVE_TARGET: only }),
                 },
             )
             // The fixture's routeTree.gen.ts comes from the first build.
@@ -395,13 +384,14 @@ export async function frameworkSmoke(
                     project,
                     env,
                 )
-            checkOutput(join(project, '.output'), preset, only)
             // Run the output away from the project, as a deployment would.
             const deployed = mkdtempSync(join(tmpdir(), 'rentnerpdf-output-'))
             temporary.push(deployed)
             cpSync(join(project, '.output'), join(deployed, '.output'), {
                 recursive: true,
+                verbatimSymlinks: true,
             })
+            checkOutput(join(deployed, '.output'), preset)
             // oxlint-disable-next-line no-await-in-loop -- one server at a time
             const port = await freePort()
             // oxlint-disable-next-line no-await-in-loop -- one server at a time
@@ -418,6 +408,7 @@ export async function frameworkSmoke(
                 port,
                 options,
                 `${preset} output on ${runtime}`,
+                prepared.temporary,
             )
         }
         if (options.dev) {

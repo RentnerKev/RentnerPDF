@@ -1,6 +1,6 @@
 # TanStack Start
 
-A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. Verified with TanStack Start 1.169.7, React 19.3.1, Vite 8.3.8, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5: in CI on Linux and Windows with the fixture in [`.github/fixtures/tanstack-start`](../../.github/fixtures/tanstack-start) (Nitro `node-server` output with only the host's native binding and `bun` output with all of them, each run away from the project, and `vite dev`).
+A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. The [fixture](../../.github/fixtures/tanstack-start) tests TanStack Start 1.169.7, React 19.3.1, Vite 8.3.8, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5 on Linux and Windows. CI runs both Nitro presets away from the project with the matching native package and WebAssembly, and checks `vite dev`.
 
 ## Install
 
@@ -234,20 +234,7 @@ export const getInvoicePdf = createServerFn({ method: 'GET' })
 
 ## Deployment
 
-- Run `vite build` with the preset you deploy (`node-server`, `bun`, or `NITRO_PRESET=…`) on the deployment platform. `NITRO_PRESET` applies only when the config sets no `preset`.
-- RentnerPDF's loader names all six bundled `.node` binaries, so Nitro's file tracing copies every one of them into `.output/server/node_modules`. For a single-target deployment, leave out the other five with the tracer's `ignore` option. The output keeps the deployment's binary, the fonts and the WebAssembly fallback; CI checks this with the `node-server` output on Linux and Windows. The binding names are listed in the [Next.js recipe](nextjs.md#smaller-serverless-output).
-
-    ```ts
-    // Deploys to linux-x64-gnu: drop the other native bindings.
-    const otherBindings =
-        /@rentnerkev[\\/]pdf[\\/]dist[\\/]native[\\/]rentnerpdf\.(?!linux-x64-gnu\.node$)[\w-]+\.node$/
-
-    nitro({
-        traceOpts: { nft: { ignore: (path) => otherBindings.test(path) } },
-    })
-    ```
-
-    If the kept binary does not match the server, the default `backend: 'auto'` falls back to the slower WebAssembly engine with a console warning.
+- Install dependencies and run `vite build` on the deployment platform with its preset (`node-server`, `bun`, or `NITRO_PRESET=…`). `NITRO_PRESET` applies only when the config sets no `preset`. Nitro traces the installed platform package, fonts and WebAssembly into `.output/server/node_modules`.
 
 - Run each output with its own runtime: `node-server` with Node.js, `bun` with Bun. The plugin keeps `react-dom` external, and Bun resolves `react-dom/server` to `server.bun.js`, which the `node-server` output does not contain (`Cannot find package 'react-dom'`).
 - Cloudflare and other edge presets are not supported yet (see [Cloudflare Workers](cloudflare-workers.md)).
