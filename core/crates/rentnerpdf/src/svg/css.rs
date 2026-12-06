@@ -12,8 +12,7 @@
 
 use std::collections::HashMap;
 
-use roxmltree::{Document, Node, NodeId};
-
+use super::xml::{Document, Node, NodeId};
 use crate::style::{CssValueSyntax, split_top_level_with};
 
 /// Element × selector term steps the matching may take.

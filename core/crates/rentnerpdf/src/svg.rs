@@ -2,8 +2,8 @@
 //! the display list (D-20), drawn by the PDF writer as PDF paths, shadings,
 //! clip paths, images and real text.
 //!
-//! - **Parsing:** roxmltree reads the XML with DTDs disabled. Path data,
-//!   transforms, lengths, colors, paints and the CSS subset (`style`
+//! - **Parsing:** The XML reader bounds nodes, elements and nesting and
+//!   disables DTDs. Path data, transforms, lengths, colors, paints and the CSS subset (`style`
 //!   attributes and `<style>` sheets with type, class, id and universal
 //!   selectors and the descendant and child combinators) have own parsers.
 //! - **Features:** `svg` (also nested) with `viewBox` and
@@ -36,17 +36,17 @@ mod style;
 mod text;
 mod transform;
 mod tree;
+mod xml;
 
 #[cfg(test)]
 mod tests;
-
-use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::cancel::CancelToken;
 use crate::display::{Drawing, VectorOp};
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 use crate::text::TextContext;
+use xml::{Document, Node, NodeId};
 
 pub(crate) use transform::AspectRatio;
 
@@ -211,7 +211,7 @@ pub(crate) fn convert(
     )
 }
 
-type Matches<'a> = std::collections::HashMap<roxmltree::NodeId, Vec<css::Declaration<'a>>>;
+type Matches<'a> = std::collections::HashMap<NodeId, Vec<css::Declaration<'a>>>;
 
 self_cell::self_cell! {
     struct GlyphXml {
@@ -294,7 +294,7 @@ impl PreparedGlyph {
         let source = self.borrow_owner();
         let analysis = &source.analysis;
         let budget = element_budget(limits, Some(remaining));
-        check_reserve(analysis.symbols, budget)?;
+        check_xml_symbols(analysis.symbols, budget)?;
         if analysis.nodes > (budget * 4) as usize || analysis.elements + analysis.rules > budget {
             return Err(too_complex(limits));
         }
@@ -334,14 +334,16 @@ fn element_budget(limits: &Limits, remaining: Option<&GlyphBudget>) -> u64 {
     remaining.map_or(limit, |remaining| limit.min(remaining.elements)) as u64
 }
 
-fn check_reserve(symbols: usize, budget: u64) -> Result<(), Error> {
-    let reserve_limit = (budget as usize * 8).clamp(256, MAX_ELEMENTS);
-    if symbols > reserve_limit {
+fn xml_symbol_limit(budget: u64) -> usize {
+    (budget as usize * 8).clamp(256, MAX_ELEMENTS)
+}
+
+fn check_xml_symbols(symbols: usize, budget: u64) -> Result<(), Error> {
+    let limit = xml_symbol_limit(budget);
+    if symbols > limit {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
-            format!(
-                "the SVG XML parser would reserve more than {reserve_limit} node and attribute entries"
-            ),
+            format!("the SVG XML parser allows at most {limit} node and attribute markers"),
         ));
     }
     Ok(())
@@ -359,36 +361,41 @@ fn parse<'a>(
     }
     let markup =
         std::str::from_utf8(source).map_err(|_| unsupported("the SVG is not UTF-8 text"))?;
-    // roxmltree reserves from literal '<' and '=' counts, even inside text or
-    // comments. Allow ordinary SVG attributes and punctuation, but bound both
-    // reservations before the XML parser allocates its document.
-    let reserve_limit = (budget as usize * 8).clamp(256, MAX_ELEMENTS);
+    // Keep the markup budget for nodes and attributes, including literal
+    // markers in comments and text, before allocating the XML tree.
     let symbols = source
         .iter()
         .filter(|&&byte| matches!(byte, b'<' | b'='))
-        .take(reserve_limit + 1)
+        .take(xml_symbol_limit(budget) + 1)
         .count();
-    check_reserve(symbols, budget)?;
-    let document = Document::parse_with_options(
+    check_xml_symbols(symbols, budget)?;
+    let document = xml::parse(
         markup,
-        ParsingOptions {
-            allow_dtd: false,
-            nodes_limit: (budget * 4) as u32,
-            ..ParsingOptions::default()
+        xml::Limits {
+            nodes: (budget * 4) as usize,
+            elements: budget as usize,
+            depth: MAX_DEPTH as usize,
         },
     )
     .map_err(|error| match error {
-        roxmltree::Error::NodesLimitReached => too_complex(limits),
+        xml::Error::NodeLimit | xml::Error::ElementLimit => too_complex(limits),
+        xml::Error::DepthLimit => too_deep(),
         error => unsupported(format!("the SVG is not valid XML: {error}")),
     })?;
-    let root = document.root_element();
-    if !root.has_tag_name((tree::SVG_NS, "svg")) {
+    let root = svg_root(&document)?;
+    if !tree::is_svg(root) || root.tag_name().name() != "svg" {
         return Err(unsupported(format!(
             "the asset is not an SVG: its root element is <{}> instead of <svg> in the SVG namespace",
             root.tag_name().name()
         )));
     }
     Ok((document, symbols))
+}
+
+fn svg_root<'a, 'input>(document: &'a Document<'input>) -> Result<Node<'a, 'input>, Error> {
+    document
+        .root_element()
+        .ok_or_else(|| unsupported("the SVG is not valid XML: missing root element"))
 }
 
 struct Analysis {
@@ -398,7 +405,7 @@ struct Analysis {
     nodes: usize,
     symbols: usize,
     sheets: Vec<String>,
-    ids: std::collections::HashMap<Box<str>, roxmltree::NodeId>,
+    ids: std::collections::HashMap<Box<str>, NodeId>,
     warnings: Vec<&'static str>,
     glyph_text: bool,
 }
@@ -410,31 +417,18 @@ fn analyze(
     budget: u64,
     symbols: usize,
 ) -> Result<Analysis, Error> {
-    let nodes = document.descendants().count();
-    let mut depths = vec![0_u32; nodes];
-    let (mut elements, mut depth) = (0_u64, 0_u32);
+    let nodes = document.descendants().len();
+    let elements = document.element_count() as u64;
+    let depth = document.max_depth() as u32;
     let mut ids = std::collections::HashMap::new();
     let mut sheet_nodes = Vec::new();
     let mut warnings = Vec::new();
     let mut glyph_text = false;
     for node in document.descendants() {
-        if node.is_element() {
-            let parent = node
-                .parent()
-                .and_then(|parent| depths.get(parent.id().get_usize()))
-                .copied()
-                .unwrap_or(0);
-            let own = parent.saturating_add(1);
-            if let Some(slot) = depths.get_mut(node.id().get_usize()) {
-                *slot = own;
-            }
-            elements += 1;
-            depth = depth.max(own);
-            if let Some(id) = node.attribute("id")
-                && !ids.contains_key(id)
-            {
-                ids.insert(id.into(), node.id());
-            }
+        if let Some(id) = node.attribute("id")
+            && !ids.contains_key(id)
+        {
+            ids.insert(id.into(), node.id());
         }
         if node.pi().is_some_and(|pi| pi.target == "xml-stylesheet") {
             markup_warning(&mut warnings, EXTERNAL_REFERENCE_WARNING);
@@ -466,12 +460,6 @@ fn analyze(
         {
             markup_warning(&mut warnings, EXTERNAL_REFERENCE_WARNING);
         }
-    }
-    if depth > MAX_DEPTH {
-        return Err(too_deep());
-    }
-    if elements > budget {
-        return Err(too_complex(limits));
     }
     // Rules count as elements, an upper bound from the braces before the
     // sheets are parsed.
@@ -543,7 +531,7 @@ fn draw(
     if let Some((_, remaining)) = &mut glyph {
         remaining.elements -= (analysis.elements + analysis.rules) as usize;
     }
-    let root = document.root_element();
+    let root = svg_root(document)?;
     let color = glyph.as_ref().map_or(color::Color::BLACK, |(glyph, _)| {
         color::Color::Rgba(glyph.color, 1.0)
     });

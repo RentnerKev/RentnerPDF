@@ -11,8 +11,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use roxmltree::{Node, NodeId};
-
 use super::image::{self, Skipped};
 use super::number::{Length, Unit, absolute_factor, parse_length};
 use super::paint::{Gradients, is_gradient_element, is_pattern};
@@ -22,6 +20,7 @@ use super::transform::{
     AspectRatio, Matrix, ViewBox, parse_aspect_ratio, parse_view_box, view_box_transform,
 };
 use super::tree::{Tree, href, is_svg, local_id};
+use super::xml::{Node, NodeId};
 use super::{
     ANIMATION_WARNING, ConversionContext, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH, MAX_PATH_SEGMENTS,
     Rect, SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex, too_deep,
@@ -146,7 +145,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             segments_left: MAX_PATH_SEGMENTS,
             text_bytes: context.limits.max_text_bytes,
             warnings: Vec::new(),
-            active: vec![false; tree.document.descendants().count()],
+            active: vec![false; tree.document.descendants().len()],
             paths: HashMap::new(),
             gradients: Gradients::default(),
             remaining_pixels,

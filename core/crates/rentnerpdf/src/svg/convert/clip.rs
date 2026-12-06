@@ -4,8 +4,6 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use roxmltree::{Node, NodeId};
-
 use super::{Axis, Clipping, Converter, Instance, Kind, Placement, Visit, push_transform};
 use crate::display::{
     Drawing, FillRule, Paint, PathItem, Segment, VectorClip, VectorFill, VectorOp, VectorPath,
@@ -15,6 +13,7 @@ use crate::svg::path;
 use crate::svg::style::Style;
 use crate::svg::transform::Matrix;
 use crate::svg::tree::{href, is_svg, local_id};
+use crate::svg::xml::{Node, NodeId};
 use crate::svg::{
     EXTERNAL_REFERENCE_WARNING, MAX_CLIP_DEPTH, MAX_DEPTH, Rect, Viewport, cycle, too_deep,
 };
