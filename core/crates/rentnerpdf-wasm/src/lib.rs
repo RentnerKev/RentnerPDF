@@ -12,7 +12,9 @@ use rentnerpdf::ir::DataChannel;
 use rentnerpdf::{Error, ErrorCode, InputFormat, RenderInput};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use values::{BufferSource, JsResult, Report, invalid, read_sized, report_output, report_warnings, to_js};
+use values::{
+    BufferSource, JsResult, Report, invalid, read_sized, report_output, report_warnings, to_js,
+};
 
 /// The version of the RentnerPDF engine, read into `Engine.version`.
 #[wasm_bindgen(js_name = engineVersion)]
@@ -375,7 +377,12 @@ impl Engine {
         buffers: &BufferSource,
         channel: Option<Vec<f64>>,
     ) -> JsResult<Vec<u8>> {
-        let input = self.read_input(lengths, buffers, InputFormat::Markup, markup_channel(channel)?)?;
+        let input = self.read_input(
+            lengths,
+            buffers,
+            InputFormat::Markup,
+            markup_channel(channel)?,
+        )?;
         self.inner.render(input).map_err(to_js)
     }
 
@@ -388,7 +395,12 @@ impl Engine {
         channel: Option<Vec<f64>>,
         report: &Report,
     ) -> JsResult<Vec<u8>> {
-        let input = self.read_input(lengths, buffers, InputFormat::Markup, markup_channel(channel)?)?;
+        let input = self.read_input(
+            lengths,
+            buffers,
+            InputFormat::Markup,
+            markup_channel(channel)?,
+        )?;
         report_output(report, self.inner.render_detailed(input).map_err(to_js)?)
     }
 }
@@ -436,7 +448,9 @@ impl Engine {
             .map_err(to_js)?;
         if let Some(channel) = &channel {
             channel
-                .check_buffers(asset_lengths.len(), |index| asset_lengths.get(index).map(length))
+                .check_buffers(asset_lengths.len(), |index| {
+                    asset_lengths.get(index).map(length)
+                })
                 .map_err(to_js)?;
         }
 

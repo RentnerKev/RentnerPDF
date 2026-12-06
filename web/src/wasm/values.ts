@@ -174,7 +174,10 @@ function channelIndices(channel: DataChannel | null | undefined) {
         try {
             value = Reflect.get(channel, key)
         } catch {
-            throw engineError('INVALID_DOCUMENT', 'the channel must be an object')
+            throw engineError(
+                'INVALID_DOCUMENT',
+                'the channel must be an object',
+            )
         }
         if (value === undefined) continue
         if (
@@ -279,10 +282,13 @@ export function instantiateEngine(
         return instantiateLegacy(legacyBinding(binding), options, fonts)
     }
     const limit = options.maxFontBytes
-    const defaults = Uint8Array.from(fonts, ([, isDefault]) => Number(isDefault))
+    const defaults = Uint8Array.from(fonts, ([, isDefault]) =>
+        Number(isDefault),
+    )
     const engine = binding.Engine.withFonts(options, defaults, {
         // Check each font as Rust reads it, in registration order.
-        read: (index) => prepareFont((fonts[index] as RegisteredFont)[0], limit),
+        read: (index) =>
+            prepareFont((fonts[index] as RegisteredFont)[0], limit),
     })
     return {
         get maxInputBytes() {
@@ -294,7 +300,8 @@ export function instantiateEngine(
         get maxFontBytes() {
             return engine.maxFontBytes
         },
-        render: (input, assets) => engine.render(...renderBuffers(input, assets)),
+        render: (input, assets) =>
+            engine.render(...renderBuffers(input, assets)),
         renderDetailed: (input, assets) =>
             collectReport((report) =>
                 engine.renderDetailed(...renderBuffers(input, assets), report),
@@ -350,7 +357,9 @@ export function markupDebugPaths(
     if (!hasTypedValues(binding)) {
         return legacyBinding(binding).markupDebugPaths(view)
     }
-    const values = binding.markupDebugPaths(view.byteLength, { read: () => view })
+    const values = binding.markupDebugPaths(view.byteLength, {
+        read: () => view,
+    })
     return Array.from(pairs(values), ([path, debug]) => ({ path, debug }))
 }
 

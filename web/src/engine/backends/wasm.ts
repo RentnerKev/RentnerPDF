@@ -12,7 +12,11 @@ import {
     type WasmEngine,
 } from '../../wasm/values.ts'
 import { engineError } from '../errors.ts'
-import type { Backend, BackendOptions, EncodedDocument } from '../Types/backend.ts'
+import type {
+    Backend,
+    BackendOptions,
+    EncodedDocument,
+} from '../Types/backend.ts'
 
 /**
  * How often each loaded module was instantiated again, keyed by its
@@ -123,7 +127,8 @@ export function createWasmBackend(
             throw decodeWasmError(binding, error)
         }
     }
-    const newEngine = () => invoke(() => createInstance(binding, options, fonts))
+    const newEngine = () =>
+        invoke(() => createInstance(binding, options, fonts))
     let engine: WasmEngine
     try {
         engine = newEngine()
@@ -199,9 +204,7 @@ export function createWasmBackend(
         renderSync,
         renderMarkup: async ({ markup, assets, channel }) => {
             const buffers = prepareBuffers(markup, assets)
-            return guard((target) =>
-                target.renderMarkup(...buffers, channel),
-            )
+            return guard((target) => target.renderMarkup(...buffers, channel))
         },
         renderMarkupDetailed: async ({ markup, assets, channel }) => {
             const buffers = prepareBuffers(markup, assets)
