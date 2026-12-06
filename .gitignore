@@ -20,7 +20,7 @@ core/target/
 *.node
 *.wasm
 web/src/native/*.cargo-inputs.json
-# wasm-bindgen output of `bun run build:wasm`; included in the same npm package.
+# WebAssembly engine output of `bun run build:wasm`.
 web/src/wasm/pkg/
 
 # Staged npm packages from pack:packages

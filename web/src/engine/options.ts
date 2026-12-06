@@ -29,7 +29,8 @@ type LimitName = (typeof LIMIT_NAMES)[number]
 
 const limitNames: ReadonlySet<string> = new Set(LIMIT_NAMES)
 
-const isLimitName = (name: string): name is LimitName => limitNames.has(name)
+export const isLimitName = (name: string): name is LimitName =>
+    limitNames.has(name)
 
 /** The binding options derived from `EngineOptions`. */
 export interface EngineNumbers {

@@ -14,7 +14,6 @@ import { fileURLToPath } from 'node:url'
 import typescript from 'typescript/package.json' with { type: 'json' }
 
 import manifest from '../package.json' with { type: 'json' }
-import { engineInputsSuffix } from './engine-inputs.ts'
 import { rewriteDeclarations } from './rewrite-declarations.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -135,19 +134,11 @@ if (status !== 0) process.exit(status ?? 1)
 await rewriteDeclarations(output)
 await bundleRoot()
 
-// Copy locally built bindings and declarations next to the compiled loaders.
+// Copy locally built engines and native declarations next to the loaders.
 // The release assembler supplies the full engine matrix.
 const source = resolve(root, 'web/src')
-for (const binding of ['native', 'wasm']) {
-    const target = resolve(output, binding)
-    mkdirSync(target, { recursive: true })
-    copyFileSync(
-        resolve(source, binding, 'binding.generated.d.ts'),
-        resolve(target, 'binding.generated.d.ts'),
-    )
-}
-
 for (const file of [
+    'binding.generated.d.ts',
     'package.json',
     'host.cjs',
     'host.d.cts',
@@ -166,11 +157,12 @@ for (const file of readdirSync(resolve(source, 'native'))) {
         )
 }
 const wasm = resolve(source, 'wasm/pkg')
-if (existsSync(wasm))
-    cpSync(wasm, resolve(output, 'wasm/pkg'), {
-        recursive: true,
-        filter: (file) => !file.endsWith(engineInputsSuffix),
-    })
+if (existsSync(wasm)) {
+    const target = resolve(output, 'wasm/pkg')
+    mkdirSync(target, { recursive: true })
+    for (const file of ['rentnerpdf_wasm.js', 'rentnerpdf_wasm_bg.wasm'])
+        copyFileSync(resolve(wasm, file), resolve(target, file))
+}
 
 // Ship the default fonts, their license and their sources next to the loader.
 cpSync(resolve(source, 'fonts'), resolve(output, 'fonts'), { recursive: true })

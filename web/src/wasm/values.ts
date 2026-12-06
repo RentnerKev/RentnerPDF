@@ -11,7 +11,7 @@ import type {
     EngineOptions,
     WasmBufferSource,
     WasmRenderReport,
-} from './binding.generated.js'
+} from './abi.ts'
 import type { RawWasmBinding } from './loader.ts'
 
 /** A font in registration order, identified as a user or default font. */
@@ -54,7 +54,28 @@ export interface WasmValues {
     decodeWasmError(error: unknown): unknown
 }
 
-/* oxlint-disable unicorn/consistent-function-scoping -- the build appends this standalone function to the glue */
+const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype)
+
+const typedArrayGetter = <T>(key: PropertyKey) =>
+    // oxlint-disable-next-line typescript/unbound-method -- called with the actual byte view as the receiver
+    Object.getOwnPropertyDescriptor(typedArrayPrototype, key)?.get as (
+        this: unknown,
+    ) => T
+
+const viewType = typedArrayGetter<string | undefined>(Symbol.toStringTag)
+const byteLength = typedArrayGetter<number>('byteLength')
+const byteOffset = typedArrayGetter<number>('byteOffset')
+const buffer = typedArrayGetter<ArrayBufferLike>('buffer')
+
+/** Reads the actual length, including on views with shadowed properties. */
+export function byteViewLength(view: Uint8Array): number {
+    if (viewType.call(view) !== 'Uint8Array') {
+        throw new TypeError('expected a Uint8Array')
+    }
+    return byteLength.call(view)
+}
+
+/* oxlint-disable unicorn/consistent-function-scoping -- each adapter captures its loaded binding */
 /** Creates the adapter shipped alongside the WebAssembly glue. */
 export function createWasmValues(
     binding: RawWasmBinding,
@@ -66,21 +87,6 @@ export function createWasmValues(
         'engineError' | 'withEngineErrorData'
     >,
 ): WasmValues {
-    const typedArrayPrototype: object = Object.getPrototypeOf(
-        Uint8Array.prototype,
-    )
-
-    const typedArrayGetter = <T>(key: PropertyKey) =>
-        // oxlint-disable-next-line typescript/unbound-method -- called with the actual byte view as the receiver
-        Object.getOwnPropertyDescriptor(typedArrayPrototype, key)?.get as (
-            this: unknown,
-        ) => T
-
-    const viewType = typedArrayGetter<string | undefined>(Symbol.toStringTag)
-    const byteLength = typedArrayGetter<number>('byteLength')
-    const byteOffset = typedArrayGetter<number>('byteOffset')
-    const buffer = typedArrayGetter<ArrayBufferLike>('buffer')
-
     /** The actual dimensions, independent of properties shadowed on the input. */
     function fixedView(bytes: Uint8Array, length: number): Uint8Array {
         return new Uint8Array(
@@ -88,13 +94,6 @@ export function createWasmValues(
             byteOffset.call(bytes),
             length,
         )
-    }
-
-    function renderByteLength(bytes: Uint8Array): number {
-        if (viewType.call(bytes) !== 'Uint8Array') {
-            throw new TypeError('expected a Uint8Array')
-        }
-        return byteLength.call(bytes)
     }
 
     /** Checks asset and input sizes before any of their bytes cross the binding. */
@@ -106,7 +105,7 @@ export function createWasmValues(
     ): [Uint8Array, Uint8Array[]] {
         let assetBytes = 0
         const views = assets.map((asset) => {
-            const length = renderByteLength(asset)
+            const length = byteViewLength(asset)
             assetBytes += length
             return fixedView(asset, length)
         })
@@ -116,7 +115,7 @@ export function createWasmValues(
                 `assets have ${assetBytes} bytes, the limit is ${maxAssetBytes}`,
             )
         }
-        const inputBytes = renderByteLength(input)
+        const inputBytes = byteViewLength(input)
         if (inputBytes > maxInputBytes) {
             throw engineError(
                 'LIMIT_EXCEEDED',
@@ -332,7 +331,7 @@ export function createWasmValues(
         markup: Uint8Array,
         maxInputBytes: number,
     ): Uint8Array | undefined {
-        const length = renderByteLength(markup)
+        const length = byteViewLength(markup)
         // Larger markup has no paths because the engine refused to render it.
         return length > maxInputBytes ? undefined : fixedView(markup, length)
     }

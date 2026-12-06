@@ -1,5 +1,5 @@
 import { assertIrVersion } from '../../ir/version.ts'
-import type { EngineOptions } from '../../wasm/binding.generated.js'
+import type { EngineOptions } from '../../wasm/abi.ts'
 import type { WasmBinding } from '../../wasm/loader.ts'
 import type {
     RegisteredFont,
@@ -30,16 +30,15 @@ interface LegacyBinding {
 
 /**
  * How often each loaded module was instantiated again, keyed by its
- * `__wbg_reset_state`: the engines of a realm share one instance, so a
+ * reset function. The engines of a realm share one instance, so a
  * reset after a trap in one engine retires the engines of all of them.
  */
 const restarts = new WeakMap<() => void, number>()
 
 /** The reset function of the glue; builds without it cannot recover. */
 const resetOf = (binding: WasmBinding): (() => void) | undefined => {
-    // oxlint-disable-next-line no-underscore-dangle -- wasm-bindgen's name
-    const reset = binding.__wbg_reset_state
-    return typeof reset === 'function' ? reset : undefined
+    // oxlint-disable-next-line no-underscore-dangle -- same-IR legacy glue
+    return binding.resetWasm ?? binding.__wbg_reset_state
 }
 
 const restartsOf = (binding: WasmBinding): number => {

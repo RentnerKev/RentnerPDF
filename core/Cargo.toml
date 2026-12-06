@@ -19,7 +19,6 @@ authors = ["RentnerKev"]
 [workspace.dependencies]
 rentnerpdf = { path = "crates/rentnerpdf", version = "1.1.0" }
 rentnerpdf-deflate = { path = "crates/rentnerpdf-deflate" }
-wasm-bindgen = "0.2.130"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # Text stack (D-04): shaping, with read-fonts' font model re-exported by harfrust.
@@ -90,17 +89,13 @@ inherits = "release"
 debug = "line-tables-only"
 strip = "none"
 
-# The WebAssembly module (scripts/build-wasm.ts). Only debug info is
-# stripped: without the target_features section that `strip = "symbols"`
-# removes, wasm-bindgen returns values through the stack and changes the
-# glue and its typings; wasm-bindgen drops the name section instead.
+# The WebAssembly module (scripts/build-wasm.ts) inherits symbol stripping.
 # Level 2 keeps the download smaller with comparable warm render times.
 # The size-oriented levels "s" and "z" slowed warm renders on V8 by
 # 13–21 % and 30–40 %, respectively.
 [profile.wasm-release]
 inherits = "release"
 opt-level = 2
-strip = "debuginfo"
 
 # Optimize the PDF import crates used for letterheads for download size.
 [profile.wasm-release.package.hayro-syntax]

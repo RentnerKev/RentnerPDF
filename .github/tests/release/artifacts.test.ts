@@ -73,11 +73,8 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/fonts/OFL.txt',
             'dist/fonts/sources.json',
             'dist/native/binding.generated.d.ts',
-            'dist/wasm/binding.generated.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm.js',
-            'dist/wasm/pkg/rentnerpdf_wasm.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
-            'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm.d.ts',
         ]
         const contents = Object.fromEntries(
             files.map((path) => [`package/${path}`, 'fixture']),
@@ -143,9 +140,8 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/tailwind.css',
             'dist/fonts/NotoSans-BoldItalic.ttf',
             'dist/native/binding.generated.d.ts',
-            'dist/wasm/binding.generated.d.ts',
+            'dist/wasm/pkg/rentnerpdf_wasm.js',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
-            'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm.d.ts',
             thirdPartyNoticesFile,
         ]) {
             const { [`package/${missing}`]: _missing, ...incomplete } = contents

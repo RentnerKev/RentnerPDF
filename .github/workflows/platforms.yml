@@ -193,19 +193,8 @@ jobs:
                   workspaces: core
                   cache-bin: false
 
-            - name: Install verified wasm-bindgen
-              shell: bash
-              run: bash .github/scripts/ci/install-wasm-bindgen.sh
-
-            - name: Build WebAssembly module and bindings
-              # The release recipe of scripts/build-wasm.ts (wasm-release profile, no name section).
-              env:
-                  WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen
+            - name: Build WebAssembly engine
               run: bun run build:wasm
-
-            - name: Check generated binding typings
-              # web/src/wasm/binding.generated.d.ts types the package's WASM loader.
-              run: git diff --exit-code -- web/src/wasm
 
             - name: Upload WebAssembly package files
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

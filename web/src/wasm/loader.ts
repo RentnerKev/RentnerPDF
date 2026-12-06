@@ -1,13 +1,18 @@
-// Loads the WebAssembly engine: the wasm-bindgen glue (`--target web`, which
-// runs in Node.js, Bun, browsers and Cloudflare Workers) and its module.
+// Loads the WebAssembly engine's TypeScript glue and its module.
 // Glue sources in order: RENTNERPDF_WASM_PATH, then `wasm/pkg/` under
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
 
-/** Exports emitted by wasm-bindgen before the TypeScript adapter is appended. */
-export type RawWasmBinding = typeof import('./binding.generated.js')
+/** Values supplied by either the current glue or a same-IR override. */
+export type RawWasmBinding = Omit<
+    typeof import('./abi.ts'),
+    'createWasmValues' | 'resetWasm'
+> & {
+    readonly resetWasm?: () => void
+    readonly __wbg_reset_state?: () => void
+}
 
-/** Builds with the typed value boundary include its adapter in the glue. */
+/** Bundles with the typed value boundary include its adapter in the glue. */
 export type WasmBinding = RawWasmBinding & {
     readonly createWasmValues?: typeof import('./values.ts').createWasmValues
 }
