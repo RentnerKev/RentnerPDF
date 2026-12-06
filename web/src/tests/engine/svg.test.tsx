@@ -67,6 +67,35 @@ describe('Svg', () => {
         expect(Buffer.compare(bytes[0], bytes[1])).toBe(0)
     })
 
+    test('preserves qualified references, CSS and XML text across both backends', async () => {
+        const standard = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20">
+            <style>.paint { fill: blue }</style>
+            <defs><rect id="shape" class="paint" width="5" height="5"/></defs>
+            <use href="#shape"/>
+            <text x="8" y="12">A&amp;B!</text>
+        </svg>`
+        const qualified = `<?xml version="1.0"?>
+        <s:svg xmlns:s="http://www.w3.org/2000/svg" width="80" height="20">
+            <s:style><![CDATA[.paint { fill: blue }]]></s:style>
+            <s:defs><s:rect id="shape" class="p&#97;int" width="5" height="5"/></s:defs>
+            <s:use link:href="#shape" xmlns:link="http://www.w3.org/1999/xlink"/>
+            <s:text x="8" y="12">A&amp;<![CDATA[B]]>&#x21;</s:text>
+        </s:svg>`
+        const [native, wasm] = await Promise.all([
+            createEngine({ fonts: [notoSans], backend: 'native' }),
+            createEngine({ fonts: [notoSans], backend: 'wasm' }),
+        ])
+        const plain = document({}, [page({}, [svg({ src: standard })])])
+        const namespaced = document({}, [page({}, [svg({ src: qualified })])])
+        const [reference, nativePdf, wasmPdf] = await Promise.all([
+            native.render(plain),
+            native.render(namespaced),
+            wasm.render(namespaced),
+        ])
+        expect(Buffer.compare(reference, nativePdf)).toBe(0)
+        expect(Buffer.compare(reference, wasmPdf)).toBe(0)
+    })
+
     test.each(['native', 'wasm'] as const)(
         '%s reports unsupported SVG features and rejects them in strict mode',
         async (backend) => {

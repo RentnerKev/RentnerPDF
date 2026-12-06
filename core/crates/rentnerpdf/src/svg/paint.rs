@@ -4,11 +4,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use roxmltree::{Node, NodeId};
-
 use super::number::{Length, Unit, parse_fraction, parse_length};
 use super::transform::{Matrix, parse_transform};
 use super::tree::{Tree, href, is_svg, local_id};
+use super::xml::{Node, NodeId};
 use super::{MAX_DEPTH, Rect, Viewport, cycle};
 use crate::display::{Affine, Gradient, GradientKind, Paint, Spread, Stop};
 use crate::error::{Error, ErrorCode};

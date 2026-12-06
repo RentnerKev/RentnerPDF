@@ -8,12 +8,11 @@
 
 use std::rc::Rc;
 
-use roxmltree::Node;
-
 use super::convert::{Axis, Converter};
 use super::number::Scanner;
 use super::style::{Style, TextAnchor};
 use super::tree::is_svg;
+use super::xml::Node;
 use super::{Rect, Viewport};
 use crate::display::{Fill, FillRule, Paint, TextItem, VectorFill, VectorOp};
 use crate::error::{Error, ErrorCode};
