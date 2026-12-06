@@ -29,6 +29,7 @@
 - Accept explicitly typed and reusable plain `TableColumn<Row>[]` in JSX, React and the table factory.
 - Clip PDF link hit areas to their visible overflow bounds on each page.
 - Reject non-ASCII PostScript names when registering fonts and report `UNSUPPORTED_FONT` before rendering.
+- Use the upstream TrueType reader fix for empty glyphs with padding.
 
 ## v1.0.2
 

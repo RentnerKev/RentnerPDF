@@ -307,6 +307,14 @@ dependencies = [
 
 [[package]]
 name = "font-types"
+version = "0.12.1"
+source = "git+https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd26741b1e12d378849c1c744ec01754cc4ae3"
+dependencies = [
+ "bytemuck",
+]
+
+[[package]]
+name = "font-types"
 version = "0.12.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "835ae9d781464a79026cde387f9cbc650c9a4909d7cf7e658b127e3c35d2f35d"
@@ -1188,11 +1196,10 @@ dependencies = [
 [[package]]
 name = "read-fonts"
 version = "0.41.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
+source = "git+https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd26741b1e12d378849c1c744ec01754cc4ae3"
 dependencies = [
  "bytemuck",
- "font-types 0.12.7",
+ "font-types 0.12.1",
  "once_cell",
 ]
 
