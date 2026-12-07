@@ -1,10 +1,13 @@
 import type {
+    BackendImageDiagnostic,
     BackendRenderResult,
     BackendWarning,
     BackendWrapDiagnostic,
 } from './Types/backend.ts'
 import type { SourceLocator } from './Types/errors.ts'
 import type {
+    ImageDiagnostic,
+    ImageEmbedding,
     PdfBytes,
     RenderResult,
     RenderWarning,
@@ -87,6 +90,32 @@ const toDiagnostic = (
     }
 }
 
+const imageEmbeddings: ReadonlySet<string> = new Set<ImageEmbedding>([
+    'jpeg-pass-through',
+    'png-pass-through',
+    'decoded',
+])
+
+const isImageEmbedding = (value: string): value is ImageEmbedding =>
+    imageEmbeddings.has(value)
+
+const toImageDiagnostic = (
+    { embedding, ...image }: BackendImageDiagnostic,
+    locate: SourceLocator | undefined,
+): ImageDiagnostic => {
+    if (!isImageEmbedding(embedding)) {
+        throw new TypeError(
+            `unknown image embedding from the engine: ${embedding}`,
+        )
+    }
+    const source = locate?.(image.path)
+    return {
+        ...image,
+        embedding,
+        ...(source === undefined ? {} : { source }),
+    }
+}
+
 /**
  * Converts a binding's result; absent optional fields stay absent. `locate`
  * adds the JSX source of each warning's and diagnostic's node.
@@ -107,4 +136,8 @@ export const toRenderResult = (
             : result.diagnostics.map((diagnostic) =>
                   toDiagnostic(diagnostic, locate),
               ),
+    imageDiagnostics:
+        result.imageDiagnostics?.map((image) =>
+            toImageDiagnostic(image, locate),
+        ) ?? [],
 })

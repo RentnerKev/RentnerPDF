@@ -1,6 +1,7 @@
 import type { DataChannel } from '../engine/channel.ts'
 import type {
     BackendDebugPath,
+    BackendImageDiagnostic,
     BackendRenderResult,
     BackendWarning,
     BackendWrapDiagnostic,
@@ -225,6 +226,7 @@ export function createWasmValues(
     ): BackendRenderResult {
         const { warning, warnings } = warningCollector()
         const diagnostics: BackendWrapDiagnostic[] = []
+        const imageDiagnostics: BackendImageDiagnostic[] = []
         let pageCount = 0
         const pdf = run(
             borrowedReport({
@@ -235,9 +237,12 @@ export function createWasmValues(
                 diagnostic: (pageIndex, path, reason, message) => {
                     diagnostics.push({ pageIndex, path, reason, message })
                 },
+                image: (image) => {
+                    imageDiagnostics.push(image)
+                },
             }),
         )
-        return { pdf, pageCount, warnings, diagnostics }
+        return { pdf, pageCount, warnings, diagnostics, imageDiagnostics }
     }
 
     function stats(values: Float64Array): EngineStats {

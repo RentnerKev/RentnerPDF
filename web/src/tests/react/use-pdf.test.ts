@@ -31,6 +31,7 @@ const pdf: RenderResult = {
             message: 'Moved to another page',
         },
     ],
+    imageDiagnostics: [],
 }
 
 // React exposes act() in its development build.
@@ -89,7 +90,13 @@ clientTest(
             await act(async () => {
                 calls[0]?.completion.resolve(pdf)
             })
-            expect(actual).toMatchObject({ ...pdf, status: 'done' })
+            expect(actual).toMatchObject({
+                status: 'done',
+                pdf: pdf.pdf,
+                pageCount: pdf.pageCount,
+                warnings: pdf.warnings,
+                diagnostics: pdf.diagnostics,
+            })
             const firstUrl = actual?.url
             expect(firstUrl).toBeDefined()
             expect(resolveObjectURL(firstUrl ?? '')).toBeInstanceOf(Blob)

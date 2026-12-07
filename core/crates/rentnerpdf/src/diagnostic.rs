@@ -1,5 +1,4 @@
-//! Wrap diagnostics: why content moved to another page or was forced onto
-//! one ("why did this block move?"), reported by
+//! Wrap decisions and raster placement details reported by
 //! [`Engine::render_detailed`](crate::Engine::render_detailed).
 
 use std::fmt;
@@ -115,5 +114,88 @@ impl fmt::Display for WrapDiagnostic {
             self.path,
             self.message()
         )
+    }
+}
+
+/// How a raster image's PDF stream was produced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ImageEmbedding {
+    /// The original JPEG file is used unchanged as the DCT stream.
+    JpegPassThrough,
+    /// The original PNG IDAT bytes are used unchanged as a Flate stream.
+    PngPassThrough,
+    /// Decoded samples are encoded into new Flate streams.
+    Decoded,
+}
+
+impl ImageEmbedding {
+    /// The value used by both JavaScript bindings.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::JpegPassThrough => "jpeg-pass-through",
+            Self::PngPassThrough => "png-pass-through",
+            Self::Decoded => "decoded",
+        }
+    }
+}
+
+/// One raster placement, including the size of its image and soft-mask
+/// payloads. Multiple placements can refer to the same embedded streams.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct ImageDiagnostic {
+    /// Zero-based index of the output page.
+    pub page_index: usize,
+    /// IR path of the image or of the SVG that contains it.
+    pub path: String,
+    /// Source width in pixels.
+    pub width_px: u32,
+    /// Source height in pixels.
+    pub height_px: u32,
+    effective_dpi: (f64, f64),
+    /// Bytes in the encoded image and soft-mask streams.
+    pub embedded_bytes: usize,
+    /// The image's PDF encoding path.
+    pub embedding: ImageEmbedding,
+}
+
+// Both DPI values are positive and finite by construction.
+impl Eq for ImageDiagnostic {}
+
+impl ImageDiagnostic {
+    /// Effective horizontal and vertical DPI, measured before clipping.
+    pub fn effective_dpi(&self) -> (f64, f64) {
+        self.effective_dpi
+    }
+
+    pub(crate) fn from_image(
+        page_index: usize,
+        path: &str,
+        image: &krilla::image::Image,
+        placement: (f64, f64),
+    ) -> Option<Self> {
+        use krilla::image::ImageEmbedding as PdfEmbedding;
+
+        let (width_px, height_px) = image.size();
+        let dpi_x = f64::from(width_px) * 72.0 / placement.0;
+        let dpi_y = f64::from(height_px) * 72.0 / placement.1;
+        if !(dpi_x > 0.0 && dpi_x.is_finite() && dpi_y > 0.0 && dpi_y.is_finite()) {
+            return None;
+        }
+        let (embedding, embedded_bytes) = image.embedding()?;
+        Some(Self {
+            page_index,
+            path: path.to_owned(),
+            width_px,
+            height_px,
+            effective_dpi: (dpi_x, dpi_y),
+            embedded_bytes,
+            embedding: match embedding {
+                PdfEmbedding::Jpeg => ImageEmbedding::JpegPassThrough,
+                PdfEmbedding::Png => ImageEmbedding::PngPassThrough,
+                PdfEmbedding::Flate => ImageEmbedding::Decoded,
+            },
+        })
     }
 }

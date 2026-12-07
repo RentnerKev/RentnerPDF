@@ -16,6 +16,8 @@
 
 use std::fmt;
 
+use krilla::image::RasterHeaderError;
+
 #[cfg(test)]
 mod tests;
 
@@ -58,6 +60,15 @@ impl fmt::Display for HeaderError {
         match self {
             Self::Truncated => f.write_str("the file ends inside its header"),
             Self::Corrupt(reason) => f.write_str(reason),
+        }
+    }
+}
+
+impl From<RasterHeaderError> for HeaderError {
+    fn from(error: RasterHeaderError) -> Self {
+        match error {
+            RasterHeaderError::Truncated => Self::Truncated,
+            RasterHeaderError::Invalid(reason) => Self::Corrupt(reason),
         }
     }
 }
@@ -156,52 +167,8 @@ pub(super) fn has_bounded_png_metadata(bytes: &[u8]) -> bool {
 /// the start-of-image marker, segments are skipped by their length until
 /// a start-of-frame marker; markers may be preceded by fill bytes.
 fn jpeg_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
-    let mut pos = 2;
-    loop {
-        if *bytes.get(pos).ok_or(HeaderError::Truncated)? != 0xFF {
-            return Err(HeaderError::Corrupt(
-                "a segment does not start with a marker",
-            ));
-        }
-        while *bytes.get(pos).ok_or(HeaderError::Truncated)? == 0xFF {
-            pos += 1;
-        }
-        let marker = bytes[pos];
-        pos += 1;
-        match marker {
-            // Start of frame: baseline, extended, progressive and lossless,
-            // Huffman or arithmetic coded. C4 (DHT), C8 (JPG) and CC (DAC)
-            // share the range but are not frame headers.
-            0xC0..=0xCF if !matches!(marker, 0xC4 | 0xC8 | 0xCC) => {
-                let length = usize::from(be_u16(bytes, pos)?);
-                // Lf, P, Y, X, Nf and at least one component (3 bytes).
-                if length < 11 {
-                    return Err(HeaderError::Corrupt("the frame header is too short"));
-                }
-                bytes.get(pos..pos + length).ok_or(HeaderError::Truncated)?;
-                return Ok(ImageSize {
-                    width: u32::from(be_u16(bytes, pos + 5)?),
-                    height: u32::from(be_u16(bytes, pos + 3)?),
-                });
-            }
-            // Markers without a segment: TEM and the restart markers.
-            0x01 | 0xD0..=0xD7 => {}
-            0xD8 => return Err(HeaderError::Corrupt("a second start-of-image marker")),
-            0xD9 | 0xDA => {
-                return Err(HeaderError::Corrupt(
-                    "the image data starts before a frame header",
-                ));
-            }
-            0x00 => return Err(HeaderError::Corrupt("a stuffed byte outside image data")),
-            _ => {
-                let length = usize::from(be_u16(bytes, pos)?);
-                if length < 2 {
-                    return Err(HeaderError::Corrupt("a segment length below 2"));
-                }
-                pos += length;
-            }
-        }
-    }
+    let (width, height) = krilla::image::jpeg_dimensions(bytes)?;
+    Ok(ImageSize { width, height })
 }
 
 /// The size of a GIF from its logical screen descriptor (7 bytes after the
@@ -217,66 +184,8 @@ fn gif_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
 /// Reads the first GIF frame's dimensions, which can differ from the canvas.
 /// The metadata reader skips color tables and extensions without allocating.
 pub(super) fn gif_first_frame_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
-    let flags = *bytes.get(10).ok_or(HeaderError::Truncated)?;
-    let global_table = gif_color_table_len(flags);
-    let mut blocks = bytes
-        .get(13 + global_table..)
-        .ok_or(HeaderError::Truncated)?;
-    let frame = loop {
-        let (&kind, rest) = blocks.split_first().ok_or(HeaderError::Truncated)?;
-        match kind {
-            0x21 => blocks = skip_gif_extension(rest)?,
-            0x2C => break rest,
-            0x3B => return Err(HeaderError::Corrupt("no image frame")),
-            _ => return Err(HeaderError::Corrupt("unknown block type encountered")),
-        }
-    };
-    let (descriptor, image_data) = frame
-        .split_first_chunk::<9>()
-        .ok_or(HeaderError::Truncated)?;
-    let local_table = gif_color_table_len(descriptor[8]);
-    // Match the pixel reader's LZW size check. The first data sub-block
-    // length must be present before the frame metadata is complete.
-    let [code_size, _] = array(image_data, local_table)?;
-    if !(1..=11).contains(&code_size) {
-        return Err(HeaderError::Corrupt("invalid minimal code size"));
-    }
-    if global_table == 0 && local_table == 0 {
-        return Err(HeaderError::Corrupt(
-            "no color table available for current frame",
-        ));
-    }
-    Ok(ImageSize {
-        width: u32::from(le_u16(descriptor, 4)?),
-        height: u32::from(le_u16(descriptor, 6)?),
-    })
-}
-
-fn gif_color_table_len(flags: u8) -> usize {
-    if flags & 0x80 == 0 {
-        0
-    } else {
-        3 * (1 << ((flags & 7) + 1))
-    }
-}
-
-fn skip_gif_extension(bytes: &[u8]) -> Result<&[u8], HeaderError> {
-    let (&label, mut blocks) = bytes.split_first().ok_or(HeaderError::Truncated)?;
-    if !matches!(label, 0x01 | 0xF9 | 0xFE | 0xFF) {
-        return Err(HeaderError::Corrupt("unknown extension block encountered"));
-    }
-    let mut last_len = 0;
-    loop {
-        let (&len, rest) = blocks.split_first().ok_or(HeaderError::Truncated)?;
-        if len == 0 {
-            if label == 0xF9 && last_len != 4 {
-                return Err(HeaderError::Corrupt("control extension has wrong length"));
-            }
-            return Ok(rest);
-        }
-        blocks = rest.get(usize::from(len)..).ok_or(HeaderError::Truncated)?;
-        last_len = len;
-    }
+    let (width, height) = krilla::image::gif_first_frame_dimensions(bytes)?;
+    Ok(ImageSize { width, height })
 }
 
 /// The size of a WebP from its first chunk after the RIFF header.
@@ -377,10 +286,6 @@ fn array<const N: usize>(bytes: &[u8], offset: usize) -> Result<[u8; N], HeaderE
         .and_then(|end| bytes.get(offset..end))
         .and_then(|slice| slice.try_into().ok())
         .ok_or(HeaderError::Truncated)
-}
-
-fn be_u16(bytes: &[u8], offset: usize) -> Result<u16, HeaderError> {
-    array(bytes, offset).map(u16::from_be_bytes)
 }
 
 fn le_u16(bytes: &[u8], offset: usize) -> Result<u16, HeaderError> {

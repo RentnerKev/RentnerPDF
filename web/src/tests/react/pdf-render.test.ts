@@ -25,6 +25,7 @@ const result = (label: string): RenderResult => ({
         },
     ],
     diagnostics: [],
+    imageDiagnostics: [],
 })
 
 /** A renderer that answers when the test resolves the render. */

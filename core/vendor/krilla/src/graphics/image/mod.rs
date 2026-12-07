@@ -8,18 +8,21 @@
 //! - WEBP
 //! - Custom image formats via [`CustomImage`]
 
+mod gif;
+mod jpeg;
+mod parser;
 mod png;
+
+pub use gif::gif_first_frame_dimensions;
+pub use jpeg::jpeg_dimensions;
+pub use parser::RasterHeaderError;
 
 use std::fmt::{Debug, Formatter};
 use std::hash::{Hash, Hasher};
-use std::io::Cursor;
 use std::ops::DerefMut;
 use std::sync::Arc;
 
-use ::png::{BitDepth, ColorType, Transformations};
 use pdf_writer::{Dict, Finish, Name, Ref, Str};
-use zune_jpeg::zune_core::colorspace::ColorSpace;
-use zune_jpeg::JpegDecoder;
 
 use crate::chunk_container::ChunkContainer;
 use crate::configure::ValidationError;
@@ -79,21 +82,11 @@ impl ImageColorspace {
     }
 }
 
-impl TryFrom<ColorSpace> for ImageColorspace {
-    type Error = ();
-
-    fn try_from(value: ColorSpace) -> Result<Self, Self::Error> {
-        match value {
-            ColorSpace::RGB => Ok(ImageColorspace::Rgb),
-            ColorSpace::RGBA => Ok(ImageColorspace::Rgb),
-            ColorSpace::YCbCr => Ok(ImageColorspace::Rgb),
-            ColorSpace::Luma => Ok(ImageColorspace::Luma),
-            ColorSpace::LumaA => Ok(ImageColorspace::Luma),
-            ColorSpace::YCCK => Ok(ImageColorspace::Cmyk),
-            ColorSpace::CMYK => Ok(ImageColorspace::Cmyk),
-            _ => Err(()),
-        }
-    }
+enum SampleSpace {
+    Rgb,
+    Rgba,
+    Luma,
+    LumaAlpha,
 }
 
 struct SampledRepr {
@@ -104,26 +97,15 @@ struct SampledRepr {
 
 struct JpegRepr {
     data: Data,
-    bits_per_component: BitsPerComponent,
     invert_cmyk: bool,
+    disable_color_transform: bool,
 }
 
 struct PngRepr {
     data: Vec<u8>,
-    bit_depth: BitDepth,
-    color_type: ColorType,
+    bit_depth: u8,
+    color_type: png::Color,
     palette: Option<Vec<u8>>,
-}
-
-impl From<png::PngData> for PngRepr {
-    fn from(data: png::PngData) -> Self {
-        Self {
-            data: data.idat,
-            bit_depth: data.bit_depth,
-            color_type: data.color_type,
-            palette: data.palette,
-        }
-    }
 }
 
 enum Repr {
@@ -132,12 +114,24 @@ enum Repr {
     Png(PngRepr),
 }
 
+/// How the image's binary streams are written to the PDF.
+#[doc(hidden)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ImageEmbedding {
+    /// The original JPEG file is used as the DCT stream.
+    Jpeg,
+    /// The original PNG IDAT bytes are used as the Flate stream.
+    Png,
+    /// Decoded samples are written as new Flate streams.
+    Flate,
+}
+
 impl Repr {
     fn bits_per_component(&self) -> u8 {
         match self {
             Repr::Sampled(s) => s.bits_per_component.as_u8(),
-            Repr::Jpeg(j) => j.bits_per_component.as_u8(),
-            Repr::Png(p) => p.bit_depth as u8,
+            Repr::Jpeg(_) => BitsPerComponent::Eight.as_u8(),
+            Repr::Png(p) => p.bit_depth,
         }
     }
 }
@@ -219,20 +213,26 @@ impl Eq for ImageRepr {}
 pub struct Image(Arc<ImageRepr>);
 
 impl Image {
+    /// The embedding method and encoded bytes in the binary image and mask
+    /// streams, before optional ASCII encoding.
+    #[doc(hidden)]
+    pub fn embedding(&self) -> Option<(ImageEmbedding, usize)> {
+        Some(match self.0.inner.wait().as_ref().ok()? {
+            Repr::Jpeg(jpeg) => (ImageEmbedding::Jpeg, jpeg.data.as_ref().len()),
+            Repr::Png(png) => (ImageEmbedding::Png, png.data.len()),
+            Repr::Sampled(samples) => (
+                ImageEmbedding::Flate,
+                samples.color_channel.len() + samples.alpha_channel.as_ref().map_or(0, Vec::len),
+            ),
+        })
+    }
+
     /// Create a new bitmap image from a `.png` file.
     ///
     /// If possible, the PNG image will be embedded directly into the PDF. Otherwise,
     /// krilla falls back to decoding and then re-compressing the image.
     pub fn from_png(data: Data, interpolate: bool) -> Result<Image, String> {
-        let hash = data.as_ref().sip_hash();
-        let metadata = png_metadata(data.as_ref())?;
-
-        Ok(Self(Arc::new(ImageRepr {
-            inner: Deferred::new(move || decode_png(data.as_ref())),
-            metadata,
-            sip: hash,
-            interpolate,
-        })))
+        Self::read_png(data, interpolate, false)
     }
 
     /// Create a new bitmap image from a `.png` file without decoding its pixels.
@@ -241,13 +241,21 @@ impl Image {
     /// **unlike [`Image::from_png`], this method will return an error!** This is mainly useful
     /// if you want to avoid krilla from silently decoding the image.
     pub fn from_png_native(data: Data, interpolate: bool) -> Result<Image, String> {
-        let hash = data.as_ref().sip_hash();
-        let metadata = png_metadata(data.as_ref())?;
-        let png_data =
-            png::PngData::new(data.as_ref()).ok_or("PNG cannot be embedded without decoding")?;
+        Self::read_png(data, interpolate, true)
+    }
 
+    fn read_png(data: Data, interpolate: bool, direct: bool) -> Result<Image, String> {
+        let mut png = png::Png::read(data.as_ref()).map_err(|error| error.to_string())?;
+        if direct && !png.can_embed() {
+            return Err("PNG cannot be embedded without decoding".into());
+        }
+        let hash = data.as_ref().sip_hash();
+        let metadata = png.take_metadata();
         Ok(Self(Arc::new(ImageRepr {
-            inner: Deferred::new(move || Ok(Repr::Png(png_data.into()))),
+            inner: Deferred::new(move || {
+                png.into_repr(data.as_ref())
+                    .map_err(|error| error.to_string())
+            }),
             metadata,
             sip: hash,
             interpolate,
@@ -256,15 +264,11 @@ impl Image {
 
     /// Create a new bitmap image from a `.jpg` file.
     pub fn from_jpeg(data: Data, interpolate: bool) -> Result<Image, String> {
-        let hash = data.as_ref().sip_hash();
-        let metadata = jpeg_metadata(data.as_ref())?;
-
-        Ok(Self(Arc::new(ImageRepr {
-            inner: Deferred::new(move || decode_jpeg(data)),
-            metadata,
-            sip: hash,
-            interpolate,
-        })))
+        Self::read_jpeg(data, interpolate, |jpeg| {
+            jpeg.icc
+                .as_deref()
+                .and_then(|profile| get_icc_profile_type(profile, jpeg.color_space))
+        })
     }
 
     /// Create a new bitmap image from a `.jpg` file with custom ICC profile.
@@ -274,14 +278,33 @@ impl Image {
         icc_profile: Option<Data>,
         interpolate: bool,
     ) -> Result<Image, String> {
+        Self::read_jpeg(data, interpolate, |jpeg| {
+            icc_profile.and_then(|profile| get_icc_profile_type(profile.as_ref(), jpeg.color_space))
+        })
+    }
+
+    fn read_jpeg(
+        data: Data,
+        interpolate: bool,
+        icc_profile: impl FnOnce(&jpeg::Jpeg) -> Option<GenericICCProfile>,
+    ) -> Result<Image, String> {
+        let jpeg = jpeg::Jpeg::read(data.as_ref()).map_err(|error| error.to_string())?;
+        let metadata = ImageMetadata {
+            size: jpeg.size,
+            color_space: jpeg.color_space,
+            has_alpha: false,
+            bits_per_component: BitsPerComponent::Eight,
+            icc: icc_profile(&jpeg),
+        };
         let hash = data.as_ref().sip_hash();
-        let mut metadata = jpeg_metadata(data.as_ref())?;
-        let icc_profile =
-            icc_profile.and_then(|d| get_icc_profile_type(d.as_ref(), metadata.color_space));
-        metadata.icc = icc_profile;
+        let repr = Repr::Jpeg(JpegRepr {
+            data,
+            invert_cmyk: jpeg.invert_cmyk,
+            disable_color_transform: jpeg.disable_color_transform,
+        });
 
         Ok(Self(Arc::new(ImageRepr {
-            inner: Deferred::new(move || decode_jpeg(data)),
+            inner: Deferred::new(move || Ok(repr)),
             metadata,
             sip: hash,
             interpolate,
@@ -291,7 +314,13 @@ impl Image {
     /// Create a new bitmap image from a `.gif` file.
     pub fn from_gif(data: Data, interpolate: bool) -> Result<Image, String> {
         let hash = data.as_ref().sip_hash();
-        let metadata = gif_metadata(data.as_ref())?;
+        let metadata = ImageMetadata {
+            size: gif::canvas(data.as_ref()).map_err(|error| error.to_string())?,
+            color_space: ImageColorspace::Rgb,
+            has_alpha: true,
+            bits_per_component: BitsPerComponent::Eight,
+            icc: None,
+        };
 
         Ok(Self(Arc::new(ImageRepr {
             inner: Deferred::new(move || decode_gif(data)),
@@ -374,7 +403,7 @@ impl Image {
         Self(Arc::new(ImageRepr {
             inner: Deferred::new(move || {
                 let (color_channel, alpha_channel, bits_per_component) =
-                    handle_image(&data, ColorSpace::RGBA, BitsPerComponent::Eight);
+                    handle_image(&data, SampleSpace::Rgba, BitsPerComponent::Eight);
 
                 Ok(Repr::Sampled(SampledRepr {
                     color_channel,
@@ -488,8 +517,11 @@ impl Image {
             let filter_stream = match repr {
                 Repr::Sampled(s) => FilterStreamBuilder::new_from_deflated(&s.color_channel)
                     .finish(&serialize_settings),
-                Repr::Jpeg(j) => FilterStreamBuilder::new_from_jpeg_data(j.data.as_ref())
-                    .finish(&serialize_settings),
+                Repr::Jpeg(j) => FilterStreamBuilder::new_from_jpeg_data(
+                    j.data.as_ref(),
+                    j.disable_color_transform,
+                )
+                .finish(&serialize_settings),
                 Repr::Png(p) => FilterStreamBuilder::new_from_png_data(
                     p.data.as_ref(),
                     p.color_type.samples() as i32,
@@ -549,7 +581,7 @@ impl Image {
             image_x_object.height(self.size().1 as i32);
 
             if let Repr::Png(PngRepr {
-                color_type: ColorType::Indexed,
+                color_type: png::Color::Indexed,
                 palette: Some(palette),
                 ..
             }) = repr
@@ -590,87 +622,6 @@ impl Image {
     }
 }
 
-const PNG_TRANSFORMATIONS: Transformations = Transformations::EXPAND;
-
-fn png_metadata(data: &[u8]) -> Result<ImageMetadata, String> {
-    let cursor = Cursor::new(data);
-    let mut decoder = ::png::Decoder::new(cursor);
-    decoder.set_transformations(PNG_TRANSFORMATIONS);
-    let reader = decoder
-        .read_info()
-        .map_err(|e| e.to_string().to_ascii_lowercase())?;
-    let info = reader.info();
-
-    let size = (info.width, info.height);
-    let (color_type, bit_depth) = reader.output_color_type();
-    let bits_per_component = match bit_depth {
-        // We will normalize to 8 when decoding.
-        BitDepth::One | BitDepth::Two | BitDepth::Four | BitDepth::Eight => BitsPerComponent::Eight,
-        BitDepth::Sixteen => BitsPerComponent::Sixteen,
-    };
-
-    let (image_color_space, has_alpha) = match color_type {
-        ColorType::Grayscale => (ImageColorspace::Luma, false),
-        ColorType::GrayscaleAlpha => (ImageColorspace::Luma, true),
-        ColorType::Rgb => (ImageColorspace::Rgb, false),
-        ColorType::Rgba => (ImageColorspace::Rgb, true),
-        ColorType::Indexed => {
-            return Err("image uses an indexed color space, which is unsupported".to_string())
-        }
-    };
-    let icc = info
-        .icc_profile
-        .as_ref()
-        .and_then(|i| get_icc_profile_type(i, image_color_space));
-
-    Ok(ImageMetadata {
-        has_alpha,
-        size,
-        bits_per_component,
-        color_space: image_color_space,
-        icc,
-    })
-}
-
-fn decode_png(data: &[u8]) -> Result<Repr, String> {
-    let cursor = Cursor::new(data);
-    let mut decoder = ::png::Decoder::new(cursor);
-    decoder.set_transformations(PNG_TRANSFORMATIONS);
-    let mut reader = decoder
-        .read_info()
-        .map_err(|e| e.to_string().to_ascii_lowercase())?;
-
-    if let Some(png_data) = png::PngData::new(data) {
-        return Ok(Repr::Png(png_data.into()));
-    }
-
-    let mut img_data = vec![0; reader.output_buffer_size().ok_or("image is too large")?];
-    let _ = reader
-        .next_frame(&mut img_data)
-        .map_err(|e| e.to_string())?;
-    let (color_type, bit_depth) = reader.output_color_type();
-
-    let color_space = match color_type {
-        ColorType::Rgb => ColorSpace::RGB,
-        ColorType::Rgba => ColorSpace::RGBA,
-        ColorType::Grayscale => ColorSpace::Luma,
-        ColorType::GrayscaleAlpha => ColorSpace::LumaA,
-        _ => unreachable!(),
-    };
-
-    let (color_channel, alpha_channel, bits_per_component) = match bit_depth {
-        BitDepth::Eight => handle_image(&img_data, color_space, BitsPerComponent::Eight),
-        BitDepth::Sixteen => handle_image(&img_data, color_space, BitsPerComponent::Sixteen),
-        _ => return Err("image has an unsupported bit-depth".to_string()),
-    };
-
-    Ok(Repr::Sampled(SampledRepr {
-        color_channel,
-        alpha_channel,
-        bits_per_component,
-    }))
-}
-
 fn set_indexed_colorspace(
     icc_ref: Option<Ref>,
     base: &MaybeDeviceColorSpace,
@@ -691,110 +642,16 @@ fn set_indexed_colorspace(
     color_space.finish();
 }
 
-fn jpeg_metadata(data: &[u8]) -> Result<ImageMetadata, String> {
-    let reader = Cursor::new(data);
-    let mut decoder = JpegDecoder::new(reader);
-    decoder
-        .decode_headers()
-        .map_err(|e| e.to_string().to_ascii_lowercase())?;
-
-    let size = {
-        let dimensions = decoder
-            .dimensions()
-            .ok_or("failed to read image dimensions".to_string())?;
-        (dimensions.0 as u32, dimensions.1 as u32)
-    };
-
-    let image_color_space = decoder
-        .input_colorspace()
-        .and_then(|c| c.try_into().ok())
-        .ok_or("failed to read image colorspace".to_string())?;
-
-    let icc = decoder
-        .icc_profile()
-        .and_then(|d| get_icc_profile_type(&d, image_color_space));
-
-    Ok(ImageMetadata {
-        has_alpha: false,
-        size,
-        bits_per_component: BitsPerComponent::Eight,
-        color_space: image_color_space,
-        icc,
-    })
-}
-
-fn decode_jpeg(data: Data) -> Result<Repr, String> {
-    let reader = Cursor::new(data.as_ref());
-    let mut decoder = JpegDecoder::new(reader);
-    decoder
-        .decode_headers()
-        .map_err(|e| e.to_string().to_ascii_lowercase())?;
-
-    let input_color_space = decoder
-        .input_colorspace()
-        .ok_or("failed to read image colorspace".to_string())?;
-
-    if matches!(
-        input_color_space,
-        ColorSpace::Luma
-            | ColorSpace::YCbCr
-            | ColorSpace::RGB
-            | ColorSpace::CMYK
-            | ColorSpace::YCCK
-    ) {
-        Ok(Repr::Jpeg(JpegRepr {
-            data,
-            bits_per_component: BitsPerComponent::Eight,
-            invert_cmyk: matches!(input_color_space, ColorSpace::YCCK | ColorSpace::CMYK),
-        }))
-    } else {
-        // JPEGs shouldn't be able to have a different color space?
-        Err("image has an unknown color space".to_string())
-    }
-}
-
 fn decode_gif(data: Data) -> Result<Repr, String> {
-    let mut decoder = gif::DecodeOptions::new();
-    decoder.set_color_output(gif::ColorOutput::RGBA);
-    let mut decoder = decoder
-        .read_info(data.as_ref())
-        .map_err(|e| e.to_string().to_ascii_lowercase())?;
-    let first_frame = decoder
-        .read_next_frame()
-        .map_err(|e| e.to_string())?
-        .ok_or("GIF image seems to be empty".to_string())?;
-
-    let (color_channel, alpha_channel, bits_per_component) = handle_image(
-        first_frame.buffer.as_ref(),
-        ColorSpace::RGBA,
-        BitsPerComponent::Eight,
-    );
+    let pixels = gif::decode(data.as_ref()).map_err(|error| error.to_string())?;
+    let (color_channel, alpha_channel, bits_per_component) =
+        handle_image(&pixels, SampleSpace::Rgba, BitsPerComponent::Eight);
 
     Ok(Repr::Sampled(SampledRepr {
         color_channel,
         alpha_channel,
         bits_per_component,
     }))
-}
-
-fn gif_metadata(data: &[u8]) -> Result<ImageMetadata, String> {
-    if !data.starts_with(b"GIF87a") && !data.starts_with(b"GIF89a") {
-        return Err("could not decode image".into());
-    }
-    let Some(&[w0, w1, h0, h1]) = data.get(6..).and_then(|bytes| bytes.first_chunk()) else {
-        return Err("failed to fill whole buffer".into());
-    };
-    let width = u16::from_le_bytes([w0, w1]);
-    let height = u16::from_le_bytes([h0, h1]);
-
-    Ok(ImageMetadata {
-        // We always decode GIFs using RGBA, see `decode_gif`
-        has_alpha: true,
-        bits_per_component: BitsPerComponent::Eight,
-        size: (u32::from(width), u32::from(height)),
-        color_space: ImageColorspace::Rgb,
-        icc: None,
-    })
 }
 
 fn webp_metadata(data: &[u8]) -> Result<ImageMetadata, String> {
@@ -825,9 +682,9 @@ fn decode_webp(data: Data) -> Result<Repr, String> {
         .map_err(|e| e.to_string().to_ascii_lowercase())?;
 
     let color_space = if decoder.has_alpha() {
-        ColorSpace::RGBA
+        SampleSpace::Rgba
     } else {
-        ColorSpace::RGB
+        SampleSpace::Rgb
     };
 
     let (color_channel, alpha_channel, bits_per_component) =
@@ -842,16 +699,15 @@ fn decode_webp(data: Data) -> Result<Repr, String> {
 
 fn handle_image(
     data: &[u8],
-    cs: ColorSpace,
+    cs: SampleSpace,
     bits_per_component: BitsPerComponent,
 ) -> (Vec<u8>, Option<Vec<u8>>, BitsPerComponent) {
     let (color, alpha) = match (cs, bits_per_component) {
-        (ColorSpace::RGB | ColorSpace::Luma, _) => (deflate_encode(data), None),
-        (ColorSpace::RGBA, BitsPerComponent::Eight) => deflate_image_channels::<3, 1>(data),
-        (ColorSpace::RGBA, BitsPerComponent::Sixteen) => deflate_image_channels::<6, 2>(data),
-        (ColorSpace::LumaA, BitsPerComponent::Eight) => deflate_image_channels::<1, 1>(data),
-        (ColorSpace::LumaA, BitsPerComponent::Sixteen) => deflate_image_channels::<2, 2>(data),
-        _ => unimplemented!(),
+        (SampleSpace::Rgb | SampleSpace::Luma, _) => (deflate_encode(data), None),
+        (SampleSpace::Rgba, BitsPerComponent::Eight) => deflate_image_channels::<3, 1>(data),
+        (SampleSpace::Rgba, BitsPerComponent::Sixteen) => deflate_image_channels::<6, 2>(data),
+        (SampleSpace::LumaAlpha, BitsPerComponent::Eight) => deflate_image_channels::<1, 1>(data),
+        (SampleSpace::LumaAlpha, BitsPerComponent::Sixteen) => deflate_image_channels::<2, 2>(data),
     };
 
     (color, alpha, bits_per_component)

@@ -142,6 +142,8 @@ export type {
     RentnerPdfErrorOptions,
 } from './engine/Types/errors.ts'
 export type {
+    ImageDiagnostic,
+    ImageEmbedding,
     PdfBytes,
     RenderResult,
     RenderWarning,
