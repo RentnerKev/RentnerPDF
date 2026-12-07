@@ -3,7 +3,7 @@
 //! smaller than its children's.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, hash_map::Entry};
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -19,7 +19,7 @@ use super::structure::BoxTag;
 use super::table::TableBox;
 use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::template::{Numbering, Region, Slots, TemplateLetterhead, Variants};
-use super::text::{PreparedParagraph, TextLeaf, prepare_paragraph};
+use super::text::{PreparedParagraph, Shaped, TextLeaf, prepare_paragraph};
 use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
@@ -475,9 +475,22 @@ struct StyleKey {
 struct PendingText<'a> {
     id: BoxId,
     text: Cow<'a, str>,
+    reuse: ShapeReuse,
     /// Where an error of the text points.
     at: PendingPath,
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShapeReuse {
+    Independent,
+    GeneratedCell,
+}
+
+/// Group short repeats among the generated cells of large data tables.
+/// A bounded working set is enough to reuse nearby repeats in large tables.
+const SHAPE_SHARE_MIN_JOBS: usize = 128;
+const SHAPE_SHARE_MAX_BYTES: usize = 128;
+const SHAPE_SHARE_MAX_KEYS: usize = 4096;
 
 #[derive(Clone, Copy)]
 enum PendingPath {
@@ -735,10 +748,48 @@ impl Builder<'_> {
         let text = self.text;
         // The leaves, not the tree: Taffy's styles cannot be shared
         // between threads.
-        let jobs: Vec<(Option<&TextLeaf>, &str)> = pending
-            .iter()
-            .map(|job| (self.tree.node(job.id).text(), job.text.as_ref()))
-            .collect();
+        let mut jobs = Vec::with_capacity(pending.len());
+        let mut order = Vec::new();
+        let reuse = pending.len() >= SHAPE_SHARE_MIN_JOBS
+            && pending
+                .iter()
+                .filter(|job| job.reuse == ShapeReuse::GeneratedCell)
+                .take(SHAPE_SHARE_MIN_JOBS)
+                .count()
+                == SHAPE_SHARE_MIN_JOBS;
+        if reuse {
+            order.reserve_exact(pending.len());
+            let mut scheduled = HashMap::with_hasher(foldhash::fast::RandomState::default());
+            for job in &pending {
+                let leaf = self.tree.node(job.id).text();
+                let text = job.text.as_ref();
+                if job.reuse == ShapeReuse::GeneratedCell
+                    && text.len() <= SHAPE_SHARE_MAX_BYTES
+                    && let Some(leaf) = leaf
+                {
+                    if scheduled.len() == SHAPE_SHARE_MAX_KEYS {
+                        scheduled.clear();
+                    }
+                    match scheduled.entry((leaf.shape_style(), text)) {
+                        Entry::Occupied(entry) => {
+                            order.push(*entry.get());
+                            continue;
+                        }
+                        Entry::Vacant(entry) => {
+                            entry.insert(jobs.len());
+                        }
+                    }
+                }
+                order.push(jobs.len());
+                jobs.push((leaf, text));
+            }
+        } else {
+            jobs.extend(
+                pending
+                    .iter()
+                    .map(|job| (self.tree.node(job.id).text(), job.text.as_ref())),
+            );
+        }
         let results = parallel.map(
             &jobs,
             || Typesetter::new(text),
@@ -750,8 +801,23 @@ impl Builder<'_> {
                 )),
             },
         );
-        for (job, result) in pending.iter().zip(results) {
-            let shaped = result.map_err(|error| {
+        if order.is_empty() {
+            self.apply_shapes(&pending, results)
+        } else {
+            self.apply_shapes(
+                &pending,
+                order.into_iter().map(|index| results[index].clone()),
+            )
+        }
+    }
+
+    fn apply_shapes(
+        &mut self,
+        pending: &[PendingText<'_>],
+        results: impl IntoIterator<Item = Result<Shaped, Error>>,
+    ) -> Result<(), Error> {
+        for (job, shaped) in pending.iter().zip(results) {
+            let shaped = shaped.map_err(|error| {
                 error.at(match job.at {
                     PendingPath::Child { parent, index } => self.tree.child_path(parent, index),
                     PendingPath::Parent(parent) => self.tree.path(parent),
@@ -852,6 +918,7 @@ impl Builder<'_> {
                     self.pending.push(PendingText {
                         id,
                         text: Cow::Owned(initial),
+                        reuse: ShapeReuse::Independent,
                         at: PendingPath::Child { parent, index },
                     });
                     if has_fields {

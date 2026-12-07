@@ -82,15 +82,10 @@ impl SimpleCell {
         Some(Self { text, padding })
     }
 
-    pub(super) fn intrinsic_width(&self, tree: &mut BoxTree, width: AvailableSpace) -> Option<f32> {
-        let BoxKind::Text(leaf) = &mut tree.node_mut(self.text).kind else {
-            return None;
-        };
-        let available = Size {
-            width,
-            height: AvailableSpace::MinContent,
-        };
-        let width = leaf.measure(Size::NONE, available).width.max(0.0);
+    pub(super) fn intrinsic_width(&self, tree: &BoxTree, width: AvailableSpace) -> Option<f32> {
+        let leaf = tree.node(self.text).text()?;
+        // A column width query needs no line breaking or measured height.
+        let width = leaf.width_at(None, width).max(0.0);
         Some(width + self.padding.horizontal_axis_sum())
     }
 

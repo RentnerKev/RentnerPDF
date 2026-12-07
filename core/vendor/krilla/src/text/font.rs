@@ -1,7 +1,7 @@
 use std::fmt::{Debug, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 #[cfg(feature = "simple-text")]
 use harfrust::{Shaper, ShaperData, ShaperInstance};
@@ -12,9 +12,11 @@ use skrifa::metrics::GlyphMetrics;
 use skrifa::raw::types::NameId;
 use skrifa::raw::TableProvider;
 use skrifa::{FontRef, MetadataProvider, OutlineGlyphCollection};
+use subsetter::GlyphRemapper;
 use tiny_skia_path::FiniteF32;
 use yoke::{Yoke, Yokeable};
 
+use crate::error::KrillaResult;
 use crate::geom::Rect;
 use crate::text::GlyphId;
 use crate::util::Prehashed;
@@ -106,6 +108,17 @@ impl StandardFont {
 #[derive(Clone, Hash, Eq, PartialEq)]
 pub struct Font(Arc<Prehashed<Repr>>);
 
+pub(crate) struct FontSubset {
+    pub(crate) deflated: Vec<u8>,
+    pub(crate) bbox: Rect,
+    pub(crate) glyph_count: u32,
+}
+
+struct CachedSubset {
+    mapping: Box<[u16]>,
+    subset: Arc<FontSubset>,
+}
+
 impl Font {
     /// Create a new font from some data. If you want to create a variable font at a specific
     /// location, use [`Font::new_variable`] instead.
@@ -179,7 +192,32 @@ impl Font {
             font_data: data,
             font_ref_yoke,
             font_info,
+            subset: Mutex::new(None),
         }))))
+    }
+
+    pub(crate) fn subset(
+        &self,
+        glyphs: &GlyphRemapper,
+        build: impl FnOnce() -> KrillaResult<FontSubset>,
+    ) -> KrillaResult<Arc<FontSubset>> {
+        let cache = || self.0.subset.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(entry) = cache().as_ref() {
+            if entry.mapping.iter().copied().eq(glyphs.remapped_gids()) {
+                return Ok(Arc::clone(&entry.subset));
+            }
+        }
+
+        let subset = Arc::new(build()?);
+        // Keep one small result with this font instance. Subsetting runs
+        // outside the lock so unrelated renders can make progress.
+        if glyphs.num_gids() <= 1024 && subset.deflated.capacity() <= 64 * 1024 {
+            *cache() = Some(CachedSubset {
+                mapping: glyphs.remapped_gids().collect(),
+                subset: Arc::clone(&subset),
+            });
+        }
+        Ok(subset)
     }
 
     pub(crate) fn postscript_name(&self) -> Option<&str> {
@@ -366,6 +404,7 @@ struct Repr {
     font_info: Arc<FontInfo>,
     font_data: Data,
     font_ref_yoke: Yoke<FontRefYoke<'static>, Box<YokeData>>,
+    subset: Mutex<Option<CachedSubset>>,
 }
 
 impl Hash for Repr {

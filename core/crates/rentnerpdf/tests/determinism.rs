@@ -45,6 +45,18 @@ fn separate_engines_produce_identical_bytes() {
 }
 
 #[test]
+fn cached_font_subsets_preserve_document_specific_glyph_mapping() {
+    let reused = documents_engine();
+    for text in ["ABCD", "ABCD", "DCBA", "ABCE", "ABCD"] {
+        let input = format!(
+            r#"{{"v":1,"pages":[{{"size":"A4","children":[{{"t":"text","text":"{text}"}}]}}]}}"#
+        );
+        let expected = documents_engine().render(&input).expect("cold render");
+        assert!(reused.render(&input).expect("reused font") == expected);
+    }
+}
+
+#[test]
 fn concurrent_renders_on_one_engine_produce_identical_bytes() {
     let engine = documents_engine();
     let documents = corpus_documents();

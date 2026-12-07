@@ -126,7 +126,7 @@ impl Blocks {
                 .try_with(|cache| cache.borrow_mut().take())
                 .unwrap_or_default()
                 .unwrap_or_default();
-            scratch.finder.reset(input.len());
+            scratch.finder.reset(input);
             scratch
         });
         let stats = scratch
@@ -189,16 +189,20 @@ struct Token(u32);
 fn write_tokens(bits: &mut Bits, tokens: &[Token], literals: &[Code], distances: &[Code]) {
     for &Token(token) in tokens {
         let symbol = (token & 0x1ff) as usize;
+        let code = literals[symbol];
         if symbol < FIRST_LENGTH {
-            bits.code(literals[symbol]);
+            bits.code(code);
         } else {
-            let distance = ((token >> 14) & 0x1f) as usize;
-            bits.code_with_extra(
-                literals[symbol],
-                (token >> 9) & 0x1f,
-                LENGTHS[symbol - FIRST_LENGTH].1,
+            let distance_symbol = ((token >> 14) & 0x1f) as usize;
+            let distance = distances[distance_symbol];
+            let length_bits = u32::from(code.bits) | (((token >> 9) & 0x1f) << code.width);
+            let distance_bits = u32::from(distance.bits) | ((token >> 19) << distance.width);
+            let length_width = code.width + LENGTHS[symbol - FIRST_LENGTH].1;
+            let distance_width = distance.width + DISTANCES[distance_symbol].1;
+            bits.write_wide(
+                u64::from(length_bits) | (u64::from(distance_bits) << length_width),
+                length_width + distance_width,
             );
-            bits.code_with_extra(distances[distance], token >> 19, DISTANCES[distance].1);
         }
     }
     bits.code(literals[END_OF_BLOCK]);
@@ -330,13 +334,19 @@ impl Bits {
     }
 
     fn write(&mut self, value: u32, width: u8) {
-        self.buffer |= u64::from(value) << self.width;
+        self.write_wide(u64::from(value), width);
+    }
+
+    fn write_wide(&mut self, value: u64, width: u8) {
+        let shift = self.width;
+        self.buffer |= value << shift;
         self.width += width;
-        if self.width >= 32 {
-            self.output
-                .extend_from_slice(&(self.buffer as u32).to_le_bytes());
-            self.buffer >>= 32;
-            self.width -= 32;
+        if self.width >= 64 {
+            self.output.extend_from_slice(&self.buffer.to_le_bytes());
+            // A length/distance pair uses at most 48 bits. A full buffer
+            // therefore contains bits from this write and earlier ones.
+            self.buffer = value >> (64 - shift);
+            self.width -= 64;
         }
     }
 
