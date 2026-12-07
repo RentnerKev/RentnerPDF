@@ -49,7 +49,6 @@ skrifa = "0.44.0"
 smallvec = { version = "1.15.1", features = ["union", "const_new", "write"] }
 tiny-skia-path = "0.12.0"
 xmlwriter = "0.1.0"
-xmp-writer = { git = "https://github.com/LaurenzV/xmp-writer", rev = "a7be4a596d1c43f032b27ca1ded958b33c8cc038" }
 yoke = { version = "0.8.0", features = ["derive"] }
 
 [dev-dependencies]

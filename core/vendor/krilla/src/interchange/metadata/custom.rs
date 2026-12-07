@@ -2,8 +2,8 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
-use xmp_writer::{
-    CustomNamespace, LangId, Namespace as XmpNamespace, RdfCollectionType, XmpWriter,
+use super::writer::{
+    Array, Element, Namespace as XmpNamespace, RdfCollectionType, Struct, XmpWriter,
 };
 
 use crate::configure::ValidationError;
@@ -20,7 +20,7 @@ use super::{DateTime, Metadata};
 impl Metadata {
     pub(super) fn serialize_custom_xmp<'n>(
         &'n self,
-        xmp: &mut XmpWriter<'n>,
+        xmp: &mut XmpWriter,
         sc: &mut SerializeContext,
     ) -> Result<(), XmpError> {
         let mut namespaces = Namespaces::default();
@@ -131,16 +131,12 @@ fn custom_xmp_date(date: DateTime) -> String {
     text
 }
 
-/// Returns the predefined xmp-writer namespace with the given URI, if any.
-///
-/// A user-supplied namespace with the URI of a namespace that xmp-writer
-/// serializes natively must be mapped to the corresponding built-in variant,
-/// since xmp-writer would otherwise declare the same namespace twice.
+/// Gives a standard namespace its canonical prefix, including for custom properties.
 fn known_xmp_namespace(uri: &str) -> Option<XmpNamespace<'static>> {
     XmpNamespace::PREDEFINED
         .iter()
         .find(|ns| ns.url() == uri)
-        .cloned()
+        .copied()
 }
 
 fn is_reserved_xmp_prefix(prefix: &str) -> bool {
@@ -266,7 +262,7 @@ impl<'a> ValueWriter<'a, '_> {
 
     fn write_property(
         &mut self,
-        element: xmp_writer::Element<'_, 'a>,
+        element: Element<'_>,
         value: &'a Value,
         value_type: Option<&'a ValueType>,
     ) -> Result<(), XmpError> {
@@ -284,7 +280,7 @@ impl<'a> ValueWriter<'a, '_> {
         match value {
             Value::Text(s) => element.value(s.as_str()),
             Value::Uri(s) => element.uri(s.as_str()),
-            Value::Bool(b) => element.value(*b),
+            Value::Bool(b) => element.value(if *b { "True" } else { "False" }),
             Value::Integer(i) => element.value(*i),
             Value::Real(r) if r.is_finite() => element.value(*r),
             Value::Rational(n, d) if *d != 0 => element.value(format!("{n}/{d}").as_str()),
@@ -312,7 +308,7 @@ impl<'a> ValueWriter<'a, '_> {
                 element.language_alternative(
                     items
                         .iter()
-                        .map(|(lang, text)| (lang.as_deref().map(LangId), text.as_str())),
+                        .map(|(lang, text)| (lang.as_deref(), text.as_str())),
                 );
             }
             Value::Struct(fields) => {
@@ -330,7 +326,7 @@ impl<'a> ValueWriter<'a, '_> {
 
     fn write_struct(
         &mut self,
-        mut s: xmp_writer::Struct<'_, 'a>,
+        mut s: Struct<'_>,
         fields: &'a [Property],
         struct_type: Option<&'a StructType>,
     ) -> Result<(), XmpError> {
@@ -376,7 +372,7 @@ impl<'a> ValueWriter<'a, '_> {
 
     fn write_array(
         &mut self,
-        mut array: xmp_writer::Array<'_, 'a>,
+        mut array: Array<'_>,
         items: &'a [Value],
         item_type: Option<&'a ValueType>,
     ) -> Result<(), XmpError> {
@@ -512,13 +508,7 @@ pub(super) fn struct_types(value_type: &ValueType) -> Vec<&StructType> {
 }
 
 pub(super) fn build_xmp_namespace(ns: &Namespace) -> XmpNamespace<'_> {
-    known_xmp_namespace(ns.uri()).unwrap_or_else(|| {
-        XmpNamespace::Custom(Box::new(CustomNamespace::new(
-            ns.prefix(),
-            ns.prefix(),
-            ns.escaped_uri(),
-        )))
-    })
+    known_xmp_namespace(ns.uri()).unwrap_or_else(|| XmpNamespace::custom(ns.prefix(), ns.uri()))
 }
 
 #[cfg(test)]
