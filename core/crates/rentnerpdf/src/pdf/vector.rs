@@ -31,6 +31,8 @@ use crate::error::{Error, ErrorCode};
 use crate::svg::MAX_CLIP_DEPTH;
 use crate::text::{FontInstance, FontRegistry};
 
+use super::RasterDiagnostics;
+
 /// The krilla fonts of a render: registered faces and the variable font
 /// instances made for it.
 pub(super) struct Fonts<'a> {
@@ -104,6 +106,7 @@ pub(super) fn draw_svg(
     size: Size,
     fonts: &mut Fonts<'_>,
     form: Option<&mut Option<Graphic>>,
+    diagnostics: Option<&mut RasterDiagnostics<'_>>,
 ) -> Result<(), Error> {
     let (width, height) = (svg.width, svg.height);
     let Some(bounds) = Rect::from_xywh(0.0, 0.0, width, height) else {
@@ -120,7 +123,7 @@ pub(super) fn draw_svg(
     }
     let result = match form {
         Some(slot) => draw_form(surface, svg, slot),
-        None => draw_ops(surface, &svg.drawing.ops, &mut Some(fonts), 0),
+        None => draw_ops(surface, &svg.drawing.ops, &mut Some(fonts), 0, diagnostics),
     };
     if clip.is_some() {
         surface.pop();
@@ -141,7 +144,7 @@ fn draw_form(
     }
     let mut builder = surface.stream_builder();
     let mut inner = builder.surface();
-    let drawn = draw_ops(&mut inner, &svg.drawing.ops, &mut None, 0);
+    let drawn = draw_ops(&mut inner, &svg.drawing.ops, &mut None, 0, None);
     inner.finish();
     let stream = builder.finish();
     drawn?;
@@ -153,7 +156,7 @@ fn draw_form(
 
 /// Paints a glyph in font design units, without clipping to the em square.
 pub(super) fn draw_svg_glyph(surface: &mut Surface<'_>, drawing: &Drawing) -> Result<(), Error> {
-    draw_ops(surface, &drawing.ops, &mut None, 0)
+    draw_ops(surface, &drawing.ops, &mut None, 0, None)
 }
 
 fn draw_ops(
@@ -161,6 +164,7 @@ fn draw_ops(
     ops: &[VectorOp],
     fonts: &mut Option<&mut Fonts<'_>>,
     depth: u32,
+    mut diagnostics: Option<&mut RasterDiagnostics<'_>>,
 ) -> Result<(), Error> {
     let mut open = 0_usize;
     let result = (|| {
@@ -188,7 +192,13 @@ fn draw_ops(
                     let stream = {
                         let mut builder = surface.stream_builder();
                         let mut mask_surface = builder.surface();
-                        let drawn = draw_ops(&mut mask_surface, &content.ops, fonts, depth + 1);
+                        let drawn = draw_ops(
+                            &mut mask_surface,
+                            &content.ops,
+                            fonts,
+                            depth + 1,
+                            diagnostics.as_deref_mut(),
+                        );
                         mask_surface.finish();
                         drawn?;
                         builder.finish()
@@ -219,6 +229,9 @@ fn draw_ops(
                 VectorOp::Image(item) => {
                     if let Some(size) = Size::from_wh(item.width, item.height) {
                         surface.push_transform(&Transform::from_translate(item.x, item.y));
+                        if let Some(diagnostics) = diagnostics.as_deref_mut() {
+                            diagnostics.record(surface, &item.image.pdf, size);
+                        }
                         surface.draw_image(item.image.pdf.clone(), size);
                         surface.pop();
                     }

@@ -192,6 +192,7 @@ impl Filter {
 #[derive(Debug, Copy, Clone)]
 #[cfg(feature = "raster-images")]
 enum DecodeParams {
+    DctWithoutColorTransform,
     PngPredictor {
         colors: i32,
         bits_per_component: i32,
@@ -203,6 +204,9 @@ enum DecodeParams {
 impl DecodeParams {
     fn write(self, mut dict: Dict<'_>) {
         match self {
+            Self::DctWithoutColorTransform => {
+                dict.pair(Name(b"ColorTransform"), 0);
+            }
             Self::PngPredictor {
                 colors,
                 bits_per_component,
@@ -372,10 +376,14 @@ impl<'a> FilterStreamBuilder<'a> {
     }
 
     #[cfg(feature = "raster-images")]
-    pub(crate) fn new_from_jpeg_data(content: &'a [u8]) -> Self {
+    pub(crate) fn new_from_jpeg_data(content: &'a [u8], disable_color_transform: bool) -> Self {
         let mut filter_stream = Self::empty(content);
         // JPEG data already is DCT encoded.
-        filter_stream.add_unapplied_filter(StreamFilter::Dct);
+        let mut filter = Filter::new(StreamFilter::Dct);
+        if disable_color_transform {
+            filter = filter.with_decode_params(DecodeParams::DctWithoutColorTransform);
+        }
+        filter_stream.filters.add(filter);
 
         filter_stream
     }

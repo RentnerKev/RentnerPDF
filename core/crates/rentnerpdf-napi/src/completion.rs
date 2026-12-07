@@ -19,10 +19,14 @@ pub(super) enum OutputKind {
     Detailed,
 }
 
-type Rendered = EngineResult<rentnerpdf::RenderOutput>;
+pub(super) enum Output {
+    Pdf(Vec<u8>),
+    Detailed(rentnerpdf::RenderOutput),
+}
+
+type Rendered = EngineResult<Output>;
 
 struct Resolver {
-    kind: OutputKind,
     deferred: raw::Deferred,
     _notifier: Rc<Notifier>,
 }
@@ -30,11 +34,8 @@ struct Resolver {
 impl Resolver {
     fn settle(self, env: &Env<'_>, rendered: Rendered) {
         let output = catch_unwind(AssertUnwindSafe(|| match rendered {
-            Ok(output) => match self.kind {
-                OutputKind::Pdf => env.buffer(output.pdf),
-                OutputKind::Detailed => render_result(env, output),
-            }
-            .map(|value| (value, true)),
+            Ok(Output::Pdf(pdf)) => env.buffer(pdf).map(|value| (value, true)),
+            Ok(Output::Detailed(output)) => render_result(env, output).map(|value| (value, true)),
             Err(error) => js_error(env, &error).map(|value| (value, false)),
         }))
         .unwrap_or_else(|_| Err(Error::internal("could not convert the render result")));
@@ -305,11 +306,7 @@ impl Completions {
         Ok(Self { local, notifier })
     }
 
-    pub(super) fn register<'env>(
-        &self,
-        env: &Env<'env>,
-        kind: OutputKind,
-    ) -> Result<(Ticket, Value<'env>)> {
+    pub(super) fn register<'env>(&self, env: &Env<'env>) -> Result<(Ticket, Value<'env>)> {
         let id = self.local.next_id.get();
         let next = id
             .checked_add(1)
@@ -332,7 +329,6 @@ impl Completions {
         self.local.pending.borrow_mut().insert(
             id,
             Resolver {
-                kind,
                 deferred,
                 _notifier: Rc::clone(&self.notifier),
             },

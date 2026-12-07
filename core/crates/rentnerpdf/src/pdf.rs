@@ -41,6 +41,7 @@ use krilla::surface::{Location, Surface};
 use krilla::text::{Font, GlyphId};
 
 use crate::assets::Assets;
+use crate::diagnostic::ImageDiagnostic;
 use crate::display::{
     DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem, LinkArea, LinkTarget,
     OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
@@ -107,6 +108,7 @@ pub(crate) fn write(
     text: TextContext<'_>,
     assets: &Assets,
     source: &WriteDocInfo,
+    mut image_diagnostics: Option<&mut Vec<ImageDiagnostic>>,
 ) -> Result<Vec<u8>, Error> {
     let TextContext {
         fonts,
@@ -256,7 +258,23 @@ pub(crate) fn write(
                         .binary_search_by_key(&image.asset, |(asset, _)| *asset)
                         .ok()
                         .map(|index| &mut svg_forms[index].1);
-                    draw_image(&mut surface, image, assets, location, &mut pdf_fonts, form)?;
+                    let mut diagnostics =
+                        image_diagnostics
+                            .as_deref_mut()
+                            .map(|output| RasterDiagnostics {
+                                page_index,
+                                path: &image.path,
+                                output,
+                            });
+                    draw_image(
+                        &mut surface,
+                        image,
+                        assets,
+                        location,
+                        &mut pdf_fonts,
+                        form,
+                        diagnostics.as_mut(),
+                    )?;
                 }
                 DisplayItem::PdfPage(embedded) => {
                     let location = location_for(&mut asset_paths, embedded.path.clone());
@@ -481,6 +499,7 @@ fn draw_image(
     location: Option<Location>,
     fonts: &mut vector::Fonts<'_>,
     form: Option<&mut Option<krilla::graphic::Graphic>>,
+    diagnostics: Option<&mut RasterDiagnostics<'_>>,
 ) -> Result<(), Error> {
     let raster = assets.raster(item.asset);
     let svg = assets.svg(item.asset);
@@ -507,11 +526,14 @@ fn draw_image(
     surface.push_transform(&Transform::from_translate(item.x, item.y));
     let drawn = match (raster, svg) {
         (Some(image), _) => {
+            if let Some(diagnostics) = diagnostics {
+                diagnostics.record(surface, &image.pdf, size);
+            }
             surface.draw_image(image.pdf.clone(), size);
             Ok(())
         }
         // Scaled from its natural size to `size` and clipped to it.
-        (None, Some(svg)) => vector::draw_svg(surface, svg, size, fonts, form),
+        (None, Some(svg)) => vector::draw_svg(surface, svg, size, fonts, form, diagnostics),
         (None, None) => Ok(()),
     };
     surface.pop();
@@ -520,6 +542,33 @@ fn draw_image(
         surface.pop();
     }
     drawn
+}
+
+struct RasterDiagnostics<'a> {
+    page_index: usize,
+    path: &'a str,
+    output: &'a mut Vec<ImageDiagnostic>,
+}
+
+impl RasterDiagnostics<'_> {
+    fn record(&mut self, surface: &Surface<'_>, image: &krilla::image::Image, size: Size) {
+        let transform = surface.ctm();
+        let axis_scale = |x: f32, y: f32| {
+            let (x, y) = (f64::from(x), f64::from(y));
+            (x * x + y * y).sqrt()
+        };
+        let scale_x = axis_scale(transform.sx(), transform.ky());
+        let scale_y = axis_scale(transform.kx(), transform.sy());
+        self.output.extend(ImageDiagnostic::from_image(
+            self.page_index,
+            self.path,
+            image,
+            (
+                f64::from(size.width()) * scale_x,
+                f64::from(size.height()) * scale_y,
+            ),
+        ));
+    }
 }
 
 fn draw_pdf_page(

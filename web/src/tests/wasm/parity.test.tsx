@@ -394,10 +394,82 @@ describe('WebAssembly backend', () => {
             expect(actual.pageCount).toBe(expected.pageCount)
             expect(pageCount(actual.pdf)).toBe(expected.pageCount)
             expect(actual.warnings).toEqual(expected.warnings)
+            expect(actual.imageDiagnostics).toEqual(expected.imageDiagnostics)
             // Same engine code, same fonts: the same bytes.
             expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
         })
     }
+
+    test('reports the encoding and effective DPI of each raster placement', async () => {
+        const rgb = fixture('images/rgb.png')
+        const jpeg = fixture('images/photo.jpg')
+        const data = Buffer.from(rgb).toString('base64')
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+            <image width="20" height="10" transform="translate(30 0) rotate(90) scale(2 1)"
+                href="data:image/png;base64,${data}"/>
+        </svg>`
+        const layout = (
+            <Document>
+                <Page>
+                    <Image
+                        src={rgb}
+                        className="w-[60pt] h-[60pt] object-cover"
+                    />
+                    <Image src={rgb} className="w-[60pt] h-[10pt]" />
+                    <Image src={jpeg} />
+                </Page>
+                <Page>
+                    <Image src={fixture('images/rgba.png')} />
+                    <Image src={fixture('images/frames.gif')} />
+                    <Svg src={svg} className="w-[30pt] h-[30pt]" />
+                </Page>
+            </Document>
+        )
+        const [native, wasm] = await engines()
+        try {
+            const [expected, actual] = await Promise.all([
+                native.renderDetailed(layout),
+                wasm.renderDetailed(layout),
+            ])
+            expect(actual.imageDiagnostics).toEqual(expected.imageDiagnostics)
+            expect(actual.pdf).toEqual(expected.pdf)
+            expect(actual.imageDiagnostics).toHaveLength(6)
+            const [cover, stretch, photo, rgba, gif, nested] =
+                actual.imageDiagnostics
+            expect(cover).toMatchObject({
+                path: 'pages[0].children[0]',
+                pageIndex: 0,
+                widthPx: 40,
+                heightPx: 20,
+                effectiveDpiX: 24,
+                effectiveDpiY: 24,
+                embedding: 'png-pass-through',
+            })
+            expect(stretch).toMatchObject({
+                path: 'pages[0].children[1]',
+                effectiveDpiX: 48,
+                effectiveDpiY: 144,
+                embeddedBytes: cover?.embeddedBytes,
+                embedding: 'png-pass-through',
+            })
+            expect(photo).toMatchObject({
+                embeddedBytes: jpeg.byteLength,
+                embedding: 'jpeg-pass-through',
+            })
+            expect(rgba).toMatchObject({ pageIndex: 1, embedding: 'decoded' })
+            expect(gif).toMatchObject({ pageIndex: 1, embedding: 'decoded' })
+            expect(nested).toMatchObject({
+                path: 'pages[1].children[2]',
+                pageIndex: 1,
+                embedding: 'png-pass-through',
+                embeddedBytes: cover?.embeddedBytes,
+            })
+            expect(nested?.effectiveDpiX).toBeCloseTo(96)
+            expect(nested?.effectiveDpiY).toBeCloseTo(192)
+        } finally {
+            await Promise.all([native.close(), wasm.close()])
+        }
+    })
 
     test('resolves a moving contents destination in factories, JSX and React', async () => {
         const [native, wasm] = await engines()

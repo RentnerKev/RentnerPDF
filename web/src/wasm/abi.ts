@@ -1,5 +1,6 @@
 // The raw binding bundled as rentnerpdf_wasm.js next to the ABI v1 module.
 import { isLimitName } from '../engine/options.ts'
+import type { BackendImageDiagnostic } from '../engine/Types/backend.ts'
 import {
     compile,
     compileSync,
@@ -37,6 +38,7 @@ export interface WasmRenderReport {
         reason: string,
         message: string,
     ): void
+    image?(value: BackendImageDiagnostic): void
 }
 
 const Operation = {
@@ -311,6 +313,21 @@ function reportRender(metadata: WireReader, report: WasmRenderReport): void {
             metadata.string(),
             metadata.string(),
         )
+    }
+    if (report.image === undefined || !metadata.hasRemaining()) return
+    const imageCount = metadata.u32()
+    for (let index = 0; index < imageCount; index++) {
+        const image: BackendImageDiagnostic = {
+            pageIndex: metadata.u32(),
+            path: metadata.string(),
+            widthPx: metadata.u32(),
+            heightPx: metadata.u32(),
+            effectiveDpiX: metadata.f64(),
+            effectiveDpiY: metadata.f64(),
+            embeddedBytes: metadata.u32(),
+            embedding: metadata.string(),
+        }
+        report.image(image)
     }
 }
 

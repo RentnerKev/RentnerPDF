@@ -82,6 +82,28 @@ export interface WrapDiagnostic {
     readonly source?: SourceLocation
 }
 
+/** How the raster image's samples reached the PDF. */
+export type ImageEmbedding =
+    'jpeg-pass-through' | 'png-pass-through' | 'decoded'
+
+/** One placement of a raster image, including raster images inside SVGs. */
+export interface ImageDiagnostic {
+    /** Zero-based index of the output page. */
+    readonly pageIndex: number
+    /** IR path of the image or its enclosing SVG. */
+    readonly path: string
+    readonly widthPx: number
+    readonly heightPx: number
+    /** Horizontal and vertical resolution along the image axes before clipping. */
+    readonly effectiveDpiX: number
+    readonly effectiveDpiY: number
+    /** Encoded image and soft-mask bytes. Repeated placements can share these streams. */
+    readonly embeddedBytes: number
+    readonly embedding: ImageEmbedding
+    /** JSX source of the node (development JSX runtime only). */
+    readonly source?: SourceLocation
+}
+
 /**
  * PDF bytes as the engine returns them: a fresh buffer backed by an
  * `ArrayBuffer`, so `new Response(pdf)` and `new Blob([pdf])` accept it.
@@ -98,4 +120,6 @@ export interface RenderResult {
     readonly warnings: readonly RenderWarning[]
     /** Wrap diagnostics in the order pagination met them. */
     readonly diagnostics: readonly WrapDiagnostic[]
+    /** Raster placements in output page and drawing order. */
+    readonly imageDiagnostics: readonly ImageDiagnostic[]
 }

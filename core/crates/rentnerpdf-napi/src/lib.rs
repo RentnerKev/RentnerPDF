@@ -25,7 +25,7 @@ use rentnerpdf::{
     RenderOutput,
 };
 
-use completion::{Completions, OutputKind};
+use completion::{Completions, Output, OutputKind};
 use js::{ByteView, Env, Field, Result, Value};
 
 type EngineResult<T> = std::result::Result<T, rentnerpdf::Error>;
@@ -86,11 +86,25 @@ fn render_result<'js>(env: &Env<'js>, output: RenderOutput) -> Result<Value<'js>
             Field::named(c"message", env.string(diagnostic.message())?),
         ])
     })?;
+    let image_diagnostics = env.array(output.image_diagnostics.iter(), |image| {
+        let (dpi_x, dpi_y) = image.effective_dpi();
+        env.object_with(&[
+            Field::named(c"pageIndex", env.number(image.page_index as f64)?),
+            Field::named(c"path", env.string(&image.path)?),
+            Field::named(c"widthPx", env.number(f64::from(image.width_px))?),
+            Field::named(c"heightPx", env.number(f64::from(image.height_px))?),
+            Field::named(c"effectiveDpiX", env.number(dpi_x)?),
+            Field::named(c"effectiveDpiY", env.number(dpi_y)?),
+            Field::named(c"embeddedBytes", env.number(image.embedded_bytes as f64)?),
+            Field::named(c"embedding", env.string(image.embedding.as_str())?),
+        ])
+    })?;
     env.object_with(&[
         Field::named(c"pdf", pdf),
         Field::named(c"pageCount", env.number(f64::from(pages))?),
         Field::named(c"warnings", warnings),
         Field::named(c"diagnostics", diagnostics),
+        Field::named(c"imageDiagnostics", image_diagnostics),
     ])
 }
 
@@ -208,17 +222,20 @@ struct Job {
 }
 
 impl Job {
-    fn render(self, engine: &Engine) -> EngineResult<RenderOutput> {
+    fn render(self, engine: &Engine, kind: OutputKind) -> EngineResult<Output> {
         guarded(|| {
-            engine.render_detailed(
-                self.format
-                    .input(
-                        RenderInput::owned(self.data, self.format.kind()),
-                        self.assets,
-                        self.cancel,
-                    )
-                    .with_fonts(self.fonts),
-            )
+            let input = self
+                .format
+                .input(
+                    RenderInput::owned(self.data, self.format.kind()),
+                    self.assets,
+                    self.cancel,
+                )
+                .with_fonts(self.fonts);
+            match kind {
+                OutputKind::Pdf => engine.render(input).map(Output::Pdf),
+                OutputKind::Detailed => engine.render_detailed(input).map(Output::Detailed),
+            }
         })
     }
 }
@@ -330,9 +347,9 @@ impl NativeEngine {
                 }),
         };
         let open = self.open()?;
-        let (ticket, promise) = open.completions.register(env, kind)?;
+        let (ticket, promise) = open.completions.register(env)?;
         open.engine
-            .spawn(move |engine| ticket.complete(job.and_then(|job| job.render(engine))));
+            .spawn(move |engine| ticket.complete(job.and_then(|job| job.render(engine, kind))));
         Ok(promise)
     }
 }

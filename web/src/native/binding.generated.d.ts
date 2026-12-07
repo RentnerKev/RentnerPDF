@@ -182,6 +182,19 @@ export interface NativeRenderResult {
   pageCount: number
   warnings: Array<NativeWarning>
   diagnostics: Array<NativeWrapDiagnostic>
+  imageDiagnostics: Array<NativeImageDiagnostic>
+}
+
+/** One raster placement, as returned by the native binding. */
+export interface NativeImageDiagnostic {
+  pageIndex: number
+  path: string
+  widthPx: number
+  heightPx: number
+  effectiveDpiX: number
+  effectiveDpiY: number
+  embeddedBytes: number
+  embedding: 'jpeg-pass-through' | 'png-pass-through' | 'decoded'
 }
 
 /** An app theme: stylesheets, then variables, in the documented order. */

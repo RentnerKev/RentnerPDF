@@ -120,6 +120,20 @@ pub(super) fn render(
         out.str(diagnostic.reason().as_str())?;
         out.str(diagnostic.message())?;
     }
+    // Optional tail on the v1 report. Readers of the original report stop
+    // after the wrap diagnostics.
+    out.count(output.image_diagnostics.len())?;
+    for image in &output.image_diagnostics {
+        let (dpi_x, dpi_y) = image.effective_dpi();
+        out.count(image.page_index)?;
+        out.str(&image.path)?;
+        out.u32(image.width_px)?;
+        out.u32(image.height_px)?;
+        out.f64(dpi_x)?;
+        out.f64(dpi_y)?;
+        out.count(image.embedded_bytes)?;
+        out.str(image.embedding.as_str())?;
+    }
     Ok(())
 }
 
