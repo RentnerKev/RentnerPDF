@@ -194,18 +194,29 @@ fn write_tokens(bits: &mut Bits, tokens: &[Token], literals: &[Code], distances:
             bits.code(code);
         } else {
             let distance_symbol = ((token >> 14) & 0x1f) as usize;
-            let distance = distances[distance_symbol];
-            let length_bits = u32::from(code.bits) | (((token >> 9) & 0x1f) << code.width);
-            let distance_bits = u32::from(distance.bits) | ((token >> 19) << distance.width);
-            let length_width = code.width + LENGTHS[symbol - FIRST_LENGTH].1;
-            let distance_width = distance.width + DISTANCES[distance_symbol].1;
+            let (length, length_width) =
+                with_extra(code, (token >> 9) & 0x1f, LENGTHS[symbol - FIRST_LENGTH].1);
+            let (distance, distance_width) = with_extra(
+                distances[distance_symbol],
+                token >> 19,
+                DISTANCES[distance_symbol].1,
+            );
             bits.write_wide(
-                u64::from(length_bits) | (u64::from(distance_bits) << length_width),
+                u64::from(length) | (u64::from(distance) << length_width),
                 length_width + distance_width,
             );
         }
     }
     bits.code(literals[END_OF_BLOCK]);
+}
+
+/// A Huffman code followed by `width` extra bits, with its total width.
+#[inline]
+fn with_extra(code: Code, extra: u32, width: u8) -> (u32, u8) {
+    (
+        u32::from(code.bits) | (extra << code.width),
+        code.width + width,
+    )
 }
 
 struct Frequencies {
@@ -327,10 +338,8 @@ impl Bits {
     }
 
     fn code_with_extra(&mut self, code: Code, extra: u32, width: u8) {
-        self.write(
-            u32::from(code.bits) | (extra << code.width),
-            code.width + width,
-        );
+        let (value, width) = with_extra(code, extra, width);
+        self.write(value, width);
     }
 
     fn write(&mut self, value: u32, width: u8) {

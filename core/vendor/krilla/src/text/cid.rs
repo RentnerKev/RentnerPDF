@@ -235,9 +235,7 @@ impl CIDFont {
             sc.register_validation_error(ValidationError::RestrictedLicense(self.font.clone()));
         }
 
-        let subset = self
-            .font
-            .subset(glyph_remapper, || subset_font(&self.font, glyph_remapper))?;
+        let subset = self.font.subset(glyph_remapper, subset_font)?;
         let global_bbox = subset.bbox;
         let num_glyphs = subset.glyph_count;
         let font_stream = FilterStreamBuilder::new_from_deflated(&subset.deflated)
@@ -464,7 +462,7 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<Font
         .data_for_tag(Cff::TAG)
         .map_or(sfnt.as_ref(), |cff| cff.as_bytes());
     Ok(FontSubset {
-        deflated: deflate_encode(program),
+        deflated: deflate_encode(program).into_boxed_slice(),
         bbox: bbox.unwrap_or(global_bbox),
         glyph_count: font.num_glyphs(),
     })

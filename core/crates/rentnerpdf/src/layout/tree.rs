@@ -750,16 +750,17 @@ impl Builder<'_> {
         // between threads.
         let mut jobs = Vec::with_capacity(pending.len());
         let mut order = Vec::new();
-        let reuse = pending.len() >= SHAPE_SHARE_MIN_JOBS
-            && pending
-                .iter()
-                .filter(|job| job.reuse == ShapeReuse::GeneratedCell)
-                .take(SHAPE_SHARE_MIN_JOBS)
-                .count()
-                == SHAPE_SHARE_MIN_JOBS;
+        let reuse = pending
+            .iter()
+            .filter(|job| job.reuse == ShapeReuse::GeneratedCell)
+            .nth(SHAPE_SHARE_MIN_JOBS - 1)
+            .is_some();
         if reuse {
             order.reserve_exact(pending.len());
-            let mut scheduled = HashMap::with_hasher(foldhash::fast::RandomState::default());
+            let mut scheduled = HashMap::with_capacity_and_hasher(
+                pending.len().min(SHAPE_SHARE_MAX_KEYS),
+                foldhash::fast::RandomState::default(),
+            );
             for job in &pending {
                 let leaf = self.tree.node(job.id).text();
                 let text = job.text.as_ref();
@@ -801,13 +802,13 @@ impl Builder<'_> {
                 )),
             },
         );
-        if order.is_empty() {
-            self.apply_shapes(&pending, results)
-        } else {
+        if reuse {
             self.apply_shapes(
                 &pending,
                 order.into_iter().map(|index| results[index].clone()),
             )
+        } else {
+            self.apply_shapes(&pending, results)
         }
     }
 
