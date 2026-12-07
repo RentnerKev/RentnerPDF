@@ -95,6 +95,26 @@ fn hand_built_pdf(resources: &str, kids: &str) -> Vec<u8> {
     pdf_of(&objects)
 }
 
+#[test]
+fn encrypted_letterheads_are_refused_by_the_engine_and_pdf_reader() {
+    let mut encrypted = hand_built_pdf("<<>>", "[3 0 R]");
+    let trailer_end = b">>\nstartxref";
+    let at = encrypted
+        .windows(trailer_end.len())
+        .rposition(|window| window == trailer_end)
+        .expect("trailer dictionary");
+    encrypted.splice(at..at, b"/Encrypt<</Filter/Standard>>".iter().copied());
+
+    assert!(matches!(
+        hayro_syntax::Pdf::new(encrypted.clone()),
+        Err(hayro_syntax::LoadPdfError::Encrypted)
+    ));
+    let error =
+        render(&document(r#"{"asset":0}"#, 1), vec![encrypted]).expect_err("encrypted letterhead");
+    assert_error(&error, ErrorCode::UnsupportedImage, "pages[0].letterhead");
+    assert!(error.message().contains("encrypted"), "{error}");
+}
+
 fn budget_engine(limits: Limits) -> Engine {
     Engine::new(EngineOptions {
         limits,

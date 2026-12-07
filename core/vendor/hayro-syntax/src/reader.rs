@@ -134,7 +134,6 @@ impl<'a> ReaderExt<'a> for Reader<'a> {
 struct ReaderContextData<'a> {
     xref: &'a XRef,
     in_content_stream: bool,
-    in_object_stream: bool,
     obj_number: Option<ObjectIdentifier>,
     parent_chain: SmallVec<[ObjectIdentifier; 8]>,
 }
@@ -155,7 +154,6 @@ impl<'a> ReaderContext<'a> {
             xref,
             in_content_stream,
             obj_number: None,
-            in_object_stream: false,
             parent_chain: smallvec![],
         })))
     }
@@ -189,14 +187,6 @@ impl<'a> ReaderContext<'a> {
     }
 
     #[inline]
-    pub(crate) fn in_object_stream(&self) -> bool {
-        match &self.0 {
-            ReaderContextInner::Shared(inner) => inner.in_object_stream,
-            ReaderContextInner::Dummy { .. } => false,
-        }
-    }
-
-    #[inline]
     pub(crate) fn obj_number(&self) -> Option<ObjectIdentifier> {
         match &self.0 {
             ReaderContextInner::Shared(inner) => inner.obj_number,
@@ -217,14 +207,6 @@ impl<'a> ReaderContext<'a> {
         match &mut self.0 {
             ReaderContextInner::Shared(inner) => Arc::make_mut(inner).in_content_stream = val,
             ReaderContextInner::Dummy { in_content_stream } => *in_content_stream = val,
-        }
-    }
-
-    #[inline]
-    pub(crate) fn set_in_object_stream(&mut self, val: bool) {
-        match &mut self.0 {
-            ReaderContextInner::Shared(inner) => Arc::make_mut(inner).in_object_stream = val,
-            ReaderContextInner::Dummy { .. } => {}
         }
     }
 

@@ -1,13 +1,12 @@
 //! Reading and querying the xref table of a PDF file.
 
-use crate::crypto::{DecryptionError, DecryptionTarget, Decryptor, get};
 use crate::data::Data;
 use crate::metadata::Metadata;
 use crate::object::Name;
 use crate::object::ObjectIdentifier;
 use crate::object::Stream;
 use crate::object::dict::keys::{
-    AUTHOR, CREATION_DATE, CREATOR, ENCRYPT, FIRST, ID, INDEX, INFO, KEYWORDS, MOD_DATE, N,
+    AUTHOR, CREATION_DATE, CREATOR, ENCRYPT, FIRST, INDEX, INFO, KEYWORDS, MOD_DATE, N,
     OCPROPERTIES, PAGES, PREV, PRODUCER, ROOT, SIZE, SUBJECT, TITLE, TYPE, VERSION, W, XREF_STM,
 };
 use crate::object::dict::probe_dict;
@@ -35,11 +34,11 @@ pub(crate) const XREF_ENTRY_LEN: usize = 20;
 #[derive(Debug, Copy, Clone)]
 pub(crate) enum XRefError {
     Unknown,
-    Encryption(DecryptionError),
+    Encrypted,
 }
 
 /// Parse the "root" xref from the PDF.
-pub(crate) fn root_xref(data: PdfData, password: &[u8]) -> Result<XRef, XRefError> {
+pub(crate) fn root_xref(data: PdfData) -> Result<XRef, XRefError> {
     let mut xref_map = FxHashMap::default();
     let xref_pos = find_last_xref_pos(data.as_ref()).ok_or(XRefError::Unknown)?;
     let trailer =
@@ -50,31 +49,17 @@ pub(crate) fn root_xref(data: PdfData, password: &[u8]) -> Result<XRef, XRefErro
         xref_map,
         XRefInput::TrailerDictData(trailer),
         false,
-        password,
     )
 }
 
 /// Try to manually parse the PDF to build an xref table and trailer dictionary.
-pub(crate) fn fallback(data: PdfData, password: &[u8]) -> Option<XRef> {
-    let (xref_map, xref_input) = fallback_xref_map(&data, password);
-
-    if let Some(xref_input) = xref_input {
-        XRef::new(data.clone(), xref_map, xref_input, true, password).ok()
-    } else {
-        None
-    }
+pub(crate) fn fallback(data: PdfData) -> Result<XRef, XRefError> {
+    let (xref_map, input) = fallback_xref_map(&data);
+    XRef::new(data.clone(), xref_map, input.ok_or(XRefError::Unknown)?, true)
 }
 
-fn fallback_xref_map<'a>(data: &'a PdfData, password: &[u8]) -> (XrefMap, Option<XRefInput<'a>>) {
-    fallback_xref_map_inner(data, ReaderContext::dummy(), true, password)
-}
-
-fn fallback_xref_map_inner<'a>(
-    data: &'a PdfData,
-    mut dummy_ctx: ReaderContext<'a>,
-    recurse: bool,
-    password: &[u8],
-) -> (XrefMap, Option<XRefInput<'a>>) {
+fn fallback_xref_map(data: &PdfData) -> (XrefMap, Option<XRefInput<'_>>) {
+    let mut dummy_ctx = ReaderContext::dummy();
     let mut xref_map = FxHashMap::default();
     let mut trailer_dicts = vec![];
     let mut root_ref = None;
@@ -179,6 +164,10 @@ fn fallback_xref_map_inner<'a>(
     // Try to choose the right trailer dict by doing basic validation.
     let mut trailer_dict = None;
 
+    if let Some(trailer) = trailer_dicts.iter().find(|dict| dict.contains_key(ENCRYPT)) {
+        return (xref_map, Some(XRefInput::TrailerDictData(trailer.data())));
+    }
+
     for dict in trailer_dicts {
         if let Some(root_id) = dict.get_raw::<Dict<'_>>(ROOT) {
             let check = |dict: &Dict<'_>| -> bool { dict.contains_key(PAGES) };
@@ -232,28 +221,6 @@ fn fallback_xref_map_inner<'a>(
         }
     }
 
-    let has_encryption = trailer_dict
-        .as_ref()
-        .is_some_and(|t| t.contains_key(ENCRYPT));
-
-    if has_encryption && recurse {
-        // The problem is that in this case, we have used a dummy reader context which does not have
-        // a decryptor. Therefore, we were unable to decrypt any of the object streams and missed
-        // all objects that are inside of such a stream. Therefore, we need to redo the process
-        // using a `ReaderContext` that does have the ability to decrypt.
-        if let Ok(xref) = XRef::new(
-            data.clone(),
-            xref_map.clone(),
-            XRefInput::TrailerDictData(trailer_dict.as_ref().map(|d| d.data()).unwrap()),
-            true,
-            password,
-        ) {
-            let ctx = ReaderContext::new(&xref, false);
-            let (patched_map, _) = fallback_xref_map_inner(data, ctx, false, password);
-            xref_map = patched_map;
-        }
-    }
-
     if let Some(trailer_dict_data) = trailer_dict.map(|d| d.data()) {
         (
             xref_map,
@@ -278,7 +245,6 @@ impl XRef {
         xref_map: XrefMap,
         input: XRefInput<'_>,
         repaired: bool,
-        password: &[u8],
     ) -> Result<Self, XRefError> {
         // This is a bit hacky, but the problem is we can't read the resolved trailer dictionary
         // before we actually created the xref struct. So we first create it using dummy data
@@ -288,39 +254,10 @@ impl XRef {
         let mut xref = Self(Inner::Some(Arc::new(SomeRepr {
             data: Arc::new(Data::new(data)),
             map: Arc::new(RwLock::new(MapRepr { xref_map, repaired })),
-            decryptor: Arc::new(Decryptor::None),
             has_ocgs: false,
             metadata: Arc::new(Metadata::default()),
             trailer_data,
-            password: password.to_vec(),
         })));
-
-        // We read the trailer twice, once to determine the encryption used and then a second
-        // time to resolve the catalog dictionary, etc. This allows us to support catalog dictionaries
-        // that are stored in an encrypted object stream.
-
-        let decryptor = {
-            match input {
-                XRefInput::TrailerDictData(trailer_dict_data) => {
-                    let mut r = Reader::new(trailer_dict_data);
-
-                    let trailer_dict = r
-                        .read_with_context::<Dict<'_>>(&ReaderContext::new(&xref, false))
-                        .ok_or(XRefError::Unknown)?;
-
-                    get_decryptor(&trailer_dict, password)?
-                }
-                XRefInput::RootRef(_) => Decryptor::None,
-            }
-        };
-
-        match &mut xref.0 {
-            Inner::Dummy => unreachable!(),
-            Inner::Some(r) => {
-                let mutable = Arc::make_mut(r);
-                mutable.decryptor = Arc::new(decryptor.clone());
-            }
-        }
 
         let (trailer_data, has_ocgs, metadata) = match input {
             XRefInput::TrailerDictData(trailer_dict_data) => {
@@ -330,6 +267,9 @@ impl XRef {
                     .read_with_context::<Dict<'_>>(&ReaderContext::new(&xref, false))
                     .ok_or(XRefError::Unknown)?;
 
+                if trailer_dict.contains_key(ENCRYPT) {
+                    return Err(XRefError::Encrypted);
+                }
                 let root_ref = trailer_dict.get_ref(ROOT).ok_or(XRefError::Unknown)?;
                 let root = trailer_dict
                     .get::<Dict<'_>>(ROOT)
@@ -371,7 +311,6 @@ impl XRef {
             Inner::Some(r) => {
                 let mutable = Arc::make_mut(r);
                 mutable.trailer_data = trailer_data;
-                mutable.decryptor = Arc::new(decryptor);
                 mutable.has_ocgs = has_ocgs;
                 mutable.metadata = Arc::new(metadata);
             }
@@ -476,36 +415,9 @@ impl XRef {
             return;
         }
 
-        let (xref_map, _) = fallback_xref_map(r.data.get(), &r.password);
+        let (xref_map, _) = fallback_xref_map(r.data.get());
         locked.xref_map = xref_map;
         locked.repaired = true;
-    }
-
-    #[inline]
-    pub(crate) fn needs_decryption(&self, ctx: &ReaderContext<'_>) -> bool {
-        match &self.0 {
-            Inner::Dummy => false,
-            Inner::Some(r) => {
-                if matches!(r.decryptor.as_ref(), Decryptor::None) {
-                    false
-                } else {
-                    !ctx.in_content_stream() && !ctx.in_object_stream()
-                }
-            }
-        }
-    }
-
-    #[inline]
-    pub(crate) fn decrypt(
-        &self,
-        id: ObjectIdentifier,
-        data: &[u8],
-        target: DecryptionTarget<'_>,
-    ) -> Option<Vec<u8>> {
-        match &self.0 {
-            Inner::Dummy => Some(data.to_vec()),
-            Inner::Some(r) => r.decryptor.decrypt(id, data, target),
-        }
     }
 
     /// Return the object with the given identifier.
@@ -547,7 +459,7 @@ impl XRef {
 
         match entry {
             EntryType::Normal(offset) => {
-                ctx.set_in_object_stream(false);
+
                 r.jump(offset);
 
                 if let Some(object) = r.read_with_context::<IndirectObject<T>>(&ctx) {
@@ -684,9 +596,7 @@ struct SomeRepr {
     data: Arc<Data>,
     map: Arc<RwLock<MapRepr>>,
     metadata: Arc<Metadata>,
-    decryptor: Arc<Decryptor>,
     has_ocgs: bool,
-    password: Vec<u8>,
     trailer_data: TrailerData,
 }
 
@@ -1012,24 +922,6 @@ fn read_xref_table_trailer<'a>(
     reader.read_with_context::<Dict<'_>>(ctx)
 }
 
-fn get_decryptor(trailer_dict: &Dict<'_>, password: &[u8]) -> Result<Decryptor, XRefError> {
-    if let Some(encryption_dict) = trailer_dict.get::<Dict<'_>>(ENCRYPT) {
-        let id = if let Some(id) = trailer_dict
-            .get::<Array<'_>>(ID)
-            .and_then(|a| a.flex_iter().next::<object::String<'_>>())
-        {
-            id.to_vec()
-        } else {
-            // Assume an empty ID entry.
-            vec![]
-        };
-
-        get(&encryption_dict, &id, password).map_err(XRefError::Encryption)
-    } else {
-        Ok(Decryptor::None)
-    }
-}
-
 pub(crate) struct ObjectStream {
     data: Vec<u8>,
     offsets: Vec<(u32, Option<usize>)>,
@@ -1089,10 +981,7 @@ impl ObjectStream {
         let mut r = Reader::new(&self.data);
         r.jump(offset);
 
-        let mut ctx = ctx.clone();
-        ctx.set_in_object_stream(true);
-
-        r.read_with_context::<T>(&ctx)
+        r.read_with_context::<T>(ctx)
     }
 }
 

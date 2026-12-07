@@ -1,13 +1,11 @@
 //! Strings.
 
-use crate::crypto::DecryptionTarget;
 use crate::filter::ascii_hex;
 use crate::object::Object;
 use crate::object::macros::object;
 use crate::reader::Reader;
 use crate::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::trivia::is_white_space_character;
-use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::hash::{Hash, Hasher};
 use core::ops::Deref;
@@ -104,34 +102,14 @@ impl Skippable for String<'_> {
 }
 
 impl<'a> Readable<'a> for String<'a> {
-    fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
+    fn read(r: &mut Reader<'a>, _: &ReaderContext<'a>) -> Option<Self> {
         let decoded = match r.peek_byte()? {
             b'<' => StringInner::Owned(read_hex(r)?),
             b'(' => read_literal(r)?,
             _ => return None,
         };
 
-        // Apply decryption if needed.
-        let final_data = if ctx.xref().needs_decryption(ctx) {
-            if let Some(obj_number) = ctx.obj_number() {
-                ctx.xref()
-                    .decrypt(obj_number, decoded.as_ref(), DecryptionTarget::String)
-                    .map(StringInner::from)
-                    .unwrap_or(decoded)
-            } else {
-                decoded
-            }
-        } else {
-            decoded
-        };
-
-        Some(Self(final_data))
-    }
-}
-
-impl From<Vec<u8>> for StringInner<'_> {
-    fn from(value: Vec<u8>) -> Self {
-        Self::Owned(SmallVec::from_vec(value))
+        Some(Self(decoded))
     }
 }
 

@@ -1,11 +1,9 @@
 //! Streams.
 
-use crate::crypto::DecryptionTarget;
 use crate::filter::Filter;
-use crate::object;
 use crate::object::Dict;
 use crate::object::Name;
-use crate::object::dict::keys::{DECODE_PARMS, DP, F, FILTER, IDENTITY, LENGTH, NAME, TYPE};
+use crate::object::dict::keys::{DECODE_PARMS, DP, F, FILTER, LENGTH};
 use crate::object::{Array, ObjectIdentifier};
 use crate::object::{Object, ObjectLike, ObjectRefLike};
 use crate::reader::Reader;
@@ -109,38 +107,9 @@ impl<'a> Stream<'a> {
         }
     }
 
-    /// Return the raw, decrypted data of the stream.
-    ///
-    /// Stream filters will not be applied.
+    /// Return the raw data of the stream, before applying its filters.
     pub fn raw_data(&self) -> Cow<'a, [u8]> {
-        let ctx = self.dict.ctx();
-
-        if ctx.xref().needs_decryption(ctx)
-            && self
-                .dict
-                .get::<object::String<'_>>(TYPE)
-                .map(|t| t.as_ref() != b"XRef")
-                .unwrap_or(true)
-        {
-            let crypt_filter = self.crypt_filter();
-            let target = match &crypt_filter {
-                Some(name) => DecryptionTarget::Named(name),
-                None => DecryptionTarget::Stream,
-            };
-
-            match self.dict.obj_id() {
-                Some(obj_id) => Cow::Owned(
-                    ctx.xref()
-                        .decrypt(obj_id, self.data, target)
-                        // TODO: MAybe an error would be better?
-                        .unwrap_or_default(),
-                ),
-                // Should not be reachable, as streams always have IDs.
-                None => Cow::Borrowed(self.data),
-            }
-        } else {
-            Cow::Borrowed(self.data)
-        }
+        Cow::Borrowed(self.data)
     }
 
     /// Return the raw, underlying dictionary of the stream.
@@ -234,16 +203,7 @@ impl<'a> Stream<'a> {
         }))
     }
 
-    fn crypt_filter(&self) -> Option<Name<'a>> {
-        let FiltersAndParams { filters, params } = self.filters_and_params();
 
-        (filters.first() == Some(&Filter::Crypt)).then(|| {
-            params
-                .first()
-                .and_then(|params| params.get::<Name<'a>>(NAME))
-                .unwrap_or(Name::new_unescaped(IDENTITY))
-        })
-    }
 }
 
 impl Debug for Stream<'_> {
@@ -284,8 +244,6 @@ pub enum DecodeFailure {
     ImageDecode,
     /// A data stream failed to decode.
     StreamDecode,
-    /// A failure occurred while decrypting a file.
-    Decryption,
     /// An unknown failure occurred.
     Unknown,
 }

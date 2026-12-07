@@ -1,10 +1,4 @@
 #[cfg(feature = "std")]
-pub(crate) use std::collections::HashMap;
-
-#[cfg(not(feature = "std"))]
-pub(crate) use alloc::collections::BTreeMap as HashMap;
-
-#[cfg(feature = "std")]
 pub(crate) use rustc_hash::{FxHashMap, FxHashSet};
 
 #[cfg(not(feature = "std"))]

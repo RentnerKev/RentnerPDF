@@ -8,7 +8,6 @@ use crate::reader::Reader;
 use crate::sync::Arc;
 use crate::xref::{XRef, XRefError, fallback, root_xref};
 
-pub use crate::crypto::DecryptionError;
 use crate::metadata::Metadata;
 
 /// A PDF file.
@@ -22,8 +21,8 @@ pub struct Pdf {
 /// An error that occurred while loading a PDF file.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum LoadPdfError {
-    /// An error occurred while processing an encrypted document.
-    Decryption(DecryptionError),
+    /// This import path only accepts unencrypted PDFs.
+    Encrypted,
     /// The PDF was invalid or could not be parsed due to some other unknown reason.
     Invalid,
 }
@@ -34,28 +33,16 @@ impl Pdf {
     ///
     /// Returns `Err` if it was unable to read it.
     pub fn new(data: impl Into<PdfData>) -> Result<Self, LoadPdfError> {
-        Self::new_with_password(data, "")
-    }
-
-    /// Try to read the given PDF file with a password.
-    ///
-    /// Returns `Err` if it was unable to read it or if the password is incorrect.
-    pub fn new_with_password(
-        data: impl Into<PdfData>,
-        password: &str,
-    ) -> Result<Self, LoadPdfError> {
         let data = data.into();
-        let password = password.as_bytes();
         let version = find_version(data.as_ref()).unwrap_or(PdfVersion::Pdf10);
-        let xref = match root_xref(data.clone(), password) {
-            Ok(x) => x,
-            Err(e) => match e {
-                XRefError::Unknown => {
-                    fallback(data.clone(), password).ok_or(LoadPdfError::Invalid)?
-                }
-                XRefError::Encryption(e) => return Err(LoadPdfError::Decryption(e)),
-            },
-        };
+        let xref = match root_xref(data.clone()) {
+            Err(XRefError::Unknown) => fallback(data.clone()),
+            parsed => parsed,
+        }
+        .map_err(|error| match error {
+            XRefError::Unknown => LoadPdfError::Invalid,
+            XRefError::Encrypted => LoadPdfError::Encrypted,
+        })?;
         let xref = Arc::new(xref);
 
         let pages = CachedPages::new(xref.clone()).ok_or(LoadPdfError::Invalid)?;

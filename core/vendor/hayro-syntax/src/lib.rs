@@ -13,7 +13,7 @@ Functionality-wise, this crate is therefore close to feature-complete. The main 
 is support for password-protected documents. In addition to that, more low-level APIs might be
 added in the future.
 
-The crate is `no_std` compatible but requires an allocator to be available.
+This build requires Rust's standard library and an allocator.
 
 # Example
 This short example shows you how to load a PDF file and iterate over the content streams of all
@@ -53,7 +53,6 @@ it.
 
 For better performance, it is strongly recommended to enable the `unsafe` feature,
 which does result in slightly more unsafe code being, but does give better performance:
-- Flate streams use RentnerPDF's shared DEFLATE decoder.
 - SIMD will be enabled to accelerate decoding of images.
 - `memchr` will be used to accelerate some of the fallback parsing code.
 
@@ -62,7 +61,7 @@ The supported features include:
 - Parsing xref tables in all its possible formats, including xref streams.
 - Best-effort attempt at repairing PDF files with broken xref tables.
 - Parsing of all objects types (also in object streams).
-- Parsing and decoding PDF streams.
+- Parsing PDF streams and decoding Flate with RentnerPDF's shared decoder.
 - Iterating over pages as well as their content streams in a typed or untyped fashion.
 - The crate is very lightweight, especially in comparison to other PDF crates.
 
@@ -89,7 +88,6 @@ pub(crate) mod trivia;
 pub(crate) mod util;
 
 pub mod content;
-mod crypto;
 pub mod metadata;
 pub mod object;
 pub mod page;
