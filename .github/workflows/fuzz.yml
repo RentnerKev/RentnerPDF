@@ -43,7 +43,7 @@ permissions:
 env:
     CARGO_TERM_COLOR: always
     # libFuzzer needs a nightly toolchain; pinned so runs are reproducible.
-    NIGHTLY: nightly-2026-11-24
+    NIGHTLY: nightly-2026-12-07
     CARGO_FUZZ_VERSION: 0.13.2
 
 jobs:

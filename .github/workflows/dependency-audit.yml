@@ -100,7 +100,7 @@ jobs:
               with:
                   manifest-path: ${{ matrix.workspace }}/Cargo.toml
                   # Matches core/rust-toolchain.toml so the container uses the pinned toolchain.
-                  rust-version: 1.99.1
+                  rust-version: 1.100.1
                   command: check
                   arguments: --all-features --locked --config core/deny.toml
                   command-arguments: ${{ matrix.checks }}

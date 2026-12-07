@@ -147,10 +147,10 @@ const missing = (problem: string): never => {
         .join('\n')
     console.error(`${problem}
 
-The standards check needs Java 17 or later (CI uses Temurin 21) and these validators:
+The standards check needs Java 17 or later (CI uses Temurin 25) and these validators:
 ${list}
 
-Install a JDK or JRE (for example Eclipse Temurin 21) and run
+Install a JDK or JRE (for example Eclipse Temurin 25) and run
     bun scripts/validate-pdf.ts --install
 to download the validators into ${defaultToolsDirectory} (checksums are
 verified), or pass --java <path> and --tools <directory>.`)

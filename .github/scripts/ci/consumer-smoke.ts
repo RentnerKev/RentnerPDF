@@ -33,7 +33,7 @@ export type SmokeMode = 'native' | 'wasm' | 'omit-optional' | 'foreign'
 
 const runtimeNames: ReadonlySet<string> = new Set(['node', 'bun', 'deno'])
 
-const managerVersions = { pnpm: '12.23.0', yarn: '4.19.0' } as const
+const managerVersions = { pnpm: '12.26.0', yarn: '4.19.0' } as const
 
 export interface SmokeOptions {
     index: string

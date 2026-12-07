@@ -3,7 +3,7 @@
 # of rentnerpdf::text with parley_engine on fixtures/text/corpus.json.
 #
 # A standalone workspace, intentionally not a member of core/Cargo.toml:
-# parley_engine pins icu_segmenter ~2.3.0 and must not constrain the product's
+# parley_engine pins icu_segmenter ~2.4.0 and must not constrain the product's
 # dependency graph. Run: cd core/oracles/text && cargo run --locked
 [workspace]
 
@@ -12,16 +12,16 @@ name = "text-oracle"
 description = "Compares RentnerPDF's text pipeline with parley_engine."
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.100"
 license = "MIT"
 publish = false
 
 [dependencies]
 rentnerpdf = { path = "../../crates/rentnerpdf" }
-parley_engine = { version = "=0.13.0", default-features = false, features = ["std"] }
-fontique = { version = "=0.13.0", default-features = false, features = ["std"] }
+parley_engine = { version = "=0.14.0", default-features = false, features = ["std"] }
+fontique = { version = "=0.14.0", default-features = false, features = ["std"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 [patch.crates-io]
 # Match the pdf-writer patch in core/Cargo.toml.

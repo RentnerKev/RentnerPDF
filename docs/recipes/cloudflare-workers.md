@@ -1,6 +1,6 @@
 # Cloudflare Workers
 
-Verified with Wrangler 4.170.0 and its workerd: in CI on Linux with the fixture in [`.github/fixtures/cloudflare-workers`](../../.github/fixtures/cloudflare-workers). `wrangler deploy --dry-run` bundles the Worker below, and `wrangler dev` renders a two-page invoice in local workerd. The Worker was not deployed to Cloudflare from CI.
+Verified with Wrangler 4.171.0 and its workerd: in CI on Linux with the fixture in [`.github/fixtures/cloudflare-workers`](../../.github/fixtures/cloudflare-workers). `wrangler deploy --dry-run` bundles the Worker below, and `wrangler dev` renders a two-page invoice in local workerd. The Worker was not deployed to Cloudflare from CI.
 
 ## How it works
 

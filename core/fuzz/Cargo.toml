@@ -25,10 +25,10 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
-libfuzzer-sys = "0.4.10"
+libfuzzer-sys = "0.4.13"
 rentnerpdf = { path = "../crates/rentnerpdf" }
 # Builds the structured documents of the `fields` target; the engine's version.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 [patch.crates-io]
 # Match the pdf-writer patch in core/Cargo.toml.

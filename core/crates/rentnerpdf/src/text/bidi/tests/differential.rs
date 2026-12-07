@@ -193,17 +193,31 @@ fn bracket_data_matches_unicode_bidi() {
             .map(|bracket| (bracket.opening, bracket.is_open));
         let ours = data::bracket(c).map(|bracket| (bracket.pair, bracket.opens));
         if ours != builtin {
-            differ.push(format!("U+{:04X} {ours:?} {builtin:?}", u32::from(c)));
+            differ.push(format!(
+                "U+{:04X} {} {}",
+                u32::from(c),
+                bracket_pair(ours),
+                bracket_pair(builtin)
+            ));
         }
     }
     // The one pair newer than unicode-bidi's table (Unicode 16).
     assert_eq!(
         differ,
-        [
-            "U+2E62 Some(('\\u{2e62}', true)) None",
-            "U+2E63 Some(('\\u{2e62}', false)) None",
-        ]
+        ["U+2E62 U+2E62 opens None", "U+2E63 U+2E62 closes None"]
     );
+}
+
+/// Code points instead of `char`'s `Debug` output, whose escaping follows
+/// the toolchain's Unicode version.
+fn bracket_pair(bracket: Option<(char, bool)>) -> String {
+    bracket.map_or_else(
+        || "None".to_owned(),
+        |(pair, opens)| {
+            let role = if opens { "opens" } else { "closes" };
+            format!("U+{:04X} {role}", u32::from(pair))
+        },
+    )
 }
 
 #[test]

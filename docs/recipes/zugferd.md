@@ -133,7 +133,7 @@ bun scripts/validate-pdf.ts --flavour 3b --zugferd
 bun scripts/validate-pdf.ts --e-invoices
 ```
 
-These repository commands install the pinned validators and check the recipe and representative invoices with veraPDF, Mustang and KoSIT. Java 21 is the CI runtime.
+These repository commands install the pinned validators and check the recipe and representative invoices with veraPDF, Mustang and KoSIT. Java 25 is the CI runtime.
 
 ## Stationery
 

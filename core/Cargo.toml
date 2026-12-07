@@ -12,7 +12,7 @@ exclude = ["vendor/krilla", "vendor/hayro-write"]
 [workspace.package]
 version = "1.1.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/RentnerKev/RentnerPDF"
 authors = ["RentnerKev"]
@@ -21,7 +21,7 @@ authors = ["RentnerKev"]
 rentnerpdf = { path = "crates/rentnerpdf", version = "1.1.0" }
 rentnerpdf-deflate = { path = "crates/rentnerpdf-deflate" }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # Text stack (D-04): shaping, with read-fonts' font model re-exported by harfrust.
 harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
 # Flexbox, grid and block sizing on our own box tree through the low-level
