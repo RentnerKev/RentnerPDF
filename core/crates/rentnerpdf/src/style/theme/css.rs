@@ -5,6 +5,8 @@
 //! `@import` (never followed here), `@utility`, `@keyframes` and ordinary
 //! style rules, is skipped. Garbage input produces issues, never panics.
 
+use crate::style::values::truncated;
+
 /// Bytes of one stylesheet; the rest is ignored with an issue.
 pub(crate) const MAX_CSS_BYTES: usize = 4 * 1024 * 1024;
 /// Custom-property declarations read from one stylesheet.
@@ -76,11 +78,8 @@ pub(crate) fn read_theme_css(css: &str, scopes: &[&str]) -> ThemeCss {
     let mut output = ThemeCss::default();
     let css = if css.len() > MAX_CSS_BYTES {
         output.issues.push(CssIssue::TooLarge { bytes: css.len() });
-        let mut end = MAX_CSS_BYTES;
-        while !css.is_char_boundary(end) {
-            end -= 1;
-        }
-        css.get(..end).unwrap_or_default()
+        css.get(..css.floor_char_boundary(MAX_CSS_BYTES))
+            .unwrap_or_default()
     } else {
         css
     };
@@ -177,11 +176,9 @@ impl<'a> Reader<'a, '_> {
             }
             self.position += 1;
         }
-        self.position = self.position.min(self.text.len());
-        // An escape at the very end can leave the position inside a character.
-        while !self.text.is_char_boundary(self.position) {
-            self.position += 1;
-        }
+        // An escape at the very end can leave the position inside a character
+        // or past the end.
+        self.position = self.text.ceil_char_boundary(self.position);
         self.text.get(start..self.position).unwrap_or_default()
     }
 
@@ -439,17 +436,4 @@ fn applies_to_print(prelude: &str) -> bool {
         let query = query.strip_prefix("only ").unwrap_or(&query).trim();
         matches!(query, "print" | "all")
     })
-}
-
-/// A name for an issue message, cut to a readable length.
-fn truncated(name: &str) -> String {
-    const MAX: usize = 64;
-    if name.len() <= MAX {
-        return name.to_owned();
-    }
-    let mut end = MAX;
-    while !name.is_char_boundary(end) {
-        end -= 1;
-    }
-    format!("{}…", name.get(..end).unwrap_or_default())
 }

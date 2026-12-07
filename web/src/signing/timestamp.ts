@@ -11,7 +11,7 @@ import {
     id_eContentType_TSTInfo,
     id_ExtKeyUsage,
 } from 'pkijs'
-import { equalBytes } from './revision.ts'
+import { equalBytes } from '../engine/bytes.ts'
 
 const sha256 = '2.16.840.1.101.3.4.2.1'
 const essV1 = '1.2.840.113549.1.9.16.2.12'

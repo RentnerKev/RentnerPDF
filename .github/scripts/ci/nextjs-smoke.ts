@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import {
     cpSync,
     existsSync,
@@ -14,7 +13,8 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { freePort, run, stopProcess, waitForServer } from '../lib/process.ts'
+import { flagValue } from '../lib/args.ts'
+import { freePort, run, withServer } from '../lib/process.ts'
 import { isMain } from '../lib/runtime.ts'
 import { hostTargetName } from '../release/packages.ts'
 import { checkPdf, clientLeaks } from './framework-smoke.ts'
@@ -41,13 +41,8 @@ const fixture = join(root, '.github/fixtures/nextjs')
 export function parseNextjsOptions(
     args: readonly string[],
 ): NextjsSmokeOptions {
-    const index = args[args.indexOf('--index') + 1]
     return {
-        index: resolve(
-            args.includes('--index') && index !== undefined
-                ? index
-                : 'packages/index.json',
-        ),
+        index: resolve(flagValue(args, '--index') ?? 'packages/index.json'),
     }
 }
 
@@ -133,31 +128,29 @@ async function serveStandalone(
     label: string,
 ): Promise<void> {
     const port = await freePort()
-    const child = spawn('node', ['server.js'], {
-        cwd: standalone,
-        env: {
+    await withServer(
+        'node',
+        ['server.js'],
+        standalone,
+        {
             ...env,
             NODE_ENV: 'production',
             HOSTNAME: '127.0.0.1',
             PORT: String(port),
         },
-        stdio: 'inherit',
-    })
-    try {
-        const origin = `http://127.0.0.1:${port}`
-        await waitForServer(`${origin}/`, child, 120_000)
-        for (const route of routes)
-            for (const backend of ['native', 'wasm'] as const)
-                // oxlint-disable-next-line no-await-in-loop -- one request at a time keeps the timings apart
-                await checkPdf(
-                    `${origin}${route.path}${backend === 'wasm' ? '?backend=wasm' : ''}`,
-                    route.pages,
-                    `${label}: ${route.label} on ${backend}`,
-                    backend,
-                )
-    } finally {
-        await stopProcess(child)
-    }
+        port,
+        async (origin) => {
+            for (const route of routes)
+                for (const backend of ['native', 'wasm'] as const)
+                    // oxlint-disable-next-line no-await-in-loop -- one request at a time keeps the timings apart
+                    await checkPdf(
+                        `${origin}${route.path}${backend === 'wasm' ? '?backend=wasm' : ''}`,
+                        route.pages,
+                        `${label}: ${route.label} on ${backend}`,
+                        backend,
+                    )
+        },
+    )
 }
 
 export async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {

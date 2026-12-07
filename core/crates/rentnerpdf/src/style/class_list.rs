@@ -17,6 +17,7 @@ use super::decl::{Corner, Decl, Side, parse_font_variation_settings};
 use super::suggest::suggest;
 use super::theme::Theme;
 use super::utilities::{Registry, UtilityError, unsupported};
+use super::values::truncated;
 use super::variant::{Conditions, NodeContext, VariantKind, classify};
 use crate::warning::WarningCode;
 
@@ -79,13 +80,8 @@ impl ParsedClass {
 
 fn parse_class(token: &str, registry: &Registry, theme: &Theme) -> ParsedClass {
     if token.len() > MAX_CLASS_BYTES {
-        let mut end = 64;
-        while !token.is_char_boundary(end) {
-            end -= 1;
-        }
-        let start = token.get(..end).unwrap_or_default();
         return ParsedClass::dropped(
-            &format!("{start}…"),
+            &truncated(token),
             WarningCode::InvalidValue,
             format!("class is longer than {MAX_CLASS_BYTES} bytes"),
             None,

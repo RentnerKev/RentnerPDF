@@ -5,33 +5,11 @@
 use serde_json::{Value, json};
 
 use super::super::paginate::FragmentKind;
-use super::{Laid, assert_close, invariants, lay_out};
+use super::{Laid, assert_close, document, invariants, lay_out, row, text_node};
 use crate::display::DisplayList;
-
-fn text(text: &str) -> Value {
-    json!({ "t": "text", "text": text })
-}
 
 fn cell(children: Vec<Value>) -> Value {
     json!({ "t": "cell", "children": children })
-}
-
-fn row(cells: Vec<Value>) -> Value {
-    json!({ "t": "row", "children": cells })
-}
-
-/// A document with one page of 200 × `height` points without padding and
-/// 10 pt text on 12 pt lines.
-fn document(height: f32, children: Vec<Value>) -> String {
-    json!({
-        "v": 1,
-        "pages": [{
-            "size": { "width": 200, "height": height },
-            "className": "text-[10pt] leading-[12pt]",
-            "children": children,
-        }],
-    })
-    .to_string()
 }
 
 /// Every glyph run showing `text`: its page, left edge and baseline.
@@ -68,35 +46,36 @@ fn boxes_positioned_against_a_table_or_a_cell_stay_with_it_across_pages() {
     // Twelve body rows of 12 pt below a header: nine fit on the first
     // page, three continue below the repeated header.
     let mut rows =
-        vec![json!({ "t": "row", "header": true, "children": [cell(vec![text("Head")])] })];
+        vec![json!({ "t": "row", "header": true, "children": [cell(vec![text_node("Head")])] })];
     rows.push(row(vec![cell(vec![
-        text("Row 0"),
+        text_node("Row 0"),
         // The cell is no containing block: the table is.
         json!({
             "t": "view",
             "className": "absolute top-0 right-0 w-[20pt]",
-            "children": [text("B")],
+            "children": [text_node("B")],
         }),
     ])]));
     for index in 1..11 {
-        rows.push(row(vec![cell(vec![text(&format!("Row {index}"))])]));
+        rows.push(row(vec![cell(vec![text_node(&format!("Row {index}"))])]));
     }
     rows.push(row(vec![json!({
         "t": "cell",
         "className": "relative",
         "children": [
-            text("Row 11"),
+            text_node("Row 11"),
             json!({
                 "t": "view",
                 "className": "absolute bottom-0 right-0 w-[20pt]",
-                "children": [text("C")],
+                "children": [text_node("C")],
             }),
         ],
     })]));
     let json = document(
+        200.0,
         120.0,
         vec![
-            text("Intro"),
+            text_node("Intro"),
             json!({ "t": "table", "className": "relative", "children": rows }),
         ],
     );
@@ -130,15 +109,16 @@ fn boxes_positioned_against_a_table_or_a_cell_stay_with_it_across_pages() {
 fn boxes_positioned_in_cells_reach_the_page_without_a_positioned_ancestor() {
     // No `relative` anywhere: the page is the containing block.
     let json = document(
+        200.0,
         120.0,
         vec![json!({
             "t": "table",
             "children": [row(vec![cell(vec![
-                text("Row"),
+                text_node("Row"),
                 json!({
                     "t": "view",
                     "className": "absolute bottom-0 left-0 w-[20pt]",
-                    "children": [text("P")],
+                    "children": [text_node("P")],
                 }),
             ])])],
         })],
@@ -154,7 +134,7 @@ fn boxes_positioned_in_cells_reach_the_page_without_a_positioned_ancestor() {
 
 /// A text of one line per label.
 fn lines(labels: impl IntoIterator<Item = String>) -> Value {
-    text(&labels.into_iter().collect::<Vec<_>>().join("\n"))
+    text_node(&labels.into_iter().collect::<Vec<_>>().join("\n"))
 }
 
 /// `count` labels `prefix1`, `prefix2`, ….
@@ -169,10 +149,10 @@ fn split_table(split: bool, tall: usize, extra: Value) -> Value {
     let mut table = json!({
         "t": "table",
         "children": [
-            { "t": "row", "header": true, "children": [cell(vec![text("Head")]), cell(vec![text("H2")])] },
-            row(vec![cell(vec![text("Row 0")]), cell(vec![])]),
+            { "t": "row", "header": true, "children": [cell(vec![text_node("Head")]), cell(vec![text_node("H2")])] },
+            row(vec![cell(vec![text_node("Row 0")]), cell(vec![])]),
             row(vec![cell(vec![lines(labels("A", tall))]), cell(vec![lines(labels("B", 3))])]),
-            row(vec![cell(vec![text("Row 2")]), cell(vec![])]),
+            row(vec![cell(vec![text_node("Row 2")]), cell(vec![])]),
         ],
     });
     if split {
@@ -214,7 +194,7 @@ fn assert_box(actual: (usize, f32, f32, bool, bool), expected: (usize, f32, f32,
 
 #[test]
 fn tall_rows_split_across_pages_below_the_repeated_header() {
-    let json = document(120.0, vec![split_table(true, 12, json!({}))]);
+    let json = document(200.0, 120.0, vec![split_table(true, 12, json!({}))]);
     let mut laid = lay_out(&json);
     assert_eq!(laid.page_count(), 2);
     invariants::check(&laid).unwrap();
@@ -253,7 +233,7 @@ fn tall_rows_split_across_pages_below_the_repeated_header() {
 fn without_split_rows_a_tall_row_moves_to_the_next_page_whole() {
     // Eight lines (96 pt) do not fit below the header and row 0 (86 pt
     // left): the default keeps the row whole on the next page.
-    let json = document(110.0, vec![split_table(false, 8, json!({}))]);
+    let json = document(200.0, 110.0, vec![split_table(false, 8, json!({}))]);
     let laid = lay_out(&json);
     invariants::check(&laid).unwrap();
     let tall = laid.boxes("pages[0].children[0].children[2]");
@@ -265,7 +245,7 @@ fn without_split_rows_a_tall_row_moves_to_the_next_page_whole() {
 fn rows_that_avoid_breaks_inside_stay_whole_when_they_fit_on_a_page() {
     let mut table = split_table(true, 8, json!({}));
     table["children"][2]["className"] = json!("break-inside-avoid");
-    let json = document(110.0, vec![table]);
+    let json = document(200.0, 110.0, vec![table]);
     let laid = lay_out(&json);
     invariants::check(&laid).unwrap();
     let tall = laid.boxes("pages[0].children[0].children[2]");
@@ -274,7 +254,7 @@ fn rows_that_avoid_breaks_inside_stay_whole_when_they_fit_on_a_page() {
     // Taller than a page, it splits anyway.
     let mut table = split_table(true, 12, json!({}));
     table["children"][2]["className"] = json!("break-inside-avoid");
-    let laid = lay_out(&document(110.0, vec![table]));
+    let laid = lay_out(&document(200.0, 110.0, vec![table]));
     invariants::check(&laid).unwrap();
     assert_eq!(laid.boxes("pages[0].children[0].children[2]").len(), 2);
 }
@@ -293,7 +273,7 @@ fn split_rows_count_once_in_the_running_totals() {
     table["children"][1]["children"][1] = json!({ "t": "cell", "value": 100 });
     table["children"][2]["children"][1] = json!({ "t": "cell", "value": 250 });
     table["children"][3]["children"][1] = json!({ "t": "cell", "value": 1000 });
-    let json = document(120.0, vec![table]);
+    let json = document(200.0, 120.0, vec![table]);
     let laid = lay_out(&json);
     assert_eq!(laid.page_count(), 2);
     invariants::check(&laid).unwrap();
@@ -330,8 +310,8 @@ fn split_rows_follow_odd_and_even_page_layouts() {
             "size": { "width": 200, "height": 120 },
             "className": "pl-[30pt] pr-[10pt] text-[10pt] leading-[12pt]",
             "mirrorMargins": true,
-            "odd": { "header": text("Odd\nheader") },
-            "even": { "header": text("Even") },
+            "odd": { "header": text_node("Odd\nheader") },
+            "even": { "header": text_node("Even") },
             "children": [split_table(true, 20, json!({}))],
         }],
     })

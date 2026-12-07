@@ -74,12 +74,12 @@ fn run() -> Result<bool, String> {
         .iter()
         .map(|path| read(root.join(path)))
         .collect::<Result<Vec<_>, _>>()?;
+    let mut parley = parley::ParleyShaper::new(&fonts)?;
     let engine = Engine::new(EngineOptions {
-        fonts: fonts.clone(),
+        fonts,
         ..EngineOptions::default()
     })
     .map_err(|error| error.to_string())?;
-    let mut parley = parley::ParleyShaper::new(&fonts)?;
 
     println!(
         "{:<26} {:>9} {:>7} {:>7} {:>9} {:>7} {:>6} {:>9}",

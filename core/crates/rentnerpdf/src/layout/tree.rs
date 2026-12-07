@@ -750,15 +750,15 @@ impl Builder<'_> {
         // between threads.
         let mut jobs = Vec::with_capacity(pending.len());
         let mut order = Vec::new();
-        let reuse = pending
+        let generated = pending
             .iter()
             .filter(|job| job.reuse == ShapeReuse::GeneratedCell)
-            .nth(SHAPE_SHARE_MIN_JOBS - 1)
-            .is_some();
+            .count();
+        let reuse = generated >= SHAPE_SHARE_MIN_JOBS;
         if reuse {
             order.reserve_exact(pending.len());
             let mut scheduled = HashMap::with_capacity_and_hasher(
-                pending.len().min(SHAPE_SHARE_MAX_KEYS),
+                generated.min(SHAPE_SHARE_MAX_KEYS),
                 foldhash::fast::RandomState::default(),
             );
             for job in &pending {
@@ -843,10 +843,9 @@ impl Builder<'_> {
                 },
                 BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => continue,
             };
-            let path = self.tree.path(id);
             if let BoxKind::Text(leaf) = &mut self.tree.node_mut(id).kind {
                 leaf.set_text(&mut self.typesetter, &text)
-                    .map_err(|error| error.at(path))?;
+                    .map_err(|error| error.at(self.tree.path(id)))?;
             }
         }
         Ok(())
@@ -954,17 +953,7 @@ impl Builder<'_> {
                         fit: ObjectFit::Fill,
                         position: ObjectPosition::CENTER,
                     };
-                    let leaf =
-                        ImageLeaf::new(image.asset, &natural, self.pools.computed(style.computed));
-                    let id = self.push(
-                        style,
-                        NodeRole::Image,
-                        Some(parent),
-                        index,
-                        BoxKind::Image(Box::new(leaf)),
-                    )?;
-                    self.markers(id, &image.markers, None);
-                    id
+                    self.image_box(parent, index, style, image.asset, &natural, &image.markers)?
                 }
                 Node::Svg(svg) => {
                     let asset = self.assets.svg(svg.asset).ok_or_else(|| {
@@ -976,17 +965,7 @@ impl Builder<'_> {
                         fit: asset.fit,
                         position: asset.position,
                     };
-                    let leaf =
-                        ImageLeaf::new(svg.asset, &natural, self.pools.computed(style.computed));
-                    let id = self.push(
-                        style,
-                        NodeRole::Image,
-                        Some(parent),
-                        index,
-                        BoxKind::Image(Box::new(leaf)),
-                    )?;
-                    self.markers(id, &svg.markers, None);
-                    id
+                    self.image_box(parent, index, style, svg.asset, &natural, &svg.markers)?
                 }
                 Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };
@@ -1009,6 +988,29 @@ impl Builder<'_> {
         }
         parent_node.children = ids.into_iter().map(|(id, _)| id).collect();
         Ok(())
+    }
+
+    /// The box of image or SVG node `index` of `parent`, showing `asset` at
+    /// its `natural` size.
+    fn image_box(
+        &mut self,
+        parent: BoxId,
+        index: usize,
+        style: &NodeStyle,
+        asset: u32,
+        natural: &Natural,
+        markers: &[MarkerSet],
+    ) -> Result<BoxId, Error> {
+        let leaf = ImageLeaf::new(asset, natural, self.pools.computed(style.computed));
+        let id = self.push(
+            style,
+            NodeRole::Image,
+            Some(parent),
+            index,
+            BoxKind::Image(Box::new(leaf)),
+        )?;
+        self.markers(id, markers, None);
+        Ok(id)
     }
 
     fn text_leaf(&mut self, id: TextStyleId, lang: Option<&str>) -> TextLeaf {

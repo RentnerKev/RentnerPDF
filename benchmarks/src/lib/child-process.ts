@@ -15,6 +15,10 @@ export interface ChildOutcome {
     readonly memoryLimitBytes?: number
 }
 
+/** The last `lines` lines of a child's stderr, joined into one line. */
+export const stderrTail = (stderr: string, lines: number): string =>
+    stderr.trim().split(/\r?\n/).slice(-lines).join(' ')
+
 /**
  * A child may use three quarters of the machine's memory. A library that
  * runs out of memory on a large document (S11) is stopped there and
@@ -149,8 +153,7 @@ export const startServerChild = (
             clearTimeout(timer)
             reject(
                 new Error(
-                    stderr.trim().split(/\r?\n/).slice(-3).join(' ') ||
-                        `server exited with code ${code}`,
+                    stderrTail(stderr, 3) || `server exited with code ${code}`,
                 ),
             )
         })

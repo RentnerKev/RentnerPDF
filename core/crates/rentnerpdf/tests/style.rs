@@ -5,7 +5,10 @@
 
 mod common;
 
-use common::{engine, engine_with, noto_sans, noto_sans_family, page_contents, page_count};
+use common::{
+    assert_error, contains, engine, engine_options, engine_with, noto_sans_family, page_contents,
+    page_count,
+};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderOutput, WarningCode};
 
 fn render(input: &str) -> RenderOutput {
@@ -16,9 +19,8 @@ fn render(input: &str) -> RenderOutput {
 
 fn strict_engine() -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         strict: true,
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine")
 }
@@ -285,8 +287,7 @@ fn strict_mode_turns_class_and_value_problems_into_errors() {
         let error = strict_engine()
             .render(input.as_bytes())
             .expect_err("strict error");
-        assert_eq!(error.code(), ErrorCode::UnsupportedClass, "{error}");
-        assert_eq!(error.path(), Some(path), "{error}");
+        assert_error(&error, ErrorCode::UnsupportedClass, path);
         assert_eq!(error.warning(), Some(warning), "{error}");
     }
     let error = strict_engine()
@@ -347,13 +348,15 @@ fn class_strings_over_the_limits_are_rejected() {
     let long = limited
         .render(br#"{"v":1,"pages":[{"className":"p-4 m-4 w-full h-full"}]}"#)
         .expect_err("too long");
-    assert_eq!(long.code(), ErrorCode::LimitExceeded);
-    assert_eq!(long.path(), Some("pages[0].className"));
+    assert_error(&long, ErrorCode::LimitExceeded, "pages[0].className");
     let many = limited
         .render(br#"{"v":1,"pages":[{"children":[{"t":"view","className":"p-1 p-2 p-3"}]}]}"#)
         .expect_err("too many classes");
-    assert_eq!(many.code(), ErrorCode::LimitExceeded);
-    assert_eq!(many.path(), Some("pages[0].children[0].className"));
+    assert_error(
+        &many,
+        ErrorCode::LimitExceeded,
+        "pages[0].children[0].className",
+    );
 }
 
 #[test]
@@ -383,12 +386,11 @@ fn font_classes_select_faces_of_the_family() {
         let input = page_with_text("", &format!(r#","className":"{class}""#));
         engine.render(input.as_bytes()).expect("render")
     };
-    let has = |pdf: &[u8], face: &str| String::from_utf8_lossy(pdf).contains(face);
     let bold_italic = render("font-bold italic");
-    assert!(has(&bold_italic, "NotoSans-BoldItalic"));
+    assert!(contains(&bold_italic, "NotoSans-BoldItalic"));
     let regular = render("font-[Noto_Sans]");
-    assert!(has(&regular, "NotoSans-Regular"));
-    assert!(!has(&regular, "NotoSans-Bold"));
+    assert!(contains(&regular, "NotoSans-Regular"));
+    assert!(!contains(&regular, "NotoSans-Bold"));
     // Inherited from the page, overridden by the typed style of the text.
     let inherited = engine
         .render(
@@ -399,8 +401,8 @@ fn font_classes_select_faces_of_the_family() {
             .as_bytes(),
         )
         .expect("render");
-    assert!(has(&inherited, "NotoSans-Italic"));
-    assert!(!has(&inherited, "NotoSans-Bold"));
+    assert!(contains(&inherited, "NotoSans-Italic"));
+    assert!(!contains(&inherited, "NotoSans-Bold"));
 }
 
 #[test]

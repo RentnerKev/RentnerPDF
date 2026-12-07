@@ -231,9 +231,12 @@ fn auto_or(
     length(request).map(LengthOrAuto::Length)
 }
 
-/// A value as a length: arbitrary lengths, `calc()`, unitless zero.
-fn length_text(text: &str, request: &Request<'_, '_>) -> Option<Length> {
-    parse_length(text, request.theme.units())
+/// An arbitrary value or variable as a length: arbitrary lengths, `calc()`,
+/// unitless zero.
+fn arbitrary_length(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
+    let raw = request.raw()?.unwrap_or_default();
+    parse_length(&raw, request.theme.units())
+        .map_or_else(|| invalid(format!("`{raw}` is not a length")), Ok)
 }
 
 /// A CSS length: dimensions, `calc()`/`min()`/`max()`/`clamp()`, unitless zero.
@@ -262,11 +265,7 @@ fn spacing(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
             }
         }
         ValueSpec::None => invalid("a value is required"),
-        ValueSpec::Arbitrary { .. } | ValueSpec::Variable { .. } => {
-            let raw = request.raw()?.unwrap_or_default();
-            length_text(&raw, request)
-                .map_or_else(|| invalid(format!("`{raw}` is not a length")), Ok)
-        }
+        ValueSpec::Arbitrary { .. } | ValueSpec::Variable { .. } => arbitrary_length(request),
     }
 }
 
@@ -423,10 +422,7 @@ fn text(request: &Request<'_, '_>) -> Resolved {
         && let Some(token) = request.theme.text(key)
     {
         let mut decls = vec![Decl::FontSize(token.size)];
-        let modifier_line_height = match request.modifier {
-            Modifier::None => None,
-            _ => Some(line_height_modifier(request)?),
-        };
+        let modifier_line_height = line_height_modifier(request)?;
         decls.push(Decl::FontSizePairs(Box::new(FontSizePairs {
             modifier_line_height,
             line_height: token.line_height,
@@ -444,11 +440,8 @@ fn text(request: &Request<'_, '_>) -> Resolved {
     );
     if matches!(request.value, ValueSpec::Arbitrary { .. }) || is_length_hint {
         let raw = request.raw()?.unwrap_or_default();
-        if let Some(length) = length_text(&raw, request) {
-            let modifier_line_height = match request.modifier {
-                Modifier::None => None,
-                _ => Some(line_height_modifier(request)?),
-            };
+        if let Some(length) = parse_length(&raw, request.theme.units()) {
+            let modifier_line_height = line_height_modifier(request)?;
             return Ok(vec![
                 Decl::FontSize(length),
                 Decl::FontSizePairs(Box::new(FontSizePairs {
@@ -465,11 +458,11 @@ fn text(request: &Request<'_, '_>) -> Resolved {
     }
 }
 
-/// `text-sm/6`, `text-sm/tight`, `text-sm/[1.3]`.
-fn line_height_modifier(request: &Request<'_, '_>) -> Result<LineHeight, UtilityError> {
+/// `text-sm/6`, `text-sm/tight`, `text-sm/[1.3]`; `None` without a modifier.
+fn line_height_modifier(request: &Request<'_, '_>) -> Result<Option<LineHeight>, UtilityError> {
     let units = request.theme.units();
     let parsed = match request.modifier {
-        Modifier::None => None,
+        Modifier::None => return Ok(None),
         Modifier::Named(name) => request.theme.leading(name).or_else(|| {
             let multiplier = spacing_multiplier(name)?;
             request
@@ -483,7 +476,10 @@ fn line_height_modifier(request: &Request<'_, '_>) -> Result<LineHeight, Utility
             .var(name)
             .and_then(|value| parse_line_height(value, units)),
     };
-    parsed.map_or_else(|| invalid("bad line-height modifier"), Ok)
+    parsed.map_or_else(
+        || invalid("bad line-height modifier"),
+        |parsed| Ok(Some(parsed)),
+    )
 }
 
 fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
@@ -506,7 +502,7 @@ fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
         || matches!(request.hint(), Some("length" | "line-width"))
     {
         let raw = request.raw()?.unwrap_or_default();
-        if let Some(width) = length_text(&raw, request) {
+        if let Some(width) = parse_length(&raw, request.theme.units()) {
             return Ok(each_side(sides, |side| Decl::BorderWidth(side, width)));
         }
     }
@@ -583,11 +579,7 @@ fn tracking(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
             .tracking(key)
             .map_or_else(|| invalid(format!("`{key}` is not a tracking value")), Ok),
         ValueSpec::None => invalid("a value is required"),
-        _ => {
-            let raw = request.raw()?.unwrap_or_default();
-            length_text(&raw, request)
-                .map_or_else(|| invalid(format!("`{raw}` is not a length")), Ok)
-        }
+        _ => arbitrary_length(request),
     }
 }
 
@@ -605,11 +597,7 @@ fn radius(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
             .theme
             .radius(key)
             .map_or_else(|| invalid(format!("`{key}` is not a radius")), Ok),
-        _ => {
-            let raw = request.raw()?.unwrap_or_default();
-            length_text(&raw, request)
-                .map_or_else(|| invalid(format!("`{raw}` is not a length")), Ok)
-        }
+        _ => arbitrary_length(request),
     }
 }
 
@@ -635,8 +623,7 @@ fn grid_template(request: &Request<'_, '_>) -> Result<GridTemplate, UtilityError
         ValueSpec::None => invalid("a value is required"),
         _ => {
             let raw = request.raw()?.unwrap_or_default();
-            let mut tracks = Vec::new();
-            parse_track_list(&raw, request.theme.units(), &mut tracks).ok_or_else(|| {
+            let tracks = parse_track_list(&raw, request.theme.units()).ok_or_else(|| {
                 UtilityError::InvalidValue(format!("`{raw}` is not a track list"))
             })?;
             Ok(GridTemplate::Tracks(tracks.into()))
@@ -644,13 +631,10 @@ fn grid_template(request: &Request<'_, '_>) -> Result<GridTemplate, UtilityError
     }
 }
 
-/// Parses a grid track list such as `30mm 1fr auto` or `repeat(3, minmax(0, 1fr))`
-/// into `tracks`; `None` for invalid lists and lists over [`MAX_GRID_TRACKS`].
-pub(crate) fn parse_track_list(
-    text: &str,
-    units: &UnitContext,
-    tracks: &mut Vec<Track>,
-) -> Option<()> {
+/// Parses a grid track list such as `30mm 1fr auto` or `repeat(3, minmax(0, 1fr))`;
+/// `None` for invalid lists and lists over [`MAX_GRID_TRACKS`].
+pub(crate) fn parse_track_list(text: &str, units: &UnitContext) -> Option<Vec<Track>> {
+    let mut tracks = Vec::new();
     for part in split_whitespace_top_level(text) {
         if let Some(arguments) = function_arguments(part, "repeat") {
             let (count, inner) = arguments.split_once(',')?;
@@ -677,7 +661,7 @@ pub(crate) fn parse_track_list(
             return None;
         }
     }
-    (!tracks.is_empty()).then_some(())
+    (!tracks.is_empty()).then_some(tracks)
 }
 
 fn parse_track(text: &str, units: &UnitContext) -> Option<Track> {

@@ -7,8 +7,7 @@ import type {
     ImageSource,
     SvgSource,
 } from '../ir/Types/input.ts'
-
-let utf8: TextEncoder | undefined
+import { utf8Encoder } from './bytes.ts'
 
 /** Whether `value` is file bytes: a `Uint8Array` (or `Buffer`) or an `ArrayBuffer`. */
 export const isImageSource = (value: unknown): value is ImageSource =>
@@ -17,6 +16,20 @@ export const isImageSource = (value: unknown): value is ImageSource =>
 /** Whether `value` is an attachment's content: bytes or a string. */
 export const isAttachmentSource = (value: unknown): value is AttachmentSource =>
     typeof value === 'string' || isImageSource(value)
+
+/** Whether `value` is SVG markup (a string) or the bytes of an SVG file. */
+export const isSvgSource = (value: unknown): value is SvgSource =>
+    typeof value === 'string' || isImageSource(value)
+
+/** The messages for an invalid `src`, shared by the IR encoder and the React path. */
+export const sourceMessages = {
+    image: 'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
+    svg: 'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
+    letterhead:
+        'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
+    attachment:
+        "attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string",
+} as const
 
 /**
  * Collects asset buffers; the same buffer object, or the same SVG string,
@@ -49,7 +62,7 @@ export class Assets {
 
     #pushSource(source: SvgSource): number {
         if (typeof source === 'string') {
-            return this.pushOwned((utf8 ??= new TextEncoder()).encode(source))
+            return this.pushOwned(utf8Encoder().encode(source))
         }
         // Keep caller-owned bytes out of the transfer list, including views
         // that cover the entire buffer.

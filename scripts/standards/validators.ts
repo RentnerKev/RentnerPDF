@@ -10,9 +10,40 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { kosit, mustang } from './tools.ts'
+import { kosit, mustang, verapdf } from './tools.ts'
 
 const outputOptions = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } as const
+
+/**
+ * Checks PDFs against a veraPDF flavour (PDF/A or PDF/UA). When one does
+ * not conform to `standard`, a verbose second run prints the failed rules.
+ */
+export function validateFlavour(
+    java: string,
+    jar: string,
+    flavour: string,
+    standard: string,
+    files: readonly string[],
+): boolean {
+    console.log(
+        `veraPDF ${verapdf.version}, flavour ${flavour}: ${files.length} documents`,
+    )
+    const args = ['-jar', jar, '--flavour', flavour, '--format', 'text']
+    const result = spawnSync(java, [...args, ...files], outputOptions)
+    process.stdout.write(result.stdout)
+    process.stderr.write(result.stderr)
+    const passed = result.stdout
+        .split('\n')
+        .filter((line) => line.startsWith('PASS ')).length
+    if (result.status === 0 && passed === files.length) return true
+    console.error(
+        `veraPDF: ${passed} of ${files.length} documents conform to ${standard}`,
+    )
+    // The failed rules, for the CI log.
+    const details = spawnSync(java, [...args, '-v', ...files], outputOptions)
+    process.stdout.write(details.stdout)
+    return false
+}
 
 export function validateFacturX(
     java: string,

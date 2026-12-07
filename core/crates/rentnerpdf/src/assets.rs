@@ -13,6 +13,7 @@ mod raster;
 mod svg;
 
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 pub(crate) use cache::{AssetCache, DEFAULT_MAX_BYTES};
@@ -162,6 +163,19 @@ pub(crate) struct LoadContext<'a> {
     pub(crate) strict: bool,
 }
 
+impl LoadContext<'_> {
+    /// The text context SVG text is shaped with.
+    fn text_context(&self) -> TextContext<'_> {
+        TextContext {
+            fonts: self.fonts.registry(),
+            runs: self.runs,
+            limits: self.limits,
+            cancel: self.cancel,
+            hyphenation: None,
+        }
+    }
+}
+
 /// Takes the columnar channel's buffers (D-06), then reads every buffer a
 /// node references, once per buffer; errors and the warnings of SVGs carry
 /// the IR path of the first node that references the buffer.
@@ -239,10 +253,13 @@ pub(crate) fn load<'a>(
     Ok((loader.assets, loader.warnings))
 }
 
+/// A buffer not read yet; `None` once it is taken.
+type Pending<'bytes> = Option<Cow<'bytes, [u8]>>;
+
 struct Loader<'a, 'bytes> {
     assets: Assets<'bytes>,
     /// Buffers not read yet.
-    pending: Vec<Option<Cow<'bytes, [u8]>>>,
+    pending: Vec<Pending<'bytes>>,
     context: &'a LoadContext<'a>,
     warnings: Vec<Warning>,
     /// IR path of the page or header or footer being read, for example
@@ -443,11 +460,8 @@ impl<'bytes> Loader<'_, 'bytes> {
         Ok(())
     }
 
-    /// Takes an attachment's bytes as they are; its buffer must not be
-    /// used by a node or another attachment.
-    fn file(&mut self, position: usize, attachment: &Attachment) -> Result<(), Error> {
-        let index = attachment.asset;
-        let slot = usize::try_from(index).unwrap_or(usize::MAX);
+    /// The buffer of `slot` not read yet and the asset read from it.
+    fn slot(&mut self, slot: usize) -> Result<(&mut Pending<'bytes>, &mut Option<Asset>), Error> {
         let (Some(pending), Some(target)) =
             (self.pending.get_mut(slot), self.assets.slots.get_mut(slot))
         else {
@@ -456,6 +470,15 @@ impl<'bytes> Loader<'_, 'bytes> {
                 "asset index was not validated",
             ));
         };
+        Ok((pending, target))
+    }
+
+    /// Takes an attachment's bytes as they are; its buffer must not be
+    /// used by a node or another attachment.
+    fn file(&mut self, position: usize, attachment: &Attachment) -> Result<(), Error> {
+        let index = attachment.asset;
+        let slot = usize::try_from(index).unwrap_or(usize::MAX);
+        let (pending, target) = self.slot(slot)?;
         let Some(bytes) = pending.take() else {
             let user = target
                 .as_ref()
@@ -481,14 +504,7 @@ impl<'bytes> Loader<'_, 'bytes> {
         if kind != Kind::Svg || self.svgs.iter().any(|job| job.slot == slot) {
             self.flush_svgs()?;
         }
-        let (Some(pending), Some(target)) =
-            (self.pending.get_mut(slot), self.assets.slots.get_mut(slot))
-        else {
-            return Err(Error::new(
-                ErrorCode::Internal,
-                "asset index was not validated",
-            ));
-        };
+        let (pending, target) = self.slot(slot)?;
         // A second reference reuses the asset read for the first one.
         let Some(bytes) = pending.take() else {
             return match target {
@@ -518,13 +534,7 @@ impl<'bytes> Loader<'_, 'bytes> {
         } else {
             bytes
         };
-        let text = TextContext {
-            fonts: context.fonts.registry(),
-            runs: context.runs,
-            limits: context.limits,
-            cancel: context.cancel,
-            hyphenation: None,
-        };
+        let text = context.text_context();
         let read = |source: Arc<Vec<u8>>| match kind {
             Kind::Raster => Err(Error::new(ErrorCode::Internal, "missing raster header")),
             Kind::Svg => svg::read(&source, text, self.assets.remaining_image_pixels)
@@ -624,13 +634,7 @@ impl<'bytes> Loader<'_, 'bytes> {
             return Ok(());
         }
         let context = self.context;
-        let text = TextContext {
-            fonts: context.fonts.registry(),
-            runs: context.runs,
-            limits: context.limits,
-            cancel: context.cancel,
-            hyphenation: None,
-        };
+        let text = context.text_context();
         let mut jobs = std::mem::take(&mut self.svgs);
         self.svg_bytes = 0;
         let results = context.parallel.map_expensive(&jobs, |job| {
@@ -758,7 +762,7 @@ impl<'bytes> Loader<'_, 'bytes> {
     fn ir_path(&self) -> String {
         let mut path = self.prefix.clone();
         for index in &self.path {
-            path.push_str(&format!(".children[{index}]"));
+            let _ = write!(path, ".children[{index}]");
         }
         path
     }

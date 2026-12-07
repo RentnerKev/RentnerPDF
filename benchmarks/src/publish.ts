@@ -5,8 +5,10 @@ import { spawnSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { flag } from './lib/child-args.ts'
 import { publishedReport } from './lib/publish.ts'
-import { isBenchmarkResults } from './lib/results.ts'
+import { isRecord } from './lib/record.ts'
+import { readBenchmarkResults } from './lib/results.ts'
 import { scenarioIds } from './scenarios/index.ts'
 import type { BenchmarkResults } from './measure/Types/result.ts'
 
@@ -28,12 +30,7 @@ const repositoryUrl = async (): Promise<string> => {
     const manifest: unknown = JSON.parse(
         await readFile(join(repositoryRoot, 'package.json'), 'utf8'),
     )
-    if (
-        typeof manifest === 'object' &&
-        manifest !== null &&
-        'homepage' in manifest &&
-        typeof manifest.homepage === 'string'
-    ) {
+    if (isRecord(manifest) && typeof manifest.homepage === 'string') {
         return manifest.homepage.replace(/\/$/, '')
     }
     throw new Error('package.json has no homepage')
@@ -53,17 +50,7 @@ const ordered = (results: BenchmarkResults[]): BenchmarkResults[] =>
 const readResults = async (
     paths: readonly string[],
 ): Promise<BenchmarkResults[]> =>
-    ordered(
-        await Promise.all(
-            paths.map(async (file) => {
-                const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
-                if (!isBenchmarkResults(parsed)) {
-                    throw new Error(`not a results file: ${file}`)
-                }
-                return parsed
-            }),
-        ),
-    )
+    ordered(await Promise.all(paths.map((file) => readBenchmarkResults(file))))
 
 const main = async (): Promise<void> => {
     const args = process.argv.slice(2)
@@ -71,13 +58,11 @@ const main = async (): Promise<void> => {
         process.stdout.write(usage)
         return
     }
-    const value = (name: string): string | undefined => {
-        const index = args.indexOf(`--${name}`)
-        return index < 0 ? undefined : args[index + 1]
-    }
-    const out = value('out') ?? join(repositoryRoot, 'docs', 'benchmarks.md')
+    const out =
+        flag(args, 'out') ?? join(repositoryRoot, 'docs', 'benchmarks.md')
     const raw =
-        value('raw') ?? join(repositoryRoot, 'docs', 'benchmark-results.json')
+        flag(args, 'raw') ??
+        join(repositoryRoot, 'docs', 'benchmark-results.json')
     const files = args.filter(
         (arg, index) =>
             !arg.startsWith('--') &&

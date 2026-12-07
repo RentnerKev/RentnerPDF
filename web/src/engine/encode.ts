@@ -25,12 +25,17 @@ import type {
     TableNodeInput,
 } from '../ir/Types/input.ts'
 import { IR_VERSION } from '../ir/version.ts'
-import { Assets, isAttachmentSource, isImageSource } from './assets.ts'
+import {
+    Assets,
+    isAttachmentSource,
+    isImageSource,
+    isSvgSource,
+    sourceMessages,
+} from './assets.ts'
+import { utf8Encoder } from './bytes.ts'
 import { ColumnarChannel, type DataColumn, encodeDataTable } from './channel.ts'
 import { engineError } from './errors.ts'
 import type { EncodedDocument } from './Types/backend.ts'
-
-let utf8: TextEncoder | undefined
 
 class DocumentEncoder {
     #assets: Assets | undefined
@@ -120,7 +125,7 @@ class DocumentEncoder {
             if (!isAttachmentSource(src)) {
                 throw engineError(
                     'INVALID_DOCUMENT',
-                    "attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string",
+                    sourceMessages.attachment,
                     `attachments[${index}].src`,
                 )
             }
@@ -133,7 +138,7 @@ class DocumentEncoder {
         if (!isImageSource(src)) {
             throw engineError(
                 'INVALID_DOCUMENT',
-                'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
+                sourceMessages.letterhead,
                 `${path}.src`,
             )
         }
@@ -166,7 +171,7 @@ class DocumentEncoder {
                 if (!isImageSource(src)) {
                     throw engineError(
                         'INVALID_DOCUMENT',
-                        'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
+                        sourceMessages.image,
                         `${this.#pathText()}.src`,
                     )
                 }
@@ -174,10 +179,10 @@ class DocumentEncoder {
             }
             case 'svg': {
                 const { src, ...rest } = node
-                if (typeof src !== 'string' && !isImageSource(src)) {
+                if (!isSvgSource(src)) {
                     throw engineError(
                         'INVALID_DOCUMENT',
-                        'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
+                        sourceMessages.svg,
                         `${this.#pathText()}.src`,
                     )
                 }
@@ -300,27 +305,11 @@ class DocumentEncoder {
     }
 }
 
-type DocumentOutput<T> = (
-    json: string,
-    assets: Uint8Array[],
+/** The IR JSON of a document and the asset buffers it references. */
+function encodeJson(
+    document: DocumentInput,
     transfer: ArrayBuffer[] | undefined,
-) => T
-
-/** Encodes IR with asset indices. Only encoder-owned bytes are transferable. */
-export function encodeDocument(
-    document: DocumentInput,
-    transfer?: ArrayBuffer[],
-): EncodedDocument
-export function encodeDocument<T>(
-    document: DocumentInput,
-    transfer: ArrayBuffer[],
-    output: DocumentOutput<T>,
-): T
-export function encodeDocument(
-    document: DocumentInput,
-    transfer?: ArrayBuffer[],
-    output: DocumentOutput<unknown> = documentBytes,
-): unknown {
+): { json: string; assets: Uint8Array[] } {
     const encoder = new DocumentEncoder(transfer)
     const pages = encoder.pages(document.pages)
     const channel = encoder.finishChannel()
@@ -333,7 +322,7 @@ export function encodeDocument(
     if (document.attachments !== undefined) {
         encoded.attachments = encoder.attachments(document.attachments)
     }
-    return output(JSON.stringify(encoded), encoder.buffers, transfer)
+    return { json: JSON.stringify(encoded), assets: encoder.buffers }
 }
 
 function documentBytes(
@@ -341,9 +330,18 @@ function documentBytes(
     assets: Uint8Array[],
     transfer: ArrayBuffer[] | undefined,
 ): EncodedDocument {
-    const ir = (utf8 ??= new TextEncoder()).encode(json)
+    const ir = utf8Encoder().encode(json)
     transfer?.push(ir.buffer)
     return { ir, assets }
+}
+
+/** Encodes IR with asset indices. Only encoder-owned bytes are transferable. */
+export function encodeDocument(
+    document: DocumentInput,
+    transfer?: ArrayBuffer[],
+): EncodedDocument {
+    const { json, assets } = encodeJson(document, transfer)
+    return documentBytes(json, assets, transfer)
 }
 
 /**
@@ -354,9 +352,6 @@ export function prepareDocumentEncoding(
     document: DocumentInput,
     transfer: ArrayBuffer[],
 ): () => EncodedDocument {
-    return encodeDocument(
-        document,
-        transfer,
-        (json, assets) => () => documentBytes(json, assets, transfer),
-    )
+    const { json, assets } = encodeJson(document, transfer)
+    return () => documentBytes(json, assets, transfer)
 }

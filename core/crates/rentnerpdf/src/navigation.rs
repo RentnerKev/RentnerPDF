@@ -17,9 +17,10 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use crate::display::LinkTarget;
-use crate::error::{Error, ErrorCode};
+use crate::error::{Error, invalid};
 use crate::ir::{BookmarkSetting, Document, Node, Placeholder, TableChild, TextContent, TextPart};
 use crate::table::row_cells;
+use crate::tagging::heading;
 
 /// URI schemes a link may open.
 const SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
@@ -65,15 +66,7 @@ fn fields(node: &Node) -> Fields<'_> {
             href: None,
             bookmark: text.bookmark.as_ref(),
             text: Some(&text.text),
-            heading: match text.role.as_deref() {
-                Some("h1") => Some(1),
-                Some("h2") => Some(2),
-                Some("h3") => Some(3),
-                Some("h4") => Some(4),
-                Some("h5") => Some(5),
-                Some("h6") => Some(6),
-                _ => None,
-            },
+            heading: text.role.as_deref().and_then(heading),
         },
         Node::Image(image) => Fields {
             id: image.id.as_deref(),
@@ -171,9 +164,10 @@ pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
 ///
 /// # Errors
 ///
-/// [`ErrorCode::InvalidDocument`] for an empty or repeated `id`, an `href`
-/// or page reference that names no node, an unsupported URI scheme, and a
-/// bookmark without a title on a node without text.
+/// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) for an
+/// empty or repeated `id`, an `href` or page reference that names no node,
+/// an unsupported URI scheme, and a bookmark without a title on a node
+/// without text.
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     let mut checker = Checker::default();
     for (index, page) in document.pages.iter().enumerate() {
@@ -183,37 +177,24 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
         }
     }
     for (path, href) in &checker.links {
-        let invalid = |message: String| {
-            Err(Error::new(ErrorCode::InvalidDocument, message).at(format!("{path}.href")))
+        let message = match link_target(href) {
+            Some(LinkTarget::Anchor(name)) if !checker.ids.contains_key(name.as_str()) => format!(
+                "the link target #{name} does not exist; give the target node id \"{name}\""
+            ),
+            Some(_) => continue,
+            None => format!("href \"{href}\" must be #id or an http, https, mailto or tel URI"),
         };
-        match link_target(href) {
-            Some(LinkTarget::Anchor(name)) if !checker.ids.contains_key(name.as_str()) => {
-                return invalid(format!(
-                    "the link target #{name} does not exist; give the target node id \"{name}\""
-                ));
-            }
-            Some(_) => {}
-            None => {
-                return invalid(format!(
-                    "href \"{href}\" must be #id or an http, https, mailto or tel URI"
-                ));
-            }
-        }
+        return Err(invalid(message, format!("{path}.href")));
     }
     for (path, target) in checker.references {
         if target.is_empty() {
-            return Err(Error::new(
-                ErrorCode::InvalidDocument,
-                "a page reference needs a target id",
-            )
-            .at(path));
+            return Err(invalid("a page reference needs a target id", path));
         }
         if !checker.ids.contains_key(target) {
-            return Err(Error::new(
-                ErrorCode::InvalidDocument,
+            return Err(invalid(
                 format!("the page reference target #{target} does not exist"),
-            )
-            .at(path));
+                path,
+            ));
         }
     }
     Ok(())
@@ -240,14 +221,14 @@ impl<'a> Checker<'a> {
     fn node(&mut self, node: &'a Node, path: &dyn Display) -> Result<(), Error> {
         let fields = fields(node);
         if let Some(id) = fields.id {
-            let invalid = |message: String| {
-                Error::new(ErrorCode::InvalidDocument, message).at(format!("{path}.id"))
-            };
             if id.is_empty() {
-                return Err(invalid("an id must not be empty".to_owned()));
+                return Err(invalid("an id must not be empty", format!("{path}.id")));
             }
             if let Some(first) = self.ids.get(id) {
-                return Err(invalid(format!("id \"{id}\" is already used at {first}")));
+                return Err(invalid(
+                    format!("id \"{id}\" is already used at {first}"),
+                    format!("{path}.id"),
+                ));
             }
             self.ids.insert(id, path.to_string());
         }
@@ -263,8 +244,7 @@ impl<'a> Checker<'a> {
             }
         }
         if let Err((field, message)) = check_bookmark(&fields) {
-            return Err(Error::new(ErrorCode::InvalidDocument, message)
-                .at(format!("{path}.bookmark.{field}")));
+            return Err(invalid(message, format!("{path}.bookmark.{field}")));
         }
         match node {
             Node::View(view) => self.children(&view.children, path)?,

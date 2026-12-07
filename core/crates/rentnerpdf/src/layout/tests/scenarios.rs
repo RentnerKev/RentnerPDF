@@ -3,7 +3,7 @@
 
 use super::super::flow::Mode;
 use super::super::paginate::{FragmentKind, WrapReason};
-use super::{Laid, assert_close, invariants, lay_out, try_lay_out};
+use super::{Laid, assert_close, invariants, lay_out, try_lay_out, view};
 use crate::error::ErrorCode;
 use crate::limits::Limits;
 
@@ -13,13 +13,6 @@ fn text(count: usize, class: &str) -> String {
     format!(
         r#"{{"t":"text","text":"{}","className":"{class}"}}"#,
         lines.join("\\n")
-    )
-}
-
-fn view(class: &str, children: &[String]) -> String {
-    format!(
-        r#"{{"t":"view","className":"{class}","children":[{}]}}"#,
-        children.join(",")
     )
 }
 
@@ -165,6 +158,36 @@ fn text_boxes_are_as_tall_as_their_lines_when_a_word_overflows_them() {
     assert_close(text.layout.size.height, lines);
     assert_eq!(laid.pages_of(node), [0]);
     assert!(!laid.has_diagnostic(node, WrapReason::KeepTogetherTooTall));
+}
+
+#[test]
+fn flex_items_sized_by_width_queries_are_as_tall_as_their_lines() {
+    // Flex sizes its text items with width-only queries, which break no
+    // lines. The final layout must still measure each item's lines, also
+    // for the item that shrinks and wraps.
+    let wrapping =
+        r#"{"t":"text","text":"Rechnung Lieferung Position Betrag Übertrag Kundennummer"}"#;
+    let laid = document(
+        200.0,
+        "",
+        &[view(
+            "flex items-start",
+            &[text(2, "shrink-0"), wrapping.to_owned()],
+        )],
+    );
+    let heights: Vec<(f32, f32)> = (0..2)
+        .map(|index| {
+            let node = laid.node(&format!("pages[0].children[0].children[{index}]"));
+            let text = laid.tree.node(node);
+            let lines = text.text().map(|leaf| leaf.lines.height).unwrap();
+            (text.layout.size.height, lines)
+        })
+        .collect();
+    for &(height, lines) in &heights {
+        assert_close(height, lines);
+    }
+    assert_close(heights[0].0, 36.0);
+    assert!(heights[1].0 > 18.0, "the shrunk item wraps");
 }
 
 #[test]

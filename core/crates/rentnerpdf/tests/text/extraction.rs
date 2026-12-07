@@ -16,7 +16,7 @@ use hayro::kurbo::{Affine, BezPath, Rect};
 use rentnerpdf::text::ParagraphStyle;
 use rentnerpdf::{Engine, Error, ErrorCode, RenderInput};
 
-use crate::common::default_engine;
+use crate::common::{assert_error, default_engine};
 
 const SOFT_HYPHEN: char = '\u{AD}';
 
@@ -341,8 +341,7 @@ fn document_hyphenation_validates_whole_words_marks_sizes_and_duplicates() {
     ] {
         let error =
             render_office(&engine, "Office", "auto", Some(settings)).expect_err("invalid settings");
-        assert_eq!(error.code(), code, "{error}");
-        assert_eq!(error.path(), Some(path), "{error}");
+        assert_error(&error, code, path);
     }
 }
 

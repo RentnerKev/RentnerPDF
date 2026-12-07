@@ -17,6 +17,7 @@ use proptest::prelude::*;
 use proptest::test_runner::Config;
 
 use super::{invariants, lay_out};
+use crate::test_support::proptest_config;
 
 const WORDS: &[&str] = &[
     "Rechnung",
@@ -481,15 +482,9 @@ fn document_json(templates: &[Template]) -> String {
     out
 }
 
+/// 64 cases per layout property, or `PROPTEST_CASES`.
 pub(super) fn config() -> Config {
-    let cases = std::env::var("PROPTEST_CASES")
-        .ok()
-        .and_then(|cases| cases.parse().ok())
-        .unwrap_or(64);
-    Config {
-        cases,
-        ..Config::default()
-    }
+    proptest_config(64)
 }
 
 proptest! {

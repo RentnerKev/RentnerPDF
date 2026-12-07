@@ -283,10 +283,7 @@ impl Model<'_> {
             buffer: 0,
             position: body,
         };
-        let mut cost = u64::try_from(end - position)
-            .unwrap_or(u64::MAX)
-            .saturating_mul(depth)
-            .saturating_add(LOOKUP_BYTES);
+        let mut cost = object_cost(end - position, depth);
         if stream.is_none() {
             cost = cost.saturating_add(8);
         }
@@ -316,11 +313,7 @@ impl Model<'_> {
         let dicts: Vec<At> = self.dicts.keys().copied().collect();
         for at in dicts {
             for key in [&b"Prev"[..], b"XRefStm"] {
-                if let Some(offset) = self
-                    .entry(at, key)?
-                    .and_then(|value| value.integer())
-                    .and_then(|offset| u64::try_from(offset).ok())
-                {
+                if let Some(offset) = self.integer_entry(at, key)? {
                     self.header_at_offset(offset)?;
                 }
             }
@@ -372,6 +365,27 @@ impl Model<'_> {
             end,
         )
         .map(Some)
+    }
+
+    /// The value of `key` in the dictionary at `at` as an integer that
+    /// fits `T`.
+    fn integer_entry<T: TryFrom<i64>>(&mut self, at: At, key: &[u8]) -> Result<Option<T>, Refusal> {
+        Ok(self
+            .entry(at, key)?
+            .and_then(|value| value.integer())
+            .and_then(|value| T::try_from(value).ok()))
+    }
+
+    /// Whether the dictionary at `at` says `/Type /ObjStm`.
+    fn is_object_stream(&mut self, at: At) -> Result<bool, Refusal> {
+        Ok(matches!(self.entry(at, b"Type")?, Some(Value::Name(name)) if name == b"ObjStm"))
+    }
+
+    /// Whether a dictionary starts at `at`.
+    fn is_dict_at(&self, at: At) -> bool {
+        self.data(at.buffer)
+            .get(at.position..)
+            .is_some_and(|rest| rest.starts_with(b"<<"))
     }
 
     /// The span length of the value of `key` in the dictionary at `at`.
@@ -538,7 +552,7 @@ impl Model<'_> {
             })
             .collect();
         for (at, dict_end) in unchecked {
-            if self.entry(at, b"Type")? != Some(Value::Name(b"ObjStm".to_vec())) {
+            if !self.is_object_stream(at)? {
                 continue;
             }
             let span = Span::new(self.data(0), dict_end, self.meter.left());
@@ -691,10 +705,7 @@ impl Model<'_> {
         if offset_width == 0 || offset_width > 8 {
             return Ok(());
         }
-        let size = self
-            .entry(def.body, b"Size")?
-            .and_then(|value| value.integer())
-            .and_then(|value| u32::try_from(value).ok());
+        let size: Option<u32> = self.integer_entry(def.body, b"Size")?;
         let Some(size) = size else {
             return Ok(());
         };
@@ -763,7 +774,7 @@ impl Model<'_> {
         let Some(def) = self.def(number, index) else {
             return Ok(());
         };
-        let typed = self.entry(def.body, b"Type")? == Some(Value::Name(b"ObjStm".to_vec()));
+        let typed = self.is_object_stream(def.body)?;
         if !typed && !self.containers.contains(&number) {
             return Ok(());
         }
@@ -779,14 +790,8 @@ impl Model<'_> {
                 .saturating_add(def.cost);
             self.meter.charge(work)?;
         }
-        let count = self
-            .entry(def.body, b"N")?
-            .and_then(|value| value.integer())
-            .and_then(|value| u64::try_from(value).ok());
-        let first = self
-            .entry(def.body, b"First")?
-            .and_then(|value| value.integer())
-            .and_then(|value| usize::try_from(value).ok());
+        let count: Option<u64> = self.integer_entry(def.body, b"N")?;
+        let first: Option<usize> = self.integer_entry(def.body, b"First")?;
         let (Some(count), Some(first)) = (count, first) else {
             return Ok(());
         };
@@ -838,10 +843,7 @@ impl Model<'_> {
             last = Some(start);
             self.meter.charge(RECORD_BYTES)?;
             self.meter.charge_bytes(end - start, depth)?;
-            let cost = u64::try_from(end - start)
-                .unwrap_or(u64::MAX)
-                .saturating_mul(depth)
-                .saturating_add(LOOKUP_BYTES);
+            let cost = object_cost(end - start, depth);
             self.defs.entry(number).or_default().push(Def {
                 body: At {
                     buffer,
@@ -911,11 +913,7 @@ impl Model<'_> {
             .get(&number)
             .map(|defs| defs.iter().map(|def| def.body).collect())
             .unwrap_or_default();
-        bodies.retain(|body| {
-            self.data(body.buffer)
-                .get(body.position..)
-                .is_some_and(|rest| rest.starts_with(b"<<"))
-        });
+        bodies.retain(|body| self.is_dict_at(*body));
         bodies.sort_by_key(|body| (body.buffer, body.position));
         bodies.dedup();
         Ok(bodies)
@@ -936,11 +934,7 @@ impl Model<'_> {
             .flat_map(|defs| defs.iter().map(|def| def.body))
             .collect();
         for body in &bodies {
-            if !self
-                .data(body.buffer)
-                .get(body.position..)
-                .is_some_and(|rest| rest.starts_with(b"<<"))
-            {
+            if !self.is_dict_at(*body) {
                 continue;
             }
             if let Some(Value::Reference(root)) = self.entry(*body, b"Pages")? {
@@ -971,7 +965,7 @@ impl Model<'_> {
         }
         // The resources a page without its own can inherit.
         let mut inherited = 0_u64;
-        for node in kids_lists.clone() {
+        for node in kids_lists {
             inherited = inherited.max(self.resources(node, costs)?);
         }
         for number in numbers {
@@ -992,12 +986,7 @@ impl Model<'_> {
         }
         // `new_brute_force`: every definition with `/Contents` is a page.
         for body in bodies {
-            if self
-                .data(body.buffer)
-                .get(body.position..)
-                .is_some_and(|rest| rest.starts_with(b"<<"))
-                && self.entry(body, b"Contents")?.is_some()
-            {
+            if self.is_dict_at(body) && self.entry(body, b"Contents")?.is_some() {
                 let node = self.node(body, costs, 0)?;
                 self.meter.charge(node)?;
             }
@@ -1109,6 +1098,14 @@ impl Model<'_> {
         }
         Ok(cost.saturating_add(categories))
     }
+}
+
+/// What a lookup of an object of `len` bytes, nested `depth` deep, reads.
+fn object_cost(len: usize, depth: u64) -> u64 {
+    u64::try_from(len)
+        .unwrap_or(u64::MAX)
+        .saturating_mul(depth)
+        .saturating_add(LOOKUP_BYTES)
 }
 
 /// The first occurrence of `needle` from `from`, searched within `budget`

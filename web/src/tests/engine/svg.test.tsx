@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import {
     createEngine,
     Document,
@@ -12,6 +11,7 @@ import {
     Text,
 } from '../../index.ts'
 import { fixture, notoSans, pdfText } from '../fixtures.ts'
+import { lineOf } from '../source-lines.ts'
 
 const chart = fixture('images/chart.svg')
 const markup = new TextDecoder().decode(chart)
@@ -26,11 +26,6 @@ const nestedSvgDocument = (depth: number) =>
     ])
 
 const Child = (): string => 'label'
-
-const lineOf = (marker: string): number =>
-    readFileSync(import.meta.path, 'utf8')
-        .split(/\r?\n/)
-        .findIndex((line) => line.includes(marker)) + 1
 
 describe('Svg', () => {
     test('renders markup and file bytes alike, through JSX and factories', async () => {
@@ -158,7 +153,7 @@ describe('Svg', () => {
         })
         expect(error).toHaveProperty(
             'source.lineNumber',
-            lineOf('marker: bad svg'),
+            lineOf(import.meta.path, 'marker: bad svg'),
         )
     })
 

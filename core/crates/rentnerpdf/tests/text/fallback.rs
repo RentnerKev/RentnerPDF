@@ -5,7 +5,8 @@ use rentnerpdf::text::{FontStyle, FontVariation, Paragraph, ParagraphStyle};
 use rentnerpdf::{Engine, ErrorCode, FontFallbackRule};
 
 use crate::common::{
-    cjk_engine, color_fallback_engine, engine_with, fixture, noto_sans, script_fallback_options,
+    assert_error, cjk_engine, color_fallback_engine, engine_with, fixture, noto_sans,
+    script_fallback_options,
 };
 
 const COLR: &str = "fonts/NotoColorEmoji-COLRv1-Subset.ttf";
@@ -289,8 +290,7 @@ fn invalid_font_fallback_rules_name_the_option_path() {
             ..rentnerpdf::EngineOptions::default()
         });
         let error = result.err().expect("invalid rule");
-        assert_eq!(error.code(), ErrorCode::InvalidDocument);
-        assert_eq!(error.path(), Some(path));
+        assert_error(&error, ErrorCode::InvalidDocument, path);
     }
 }
 

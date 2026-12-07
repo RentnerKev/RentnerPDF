@@ -16,14 +16,11 @@
 
 use std::ops::Range;
 
+use super::hyphenation::{SOFT_HYPHEN, is_soft_hyphen};
 use super::justify::Spacing;
 use super::model::{Cluster, CompactRange, Glyph, Line, LineFragment, Run, ShapedParagraph};
 use crate::display::{Fill, GlyphRun};
 use crate::error::{Error, ErrorCode};
-
-/// The text of an inserted hyphen: PDF represents a hyphen added at a line
-/// break as U+00AD SOFT HYPHEN, so text extraction can join the word.
-const SOFT_HYPHEN: &str = "\u{AD}";
 
 /// A positioned glyph; lengths are per em, so they scale with the font size.
 #[derive(Debug, Clone, PartialEq)]
@@ -260,7 +257,7 @@ impl Paint<'_> {
             // gives way to the hyphen, which keeps its advance, so the
             // painted line is as wide as the measured one.
             let mut advance = hyphen.advance;
-            let range = if shaped.text.get(last.text()) == Some(SOFT_HYPHEN) {
+            let range = if is_soft_hyphen(&shaped.text, last) {
                 let range = text_range(&(last.text().start - text_start..text_end - text_start))?;
                 glyphs.retain(|glyph| {
                     let soft_hyphen = glyph.text == range;
@@ -271,8 +268,8 @@ impl Paint<'_> {
                 });
                 range
             } else {
-                text.push_str(SOFT_HYPHEN);
-                text_range(&(text.len() - SOFT_HYPHEN.len()..text.len()))?
+                text.push(SOFT_HYPHEN);
+                text_range(&(text.len() - SOFT_HYPHEN.len_utf8()..text.len()))?
             };
             let glyph = ShapedGlyph::new(
                 Glyph {

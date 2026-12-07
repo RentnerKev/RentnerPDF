@@ -7,14 +7,12 @@ use std::ops::Range;
 
 use super::TextContext;
 use super::analysis::Analysis;
-use super::hyphenation::hyphen_character;
+use super::hyphenation::{SOFT_HYPHEN, hyphen_character};
 use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::run_cache::MAX_CACHED_RUN_BYTES;
 use super::shaping::Shaper;
 use super::style::{Hyphens, ParagraphStyle};
 use crate::error::Error;
-
-const SOFT_HYPHEN: char = '\u{AD}';
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Discretionary {

@@ -8,14 +8,9 @@ import {
     RentnerPdfError,
 } from '../../index.ts'
 import { engineNumbers } from '../../engine/options.ts'
+import { settle } from '../settle.ts'
 import { assetBudgetCases } from './asset-budgets.ts'
 import { labelDocument, longDocument } from './batch-documents.ts'
-
-const settle = async (promise: Promise<unknown>): Promise<unknown> =>
-    promise.then(
-        () => undefined,
-        (error: unknown) => error,
-    )
 
 const twoPages: DocumentInput = {
     pages: [

@@ -19,6 +19,10 @@ export function invoiceError(
     })
 }
 
+/** Whether `profile` is one of the supported e-invoice profiles. */
+export const isInvoiceProfile = (profile: unknown): profile is InvoiceProfile =>
+    profile === 'EN 16931' || profile === 'XRECHNUNG'
+
 type Report = (rule: string, path: string, message: string) => void
 
 function validateTax(
@@ -140,7 +144,7 @@ function validationIssues(
     invoice: Invoice,
     profile: InvoiceProfile | undefined,
 ): readonly InvoiceIssue[] {
-    if (profile !== 'EN 16931' && profile !== 'XRECHNUNG') {
+    if (!isInvoiceProfile(profile)) {
         return [
             {
                 rule: 'INVOICE_INPUT',

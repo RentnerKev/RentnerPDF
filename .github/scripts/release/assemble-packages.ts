@@ -11,6 +11,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { wasmTarget } from '../../../scripts/engine-inputs.ts'
+import { flagValue } from '../lib/args.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import { appendEngineNotices } from './engine-notices.ts'
 import {
@@ -42,14 +43,10 @@ interface Options {
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 function parseOptions(args: readonly string[]): Options {
-    const value = (flag: string): string | undefined => {
-        const index = args.indexOf(flag)
-        return index === -1 ? undefined : args[index + 1]
-    }
-    const nativeDirectory = value('--native')
-    const outDirectory = value('--out') ?? 'packages'
+    const nativeDirectory = flagValue(args, '--native')
+    const outDirectory = flagValue(args, '--out') ?? 'packages'
     const defaultWasm = join(root, 'web/src/wasm/pkg')
-    const wasmDirectory = value('--wasm')
+    const wasmDirectory = flagValue(args, '--wasm')
     if (!nativeDirectory) throw new Error('--native <directory> is required')
     return {
         nativeDirectory: resolve(nativeDirectory),

@@ -88,7 +88,7 @@ impl<'a> Builder<'a> {
             None => Cow::Owned(TableGrid::new(table)),
         };
         let columns = column_widths(table_style, grid.columns);
-        let mut built: Vec<Option<(BoxId, Vec<TableCell>)>> =
+        let mut element_rows: Vec<Option<(BoxId, Vec<TableCell>)>> =
             Vec::with_capacity(table.children.len());
         for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
             let places = grid.cells.get(row_index).map_or(&[][..], Vec::as_slice);
@@ -98,38 +98,42 @@ impl<'a> Builder<'a> {
                 row,
             };
             let row = self.element_row(table, &element, places.iter().copied(), styles, lang)?;
-            built.push(Some(row));
+            element_rows.push(Some(row));
         }
-        let mut rows = Vec::with_capacity(grid.rows.len());
-        let mut all_cells = Vec::new();
+        let mut built = Built {
+            table_id: id,
+            styles,
+            lang,
+            rows: Vec::with_capacity(grid.rows.len()),
+            cells: Vec::new(),
+        };
         for place in &grid.rows {
-            let (row_id, cells) = built
+            let (row_id, cells) = element_rows
                 .get_mut(place.child)
                 .and_then(Option::take)
                 .ok_or_else(out_of_step)?;
-            let start = all_cells.len();
-            all_cells.extend(cells);
-            rows.push(TableRow {
-                id: row_id,
-                section: place.section,
-                cells: start..all_cells.len(),
-            });
+            built.push_element_row(row_id, place.section, cells);
         }
         let totals = match &table.running_totals {
             Some(totals) => {
                 let widest = widest_sums(table, &grid);
-                Some(Box::new(
-                    self.totals(id, table, totals, &widest, styles, lang)?,
-                ))
+                Some(Box::new(self.totals(
+                    id,
+                    table,
+                    totals,
+                    &widest,
+                    built.styles,
+                    built.lang,
+                )?))
             }
             None => None,
         };
         let node = self.tree.node_mut(id);
-        node.children = rows.iter().map(|row| row.id).collect();
+        node.children = built.rows.iter().map(|row| row.id).collect();
         node.kind = BoxKind::Table(Box::new(TableBox {
             columns,
-            rows: rows.into_boxed_slice(),
-            cells: all_cells.into_boxed_slice(),
+            rows: built.rows.into_boxed_slice(),
+            cells: built.cells.into_boxed_slice(),
             repeat_header,
             repeat_footer: table.repeat_footer != Some(false),
             totals,
@@ -189,16 +193,11 @@ impl<'a> Builder<'a> {
             } else {
                 self.children(cell_id, &cell.children, styles, cell_lang)?;
             }
-            let align = self
-                .pools
-                .computed(cell_style.computed)
-                .vertical_align
-                .or(self.pools.computed(row_style.computed).vertical_align);
             cells.push(TableCell {
                 id: cell_id,
                 place,
                 value: cell.value,
-                align: align_factor(align),
+                align: self.cell_align(cell_style, row_style),
             });
         }
         self.tree.node_mut(row_id).children = cells.iter().map(|cell| cell.id).collect();
@@ -259,18 +258,13 @@ impl<'a> Builder<'a> {
                     ShapeReuse::Independent,
                 )?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
-                let align = self
-                    .pools
-                    .computed(cell_style.computed)
-                    .vertical_align
-                    .or(self.pools.computed(row_style.computed).vertical_align);
                 cells.push(GeneratedCell {
                     id: cell_id,
                     text: text_id,
                     col: cell.col,
                     col_span: cell.col_span,
                     content: cell.content,
-                    align: align_factor(align),
+                    align: self.cell_align(cell_style, row_style),
                 });
             }
             self.tree.node_mut(row_id).children = cells.iter().map(|cell| cell.id).collect();
@@ -292,6 +286,17 @@ impl<'a> Builder<'a> {
             carried,
             brought,
         })
+    }
+
+    /// The vertical alignment factor of a cell with `cell` style in a row
+    /// with `row` style: the cell's `vertical-align`, else the row's.
+    fn cell_align(&self, cell: &NodeStyle, row: &NodeStyle) -> f32 {
+        align_factor(
+            self.pools
+                .computed(cell.computed)
+                .vertical_align
+                .or(self.pools.computed(row.computed).vertical_align),
+        )
     }
 
     /// A text box with generated `text` as the only child of `parent`.
@@ -334,14 +339,42 @@ struct ElementRow<'a> {
     row: &'a RowNode,
 }
 
-/// Builds the rows and cells of a data table in visual order, taking
-/// their styles as the nodes are added.
+/// Builds the rows and cells of a table in visual order, taking their
+/// styles as the nodes are added.
 struct Built<'a, Styles> {
     table_id: BoxId,
     styles: &'a mut Styles,
     lang: Option<&'a str>,
     rows: Vec<TableRow>,
     cells: Vec<TableCell>,
+}
+
+impl<Styles> Built<'_, Styles> {
+    /// Appends the element row `id` with its `cells`.
+    fn push_element_row(&mut self, id: BoxId, section: Section, cells: Vec<TableCell>) {
+        let start = self.cells.len();
+        self.cells.extend(cells);
+        self.rows.push(TableRow {
+            id,
+            section,
+            cells: start..self.cells.len(),
+        });
+    }
+
+    /// Appends the generated row `id`, whose cells were pushed from `start`
+    /// on, and returns those cells' boxes: the row box's children.
+    fn finish_row(&mut self, id: BoxId, section: Section, start: usize) -> Vec<BoxId> {
+        let cells = start..self.cells.len();
+        let children = self
+            .cells
+            .get(cells.clone())
+            .unwrap_or(&[])
+            .iter()
+            .map(|cell| cell.id)
+            .collect();
+        self.rows.push(TableRow { id, section, cells });
+        children
+    }
 }
 
 impl<'a> Builder<'a> {
@@ -395,13 +428,7 @@ impl<'a> Builder<'a> {
                         built.styles,
                         built.lang,
                     )?;
-                    let start = built.cells.len();
-                    built.cells.extend(cells);
-                    built.rows.push(TableRow {
-                        id: row_id,
-                        section: place.section,
-                        cells: start..built.cells.len(),
-                    });
+                    built.push_element_row(row_id, place.section, cells);
                 }
                 DataRow::Header => {
                     let headers = table
@@ -556,11 +583,6 @@ impl<'a> Builder<'a> {
                     self.tree.node_mut(cell_id).children = vec![text_id];
                 }
             }
-            let align = self
-                .pools
-                .computed(cell_style.computed)
-                .vertical_align
-                .or(self.pools.computed(row_style.computed).vertical_align);
             built.cells.push(TableCell {
                 id: cell_id,
                 place: CellPlace {
@@ -570,22 +592,10 @@ impl<'a> Builder<'a> {
                     col_span: 1,
                 },
                 value: None,
-                align: align_factor(align),
+                align: self.cell_align(cell_style, row_style),
             });
         }
-        let cells = start..built.cells.len();
-        self.tree.node_mut(row_id).children = built
-            .cells
-            .get(cells.clone())
-            .unwrap_or(&[])
-            .iter()
-            .map(|cell| cell.id)
-            .collect();
-        built.rows.push(TableRow {
-            id: row_id,
-            section,
-            cells,
-        });
+        self.tree.node_mut(row_id).children = built.finish_row(row_id, section, start);
         Ok(row_id)
     }
 
@@ -642,11 +652,6 @@ impl<'a> Builder<'a> {
                 )?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
             }
-            let align = self
-                .pools
-                .computed(cell_style.computed)
-                .vertical_align
-                .or(self.pools.computed(row_style.computed).vertical_align);
             built.cells.push(TableCell {
                 id: cell_id,
                 place: CellPlace {
@@ -656,22 +661,10 @@ impl<'a> Builder<'a> {
                     col_span: cell.col_span,
                 },
                 value: None,
-                align: align_factor(align),
+                align: self.cell_align(cell_style, row_style),
             });
         }
-        let cells = start..built.cells.len();
-        self.tree.node_mut(row_id).children = built
-            .cells
-            .get(cells.clone())
-            .unwrap_or(&[])
-            .iter()
-            .map(|cell| cell.id)
-            .collect();
-        built.rows.push(TableRow {
-            id: row_id,
-            section: Section::Footer,
-            cells,
-        });
+        self.tree.node_mut(row_id).children = built.finish_row(row_id, Section::Footer, start);
         Ok(())
     }
 }

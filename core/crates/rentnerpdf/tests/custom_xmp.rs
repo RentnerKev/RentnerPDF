@@ -3,7 +3,7 @@
 //! krilla's XMP writer from refusing a document at the end of a render.
 mod common;
 
-use common::{contains, engine};
+use common::{assert_error, contains, engine};
 use rentnerpdf::{ErrorCode, RenderInput};
 
 const DATE: &str = r#""creationDate":"2026-12-01T09:30:00+01:00""#;
@@ -40,10 +40,11 @@ fn render(json: &str) -> Result<Vec<u8>, rentnerpdf::Error> {
     engine().render(RenderInput::new(json.as_bytes()))
 }
 
-fn assert_error(json: &str, code: ErrorCode, path: &str) -> rentnerpdf::Error {
+/// Renders `json`, which must fail with `code` at `path`.
+#[track_caller]
+fn assert_refused(json: &str, code: ErrorCode, path: &str) -> rentnerpdf::Error {
     let error = render(json).expect_err("the render must fail");
-    assert_eq!(error.code(), code, "{error}");
-    assert_eq!(error.path(), Some(path), "{error}");
+    assert_error(&error, code, path);
     error
 }
 
@@ -115,7 +116,7 @@ fn pdf_a_describes_custom_properties_in_the_extension_schema() {
 #[test]
 fn pdf_a_1_to_3_need_a_description_of_every_custom_property() {
     for standard in ["pdf-a-1b", "pdf-a-2b", "pdf-a-3b"] {
-        let error = assert_error(
+        let error = assert_refused(
             &document(&archive(false), &format!(r#""{standard}""#)),
             ErrorCode::StandardViolation,
             "meta.xmp[0].properties[0].description",
@@ -238,7 +239,7 @@ fn custom_xmp_fields_are_validated() {
         ),
     ];
     for (xmp, path) in cases {
-        assert_error(&document(&xmp, ""), ErrorCode::InvalidDocument, path);
+        assert_refused(&document(&xmp, ""), ErrorCode::InvalidDocument, path);
     }
     // A value of another kind fails while decoding.
     let object = format!(

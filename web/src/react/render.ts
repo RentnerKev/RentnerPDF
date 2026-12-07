@@ -5,7 +5,11 @@
 // fallback, so no PDF with a "Loading…" text ever ships.
 import { createElement, type ErrorInfo, type ReactNode } from 'react'
 import { deadline, raceAbort, throwIfAborted } from '../engine/abort.ts'
-import { toRentnerPdfError, RentnerPdfError } from '../engine/errors.ts'
+import {
+    defineComponentStack,
+    toRentnerPdfError,
+    RentnerPdfError,
+} from '../engine/errors.ts'
 import { type EngineInternals, internalsOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
 import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
@@ -30,16 +34,7 @@ const withComponentStack = (error: unknown, stack?: string): unknown => {
         return error
     }
     if (typeof Reflect.get(error, 'componentStack') === 'string') return error
-    try {
-        Object.defineProperty(error, 'componentStack', {
-            value: stack,
-            writable: true,
-            enumerable: true,
-            configurable: true,
-        })
-    } catch {
-        // Frozen errors keep their original properties.
-    }
+    defineComponentStack(error, stack)
     return error
 }
 
@@ -223,6 +218,33 @@ const withEngine = async <T>(
 }
 
 /**
+ * Renders the element's markup with `render` on the engine and converts the
+ * result with `convert`; engine errors get the element's owner stack.
+ */
+const renderMarkupWith = <T, R>(
+    element: ReactNode,
+    options: RenderToPdfOptions,
+    render: (
+        backend: Backend,
+        rendered: RenderedMarkup,
+        signal: AbortSignal,
+    ) => Promise<T>,
+    convert: (result: T) => R,
+): Promise<R> =>
+    withEngine(
+        element,
+        options,
+        async ({ backend, lifecycle }, signal, rendered) => {
+            try {
+                const work = lifecycle.track(render(backend, rendered, signal))
+                return convert(await raceAbort(work, signal))
+            } catch (error) {
+                throw engineError(error, rendered, backend)
+            }
+        },
+    )
+
+/**
  * Renders a React element whose root renders a `Document` to PDF bytes.
  * Hooks, context, `use()` and Suspense work as in server rendering; the
  * engine renders off the event loop on the native backend. `signal` and
@@ -239,19 +261,11 @@ export async function renderToPdf(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
-    return withEngine(
+    return renderMarkupWith(
         element,
         options,
-        async ({ backend, lifecycle }, signal, rendered) => {
-            try {
-                const pdf = lifecycle.track(
-                    backend.renderMarkup(rendered, signal),
-                )
-                return pdfBytes(await raceAbort(pdf, signal))
-            } catch (error) {
-                throw engineError(error, rendered, backend)
-            }
-        },
+        (backend, rendered, signal) => backend.renderMarkup(rendered, signal),
+        pdfBytes,
     )
 }
 
@@ -263,18 +277,11 @@ export async function renderToPdfDetailed(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
-    return withEngine(
+    return renderMarkupWith(
         element,
         options,
-        async ({ backend, lifecycle }, signal, rendered) => {
-            try {
-                const result = lifecycle.track(
-                    backend.renderMarkupDetailed(rendered, signal),
-                )
-                return toRenderResult(await raceAbort(result, signal))
-            } catch (error) {
-                throw engineError(error, rendered, backend)
-            }
-        },
+        (backend, rendered, signal) =>
+            backend.renderMarkupDetailed(rendered, signal),
+        toRenderResult,
     )
 }

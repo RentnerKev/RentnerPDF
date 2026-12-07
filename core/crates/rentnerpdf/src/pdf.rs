@@ -30,10 +30,9 @@ use std::sync::Arc;
 use krilla::Document as PdfDocument;
 use krilla::action::{Action, LinkAction};
 use krilla::annotation::{Annotation, LinkAnnotation, Target};
-use krilla::color::rgb;
 use krilla::destination::{Destination, NamedDestination, XyzDestination};
 use krilla::error::KrillaError;
-use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
+use krilla::geom::{Point, Rect, Size, Transform};
 use krilla::num::NormalizedF32;
 use krilla::outline::{Outline, OutlineNode};
 use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
@@ -194,10 +193,7 @@ pub(crate) fn write(
         let data = assets
             .file(attachment.asset)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "attachment missing at write time"))?;
-        asset_paths.push(format!("attachments[{index}]"));
-        let location = u64::try_from(asset_paths.len())
-            .ok()
-            .and_then(NonZeroU64::new);
+        let location = location_for(&mut asset_paths, format!("attachments[{index}]"));
         let file =
             crate::attachments::embedded_file(attachment, Arc::clone(data), file_date, location);
         document
@@ -255,10 +251,7 @@ pub(crate) fn write(
                     draw_glyph_run(&mut surface, &run, pdf_fonts.get(run.font)?);
                 }
                 DisplayItem::Image(image) => {
-                    asset_paths.push(image.path.clone());
-                    let location = u64::try_from(asset_paths.len())
-                        .ok()
-                        .and_then(NonZeroU64::new);
+                    let location = location_for(&mut asset_paths, image.path.clone());
                     let form = svg_forms
                         .binary_search_by_key(&image.asset, |(asset, _)| *asset)
                         .ok()
@@ -266,10 +259,7 @@ pub(crate) fn write(
                     draw_image(&mut surface, image, assets, location, &mut pdf_fonts, form)?;
                 }
                 DisplayItem::PdfPage(embedded) => {
-                    asset_paths.push(embedded.path.clone());
-                    let location = u64::try_from(asset_paths.len())
-                        .ok()
-                        .and_then(NonZeroU64::new);
+                    let location = location_for(&mut asset_paths, embedded.path.clone());
                     match standard {
                         #[cfg(feature = "letterhead-redraw")]
                         Some(standard) => letterheads.draw(
@@ -355,8 +345,7 @@ pub(crate) fn write(
                 .map(String::as_str)
         };
         if let KrillaError::Validation(report) = &error {
-            let errors: Vec<_> = report.iter().map(|(error, _)| error.clone()).collect();
-            return crate::standard::violation_error(&errors, at);
+            return crate::standard::violation_error(report.first().map(|(error, _)| error), at);
         }
         let (code, path) = match &error {
             KrillaError::Font(..) => (ErrorCode::UnsupportedFont, None),
@@ -384,12 +373,20 @@ pub(crate) fn write(
     result
 }
 
+/// Records the IR path of an asset krilla may report an error for; its
+/// location is the index into `asset_paths` plus one.
+fn location_for(asset_paths: &mut Vec<String>, path: String) -> Option<NonZeroU64> {
+    asset_paths.push(path);
+    u64::try_from(asset_paths.len())
+        .ok()
+        .and_then(NonZeroU64::new)
+}
+
 /// 8-bit DeviceRGB, like the colors of a browser's PDF output.
 fn pdf_fill(fill: Fill) -> PdfFill {
-    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     PdfFill {
-        paint: rgb::Color::new(channel(fill.r), channel(fill.g), channel(fill.b)).into(),
-        opacity: NormalizedF32::new(fill.opacity.clamp(0.0, 1.0)).unwrap_or(NormalizedF32::ONE),
+        paint: vector::color([fill.r, fill.g, fill.b]).into(),
+        opacity: vector::normalized(fill.opacity),
         rule: FillRule::NonZero,
     }
 }
@@ -449,9 +446,7 @@ fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
     let Some(bounds) = Rect::from_xywh(rect.x, rect.y, rect.width, rect.height) else {
         return;
     };
-    let mut builder = PathBuilder::new();
-    builder.push_rect(bounds);
-    if let Some(path) = builder.finish() {
+    if let Some(path) = vector::rect_path(bounds) {
         surface.set_fill(Some(pdf_fill(rect.fill)));
         surface.draw_path(&path);
     }
@@ -501,9 +496,7 @@ fn draw_image(
     };
     let clip = item.clip.as_ref().and_then(|clip| {
         let bounds = Rect::from_xywh(clip.x, clip.y, clip.width, clip.height)?;
-        let mut builder = PathBuilder::new();
-        builder.push_rect(bounds);
-        builder.finish()
+        vector::rect_path(bounds)
     });
     if let Some(clip) = &clip {
         surface.push_clip_path(clip, &FillRule::NonZero);

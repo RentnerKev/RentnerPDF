@@ -23,6 +23,7 @@ on:
             - .github/fixtures/playground/**
             - .github/scripts/ci/playground-e2e.ts
             - .github/scripts/lib/**
+            - .github/scripts/release/packages.ts
     push:
         branches: [main]
         paths:
@@ -39,6 +40,7 @@ on:
             - .github/fixtures/playground/**
             - .github/scripts/ci/playground-e2e.ts
             - .github/scripts/lib/**
+            - .github/scripts/release/packages.ts
     workflow_dispatch:
 
 concurrency:

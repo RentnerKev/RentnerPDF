@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 use std::ops::Range;
 
-use super::bidi::{reorder_visual, visual_order};
+use super::bidi::reorder_visual;
 use super::breaking::{Measure, TOLERANCE, break_balanced, break_lines, greedy_lines};
 use super::justify::Spacing;
 use super::model::{Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText};
@@ -39,14 +39,12 @@ pub(crate) fn lay_out(
     max_width: f32,
     measured: Option<MeasuredLines>,
 ) -> LineLayout {
-    let discretionary = text
-        .discretionary
-        .as_deref()
-        .filter(|_| max_width.is_finite());
-    let measure = Measure::with_discretionary(&text.paragraph, discretionary);
-    let line_height = style.line_height.resolve(style.font_size);
-    let strut = strut_box(text, style, line_height);
-    let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
+    let BreakSetup {
+        measure,
+        line_height,
+        strut,
+        justify,
+    } = BreakSetup::new(text, style, max_width);
     let mut ranges = measured
         .filter(|measured| measured.matches_width(max_width))
         .map_or_else(
@@ -89,12 +87,7 @@ pub(crate) fn lay_out(
         .collect();
 
     let widest = lines.iter().map(|line| line.width).fold(0.0, f32::max);
-    // Without a line width, lines align within the widest line.
-    let box_width = if max_width.is_finite() {
-        max_width
-    } else {
-        widest
-    };
+    let box_width = alignment_width(max_width, widest);
     let mut top = 0.0;
     for line in &mut lines {
         line.x = align(style.text_align, line.rtl, box_width, line.width);
@@ -107,6 +100,32 @@ pub(crate) fn lay_out(
         paragraph,
         width: widest,
         height: top,
+    }
+}
+
+/// What [`lay_out`] and [`measure_lines`] share to break `text` at a width.
+struct BreakSetup<'a> {
+    measure: Measure<'a>,
+    line_height: f32,
+    strut: (f32, f32),
+    justify: bool,
+}
+
+impl<'a> BreakSetup<'a> {
+    fn new(text: &'a ShapedText, style: &ParagraphStyle, max_width: f32) -> Self {
+        let discretionary = text
+            .discretionary
+            .as_deref()
+            .filter(|_| max_width.is_finite());
+        let measure = Measure::with_discretionary(&text.paragraph, discretionary);
+        let (line_height, strut) = line_metrics(text, style);
+        let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
+        Self {
+            measure,
+            line_height,
+            strut,
+            justify,
+        }
     }
 }
 
@@ -221,8 +240,7 @@ fn intrinsic_streamed(
 /// Intrinsic widths and max-content height computed with the same advances.
 pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
     let shaped = &text.paragraph;
-    let line_height = style.line_height.resolve(style.font_size);
-    let strut = strut_box(text, style, line_height);
+    let (line_height, strut) = line_metrics(text, style);
     let rtl = shaped.runs.iter().any(Run::is_rtl);
     if !rtl
         && text.discretionary.is_none()
@@ -296,14 +314,12 @@ pub(super) fn measure_lines(
     max_width: f32,
 ) -> MeasuredLines {
     let shaped = &text.paragraph;
-    let discretionary = text
-        .discretionary
-        .as_deref()
-        .filter(|_| max_width.is_finite());
-    let measure = Measure::with_discretionary(shaped, discretionary);
-    let line_height = style.line_height.resolve(style.font_size);
-    let strut = strut_box(text, style, line_height);
-    let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
+    let BreakSetup {
+        measure,
+        line_height,
+        strut,
+        justify,
+    } = BreakSetup::new(text, style, max_width);
     let mut height = 0.0;
     let ranges = line_ranges(shaped, style.text_wrap_style, &measure, max_width, justify);
     for clusters in &ranges {
@@ -314,7 +330,7 @@ pub(super) fn measure_lines(
             let run_index = measure.clusters[index].run();
             let run = &shaped.runs[run_index];
             (above, below) = extend_line_box((above, below), run, line_height);
-            index = if discretionary.is_some() {
+            index = if measure.discretionary.is_some() {
                 index
                     + measure.clusters[index..visible_end]
                         .partition_point(|cluster| cluster.run() == run_index)
@@ -353,8 +369,7 @@ fn line_ranges(
 pub(crate) fn unbroken(text: &ShapedText, style: &ParagraphStyle) -> Line {
     let shaped = &text.paragraph;
     let measure = Measure::new(shaped);
-    let line_height = style.line_height.resolve(style.font_size);
-    let strut = strut_box(text, style, line_height);
+    let (line_height, strut) = line_metrics(text, style);
     let end = shaped.clusters.len();
     assemble_until(
         shaped,
@@ -367,12 +382,15 @@ pub(crate) fn unbroken(text: &ShapedText, style: &ParagraphStyle) -> Line {
     )
 }
 
-fn strut_box(text: &ShapedText, style: &ParagraphStyle, line_height: f32) -> (f32, f32) {
-    half_leading_box(
+/// The resolved line height of `style` and the box of the strut on it.
+fn line_metrics(text: &ShapedText, style: &ParagraphStyle) -> (f32, (f32, f32)) {
+    let line_height = style.line_height.resolve(style.font_size);
+    let strut = half_leading_box(
         text.strut_ascent * style.font_size,
         text.strut_descent * style.font_size,
         line_height,
-    )
+    );
+    (line_height, strut)
 }
 
 /// Space above and below the baseline that a font occupies on a line.
@@ -451,27 +469,22 @@ fn assemble_until(
             width,
         });
     }
-    let (visual, width) = if fragments.len() < 2 {
-        let width = 0.0 + fragments.first().map_or(0.0, |fragment| fragment.width);
-        (fragments, width)
+    let width = if fragments.len() < 2 {
+        0.0 + fragments.first().map_or(0.0, |fragment| fragment.width)
     } else {
-        let levels: Vec<u8> = fragments
-            .iter()
-            .map(|fragment| paragraph.runs[fragment.run].level)
-            .collect();
+        reorder_visual(&mut fragments, |fragment| {
+            paragraph.runs[fragment.run].level
+        });
         let mut x = 0.0;
-        let mut visual = Vec::with_capacity(fragments.len());
-        for index in visual_order(&levels) {
-            let mut fragment = fragments[index].clone();
+        for fragment in &mut fragments {
             fragment.x = x;
             x += fragment.width;
-            visual.push(fragment);
         }
-        (visual, x)
+        x
     };
 
     let (mut above, mut below) = strut;
-    for fragment in &visual {
+    for fragment in &fragments {
         let run = &paragraph.runs[fragment.run];
         (above, below) = extend_line_box((above, below), run, line_height);
     }
@@ -502,7 +515,17 @@ fn assemble_until(
         rtl,
         hyphenated,
         spacing,
-        fragments: visual,
+        fragments,
+    }
+}
+
+/// The width lines align within: `max_width`, or without a line width the
+/// widest line.
+fn alignment_width(max_width: f32, widest: f32) -> f32 {
+    if max_width.is_finite() {
+        max_width
+    } else {
+        widest
     }
 }
 
@@ -530,11 +553,7 @@ impl LineLayout {
     /// already established that the line still contains the same clusters.
     pub(crate) fn realign_single_line(&mut self, style: &ParagraphStyle, max_width: f32) {
         if let [line] = self.lines.as_mut_slice() {
-            let box_width = if max_width.is_finite() {
-                max_width
-            } else {
-                self.width
-            };
+            let box_width = alignment_width(max_width, self.width);
             line.x = align(style.text_align, line.rtl, box_width, line.width);
         }
     }
@@ -544,11 +563,46 @@ impl LineLayout {
 mod tests {
     use super::*;
     use crate::cancel::CancelToken;
+    use crate::display::Fill;
     use crate::limits::Limits;
     use crate::text::breaking::TOLERANCE;
     use crate::text::{
         DEFAULT_MAX_RUNS, FontOrigin, FontRegistry, RunCache, TextContext, Typesetter,
     };
+
+    const BLACK: Fill = Fill {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+        opacity: 1.0,
+    };
+
+    /// What a test typesetter borrows besides its fonts.
+    struct Render {
+        limits: Limits,
+        cancel: CancelToken,
+        runs: RunCache,
+    }
+
+    impl Render {
+        fn new() -> Self {
+            Self {
+                limits: Limits::default(),
+                cancel: CancelToken::new(),
+                runs: RunCache::new(DEFAULT_MAX_RUNS),
+            }
+        }
+
+        fn typesetter<'a>(&'a self, fonts: &'a FontRegistry) -> Typesetter<'a> {
+            Typesetter::new(TextContext {
+                fonts,
+                runs: &self.runs,
+                limits: &self.limits,
+                cancel: &self.cancel,
+                hyphenation: None,
+            })
+        }
+    }
 
     #[test]
     #[allow(
@@ -563,16 +617,8 @@ mod tests {
         ] {
             fonts.register(font.to_vec(), FontOrigin::User).unwrap();
         }
-        let limits = Limits::default();
-        let cancel = CancelToken::new();
-        let cache = RunCache::new(DEFAULT_MAX_RUNS);
-        let mut typesetter = Typesetter::new(TextContext {
-            fonts: &fonts,
-            runs: &cache,
-            limits: &limits,
-            cancel: &cancel,
-            hyphenation: None,
-        });
+        let render = Render::new();
+        let mut typesetter = render.typesetter(&fonts);
         let style = ParagraphStyle {
             max_width: 52.0,
             ..ParagraphStyle::default()
@@ -587,17 +633,7 @@ mod tests {
             });
             let line = &layout.lines[0];
             assert_eq!(&text.paragraph.text[line.text()], "中邊\u{e0101}文，");
-            text.paragraph.glyph_runs(
-                line,
-                0.0,
-                0.0,
-                crate::display::Fill {
-                    r: 0.0,
-                    g: 0.0,
-                    b: 0.0,
-                    opacity: 1.0,
-                },
-            )
+            text.paragraph.glyph_runs(line, 0.0, 0.0, BLACK)
         };
         let natural = glyph_runs(TextAlign::Start)?;
         let expanded = glyph_runs(TextAlign::Justify)?;
@@ -657,16 +693,8 @@ mod tests {
                 FontOrigin::Default,
             )
             .unwrap();
-        let limits = Limits::default();
-        let cancel = CancelToken::new();
-        let cache = RunCache::new(DEFAULT_MAX_RUNS);
-        let mut typesetter = Typesetter::new(TextContext {
-            fonts: &fonts,
-            runs: &cache,
-            limits: &limits,
-            cancel: &cancel,
-            hyphenation: None,
-        });
+        let render = Render::new();
+        let mut typesetter = render.typesetter(&fonts);
         let mut style = ParagraphStyle {
             language: Some("th".to_owned()),
             ..ParagraphStyle::default()
@@ -685,16 +713,10 @@ mod tests {
         assert!((line.width() - style.max_width).abs() < TOLERANCE);
 
         let paint = |line: &Line| {
-            let fill = crate::display::Fill {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                opacity: 1.0,
-            };
             Ok::<_, crate::Error>(
                 shaped
                     .paragraph
-                    .glyph_runs(line, 0.0, 0.0, fill)?
+                    .glyph_runs(line, 0.0, 0.0, BLACK)?
                     .pop()
                     .unwrap(),
             )
@@ -742,16 +764,8 @@ mod tests {
                 FontOrigin::User,
             )
             .unwrap();
-        let limits = Limits::default();
-        let cancel = CancelToken::new();
-        let runs = RunCache::new(DEFAULT_MAX_RUNS);
-        let mut typesetter = Typesetter::new(TextContext {
-            fonts: &fonts,
-            runs: &runs,
-            limits: &limits,
-            cancel: &cancel,
-            hyphenation: None,
-        });
+        let render = Render::new();
+        let mut typesetter = render.typesetter(&fonts);
         for wrap in [
             TextWrapStyle::Auto,
             TextWrapStyle::Balance,

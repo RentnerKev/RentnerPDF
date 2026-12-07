@@ -1,9 +1,8 @@
 use std::sync::LazyLock;
 
 use super::{Bits, Invalid};
-use crate::CODE_LENGTH_ORDER;
+use crate::{CODE_LENGTH_ORDER, FIXED_DISTANCE_LENGTHS, FIXED_LITERAL_LENGTHS, MAX_CODE_BITS};
 
-const MAX_CODE_BITS: u8 = 15;
 const FAST_BITS: u8 = 9;
 const MAX_SYMBOLS: usize = 288;
 const MAX_LITERAL_CODES: usize = 286;
@@ -18,12 +17,9 @@ pub(super) struct Tables {
 impl Tables {
     pub(super) fn fixed() -> Result<&'static Self, Invalid> {
         static FIXED: LazyLock<Result<Tables, Invalid>> = LazyLock::new(|| {
-            let mut literals = [8; MAX_SYMBOLS];
-            literals[144..256].fill(9);
-            literals[256..280].fill(7);
             Ok(Tables {
-                literals: Huffman::new(&literals, false)?,
-                distances: Huffman::new(&[5; 32], false)?,
+                literals: Huffman::new(&FIXED_LITERAL_LENGTHS, false)?,
+                distances: Huffman::new(&FIXED_DISTANCE_LENGTHS, false)?,
             })
         });
         FIXED.as_ref().map_err(|_| Invalid)

@@ -4,7 +4,9 @@ mod common;
 
 use std::num::NonZeroUsize;
 
-use common::{contains, engine, fixture, page_count, streams};
+use common::{
+    assert_error, contains, count, engine, engine_options, fixture, page_count, render, streams,
+};
 use rentnerpdf::{
     CacheOptions, Engine, EngineOptions, ErrorCode, Limits, RenderInput, Threads, WarningCode,
 };
@@ -19,10 +21,6 @@ fn document(width: u32, height: u32, children: &str) -> String {
     format!(
         r#"{{"v":1,"pages":[{{"size":{{"width":{width},"height":{height}}},"children":[{children}]}}]}}"#
     )
-}
-
-fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, rentnerpdf::Error> {
-    engine().render(RenderInput::new(json.as_bytes()).with_assets(assets))
 }
 
 /// An image drawn on a page: its size and its top-left corner in points
@@ -83,13 +81,6 @@ const fn draw(x: f32, y: f32, width: f32, height: f32) -> Draw {
     }
 }
 
-/// Image XObjects in the PDF (a soft mask is one too).
-fn image_objects(pdf: &[u8]) -> usize {
-    String::from_utf8_lossy(pdf)
-        .matches("/Subtype/Image")
-        .count()
-}
-
 #[test]
 fn every_supported_format_is_embedded() {
     let cases = [
@@ -110,7 +101,7 @@ fn every_supported_format_is_embedded() {
         )
         .unwrap_or_else(|error| panic!("{path}: {error}"));
         assert!(contains(&pdf, marker), "{path} has {marker}");
-        assert_eq!(image_objects(&pdf), objects, "{path}");
+        assert_eq!(count(&pdf, "/Subtype/Image"), objects, "{path}");
         assert_eq!(draws(&pdf, 200.0).len(), 1, "{path}");
     }
 }
@@ -121,7 +112,7 @@ fn an_image_drawn_twice_is_embedded_once() {
     // The second buffer holds the same bytes: equal content is one object.
     let pdf = render(&document(200, 200, children), vec![rgb(), rgb()]).expect("render");
     assert_eq!(draws(&pdf, 200.0).len(), 3);
-    assert_eq!(image_objects(&pdf), 1);
+    assert_eq!(count(&pdf, "/Subtype/Image"), 1);
 }
 
 #[test]
@@ -307,8 +298,11 @@ fn unknown_formats_are_unsupported_images_with_the_node_path() {
     );
     for bytes in [b"not an image".to_vec(), Vec::new(), b"<svg/>".to_vec()] {
         let error = render(&json, vec![bytes]).expect_err("unsupported");
-        assert_eq!(error.code(), ErrorCode::UnsupportedImage);
-        assert_eq!(error.path(), Some("pages[0].children[0].children[1]"));
+        assert_error(
+            &error,
+            ErrorCode::UnsupportedImage,
+            "pages[0].children[0].children[1]",
+        );
     }
 }
 
@@ -342,16 +336,18 @@ fn corrupt_pixel_data_fails_with_the_node_path_while_writing() {
         r#"{"t":"text","text":"x"},{"t":"image","asset":0}"#,
     );
     let error = render(&json, vec![bytes]).expect_err("corrupt");
-    assert_eq!(error.code(), ErrorCode::UnsupportedImage, "{error}");
-    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert_error(&error, ErrorCode::UnsupportedImage, "pages[0].children[1]");
 }
 
 #[test]
 fn asset_indices_must_exist() {
     let json = document(200, 200, r#"{"t":"image","asset":1}"#);
     let error = render(&json, vec![rgb()]).expect_err("missing asset");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].children[0].asset"));
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[0].asset",
+    );
     // Without any assets, too.
     let error = render(&json, Vec::new()).expect_err("no assets");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
@@ -367,7 +363,7 @@ fn asset_indices_must_exist() {
 #[test]
 fn unreferenced_assets_are_ignored() {
     let pdf = render(&document(200, 200, ""), vec![b"anything".to_vec()]).expect("render");
-    assert_eq!(image_objects(&pdf), 0);
+    assert_eq!(count(&pdf, "/Subtype/Image"), 0);
 }
 
 #[test]
@@ -396,8 +392,7 @@ fn asset_bytes_and_image_pixels_are_limited() {
     })
     .render(input())
     .expect_err("pixels");
-    assert_eq!(pixels.code(), ErrorCode::LimitExceeded);
-    assert_eq!(pixels.path(), Some("pages[0].children[0]"));
+    assert_error(&pixels, ErrorCode::LimitExceeded, "pages[0].children[0]");
     assert!(pixels.message().contains("800 pixels"), "{pixels}");
 
     limited(Limits {
@@ -496,8 +491,7 @@ fn earlier_png_decode_failure_precedes_later_pixel_limit() {
             alpha_png(68),
         ]))
         .expect_err("unreadable PNG");
-    assert_eq!(error.code(), ErrorCode::UnsupportedImage);
-    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert_error(&error, ErrorCode::UnsupportedImage, "pages[0].children[1]");
     assert!(engine.stats().image_cache_bytes > 0);
 }
 
@@ -513,8 +507,7 @@ fn the_pixel_limit_applies_before_anything_is_decoded() {
         vec![png_header(50_000, 50_000)],
     )
     .expect_err("decompression bomb");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded, "{error}");
-    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[1]");
     assert!(error.message().contains("2500000000 pixels"), "{error}");
 }
 
@@ -551,8 +544,7 @@ fn total_pixels_count_each_buffer_once_per_render_with_or_without_the_cache() {
         let error = engine
             .render(RenderInput::new(two.as_bytes()).with_assets(vec![rgb(), rgb()]))
             .expect_err("two distinct buffer slots exceed the budget");
-        assert_eq!(error.code(), ErrorCode::LimitExceeded);
-        assert_eq!(error.path(), Some("pages[0].children[1]"));
+        assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[1]");
         assert!(error.message().contains("maxTotalImagePixels"), "{error}");
         render_one().expect("a new render starts with the full budget");
     }
@@ -595,8 +587,7 @@ fn the_pixel_limits_check_headers_and_frame_dimensions_before_decoding() {
             let error = engine
                 .render(RenderInput::new(json.as_bytes()).with_assets(vec![image.clone()]))
                 .expect_err("the frame exceeds the pixel budget");
-            assert_eq!(error.code(), ErrorCode::LimitExceeded);
-            assert_eq!(error.path(), Some("pages[0].children[0]"));
+            assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[0]");
             assert!(error.message().contains(message), "{error}");
         }
     }
@@ -632,12 +623,11 @@ fn cached_images_render_the_same_bytes() {
         ])
     };
     let uncached = Engine::new(EngineOptions {
-        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         cache: rentnerpdf::CacheOptions {
             max_image_bytes: 0,
             ..rentnerpdf::CacheOptions::default()
         },
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine")
     .render(input())

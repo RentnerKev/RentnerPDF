@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 import * as ReactDomStatic from 'react-dom/static'
 import type { PrerenderOptions } from 'react-dom/static'
+import { concatBytes, utf8Encoder } from '../engine/bytes.ts'
 
 /** What a prerender produced: the markup and whether React postponed parts. */
 export interface Prerendered {
@@ -28,20 +29,6 @@ type PrerenderToNodeStream = (
     options: PrerenderOptions,
 ) => Promise<PrerenderResult<AsyncIterable<Uint8Array | string>>>
 
-/** Joins the prelude's chunks into one buffer for the engine. */
-const concat = (chunks: readonly Uint8Array[]): Uint8Array => {
-    if (chunks.length === 1 && chunks[0] !== undefined) return chunks[0]
-    let length = 0
-    for (const chunk of chunks) length += chunk.byteLength
-    const markup = new Uint8Array(length)
-    let offset = 0
-    for (const chunk of chunks) {
-        markup.set(chunk, offset)
-        offset += chunk.byteLength
-    }
-    return markup
-}
-
 /** A Web stream from `prerender` or a Node.js stream from `prerenderToNodeStream`. */
 type PreludeStream =
     AsyncIterable<Uint8Array | string> | ReadableStream<Uint8Array>
@@ -55,15 +42,13 @@ const isAsyncIterable = (
 export async function readStream(stream: PreludeStream): Promise<Uint8Array> {
     const chunks: Uint8Array[] = []
     if (isAsyncIterable(stream)) {
-        let utf8: TextEncoder | undefined
         for await (const chunk of stream) {
             chunks.push(
-                typeof chunk === 'string'
-                    ? (utf8 ??= new TextEncoder()).encode(chunk)
-                    : chunk,
+                typeof chunk === 'string' ? utf8Encoder().encode(chunk) : chunk,
             )
         }
-        return concat(chunks)
+        // The prelude's chunks join into one buffer for the engine.
+        return concatBytes(chunks)
     }
     const reader = (stream as ReadableStream<Uint8Array>).getReader()
     try {
@@ -76,7 +61,7 @@ export async function readStream(stream: PreludeStream): Promise<Uint8Array> {
     } finally {
         reader.releaseLock()
     }
-    return concat(chunks)
+    return concatBytes(chunks)
 }
 
 const isPostponed = (result: PrerenderResult<unknown>): boolean =>

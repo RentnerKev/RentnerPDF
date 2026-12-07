@@ -114,10 +114,10 @@ impl TextKey {
             font_weight: style.font_weight,
             font_style: style.font_style as u8,
             font_synthesis: style.font_synthesis as u8,
-            direction: if style.auto_text {
+            direction: if style.dir.auto {
                 None
             } else {
-                style.direction
+                style.dir.direction
             },
             text_align: style.text_align.map(|align| align as u8),
             transform: style.text_transform as u8,

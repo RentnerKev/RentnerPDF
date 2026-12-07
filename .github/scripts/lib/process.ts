@@ -100,3 +100,25 @@ export function stopProcess(child: ChildProcess): Promise<void> {
         child.kill()
     })
 }
+
+/**
+ * Starts a server program with inherited output, waits up to two minutes
+ * until it answers on `port`, runs `check` with its origin and stops it.
+ */
+export async function withServer(
+    program: string,
+    args: readonly string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+    port: number,
+    check: (origin: string) => Promise<void>,
+): Promise<void> {
+    const child = spawn(program, [...args], { cwd, env, stdio: 'inherit' })
+    try {
+        const origin = `http://127.0.0.1:${port}`
+        await waitForServer(`${origin}/`, child, 120_000)
+        await check(origin)
+    } finally {
+        await stopProcess(child)
+    }
+}

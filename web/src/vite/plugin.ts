@@ -119,11 +119,9 @@ export function rentnerPdf(
             // Only builds: the dev server's dependency scan also visits
             // server-only files that the framework compiler strips later.
             if (!build || !serverEntries.has(source)) return null
-            const client =
-                this.environment === undefined
-                    ? resolveOptions?.ssr !== true
-                    : this.environment.config.consumer === 'client'
-            if (client) this.error(serverEntryMessage(source, importer))
+            if (isClient(this.environment, resolveOptions?.ssr === true)) {
+                this.error(serverEntryMessage(source, importer))
+            }
             return null
         },
         generateBundle(this: BundleContextLike, _output, bundle) {

@@ -1,46 +1,9 @@
 import { PDF, PdfStream } from '@libpdf/core'
 import { ContentInfo, SignedData, id_ContentType_SignedData } from 'pkijs'
+import { equalBytes } from '../engine/bytes.ts'
 
 export const fieldName = 'RentnerPDFSignature'
 const decoder = new TextDecoder()
-
-export function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-    const length = left.byteLength
-    if (length !== right.byteLength) return false
-    const words = Math.floor(length / 4)
-    if (words !== 0) {
-        if (((left.byteOffset | right.byteOffset) & 3) === 0) {
-            const leftWords = new Uint32Array(
-                left.buffer,
-                left.byteOffset,
-                words,
-            )
-            const rightWords = new Uint32Array(
-                right.buffer,
-                right.byteOffset,
-                words,
-            )
-            for (let index = 0; index < words; index += 1) {
-                if (leftWords[index] !== rightWords[index]) return false
-            }
-        } else {
-            const leftView = new DataView(left.buffer, left.byteOffset, length)
-            const rightView = new DataView(
-                right.buffer,
-                right.byteOffset,
-                length,
-            )
-            for (let offset = 0; offset < words * 4; offset += 4) {
-                if (leftView.getUint32(offset) !== rightView.getUint32(offset))
-                    return false
-            }
-        }
-    }
-    for (let index = words * 4; index < length; index += 1) {
-        if (left[index] !== right[index]) return false
-    }
-    return true
-}
 
 function hexNibble(byte: number): number {
     if (byte >= 48 && byte <= 57) return byte - 48

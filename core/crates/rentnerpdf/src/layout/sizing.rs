@@ -285,14 +285,8 @@ impl BoxTree {
     /// width.
     fn set_text_widths(&mut self, range: Range<usize>) {
         for node in self.nodes.get_mut(range).unwrap_or(&mut []) {
-            let layout = &node.layout;
-            let content_width = layout.size.width
-                - layout.padding.left
-                - layout.padding.right
-                - layout.border.left
-                - layout.border.right;
             if let BoxKind::Text(leaf) = &mut node.kind {
-                leaf.set_width(content_width);
+                leaf.set_width(node.layout.content_box_width());
             }
         }
     }
@@ -339,6 +333,7 @@ impl BoxTree {
                         // and clamped to the min-content width. Lines break at the
                         // box's final width (a word wider than the box overflows
                         // it), so the height must be measured at that width too.
+                        //
                         // A width-only size query needs no line breaking: Taffy
                         // caches its result for that axis alone, and its own
                         // containers answer it with a zero height as well.

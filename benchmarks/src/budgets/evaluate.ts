@@ -1,7 +1,7 @@
 import { formatBytes, formatMs } from '../lib/format.ts'
 import { percentile } from '../lib/stats.ts'
+import type { Acceptance } from './Types/acceptance.ts'
 import type {
-    Acceptance,
     Budget,
     BudgetFile,
     BudgetOutcome,

@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import {
     createEngine,
     Document,
@@ -12,11 +11,7 @@ import {
     View,
 } from '../../index.ts'
 import { notoSans, pageCount, pdfText } from '../fixtures.ts'
-
-const lineOf = (marker: string): number =>
-    readFileSync(import.meta.path, 'utf8')
-        .split(/\r?\n/)
-        .findIndex((line) => line.includes(marker)) + 1
+import { lineOf } from '../source-lines.ts'
 
 const lines = (count: number): string =>
     Array.from({ length: count }, (_, index) => `Line ${index + 1}`).join('\n')
@@ -81,7 +76,7 @@ describe('page templates in the engine', () => {
         })
         expect(error).toHaveProperty(
             'source.lineNumber',
-            lineOf('marker: tall header'),
+            lineOf(import.meta.path, 'marker: tall header'),
         )
     })
 
@@ -123,7 +118,7 @@ describe('wrap diagnostics', () => {
                 message:
                     'moved to the next page to stay on one page (break-inside-avoid)',
                 source: expect.objectContaining({
-                    lineNumber: lineOf('<Keep>'),
+                    lineNumber: lineOf(import.meta.path, '<Keep>'),
                 }),
             },
             {
@@ -132,7 +127,7 @@ describe('wrap diagnostics', () => {
                 reason: 'DOES_NOT_FIT',
                 message: expect.stringContaining('does not fit'),
                 source: expect.objectContaining({
-                    lineNumber: lineOf('h-[200pt]'),
+                    lineNumber: lineOf(import.meta.path, 'h-[200pt]'),
                 }),
             },
             {
@@ -141,7 +136,7 @@ describe('wrap diagnostics', () => {
                 reason: 'FORCED_OVERSIZE',
                 message: expect.stringContaining('taller than'),
                 source: expect.objectContaining({
-                    lineNumber: lineOf('h-[200pt]'),
+                    lineNumber: lineOf(import.meta.path, 'h-[200pt]'),
                 }),
             },
         ])

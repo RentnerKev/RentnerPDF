@@ -2,7 +2,7 @@ import type { DocumentAttributes } from '../components/Types/props.ts'
 import { validatedInvoiceToCii } from './cii.ts'
 import type { Invoice, InvoiceProfile } from './Types/invoice.ts'
 import type { PreparedInvoiceDocument } from './Types/presentation.ts'
-import { invoiceError } from './validation.ts'
+import { invoiceError, isInvoiceProfile } from './validation.ts'
 
 const facturXName = 'factur-x.xml'
 const xRechnungName = 'xrechnung.xml'
@@ -26,7 +26,7 @@ export function invoiceDocumentAttributes(
     profile: InvoiceProfile,
 ): PreparedInvoiceDocument {
     const { standard, facturX, attachments, lang } = attributes
-    if (profile !== 'EN 16931' && profile !== 'XRECHNUNG') {
+    if (!isInvoiceProfile(profile)) {
         throw invoiceError(
             'RPDF-EINVOICE',
             'eInvoice.profile',

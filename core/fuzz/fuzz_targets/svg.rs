@@ -4,8 +4,6 @@
 //! (seeds: `fixtures/images`, dictionary: `svg.dict`).
 #![no_main]
 
-use std::borrow::Cow;
-
 use libfuzzer_sys::fuzz_target;
 use rentnerpdf::RenderInput;
 
@@ -16,15 +14,15 @@ fuzz_target!(|input: &[u8]| {
     // Let path-only seeds reach the path parser without preserving a whole
     // XML document through mutation. Other inputs still exercise XML parsing.
     let svg = match std::str::from_utf8(input) {
-        Ok(path) if path.starts_with(['M', 'm']) && !path.contains(['<', '&', '"']) => Cow::Owned(
+        Ok(path) if path.starts_with(['M', 'm']) && !path.contains(['<', '&', '"']) => {
             format!(r#"<svg xmlns="http://www.w3.org/2000/svg"><path d="{path}"/></svg>"#)
-                .into_bytes(),
-        ),
-        _ => Cow::Borrowed(input),
+                .into_bytes()
+        }
+        _ => input.to_vec(),
     };
     let json = engine::document(r#"{"t":"svg","asset":0,"className":"w-[100pt] h-[80pt]"}"#);
     engine::render(
         engine::engine(),
-        RenderInput::new(json.as_bytes()).with_assets(vec![svg.into_owned()]),
+        RenderInput::new(json.as_bytes()).with_assets(vec![svg]),
     );
 });

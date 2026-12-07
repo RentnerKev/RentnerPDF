@@ -7,6 +7,7 @@
 // errors with the row and key instead of a channel offset.
 import type { Document, TableColumn } from '../ir/ir.generated.ts'
 import type { TableColumnInput } from '../ir/Types/input.ts'
+import { concatBytes, utf8Encoder } from './bytes.ts'
 import { engineError } from './errors.ts'
 
 export type ChannelRange = NonNullable<TableColumn['text']>
@@ -15,8 +16,6 @@ export type DataChannel = NonNullable<Document['channel']>
 /** A data table column to encode; its custom cells as the IR has them. */
 export type DataColumn = Omit<TableColumnInput, 'cells'> &
     Pick<TableColumn, 'cells'>
-
-let utf8: TextEncoder | undefined
 
 const invalid = (message: string, path: string): Error =>
     engineError('INVALID_DOCUMENT', message, path)
@@ -45,19 +44,6 @@ function reserve(bytes: Bytes, length: number): Bytes {
     )
     next.set(bytes)
     return next
-}
-
-/** Copy complete columns into a transferable buffer of the exact size. */
-function combine(columns: readonly Bytes[], length: number): Bytes {
-    const first = columns[0]
-    if (first?.length === length) return first
-    const bytes = new Uint8Array(length)
-    let offset = 0
-    for (const column of columns) {
-        bytes.set(column, offset)
-        offset += column.length
-    }
-    return bytes
 }
 
 /** Where a data table's column cells go: the channel, or a cache in front of it. */
@@ -161,8 +147,7 @@ export class ColumnarChannel implements ChannelCells {
                 // Three bytes per UTF-16 unit suffice even for lone surrogates.
                 // Encoding one cell at a time keeps surrogate pairs within it.
                 bytes = reserve(bytes, byte + (text.length - unit) * 3)
-                const { read, written } = (utf8 ??=
-                    new TextEncoder()).encodeInto(
+                const { read, written } = utf8Encoder().encodeInto(
                     text.slice(unit),
                     new Uint8Array(bytes.buffer, byte),
                 )
@@ -225,8 +210,9 @@ export class ColumnarChannel implements ChannelCells {
             this.#bytes.length === this.#byteLength
                 ? this.#bytes
                 : this.#bytes.slice(0, this.#byteLength)
-        const ends = combine(this.#ends, this.#textCells * 4)
-        const values = combine(this.#values, this.#numberCells * 8)
+        // Complete columns go into transferable buffers of the exact size.
+        const ends = concatBytes(this.#ends, this.#textCells * 4)
+        const values = concatBytes(this.#values, this.#numberCells * 8)
         this.#bytes = text
         this.#ends = [ends]
         this.#values = [values]

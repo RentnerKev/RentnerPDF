@@ -3,18 +3,11 @@
 //! lines and numeric font variants. Shapes themselves are tested in
 //! `layout::paint::shapes`.
 
-use super::lay_out;
+use super::{lay_out, view};
 use crate::display::{DisplayItem, DisplayList, Segment};
 
 fn text(text: &str, class: &str) -> String {
     format!(r#"{{"t":"text","text":"{text}","className":"{class}"}}"#)
-}
-
-fn view(class: &str, children: &[String]) -> String {
-    format!(
-        r#"{{"t":"view","className":"{class}","children":[{}]}}"#,
-        children.join(",")
-    )
 }
 
 /// The display list of one page template 200 pt wide and `height` tall.

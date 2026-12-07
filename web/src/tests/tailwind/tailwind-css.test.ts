@@ -140,14 +140,17 @@ describe('Tailwind fixtures (otherwise run `bun run fixtures:tailwind`)', () => 
         expect(
             serializeList(
                 'every class IntelliSense suggests',
-                await tailwindClassList(),
+                await tailwindClassList(designSystem),
             ),
         ).toBe(committed(classListPath))
     })
 
     test('the variant list matches the installed Tailwind', async () => {
         expect(
-            serializeList('every variant', await tailwindVariantList()),
+            serializeList(
+                'every variant',
+                await tailwindVariantList(designSystem),
+            ),
         ).toBe(committed(variantListPath))
     })
 })

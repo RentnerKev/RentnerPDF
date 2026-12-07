@@ -156,36 +156,35 @@ callback!(render_markup_sync, 3, |env, args| {
     ENGINE.unwrap(env, args.this)?.render_sync(env, input)
 });
 
-callback!(render, 3, |env, args| {
-    let input = input(env, &args, false)?;
-    let cancel = cancel(env, args.arg(2))?;
+/// The asynchronous renders: the input, then the cancel token in the last
+/// argument, then the engine.
+fn render_async_call<'js, const N: usize>(
+    env: &mut Env<'js>,
+    args: &js::Args<'js, N>,
+    markup: bool,
+    kind: OutputKind,
+) -> Result<Value<'js>> {
+    let input = input(env, args, markup)?;
+    let cancel = cancel(env, args.arg(N - 1))?;
     ENGINE
         .unwrap(env, args.this)?
-        .render_async(env, input, cancel, OutputKind::Pdf)
+        .render_async(env, input, cancel, kind)
+}
+
+callback!(render, 3, |env, args| {
+    render_async_call(env, &args, false, OutputKind::Pdf)
 });
 
 callback!(render_detailed, 3, |env, args| {
-    let input = input(env, &args, false)?;
-    let cancel = cancel(env, args.arg(2))?;
-    ENGINE
-        .unwrap(env, args.this)?
-        .render_async(env, input, cancel, OutputKind::Detailed)
+    render_async_call(env, &args, false, OutputKind::Detailed)
 });
 
 callback!(render_markup, 4, |env, args| {
-    let input = input(env, &args, true)?;
-    let cancel = cancel(env, args.arg(3))?;
-    ENGINE
-        .unwrap(env, args.this)?
-        .render_async(env, input, cancel, OutputKind::Pdf)
+    render_async_call(env, &args, true, OutputKind::Pdf)
 });
 
 callback!(render_markup_detailed, 4, |env, args| {
-    let input = input(env, &args, true)?;
-    let cancel = cancel(env, args.arg(3))?;
-    ENGINE
-        .unwrap(env, args.this)?
-        .render_async(env, input, cancel, OutputKind::Detailed)
+    render_async_call(env, &args, true, OutputKind::Detailed)
 });
 
 callback!(new_cancel, 0, |env, args| {

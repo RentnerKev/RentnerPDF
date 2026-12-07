@@ -3,8 +3,8 @@
 //! validate the output in CI (`.github/workflows/standards.yml`).
 mod common;
 
-use common::{contains, engine, fixture, page_count};
-use rentnerpdf::{ErrorCode, RenderInput};
+use common::{assert_error, contains, fixture, page_count, render};
+use rentnerpdf::ErrorCode;
 
 const DATE: &str = r#""creationDate":"2026-12-01T09:30:00+01:00""#;
 
@@ -20,21 +20,12 @@ fn meta(extra: &str) -> String {
     format!(r#""meta":{{"title":"Invoice",{DATE}{extra}}},"#)
 }
 
-fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, rentnerpdf::Error> {
-    engine().render(RenderInput::new(json.as_bytes()).with_assets(assets))
-}
-
 fn xml() -> Vec<u8> {
     b"<?xml version=\"1.0\" encoding=\"UTF-8\"?><invoice/>".to_vec()
 }
 
 fn error(result: Result<Vec<u8>, rentnerpdf::Error>) -> rentnerpdf::Error {
     result.expect_err("the render must fail")
-}
-
-fn assert_error(error: &rentnerpdf::Error, code: ErrorCode, path: &str) {
-    assert_eq!(error.code(), code, "{error}");
-    assert_eq!(error.path(), Some(path), "{error}");
 }
 
 fn attachment(fields: &str) -> String {

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::math::{sin_cos_degrees, tan_degrees};
 
-use super::number::{Length, Scanner, Unit, absolute_factor, parse_length};
+use super::number::{Length, Scanner, UNIT_SUFFIXES, Unit, absolute_factor, parse_length};
 use crate::display::Affine;
 
 /// `[a b c d e f]` in `f64`: `(x, y)` maps to `(a·x + c·y + e, b·x + d·y + f)`.
@@ -313,22 +313,15 @@ fn degrees((value, unit): (f64, &str)) -> Option<f64> {
 
 /// A length; unitless numbers are user units, as in the attribute.
 fn length((value, unit): (f64, &str)) -> Option<Length> {
-    const UNITS: [(&str, Unit); 10] = [
-        ("", Unit::None),
-        ("px", Unit::Px),
-        ("pt", Unit::Pt),
-        ("pc", Unit::Pc),
-        ("mm", Unit::Mm),
-        ("cm", Unit::Cm),
-        ("in", Unit::In),
-        ("em", Unit::Em),
-        ("ex", Unit::Ex),
-        ("%", Unit::Percent),
-    ];
-    let (_, unit) = UNITS
-        .iter()
-        .find(|(name, _)| unit.eq_ignore_ascii_case(name))?;
-    Some(Length { value, unit: *unit })
+    let unit = if unit.is_empty() {
+        Unit::None
+    } else {
+        let (_, unit) = UNIT_SUFFIXES
+            .iter()
+            .find(|(name, _)| unit.eq_ignore_ascii_case(name))?;
+        *unit
+    };
+    Some(Length { value, unit })
 }
 
 /// `transform-origin`: the point a transform turns and scales about, in

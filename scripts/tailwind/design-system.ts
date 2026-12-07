@@ -51,9 +51,14 @@ export const loadDesignSystem = (
     base = root,
 ): Promise<DesignSystem> => load(css, { base, loadStylesheet })
 
-/** Every class IntelliSense suggests, sorted and without duplicates. */
-export const tailwindClassList = async (): Promise<string[]> => {
-    const designSystem = await loadDesignSystem()
+/**
+ * Every class IntelliSense suggests, sorted and without duplicates; from
+ * `designSystem` or the default editor entry's.
+ */
+export const tailwindClassList = async (
+    designSystem?: DesignSystem,
+): Promise<string[]> => {
+    designSystem ??= await loadDesignSystem()
     return [
         ...new Set(designSystem.getClassList().map(([name]) => name)),
     ].toSorted()
@@ -61,10 +66,13 @@ export const tailwindClassList = async (): Promise<string[]> => {
 
 /**
  * Every variant Tailwind knows, with its suggested values (`max-sm`,
- * `aria-checked`, `@md`) or an arbitrary value (`data-[x]`).
+ * `aria-checked`, `@md`) or an arbitrary value (`data-[x]`); from
+ * `designSystem` or the default editor entry's.
  */
-export const tailwindVariantList = async (): Promise<string[]> => {
-    const designSystem = await loadDesignSystem()
+export const tailwindVariantList = async (
+    designSystem?: DesignSystem,
+): Promise<string[]> => {
+    designSystem ??= await loadDesignSystem()
     const names = designSystem.getVariants().flatMap((variant) => {
         const separator = variant.hasDash ? '-' : ''
         if (variant.values.length > 0) {

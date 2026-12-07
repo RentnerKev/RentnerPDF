@@ -6,6 +6,7 @@
 
 /// A cursor over attribute text.
 pub(super) struct Scanner<'a> {
+    text: &'a str,
     bytes: &'a [u8],
     position: usize,
 }
@@ -13,6 +14,7 @@ pub(super) struct Scanner<'a> {
 impl<'a> Scanner<'a> {
     pub(super) fn new(text: &'a str) -> Self {
         Self {
+            text,
             bytes: text.as_bytes(),
             position: 0,
         }
@@ -30,9 +32,10 @@ impl<'a> Scanner<'a> {
         self.position = self.position.saturating_add(1).min(self.bytes.len());
     }
 
-    /// The text from the cursor on.
+    /// The text from the cursor on; empty when the cursor is not on a
+    /// character boundary.
     pub(super) fn rest(&self) -> &'a str {
-        std::str::from_utf8(self.bytes.get(self.position..).unwrap_or_default()).unwrap_or_default()
+        self.text.get(self.position..).unwrap_or_default()
     }
 
     pub(super) fn skip_spaces(&mut self) {
@@ -203,24 +206,27 @@ impl Length {
     }
 }
 
+/// Length units by their suffix, compared without regard to ASCII case. The
+/// order matters where a scanner matches them as prefixes.
+pub(super) const UNIT_SUFFIXES: [(&str, Unit); 9] = [
+    ("px", Unit::Px),
+    ("pt", Unit::Pt),
+    ("pc", Unit::Pc),
+    ("mm", Unit::Mm),
+    ("cm", Unit::Cm),
+    ("in", Unit::In),
+    ("em", Unit::Em),
+    ("ex", Unit::Ex),
+    ("%", Unit::Percent),
+];
+
 impl Scanner<'_> {
     /// A length at the cursor: a number and an optional unit.
     pub(super) fn length(&mut self) -> Option<Length> {
         let value = self.number()?;
         let rest = self.rest();
-        let units: [(&str, Unit); 9] = [
-            ("px", Unit::Px),
-            ("pt", Unit::Pt),
-            ("pc", Unit::Pc),
-            ("mm", Unit::Mm),
-            ("cm", Unit::Cm),
-            ("in", Unit::In),
-            ("em", Unit::Em),
-            ("ex", Unit::Ex),
-            ("%", Unit::Percent),
-        ];
         let mut unit = Unit::None;
-        for (suffix, candidate) in units {
+        for (suffix, candidate) in UNIT_SUFFIXES {
             if rest
                 .get(..suffix.len())
                 .is_some_and(|start| start.eq_ignore_ascii_case(suffix))

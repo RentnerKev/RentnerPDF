@@ -36,6 +36,27 @@ const CODE_LENGTH_ORDER: [usize; 19] = [
     16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
 ];
 
+// The longest literal/length or distance code.
+const MAX_CODE_BITS: u8 = 15;
+
+// Code lengths of the fixed Huffman codes for symbols 0 through 287.
+const FIXED_LITERAL_LENGTHS: [u8; 288] = {
+    let mut lengths = [8; 288];
+    let mut symbol = 144;
+    while symbol < 256 {
+        lengths[symbol] = 9;
+        symbol += 1;
+    }
+    while symbol < 280 {
+        lengths[symbol] = 7;
+        symbol += 1;
+    }
+    lengths
+};
+
+// Code lengths of the fixed Huffman codes for distance symbols 0 through 31.
+const FIXED_DISTANCE_LENGTHS: [u8; 32] = [5; 32];
+
 struct Adler32 {
     a: u32,
     b: u32,

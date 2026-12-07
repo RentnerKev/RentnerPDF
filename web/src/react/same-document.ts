@@ -2,6 +2,7 @@
 // a component that renders `usePdf(<Invoice invoice={invoice} />)` creates
 // a new element every time, including after the hook's own state changes.
 // Comparing the trees keeps that from rendering in a loop.
+import { equalBytes } from '../engine/bytes.ts'
 
 const isPlainObject = (value: object): boolean => {
     const prototype: unknown = Object.getPrototypeOf(value)
@@ -14,24 +15,6 @@ const bytesOf = (value: object): Uint8Array | undefined => {
         return new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
     }
     return undefined
-}
-
-const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
-    if (a.byteLength !== b.byteLength) return false
-    let index = 0
-    if (a.byteLength >= 4 && a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
-        const length = Math.floor(a.byteLength / 4)
-        const left = new Uint32Array(a.buffer, a.byteOffset, length)
-        const right = new Uint32Array(b.buffer, b.byteOffset, length)
-        for (let word = 0; word < length; word++) {
-            if (left[word] !== right[word]) return false
-        }
-        index = length * 4
-    }
-    for (; index < a.byteLength; index++) {
-        if (a[index] !== b[index]) return false
-    }
-    return true
 }
 
 /**
@@ -63,7 +46,7 @@ function equal(a: unknown, b: unknown, parents?: object[]): boolean {
     const bytes = bytesOf(a)
     if (bytes !== undefined) {
         const other = bytesOf(b)
-        return other !== undefined && sameBytes(bytes, other)
+        return other !== undefined && equalBytes(bytes, other)
     }
     const array = Array.isArray(a)
     if (

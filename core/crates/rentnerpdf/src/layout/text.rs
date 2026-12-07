@@ -117,16 +117,26 @@ impl TextLeaf {
         text_style: &TextStyle,
         paragraph: Arc<PreparedParagraph>,
     ) -> Self {
+        let decorations = decoration_lines(
+            &text_style.decorations,
+            &paragraph.style,
+            fonts,
+            &paragraph.chain,
+        );
+        Self::empty(paragraph, fill(text_style.color), decorations)
+    }
+
+    /// A leaf with `paragraph`'s style and no text, sizes or placeholders.
+    fn empty(
+        paragraph: Arc<PreparedParagraph>,
+        fill: Fill,
+        decorations: Option<Box<[DecorationLine]>>,
+    ) -> Self {
         Self {
             shaped: None,
-            decorations: decoration_lines(
-                &text_style.decorations,
-                &paragraph.style,
-                fonts,
-                &paragraph.chain,
-            ),
             paragraph,
-            fill: fill(text_style.color),
+            fill,
+            decorations,
             min_content: 0.0,
             max_content: 0.0,
             max_content_height: 0.0,
@@ -201,19 +211,11 @@ impl TextLeaf {
         width: f32,
     ) -> Result<Self, Error> {
         let shaped = self.shape(typesetter, text)?;
-        let mut leaf = Self {
-            shaped: None,
-            paragraph: Arc::clone(&self.paragraph),
-            fill: self.fill,
-            decorations: self.decorations.clone(),
-            min_content: 0.0,
-            max_content: 0.0,
-            max_content_height: 0.0,
-            lines: LineLayout::default(),
-            line_width: None,
-            measured_lines: None,
-            fields: None,
-        };
+        let mut leaf = Self::empty(
+            Arc::clone(&self.paragraph),
+            self.fill,
+            self.decorations.clone(),
+        );
         leaf.apply(shaped);
         leaf.set_width(width);
         Ok(leaf)

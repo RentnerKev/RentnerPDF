@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { compile } from '../../wasm/instance.ts'
 import { loadWasmBinding, type WasmBinding } from '../../wasm/loader.ts'
-import { notoSans } from '../fixtures.ts'
+import { notoSans, pdfText } from '../fixtures.ts'
 
 const glue = new URL('../../wasm/pkg/rentnerpdf_wasm.js', import.meta.url)
 const ir = new TextEncoder().encode(
@@ -68,7 +68,7 @@ describe('RentnerPDF WebAssembly ABI', () => {
         try {
             const pdf = render()
             const expected = pdf.slice()
-            expect(new TextDecoder().decode(pdf.subarray(0, 5))).toBe('%PDF-')
+            expect(pdfText(pdf)).toStartWith('%PDF-')
             expect(pdf.buffer).not.toBe(raw.memory.buffer)
             released()
 
@@ -130,7 +130,7 @@ describe('RentnerPDF WebAssembly ABI', () => {
                 },
             )
             expect(pages).toBe(1)
-            expect(new TextDecoder().decode(pdf.subarray(0, 5))).toBe('%PDF-')
+            expect(pdfText(pdf)).toStartWith('%PDF-')
         } finally {
             engine.free()
         }

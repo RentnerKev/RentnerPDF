@@ -1,18 +1,20 @@
+use std::sync::LazyLock;
+
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextDirection};
 
-use crate::common::{corpus, corpus_engine};
+use crate::common::{corpus, engine_with};
+use crate::support::width;
 
+/// The corpus fonts (Noto Sans, Noto Naskh Arabic, Noto Sans Hebrew), read
+/// once for every layout of this module.
+static CORPUS_FONTS: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| corpus().font_data());
+
+/// Lays out `text` on a new engine with the corpus fonts, like
+/// `corpus_engine`.
 fn layout(text: &str, style: &ParagraphStyle) -> Paragraph {
-    corpus_engine(&corpus())
+    engine_with(CORPUS_FONTS.clone(), Vec::new())
         .layout_paragraph(text, style)
         .expect("layout")
-}
-
-fn width(max_width: f32) -> ParagraphStyle {
-    ParagraphStyle {
-        max_width,
-        ..ParagraphStyle::default()
-    }
 }
 
 /// Left edge of the cluster that starts at byte `offset`, in points from the

@@ -1,7 +1,6 @@
 //! `dir` in layout: right-to-left flex rows, tables, logical sides,
 //! alignment and the `rtl:`/`ltr:` variants, read from the display list.
 
-use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use crate::display::{DisplayList, GlyphRunRef};
@@ -10,20 +9,15 @@ use crate::layout::layout;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
 use crate::style::style_document;
-use crate::text::{FontOrigin, FontRegistry};
+use crate::test_support::font_registry;
 
 /// Noto Sans and the Arabic and Hebrew fallback faces.
 static FONTS: LazyLock<FontSet> = LazyLock::new(|| {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let mut fonts = FontRegistry::default();
-    for path in [
+    let fonts = font_registry([
         "web/src/fonts/NotoSans-Regular.ttf",
         "fixtures/fonts/NotoSansHebrew-Regular.ttf",
         "fixtures/fonts/NotoNaskhArabic-Regular.ttf",
-    ] {
-        let data = std::fs::read(root.join(path)).expect("font");
-        fonts.register(data, FontOrigin::User).expect("valid font");
-    }
+    ]);
     FontSet::new(0, 0, fonts)
 });
 

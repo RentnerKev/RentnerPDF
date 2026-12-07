@@ -1,4 +1,5 @@
 import { createElement, useContext, type ReactElement } from 'react'
+import { markReactComponent } from '../components/react-component.ts'
 import { requireInvoice } from '../invoice/document.ts'
 import {
     amountText,
@@ -21,8 +22,6 @@ import type {
 import { Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
 
-const REACT_COMPONENT = Symbol.for('rentnerpdf.react-component')
-
 function invoiceComponent<Props>(
     name: string,
     render: (
@@ -33,9 +32,7 @@ function invoiceComponent<Props>(
     function Component(props: Props): ReactElement | null {
         return render(requireInvoice(useContext(InvoiceContext), name), props)
     }
-    Object.defineProperty(Component, 'name', { value: name })
-    Object.defineProperty(Component, REACT_COMPONENT, { value: name })
-    return Component
+    return markReactComponent(Component, name)
 }
 
 const textGroup = (

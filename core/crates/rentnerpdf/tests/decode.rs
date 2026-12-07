@@ -1,19 +1,12 @@
 mod common;
 
-use common::{engine, fixture, noto_sans};
+use common::{assert_error, engine, engine_options, fixture, render_error};
 use rentnerpdf::{Engine, EngineOptions, Error, ErrorCode, Limits};
-
-fn render_error(input: &str) -> Error {
-    engine()
-        .render(input.as_bytes())
-        .expect_err("invalid input")
-}
 
 fn limited(limits: Limits) -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         limits,
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine")
 }
@@ -124,8 +117,7 @@ fn table_row_spans_can_make_the_grid_wider_than_any_row() {
         r#"{"t":"row","children":[{"t":"cell","colSpan":1000}]},"#,
         r#"{"t":"row","header":true,"children":[{"t":"cell","colSpan":600}]}]"#,
     ));
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[1]");
     assert_eq!(error.message(), "table has 1200 columns, the limit is 1000");
 }
 
@@ -151,8 +143,11 @@ fn table_class_strings_count_against_the_class_limits() {
     })
     .render(br#"{"v":1,"pages":[{"children":[{"t":"table","cellClassName":"a\u00a0b\u2003c"}]}]}"#)
     .expect_err("too many classes");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].children[0].cellClassName"));
+    assert_error(
+        &error,
+        ErrorCode::LimitExceeded,
+        "pages[0].children[0].cellClassName",
+    );
     assert_eq!(error.message(), "className has 3 classes, the limit is 2");
 }
 
@@ -177,18 +172,17 @@ fn table_rows_and_cells_count_against_the_node_limit() {
     })
     .render(br#"{"v":1,"pages":[{"children":[{"t":"table","children":[{"t":"row","children":[{"t":"cell"},{"t":"cell"}]}]}]}]}"#)
     .expect_err("too many nodes");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(
-        error.path(),
-        Some("pages[0].children[0].children[0].children[1]")
+    assert_error(
+        &error,
+        ErrorCode::LimitExceeded,
+        "pages[0].children[0].children[0].children[1]",
     );
 }
 
 #[test]
 fn legacy_ir_version_is_rejected_with_its_path() {
     let error = render_error(r#"{"v":0,"pages":[]}"#);
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("v"));
+    assert_error(&error, ErrorCode::InvalidDocument, "v");
     assert_eq!(
         error.to_string(),
         "INVALID_DOCUMENT: IR version 0 is not supported, this engine reads version 1 (at v)"
@@ -273,16 +267,14 @@ fn legacy_positional_form_fields_and_unit_enum_maps_render_like_named_ir() {
 #[test]
 fn maximum_legacy_version_wins_over_earlier_unknown_fields_and_duplicates_are_data_errors() {
     let newer = render_error(r#"{"futureField":true,"v":18446744073709551615,"pages":[]}"#);
-    assert_eq!(newer.code(), ErrorCode::InvalidDocument);
-    assert_eq!(newer.path(), Some("v"));
+    assert_error(&newer, ErrorCode::InvalidDocument, "v");
     assert_eq!(
         newer.message(),
         "IR version 18446744073709551615 is not supported, this engine reads version 1"
     );
 
     let duplicate = render_error(r#"{"v":1,"v":2,"pages":[]}"#);
-    assert_eq!(duplicate.code(), ErrorCode::InvalidDocument);
-    assert_eq!(duplicate.path(), Some("v"));
+    assert_error(&duplicate, ErrorCode::InvalidDocument, "v");
     assert!(
         duplicate.message().contains("duplicate field `v`"),
         "{duplicate}"
@@ -380,8 +372,7 @@ fn malformed_json_has_no_path() {
 #[test]
 fn custom_page_sizes_must_be_valid_pdf_boxes() {
     let error = render_error(r#"{"v":1,"pages":[{},{"size":{"width":2,"height":100}}]}"#);
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[1].size"));
+    assert_error(&error, ErrorCode::InvalidDocument, "pages[1].size");
 }
 
 #[test]
@@ -392,8 +383,7 @@ fn node_count_and_depth_limits_report_the_first_offending_node() {
     })
     .render(br#"{"v":1,"pages":[{"children":[{"t":"view"},{"t":"view"},{"t":"view"}]}]}"#)
     .expect_err("too many nodes");
-    assert_eq!(nodes.code(), ErrorCode::LimitExceeded);
-    assert_eq!(nodes.path(), Some("pages[0].children[2]"));
+    assert_error(&nodes, ErrorCode::LimitExceeded, "pages[0].children[2]");
 
     let depth = limited(Limits {
         max_depth: 2,
@@ -401,10 +391,10 @@ fn node_count_and_depth_limits_report_the_first_offending_node() {
     })
     .render(br#"{"v":1,"pages":[{"children":[{"t":"view","children":[{"t":"view","children":[{"t":"view"}]}]}]}]}"#)
     .expect_err("too deep");
-    assert_eq!(depth.code(), ErrorCode::LimitExceeded);
-    assert_eq!(
-        depth.path(),
-        Some("pages[0].children[0].children[0].children[0]")
+    assert_error(
+        &depth,
+        ErrorCode::LimitExceeded,
+        "pages[0].children[0].children[0].children[0]",
     );
 }
 
@@ -444,7 +434,6 @@ fn object_keys_that_look_like_path_syntax_remain_fields() {
     for (name, path) in [("", "pages[0]."), ("[0]", "pages[0].[0]")] {
         let input = format!(r#"{{"v":1,"pages":[{{"{name}":true}}]}}"#);
         let error = render_error(&input);
-        assert_eq!(error.code(), ErrorCode::InvalidDocument);
-        assert_eq!(error.path(), Some(path));
+        assert_error(&error, ErrorCode::InvalidDocument, path);
     }
 }

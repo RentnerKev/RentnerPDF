@@ -13,6 +13,10 @@ import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import typescript from 'typescript/package.json' with { type: 'json' }
 
+import {
+    nativeBindingFile,
+    wasmFiles,
+} from '../.github/scripts/release/packages.ts'
 import manifest from '../package.json' with { type: 'json' }
 import { rewriteDeclarations } from './rewrite-declarations.ts'
 
@@ -150,7 +154,7 @@ for (const file of [
     )
 }
 for (const file of readdirSync(resolve(source, 'native'))) {
-    if (/^rentnerpdf\.[\w-]+\.node$/.test(file))
+    if (nativeBindingFile.test(file))
         copyFileSync(
             resolve(source, 'native', file),
             resolve(output, 'native', file),
@@ -160,7 +164,7 @@ const wasm = resolve(source, 'wasm/pkg')
 if (existsSync(wasm)) {
     const target = resolve(output, 'wasm/pkg')
     mkdirSync(target, { recursive: true })
-    for (const file of ['rentnerpdf_wasm.js', 'rentnerpdf_wasm_bg.wasm'])
+    for (const file of wasmFiles)
         copyFileSync(resolve(wasm, file), resolve(target, file))
 }
 

@@ -9,7 +9,6 @@
     reason = "test code asserts invariants"
 )]
 
-use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use super::color::{Color, parse_color};
@@ -18,24 +17,17 @@ use super::path::{PathBuilder, bounds, parse_path_data};
 use super::transform::{
     Matrix, TransformError, parse_origin, parse_transform, parse_transform_list,
 };
-use super::{Converted, Glyph, GlyphBudget, convert, convert_glyph};
+use super::{Converted, Glyph, GlyphBudget, Rect, convert, convert_glyph};
 use crate::cancel::CancelToken;
 use crate::display::{
     FillRule, GradientKind, Paint, PathItem, Segment, TextItem, VectorClip, VectorOp, VectorPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
-use crate::text::{FontOrigin, FontRegistry, RunCache, TextContext};
+use crate::test_support::{NOTO_SANS_REGULAR_BOLD, font_registry};
+use crate::text::{FontRegistry, RunCache, TextContext};
 
-static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| {
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/fonts");
-    let mut fonts = FontRegistry::default();
-    for file in ["NotoSans-Regular.ttf", "NotoSans-Bold.ttf"] {
-        let data = std::fs::read(directory.join(file)).expect("bundled font");
-        fonts.register(data, FontOrigin::User).expect("valid font");
-    }
-    fonts
-});
+static FONTS: LazyLock<FontRegistry> = LazyLock::new(|| font_registry(NOTO_SANS_REGULAR_BOLD));
 
 fn convert_with(markup: &str, limits: &Limits) -> Result<Converted, Error> {
     let (runs, cancel) = (RunCache::new(0), CancelToken::new());
@@ -299,11 +291,16 @@ fn arcs_are_at_most_four_curves_on_the_ellipse() {
 fn bounds_include_curve_extrema() {
     let mut builder = PathBuilder::new(usize::MAX);
     super::path::ellipse(&mut builder, (50.0, 40.0), (30.0, 20.0)).unwrap();
-    let (x, y, width, height) = bounds(&builder.finish().unwrap()).unwrap();
+    let Rect {
+        x,
+        y,
+        width,
+        height,
+    } = bounds(&builder.finish().unwrap()).unwrap();
     assert!((x - 20.0).abs() < 1e-4 && (y - 20.0).abs() < 1e-4);
     assert!((width - 60.0).abs() < 1e-4 && (height - 40.0).abs() < 1e-4);
     // A curve whose control points stick out.
-    let (_, y, _, height) = bounds(&path_of("M0 0 C0 -40 100 -40 100 0")).unwrap();
+    let Rect { y, height, .. } = bounds(&path_of("M0 0 C0 -40 100 -40 100 0")).unwrap();
     assert!((y + 30.0).abs() < 1e-4 && (height - 30.0).abs() < 1e-4);
 }
 

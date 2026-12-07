@@ -8,7 +8,7 @@ use std::sync::Arc;
 use krilla::embed::{AssociationKind, EmbeddedFile, MimeType};
 use krilla::surface::Location;
 
-use crate::error::{Error, ErrorCode};
+use crate::error::{Error, invalid};
 use crate::ir::{Attachment, Relationship};
 
 /// The longest attachment name; PDF names of files stay short in practice.
@@ -36,7 +36,8 @@ fn is_safe_file_name(name: &str) -> bool {
 ///
 /// # Errors
 ///
-/// [`ErrorCode::InvalidDocument`] at the offending field.
+/// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) at the
+/// offending field.
 pub(crate) fn validate(attachments: &[Attachment]) -> Result<(), Error> {
     let mut names = HashSet::with_capacity(attachments.len());
     for (index, attachment) in attachments.iter().enumerate() {
@@ -87,10 +88,6 @@ pub(crate) fn validate(attachments: &[Attachment]) -> Result<(), Error> {
         }
     }
     Ok(())
-}
-
-fn invalid(message: impl Into<String>, path: String) -> Error {
-    Error::new(ErrorCode::InvalidDocument, message).at(path)
 }
 
 /// krilla's embedded file for a validated attachment; `date` stands in for

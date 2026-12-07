@@ -226,10 +226,10 @@ pub(crate) fn settings(standards: &[Standard]) -> Result<krilla::SerializeSettin
 /// krilla's first validation error as a `STANDARD_VIOLATION`; `at` maps a
 /// krilla location to the IR path it was set for.
 pub(crate) fn violation_error<'a>(
-    errors: &[ValidationError],
+    error: Option<&ValidationError>,
     at: impl Fn(&Option<Location>) -> Option<&'a str>,
 ) -> Error {
-    let Some(error) = errors.first() else {
+    let Some(error) = error else {
         return Error::new(
             ErrorCode::Internal,
             "krilla reported a validation failure without an error",

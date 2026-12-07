@@ -2,11 +2,9 @@ import { readFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
-import { runChild } from '../lib/child-process.ts'
 import { combineGates, runGate } from '../lib/gate.ts'
 import { batchScenario } from '../lib/invoice-batch.ts'
-import { jobArgv } from '../lib/jobs.ts'
-import { isMassPoint, resultLine } from '../lib/results.ts'
+import { isMassPoint } from '../lib/results.ts'
 import type { RunArgs } from '../lib/run-args.ts'
 import type { MassJob } from '../measure/Types/job.ts'
 import type {
@@ -17,13 +15,8 @@ import type {
 } from '../measure/Types/result.ts'
 import { massScenario, referenceMassRun } from '../scenarios/load.ts'
 import type { MassPlan } from '../scenarios/Types/load.ts'
-import {
-    childScripts,
-    childTimeoutMs,
-    failure,
-    harnessRoot,
-    outDir,
-} from './paths.ts'
+import { runJobPoint } from './job-point.ts'
+import { childScripts, outDir } from './paths.ts'
 
 export interface MassRun {
     readonly workers: number
@@ -70,29 +63,17 @@ export const measureMass = async (
             ),
         }
         // oxlint-disable-next-line no-await-in-loop -- measurements must never overlap
-        const outcome = await runChild(
+        const result = await runJobPoint(
             runtime,
             childScripts.mass,
-            jobArgv(job),
-            harnessRoot,
-            childTimeoutMs(false),
+            job,
+            label,
+            isMassPoint,
         )
-        if (outcome.code !== 0) {
-            return {
-                ...base,
-                mass: points,
-                error: `${label}: ${failure(outcome, childTimeoutMs(false))}`,
-            }
+        if ('error' in result) {
+            return { ...base, mass: points, error: result.error }
         }
-        const point = resultLine(outcome.stdout)
-        if (!isMassPoint(point)) {
-            return {
-                ...base,
-                mass: points,
-                error: `${label}: malformed result`,
-            }
-        }
-        points.push(point)
+        points.push(result.point)
         for (const index of job.samples) {
             const path = `${job.outPrefix}-${index}.pdf`
             // oxlint-disable-next-line no-await-in-loop -- one gate at a time keeps memory flat

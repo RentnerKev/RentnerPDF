@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createEngine } from '../../index.ts'
 import { fixture, fixtureDocument } from '../fixtures.ts'
+import { same } from '../same-bytes.ts'
 import { corpusDocuments } from './documents.tsx'
 import { corpusFonts, corpusTheme } from './theme.ts'
 import { corpusWire } from './wire.ts'
@@ -19,9 +20,6 @@ const committedAssets = (name: string): unknown =>
     existsSync(new URL(`${name}.assets.json`, directory))
         ? committedJson(`${name}.assets.json`)
         : []
-
-const same = (a: Uint8Array, b: Uint8Array): boolean =>
-    Buffer.compare(a, b) === 0
 
 describe('corpus documents', () => {
     test('fixtures/documents holds exactly the corpus', () => {

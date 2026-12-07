@@ -26,7 +26,9 @@ use super::units::Length;
 use super::variant::NodeContext;
 use super::{ClassList, StyleSystem};
 use crate::error::Error;
-use crate::ir::{Dir, Document, FontSynthesis, Node, RowChild, Style, TableChild};
+use crate::ir::{
+    Dir, Document, FontSynthesis, ImageNode, Node, RowChild, Style, SvgNode, TableChild,
+};
 use crate::text::{
     FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, NumericVariants, ParagraphStyle,
     TextAlign, TextDirection, TextWrapStyle, first_strong_direction, hyphenation_patterns,
@@ -143,11 +145,9 @@ struct Inherited {
     font_variations: Option<Arc<[FontVariation]>>,
     /// The direction an ancestor's (or the node's own) `dir` set; `None`
     /// without any `dir`, where layout runs left to right and every line of
-    /// text detects its own direction.
-    direction: Option<Direction>,
-    /// Whether the node's own `dir` is `auto`: a text node then detects its
-    /// direction per line.
-    auto_text: bool,
+    /// text detects its own direction. `auto` when the node's own `dir` is
+    /// `auto`: a text node then detects its direction per line.
+    dir: NodeDirection,
     font_size: f32,
     line_height: InheritedLineHeight,
     text_align: Option<SpecifiedTextAlign>,
@@ -228,14 +228,13 @@ impl Inherited {
         column_align: Option<SpecifiedTextAlign>,
     ) -> Cow<'_, Self> {
         let direction = direction.unwrap_or(NodeDirection {
-            direction: self.direction,
             auto: false,
+            ..self.dir
         });
         let new_lang = lang.filter(|lang| Some(*lang) != self.lang.as_deref());
         let text_align = style.text_align.or(column_align).or(self.text_align);
         if !style.sets_inherited
-            && direction.direction == self.direction
-            && direction.auto == self.auto_text
+            && direction == self.dir
             && new_lang.is_none()
             && text_align == self.text_align
         {
@@ -292,8 +291,7 @@ impl Inherited {
                 .font_variation_settings
                 .clone()
                 .or_else(|| self.font_variations.clone()),
-            direction: direction.direction,
-            auto_text: direction.auto,
+            dir: direction,
             font_size,
             line_height,
             text_align,
@@ -317,7 +315,7 @@ impl Inherited {
     }
 
     fn layout_direction(&self) -> Direction {
-        self.direction.unwrap_or_default()
+        self.dir.layout()
     }
 
     /// The direction of a node with the `dir` attribute `dir`, and whether
@@ -331,8 +329,8 @@ impl Inherited {
     ) -> NodeDirection {
         match dir {
             None => NodeDirection {
-                direction: self.direction,
                 auto: false,
+                ..self.dir
             },
             Some(Dir::Ltr) => NodeDirection {
                 direction: Some(Direction::Ltr),
@@ -374,7 +372,7 @@ impl Inherited {
                 .unwrap_or_default(),
             // Without a `dir`, or with `dir="auto"` on the text itself,
             // every line of input detects its own direction.
-            direction: match (self.auto_text, self.direction) {
+            direction: match (self.dir.auto, self.dir.direction) {
                 (true, _) | (false, None) => TextDirection::Auto,
                 (false, Some(Direction::Ltr)) => TextDirection::Ltr,
                 (false, Some(Direction::Rtl)) => TextDirection::Rtl,
@@ -446,8 +444,10 @@ pub(crate) fn style_document(
         font_synthesis: FontSynthesis::None,
         font_stretch: 100.0,
         font_variations: None,
-        direction: None,
-        auto_text: false,
+        dir: NodeDirection {
+            direction: None,
+            auto: false,
+        },
         font_size: system.theme().units().root_font_size_pt,
         line_height: InheritedLineHeight::Multiplier(ROOT_LINE_HEIGHT),
         text_align: None,
@@ -469,7 +469,7 @@ pub(crate) fn style_document(
             .iter()
             .find_map(|page| auto_direction(&page.children))
     });
-    root.direction = direction.direction;
+    root.dir.direction = direction.direction;
     let count = document.pages.len();
     let mut pages = Vec::with_capacity(count);
     for (index, page) in document.pages.iter().enumerate() {
@@ -649,23 +649,13 @@ impl Styler<'_> {
                 }
                 nodes.push(self.styles.node(&inherited, style, true)?);
             }
-            Node::Image(image) => {
-                let style = self.node(
-                    image.class_name.as_deref(),
-                    image.style.as_deref(),
-                    context,
-                    path,
-                )?;
-                let inherited = parent.child(self.styles.pools.computed(style));
-                nodes.push(self.styles.node(&inherited, style, false)?);
-            }
-            Node::Svg(svg) => {
-                let style = self.node(
-                    svg.class_name.as_deref(),
-                    svg.style.as_deref(),
-                    context,
-                    path,
-                )?;
+            Node::Image(ImageNode {
+                class_name, style, ..
+            })
+            | Node::Svg(SvgNode {
+                class_name, style, ..
+            }) => {
+                let style = self.node(class_name.as_deref(), style.as_deref(), context, path)?;
                 let inherited = parent.child(self.styles.pools.computed(style));
                 nodes.push(self.styles.node(&inherited, style, false)?);
             }

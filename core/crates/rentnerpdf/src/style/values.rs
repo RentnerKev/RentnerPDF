@@ -602,6 +602,16 @@ fn fold_absolute(values: &[Quantity], combine: fn(f32, f32) -> f32) -> Option<Qu
     }
 }
 
+/// A name for an issue message, cut to a readable length.
+pub(crate) fn truncated(name: &str) -> String {
+    const MAX: usize = 64;
+    if name.len() <= MAX {
+        return name.to_owned();
+    }
+    let end = name.floor_char_boundary(MAX);
+    format!("{}…", name.get(..end).unwrap_or_default())
+}
+
 #[cfg(test)]
 mod tests {
     use std::borrow::Cow;

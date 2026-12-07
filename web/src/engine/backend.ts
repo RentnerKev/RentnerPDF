@@ -6,6 +6,7 @@ import {
 } from '../wasm/loader.ts'
 import { createNativeBackend } from './backends/native.ts'
 import { createWasmBackend } from './backends/wasm.ts'
+import { errorMessage } from './errors.ts'
 import type { Backend, BackendChoice, BackendOptions } from './Types/backend.ts'
 
 /** How the bindings are loaded; tests replace them. */
@@ -29,9 +30,6 @@ const defaultLoaders: BackendLoaders = {
 }
 
 let fallbackReported = false
-
-const reason = (error: unknown): string =>
-    error instanceof Error ? error.message : String(error)
 
 /**
  * Loads the chosen backend before constructing its engine. `auto` uses the native addon
@@ -67,7 +65,7 @@ export async function loadBackend(
             if (!fallbackReported) {
                 fallbackReported = true
                 console.warn(
-                    `RentnerPDF falls back to its WebAssembly engine, which renders on the calling thread: ${reason(nativeError)}`,
+                    `RentnerPDF falls back to its WebAssembly engine, which renders on the calling thread: ${errorMessage(nativeError)}`,
                 )
             }
             return createWasmBackend(wasm, options)

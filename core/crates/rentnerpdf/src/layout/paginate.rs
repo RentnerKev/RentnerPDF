@@ -447,6 +447,9 @@ impl Paginator<'_> {
     /// containing block.
     fn place_hoisted(&mut self, node: BoxId, x: f32, top: f32) {
         let container = self.tree.node(node);
+        if container.hoisted().is_empty() {
+            return;
+        }
         // A page root starts at the top of the content area and has no
         // vertical padding, while its horizontal padding is the page's: its
         // padding box spans the page width but not the page height. `top`

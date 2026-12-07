@@ -4,18 +4,7 @@
 // exactly 50 rows with room to spare, so all libraries end at the same page
 // count even where their text metrics differ slightly.
 import type { LedgerRow } from '../scenarios/Types/scenario.ts'
-
-/** mulberry32: a small, fast, seeded pseudo-random number generator. */
-const random = (seed: number): (() => number) => {
-    let state = seed >>> 0
-    return () => {
-        state = (state + 0x6d2b79f5) >>> 0
-        let value = state
-        value = Math.imul(value ^ (value >>> 15), value | 1)
-        value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-        return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296
-    }
-}
+import { random } from './random.ts'
 
 const texts = [
     'Miete Büroräume',

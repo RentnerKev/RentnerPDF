@@ -13,6 +13,7 @@ import { renderToPdf } from '../../react.ts'
 import { corpusDocuments } from '../corpus/documents.tsx'
 import { corpusFonts, corpusTheme } from '../corpus/theme.ts'
 import { fixture } from '../fixtures.ts'
+import { same } from '../same-bytes.ts'
 import { toReact } from './own-to-react.ts'
 import { Invoice as OwnInvoice } from './scenarios/invoice.own.tsx'
 import { Invoice as ReactInvoice } from './scenarios/invoice.react.tsx'
@@ -26,9 +27,6 @@ beforeAll(async () => {
         theme: corpusTheme,
     })
 })
-
-const same = (a: Uint8Array, b: Uint8Array): boolean =>
-    Buffer.compare(a, b) === 0
 
 const logo = fixture('images/rgb.png')
 

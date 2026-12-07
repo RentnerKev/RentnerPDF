@@ -109,7 +109,7 @@ impl StandardFont {
 pub struct Font(Arc<Prehashed<Repr>>);
 
 pub(crate) struct FontSubset {
-    pub(crate) deflated: Box<[u8]>,
+    pub(crate) deflated: Vec<u8>,
     pub(crate) bbox: Rect,
     pub(crate) glyph_count: u32,
 }
@@ -208,10 +208,16 @@ impl Font {
             }
         }
 
-        let subset = Arc::new(build(self, glyphs)?);
-        // Keep one small result with this font instance. Subsetting runs
-        // outside the lock so unrelated renders can make progress.
-        if glyphs.num_gids() <= 1024 && subset.deflated.len() <= 64 * 1024 {
+        let mut subset = build(self, glyphs)?;
+        // Keep one small result with this font instance, without the
+        // encoder's spare capacity. Subsetting runs outside the lock so
+        // unrelated renders can make progress.
+        let keep = glyphs.num_gids() <= 1024 && subset.deflated.len() <= 64 * 1024;
+        if keep {
+            subset.deflated.shrink_to_fit();
+        }
+        let subset = Arc::new(subset);
+        if keep {
             *cache() = Some(CachedSubset {
                 mapping: glyphs.remapped_gids().collect(),
                 subset: Arc::clone(&subset),

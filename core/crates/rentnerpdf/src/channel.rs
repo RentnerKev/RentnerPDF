@@ -16,7 +16,7 @@
 
 use std::borrow::Cow;
 
-use crate::error::{Error, ErrorCode};
+use crate::error::{Error, invalid};
 use crate::ir::{ChannelRange, DataChannel};
 use crate::table::MAX_VALUE;
 
@@ -36,10 +36,6 @@ pub(crate) const END_BYTES: usize = 4;
 /// Bytes per entry of the `values` buffer.
 pub(crate) const VALUE_BYTES: usize = 8;
 
-fn invalid(message: impl Into<String>, path: &str) -> Error {
-    Error::new(ErrorCode::InvalidDocument, message).at(path)
-}
-
 impl<'a> Channel<'a> {
     /// Takes the channel's buffers out of `buffers` and validates them.
     /// Decoding has checked that the indices exist and that the column
@@ -47,9 +43,9 @@ impl<'a> Channel<'a> {
     ///
     /// # Errors
     ///
-    /// [`ErrorCode::InvalidDocument`] for text that is not UTF-8, ends that
-    /// decrease, pass the end of the text or split a character, and values
-    /// that are not safe integers or NaN.
+    /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) for
+    /// text that is not UTF-8, ends that decrease, pass the end of the text
+    /// or split a character, and values that are not safe integers or NaN.
     pub(crate) fn take(
         channel: Option<&DataChannel>,
         buffers: &mut [Cow<'a, [u8]>],

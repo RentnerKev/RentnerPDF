@@ -5,6 +5,7 @@
 // stops the traversal before the next component runs, and the evaluation
 // rejects with `ABORTED` at once instead of waiting for pending components.
 import { hostName } from '../components/host.ts'
+import { REACT_COMPONENT } from '../components/react-component.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
     AnchorAttributes,
@@ -22,7 +23,7 @@ import type {
     UntypedTableColumn,
 } from '../components/Types/props.ts'
 import { raceAbort, throwIfAborted } from '../engine/abort.ts'
-import { RentnerPdfError } from '../engine/errors.ts'
+import { defineComponentStack, RentnerPdfError } from '../engine/errors.ts'
 import type { RenderOptions } from '../engine/Types/render-options.ts'
 import {
     anchor,
@@ -71,9 +72,6 @@ const pageFields = {
 
 const ignore = (): void => undefined
 const evaluationCheckpoint = Promise.resolve()
-
-/** Marks the components of `@rentnerkev/pdf/react` (`react/components.ts`). */
-const REACT_COMPONENT = Symbol.for('rentnerpdf.react-component')
 
 /** Collects items in document order; async parts settle together. */
 class Collector {
@@ -134,6 +132,10 @@ const describeItem = (item: Item): string =>
 
 const isBlank = (value: string): boolean => /^\s*$/.test(value)
 
+/** Whether an item is content: anything but blank JSX text. */
+const isContent = (item: Item): boolean =>
+    item.kind !== 'text' || !isBlank(item.value)
+
 const invalid = (
     message: string,
     source: SourceLocation | undefined,
@@ -167,16 +169,7 @@ const withFrame = (error: unknown, element: PdfElement): unknown => {
         source === undefined
             ? `\n    in ${name}`
             : `\n    in ${name} (at ${formatSource(source)})`
-    try {
-        Object.defineProperty(error, 'componentStack', {
-            value: previous + frame,
-            writable: true,
-            enumerable: true,
-            configurable: true,
-        })
-    } catch {
-        // Frozen errors keep their original properties.
-    }
+    defineComponentStack(error, previous + frame)
     return error
 }
 
@@ -443,9 +436,7 @@ const customCellOf = (
     column: number,
     parent: PdfElement,
 ): TableCellInput => {
-    const content = items.filter(
-        (item) => item.kind !== 'text' || !isBlank(item.value),
-    )
+    const content = items.filter(isContent)
     const [first] = content
     if (first === undefined) return undefined
     if (content.length === 1 && first.kind === 'cell') return first.value
@@ -751,43 +742,45 @@ function build(
 
 const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
     const parentName = componentName(parent.type)
+    if (item.kind === 'text') {
+        return invalid(
+            `Text must be inside <Text>: found ${quote(item.value)} in <${parentName}>`,
+            sourceOf(parent),
+        )
+    }
+    const source = sourceOf(item.element) ?? sourceOf(parent)
     switch (item.kind) {
-        case 'text':
-            return invalid(
-                `Text must be inside <Text>: found ${quote(item.value)} in <${parentName}>`,
-                sourceOf(parent),
-            )
         case 'document':
             return invalid(
                 `<Document> must be the root element; found it inside <${parentName}>`,
-                sourceOf(item.element) ?? sourceOf(parent),
+                source,
             )
         case 'page':
             return invalid(
                 `<Page> must be a direct child of <Document>; found it inside <${parentName}>`,
-                sourceOf(item.element) ?? sourceOf(parent),
+                source,
             )
         case 'node':
             return invalid(
                 parentName === 'Table' || parentName === 'Row'
                     ? `<${parentName}> children are ${parentName === 'Table' ? '<Row>' : '<Cell>'} elements; found ${describeItem(item)}`
                     : `${describeItem(item)} must be inside a <Page>; found it directly inside <Document>`,
-                sourceOf(item.element) ?? sourceOf(parent),
+                source,
             )
         case 'row':
             return invalid(
                 `<Row> must be a direct child of <Table>; found it inside <${parentName}>`,
-                sourceOf(item.element) ?? sourceOf(parent),
+                source,
             )
         case 'cell':
             return invalid(
                 `<Cell> must be a direct child of <Row>; found it inside <${parentName}>`,
-                sourceOf(item.element) ?? sourceOf(parent),
+                source,
             )
         case 'field':
             return invalid(
                 `${describeItem(item)} must be inside <Text>; found it in <${parentName}>`,
-                sourceOf(item.element) ?? sourceOf(parent),
+                source,
             )
         default: {
             const unreachable: never = item
@@ -810,7 +803,7 @@ function collectChildren<Kind extends ChildKind>(
     const children: ChildValue[Kind][] = []
     for (const item of items) {
         if (item.kind === kind) children.push(item.value as ChildValue[Kind])
-        else if (item.kind !== 'text' || !isBlank(item.value)) {
+        else if (isContent(item)) {
             throw misplaced(item, parent)
         }
     }
@@ -825,9 +818,7 @@ const cellContentOf = (
     items: readonly Item[],
     parent: PdfElement,
 ): NodeInput[] | TextInput => {
-    const content = items.filter(
-        (item) => item.kind !== 'text' || !isBlank(item.value),
-    )
+    const content = items.filter(isContent)
     if (
         content.length > 0 &&
         content.every((item) => item.kind === 'text' || item.kind === 'field')
@@ -839,9 +830,7 @@ const cellContentOf = (
 
 /** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */
 const noChildren = (items: readonly Item[], parent: PdfElement): void => {
-    const child = items.find(
-        (item) => item.kind !== 'text' || !isBlank(item.value),
-    )
+    const child = items.find(isContent)
     if (child === undefined) return
     throw invalid(
         `<${componentName(parent.type)}> has no children; found ${describeItem(child)}`,
@@ -891,9 +880,7 @@ const locate = (
 }
 
 const finish = (items: readonly Item[], evaluation: Evaluation): Evaluated => {
-    const rendered = items.filter(
-        (item) => item.kind !== 'text' || !isBlank(item.value),
-    )
+    const rendered = items.filter(isContent)
     const [root] = rendered
     if (rendered.length !== 1 || root?.kind !== 'document') {
         const found =

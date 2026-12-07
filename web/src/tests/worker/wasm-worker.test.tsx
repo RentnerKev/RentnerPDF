@@ -9,7 +9,7 @@ import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
 import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
-import { notoSans } from '../fixtures.ts'
+import { notoSans, pdfText } from '../fixtures.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
 const engines: WorkerEngine[] = []
@@ -105,7 +105,7 @@ describe('worker engine on WebAssembly', () => {
         const engine = await createWorkerEngine({ worker, fonts: [notoSans] })
         engines.push(engine)
         const small = await engine.render(invoice)
-        expect(new TextDecoder().decode(small.subarray(0, 5))).toBe('%PDF-')
+        expect(pdfText(small)).toStartWith('%PDF-')
 
         let ticks = 0
         const timer = setInterval(() => {

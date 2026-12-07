@@ -13,6 +13,7 @@
 import { writeFile } from 'node:fs/promises'
 import {
     classListPath,
+    loadDesignSystem,
     serializeList,
     tailwindClassList,
     tailwindVariantList,
@@ -24,12 +25,13 @@ import {
     serializeMergeFixture,
 } from './merge-fixture.ts'
 
-const classes = await tailwindClassList()
+const designSystem = await loadDesignSystem()
+const classes = await tailwindClassList(designSystem)
 await writeFile(
     classListPath,
     serializeList('every class IntelliSense suggests', classes),
 )
-const variants = await tailwindVariantList()
+const variants = await tailwindVariantList(designSystem)
 await writeFile(variantListPath, serializeList('every variant', variants))
 const merge = buildMergeFixture()
 await writeFile(mergeFixturePath, serializeMergeFixture(merge))

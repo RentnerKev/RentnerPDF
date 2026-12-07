@@ -160,6 +160,12 @@ impl Error {
     }
 }
 
+/// An `INVALID_DOCUMENT` error at the IR path `path`.
+#[cold]
+pub(crate) fn invalid(message: impl Into<String>, path: impl Into<String>) -> Error {
+    Error::new(ErrorCode::InvalidDocument, message).at(path)
+}
+
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Error")

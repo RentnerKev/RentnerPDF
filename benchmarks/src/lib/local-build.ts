@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { directorySize } from './directory-size.ts'
 import type { InstallSize } from './install-size.ts'
+import { isRecord } from './record.ts'
 
 // The harness benchmarks the current checkout. `bun run build` writes dist/
 // and the native binary in web/src/native. `bun run build:wasm` writes the
@@ -83,10 +84,7 @@ export const localInstallSize = async (
         await readFile(join(repositoryRoot, 'package.json'), 'utf8'),
     )
     const version =
-        typeof manifest === 'object' &&
-        manifest !== null &&
-        'version' in manifest &&
-        typeof manifest.version === 'string'
+        isRecord(manifest) && typeof manifest.version === 'string'
             ? manifest.version
             : 'unknown'
     // build:ts may already have copied one or both engines into dist.

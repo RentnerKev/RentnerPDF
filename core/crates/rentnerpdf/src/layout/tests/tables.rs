@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::super::paginate::{FragmentKind, WrapReason};
 use super::super::table::shape_totals;
 use super::super::tree::{BoxId, BoxKind, BoxTree};
-use super::{FONTS, Laid, STYLES, assert_close, lay_out, load_assets, text_context};
+use super::{FONTS, Laid, STYLES, assert_close, document, lay_out, load_assets, row, text_context};
 use crate::decode::decode;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
@@ -18,23 +18,6 @@ use crate::table::format_value;
 
 fn text_cell(text: &str) -> Value {
     json!({ "t": "cell", "children": [{ "t": "text", "text": text }] })
-}
-
-fn row(cells: Vec<Value>) -> Value {
-    json!({ "t": "row", "children": cells })
-}
-
-/// A document with one page of `width` × `height` points without padding.
-fn document(width: f32, height: f32, children: Vec<Value>) -> String {
-    json!({
-        "v": 1,
-        "pages": [{
-            "size": { "width": width, "height": height },
-            "className": "text-[10pt] leading-[12pt]",
-            "children": children,
-        }],
-    })
-    .to_string()
 }
 
 impl Laid {

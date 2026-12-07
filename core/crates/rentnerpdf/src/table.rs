@@ -474,9 +474,7 @@ pub(crate) fn totals_cells(table: &TableNode, columns: usize) -> Vec<TotalsCell>
 /// sum reaches, with a sign if any running sum is negative. Indexed by
 /// column; `None` for columns that are not summed.
 pub(crate) fn widest_sums(table: &TableNode, grid: &TableGrid) -> Vec<Option<String>> {
-    let mut running = vec![0_i128; grid.columns];
-    let mut widest = vec![0_u128; grid.columns];
-    let mut negative = vec![false; grid.columns];
+    let mut sums = RunningSums::new(grid.columns);
     for row in &grid.rows {
         if row.section != Section::Body {
             continue;
@@ -486,24 +484,58 @@ pub(crate) fn widest_sums(table: &TableNode, grid: &TableGrid) -> Vec<Option<Str
             let Some(value) = cell.value else {
                 continue;
             };
-            if let Some(sum) = running.get_mut(place.col) {
-                *sum += i128::from(value);
-                widest[place.col] = widest[place.col].max(sum.unsigned_abs());
-                negative[place.col] |= *sum < 0;
-            }
+            sums.add(place.col, value);
         }
     }
-    (0..grid.columns)
-        .map(|col| {
-            let column = table.columns.get(col)?;
-            if column.sum != Some(true) {
-                return None;
-            }
-            let magnitude = i128::try_from(widest[col]).unwrap_or(i128::MAX);
-            let value = if negative[col] { -magnitude } else { magnitude };
-            Some(format_value(value, column.format.as_ref()))
-        })
-        .collect()
+    sums.widest(table)
+}
+
+/// Running sums per column, with the largest magnitude each one reaches and
+/// whether any of them turns negative.
+struct RunningSums {
+    running: Vec<i128>,
+    largest: Vec<u128>,
+    negative: Vec<bool>,
+}
+
+impl RunningSums {
+    fn new(columns: usize) -> Self {
+        Self {
+            running: vec![0; columns],
+            largest: vec![0; columns],
+            negative: vec![false; columns],
+        }
+    }
+
+    /// Adds `value` to the running sum of `col`; columns out of range are
+    /// ignored.
+    fn add(&mut self, col: usize, value: i64) {
+        if let Some(sum) = self.running.get_mut(col) {
+            *sum += i128::from(value);
+            self.largest[col] = self.largest[col].max(sum.unsigned_abs());
+            self.negative[col] |= *sum < 0;
+        }
+    }
+
+    /// The widest text a running sum of each `sum` column shows; `None` for
+    /// columns that are not summed.
+    fn widest(&self, table: &TableNode) -> Vec<Option<String>> {
+        (0..self.running.len())
+            .map(|col| {
+                let column = table.columns.get(col)?;
+                if column.sum != Some(true) {
+                    return None;
+                }
+                let magnitude = i128::try_from(self.largest[col]).unwrap_or(i128::MAX);
+                let value = if self.negative[col] {
+                    -magnitude
+                } else {
+                    magnitude
+                };
+                Some(format_value(value, column.format.as_ref()))
+            })
+            .collect()
+    }
 }
 
 /// The sums of a data table's `sum` columns, indexed by column.
@@ -523,23 +555,14 @@ pub(crate) fn data_sums(table: &TableNode, plan: &DataRows, channel: &Channel) -
     let summed: Vec<usize> = (0..count)
         .filter(|&col| table.columns[col].sum == Some(true))
         .collect();
-    let mut running = vec![0_i128; count];
-    let mut largest = vec![0_u128; count];
-    let mut negative = vec![false; count];
-    let mut add = |col: usize, value: i64| {
-        if let Some(sum) = running.get_mut(col) {
-            *sum += i128::from(value);
-            largest[col] = largest[col].max(sum.unsigned_abs());
-            negative[col] |= *sum < 0;
-        }
-    };
+    let mut sums = RunningSums::new(count);
     if plan.body.is_empty() {
         // Column by column: the common case reads each buffer in order.
         for &col in &summed {
             if let Some(range) = table.columns[col].values {
                 for row in 0..plan.rows {
                     if let Some(value) = channel.value(range, row) {
-                        add(col, value);
+                        sums.add(col, value);
                     }
                 }
             }
@@ -553,7 +576,7 @@ pub(crate) fn data_sums(table: &TableNode, plan: &DataRows, channel: &Channel) -
                             .values
                             .and_then(|range| channel.value(range, row))
                         {
-                            add(col, value);
+                            sums.add(col, value);
                         }
                     }
                 }
@@ -563,7 +586,7 @@ pub(crate) fn data_sums(table: &TableNode, plan: &DataRows, channel: &Channel) -
                         if let Some(value) = cell.value
                             && summed.contains(&place.col)
                         {
-                            add(place.col, value);
+                            sums.add(place.col, value);
                         }
                     }
                 }
@@ -571,19 +594,9 @@ pub(crate) fn data_sums(table: &TableNode, plan: &DataRows, channel: &Channel) -
             }
         }
     }
-    let widest = (0..count)
-        .map(|col| {
-            let column = &table.columns[col];
-            if column.sum != Some(true) {
-                return None;
-            }
-            let magnitude = i128::try_from(largest[col]).unwrap_or(i128::MAX);
-            let value = if negative[col] { -magnitude } else { magnitude };
-            Some(format_value(value, column.format.as_ref()))
-        })
-        .collect();
+    let widest = sums.widest(table);
     DataSums {
-        totals: running,
+        totals: sums.running,
         widest,
     }
 }

@@ -9,6 +9,7 @@ import { engineError, RentnerPdfError } from '../../engine/errors.ts'
 import { document, image, page, svg, table, text } from '../../ir/factories.ts'
 import { createWorkerEngine } from '../../worker/client.ts'
 import { isWorkerRequest, WORKER_PROTOCOL } from '../../worker/protocol.ts'
+import { settle } from '../settle.ts'
 import {
     pdfOf,
     recordingPort,
@@ -27,12 +28,6 @@ const serve = (...options: Parameters<typeof servedWorker>): ServedWorker => {
 afterEach(() => {
     for (const worker of served.splice(0)) worker.close()
 })
-
-const settle = async (promise: Promise<unknown>): Promise<unknown> =>
-    promise.then(
-        () => undefined,
-        (error: unknown) => error,
-    )
 
 /** Data that never arrives: only a signal ends the evaluation. */
 function Pending() {

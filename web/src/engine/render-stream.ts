@@ -3,7 +3,7 @@
 // finishes before the first chunk; the stream hands out the finished bytes
 // in chunks without copying them. Writing pages into the stream while they
 // are rendered is planned after 1.0.
-import { abortedError } from './abort.ts'
+import { abortedError, subscribeAbort } from './abort.ts'
 import type { PdfBytes } from './Types/render-result.ts'
 
 /** Bytes per chunk: small enough for HTTP responses to start early. */
@@ -18,10 +18,10 @@ export function pdfStream(
     signal: AbortSignal | undefined,
 ): ReadableStream<Uint8Array<ArrayBuffer>> {
     const controller = new AbortController()
-    const onAbort = (): void => controller.abort(signal?.reason)
-    if (signal?.aborted === true) controller.abort(signal.reason)
-    else signal?.addEventListener('abort', onAbort, { once: true })
-    const finish = (): void => signal?.removeEventListener('abort', onAbort)
+    const finish =
+        signal === undefined
+            ? (): void => undefined
+            : subscribeAbort(signal, () => controller.abort(signal.reason))
     const rendering = render(controller.signal)
     // Read by `pull`; a stream nobody reads must not leave an unhandled
     // rejection behind.

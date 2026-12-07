@@ -1,6 +1,10 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { npmPackageName, releasePackageNames } from '../release/packages.ts'
+import {
+    nativeBindingFile,
+    npmPackageName,
+    releasePackageNames,
+} from '../release/packages.ts'
 
 // What a framework's server output (Nitro's `.output/server`, Next.js'
 // `.next/standalone`) carries of `@rentnerkev/pdf` after file tracing:
@@ -24,7 +28,6 @@ export function outputFiles(directory: string): OutputFile[] {
     })
 }
 
-const nativeBinding = /^rentnerpdf\.[\w-]+\.node$/
 const packageFile = /^(.*\/node_modules\/)(@rentnerkev\/[^/]+)\/(.+)$/
 const releasePackages = new Set(releasePackageNames)
 
@@ -45,7 +48,7 @@ export function checkTracedPackage(
     for (const { path, size } of files) {
         const normalized = path.replaceAll('\\', '/')
         const [, modules, name, inside] = packageFile.exec(normalized) ?? []
-        if (nativeBinding.test(normalized.split('/').at(-1) ?? ''))
+        if (nativeBindingFile.test(normalized.split('/').at(-1) ?? ''))
             addons.push(normalized)
         if (
             modules === undefined ||

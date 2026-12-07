@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { referenceMassRun } from '../scenarios/load.ts'
 import { isRecord } from './record.ts'
 import type {
@@ -39,6 +40,17 @@ export const isBenchmarkResults = (value: unknown): value is BenchmarkResults =>
     typeof value.environment.date === 'string' &&
     Array.isArray(value.libraries) &&
     Array.isArray(value.records)
+
+/** A results file of a harness run; fails on anything else. */
+export const readBenchmarkResults = async (
+    file: string,
+): Promise<BenchmarkResults> => {
+    const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
+    if (!isBenchmarkResults(parsed)) {
+        throw new Error(`not a results file: ${file}`)
+    }
+    return parsed
+}
 
 const isLatency = (value: unknown): value is LatencySummary =>
     isRecord(value) &&

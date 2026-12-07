@@ -7,14 +7,13 @@ mod common;
 
 use std::sync::{Arc, mpsc};
 
-use common::noto_sans;
+use common::{assert_error, engine_options, noto_sans};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits};
 
 fn limited(limits: Limits) -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         limits,
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine")
 }
@@ -36,8 +35,11 @@ fn a_text_beyond_max_text_bytes_fails_with_its_path() {
     let error = engine
         .render(&text_document("äääääääää"))
         .expect_err("17 bytes");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].children[0].children[0]"));
+    assert_error(
+        &error,
+        ErrorCode::LimitExceeded,
+        "pages[0].children[0].children[0]",
+    );
     assert_eq!(error.message(), "the text has 18 bytes, the limit is 16");
 }
 
@@ -54,10 +56,10 @@ fn table_cell_values_count_against_max_text_bytes() {
     };
     assert!(engine.render(&table(1234)).is_ok());
     let error = engine.render(&table(123_456)).expect_err("too long");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(
-        error.path(),
-        Some("pages[0].children[0].children[0].children[0]")
+    assert_error(
+        &error,
+        ErrorCode::LimitExceeded,
+        "pages[0].children[0].children[0].children[0]",
     );
 }
 
@@ -241,8 +243,7 @@ fn repeated_marker_fields_are_checked_on_estimate_and_resolution() {
     assert!(render("a", "ab").is_ok());
     for (first, second) in [("abc", "ab"), ("a", "abc")] {
         let error = render(first, second).expect_err("expanded text is six bytes");
-        assert_eq!(error.code(), ErrorCode::LimitExceeded);
-        assert_eq!(error.path(), Some("pages[0].children[3]"));
+        assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[3]");
     }
 }
 

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { ChildOutcome } from '../lib/child-process.ts'
+import { type ChildOutcome, stderrTail } from '../lib/child-process.ts'
 
 /** The harness package (`benchmarks/`), the working directory of children. */
 export const harnessRoot = fileURLToPath(new URL('../..', import.meta.url))
@@ -31,7 +31,7 @@ export const childTimeoutMs = (large: boolean): number =>
  * code.
  */
 export const failure = (outcome: ChildOutcome, timeoutMs?: number): string => {
-    const stderr = outcome.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
+    const stderr = stderrTail(outcome.stderr, 3)
     if (outcome.memoryLimitBytes !== undefined) {
         const gib = (outcome.memoryLimitBytes / 1024 ** 3).toFixed(1)
         const minutes = (outcome.wallMs / 60_000).toFixed(0)
