@@ -256,6 +256,30 @@ describe('WebAssembly backend', () => {
         })
     }
 
+    test('embeds lossy, lossless and animated WebP identically on both backends', async () => {
+        const [native, wasm] = await engines()
+        const document = (
+            <Document>
+                <Page>
+                    <Image src={fixture('images/lossy-alpha.webp')} />
+                    <Image src={fixture('images/lossless-alpha.webp')} />
+                    <Image src={fixture('images/animated.webp')} />
+                </Page>
+            </Document>
+        )
+        try {
+            const [expected, actual] = await Promise.all([
+                native.renderDetailed(document),
+                wasm.renderDetailed(document),
+            ])
+            expect(actual.imageDiagnostics).toHaveLength(3)
+            expect(actual.imageDiagnostics).toEqual(expected.imageDiagnostics)
+            expect(Buffer.compare(actual.pdf, expected.pdf)).toBe(0)
+        } finally {
+            await Promise.all([native.close(), wasm.close()])
+        }
+    })
+
     test('renders OpenType SVG color glyphs like the native backend', async () => {
         const [native, wasm] = await engines({
             fonts: svgGlyphFonts,

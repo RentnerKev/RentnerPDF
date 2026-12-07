@@ -33,6 +33,10 @@ fn images(pdf: &Pdf) -> Vec<Stream<'_>> {
 }
 
 fn assert_samples(result: RenderOutput, bit_depth: i32, color: &[u8], alpha: &[u8]) {
+    assert_eq!(samples(result, bit_depth, alpha), color);
+}
+
+fn samples(result: RenderOutput, bit_depth: i32, alpha: &[u8]) -> Vec<u8> {
     let pdf = Pdf::new(result.pdf).expect("parse PDF");
     let images = images(&pdf);
     assert_eq!(images.len(), if alpha.is_empty() { 1 } else { 2 });
@@ -52,7 +56,6 @@ fn assert_samples(result: RenderOutput, bit_depth: i32, color: &[u8], alpha: &[u
         (image, mask.raw_data().len())
     };
     assert_eq!(image.dict().get::<i32>("BitsPerComponent"), Some(bit_depth));
-    assert_eq!(image.decoded_data().expect("decode color").as_ref(), color);
     assert_eq!(result.image_diagnostics.len(), 1);
     let diagnostic = &result.image_diagnostics[0];
     assert_eq!(diagnostic.embedding, ImageEmbedding::Decoded);
@@ -60,6 +63,11 @@ fn assert_samples(result: RenderOutput, bit_depth: i32, color: &[u8], alpha: &[u
         diagnostic.embedded_bytes,
         image.raw_data().len() + mask_bytes
     );
+    image
+        .decoded_data()
+        .expect("decode color")
+        .as_ref()
+        .to_vec()
 }
 
 fn png(info: png::Info<'_>, idat: &[u8]) -> Vec<u8> {
@@ -357,4 +365,124 @@ fn gif_grows_lzw_codes_and_handles_a_code_for_the_next_dictionary_entry() {
         .flat_map(|index| palette[index])
         .collect();
     assert_samples(render(gif), 8, &pixels, &[]);
+}
+
+fn webp(chunks: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+    let mut image = b"RIFF\0\0\0\0WEBP".to_vec();
+    for &(kind, data) in chunks {
+        image.extend(kind);
+        image.extend((data.len() as u32).to_le_bytes());
+        image.extend(data);
+        if data.len() % 2 != 0 {
+            image.push(0);
+        }
+    }
+    let size = (image.len() - 8) as u32;
+    image[4..8].copy_from_slice(&size.to_le_bytes());
+    image
+}
+
+fn vp8_after_alpha(image: &[u8]) -> &[u8] {
+    assert_eq!(&image[30..34], b"ALPH");
+    let alpha_size = u32::from_le_bytes(image[34..38].try_into().unwrap()) as usize;
+    let chunk = 38 + alpha_size.next_multiple_of(2);
+    assert_eq!(&image[chunk..chunk + 4], b"VP8 ");
+    let payload_length =
+        u32::from_le_bytes(image[chunk + 4..chunk + 8].try_into().unwrap()) as usize;
+    &image[chunk + 8..][..payload_length]
+}
+
+#[test]
+fn webp_vp8_color_and_both_alpha_encodings_match_reference_samples() {
+    // A libwebp fixture with odd dimensions, several macroblocks, and compressed ALPH.
+    let compressed = common::fixture("images/lossy-alpha.webp");
+    assert_eq!(compressed[38] & 3, 1);
+
+    // The same alpha ramp expressed as raw residuals with the gradient filter.
+    // The first row predicts from the left. Later rows predict the exact ramp.
+    let mut raw = vec![0; 1 + 65 * 33];
+    raw[0] = 3 << 2;
+    raw[2..66].fill(1);
+    let uncompressed = webp(&[
+        (b"VP8X", &compressed[20..30]),
+        (b"ALPH", &raw),
+        (b"VP8 ", vp8_after_alpha(&compressed)),
+    ]);
+    let alpha = (0_u8..65).collect::<Vec<_>>().repeat(33);
+    for image in [compressed, uncompressed] {
+        let rendered = render(image);
+        let diagnostic = &rendered.image_diagnostics[0];
+        assert_eq!((diagnostic.width_px, diagnostic.height_px), (65, 33));
+        let color = samples(rendered, 8, &alpha);
+        // FNV-1a of the RGB samples decoded by libwebp.
+        let hash = color
+            .into_iter()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+            });
+        assert_eq!(hash, 0x9a19_f5b2_220d_2a81);
+    }
+}
+
+#[test]
+fn webp_vp8l_preserves_color_and_alpha() {
+    let color: Vec<u8> = (0_u8..33)
+        .flat_map(|y| (0_u8..65).flat_map(move |x| [x.wrapping_mul(y), x ^ y, x + y]))
+        .collect();
+    let alpha = (0_u8..65).collect::<Vec<_>>().repeat(33);
+    assert_samples(
+        render(common::fixture("images/lossless-alpha.webp")),
+        8,
+        &color,
+        &alpha,
+    );
+}
+
+#[test]
+fn webp_animation_embeds_only_the_first_frame_at_its_canvas_offset() {
+    let mut color = vec![0; 35 * 29 * 3];
+    let mut alpha = vec![0; 35 * 29];
+    for y in 2..22 {
+        for x in 6..25 {
+            let at = y * 35 + x;
+            color[3 * at..3 * at + 3].copy_from_slice(&[61, 155, 223]);
+            alpha[at] = 203;
+        }
+    }
+    let rendered = render(common::fixture("images/animated.webp"));
+    let diagnostic = &rendered.image_diagnostics[0];
+    assert_eq!((diagnostic.width_px, diagnostic.height_px), (35, 29));
+    assert_samples(rendered, 8, &color, &alpha);
+}
+
+#[test]
+fn webp_keeps_an_icc_profile() {
+    let original = common::fixture("images/lossless.webp");
+    assert_eq!(&original[12..16], b"VP8L");
+    let payload_length = u32::from_le_bytes(original[16..20].try_into().unwrap()) as usize;
+    let extension = [0x20, 0, 0, 0, 23, 0, 0, 11, 0, 0];
+    let result = render(webp(&[
+        (b"VP8X", &extension),
+        (b"ICCP", RGB_PROFILE),
+        (b"VP8L", &original[20..20 + payload_length]),
+    ]));
+    assert!(common::contains(&result.pdf, "/ICCBased"));
+    assert_profile(&Pdf::new(result.pdf).expect("parse PDF"));
+}
+
+#[test]
+fn webp_rejects_truncated_entropy_data_after_a_valid_header() {
+    let lossless = common::fixture("images/lossless.webp");
+    let lossy = common::fixture("images/lossy-alpha.webp");
+    for image in [
+        webp(&[(b"VP8L", &lossless[20..25])]),
+        webp(&[(b"VP8 ", &vp8_after_alpha(&lossy)[..10])]),
+    ] {
+        let error = common::render(
+            r#"{"v":1,"pages":[{"children":[{"t":"image","asset":0}]}]}"#,
+            vec![image],
+        )
+        .expect_err("truncated WebP");
+        common::assert_error(&error, ErrorCode::UnsupportedImage, "pages[0].children[0]");
+    }
 }
