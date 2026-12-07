@@ -39,3 +39,7 @@ export interface PackedArtifact {
     filename: string
     files: { path: string }[]
 }
+
+// `npm pack --json` prints an array up to npm 11 and an object keyed by
+// package name from npm 12 on.
+export type NpmPackOutput = PackedArtifact[] | Record<string, PackedArtifact>

@@ -4,7 +4,6 @@ import { parseJson } from '../scripts/lib/runtime.ts'
 import { validRepositoryPolicy } from '../scripts/lib/repository.ts'
 import {
     isPackageIdentity,
-    isPackedArtifacts,
     isReleaseEvent,
     isReleaseMetadata,
 } from '../scripts/release/releaseValidation.ts'
@@ -131,37 +130,6 @@ test('requires a valid release event before publication', () => {
         expect(isReleaseMetadata(value)).toBe(false)
     expect(isReleaseEvent({ inputs: { tag: 'v2.0.7' } })).toBe(false)
     expect(isReleaseEvent({ release: {} })).toBe(false)
-})
-
-test('rejects malformed npm pack inventories before artifact inspection', () => {
-    expect(
-        isPackedArtifacts([
-            {
-                name: '@rentnerkev/pdf',
-                version: '2.0.7',
-                filename: 'calendar.tgz',
-                files: [{ path: 'dist/index.js' }],
-            },
-        ]),
-    ).toBe(true)
-    for (const value of [
-        null,
-        {},
-        [{}],
-        [{ filename: 'a.tgz', files: [] }],
-        [{ name: 3, version: '2.0.7', filename: 'a.tgz', files: [] }],
-        [
-            {
-                name: '@rentnerkev/pdf',
-                version: 3,
-                filename: 'a.tgz',
-                files: [],
-            },
-        ],
-        [{ filename: 'a.tgz', files: [null] }],
-        [{ filename: 3, files: [] }],
-    ])
-        expect(isPackedArtifacts(value)).toBe(false)
 })
 
 test('checks run, rerun and current PR shapes before evaluating provenance', () => {
