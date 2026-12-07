@@ -189,11 +189,10 @@ checksum = "6e5e5f2b3de970707fc22fd956d8f44211602939d5e4588603afa919cb7b3740"
 [[package]]
 name = "hayro-syntax"
 version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6ced8279487b029813f6cc05399099fa34df6fa23d8f7b0d41d972c49d5b30d"
 dependencies = [
  "hayro-jbig2",
  "hayro-jpeg2000",
+ "rentnerpdf-deflate",
  "rustc-hash",
  "smallvec",
  "zune-jpeg",
