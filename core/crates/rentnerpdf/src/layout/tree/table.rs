@@ -13,7 +13,9 @@
 
 use std::borrow::Cow;
 
-use super::{BoxId, BoxKind, Builder, CUSTOM_CELL, DATA_ROW, NodeRole, PendingPath, PendingText};
+use super::{
+    BoxId, BoxKind, Builder, CUSTOM_CELL, DATA_ROW, NodeRole, PendingPath, PendingText, ShapeReuse,
+};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{CellNode, RowChild, RowNode, RunningTotals, TableChild, TableColumn, TableNode};
 use crate::layout::structure::BoxTag;
@@ -175,7 +177,13 @@ impl<'a> Builder<'a> {
                 .and_then(|column| column.format.as_ref());
             if let Some(text) = value_text(cell, format) {
                 let text_style = styles.next().ok_or_else(out_of_step)?;
-                let text_id = self.text_box(cell_id, Cow::Owned(text), text_style, cell_lang)?;
+                let text_id = self.text_box(
+                    cell_id,
+                    Cow::Owned(text),
+                    text_style,
+                    cell_lang,
+                    ShapeReuse::Independent,
+                )?;
                 self.tree.node_mut(text_id).extras_mut().generated = Some(".value");
                 self.tree.node_mut(cell_id).children = vec![text_id];
             } else {
@@ -243,8 +251,13 @@ impl<'a> Builder<'a> {
                         .unwrap_or(""),
                     TotalsContent::Empty => "",
                 };
-                let text_id =
-                    self.text_box(cell_id, Cow::Owned(text.to_owned()), text_style, lang)?;
+                let text_id = self.text_box(
+                    cell_id,
+                    Cow::Owned(text.to_owned()),
+                    text_style,
+                    lang,
+                    ShapeReuse::Independent,
+                )?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
                 let align = self
                     .pools
@@ -288,6 +301,7 @@ impl<'a> Builder<'a> {
         text: Cow<'a, str>,
         style: &NodeStyle,
         lang: Option<&str>,
+        reuse: ShapeReuse,
     ) -> Result<BoxId, Error> {
         let Some(text_id) = style.text else {
             return Err(
@@ -306,6 +320,7 @@ impl<'a> Builder<'a> {
         self.pending.push(PendingText {
             id,
             text,
+            reuse,
             at: PendingPath::Parent(parent),
         });
         Ok(id)
@@ -532,7 +547,12 @@ impl<'a> Builder<'a> {
                 .ok_or_else(out_of_step)?;
                 // Empty cells have no line box, like an empty HTML cell.
                 if !text.is_empty() {
-                    let text_id = self.text_box(cell_id, text, text_style, lang)?;
+                    let reuse = if shared.is_some() {
+                        ShapeReuse::GeneratedCell
+                    } else {
+                        ShapeReuse::Independent
+                    };
+                    let text_id = self.text_box(cell_id, text, text_style, lang, reuse)?;
                     self.tree.node_mut(cell_id).children = vec![text_id];
                 }
             }
@@ -613,7 +633,13 @@ impl<'a> Builder<'a> {
                 TotalsContent::Empty => String::new(),
             };
             if !text.is_empty() {
-                let text_id = self.text_box(cell_id, Cow::Owned(text), text_style, built.lang)?;
+                let text_id = self.text_box(
+                    cell_id,
+                    Cow::Owned(text),
+                    text_style,
+                    built.lang,
+                    ShapeReuse::Independent,
+                )?;
                 self.tree.node_mut(cell_id).children = vec![text_id];
             }
             let align = self
