@@ -12,6 +12,14 @@ fn roundtrip(input: &[u8], compressed: &[u8]) {
     assert_eq!(decoded, input);
 }
 
+fn streamed(input: &[u8], chunk: usize) -> Vec<u8> {
+    let mut encoder = ZlibEncoder::new();
+    for bytes in input.chunks(chunk) {
+        encoder.write(bytes);
+    }
+    encoder.finish()
+}
+
 #[test]
 fn emits_fixed_and_dynamic_blocks() {
     let empty = zlib(&[]);
@@ -41,11 +49,7 @@ fn adler_checksum_matches_full_and_partial_groups() {
         Some(&0xb4d3_5c01_u32.to_be_bytes())
     );
 
-    let mut streaming = ZlibEncoder::new();
-    for chunk in input.chunks(31) {
-        streaming.write(chunk);
-    }
-    assert_eq!(streaming.finish(), encoded);
+    assert_eq!(streamed(&input, 31), encoded);
     roundtrip(&input, &encoded);
 }
 
@@ -57,11 +61,7 @@ fn text_search_is_independent_of_streaming_chunk_boundaries() {
     let encoded = zlib(&input);
     roundtrip(&input, &encoded);
     for chunk in [1, 255, 257, WINDOW - 1, MAX_BLOCK + 1] {
-        let mut streaming = ZlibEncoder::new();
-        for bytes in input.chunks(chunk) {
-            streaming.write(bytes);
-        }
-        assert_eq!(streaming.finish(), encoded);
+        assert_eq!(streamed(&input, chunk), encoded);
     }
 }
 
@@ -76,11 +76,7 @@ fn periodic_blocks_resume_search_with_the_retained_history() {
     let encoded = zlib(&input);
     roundtrip(&input, &encoded);
     for chunk in [1, 17, 256, MAX_BLOCK + 1] {
-        let mut streaming = ZlibEncoder::new();
-        for bytes in input.chunks(chunk) {
-            streaming.write(bytes);
-        }
-        assert_eq!(streaming.finish(), encoded);
+        assert_eq!(streamed(&input, chunk), encoded);
     }
 }
 

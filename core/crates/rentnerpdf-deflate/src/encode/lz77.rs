@@ -4,7 +4,6 @@ use super::{Frequencies, Token};
 
 pub(super) const MAX_MATCH: u16 = 258;
 
-const HASH_BYTES: usize = 4;
 const MAX_HASH_BITS: u32 = 15;
 const LARGE_BINARY_HASH_BITS: u32 = 17;
 const MAX_CHAIN: usize = 48;
@@ -58,7 +57,7 @@ impl MatchFinder {
         }
         self.previous_mask = history - 1;
         self.origin = 0;
-        self.hash_shift = u32::BITS - hash_bits;
+        self.hash_shift = u64::BITS - hash_bits;
         self.period = None;
     }
 
@@ -85,19 +84,9 @@ impl MatchFinder {
             tokens.clear();
             Frequencies::new()
         } else {
-            if self.period.is_some() {
-                // Periodic blocks left the dictionary untouched. Relink the
-                // retained history before using it again.
-                self.origin = base;
-                self.heads.fill(0);
-                if self.text {
-                    self.insert_range::<8, 1>(input, 0..start.saturating_sub(7), base);
-                } else {
-                    self.insert_range::<4, 1>(input, 0..start.saturating_sub(3), base);
-                }
-            }
             let end = if seed == 0 { input.len() } else { start + seed };
-            self.tokenize_regular(&input[..end], start, base, tokens)
+            let relink = self.period.is_some();
+            self.tokenize_regular(&input[..end], start, base, relink, tokens)
         };
         self.period = period;
         if let Some(period) = period {
@@ -117,12 +106,13 @@ impl MatchFinder {
         input: &[u8],
         start: usize,
         base: u64,
+        relink: bool,
         tokens: &mut Vec<Token>,
     ) -> Frequencies {
         if self.text {
-            self.tokenize_block::<8>(input, start, base, tokens)
+            self.tokenize_block::<8>(input, start, base, relink, tokens)
         } else {
-            self.tokenize_block::<4>(input, start, base, tokens)
+            self.tokenize_block::<4>(input, start, base, relink, tokens)
         }
     }
 
@@ -131,18 +121,29 @@ impl MatchFinder {
         input: &[u8],
         start: usize,
         base: u64,
+        relink: bool,
         tokens: &mut Vec<Token>,
     ) -> Frequencies {
-        let (minimum, max_chain, max_lazy) = if BYTES == 8 {
-            (7, TEXT_MAX_CHAIN, TEXT_MAX_LAZY_LENGTH)
+        let (minimum, max_lazy) = if BYTES == 8 {
+            (7, TEXT_MAX_LAZY_LENGTH)
         } else {
-            (4, MAX_CHAIN, MAX_LAZY_LENGTH)
+            (4, MAX_LAZY_LENGTH)
         };
+        let max_chain = chain_limit(BYTES);
         tokens.clear();
         let mut stats = Frequencies::new();
 
-        // Reinsert the history positions whose lookahead crossed the block edge.
-        self.insert_range::<BYTES, 1>(input, start.saturating_sub(BYTES - 1)..start, base);
+        // Reinsert the history positions whose lookahead crossed the block
+        // edge. Periodic blocks left the dictionary untouched: relink all of
+        // the retained history before using it again.
+        let history = if relink {
+            self.origin = base;
+            self.heads.fill(0);
+            0
+        } else {
+            start.saturating_sub(BYTES - 1)
+        };
+        self.insert_range::<BYTES, 1>(input, history..start, base);
 
         let mut position = start;
         let mut pending = None;
@@ -214,14 +215,15 @@ impl MatchFinder {
     fn hash<const BYTES: usize>(&self, bytes: &[u8; BYTES]) -> usize {
         let mut word = [0; 8];
         word[..BYTES].copy_from_slice(bytes);
-        if BYTES == 8 {
-            // Read eight bytes at once, but key on seven so a seven-byte
-            // match still reaches its chain.
-            let key = u64::from_be_bytes(word) & !0xff;
-            (key.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (self.hash_shift + 32)) as usize
+        let word = u64::from_be_bytes(word);
+        // Read eight text bytes at once, but key on seven so a seven-byte
+        // match still reaches its chain.
+        let (key, multiplier) = if BYTES == 8 {
+            (word & !0xff, 0x9e37_79b9_7f4a_7c15)
         } else {
-            (u64::from_be_bytes(word).wrapping_mul(0x1e35_a7bd) >> (self.hash_shift + 32)) as usize
-        }
+            (word, 0x1e35_a7bd)
+        };
+        (key.wrapping_mul(multiplier) >> self.hash_shift) as usize
     }
 
     fn insert_range<const BYTES: usize, const STEP: usize>(
@@ -261,6 +263,9 @@ impl MatchFinder {
         self.heads[hash] = first + (count - 1) as u16;
     }
 
+    /// Rebases the heads when `start..end` would not fit them and returns
+    /// the head value of `start`.
+    #[inline]
     fn prepare_range(&mut self, start: u64, end: u64) -> u16 {
         if end - 1 - self.origin >= u64::from(u16::MAX) {
             self.rebase(start - WINDOW as u64);
@@ -270,10 +275,7 @@ impl MatchFinder {
 
     #[inline]
     fn insert(&mut self, position: u64, hash: usize) -> u16 {
-        if position - self.origin >= u64::from(u16::MAX) {
-            self.rebase(position - WINDOW as u64);
-        }
-        let current = (position - self.origin + 1) as u16;
+        let current = self.prepare_range(position, position + 1);
         let slot = position as usize & self.previous_mask;
         self.insert_at(current, hash, slot)
     }
@@ -311,11 +313,7 @@ impl MatchFinder {
         distance: u16,
         mut best: usize,
     ) -> Option<Match> {
-        let max_chain = if BYTES == 8 {
-            TEXT_MAX_CHAIN
-        } else {
-            MAX_CHAIN
-        };
+        let max_chain = chain_limit(BYTES);
         let mut distance = usize::from(distance);
         if distance > WINDOW {
             return None;
@@ -354,10 +352,15 @@ impl MatchFinder {
                     if mismatch != 0 {
                         mismatch.trailing_zeros() as usize / 8
                     } else {
-                        match_length(source, target, 8)
+                        match_length(source, target)
                     }
                 } else {
-                    match_length(source, target, 0)
+                    // Fewer than eight bytes remain at the end of the input.
+                    source
+                        .iter()
+                        .zip(target)
+                        .take_while(|(left, right)| left == right)
+                        .count()
                 };
                 if length > best {
                     best = length;
@@ -393,42 +396,33 @@ fn replace_head(head: &mut u16, current: u16) -> u16 {
     }
 }
 
-fn match_length(source: &[u8], target: &[u8], matched: usize) -> usize {
-    if matched == 0 {
-        let (Some(left), Some(right)) = (source.first_chunk::<4>(), target.first_chunk::<4>())
-        else {
-            return 0;
-        };
-        let mismatch = u32::from_le_bytes(*left) ^ u32::from_le_bytes(*right);
-        if mismatch != 0 {
-            return mismatch.trailing_zeros() as usize / 8;
-        }
+const fn chain_limit(key_bytes: usize) -> usize {
+    if key_bytes == 8 {
+        TEXT_MAX_CHAIN
+    } else {
+        MAX_CHAIN
     }
-    let (source_words, _) = source[matched..].as_chunks::<8>();
-    let (target_words, tail) = target[matched..].as_chunks::<8>();
+}
+
+/// Extends a match whose first eight bytes are equal. Both slices have the
+/// same length.
+fn match_length(source: &[u8], target: &[u8]) -> usize {
+    let (source_words, _) = source[8..].as_chunks::<8>();
+    let (target_words, tail) = target[8..].as_chunks::<8>();
     for (index, (left, right)) in source_words.iter().zip(target_words).enumerate() {
         let mismatch = u64::from_le_bytes(*left) ^ u64::from_le_bytes(*right);
         if mismatch != 0 {
-            return matched + 8 * index + mismatch.trailing_zeros() as usize / 8;
+            return 8 + 8 * index + mismatch.trailing_zeros() as usize / 8;
         }
     }
-    if tail.is_empty() {
-        return target.len();
-    }
-
     // Read a full word at the end, overlapping bytes already compared.
-    if let (Some(left), Some(right)) = (source.last_chunk::<8>(), target.last_chunk::<8>()) {
+    if !tail.is_empty()
+        && let (Some(left), Some(right)) = (source.last_chunk::<8>(), target.last_chunk::<8>())
+    {
         let mismatch = u64::from_le_bytes(*left) ^ u64::from_le_bytes(*right);
         return target.len() - 8 + mismatch.trailing_zeros() as usize / 8;
     }
-    if let (Some(left), Some(right)) = (
-        source.last_chunk::<HASH_BYTES>(),
-        target.last_chunk::<HASH_BYTES>(),
-    ) {
-        let mismatch = u32::from_le_bytes(*left) ^ u32::from_le_bytes(*right);
-        return target.len() - HASH_BYTES + mismatch.trailing_zeros() as usize / 8;
-    }
-    HASH_BYTES
+    target.len()
 }
 
 fn is_text(input: &[u8]) -> bool {

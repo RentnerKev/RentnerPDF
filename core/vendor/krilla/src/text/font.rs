@@ -109,7 +109,7 @@ impl StandardFont {
 pub struct Font(Arc<Prehashed<Repr>>);
 
 pub(crate) struct FontSubset {
-    pub(crate) deflated: Vec<u8>,
+    pub(crate) deflated: Box<[u8]>,
     pub(crate) bbox: Rect,
     pub(crate) glyph_count: u32,
 }
@@ -199,7 +199,7 @@ impl Font {
     pub(crate) fn subset(
         &self,
         glyphs: &GlyphRemapper,
-        build: impl FnOnce() -> KrillaResult<FontSubset>,
+        build: fn(&Font, &GlyphRemapper) -> KrillaResult<FontSubset>,
     ) -> KrillaResult<Arc<FontSubset>> {
         let cache = || self.0.subset.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(entry) = cache().as_ref() {
@@ -208,10 +208,10 @@ impl Font {
             }
         }
 
-        let subset = Arc::new(build()?);
+        let subset = Arc::new(build(self, glyphs)?);
         // Keep one small result with this font instance. Subsetting runs
         // outside the lock so unrelated renders can make progress.
-        if glyphs.num_gids() <= 1024 && subset.deflated.capacity() <= 64 * 1024 {
+        if glyphs.num_gids() <= 1024 && subset.deflated.len() <= 64 * 1024 {
             *cache() = Some(CachedSubset {
                 mapping: glyphs.remapped_gids().collect(),
                 subset: Arc::clone(&subset),
