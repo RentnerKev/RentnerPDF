@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import {
+    basename,
+    dirname,
+    isAbsolute,
+    join,
+    relative,
+    resolve,
+    sep,
+} from 'node:path'
 
 export const wasmTarget = 'wasm32-unknown-unknown'
 export const cargoMessages = '--message-format=json-render-diagnostics'
@@ -60,20 +68,22 @@ export function collectCargoInputs(
         throw new Error(`Missing Cargo build output for ${binding}`)
 
     // Both builds pass --target, even for the host triple. Cargo puts target
-    // libraries in <target>/<profile>/deps and host tools in <profile>/deps.
+    // libraries below <target>/<profile> and host tools below <profile>:
+    // in deps/ before Cargo 1.100, in build/<crate>/<hash>/out/ since.
     const directory = dirname(resolve(binary))
     const target = basename(dirname(directory))
     const profileDirectory = basename(directory)
     const profile = profileDirectory === 'debug' ? 'dev' : profileDirectory
-    const deps = join(directory, 'deps')
+    const inTargetProfile = (file: string): boolean => {
+        const path = relative(directory, resolve(file))
+        return path !== '' && !path.startsWith('..') && !isAbsolute(path)
+    }
     const crates = new Map<string, string[]>()
     for (const artifact of artifacts) {
         if (
             artifact !== engine &&
             (!artifact.target.kind.some((kind) => libraryKinds.has(kind)) ||
-                !artifact.filenames.some(
-                    (file) => dirname(resolve(file)) === deps,
-                ))
+                !artifact.filenames.some(inTargetProfile))
         )
             continue
         const id = portablePackageId(
