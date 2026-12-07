@@ -21,6 +21,7 @@ import {
     legalFiles,
     nativeTarget,
     nativePackageManifest,
+    packedArtifacts,
     releasePackageManifest,
     thirdPartyNoticesFile,
     validRootManifest,
@@ -28,7 +29,7 @@ import {
 } from './packages.ts'
 import type { PackageIndexEntry, RootManifest } from './Types/packages.types.ts'
 import type { PackageIdentity } from './Types/release.types.ts'
-import { isPackedArtifacts } from './releaseValidation.ts'
+import { isNpmPackOutput } from './releaseValidation.ts'
 
 // Assembles the JavaScript/WASM and available platform packages into one index.
 // It never publishes: publication is a separate, maintainer-approved step.
@@ -81,7 +82,7 @@ function pack(
     destination: string,
     identity: PackageIdentity,
 ): string {
-    const result = parseJson(
+    const output = parseJson(
         command('npm', [
             'pack',
             directory,
@@ -90,9 +91,9 @@ function pack(
             '--ignore-scripts',
             '--json',
         ]),
-        isPackedArtifacts,
+        isNpmPackOutput,
     )
-    return checkedPackedArtifact(result, identity).filename
+    return checkedPackedArtifact(packedArtifacts(output), identity).filename
 }
 
 function assertInside(parent: string, child: string): void {

@@ -1,6 +1,10 @@
 import { isRecord } from '../lib/runtime.ts'
 import { basename } from 'node:path'
-import type { PackageIdentity, PackedArtifact } from './Types/release.types.ts'
+import type {
+    NpmPackOutput,
+    PackageIdentity,
+    PackedArtifact,
+} from './Types/release.types.ts'
 import type {
     NativeTarget,
     PackageIndexEntry,
@@ -242,6 +246,10 @@ export function validPackageIndex(
         new Set(value.map((entry) => entry.name)).size === value.length &&
         new Set(value.map((entry) => entry.version)).size === 1
     )
+}
+
+export function packedArtifacts(output: NpmPackOutput): PackedArtifact[] {
+    return Array.isArray(output) ? output : Object.values(output)
 }
 
 export function checkedPackedArtifact(
