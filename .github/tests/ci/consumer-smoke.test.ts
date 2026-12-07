@@ -29,9 +29,22 @@ test('omitted and foreign optional packages exercise auto and forced native', ()
 
 test('pins the package manager versions', () => {
     expect(installCommand('npm')[0]).toBe('npm')
-    expect(installCommand('pnpm')[1]).toMatch(/^pnpm@\d+\.\d+\.\d+$/)
-    expect(installCommand('yarn')[1]).toMatch(/^yarn@\d+\.\d+\.\d+$/)
+    for (const manager of ['pnpm', 'yarn'] as const) {
+        expect(installCommand(manager)).toEqual([
+            'npm',
+            'exec',
+            '--yes',
+            expect.stringMatching(/^--package=corepack@\d+\.\d+\.\d+$/),
+            '--',
+            'corepack',
+            expect.stringMatching(
+                new RegExp(`^${manager}@\\d+\\.\\d+\\.\\d+$`),
+            ),
+            'install',
+        ])
+    }
     expect(installCommand('npm', true)).toContain('--omit=optional')
+    expect(installCommand('pnpm', true)).toContain('--no-optional')
     expect(installCommand('bun', true)).toContain('--omit=optional')
 })
 

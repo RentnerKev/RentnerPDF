@@ -56,7 +56,7 @@ permissions:
 
 env:
     BUN_VERSION: 1.4.5
-    NODE_VERSION: '24'
+    NODE_VERSION: '26'
     CARGO_TERM_COLOR: always
     SOURCE_COMMIT: ${{ inputs.commit || github.sha }}
 
@@ -120,7 +120,7 @@ jobs:
               if: matrix.zig
               uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
               with:
-                  version: 0.15.2
+                  version: 0.17.1
                   use-cache: ${{ github.event_name != 'release' }}
                   cache-key: ${{ matrix.target }}
 
@@ -318,12 +318,12 @@ jobs:
                       host: ubuntu-latest
                       managers: npm pnpm
                       runtimes: node
-                      docker: node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+                      docker: node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
                     - target: linux-arm64-musl
                       host: ubuntu-24.04-arm
                       managers: npm pnpm
                       runtimes: node
-                      docker: node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+                      docker: node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
                     - target: win32-x64-msvc
                       host: windows-latest
                       managers: npm pnpm yarn bun

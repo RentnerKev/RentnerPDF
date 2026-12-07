@@ -55,3 +55,73 @@ test('records the features from target artifacts even when the host builds the s
         ],
     })
 })
+
+test('records target libraries from the build-dir layout of Cargo 1.100', () => {
+    const core = resolve('core')
+    const target = 'wasm32-unknown-unknown'
+    const output = join(core, 'target', target, 'wasm-release')
+    const host = join(core, 'target', 'wasm-release', 'build')
+    const binding = 'rentnerpdf_wasm'
+    const crate =
+        'registry+https://github.com/rust-lang/crates.io-index#example@1.2.3'
+    const library = {
+        reason: 'compiler-artifact',
+        package_id: crate,
+        manifest_path: 'registry/example/Cargo.toml',
+        target: { name: 'example', kind: ['lib'] },
+        filenames: [
+            join(
+                output,
+                'build',
+                'example',
+                '0123abcd',
+                'out',
+                'libexample.rlib',
+            ),
+        ],
+        features: ['std'],
+    }
+    const messages = [
+        library,
+        {
+            ...library,
+            package_id: `${crate}-build`,
+            target: { name: 'build_helper', kind: ['lib'] },
+            filenames: [
+                join(
+                    host,
+                    'build_helper',
+                    '4567cdef',
+                    'out',
+                    'libbuild_helper.rlib',
+                ),
+            ],
+            features: [],
+        },
+        {
+            ...library,
+            package_id: 'path+file:///build/rentnerpdf-wasm#1.1.0',
+            manifest_path: join(
+                core,
+                'crates',
+                'rentnerpdf-wasm',
+                'Cargo.toml',
+            ),
+            target: { name: binding, kind: ['cdylib'] },
+            filenames: [join(output, `${binding}.wasm`)],
+            features: [],
+        },
+    ]
+        .map((value) => JSON.stringify(value))
+        .join('\n')
+
+    expect(collectCargoInputs(core, messages, binding)).toEqual({
+        binary: join(output, `${binding}.wasm`),
+        target,
+        profile: 'wasm-release',
+        crates: [
+            ['path:crates/rentnerpdf-wasm/Cargo.toml', []],
+            [crate, ['std']],
+        ],
+    })
+})
