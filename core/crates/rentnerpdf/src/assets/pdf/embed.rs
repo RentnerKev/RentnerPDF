@@ -1,33 +1,17 @@
-//! Validates the objects hayro-write copies when it embeds a page.
+//! Preflights the objects copied into an imported PDF page.
 
 use std::collections::HashSet;
 
 use hayro_syntax::Pdf;
-use hayro_syntax::object::dict::keys::{
-    AF, GROUP, LAST_MODIFIED, LENGTH, METADATA, OC, OPI, PIECE_INFO, PT_DATA, REF, STRUCT_PARENT,
-    STRUCT_PARENTS,
-};
+use hayro_syntax::object::dict::keys::{GROUP, LENGTH};
 use hayro_syntax::object::{Dict, MaybeRef, ObjRef, Object};
 use hayro_syntax::page::Page;
+use krilla::pdf::{import_dict_key, import_resources};
 
 use super::decode::Refusal;
 use super::lexer::Span;
 use super::meter::Meter;
 use super::model::ParseWork;
-
-// hayro-write 0.9 omits these metadata keys from objects it copies.
-const IGNORED: &[&[u8]] = &[
-    METADATA,
-    STRUCT_PARENT,
-    OC,
-    AF,
-    PT_DATA,
-    REF,
-    LAST_MODIFIED,
-    PIECE_INFO,
-    STRUCT_PARENTS,
-    OPI,
-];
 
 #[inline(never)]
 pub(super) fn check_page<'a>(
@@ -43,16 +27,7 @@ pub(super) fn check_page<'a>(
         seen: HashSet::new(),
         pending: Vec::new(),
     };
-    let resources = page.resources();
-    for dict in [
-        &resources.ext_g_states,
-        &resources.shadings,
-        &resources.patterns,
-        &resources.x_objects,
-        &resources.color_spaces,
-        &resources.fonts,
-        &resources.properties,
-    ] {
+    for (_, dict) in import_resources(page.resources()) {
         check.container(dict.data())?;
         check.dictionary(dict, |_| true)?;
     }
@@ -88,7 +63,7 @@ impl<'a> CopyCheck<'a, '_> {
                 Object::Stream(stream) => {
                     let dict = stream.dict();
                     self.container(dict.data())?;
-                    self.dictionary(dict, |key| key != LENGTH && !IGNORED.contains(&key))?;
+                    self.dictionary(dict, |key| key != LENGTH && import_dict_key(key))?;
                 }
                 object => {
                     match &object {
@@ -115,7 +90,7 @@ impl<'a> CopyCheck<'a, '_> {
             }
             MaybeRef::NotRef(Object::Stream(_)) => return Err(Refusal::DirectStream),
             MaybeRef::NotRef(Object::Dict(dict)) => {
-                self.dictionary(&dict, |key| !IGNORED.contains(&key))?;
+                self.dictionary(&dict, import_dict_key)?;
             }
             MaybeRef::NotRef(Object::Array(array)) => {
                 self.meter.charge_bytes(array.data().len(), 1)?;

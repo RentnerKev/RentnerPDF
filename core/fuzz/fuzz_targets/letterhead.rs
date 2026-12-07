@@ -1,5 +1,5 @@
 //! Letterhead PDFs: hayro-syntax's parser and the page copy through
-//! hayro-write must never panic or fail with an internal error (seeds:
+//! the page importer must never panic or fail with an internal error (seeds:
 //! `fixtures/pdf`).
 #![no_main]
 

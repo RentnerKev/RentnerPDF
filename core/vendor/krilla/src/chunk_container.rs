@@ -389,8 +389,8 @@ impl Visit for EmbeddedPdfChunk {
         // Now, we have a chunk that contains everything we need to fully embed the PDF, including
         // the pages we wanted to extract into, as well as all their dependencies. The
         // problem is: during the document creation, we already assigned references to the
-        // pages (stored in `SerializerContex::page_infos`), but `hayro_write` created new references
-        // for those (stored in `result.root_refs`).
+        // pages in `SerializeContext::page_infos`. The deferred import assigns
+        // its own references within the chunk.
 
         // Because of this, embedded PDF chunks will be renumbered twice: First, we preprocess the
         // chunk such that page/XObjects are reassigned their original references from the serialize
