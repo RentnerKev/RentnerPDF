@@ -474,7 +474,6 @@ name = "krilla"
 version = "0.8.2"
 dependencies = [
  "bumpalo",
- "crc32fast",
  "hayro-write",
  "image-webp",
  "indexmap",
