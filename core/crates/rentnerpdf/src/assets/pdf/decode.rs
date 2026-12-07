@@ -15,7 +15,7 @@
 use std::borrow::Cow;
 
 use hayro_syntax::object::{FromBytes, Stream};
-use rentnerpdf_deflate::{InflateError, PdfInflate, inflate_pdf_with_layout};
+use rentnerpdf_deflate::{InflateError, inflate_pdf};
 
 use super::meter::{Exceeded, Meter};
 
@@ -206,7 +206,7 @@ pub(super) fn measure(
                 output.extend_from_slice(bytes);
                 Ok(())
             })
-            .map(|report| (!report.requires_replay).then_some(output))
+            .map(|()| Some(output))
         } else {
             measure_filter(&input, filter, params, &mut |bytes| {
                 Ok(meter.charge_bytes(bytes, 1)?)
@@ -221,7 +221,7 @@ pub(super) fn measure(
             }
             Ok(None) => {}
             Err(Stop::Exceeded) => return Err(Refusal::Budget),
-            // The lenient Flate fallback may read beyond the decoded prefix.
+            // Keep the conservative charge when the exact expansion is unavailable.
             Err(Stop::Irregular) => meter.charge_bytes(input.len(), filter.ratio())?,
         }
         let expanded = meter.used() - before;
@@ -285,14 +285,13 @@ fn replay(raw: &[u8], filter: Filter, params: Params) -> Option<Vec<u8>> {
         .map(Cow::into_owned)
 }
 
-fn measure_flate(
-    input: &[u8],
-    emit: impl FnMut(&[u8]) -> Result<(), Stop>,
-) -> Result<PdfInflate<'_>, Stop> {
-    inflate_pdf_with_layout(input, emit).map_err(|error| match error {
-        InflateError::Invalid => Stop::Irregular,
-        InflateError::Output(stop) => stop,
-    })
+fn measure_flate(input: &[u8], emit: impl FnMut(&[u8]) -> Result<(), Stop>) -> Result<(), Stop> {
+    inflate_pdf(input, emit)
+        .map(|_| ())
+        .map_err(|error| match error {
+            InflateError::Invalid => Stop::Irregular,
+            InflateError::Output(stop) => stop,
+        })
 }
 
 fn measure_filter(
@@ -306,7 +305,7 @@ fn measure_filter(
         Filter::Ascii85 => Box::new(Ascii85::default()),
         Filter::RunLength => Box::new(RunLength::default()),
         Filter::Lzw => Box::new(Lzw::new(params.early_change)),
-        Filter::Flate => return measure_flate(input, |bytes| emit(bytes.len())).map(|_| ()),
+        Filter::Flate => return measure_flate(input, |bytes| emit(bytes.len())),
         // Excluded by `measure`.
         Filter::Crypt | Filter::Image => return Ok(()),
     };
@@ -792,11 +791,10 @@ mod tests {
     }
 
     #[test]
-    fn materialized_multiblock_flate_replays_only_incompatible_layouts() {
+    fn materialized_multiblock_flate_matches_the_pdf_filter() {
         let stored_then_fixed = b"\x00\x01\x00\xfe\xffA\x8b\x00\x00";
-        // The dynamic block has a 15-bit maximum and a one-bit end code.
-        // Hayro's safe reader can prefetch the remaining raw fixed block or
-        // the length bytes of a following stored block during that lookup.
+        // A 15-bit maximum with a one-bit end symbol exercises the alignment
+        // between a dynamic block and a following fixed or stored block.
         let dynamic_then_fixed = b"\x04\xe0\x81\x92\x24\x49\x92\x24\xc9\x12\x8b\x9a\x47\x56\xcf\xde\x7b\xff\xff\xb9\x08\x65\x11\x00";
         let dynamic_then_stored = b"\x04\xe0\x81\x92\x24\x49\x92\x24\xc9\x12\x8b\x9a\x47\x56\xcf\xde\x7b\xff\xff\xb9\x08\x25\x03\x00\xfc\xffabc";
         let zlib = [
@@ -807,20 +805,18 @@ mod tests {
         .concat();
         let params = Params::default();
         let chain = [(Filter::Flate, params)];
-        for (raw, bytes, requires_replay) in [
-            (stored_then_fixed.as_slice(), b"AX".as_slice(), false),
-            (dynamic_then_fixed, b"\0\0X", true),
-            (dynamic_then_stored, b"\0\0abc", true),
-            (zlib.as_slice(), b"\0\0X", false),
+        for (raw, bytes) in [
+            (stored_then_fixed.as_slice(), b"AX".as_slice()),
+            (dynamic_then_fixed, b"\0\0X"),
+            (dynamic_then_stored, b"\0\0abc"),
+            (zlib.as_slice(), b"\0\0X"),
         ] {
             let mut decoded = Vec::new();
             let result = measure_flate(raw, |chunk| {
                 decoded.extend_from_slice(chunk);
                 Ok(())
             });
-            assert!(
-                matches!(result, Ok(report) if report.requires_replay == requires_replay && report.remaining.is_empty())
-            );
+            assert_eq!(result, Ok(()));
             assert_eq!(decoded, bytes);
 
             let work = (raw.len() * 2 + bytes.len()) as u64;

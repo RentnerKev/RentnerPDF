@@ -73,6 +73,29 @@ fn truncated_streams_and_bad_trailers_keep_the_decoded_prefix() {
 }
 
 #[test]
+fn pdf_import_accepts_an_old_trailer_after_a_complete_stream() {
+    let mut stale = ZLIB.to_vec();
+    *stale.last_mut().expect("checksum byte") ^= 1;
+    for input in [&ZLIB[..ZLIB.len() - 4], &stale] {
+        let mut decoded = Vec::new();
+        assert_eq!(
+            super::pdf_compat(input, |bytes| {
+                decoded.extend_from_slice(bytes);
+                Ok::<_, Infallible>(())
+            }),
+            Ok(END),
+        );
+        assert_eq!(decoded, b"abc");
+        assert_eq!(collect(input).0, Err(InflateError::Invalid));
+    }
+
+    assert_eq!(
+        super::pdf_compat(&ZLIB[..ZLIB.len() - 5], |_| Ok::<_, Infallible>(())),
+        Err(InflateError::Invalid),
+    );
+}
+
+#[test]
 fn meters_zlib_across_windows_and_stops_when_a_chunk_is_refused() {
     let data: Vec<u8> = (0..2_700)
         .flat_map(|line| format!("BT ({line}) Tj ET\n").into_bytes())

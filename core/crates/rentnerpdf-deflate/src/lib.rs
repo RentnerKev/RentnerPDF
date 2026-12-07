@@ -7,8 +7,8 @@ mod inflate;
 
 pub use encode::{ZlibEncoder, zlib as encode_zlib};
 pub use inflate::{
-    InflateError, PdfInflate, pdf as inflate_pdf, pdf_with_layout as inflate_pdf_with_layout,
-    raw as inflate_raw, zlib as inflate_zlib,
+    InflateError, pdf as inflate_pdf, pdf_compat as inflate_pdf_compat, raw as inflate_raw,
+    zlib as inflate_zlib,
 };
 
 const WINDOW: usize = 32 * 1024;
