@@ -143,6 +143,25 @@ fn png_preserves_16_bit_grayscale_and_alpha() {
 }
 
 #[test]
+fn png_rejects_a_bad_chunk_crc_with_intact_zlib_data() {
+    let mut info = png::Info::with_size(1, 1);
+    info.color_type = png::ColorType::Rgba;
+    let mut image = png(info, &encode_zlib(&[0, 1, 2, 3, 4]));
+    let idat = image
+        .windows(4)
+        .position(|bytes| bytes == b"IDAT")
+        .expect("IDAT");
+    let len = u32::from_be_bytes(image[idat - 4..idat].try_into().unwrap()) as usize;
+    image[idat + 4 + len] ^= 1;
+    let error = common::render(
+        r#"{"v":1,"pages":[{"children":[{"t":"image","asset":0}]}]}"#,
+        vec![image],
+    )
+    .expect_err("invalid PNG chunk CRC");
+    common::assert_error(&error, ErrorCode::UnsupportedImage, "pages[0].children[0]");
+}
+
+#[test]
 fn png_rejects_bad_zlib_checksums_and_incomplete_rows() {
     let rows = [0, 1, 2, 3, 4];
     let mut bad_checksum = encode_zlib(&rows);
