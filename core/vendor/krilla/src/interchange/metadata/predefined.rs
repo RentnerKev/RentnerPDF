@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use xmp_writer::Namespace as XmpNamespace;
+use super::writer::Namespace as XmpNamespace;
 
 use super::xmp::{
     Namespace, PredefinedStruct, PropertyDescription, Schema, SimpleType, StructType, ValueType,
@@ -26,7 +26,7 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
 
         vec![
             schema(
-                XmpNamespace::DublinCore,
+                XmpNamespace::DUBLIN_CORE,
                 &[
                     (
                         "title",
@@ -52,7 +52,7 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
                 ],
             ),
             schema(
-                XmpNamespace::Xmp,
+                XmpNamespace::XMP,
                 &[
                     (
                         "CreatorTool",
@@ -72,7 +72,7 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
                 ],
             ),
             schema(
-                XmpNamespace::XmpMedia,
+                XmpNamespace::XMP_MEDIA,
                 &[
                     (
                         "InstanceID",
@@ -102,7 +102,7 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
                 ],
             ),
             schema(
-                XmpNamespace::XmpPaged,
+                XmpNamespace::XMP_PAGED,
                 &[(
                     "NPages",
                     Integer.into(),
@@ -110,7 +110,7 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
                 )],
             ),
             schema(
-                XmpNamespace::AdobePdf,
+                XmpNamespace::ADOBE_PDF,
                 &[
                     (
                         "Keywords",
@@ -131,7 +131,7 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
                 ],
             ),
             schema(
-                XmpNamespace::PdfAId,
+                XmpNamespace::PDF_A_ID,
                 &[
                     (
                         "part",
@@ -153,7 +153,7 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
                 ],
             ),
             schema(
-                XmpNamespace::PdfUAId,
+                XmpNamespace::PDF_UA_ID,
                 &[
                     (
                         "part",
@@ -178,11 +178,11 @@ pub(super) fn managed_schemas() -> &'static [Schema] {
 /// The prefix of the managed property `name` in `uri`, if it is one.
 pub(super) fn managed_prefix(uri: &str, name: &str) -> Option<&'static str> {
     const PDFA_EXTENSION_NAMESPACES: [XmpNamespace; 5] = [
-        XmpNamespace::PdfAExtension,
-        XmpNamespace::PdfASchema,
-        XmpNamespace::PdfAProperty,
-        XmpNamespace::PdfAType,
-        XmpNamespace::PdfAField,
+        XmpNamespace::PDF_A_EXTENSION,
+        XmpNamespace::PDF_A_SCHEMA,
+        XmpNamespace::PDF_A_PROPERTY,
+        XmpNamespace::PDF_A_TYPE,
+        XmpNamespace::PDF_A_FIELD,
     ];
 
     managed_schemas()

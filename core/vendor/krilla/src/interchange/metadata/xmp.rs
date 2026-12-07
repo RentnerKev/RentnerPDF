@@ -24,7 +24,7 @@
 //!
 //! ## Predefined schemas
 //!
-//! If a namespace URI matches a schema known to xmp-writer,
+//! If a namespace URI matches a known schema,
 //! properties are written under that schema's canonical prefix, and the
 //! namespace's prefix is ignored. Such a namespace can't be used to
 //! redefine properties of the predefined schema.
@@ -50,27 +50,15 @@ use super::DateTime;
 pub struct Namespace {
     prefix: Arc<str>,
     uri: Arc<str>,
-    escaped_uri: Arc<str>,
 }
 
 impl Namespace {
     /// Create a new namespace with the given prefix (e.g. `"fx"`) and URI
     /// (e.g. `"urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"`).
     pub fn new(prefix: impl Into<Arc<str>>, uri: impl Into<Arc<str>>) -> Self {
-        let uri = uri.into();
-        let escaped_uri = if uri.contains(['&', '<', '"']) {
-            uri.replace('&', "&amp;")
-                .replace('<', "&lt;")
-                .replace('"', "&quot;")
-                .into()
-        } else {
-            uri.clone()
-        };
-
         Self {
             prefix: prefix.into(),
-            uri,
-            escaped_uri,
+            uri: uri.into(),
         }
     }
 
@@ -82,10 +70,6 @@ impl Namespace {
     /// The URI of the namespace.
     pub fn uri(&self) -> &str {
         &self.uri
-    }
-
-    pub(crate) fn escaped_uri(&self) -> &str {
-        &self.escaped_uri
     }
 
     /// Create a property in this namespace.
