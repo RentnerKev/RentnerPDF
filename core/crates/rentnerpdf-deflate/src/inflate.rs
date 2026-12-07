@@ -80,33 +80,60 @@ pub struct PdfInflate<'a> {
 /// The callback follows the same contract as [`pdf`].
 pub fn pdf_with_layout<E>(
     input: &[u8],
-    mut emit: impl FnMut(&[u8]) -> Result<(), E>,
+    emit: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<PdfInflate<'_>, InflateError<E>> {
+    if let Some((cmf, payload)) = zlib_payload(input) {
+        decode_zlib(cmf, payload, emit)
+    } else {
+        decode(input, emit)
+    }
+}
+
+/// Decodes a zlib stream, checking its wrapper and Adler-32 checksum, and
+/// returns the unconsumed suffix. The callback follows the raw decoder's
+/// contract and can bound decompressed output.
+pub fn zlib<E>(
+    input: &[u8],
+    emit: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<&[u8], InflateError<E>> {
+    let (cmf, payload) = zlib_payload(input).ok_or(Invalid)?;
+    decode_zlib(cmf, payload, emit).map(|result| result.remaining)
+}
+
+fn zlib_payload(input: &[u8]) -> Option<(u8, &[u8])> {
     match input {
         [cmf, flg, rest @ ..]
             if cmf & 0x0f == 8
                 && flg & 0x20 == 0
                 && u16::from_be_bytes([*cmf, *flg]).is_multiple_of(31) =>
         {
-            if cmf >> 4 > 7 {
-                return Err(InflateError::Invalid);
-            }
-            let mut adler = Adler32::new();
-            let decoded = decode(rest, |bytes| {
-                adler.update(bytes);
-                emit(bytes)
-            })?;
-            let (trailer, rest) = decoded.remaining.split_first_chunk::<4>().ok_or(Invalid)?;
-            if u32::from_be_bytes(*trailer) != adler.checksum() {
-                return Err(InflateError::Invalid);
-            }
-            Ok(PdfInflate {
-                remaining: rest,
-                requires_replay: decoded.requires_replay,
-            })
+            Some((*cmf, rest))
         }
-        _ => decode(input, emit),
+        _ => None,
     }
+}
+
+fn decode_zlib<E>(
+    cmf: u8,
+    payload: &[u8],
+    mut emit: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<PdfInflate<'_>, InflateError<E>> {
+    if cmf >> 4 > 7 {
+        return Err(InflateError::Invalid);
+    }
+    let mut adler = Adler32::new();
+    let decoded = decode(payload, |bytes| {
+        adler.update(bytes);
+        emit(bytes)
+    })?;
+    let (trailer, rest) = decoded.remaining.split_first_chunk::<4>().ok_or(Invalid)?;
+    if u32::from_be_bytes(*trailer) != adler.checksum() {
+        return Err(InflateError::Invalid);
+    }
+    Ok(PdfInflate {
+        remaining: rest,
+        requires_replay: decoded.requires_replay,
+    })
 }
 
 fn blocks<E, F: FnMut(&[u8]) -> Result<(), E>>(

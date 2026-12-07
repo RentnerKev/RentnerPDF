@@ -16,7 +16,7 @@ pub use fonts::FontSet;
 use crate::assets::{self, AssetCache};
 use crate::cancel::CancelToken;
 use crate::decode::{decode, decode_markup};
-use crate::diagnostic::WrapDiagnostic;
+use crate::diagnostic::{ImageDiagnostic, WrapDiagnostic};
 use crate::error::{Error, ErrorCode};
 use crate::ir::DataChannel;
 use crate::layout::prepare;
@@ -299,6 +299,8 @@ pub struct RenderOutput {
     /// Why content moved to another page or was forced onto one, in the
     /// order pagination met them.
     pub diagnostics: Vec<WrapDiagnostic>,
+    /// Raster placements, in output page and drawing order.
+    pub image_diagnostics: Vec<ImageDiagnostic>,
 }
 
 /// Renders IR documents to PDF bytes.
@@ -586,12 +588,13 @@ impl Engine {
     /// standard it asks for (PDF/UA-1) and, in `strict` mode, class, style,
     /// role and alt text problems.
     pub fn render<'a>(&self, input: impl Into<RenderInput<'a>>) -> Result<Vec<u8>, Error> {
-        self.render_detailed(input).map(|output| output.pdf)
+        self.render_owned(input.into(), false)
+            .map(|output| output.pdf)
     }
 
     /// Renders like [`Engine::render`] and also returns the page count, the
     /// warnings, such as unknown classes with a "did you mean", and the wrap
-    /// diagnostics ("why did this block move?").
+    /// diagnostics ("why did this block move?") and raster placement details.
     ///
     /// # Errors
     ///
@@ -600,12 +603,19 @@ impl Engine {
         &self,
         input: impl Into<RenderInput<'a>>,
     ) -> Result<RenderOutput, Error> {
-        let mut input = input.into();
+        self.render_owned(input.into(), true)
+    }
+
+    fn render_owned(
+        &self,
+        mut input: RenderInput<'_>,
+        diagnose_images: bool,
+    ) -> Result<RenderOutput, Error> {
         let assets = std::mem::take(&mut input.assets)
             .into_iter()
             .map(Cow::Owned)
             .collect();
-        self.render_input(input, assets)
+        self.render_input(input, assets, diagnose_images)
     }
 
     /// Renders a document with assets borrowed for the duration of this call.
@@ -627,13 +637,15 @@ impl Engine {
             ..RenderInput::new(document)
         };
         let assets = assets.iter().copied().map(Cow::Borrowed).collect();
-        self.render_input(input, assets).map(|output| output.pdf)
+        self.render_input(input, assets, false)
+            .map(|output| output.pdf)
     }
 
     fn render_input<'a>(
         &self,
         input: RenderInput<'a>,
         assets: Vec<Cow<'a, [u8]>>,
+        diagnose_images: bool,
     ) -> Result<RenderOutput, Error> {
         let RenderInput {
             ir,
@@ -714,12 +726,20 @@ impl Engine {
         warnings.append(&mut output.warnings);
         let page_count = output.page_count();
         let diagnostics = std::mem::take(&mut output.diagnostics);
-        let pdf = write(output, text, &assets, &source)?;
+        let mut image_diagnostics = Vec::new();
+        let pdf = write(
+            output,
+            text,
+            &assets,
+            &source,
+            diagnose_images.then_some(&mut image_diagnostics),
+        )?;
         Ok(RenderOutput {
             pdf,
             page_count,
             warnings,
             diagnostics,
+            image_diagnostics,
         })
     }
 }

@@ -24,7 +24,7 @@ default = ["raster-images", "simple-text"]
 # Allow for rendering simple text without having to shape it yourself.
 "simple-text" = ["dep:harfrust"]
 # Allow for adding raster images to your document.
-"raster-images" = ["dep:png", "dep:zune-jpeg", "dep:gif", "dep:image-webp", "dep:crc32fast"]
+"raster-images" = ["dep:image-webp", "dep:crc32fast"]
 # Allow embedding pages from other PDF documents.
 "pdf" = ["dep:hayro-write"]
 
@@ -37,7 +37,6 @@ bumpalo = "3.16.0"
 comemo = { version = "0.5.0", optional = true }
 crc32fast = { version = "1.4.2", optional = true }
 rentnerpdf-deflate = { path = "../../crates/rentnerpdf-deflate" }
-gif = { version = "0.14.2", default-features = false, features = ["std", "raii_no_panic"], optional = true }
 hayro-write = { path = "../hayro-write", version = "0.9.0", optional = true }
 image-webp = { version = "0.2.1", optional = true }
 indexmap = "2.10.0"
@@ -53,8 +52,6 @@ tiny-skia-path = "0.12.0"
 xmlwriter = "0.1.0"
 xmp-writer = { git = "https://github.com/LaurenzV/xmp-writer", rev = "a7be4a596d1c43f032b27ca1ded958b33c8cc038" }
 yoke = { version = "0.8.0", features = ["derive"] }
-png = { version = "0.18.1", optional = true }
-zune-jpeg = { version = "0.5.5", optional = true }
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"

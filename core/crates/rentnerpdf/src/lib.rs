@@ -42,7 +42,7 @@ mod workers;
 mod xml_name;
 
 pub use cancel::CancelToken;
-pub use diagnostic::{WrapDiagnostic, WrapReason};
+pub use diagnostic::{ImageDiagnostic, ImageEmbedding, WrapDiagnostic, WrapReason};
 pub use engine::{
     CacheOptions, Engine, EngineOptions, EngineStats, FontSet, InputFormat, RenderInput,
     RenderOutput, Threads,

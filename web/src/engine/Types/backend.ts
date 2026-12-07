@@ -3,7 +3,7 @@ import type { DataChannel } from '../channel.ts'
 import type { FontFallbackRule } from './engine.ts'
 import type { Limits } from './limits.ts'
 import type { EngineStats } from './render-options.ts'
-import type { RenderWarning } from './render-result.ts'
+import type { ImageDiagnostic, RenderWarning } from './render-result.ts'
 
 /** The engine implementations: the Node-API addon or the WebAssembly build. */
 export type BackendName = 'native' | 'wasm'
@@ -57,12 +57,20 @@ export interface BackendWrapDiagnostic {
     readonly message: string
 }
 
+export interface BackendImageDiagnostic extends Omit<
+    ImageDiagnostic,
+    'source' | 'embedding'
+> {
+    readonly embedding: string
+}
+
 /** A `renderDetailed` result as both bindings return it. */
 export interface BackendRenderResult {
     readonly pdf: Uint8Array
     readonly pageCount: number
     readonly warnings: readonly BackendWarning[]
     readonly diagnostics: readonly BackendWrapDiagnostic[]
+    readonly imageDiagnostics?: readonly BackendImageDiagnostic[]
 }
 
 /**

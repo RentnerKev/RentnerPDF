@@ -4,12 +4,12 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createEngine, RentnerPdfError } from '../../index.ts'
 import type { LimitsInput } from '../../index.ts'
-import { Document, Page, Text } from '../../components/components.ts'
+import { Document, Image, Page, Text } from '../../components/components.ts'
 import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
 import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
-import { notoSans, pdfText } from '../fixtures.ts'
+import { fixture, notoSans, pdfText } from '../fixtures.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
 const engines: WorkerEngine[] = []
@@ -35,6 +35,7 @@ const invoice = (
         <Page size="A5" className="p-8">
             <Text className="text-xl font-bold">Invoice 42</Text>
             <Text className="pading-4">Thank you for your order.</Text>
+            <Image src={fixture('images/rgb.png')} />
         </Page>
     </Document>
 )
@@ -66,6 +67,11 @@ describe('worker engine on WebAssembly', () => {
         expect(Array.from(fromWorker.pdf)).toEqual(Array.from(onPage.pdf))
         expect(fromWorker.pageCount).toBe(onPage.pageCount)
         expect(fromWorker.warnings).toEqual(onPage.warnings)
+        expect(fromWorker.imageDiagnostics).toEqual(onPage.imageDiagnostics)
+        expect(fromWorker.imageDiagnostics).toHaveLength(1)
+        expect(fromWorker.imageDiagnostics[0]?.source?.fileName).toContain(
+            'wasm-worker.test.tsx',
+        )
         expect(fromWorker.warnings[0]?.source?.fileName).toContain(
             'wasm-worker.test.tsx',
         )

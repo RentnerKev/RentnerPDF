@@ -74,6 +74,7 @@ describe('renderMany', () => {
             pageCount: 1,
             warnings: [],
             diagnostics: [],
+            imageDiagnostics: [],
         }
         const blocked = Promise.withResolvers<RenderResult>()
         let started = 0
@@ -133,6 +134,7 @@ describe('renderMany', () => {
                     pageCount: 1,
                     warnings: [],
                     diagnostics: [],
+                    imageDiagnostics: [],
                 }),
             new EngineLifecycle(),
         )
@@ -193,6 +195,7 @@ describe('renderMany', () => {
                     pageCount: 1,
                     warnings: [],
                     diagnostics: [],
+                    imageDiagnostics: [],
                 }),
             new EngineLifecycle(),
         )
@@ -214,6 +217,7 @@ describe('renderMany', () => {
                     pageCount: 1,
                     warnings: [],
                     diagnostics: [],
+                    imageDiagnostics: [],
                 }),
             new EngineLifecycle(),
         )

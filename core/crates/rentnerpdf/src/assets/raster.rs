@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use krilla::Data;
 use krilla::image::Image as PdfImage;
+use krilla::image::ImageEmbedding;
 
 use header::{Format, ImageSize};
 
@@ -155,20 +156,10 @@ pub(super) fn read(
 ) -> Result<RasterImage, Error> {
     let format = header.format;
     let encoded = source.len();
-    let opaque_png = format == Format::Png
-        && matches!(source.get(25), Some(0 | 2 | 3))
-        && source.get(28) == Some(&0)
-        && header::has_bounded_png_metadata(&source);
     let data = Data::from(source);
-    // Let krilla confirm the pass-through path. The estimate includes a
-    // second copy of the encoded payload and slack in its concatenated IDAT.
-    let native_png = opaque_png
-        .then(|| PdfImage::from_png_native(data.clone(), false).ok())
-        .flatten();
-    let passed_through = native_png.is_some();
     // No `/Interpolate`: PDF/A forbids it, and viewers smooth images anyway.
     let pdf = match format {
-        Format::Png => native_png.map_or_else(|| PdfImage::from_png(data, false), Ok),
+        Format::Png => PdfImage::from_png(data, false),
         Format::Jpeg => PdfImage::from_jpeg(data, false),
         Format::Gif => PdfImage::from_gif(data, false),
         Format::Webp => PdfImage::from_webp(data, false),
@@ -184,7 +175,10 @@ pub(super) fn read(
     check_pixels(ImageSize { width, height }, limits.max_image_pixels)?;
     let decoded = match format {
         Format::Jpeg => 0,
-        Format::Png if passed_through => encoded.saturating_mul(2),
+        // Include the concatenated IDAT payload and its allocation slack.
+        Format::Png if matches!(pdf.embedding(), Some((ImageEmbedding::Png, _))) => {
+            encoded.saturating_mul(2)
+        }
         // Up to four 8-bit channels for our normal pixel estimate.
         Format::Png | Format::Gif | Format::Webp => {
             usize::try_from(header.pixels.saturating_mul(4)).unwrap_or(usize::MAX)

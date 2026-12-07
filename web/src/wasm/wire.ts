@@ -66,6 +66,10 @@ export class WireReader {
         )
     }
 
+    hasRemaining(): boolean {
+        return this.#offset < this.#view.byteLength
+    }
+
     #advance(length: number): number {
         const offset = this.#offset
         this.#offset += length

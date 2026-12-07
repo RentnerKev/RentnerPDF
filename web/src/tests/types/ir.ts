@@ -339,6 +339,7 @@ export const result = {
     pageCount: 1,
     warnings: [warning],
     diagnostics: [diagnostic],
+    imageDiagnostics: [],
 } satisfies RenderResult
 
 // Phase 7 names: `className` and `pageIndex` replace `class` and `page`.
