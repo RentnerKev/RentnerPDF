@@ -236,11 +236,13 @@ impl Frequencies {
         stats
     }
 
+    #[inline(always)]
     fn literal(&mut self, byte: u8) -> Token {
         self.literals[usize::from(byte)] += 1;
         Token(u32::from(byte))
     }
 
+    #[inline(always)]
     fn matched(&mut self, length: u16, distance: u16) -> Token {
         let length = length_code(length);
         let distance = distance_code(distance);
@@ -346,6 +348,7 @@ impl Bits {
         self.write_wide(u64::from(value), width);
     }
 
+    #[inline(always)]
     fn write_wide(&mut self, value: u64, width: u8) {
         let shift = self.width;
         self.buffer |= value << shift;
