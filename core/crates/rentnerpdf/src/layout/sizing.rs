@@ -339,6 +339,7 @@ impl BoxTree {
                         // and clamped to the min-content width. Lines break at the
                         // box's final width (a word wider than the box overflows
                         // it), so the height must be measured at that width too.
+                        //
                         // A width-only size query needs no line breaking: Taffy
                         // caches its result for that axis alone, and its own
                         // containers answer it with a zero height as well.

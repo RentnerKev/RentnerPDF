@@ -462,7 +462,7 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<Font
         .data_for_tag(Cff::TAG)
         .map_or(sfnt.as_ref(), |cff| cff.as_bytes());
     Ok(FontSubset {
-        deflated: deflate_encode(program).into_boxed_slice(),
+        deflated: deflate_encode(program),
         bbox: bbox.unwrap_or(global_bbox),
         glyph_count: font.num_glyphs(),
     })

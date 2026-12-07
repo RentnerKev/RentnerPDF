@@ -750,15 +750,15 @@ impl Builder<'_> {
         // between threads.
         let mut jobs = Vec::with_capacity(pending.len());
         let mut order = Vec::new();
-        let reuse = pending
+        let generated = pending
             .iter()
             .filter(|job| job.reuse == ShapeReuse::GeneratedCell)
-            .nth(SHAPE_SHARE_MIN_JOBS - 1)
-            .is_some();
+            .count();
+        let reuse = generated >= SHAPE_SHARE_MIN_JOBS;
         if reuse {
             order.reserve_exact(pending.len());
             let mut scheduled = HashMap::with_capacity_and_hasher(
-                pending.len().min(SHAPE_SHARE_MAX_KEYS),
+                generated.min(SHAPE_SHARE_MAX_KEYS),
                 foldhash::fast::RandomState::default(),
             );
             for job in &pending {
