@@ -1,17 +1,24 @@
 //! Including other PDF files.
 
+mod import;
+
 use std::collections::HashMap;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
-use hayro_write::hayro_syntax::page::Page;
-use hayro_write::hayro_syntax::PdfVersion as HayroPdfVersion;
-use hayro_write::{ExtractionError, ExtractionQuery};
+use hayro_syntax::object::dict::keys::{
+    AF, COLORSPACE, EXT_G_STATE, FONT, LAST_MODIFIED, METADATA, OC, OPI, PATTERN, PIECE_INFO,
+    PROPERTIES, PT_DATA, REF, SHADING, STRUCT_PARENT, STRUCT_PARENTS, XOBJECT,
+};
+use hayro_syntax::object::Dict;
+use hayro_syntax::page::{Page, Resources};
+use hayro_syntax::PdfVersion as HayroPdfVersion;
+use import::{ImportPage, PageImporter};
 use pdf_writer::Ref;
 
-pub use hayro_write::hayro_syntax::Pdf;
+pub use hayro_syntax::Pdf;
 
 use crate::chunk_container::{ChunkContainer, EmbeddedPdfChunk};
 use crate::configure::{PdfVersion, ValidationError};
@@ -20,11 +27,51 @@ use crate::serialize::SerializeContext;
 use crate::surface::Location;
 use crate::util::{Deferred, Prehashed};
 
+/// Maximum direct PDF container nesting accepted by the page importer.
+#[doc(hidden)]
+pub const IMPORT_MAX_NESTING: usize = 128;
+
+/// The resource dictionaries included with an imported page, in output order.
+#[doc(hidden)]
+pub fn import_resources<'r, 'pdf>(
+    resources: &'r Resources<'pdf>,
+) -> [(&'static [u8], &'r Dict<'pdf>); 7] {
+    [
+        (EXT_G_STATE, &resources.ext_g_states),
+        (SHADING, &resources.shadings),
+        (PATTERN, &resources.patterns),
+        (XOBJECT, &resources.x_objects),
+        (COLORSPACE, &resources.color_spaces),
+        (FONT, &resources.fonts),
+        (PROPERTIES, &resources.properties),
+    ]
+}
+
+/// Whether a key in a copied object describes content local to the page.
+#[doc(hidden)]
+pub fn import_dict_key(key: &[u8]) -> bool {
+    !matches!(
+        key,
+        METADATA
+            | STRUCT_PARENT
+            | OC
+            | AF
+            | PT_DATA
+            | REF
+            | LAST_MODIFIED
+            | PIECE_INFO
+            | STRUCT_PARENTS
+            | OPI
+    )
+}
+
 /// An error that can occur when embedding a PDF document.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum PdfError {
     /// A page was requested that doesn't exist.
     InvalidPage(usize),
+    /// A page resource contains invalid PDF data.
+    InvalidResource,
     /// The PDF version of the embedded PDF is not compatible with the version of the PDF
     /// produced by krilla. This happens if the version of the krilla document is lower than
     /// the one of the embedded PDF.
@@ -37,6 +84,7 @@ impl Display for PdfError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             PdfError::InvalidPage(index) => write!(f, "invalid page index {index}"),
+            PdfError::InvalidResource => f.write_str("invalid resource in an imported PDF page"),
             PdfError::VersionMismatch(version) => write!(
                 f,
                 "embedded PDF requires {}, which is newer than the selected PDF version",
@@ -84,10 +132,15 @@ impl PdfDocument {
 #[derive(Default, Debug)]
 pub(crate) struct PdfDocumentInfo {
     counter: u64,
-    query_refs: Vec<Ref>,
     cached_xobjects: HashMap<usize, Ref>,
-    queries: Vec<ExtractionQuery>,
-    locations: Vec<Option<Location>>,
+    requests: Vec<PdfImportRequest>,
+}
+
+#[derive(Debug)]
+struct PdfImportRequest {
+    page: ImportPage,
+    target: Ref,
+    location: Option<Location>,
 }
 
 impl PdfDocumentInfo {
@@ -117,9 +170,11 @@ impl PdfSerializerContext {
         // refs in the page tree.
         let info = self.get_info(document);
 
-        info.query_refs.push(ref_);
-        info.queries.push(ExtractionQuery::new_page(page_index));
-        info.locations.push(location);
+        info.requests.push(PdfImportRequest {
+            page: ImportPage::Page(page_index),
+            target: ref_,
+            location,
+        });
     }
 
     fn get_info(&mut self, document: &PdfDocument) -> &mut PdfDocumentInfo {
@@ -146,9 +201,11 @@ impl PdfSerializerContext {
             return *cached_ref;
         }
 
-        info.query_refs.push(ref_);
-        info.queries.push(ExtractionQuery::new_xobject(page_index));
-        info.locations.push(location);
+        info.requests.push(PdfImportRequest {
+            page: ImportPage::Form(page_index),
+            target: ref_,
+            location,
+        });
 
         info.cached_xobjects.insert(page_index, ref_);
 
@@ -168,22 +225,16 @@ impl PdfSerializerContext {
         entries.sort_by_key(|(_, doc_info)| doc_info.counter);
 
         for (doc, info) in entries {
-            for location in info.locations.iter() {
-                sc.register_validation_error(ValidationError::EmbeddedPDF(*location))
+            for request in &info.requests {
+                sc.register_validation_error(ValidationError::EmbeddedPDF(request.location))
             }
 
             let chunk_settings = sc.chunk_settings();
 
             let deferred_chunk = Deferred::new(move || {
-                // We can't share the serializer context between threads, so each PDF has it's own
-                // reference, and we remap it later in `ChunkContainer`.
-                let mut new_ref = Ref::new(1);
-
-                let first_location = info.locations.iter().flatten().next().cloned();
+                let first_location = info.requests.iter().find_map(|request| request.location);
                 let pdf = doc.pdf();
-
                 let pdf_version = convert_pdf_version(pdf.version());
-
                 if krilla_version < pdf_version {
                     return Err(KrillaError::Pdf(
                         doc.clone(),
@@ -192,38 +243,23 @@ impl PdfSerializerContext {
                     ));
                 }
 
-                let extracted = hayro_write::extract(
-                    pdf,
-                    Box::new(|| new_ref.bump()),
-                    chunk_settings,
-                    &info.queries,
-                );
-                let result = convert_extraction_result(extracted, &doc, first_location.as_ref())?;
-
-                debug_assert_eq!(info.query_refs.len(), result.root_refs.len());
-
-                let mut root_ref_mappings = HashMap::new();
-
-                root_ref_mappings.insert(result.page_tree_parent_ref, page_tree_parent_ref);
-
-                for ((should_ref, extraction_result), location) in info
-                    .query_refs
-                    .iter()
-                    .zip(result.root_refs)
-                    .zip(&info.locations)
-                {
-                    let assigned_ref = convert_extraction_result(
-                        extraction_result,
-                        &doc,
-                        location.clone().as_ref(),
-                    )?;
-
-                    root_ref_mappings.insert(assigned_ref, *should_ref);
+                // Deferred imports assign chunk-local references. ChunkContainer
+                // maps the requested pages and forms to their final references.
+                let mut importer = PageImporter::new(pdf, chunk_settings);
+                let mut root_ref_mappings = HashMap::with_capacity(info.requests.len() + 1);
+                root_ref_mappings.insert(importer.parent(), page_tree_parent_ref);
+                for request in info.requests {
+                    let assigned = importer
+                        .add(request.page)
+                        .map_err(|error| KrillaError::Pdf(doc.clone(), error, request.location))?;
+                    root_ref_mappings.insert(assigned, request.target);
                 }
-
+                let original_chunk = importer
+                    .finish()
+                    .map_err(|error| KrillaError::Pdf(doc.clone(), error, first_location))?;
                 Ok(EmbeddedPdfChunk {
                     root_ref_mappings,
-                    original_chunk: result.chunk,
+                    original_chunk,
                     new_chunk: OnceLock::new(),
                 })
             });
@@ -252,18 +288,4 @@ fn convert_pdf_version(version: HayroPdfVersion) -> PdfVersion {
         HayroPdfVersion::Pdf17 => PdfVersion::Pdf17,
         HayroPdfVersion::Pdf20 => PdfVersion::Pdf20,
     }
-}
-
-fn convert_extraction_result<T>(
-    result: Result<T, ExtractionError>,
-    doc: &PdfDocument,
-    location: Option<&Location>,
-) -> KrillaResult<T> {
-    result.map_err(|e| {
-        let pdf_error = match e {
-            ExtractionError::InvalidPageIndex(i) => PdfError::InvalidPage(i),
-        };
-
-        KrillaError::Pdf(doc.clone(), pdf_error, location.cloned())
-    })
 }

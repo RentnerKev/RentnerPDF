@@ -178,16 +178,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hayro-write"
-version = "0.9.0"
-dependencies = [
- "hayro-syntax",
- "pdf-writer",
- "rentnerpdf-deflate",
- "rustc-hash",
-]
-
-[[package]]
 name = "image-webp"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -228,7 +218,7 @@ name = "krilla"
 version = "0.8.2"
 dependencies = [
  "bumpalo",
- "hayro-write",
+ "hayro-syntax",
  "image-webp",
  "indexmap",
  "pdf-writer",

@@ -264,7 +264,7 @@ fn letterhead_fonts_must_be_embedded() {
 #[test]
 fn documents_without_a_standard_still_embed_the_page() {
     let pdf = render(&document("", 1), vec![feature_letterhead()]).expect("render");
-    // hayro-write copies the page's resources, the shading function among
+    // the importer copies the page's resources, the shading function among
     // them, which the redraw evaluates instead.
     assert!(contains(&pdf, "/FunctionType 4"));
     let redrawn = render(&document(r#""pdf-a-3b""#, 1), vec![feature_letterhead()]).expect("a");
