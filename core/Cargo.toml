@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/rentnerpdf",
     "crates/rentnerpdf-deflate",
+    "crates/rentnerpdf-geometry",
     "crates/rentnerpdf-napi",
     "crates/rentnerpdf-wasm",
     "crates/rentnerpdf-work",
@@ -55,6 +56,7 @@ hayro-interpret = { version = "0.9.0", default-features = false }
 ts-rs = { version = "12.0.1", default-features = false }
 
 [patch.crates-io]
+kurbo = { path = "crates/rentnerpdf-geometry" }
 hayro-syntax = { path = "vendor/hayro-syntax" }
 # Align hayro-write with krilla's pdf-writer revision so both write the same
 # chunk type. The standalone fuzz and text oracle workspaces use the same pin.

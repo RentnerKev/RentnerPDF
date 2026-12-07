@@ -312,7 +312,7 @@ dependencies = [
  "fearless_simd 1.3.0",
  "hayro-interpret",
  "image",
- "kurbo",
+ "kurbo 0.13.1",
  "pic-scale",
  "rustc-hash",
  "vello_cpu",
@@ -343,7 +343,7 @@ dependencies = [
  "bitflags",
  "hayro-cmap",
  "hayro-syntax",
- "kurbo",
+ "kurbo 0.13.1",
  "phf",
  "rustc-hash",
  "siphasher",
@@ -360,7 +360,7 @@ dependencies = [
  "hayro-cmap",
  "hayro-font",
  "hayro-syntax",
- "kurbo",
+ "kurbo 0.13.1",
  "moxcms",
  "rustc-hash",
  "siphasher",
@@ -490,8 +490,14 @@ dependencies = [
 [[package]]
 name = "kurbo"
 version = "0.13.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b60dfc32f652b926df6192e55525b16d186c69d47876c3ead4da5cc9f8450e2"
+dependencies = [
+ "tiny-skia-path",
+]
+
+[[package]]
+name = "kurbo"
+version = "0.13.1"
+source = "git+https://github.com/linebender/kurbo?rev=838b69ef35f3381cefc007d86aa8364f5a6dc673#838b69ef35f3381cefc007d86aa8364f5a6dc673"
 dependencies = [
  "arrayvec",
  "euclid",
@@ -587,7 +593,7 @@ checksum = "839c8299360d2e998bdb106dc0a6cd71dcc5f4df51df1b620361bf50e283cca6"
 dependencies = [
  "bytemuck",
  "color",
- "kurbo",
+ "kurbo 0.13.1",
  "linebender_resource_handle",
  "smallvec",
 ]
@@ -660,8 +666,7 @@ dependencies = [
 [[package]]
 name = "polycool"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50596ddc09eb5ad5f75cacd40209568e66df71baf86e1499a0e99c4cff12a5a6"
+source = "git+https://github.com/linebender/kurbo?rev=838b69ef35f3381cefc007d86aa8364f5a6dc673#838b69ef35f3381cefc007d86aa8364f5a6dc673"
 dependencies = [
  "arrayvec",
 ]
@@ -810,6 +815,8 @@ dependencies = [
  "hypher",
  "imagesize",
  "krilla",
+ "kurbo 0.13.1",
+ "kurbo 0.13.1 (git+https://github.com/linebender/kurbo?rev=838b69ef35f3381cefc007d86aa8364f5a6dc673)",
  "png",
  "proptest",
  "rentnerpdf-deflate",
@@ -983,7 +990,7 @@ version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "38803281d1c23166c5ebcb455439a5d2afe711cc909cf88af72448c297756ad6"
 dependencies = [
- "kurbo",
+ "kurbo 0.13.1",
  "rustc-hash",
  "skrifa 0.42.1",
  "write-fonts",
@@ -1146,7 +1153,7 @@ checksum = "cb731d4c4d93eacc69a1ad2f270f905788a98e4a3438267bcafbe08d3431c8d8"
 dependencies = [
  "font-types 0.11.3",
  "indexmap",
- "kurbo",
+ "kurbo 0.13.1",
  "log",
  "read-fonts 0.39.2",
 ]

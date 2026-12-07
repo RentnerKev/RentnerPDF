@@ -24,6 +24,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 
 [patch.crates-io]
+kurbo = { path = "../../crates/rentnerpdf-geometry" }
 hayro-syntax = { path = "../../vendor/hayro-syntax" }
 # Match the pdf-writer patch in core/Cargo.toml.
 pdf-writer = { git = "https://github.com/typst/pdf-writer", rev = "fdf090125f1e7209fa630c4ca1f5f29910c87c93" }
