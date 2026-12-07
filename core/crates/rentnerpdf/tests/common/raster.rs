@@ -5,13 +5,14 @@
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::util::TransformExt;
 use hayro::hayro_syntax::page::Page;
-use hayro::kurbo::Affine;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::vello_cpu::{
     Level, Pixmap, RasterizerSettings, RenderContext, RenderSettings as RasterSettings, Resources,
     TargetInit,
 };
 use hayro::{RenderCache, RenderSettings, render_into};
+use kurbo_oracle as reference;
+use rentnerpdf_geometry::{Affine, BezPath, Cap, Join, PathEl, Point, Stroke, with_raster_stroker};
 
 /// An RGB raster, 3 bytes per pixel, rows top to bottom.
 #[derive(Debug, PartialEq, Eq)]
@@ -41,24 +42,26 @@ pub fn rasterize_page<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, scale: f3
         },
     );
     let transform = Affine::scale(f64::from(scale)) * page.initial_transform(true).to_kurbo();
-    render_into(
-        page,
-        cache,
-        &InterpreterSettings::default(),
-        &RenderSettings::default(),
-        &mut context,
-        transform,
-    );
-    context.flush();
     let mut pixmap = Pixmap::new(width, height);
-    context.render_with(
-        &mut pixmap,
-        &mut Resources::default(),
-        RasterizerSettings {
-            target_init: TargetInit::Clear(WHITE),
-            ..RasterizerSettings::default()
-        },
-    );
+    with_raster_stroker(reference_stroke, || {
+        render_into(
+            page,
+            cache,
+            &InterpreterSettings::default(),
+            &RenderSettings::default(),
+            &mut context,
+            transform,
+        );
+        context.flush();
+        context.render_with(
+            &mut pixmap,
+            &mut Resources::default(),
+            RasterizerSettings {
+                target_init: TargetInit::Clear(WHITE),
+                ..RasterizerSettings::default()
+            },
+        );
+    });
     // Opaque white background: premultiplied equals straight RGB.
     let (pixels, _) = pixmap.data_as_u8_slice().as_chunks::<4>();
     let rgb = pixels.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
@@ -67,4 +70,45 @@ pub fn rasterize_page<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, scale: f3
         height: u32::from(height),
         rgb,
     }
+}
+
+fn reference_stroke(path: &[PathEl], style: &Stroke, tolerance: f64) -> BezPath {
+    let point = |p: Point| reference::Point::new(p.x, p.y);
+    let path = path.iter().map(|element| match *element {
+        PathEl::MoveTo(p) => reference::PathEl::MoveTo(point(p)),
+        PathEl::LineTo(p) => reference::PathEl::LineTo(point(p)),
+        PathEl::QuadTo(a, b) => reference::PathEl::QuadTo(point(a), point(b)),
+        PathEl::CurveTo(a, b, c) => reference::PathEl::CurveTo(point(a), point(b), point(c)),
+        PathEl::ClosePath => reference::PathEl::ClosePath,
+    });
+    let cap = |cap| match cap {
+        Cap::Butt => reference::Cap::Butt,
+        Cap::Round => reference::Cap::Round,
+        Cap::Square => reference::Cap::Square,
+    };
+    let style = reference::Stroke {
+        width: style.width,
+        join: match style.join {
+            Join::Bevel => reference::Join::Bevel,
+            Join::Miter => reference::Join::Miter,
+            Join::Round => reference::Join::Round,
+        },
+        miter_limit: style.miter_limit,
+        start_cap: cap(style.start_cap),
+        end_cap: cap(style.end_cap),
+        dash_pattern: style.dash_pattern.iter().copied().collect(),
+        dash_offset: style.dash_offset,
+    };
+    let result = reference::stroke(path, &style, &reference::StrokeOpts::default(), tolerance);
+    let point = |p: reference::Point| Point::new(p.x, p.y);
+    result
+        .iter()
+        .map(|element| match element {
+            reference::PathEl::MoveTo(p) => PathEl::MoveTo(point(p)),
+            reference::PathEl::LineTo(p) => PathEl::LineTo(point(p)),
+            reference::PathEl::QuadTo(a, b) => PathEl::QuadTo(point(a), point(b)),
+            reference::PathEl::CurveTo(a, b, c) => PathEl::CurveTo(point(a), point(b), point(c)),
+            reference::PathEl::ClosePath => PathEl::ClosePath,
+        })
+        .collect()
 }

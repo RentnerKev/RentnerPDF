@@ -63,6 +63,9 @@ fearless_simd = { version = "0.7.0", features = ["force_support_fallback"] }
 # Pure-Rust PDF rasterizer for the visual suite (D-15). Pinned exactly: the
 # baselines in tests/visual depend on it, so updates come with new baselines.
 hayro = "=0.9.0"
+# Preserve the pinned stroker behind Hayro's pixel baselines in tests.
+rentnerpdf-geometry = { package = "kurbo", path = "../rentnerpdf-geometry", features = ["raster-test"] }
+kurbo-oracle = { package = "kurbo", git = "https://github.com/linebender/kurbo", rev = "838b69ef35f3381cefc007d86aa8364f5a6dc673" }
 # Reads and writes the visual baselines; already in the tree through hayro.
 png = "0.18.1"
 proptest.workspace = true
