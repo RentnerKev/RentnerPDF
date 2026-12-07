@@ -66,6 +66,22 @@ fn text_search_is_independent_of_streaming_chunk_boundaries() {
 }
 
 #[test]
+fn binary_raster_matches_survive_block_and_chunk_boundaries() {
+    let mut input = Vec::with_capacity(512 * 512 * 4);
+    for y in 0..512 {
+        for x in 0..512 {
+            let blue = (x ^ y) as u8;
+            let alpha = if x < 320 { 255 } else { blue };
+            input.extend_from_slice(&[(x / 8) as u8, (y / 8) as u8, blue, alpha]);
+        }
+    }
+
+    let encoded = zlib(&input);
+    roundtrip(&input, &encoded);
+    assert_eq!(streamed(&input, 617), encoded);
+}
+
+#[test]
 fn periodic_blocks_resume_search_with_the_retained_history() {
     let motif = "Öfters gehe ich Eis essen. 羽田空港. สวัสดีค่ะ!\n".as_bytes();
     let mut input = motif.repeat((MAX_BLOCK * 3).div_ceil(motif.len()));

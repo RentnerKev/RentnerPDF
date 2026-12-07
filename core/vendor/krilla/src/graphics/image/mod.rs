@@ -471,7 +471,7 @@ impl Image {
             .version()
             .supports_bit_depth(self.0.metadata.bits_per_component);
         let location = sc.location;
-        let mut chunk = sc.new_chunk();
+        let chunk_settings = sc.chunk_settings();
 
         let chunk = Deferred::new(move || {
             if !supports_bit_depth {
@@ -484,31 +484,6 @@ impl Image {
                 .wait()
                 .as_ref()
                 .map_err(|e| KrillaError::Image(self.clone(), location, e.clone()))?;
-
-            let alpha_mask = match repr {
-                Repr::Sampled(sampled) => sampled.alpha_channel.as_ref().map(|mask_data| {
-                    let soft_mask_id = soft_mask_id.unwrap();
-                    let mask_stream = FilterStreamBuilder::new_from_deflated(mask_data)
-                        .finish(&serialize_settings);
-                    let mut s_mask = chunk.image_xobject(soft_mask_id, mask_stream.encoded_data());
-                    mask_stream.write_filters(s_mask.deref_mut().deref_mut());
-                    s_mask.width(self.size().0 as i32);
-                    s_mask.height(self.size().1 as i32);
-                    s_mask.pair(
-                        Name(b"ColorSpace"),
-                        // Mask color space must be device gray -- see Table 145.
-                        DEVICE_GRAY.to_pdf_name(),
-                    );
-
-                    if self.0.interpolate {
-                        s_mask.interpolate(true);
-                    }
-
-                    s_mask.bits_per_component(repr.bits_per_component() as i32);
-                    soft_mask_id
-                }),
-                Repr::Jpeg(_) | Repr::Png(_) => None,
-            };
 
             let filter_stream = match repr {
                 Repr::Sampled(s) => FilterStreamBuilder::new_from_deflated(&s.color_channel)
@@ -523,6 +498,50 @@ impl Image {
                 )
                 .finish(&serialize_settings),
             };
+            let mask_stream = match repr {
+                Repr::Sampled(sampled) => sampled.alpha_channel.as_ref().map(|data| {
+                    FilterStreamBuilder::new_from_deflated(data).finish(&serialize_settings)
+                }),
+                Repr::Jpeg(_) | Repr::Png(_) => None,
+            };
+            let mask_bytes = mask_stream
+                .as_ref()
+                .map_or(0, |stream| stream.encoded_data().len());
+            let palette_bytes = match repr {
+                Repr::Png(png) => png.palette.as_ref().map_or(0, |palette| 4 * palette.len()),
+                _ => 0,
+            };
+            // Reserve room for the stream dictionaries and trailers before
+            // inserting the payloads. An append after a large stream could
+            // otherwise double the allocation for this chunk.
+            let stream_overhead = if mask_stream.is_some() { 512 } else { 256 };
+            let mut chunk = pdf_writer::Chunk::with_settings_and_capacity(
+                chunk_settings,
+                filter_stream
+                    .encoded_data()
+                    .len()
+                    .saturating_add(mask_bytes)
+                    .saturating_add(palette_bytes + stream_overhead),
+            );
+            let alpha_mask = mask_stream.map(|mask_stream| {
+                let soft_mask_id = soft_mask_id.unwrap();
+                let mut s_mask = chunk.image_xobject(soft_mask_id, mask_stream.encoded_data());
+                mask_stream.write_filters(s_mask.deref_mut().deref_mut());
+                s_mask.width(self.size().0 as i32);
+                s_mask.height(self.size().1 as i32);
+                s_mask.pair(
+                    Name(b"ColorSpace"),
+                    // Mask color space must be device gray -- see Table 145.
+                    DEVICE_GRAY.to_pdf_name(),
+                );
+
+                if self.0.interpolate {
+                    s_mask.interpolate(true);
+                }
+
+                s_mask.bits_per_component(repr.bits_per_component() as i32);
+                soft_mask_id
+            });
 
             let mut image_x_object = chunk.image_xobject(root_ref, filter_stream.encoded_data());
             filter_stream.write_filters(image_x_object.deref_mut().deref_mut());

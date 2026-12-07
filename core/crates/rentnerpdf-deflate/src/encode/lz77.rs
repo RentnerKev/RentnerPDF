@@ -6,15 +6,14 @@ pub(super) const MAX_MATCH: u16 = 258;
 
 const MAX_HASH_BITS: u32 = 15;
 const LARGE_BINARY_HASH_BITS: u32 = 17;
-const MAX_CHAIN: usize = 48;
-const MAX_LAZY_LENGTH: u16 = 32;
+const MAX_CHAIN: usize = 16;
+const MAX_LAZY_LENGTH: u16 = 5;
 const TEXT_MAX_CHAIN: usize = 32;
 const TEXT_MAX_LAZY_LENGTH: u16 = 24;
 const TEXT_SAMPLE: usize = 256;
 const MAX_PERIOD: usize = 256;
 const MAX_INSERT_LENGTH: u16 = 32;
 const GOOD_LENGTH: usize = 192;
-const NICE_LENGTH: usize = MAX_MATCH as usize;
 
 #[derive(Clone, Copy)]
 struct Match {
@@ -124,6 +123,8 @@ impl MatchFinder {
         relink: bool,
         tokens: &mut Vec<Token>,
     ) -> Frequencies {
+        // For binary streams, try a lazy match only after a minimum-length
+        // match. Longer matches already repay the cost of emitting them.
         let (minimum, max_lazy) = if BYTES == 8 {
             (7, TEXT_MAX_LAZY_LENGTH)
         } else {
@@ -305,6 +306,7 @@ impl MatchFinder {
         self.origin = origin;
     }
 
+    #[inline(always)]
     fn find<const BYTES: usize>(
         &self,
         input: &[u8],
@@ -327,25 +329,16 @@ impl MatchFinder {
             .first_chunk::<8>()
             .map(|bytes| u64::from_le_bytes(*bytes));
         let mut check_start = best.saturating_sub(3);
-        let mut check_word = if BYTES == 8 {
-            *target[check_start..].first_chunk::<4>()?
-        } else {
-            [0; 4]
-        };
+        let mut check_word = *target[check_start..].first_chunk::<4>()?;
         let previous = &self.previous[..=self.previous_mask];
         let mut found = None;
         let mut remaining = max_chain;
         while remaining != 0 && distance <= WINDOW {
             remaining -= 1;
             let source = &input[position - distance..position - distance + limit];
-            let can_extend = best < 8
-                || if BYTES == 8 {
-                    // This word ends at the first new byte and also rules
-                    // out candidates that differ immediately before it.
-                    *source[check_start..].first_chunk::<4>()? == check_word
-                } else {
-                    source[best] == target[best]
-                };
+            // A longer match must include these four bytes, ending at the
+            // first byte past the current best match.
+            let can_extend = *source[check_start..].first_chunk::<4>()? == check_word;
             if can_extend {
                 let length = if let Some(word) = target_word {
                     let mismatch = u64::from_le_bytes(*source.first_chunk::<8>()?) ^ word;
@@ -368,13 +361,11 @@ impl MatchFinder {
                         length: length as u16,
                         distance: distance as u16,
                     });
-                    if length >= limit.min(NICE_LENGTH) {
+                    if length == limit {
                         break;
                     }
-                    if BYTES == 8 {
-                        check_start = length - 3;
-                        check_word = *target[check_start..].first_chunk::<4>()?;
-                    }
+                    check_start = length - 3;
+                    check_word = *target[check_start..].first_chunk::<4>()?;
                     if length >= GOOD_LENGTH && distance < length {
                         remaining = remaining.min(max_chain / 4);
                     }

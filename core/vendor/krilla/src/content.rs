@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use float_cmp::approx_eq;
 use pdf_writer::types::TextRenderingMode;
 use pdf_writer::{Content, Finish, Name, Ref, Str, TextStr};
 use tiny_skia_path::{Path, PathSegment, PathVerb};
@@ -39,6 +38,10 @@ use crate::text::type3::ColoredGlyph;
 use crate::text::{Font, FontContainer, FontIdentifier, PdfFont, PDF_UNITS_PER_EM};
 use crate::text::{Glyph, GlyphId};
 use crate::util::{calculate_stroke_bbox, NameExt};
+
+fn is_negligible_text_offset(offset: f32) -> bool {
+    offset.abs() <= 0.001
+}
 
 pub(crate) struct ContentBuilder {
     rd_builder: ResourceDictionaryBuilder,
@@ -595,7 +598,7 @@ impl ContentBuilder {
         // Acrobat's copy-paste is a bit buggy if `/ActualText` is used at the end of a line, but
         // only if `TJ` is used. With `Tj`, it's fine.
         if let [glyph] = glyphs {
-            if approx_eq!(f32, glyph.x_offset(1.0), 0.0, epsilon = 0.001) {
+            if is_negligible_text_offset(glyph.x_offset(1.0)) {
                 self.encode_single_glyph(cur_x, pdf_font, size, context_color, glyph);
                 return;
             }
@@ -660,7 +663,7 @@ impl ContentBuilder {
             adjustment += x_offset;
 
             // Make sure we don't write miniscule adjustments
-            if !approx_eq!(f32, adjustment, 0.0, epsilon = 0.001) {
+            if !is_negligible_text_offset(adjustment) {
                 if !encoded.is_empty() {
                     items.show(Str(encoded));
                     encoded.clear();
