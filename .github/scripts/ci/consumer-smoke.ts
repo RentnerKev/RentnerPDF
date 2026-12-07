@@ -34,6 +34,15 @@ export type SmokeMode = 'native' | 'wasm' | 'omit-optional' | 'foreign'
 const runtimeNames: ReadonlySet<string> = new Set(['node', 'bun', 'deno'])
 
 const managerVersions = { pnpm: '12.26.0', yarn: '4.19.0' } as const
+// Node.js 25+ no longer ships Corepack.
+const corepackCommand = [
+    'npm',
+    'exec',
+    '--yes',
+    '--package=corepack@0.37.0',
+    '--',
+    'corepack',
+]
 
 export interface SmokeOptions {
     index: string
@@ -101,7 +110,7 @@ export function installCommand(
             return ['npm', 'install', '--no-audit', '--no-fund', ...omit]
         case 'pnpm':
             return [
-                'corepack',
+                ...corepackCommand,
                 `pnpm@${managerVersions.pnpm}`,
                 'install',
                 ...(omitOptional ? ['--no-optional'] : []),
@@ -111,7 +120,11 @@ export function installCommand(
                 throw new Error(
                     'Use npm, pnpm or Bun to omit optional packages',
                 )
-            return ['corepack', `yarn@${managerVersions.yarn}`, 'install']
+            return [
+                ...corepackCommand,
+                `yarn@${managerVersions.yarn}`,
+                'install',
+            ]
         case 'bun':
             return ['bun', 'install', ...omit]
     }
