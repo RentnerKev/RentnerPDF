@@ -289,8 +289,7 @@ impl Builder<'_> {
                     return Ok(decl(GridTemplate::None));
                 }
                 let resolved = parser.css(text)?;
-                let mut tracks = Vec::new();
-                parse_track_list(&resolved, parser.theme.units(), &mut tracks)
+                let tracks = parse_track_list(&resolved, parser.theme.units())
                     .ok_or_else(|| format!("`{text}` is not a track list"))?;
                 Ok(decl(GridTemplate::Tracks(tracks.into())))
             });
@@ -434,14 +433,7 @@ impl Builder<'_> {
             |parser, spacing| Ok(Decl::LetterSpacing(parser.length(spacing)?)),
         );
         self.single_property("textAlign", style.text_align, |_, align| {
-            Ok(Decl::TextAlign(match align {
-                ir::TextAlign::Left => TextAlign::Left,
-                ir::TextAlign::Center => TextAlign::Center,
-                ir::TextAlign::Right => TextAlign::Right,
-                ir::TextAlign::Justify => TextAlign::Justify,
-                ir::TextAlign::Start => TextAlign::Start,
-                ir::TextAlign::End => TextAlign::End,
-            }))
+            Ok(Decl::TextAlign(TextAlign::from(align)))
         });
         self.single_property("textDecoration", style.text_decoration, |_, line| {
             Ok(Decl::TextDecorationLine(match line {

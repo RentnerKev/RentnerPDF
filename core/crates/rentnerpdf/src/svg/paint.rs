@@ -8,7 +8,7 @@ use super::number::{Length, Unit, parse_fraction, parse_length};
 use super::transform::{Matrix, parse_transform};
 use super::tree::{Tree, href, is_svg, local_id};
 use super::xml::{Node, NodeId};
-use super::{MAX_DEPTH, Rect, Viewport, cycle};
+use super::{Axis, MAX_DEPTH, Rect, Viewport, cycle};
 use crate::display::{Affine, Gradient, GradientKind, Paint, Spread, Stop};
 use crate::error::{Error, ErrorCode};
 
@@ -235,14 +235,7 @@ impl Source {
             }
         } else {
             match length.unit {
-                Unit::Percent => {
-                    let base = match axis {
-                        Axis::X => viewport.width,
-                        Axis::Y => viewport.height,
-                        Axis::Diagonal => viewport.diagonal(),
-                    };
-                    length.value / 100.0 * base
-                }
+                Unit::Percent => length.value / 100.0 * viewport.extent(axis),
                 // Font-relative units in gradients are rare; one em is the
                 // default font size.
                 Unit::Em => length.value * super::style::DEFAULT_FONT_SIZE,
@@ -252,13 +245,6 @@ impl Source {
         };
         value as f32
     }
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Axis {
-    X,
-    Y,
-    Diagonal,
 }
 
 /// Resolved gradients by element, shared by every element they paint.

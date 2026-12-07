@@ -22,8 +22,9 @@ mod svg;
 mod tables;
 mod templates;
 
-use std::path::PathBuf;
 use std::sync::LazyLock;
+
+use serde_json::{Value, json};
 
 use super::flow::EPSILON;
 use super::paginate::{Fragment, FragmentKind, Pagination, WrapReason};
@@ -35,18 +36,12 @@ use crate::engine::FontSet;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
 use crate::style::{StyleSystem, style_document};
-use crate::text::{DEFAULT_MAX_RUNS, FontOrigin, FontRegistry, RunCache, TextContext};
+use crate::test_support::{NOTO_SANS_REGULAR_BOLD, font_registry};
+use crate::text::{DEFAULT_MAX_RUNS, FontRegistry, RunCache, TextContext};
 
 /// Noto Sans regular and bold from the npm package's bundled fonts.
-static FONTS: LazyLock<FontSet> = LazyLock::new(|| {
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/src/fonts");
-    let mut fonts = FontRegistry::default();
-    for file in ["NotoSans-Regular.ttf", "NotoSans-Bold.ttf"] {
-        let data = std::fs::read(directory.join(file)).expect("bundled font");
-        fonts.register(data, FontOrigin::User).expect("valid font");
-    }
-    FontSet::new(0, 0, fonts)
-});
+static FONTS: LazyLock<FontSet> =
+    LazyLock::new(|| FontSet::new(0, 0, font_registry(NOTO_SANS_REGULAR_BOLD)));
 
 static STYLES: LazyLock<StyleSystem> = LazyLock::new(StyleSystem::new);
 
@@ -248,4 +243,33 @@ fn assert_close(actual: f32, expected: f32) {
         (actual - expected).abs() <= EPSILON,
         "expected {expected}, got {actual}"
     );
+}
+
+fn text_node(text: &str) -> Value {
+    json!({ "t": "text", "text": text })
+}
+
+fn row(cells: Vec<Value>) -> Value {
+    json!({ "t": "row", "children": cells })
+}
+
+fn view(class: &str, children: &[String]) -> String {
+    format!(
+        r#"{{"t":"view","className":"{class}","children":[{}]}}"#,
+        children.join(",")
+    )
+}
+
+/// A document with one page of `width` × `height` points without padding
+/// and 10 pt text on 12 pt lines.
+fn document(width: f32, height: f32, children: Vec<Value>) -> String {
+    json!({
+        "v": 1,
+        "pages": [{
+            "size": { "width": width, "height": height },
+            "className": "text-[10pt] leading-[12pt]",
+            "children": children,
+        }],
+    })
+    .to_string()
 }

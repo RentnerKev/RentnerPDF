@@ -124,6 +124,18 @@ impl Facts {
         )
     }
 
+    /// The text of `fields` on page `page`, or `None` when it is the text
+    /// they were shaped with.
+    pub(super) fn changed_text(
+        &self,
+        fields: &FieldText,
+        page: usize,
+        limit: usize,
+    ) -> Result<Option<String>, Error> {
+        let text = self.resolve(&fields.segments, page, limit)?;
+        Ok((text != fields.current).then_some(text))
+    }
+
     /// A target may be absent from an intermediate pass when a variant is
     /// inactive. Report unplaced targets of visible references once stable.
     pub(super) fn validate_references(&self, tree: &BoxTree) -> Result<(), Error> {
@@ -443,13 +455,11 @@ impl BoxTree {
             };
             if let BoxKind::Text(leaf) = &self.node(id).kind
                 && let Some(fields) = &leaf.fields
+                && let Some(text) = facts
+                    .changed_text(fields, page, self.max_text_bytes)
+                    .map_err(|error| error.at(self.path(id)))?
             {
-                let text = facts
-                    .resolve(&fields.segments, page, self.max_text_bytes)
-                    .map_err(|error| error.at(self.path(id)))?;
-                if text != fields.current {
-                    pending.push((id, text));
-                }
+                pending.push((id, text));
             }
         }
         Ok(pending)
@@ -462,10 +472,9 @@ impl BoxTree {
         typesetter: &mut crate::text::Typesetter<'_>,
     ) -> Result<(), crate::error::Error> {
         for (id, text) in pending {
-            let path = self.path(id);
             if let BoxKind::Text(leaf) = &mut self.node_mut(id).kind {
                 leaf.set_text(typesetter, &text)
-                    .map_err(|error| error.at(path))?;
+                    .map_err(|error| error.at(self.path(id)))?;
             }
         }
         Ok(())

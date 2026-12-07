@@ -1,6 +1,8 @@
 //! The dialect's vocabulary: element names, where they may appear, and how
 //! their attributes map to IR fields.
 
+use std::fmt;
+
 use crate::decode::wire::wire_struct;
 
 use super::values::{self, ValueError};
@@ -10,7 +12,7 @@ use crate::ir::{
     NamedPageSize, Override, Page, PageNumberField, PageReferenceField, PageSize, PageVariant,
     Placeholder, RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
 };
-use crate::ir::{RegionKind, VariantKind};
+use crate::ir::{RegionKind, RegionSlot, VariantKind};
 
 /// An element of the dialect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,61 +115,51 @@ impl Kind {
     }
 }
 
-/// Where a page slot's content goes: the template's or a variant's header
-/// or footer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct SlotName {
-    pub(super) variant: Option<VariantKind>,
-    pub(super) region: RegionKind,
+/// Where a page slot's content goes, from its name: the template's or a
+/// variant's header or footer.
+fn parse_slot(name: &str) -> Option<RegionSlot> {
+    let (variant, region) = match name.split_once('.') {
+        Some((variant, region)) => (
+            Some(
+                VariantKind::ALL
+                    .into_iter()
+                    .find(|kind| kind.name() == variant)?,
+            ),
+            region,
+        ),
+        None => (None, name),
+    };
+    let kind = match region {
+        "header" => RegionKind::Header,
+        "footer" => RegionKind::Footer,
+        _ => return None,
+    };
+    Some(RegionSlot { variant, kind })
 }
 
-impl SlotName {
-    fn parse(name: &str) -> Option<Self> {
-        let (variant, region) = match name.split_once('.') {
-            Some((variant, region)) => (
-                Some(
-                    VariantKind::ALL
-                        .into_iter()
-                        .find(|kind| kind.name() == variant)?,
-                ),
-                region,
-            ),
-            None => (None, name),
-        };
-        let region = match region {
-            "header" => RegionKind::Header,
-            "footer" => RegionKind::Footer,
-            _ => return None,
-        };
-        Some(Self { variant, region })
-    }
+/// A bit per slot, to find duplicates on a page.
+pub(super) fn slot_bit(slot: RegionSlot) -> u16 {
+    let variant = slot.variant.map_or(0, |variant| match variant {
+        VariantKind::First => 1,
+        VariantKind::Odd => 2,
+        VariantKind::Even => 3,
+        VariantKind::Last => 4,
+    });
+    let region = match slot.kind {
+        RegionKind::Header => 0,
+        RegionKind::Footer => 1,
+    };
+    1 << (variant * 2 + region)
+}
 
-    /// A bit per slot name, to find duplicates on a page.
-    pub(super) fn bit(self) -> u16 {
-        let variant = self.variant.map_or(0, |variant| match variant {
-            VariantKind::First => 1,
-            VariantKind::Odd => 2,
-            VariantKind::Even => 3,
-            VariantKind::Last => 4,
-        });
-        let region = match self.region {
-            RegionKind::Header => 0,
-            RegionKind::Footer => 1,
-        };
-        1 << (variant * 2 + region)
-    }
-
-    /// The IR path segment: `.header`, `.first.footer`, …
-    pub(super) fn segment(self) -> String {
-        let region = match self.region {
-            RegionKind::Header => "header",
-            RegionKind::Footer => "footer",
-        };
-        match self.variant {
-            Some(variant) => format!(".{}.{region}", variant.name()),
-            None => format!(".{region}"),
-        }
-    }
+/// The slot's name: `header`, `first.footer`, …; its IR path segment is
+/// the name after a `.`.
+pub(super) fn slot_name(slot: RegionSlot) -> impl fmt::Display {
+    let region = slot.kind.name();
+    fmt::from_fn(move |f| match slot.variant {
+        Some(variant) => write!(f, "{}.{region}", variant.name()),
+        None => f.write_str(region),
+    })
 }
 
 /// A debug id from React's development build (`debug="17"`).
@@ -327,11 +319,11 @@ pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a
     Ok((page, debug))
 }
 
-pub(super) fn slot(attributes: Attributes<'_, '_>) -> Result<SlotName, Error> {
+pub(super) fn slot(attributes: Attributes<'_, '_>) -> Result<RegionSlot, Error> {
     let mut slot = None;
     read(Kind::Slot, attributes, &mut |name, value| {
         Some(match name {
-            "name" => SlotName::parse(value)
+            "name" => parse_slot(value)
                 .map(|name| slot = Some(name))
                 .ok_or_else(|| {
                     format!(
@@ -366,18 +358,7 @@ pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debu
 }
 
 pub(super) fn text<'a>(attributes: Attributes<'a, '_>) -> Result<(TextNode, Debug<'a>), Error> {
-    let mut text = TextNode {
-        text: TextContent::default(),
-        class_name: None,
-        style: None,
-        role: None,
-        lang: None,
-        dir: None,
-        alt: None,
-        id: None,
-        bookmark: None,
-        markers: Vec::new(),
-    };
+    let mut text = TextNode::new(TextContent::default());
     let debug = read(Kind::Text, attributes, &mut |name, value| {
         Some(match name {
             "class" => set(&mut text.class_name, values::string(value)),

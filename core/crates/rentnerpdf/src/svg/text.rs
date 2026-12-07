@@ -8,12 +8,12 @@
 
 use std::rc::Rc;
 
-use super::convert::{Axis, Converter};
+use super::convert::Converter;
 use super::number::Scanner;
 use super::style::{Style, TextAnchor};
 use super::tree::is_svg;
 use super::xml::Node;
-use super::{Rect, Viewport};
+use super::{Axis, Rect, Viewport};
 use crate::display::{Fill, FillRule, Paint, TextItem, VectorFill, VectorOp};
 use crate::error::{Error, ErrorCode};
 use crate::text::unicode::is_upright_vertical;

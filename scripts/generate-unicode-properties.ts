@@ -1,7 +1,10 @@
-import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
 
+import {
+    checkMode,
+    readChecksummed,
+    writeOrCheck,
+} from './unicode-data-generator.ts'
 import { compactProperty } from './unicode-table.ts'
 
 const version = '18.0.0'
@@ -71,11 +74,7 @@ const localeScriptTags = [
 
 type Row = [string, string, ...string[]]
 
-const args = Bun.argv.slice(2)
-if (args.length > 1 || (args.length === 1 && args[0] !== '--check'))
-    throw new Error(
-        'Usage: bun --no-env-file scripts/generate-unicode-properties.ts [--check]',
-    )
+const check = checkMode('generate-unicode-properties.ts')
 
 const directory = Bun.env.RENTNERPDF_UCD_DIR
 if (!directory)
@@ -83,13 +82,15 @@ if (!directory)
         `Set RENTNERPDF_UCD_DIR to the directory extracted from ${archive}`,
     )
 
-const readSource = (name: keyof typeof sources): string => {
-    const bytes = readFileSync(join(directory, name))
-    const digest = createHash('sha256').update(bytes).digest('hex')
-    if (digest !== sources[name])
-        throw new Error(`UCD checksum mismatch for ${name}`)
-    return new TextDecoder().decode(bytes)
-}
+const readSource = (name: keyof typeof sources): string =>
+    new TextDecoder().decode(
+        readChecksummed(
+            directory,
+            name,
+            sources[name],
+            `UCD checksum mismatch for ${name}`,
+        ),
+    )
 
 const records = (source: string): Row[] => {
     const rows: Row[] = []
@@ -342,10 +343,5 @@ const data = [
     '',
 ].join('\n')
 
-if (args[0] === '--check') {
-    if (readFileSync(output, 'utf8').replace(/\r\n/g, '\n') !== data)
-        throw new Error('Generated Unicode tables differ')
-} else {
-    mkdirSync(new URL('.', output), { recursive: true })
-    writeFileSync(output, data)
-}
+if (!check) mkdirSync(new URL('.', output), { recursive: true })
+writeOrCheck(output, data, check, 'Generated Unicode tables differ')

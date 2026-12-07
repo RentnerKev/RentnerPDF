@@ -33,10 +33,13 @@ mod style;
 mod svg;
 mod table;
 mod tagging;
+#[cfg(test)]
+mod test_support;
 pub mod text;
 mod warning;
 #[cfg(not(target_arch = "wasm32"))]
 mod workers;
+mod xml_name;
 
 pub use cancel::CancelToken;
 pub use diagnostic::{WrapDiagnostic, WrapReason};

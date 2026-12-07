@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url'
 import { buildPlayground } from '../../../../scripts/playground/build.ts'
 import { servePlayground } from '../../../../scripts/playground/serve.ts'
 import { createWorkerEngine } from '../../worker.ts'
+import { pdfText } from '../fixtures.ts'
 
 let base: string
 let outDir: string
@@ -116,9 +117,7 @@ describe('buildPlayground', () => {
             })
             expect(engine.backend).toBe('wasm')
             expect(result.pageCount).toBe(1)
-            expect(new TextDecoder().decode(result.pdf.subarray(0, 5))).toBe(
-                '%PDF-',
-            )
+            expect(pdfText(result.pdf)).toStartWith('%PDF-')
         } finally {
             await engine.close()
         }
@@ -135,7 +134,7 @@ describe('buildPlayground', () => {
             ]),
         )
         expect(engine.backend).toBe('wasm')
-        expect(new TextDecoder().decode(pdf.subarray(0, 5))).toBe('%PDF-')
+        expect(pdfText(pdf)).toStartWith('%PDF-')
     })
 })
 

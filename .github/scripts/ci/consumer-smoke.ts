@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { linuxUsesMusl } from '../../../web/src/native/linux-libc.ts'
+import { flagValues } from '../lib/args.ts'
 import { isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import {
     hostTargetName,
@@ -46,12 +47,8 @@ export interface SmokeOptions {
 }
 
 function parseOptions(args: readonly string[]): SmokeOptions {
-    const values = (flag: string): string[] =>
-        args.flatMap((arg, index) =>
-            arg === flag ? [args[index + 1] ?? ''] : [],
-        )
-    const managers = values('--manager')
-    const runtimes = values('--runtime')
+    const managers = flagValues(args, '--manager')
+    const runtimes = flagValues(args, '--runtime')
     if (
         !managers.every((m): m is Manager =>
             ['npm', 'pnpm', 'yarn', 'bun'].includes(m),
@@ -69,7 +66,7 @@ function parseOptions(args: readonly string[]): SmokeOptions {
     const mode: SmokeMode = modes[0] ?? 'native'
     const needsTarget = mode === 'native' || mode === 'foreign'
     const expectTarget =
-        values('--expect-target')[0] ??
+        flagValues(args, '--expect-target')[0] ??
         (needsTarget
             ? hostTargetName(
                   undefined,
@@ -83,11 +80,11 @@ function parseOptions(args: readonly string[]): SmokeOptions {
             'The foreign-platform check requires the local registry',
         )
     return {
-        index: resolve(values('--index')[0] ?? 'packages/index.json'),
+        index: resolve(flagValues(args, '--index')[0] ?? 'packages/index.json'),
         managers,
         runtimes,
         expectTarget,
-        dockerImage: values('--docker-image')[0],
+        dockerImage: flagValues(args, '--docker-image')[0],
         mode,
         publicRegistry: args.includes('--public'),
         esbuild: args.includes('--esbuild'),

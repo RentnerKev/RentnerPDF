@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import {
     cpSync,
     existsSync,
@@ -12,13 +11,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-    freePort,
-    run,
-    runCaptured,
-    stopProcess,
-    waitForServer,
-} from '../lib/process.ts'
+import { flagValues } from '../lib/args.ts'
+import { freePort, run, runCaptured, withServer } from '../lib/process.ts'
 import { isMain, isRecord } from '../lib/runtime.ts'
 import { hostTargetName } from '../release/packages.ts'
 import {
@@ -62,29 +56,25 @@ const fixture = join(root, '.github/fixtures/tanstack-start')
 export function parseFrameworkOptions(
     args: readonly string[],
 ): FrameworkSmokeOptions {
-    const values = (flag: string): string[] =>
-        args.flatMap((arg, index) =>
-            arg === flag ? [args[index + 1] ?? ''] : [],
-        )
-    const presets = values('--preset')
+    const presets = flagValues(args, '--preset')
     if (!presets.every((p): p is Preset => p === 'node-server' || p === 'bun'))
         throw new Error('Unsupported --preset (node-server, bun)')
-    const pages = Number(values('--pages')[0] ?? '2')
+    const pages = Number(flagValues(args, '--pages')[0] ?? '2')
     if (!Number.isSafeInteger(pages) || pages < 1)
         throw new Error('--pages must be a positive integer')
     const env = Object.fromEntries(
-        values('--env').map((pair) => {
+        flagValues(args, '--env').map((pair) => {
             const separator = pair.indexOf('=')
             if (separator < 1) throw new Error(`Invalid --env ${pair}`)
             return [pair.slice(0, separator), pair.slice(separator + 1)]
         }),
     )
-    const project = values('--project')[0]
+    const project = flagValues(args, '--project')[0]
     return {
-        index: resolve(values('--index')[0] ?? 'packages/index.json'),
+        index: resolve(flagValues(args, '--index')[0] ?? 'packages/index.json'),
         ...(project === undefined ? {} : { project: resolve(project) }),
         presets: presets.length === 0 ? ['node-server', 'bun'] : presets,
-        route: values('--route')[0] ?? '/invoice.pdf',
+        route: flagValues(args, '--route')[0] ?? '/invoice.pdf',
         pages,
         dev: args.includes('--dev'),
         relayNpm: args.includes('--relay-npm'),
@@ -228,10 +218,7 @@ async function serve(
     label: string,
     checkWasm = false,
 ): Promise<void> {
-    const child = spawn(program, [...args], { cwd, env, stdio: 'inherit' })
-    try {
-        const origin = `http://127.0.0.1:${port}`
-        await waitForServer(`${origin}/`, child, 120_000)
+    await withServer(program, args, cwd, env, port, async (origin) => {
         await checkPdf(`${origin}${options.route}`, options.pages, label)
         if (checkWasm)
             await checkPdf(
@@ -240,9 +227,7 @@ async function serve(
                 `${label} with WebAssembly`,
                 'wasm',
             )
-    } finally {
-        await stopProcess(child)
-    }
+    })
 }
 
 /** Checks the contents of the relocated build. */

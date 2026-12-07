@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { encodeJpeg } from './jpeg.ts'
 import { encodeRgbaPng, type Rgb } from './png.ts'
+import { random } from './random.ts'
 
 // The S5 inputs: 50 landscape photos (JPEG, 320 × 240) and 20 icons with
 // soft alpha edges (PNG, RGBA, 240 × 180), drawn procedurally from a fixed
@@ -25,18 +26,6 @@ const directory = fileURLToPath(
 export interface CatalogImages {
     readonly photos: readonly Uint8Array[]
     readonly icons: readonly Uint8Array[]
-}
-
-/** A small deterministic generator (mulberry32). */
-const random = (seed: number): (() => number) => {
-    let state = seed >>> 0
-    return () => {
-        state = (state + 0x6d2b79f5) >>> 0
-        let value = state
-        value = Math.imul(value ^ (value >>> 15), value | 1)
-        value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-        return ((value ^ (value >>> 14)) >>> 0) / 4294967296
-    }
 }
 
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [

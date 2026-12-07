@@ -52,7 +52,7 @@ import {
     verifiedTool,
     xrechnung,
 } from './standards/tools.ts'
-import { validateFacturX } from './standards/validators.ts'
+import { validateFacturX, validateFlavour } from './standards/validators.ts'
 
 /** veraPDF flavours and the standard the corpus is rendered with, in order. */
 const flavours: ReadonlyMap<string, Standard> = new Map([
@@ -293,49 +293,8 @@ for (const flavour of selected) {
         }),
     )
     const files = rendered.filter((file) => file !== undefined)
-    console.log(
-        `veraPDF ${verapdf.version}, flavour ${flavour}: ${files.length} documents`,
-    )
-    const result = spawnSync(
-        java,
-        [
-            '-jar',
-            verapdfJar,
-            '--flavour',
-            flavour,
-            '--format',
-            'text',
-            ...files,
-        ],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-    )
-    process.stdout.write(result.stdout)
-    process.stderr.write(result.stderr)
-    const passed = result.stdout
-        .split('\n')
-        .filter((line) => line.startsWith('PASS ')).length
-    if (result.status !== 0 || passed !== files.length) {
+    if (!validateFlavour(java, verapdfJar, flavour, standard, files))
         failed = true
-        console.error(
-            `veraPDF: ${passed} of ${files.length} documents conform to ${standard}`,
-        )
-        // The failed rules, for the CI log.
-        const details = spawnSync(
-            java,
-            [
-                '-jar',
-                verapdfJar,
-                '--flavour',
-                flavour,
-                '--format',
-                'text',
-                '-v',
-                ...files,
-            ],
-            { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-        )
-        process.stdout.write(details.stdout)
-    }
 }
 
 if (values.zugferd && mustangJar !== undefined) {

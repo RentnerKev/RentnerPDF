@@ -6,7 +6,7 @@ mod common;
 #[path = "tagging/structure.rs"]
 mod structure;
 
-use common::{contains, engine, fixture, noto_sans};
+use common::{assert_error, contains, engine, engine_options, fixture, tagged_page_contents};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, RenderInput, Threads, WarningCode};
 use structure::{all, outline};
 
@@ -33,20 +33,10 @@ fn render_with_image(json: &str) -> Vec<u8> {
         .expect("render")
 }
 
-/// The decompressed content streams of the pages; in tagged documents
-/// they start with marked content instead of krilla's y-flip.
-fn page_contents(pdf: &[u8]) -> Vec<String> {
-    common::streams(pdf)
-        .into_iter()
-        .filter(|stream| stream.contains("q 1 0 0 -1 0 "))
-        .collect()
-}
-
 fn strict_engine() -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         strict: true,
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine")
 }
@@ -269,7 +259,7 @@ fn clips_end_and_resume_marked_content_of_the_same_element() {
         outline(&pdf),
         "Document{Lang=en}(P(mc) Figure{Alt=Portrait}(mc) P(mc))"
     );
-    let content = &page_contents(&pdf)[0];
+    let content = &tagged_page_contents(&pdf)[0];
     assert!(nests(content), "{content}");
     assert!(
         !nests("q/P<</MCID 0>>BDC Q EMC"),
@@ -292,7 +282,7 @@ fn images_are_figures_with_alt_text_and_decorative_ones_artifacts() {
         outline(&pdf),
         "Document{Lang=en}(Figure{Alt=Company logo}(mc) Figure{Alt=Sales chart}(mc mc))"
     );
-    let content = page_contents(&pdf).join("\n");
+    let content = tagged_page_contents(&pdf).join("\n");
     // The logo, the figure's text and its image are real content; the two
     // decorative images (one run) and the decorative text are artifacts.
     assert_eq!(content.matches("<</MCID").count(), 3, "{content}");
@@ -450,7 +440,7 @@ fn repeated_header_rows_and_running_totals_are_artifacts() {
         ["THead(TR(TH{Scope=Column}(mc) TH{Scope=Column}(mc)))"]
     );
     assert_eq!(all(&pdf, "TD").len(), 60, "every body cell once");
-    let later = page_contents(&pdf)[1].clone();
+    let later = tagged_page_contents(&pdf)[1].clone();
     assert!(
         later.contains("/Artifact<</Type/Pagination>>BDC"),
         "the repeated header and the running totals: {later}"
@@ -495,7 +485,7 @@ fn headers_footers_page_numbers_and_backgrounds_are_artifacts() {
         "children":[{"t":"text","text":"Body","className":"bg-yellow-100"}]}"##,
     ]));
     assert_eq!(outline(&pdf), "Document{Lang=en}(P(mc))");
-    let content = &page_contents(&pdf)[0];
+    let content = &tagged_page_contents(&pdf)[0];
     for artifact in [
         "/Subtype/Header",
         "/Subtype/Footer",
@@ -574,8 +564,7 @@ fn pdf_ua_1_combines_with_pdf_a() {
 
     let twice = r#"{"v":1,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1","pdf-ua-1"],"pages":[{}]}"#;
     let error = engine().render(twice).expect_err("selected twice");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("standards[1]"));
+    assert_error(&error, ErrorCode::InvalidDocument, "standards[1]");
 }
 
 #[test]
@@ -588,20 +577,21 @@ fn pdf_ua_1_needs_title_language_and_alt_text() {
     let error = engine()
         .render(&without(r#"{"lang":"en"}"#))
         .expect_err("no title");
-    assert_eq!(error.code(), ErrorCode::StandardViolation);
-    assert_eq!(error.path(), Some("meta.title"));
+    assert_error(&error, ErrorCode::StandardViolation, "meta.title");
     let error = engine()
         .render(&without(r#"{"title":"T"}"#))
         .expect_err("no lang");
-    assert_eq!(error.code(), ErrorCode::StandardViolation);
-    assert_eq!(error.path(), Some("meta.lang"));
+    assert_error(&error, ErrorCode::StandardViolation, "meta.lang");
 
     let image = r#"{"v":1,"meta":{"title":"T","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[{"t":"view","children":[{"t":"image","asset":0}]}]}]}"#;
     let error = engine()
         .render(RenderInput::new(image.as_bytes()).with_assets(vec![fixture("images/rgb.png")]))
         .expect_err("no alt");
-    assert_eq!(error.code(), ErrorCode::StandardViolation);
-    assert_eq!(error.path(), Some("pages[0].children[0].children[0]"));
+    assert_error(
+        &error,
+        ErrorCode::StandardViolation,
+        "pages[0].children[0].children[0]",
+    );
 
     // A letterhead is drawn again as an artifact (tests/letterhead_redraw.rs);
     // without the `letterhead-redraw` feature (WebAssembly) it is refused.
@@ -613,8 +603,11 @@ fn pdf_ua_1_needs_title_language_and_alt_text() {
         result.expect("letterhead");
     } else {
         let error = result.expect_err("no redraw");
-        assert_eq!(error.code(), ErrorCode::UnsupportedLetterhead);
-        assert_eq!(error.path(), Some("pages[0].letterhead"));
+        assert_error(
+            &error,
+            ErrorCode::UnsupportedLetterhead,
+            "pages[0].letterhead",
+        );
     }
 }
 
@@ -681,8 +674,7 @@ fn blank_figure_descriptions_and_empty_formulas_are_diagnosed() {
 
         let standard = json.replace(r#""tagged":true"#, r#""standards":["pdf-ua-1"]"#);
         let error = engine().render(&*standard).expect_err("PDF/UA-1");
-        assert_eq!(error.code(), ErrorCode::StandardViolation);
-        assert_eq!(error.path(), Some("pages[0].children[0]"));
+        assert_error(&error, ErrorCode::StandardViolation, "pages[0].children[0]");
     }
 }
 
@@ -728,7 +720,7 @@ fn untagged_documents_have_no_structure() {
         "no annotation descriptions"
     );
     assert!(
-        page_contents(&plain)
+        tagged_page_contents(&plain)
             .iter()
             .all(|content| !content.contains("BDC"))
     );
@@ -744,9 +736,8 @@ fn tagged_output_is_deterministic() {
     ))]);
     let with_threads = |threads: usize| {
         Engine::new(EngineOptions {
-            fonts: vec![noto_sans("NotoSans-Regular.ttf")],
             threads: Threads::Count(std::num::NonZeroUsize::new(threads).expect("non-zero")),
-            ..EngineOptions::default()
+            ..engine_options()
         })
         .expect("engine")
         .render(json.as_bytes())

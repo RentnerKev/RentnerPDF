@@ -13,6 +13,7 @@
 mod list;
 mod table;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
 use krilla::tagging::ListNumbering;
@@ -142,7 +143,7 @@ pub(super) fn build(
     };
     let mut roots = Vec::new();
     for template in &tree.templates {
-        for child in builder.children(template.root) {
+        for &child in builder.children(template.root).iter() {
             builder.walk(child, scope, &mut roots);
         }
     }
@@ -217,7 +218,7 @@ struct Builder<'t> {
 impl<'t> Builder<'t> {
     /// The children of `id` in document order (layout order sorts flex
     /// and grid items by `order`).
-    fn children(&self, id: BoxId) -> Vec<BoxId> {
+    fn children(&self, id: BoxId) -> Cow<'t, [BoxId]> {
         children(self.tree, id)
     }
 
@@ -350,7 +351,7 @@ impl<'t> Builder<'t> {
 
     /// The children of `id` as content of the enclosing element.
     fn transparent(&mut self, id: BoxId, scope: Scope<'t>, out: &mut Vec<Kid>) {
-        for child in self.children(id) {
+        for &child in self.children(id).iter() {
             self.walk(child, scope, out);
         }
     }
@@ -578,9 +579,7 @@ impl<'t> Builder<'t> {
                 out.push(self.element(ElementKind::Link, None, Some(alt), annotations));
             }
             // Reversed, so the stack visits children in document order.
-            let mut children = self.children(current);
-            children.reverse();
-            stack.extend(children);
+            stack.extend(self.children(current).iter().rev());
         }
     }
 }
@@ -635,13 +634,20 @@ fn collect<'t>(tree: &'t BoxTree, id: BoxId, visit: &mut impl FnMut(BoxId, &'t B
         return;
     }
     visit(id, node);
-    for child in children(tree, id) {
+    for &child in children(tree, id).iter() {
         collect(tree, child, visit);
     }
 }
 
-fn children(tree: &BoxTree, id: BoxId) -> Vec<BoxId> {
-    let mut children = tree.node(id).children.clone();
-    children.sort_unstable();
-    children
+/// The children of `id` in document order: borrowed when layout order
+/// already is document order.
+fn children(tree: &BoxTree, id: BoxId) -> Cow<'_, [BoxId]> {
+    let children = &tree.node(id).children;
+    if children.is_sorted() {
+        Cow::Borrowed(children)
+    } else {
+        let mut children = children.clone();
+        children.sort_unstable();
+        Cow::Owned(children)
+    }
 }

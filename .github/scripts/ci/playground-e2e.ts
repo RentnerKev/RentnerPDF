@@ -1,12 +1,17 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
+import { cpSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Server } from 'bun'
+import {
+    installBrowsers,
+    parseBrowserSelection,
+    runPlaywright,
+} from '../lib/playwright.ts'
 import { freePort, run, stopProcess, waitForServer } from '../lib/process.ts'
 import { isMain } from '../lib/runtime.ts'
-import type { BrowserName } from './browser-smoke.ts'
+import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
 
 // Playground end-to-end check (#81): runs the Playwright tests of
 // .github/fixtures/playground in Chromium and Firefox against
@@ -17,15 +22,7 @@ import type { BrowserName } from './browser-smoke.ts'
 //   fixture app's own document file: it re-renders after changes on disk,
 //   and problems name the app's files and lines.
 
-export interface PlaygroundE2eOptions {
-    browsers: BrowserName[]
-    /** Download the browsers of the fixture's Playwright version first. */
-    installBrowsers: boolean
-    /** With the browsers, install their system packages (Linux CI). */
-    withDependencies: boolean
-    /** Where to copy Playwright's test results (traces of failed tests). */
-    artifacts?: string
-}
+export type PlaygroundE2eOptions = BrowserSelection
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const fixture = join(root, '.github/fixtures/playground')
@@ -36,25 +33,7 @@ export const basePath = '/RentnerPDF/'
 export function parsePlaygroundOptions(
     args: readonly string[],
 ): PlaygroundE2eOptions {
-    const values = (flag: string): string[] =>
-        args.flatMap((arg, index) =>
-            arg === flag ? [args[index + 1] ?? ''] : [],
-        )
-    const browsers = values('--browser')
-    if (
-        !browsers.every(
-            (name): name is BrowserName =>
-                name === 'chromium' || name === 'firefox',
-        )
-    )
-        throw new Error('Unsupported --browser (chromium, firefox)')
-    const artifacts = values('--artifacts')[0]
-    return {
-        browsers: browsers.length === 0 ? ['chromium', 'firefox'] : browsers,
-        installBrowsers: args.includes('--install-browsers'),
-        withDependencies: args.includes('--with-deps'),
-        ...(artifacts === undefined ? {} : { artifacts: resolve(artifacts) }),
-    }
+    return parseBrowserSelection(args)
 }
 
 const notFound = (): Response => new Response('Not found', { status: 404 })
@@ -123,18 +102,7 @@ export async function playgroundE2e(
             project,
             env,
         )
-        if (options.installBrowsers)
-            await run(
-                'node',
-                [
-                    playwright,
-                    'install',
-                    ...(options.withDependencies ? ['--with-deps'] : []),
-                    ...options.browsers,
-                ],
-                project,
-                env,
-            )
+        await installBrowsers(playwright, options, project, env)
 
         site = serveStatic(files, 0)
         const staticUrl = `http://127.0.0.1:${site.port}${basePath}`
@@ -155,30 +123,21 @@ export async function playgroundE2e(
         )
         await waitForServer(devUrl, dev, 120_000)
 
-        try {
-            await run(
-                'node',
-                [
-                    playwright,
-                    'test',
-                    ...options.browsers.flatMap((name) => [
-                        `--project=static-${name}`,
-                        `--project=dev-${name}`,
-                    ]),
-                ],
-                project,
-                {
-                    ...env,
-                    STATIC_URL: staticUrl,
-                    DEV_URL: devUrl,
-                    APP_DIR: app,
-                },
-            )
-        } finally {
-            const results = join(project, 'test-results')
-            if (options.artifacts !== undefined && existsSync(results))
-                cpSync(results, options.artifacts, { recursive: true })
-        }
+        await runPlaywright({
+            playwright,
+            project,
+            projects: options.browsers.flatMap((name) => [
+                `static-${name}`,
+                `dev-${name}`,
+            ]),
+            env: {
+                ...env,
+                STATIC_URL: staticUrl,
+                DEV_URL: devUrl,
+                APP_DIR: app,
+            },
+            artifacts: options.artifacts,
+        })
     } finally {
         if (dev !== undefined) await stopProcess(dev)
         await site?.stop(true)

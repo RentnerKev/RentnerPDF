@@ -2,15 +2,12 @@ use rentnerpdf::text::{
     Hyphens, Paragraph, ParagraphStyle, TextAlign, TextDirection, TextWrapStyle,
 };
 
-use crate::common::{corpus, corpus_engine, engine, line_text};
+use crate::common::{corpus, corpus_engine, line_text};
+use crate::support::layout;
 
 const TEXT: &str = "Sehr geehrte Damen und Herren, anbei erhalten Sie die Rechnung für unsere \
     Lieferungen im November. Bitte überweisen Sie den Betrag innerhalb von 14 Tagen auf das \
     unten genannte Konto.";
-
-fn layout(text: &str, style: &ParagraphStyle) -> Paragraph {
-    engine().layout_paragraph(text, style).expect("layout")
-}
 
 fn justified(max_width: f32) -> ParagraphStyle {
     ParagraphStyle {

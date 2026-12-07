@@ -11,6 +11,7 @@ import {
     Text,
     View,
 } from '../../index.ts'
+import { same } from '../same-bytes.ts'
 
 const words =
     'Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen und Leistungen des Abrechnungszeitraums.'
@@ -28,9 +29,6 @@ const paragraph = (
         },
     ],
 })
-
-const same = (a: Uint8Array, b: Uint8Array): boolean =>
-    Buffer.compare(a, b) === 0
 
 describe('line breaking', () => {
     test('JSX carries the document hyphenation options into IR', async () => {

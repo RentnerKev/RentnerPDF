@@ -101,15 +101,6 @@ const bookmarkOf = (input: BookmarkInput): false | Bookmark => {
     return result
 }
 
-/** Copies `id` and `bookmark` onto an IR node. */
-const navigation = (
-    target: { id?: string; bookmark?: false | Bookmark },
-    { id, bookmark }: NavigationAttributes,
-): void => {
-    if (id !== undefined) target.id = id
-    if (bookmark !== undefined) target.bookmark = bookmarkOf(bookmark)
-}
-
 /** Copies `marker` onto an IR node as its `markers`. */
 const markersOf = (
     input:
@@ -130,6 +121,24 @@ const markersOf = (
               ? { name: entry.name }
               : { name: entry.name, value: entry.value },
     )
+}
+
+/** Copies `id`, `bookmark` and `marker` (as its `markers`) onto an IR node. */
+const navigation = (
+    target: {
+        id?: string
+        bookmark?: false | Bookmark
+        markers?: readonly MarkerSet[]
+    },
+    attributes: NavigationAttributes & {
+        readonly marker?: Parameters<typeof markersOf>[0]
+    },
+): void => {
+    const { id, bookmark } = attributes
+    if (id !== undefined) target.id = id
+    if (bookmark !== undefined) target.bookmark = bookmarkOf(bookmark)
+    const markers = markersOf(attributes.marker)
+    if (markers !== undefined) target.markers = markers
 }
 
 /** A text's content: one string, or strings and placeholders. */
@@ -300,8 +309,6 @@ export function view(
     if (attributes.lang !== undefined) result.lang = attributes.lang
     if (attributes.dir !== undefined) result.dir = attributes.dir
     navigation(result, attributes)
-    const markers = markersOf(attributes.marker)
-    if (markers !== undefined) result.markers = markers
     if (children.length > 0) result.children = [...children]
     return result
 }
@@ -341,8 +348,6 @@ export function text(
     if (attributes.dir !== undefined) result.dir = attributes.dir
     if (attributes.alt !== undefined) result.alt = attributes.alt
     navigation(result, attributes)
-    const markers = markersOf(attributes.marker)
-    if (markers !== undefined) result.markers = markers
     return result
 }
 
@@ -396,8 +401,6 @@ export function image(attributes: ImageAttributes): {
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     navigation(result, attributes)
-    const markers = markersOf(attributes.marker)
-    if (markers !== undefined) result.markers = markers
     return result
 }
 
@@ -419,8 +422,6 @@ export function svg(attributes: SvgAttributes): {
     if (attributes.style !== undefined) result.style = attributes.style
     if (attributes.role !== undefined) result.role = attributes.role
     navigation(result, attributes)
-    const markers = markersOf(attributes.marker)
-    if (markers !== undefined) result.markers = markers
     return result
 }
 
@@ -562,8 +563,6 @@ export function table(
     if (attributes.lang !== undefined) result.lang = attributes.lang
     if (attributes.dir !== undefined) result.dir = attributes.dir
     navigation(result, attributes)
-    const markers = markersOf(attributes.marker)
-    if (markers !== undefined) result.markers = markers
     if (rows.length > 0) result.children = [...rows]
     return result
 }

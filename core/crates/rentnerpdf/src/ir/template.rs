@@ -126,6 +126,15 @@ pub(crate) enum RegionKind {
     Footer,
 }
 
+impl RegionKind {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Header => "header",
+            Self::Footer => "footer",
+        }
+    }
+}
+
 /// Where a header or footer is defined: on the template or on a variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RegionSlot {
@@ -141,10 +150,7 @@ impl RegionSlot {
     }
 
     pub(crate) fn display_path(self, page: usize) -> impl fmt::Display {
-        let field = match self.kind {
-            RegionKind::Header => "header",
-            RegionKind::Footer => "footer",
-        };
+        let field = self.kind.name();
         fmt::from_fn(move |f| match self.variant {
             Some(variant) => write!(f, "pages[{page}].{}.{field}", variant.name()),
             None => write!(f, "pages[{page}].{field}"),

@@ -1,15 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { decodeRustBytes, readIcuData } from './segmentation-data.ts'
+import { checkMode } from './unicode-data-generator.ts'
 
 // Run with bun --no-env-file scripts/generate-segmentation-dictionaries.ts [--check]
 // RENTNERPDF_ICU_SEGMENTER_DATA_DIR points to the icu_segmenter_data 2.4.0 data directory.
-const args = Bun.argv.slice(2)
-if (args.length > 1 || (args.length === 1 && args[0] !== '--check'))
-    throw new Error(
-        'Usage: bun --no-env-file scripts/generate-segmentation-dictionaries.ts [--check]',
-    )
-const check = args[0] === '--check'
+const check = checkMode('generate-segmentation-dictionaries.ts')
 const source = readIcuData(
     'segmenter_dictionary_extended_v2.rs.data',
     '689a5800da82b3d20b52cc64fa92b2e77d6749c3e2946cfcd3b2e4a2a829cf5a',

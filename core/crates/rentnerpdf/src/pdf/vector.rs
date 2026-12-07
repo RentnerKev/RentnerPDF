@@ -114,9 +114,7 @@ pub(super) fn draw_svg(
         return Ok(());
     }
     surface.push_transform(&Transform::from_scale(scale_x, scale_y));
-    let mut builder = PathBuilder::new();
-    builder.push_rect(bounds);
-    let clip = builder.finish();
+    let clip = rect_path(bounds);
     if let Some(clip) = &clip {
         surface.push_clip_path(clip, &PdfFillRule::NonZero);
     }
@@ -279,17 +277,24 @@ pub(super) fn build(path: &VectorPath) -> Option<Path> {
     builder.finish()
 }
 
+/// `rect` as a path; `None` where krilla builds none.
+pub(super) fn rect_path(rect: Rect) -> Option<Path> {
+    let mut builder = PathBuilder::new();
+    builder.push_rect(rect);
+    builder.finish()
+}
+
 fn transform(affine: Affine) -> Transform {
     let [a, b, c, d, e, f] = affine.0;
     Transform::from_row(a, b, c, d, e, f)
 }
 
-fn normalized(value: f32) -> NormalizedF32 {
+pub(super) fn normalized(value: f32) -> NormalizedF32 {
     NormalizedF32::new(value.clamp(0.0, 1.0)).unwrap_or(NormalizedF32::ONE)
 }
 
 /// 8-bit DeviceRGB, like the rest of the document's colors.
-fn color(rgb: [f32; 3]) -> rgb::Color {
+pub(super) fn color(rgb: [f32; 3]) -> rgb::Color {
     let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     rgb::Color::new(channel(rgb[0]), channel(rgb[1]), channel(rgb[2]))
 }

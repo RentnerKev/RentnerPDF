@@ -156,8 +156,7 @@ fn invalid_form_inputs_fail_at_the_field() {
         let mut input = document();
         input["standards"] = json!([standard]);
         let error = engine.render(input.to_string().as_str()).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::StandardViolation);
-        assert_eq!(error.path(), Some("formFields[0]"));
+        common::assert_error(&error, ErrorCode::StandardViolation, "formFields[0]");
     }
 }
 

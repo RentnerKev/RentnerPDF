@@ -97,13 +97,16 @@ function combineTax(
     })
 }
 
+/** The VAT breakdown group of a tax: its category and rate. */
+const taxGroupKey = (tax: InvoiceTax): string => `${tax.category}/${tax.rate}`
+
 function addToGroup(
     groups: Map<string, TaxGroup>,
     tax: InvoiceTax,
     cents: bigint,
     path: string,
 ): void {
-    const key = `${tax.category}/${tax.rate}`
+    const key = taxGroupKey(tax)
     const group = groups.get(key)
     if (group === undefined) {
         groups.set(key, { tax, taxableCents: cents })
@@ -234,7 +237,7 @@ export function createInvoice(source: InvoiceInput): Invoice {
             : inputArray(input.allowances, 'allowances')
     ).map((value, index) => {
         const { allowance, cents } = readAllowance(value, index)
-        const key = `${allowance.tax.category}/${allowance.tax.rate}`
+        const key = taxGroupKey(allowance.tax)
         if ((groups.get(key)?.taxableCents ?? 0n) < cents) {
             throw invoiceError(
                 'INVOICE_INPUT',

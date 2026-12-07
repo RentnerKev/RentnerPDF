@@ -6,7 +6,7 @@ import type {
     WasmEngine,
     WasmValues,
 } from '../../wasm/values.ts'
-import { engineError, withEngineErrorData } from '../errors.ts'
+import { engineError, errorMessage, withEngineErrorData } from '../errors.ts'
 import type {
     Backend,
     BackendDebugPath,
@@ -214,7 +214,7 @@ export function createWasmBackend(
                 if (isWasmTrap(error)) resetModule(binding, error)
                 throw engineError(
                     'INTERNAL',
-                    `the WebAssembly engine could not be created again: ${error instanceof Error ? error.message : String(error)}`,
+                    `the WebAssembly engine could not be created again: ${errorMessage(error)}`,
                     undefined,
                     { cause: error },
                 )

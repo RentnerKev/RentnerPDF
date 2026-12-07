@@ -192,18 +192,10 @@ impl FieldPaint<'_> {
         let Some(fields) = leaf.fields.as_ref() else {
             return Ok(None);
         };
-        let text = self
-            .facts
-            .resolve(&fields.segments, page, tree.max_text_bytes)?;
-        if text == fields.current {
+        let Some(text) = self.facts.changed_text(fields, page, tree.max_text_bytes)? else {
             return Ok(None);
-        }
-        let layout = &tree.node(id).layout;
-        let width = layout.size.width
-            - layout.padding.left
-            - layout.padding.right
-            - layout.border.left
-            - layout.border.right;
+        };
+        let width = tree.node(id).layout.content_box_width();
         leaf.with_text(&mut self.typesetter, &text, width).map(Some)
     }
 }

@@ -3,12 +3,15 @@
 #![allow(dead_code)]
 
 pub mod extract;
+pub mod pdf;
+pub mod raster;
 
 use std::path::PathBuf;
 
 use hayro_syntax::object::{FromBytes, Stream};
 use rentnerpdf::{
-    CacheOptions, Engine, EngineOptions, FontFallbackRule, ThemeOptions, ThemeStylesheet, Threads,
+    CacheOptions, Engine, EngineOptions, Error, ErrorCode, FontFallbackRule, RenderInput,
+    ThemeOptions, ThemeStylesheet, Threads,
 };
 
 fn read(path: PathBuf) -> Vec<u8> {
@@ -259,12 +262,37 @@ pub fn corpus_documents() -> Vec<CorpusDocument> {
     documents
 }
 
-pub fn engine() -> Engine {
-    Engine::new(EngineOptions {
+/// The options of [`engine`]: Noto Sans Regular as the only font and the
+/// defaults otherwise. Tests that need one other option build their own
+/// engine with `EngineOptions { option, ..engine_options() }`.
+pub fn engine_options() -> EngineOptions {
+    EngineOptions {
         fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         ..EngineOptions::default()
-    })
-    .expect("Noto Sans is a valid font")
+    }
+}
+
+pub fn engine() -> Engine {
+    Engine::new(engine_options()).expect("Noto Sans is a valid font")
+}
+
+/// Renders IR JSON with the given asset buffers on a new [`engine`].
+pub fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, Error> {
+    engine().render(RenderInput::new(json.as_bytes()).with_assets(assets))
+}
+
+/// The error of rendering invalid IR JSON on a new [`engine`].
+pub fn render_error(input: &str) -> Error {
+    engine()
+        .render(input.as_bytes())
+        .expect_err("invalid input")
+}
+
+/// Asserts the code and the path of an error.
+#[track_caller]
+pub fn assert_error(error: &Error, code: ErrorCode, path: &str) {
+    assert_eq!(error.code(), code, "{error}");
+    assert_eq!(error.path(), Some(path), "{error}");
 }
 
 /// Number of page objects (`/Type/Page`, not `/Pages` or `/PageLabel`); krilla
@@ -280,6 +308,12 @@ pub fn page_count(pdf: &[u8]) -> usize {
 
 pub fn contains(pdf: &[u8], needle: &str) -> bool {
     String::from_utf8_lossy(pdf).contains(needle)
+}
+
+/// Number of non-overlapping occurrences of `needle` in the PDF bytes, for
+/// example `/Subtype/Form` for the form XObjects.
+pub fn count(pdf: &[u8], needle: &str) -> usize {
+    String::from_utf8_lossy(pdf).matches(needle).count()
 }
 
 /// An engine with the given user fonts and default fonts.
@@ -313,17 +347,20 @@ pub fn corpus() -> Corpus {
     serde_json::from_slice(&fixture("text/corpus.json")).expect("valid corpus")
 }
 
-/// An engine with the corpus fonts: Noto Sans, Noto Naskh Arabic, Noto Sans Hebrew.
-pub fn corpus_engine(corpus: &Corpus) -> Engine {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    engine_with(
-        corpus
-            .fonts
+impl Corpus {
+    /// The bytes of the corpus fonts, in corpus order.
+    pub fn font_data(&self) -> Vec<Vec<u8>> {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        self.fonts
             .iter()
             .map(|path| read(root.join(path)))
-            .collect(),
-        Vec::new(),
-    )
+            .collect()
+    }
+}
+
+/// An engine with the corpus fonts: Noto Sans, Noto Naskh Arabic, Noto Sans Hebrew.
+pub fn corpus_engine(corpus: &Corpus) -> Engine {
+    engine_with(corpus.font_data(), Vec::new())
 }
 
 impl Sample {
@@ -376,6 +413,15 @@ pub fn page_contents(pdf: &[u8]) -> Vec<String> {
     streams(pdf)
         .into_iter()
         .filter(|stream| stream.starts_with("q 1 0 0 -1 0 "))
+        .collect()
+}
+
+/// [`page_contents`] for tagged documents: their content streams start with
+/// marked content instead of krilla's y-flip, so the y-flip may come later.
+pub fn tagged_page_contents(pdf: &[u8]) -> Vec<String> {
+    streams(pdf)
+        .into_iter()
+        .filter(|stream| stream.contains("q 1 0 0 -1 0 "))
         .collect()
 }
 

@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{default_engine, noto_sans};
+use common::{assert_error, default_engine, engine_options};
 use rentnerpdf::{
     Engine, EngineOptions, Error, ErrorCode, Limits, RenderInput, WarningCode, WrapReason,
 };
@@ -203,11 +203,10 @@ fn invalid_data_tables_are_rejected_with_their_path() {
         ),
     ];
     for (error, field, message) in cases {
-        assert_eq!(error.code(), ErrorCode::InvalidDocument, "{error}");
-        assert_eq!(
-            error.path(),
-            Some(format!("{table}.{field}").as_str()),
-            "{error}"
+        assert_error(
+            &error,
+            ErrorCode::InvalidDocument,
+            &format!("{table}.{field}"),
         );
         assert!(error.message().contains(message), "{error}");
     }
@@ -245,10 +244,10 @@ fn data_fields_belong_to_data_tables() {
         ),
     ] {
         let error = element(field, value, column);
-        assert_eq!(error.code(), ErrorCode::InvalidDocument, "{error}");
-        assert_eq!(
-            error.path(),
-            Some(format!("pages[0].children[1].{path}").as_str())
+        assert_error(
+            &error,
+            ErrorCode::InvalidDocument,
+            &format!("pages[0].children[1].{path}"),
         );
         assert!(error.message().contains("data-driven tables"), "{error}");
     }
@@ -279,8 +278,7 @@ fn malformed_channels_are_rejected() {
     cases.push((bad, "channel.values", "does not exist"));
     for (buffers, path, message) in cases {
         let error = render(&default_engine(), &json, buffers).expect_err("malformed channel");
-        assert_eq!(error.code(), ErrorCode::InvalidDocument, "{error}");
-        assert_eq!(error.path(), Some(path), "{error}");
+        assert_error(&error, ErrorCode::InvalidDocument, path);
         assert!(error.message().contains(message), "{error}");
     }
 }
@@ -332,28 +330,29 @@ fn channel_buffers_are_not_images() {
 #[test]
 fn rows_count_against_the_node_limit() {
     let engine = Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         limits: Limits {
             max_nodes: 100,
             ..Limits::default()
         },
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine");
     // 30 rows of 3 cells are 120 nodes with the rows themselves.
     let (table, buffers) = ledger(30);
     let error = render(&engine, &document(table), buffers).expect_err("too many nodes");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].children[1].rows"));
+    assert_error(
+        &error,
+        ErrorCode::LimitExceeded,
+        "pages[0].children[1].rows",
+    );
 
     // The channel counts against the asset limit.
     let engine = Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         limits: Limits {
             max_asset_bytes: 64,
             ..Limits::default()
         },
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine");
     let (table, buffers) = ledger(30);

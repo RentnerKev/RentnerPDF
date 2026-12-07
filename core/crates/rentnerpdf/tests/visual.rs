@@ -25,17 +25,10 @@ mod common;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
+use common::raster::{Raster, rasterize_page};
 use common::{CorpusDocument, corpus_documents, documents_engine};
-use hayro::hayro_interpret::InterpreterSettings;
-use hayro::hayro_interpret::util::TransformExt;
+use hayro::RenderCache;
 use hayro::hayro_syntax::Pdf;
-use hayro::kurbo::Affine;
-use hayro::vello_cpu::color::palette::css::WHITE;
-use hayro::vello_cpu::{
-    Level, Pixmap, RasterizerSettings, RenderContext, RenderSettings as RasterSettings, Resources,
-    TargetInit,
-};
-use hayro::{RenderCache, RenderSettings, render_into};
 use rentnerpdf::Engine;
 
 /// Pixels per PDF point.
@@ -56,20 +49,6 @@ fn selected_pages(count: usize) -> Vec<usize> {
     let mut pages = vec![0, 1, count / 2, count - 2, count - 1];
     pages.dedup();
     pages
-}
-
-/// An RGB raster, 3 bytes per pixel, rows top to bottom.
-#[derive(Debug, PartialEq, Eq)]
-struct Raster {
-    width: u32,
-    height: u32,
-    rgb: Vec<u8>,
-}
-
-impl Raster {
-    fn pixel(&self, x: u32, y: u32) -> [u8; 3] {
-        self.rgb.as_chunks::<3>().0[(y * self.width + x) as usize]
-    }
 }
 
 #[test]
@@ -330,54 +309,11 @@ fn check_emoji_color(engine: &Engine) {
 fn rasterize(pdf: Vec<u8>) -> Vec<(usize, Raster)> {
     let pdf = Pdf::new(pdf).expect("hayro parses the PDF");
     let cache = RenderCache::new();
-    let interpreter = InterpreterSettings::default();
-    let settings = RenderSettings::default();
     let pages = pdf.pages();
     selected_pages(pages.len())
         .into_iter()
         .filter_map(|index| Some((index, pages.get(index)?)))
-        .map(|(index, page)| {
-            let (width, height) = page.render_dimensions();
-            let width = (width * SCALE).round() as u16;
-            let height = (height * SCALE).round() as u16;
-            let mut context = RenderContext::new_with(
-                width,
-                height,
-                RasterSettings {
-                    level: Level::fallback(),
-                    num_threads: 0,
-                },
-            );
-            let transform =
-                Affine::scale(f64::from(SCALE)) * page.initial_transform(true).to_kurbo();
-            render_into(
-                page,
-                &cache,
-                &interpreter,
-                &settings,
-                &mut context,
-                transform,
-            );
-            context.flush();
-            let mut pixmap = Pixmap::new(width, height);
-            context.render_with(
-                &mut pixmap,
-                &mut Resources::default(),
-                RasterizerSettings {
-                    target_init: TargetInit::Clear(WHITE),
-                    ..RasterizerSettings::default()
-                },
-            );
-            // Opaque white background: premultiplied equals straight RGB.
-            let (pixels, _) = pixmap.data_as_u8_slice().as_chunks::<4>();
-            let rgb = pixels.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
-            let raster = Raster {
-                width: u32::from(width),
-                height: u32::from(height),
-                rgb,
-            };
-            (index, raster)
-        })
+        .map(|(index, page)| (index, rasterize_page(page, &cache, SCALE)))
         .collect()
 }
 

@@ -1,6 +1,6 @@
 mod common;
 
-use common::{contains, engine, fixture, fixture_input, page_count};
+use common::{assert_error, contains, engine, fixture, fixture_input, page_count};
 use rentnerpdf::text::ParagraphStyle;
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, RenderInput};
 
@@ -93,8 +93,7 @@ fn text_without_a_font_reports_the_node() {
     let error = engine
         .render(&fixture("ir/hello.json"))
         .expect_err("no font");
-    assert_eq!(error.code(), ErrorCode::FontNotFound);
-    assert_eq!(error.path(), Some("pages[0].children[0]"));
+    assert_error(&error, ErrorCode::FontNotFound, "pages[0].children[0]");
 }
 
 #[test]

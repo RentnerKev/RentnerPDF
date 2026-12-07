@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import {
     createContext,
     createEngine,
@@ -12,7 +11,8 @@ import {
     useContext,
     View,
 } from '../../index.ts'
-import { fixtureDocument, notoSans } from '../fixtures.ts'
+import { fixtureDocument, notoSans, pdfText } from '../fixtures.ts'
+import { lineOf } from '../source-lines.ts'
 
 const font = notoSans
 
@@ -20,14 +20,6 @@ const hello: DocumentInput = {
     meta: { title: 'Hello world' },
     pages: [{ children: [{ t: 'text', text: 'Hello, world!' }] }],
 }
-
-const header = (pdf: Uint8Array): string =>
-    new TextDecoder('latin1').decode(pdf.subarray(0, 5))
-
-const lineOf = (marker: string): number =>
-    readFileSync(import.meta.path, 'utf8')
-        .split(/\r?\n/)
-        .findIndex((line) => line.includes(marker)) + 1
 
 const Accent = createContext('text-black')
 
@@ -59,7 +51,7 @@ describe('createEngine', () => {
         const engine = await createEngine({ fonts: [font] })
         const pdf = await engine.render(hello)
         expect(pdf).toBeInstanceOf(Uint8Array)
-        expect(header(pdf)).toBe('%PDF-')
+        expect(pdfText(pdf)).toStartWith('%PDF-')
     })
 
     test('async and sync rendering produce identical bytes', async () => {
@@ -103,7 +95,7 @@ describe('rendering elements', () => {
         const engine = await createEngine({ fonts: [font] })
         const fromIr = await engine.render(renderToIrSync(helloElement))
         const fromJsx = await engine.render(helloElement)
-        expect(header(fromJsx)).toBe('%PDF-')
+        expect(pdfText(fromJsx)).toStartWith('%PDF-')
         expect(Buffer.compare(fromJsx, fromIr)).toBe(0)
         expect(Buffer.compare(engine.renderSync(helloElement), fromIr)).toBe(0)
         const detailed = await engine.renderDetailed(helloElement)
@@ -165,17 +157,17 @@ describe('rendering elements', () => {
             path: 'pages[0].children[0].children[0]',
             source: {
                 fileName: import.meta.path,
-                lineNumber: lineOf('marker: no font'),
+                lineNumber: lineOf(import.meta.path, 'marker: no font'),
                 columnNumber: 25,
             },
         })
         expect(String(error)).toContain(
-            `(at pages[0].children[0].children[0], ${import.meta.path}:${lineOf('marker: no font')}:25)`,
+            `(at pages[0].children[0].children[0], ${import.meta.path}:${lineOf(import.meta.path, 'marker: no font')}:25)`,
         )
         expect(() => engine.renderSync(element)).toThrow(
             expect.objectContaining({
                 source: expect.objectContaining({
-                    lineNumber: lineOf('marker: no font'),
+                    lineNumber: lineOf(import.meta.path, 'marker: no font'),
                 }),
             }),
         )
@@ -199,7 +191,7 @@ describe('rendering elements', () => {
                 suggestion: 'p-4',
                 source: {
                     fileName: import.meta.path,
-                    lineNumber: lineOf('marker: typo'),
+                    lineNumber: lineOf(import.meta.path, 'marker: typo'),
                     columnNumber: 21,
                 },
             },

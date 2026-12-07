@@ -4,21 +4,10 @@
 //! documented override order. `PROPTEST_CASES` raises the case count.
 
 use proptest::prelude::*;
-use proptest::test_runner::Config;
 
 use crate::style::theme::css::{MAX_DECLARATIONS, ThemeOp, is_custom_property, read_theme_css};
 use crate::style::theme::{Theme, ThemeOptions, ThemeStylesheet};
-
-fn config() -> Config {
-    let cases = std::env::var("PROPTEST_CASES")
-        .ok()
-        .and_then(|cases| cases.parse().ok())
-        .unwrap_or(256);
-    Config {
-        cases,
-        ..Config::default()
-    }
-}
+use crate::test_support::proptest_config;
 
 /// CSS-like token soup: every construct the reader distinguishes.
 fn css_soup() -> impl Strategy<Value = String> {
@@ -84,7 +73,7 @@ fn value() -> impl Strategy<Value = String> {
 }
 
 proptest! {
-    #![proptest_config(config())]
+    #![proptest_config(proptest_config(256))]
 
     #[test]
     fn arbitrary_text_never_panics(css in any::<String>()) {

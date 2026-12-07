@@ -5,7 +5,7 @@ mod common;
 #[path = "svg/hostile.rs"]
 mod hostile;
 
-use common::{contains, engine, fixture, streams};
+use common::{assert_error, contains, count, engine, engine_options, fixture, render, streams};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput};
 
 fn chart() -> Vec<u8> {
@@ -19,21 +19,11 @@ fn document(children: &str) -> String {
     )
 }
 
-fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, rentnerpdf::Error> {
-    engine().render(RenderInput::new(json.as_bytes()).with_assets(assets))
-}
-
 fn render_svg(markup: &str) -> Result<Vec<u8>, rentnerpdf::Error> {
     render(
         &document(r#"{"t":"text","text":"x"},{"t":"svg","asset":0}"#),
         vec![markup.as_bytes().to_vec()],
     )
-}
-
-fn font_objects(pdf: &[u8]) -> usize {
-    String::from_utf8_lossy(pdf)
-        .matches("/Type/FontDescriptor")
-        .count()
 }
 
 #[test]
@@ -66,7 +56,7 @@ fn svg_text_uses_the_engines_fonts_as_real_text() {
     .expect("render");
     // The SVG's `sans-serif` resolves to the engine's font, which the text
     // node uses too: one embedded font program, with the label's glyphs.
-    assert_eq!(font_objects(&pdf), 1);
+    assert_eq!(count(&pdf, "/Type/FontDescriptor"), 1);
     let tounicode = streams(&pdf)
         .into_iter()
         .filter(|stream| stream.contains("beginbfchar") || stream.contains("beginbfrange"))
@@ -79,12 +69,11 @@ fn equal_svgs_render_the_same_bytes_with_and_without_the_cache() {
     let json = document(r#"{"t":"svg","asset":0},{"t":"svg","asset":1}"#);
     let input = || RenderInput::new(json.as_bytes()).with_assets(vec![chart(), chart()]);
     let uncached = Engine::new(EngineOptions {
-        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         cache: rentnerpdf::CacheOptions {
             max_image_bytes: 0,
             ..rentnerpdf::CacheOptions::default()
         },
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine")
     .render(input())
@@ -176,17 +165,15 @@ fn use_references_are_counted_as_they_expand() {
     }
     markup.push_str(r##"</defs><use href="#l10"/></svg>"##);
     let error = render_svg(&markup).expect_err("reference bomb");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded, "{error}");
-    assert_eq!(error.path(), Some("pages[0].children[1]"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[1]");
 
     // A smaller limit applies to ordinary documents too.
     let limited = Engine::new(EngineOptions {
-        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         limits: Limits {
             max_svg_elements: 10,
             ..Limits::default()
         },
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine");
     let json = document(r#"{"t":"svg","asset":0}"#);
@@ -240,20 +227,18 @@ fn raster_images_inside_svgs_count_against_the_pixel_limit() {
     );
 
     let limited = Engine::new(EngineOptions {
-        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         limits: Limits {
             max_image_pixels: 40 * 20 - 1,
             ..Limits::default()
         },
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine");
     let json = document(r#"{"t":"svg","asset":0}"#);
     let error = limited
         .render(RenderInput::new(json.as_bytes()).with_assets(vec![markup.into_bytes()]))
         .expect_err("pixels");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].children[0]"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[0]");
 }
 
 #[test]
@@ -324,8 +309,7 @@ fn a_cached_svg_uses_the_same_render_budget_as_a_cold_svg() {
                 RenderInput::new(combined.as_bytes()).with_assets(vec![png.clone(), svg.clone()]),
             )
             .expect_err("the PNG and the image inside the SVG share the budget");
-        assert_eq!(error.code(), ErrorCode::LimitExceeded);
-        assert_eq!(error.path(), Some("pages[0].children[1]"));
+        assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[1]");
         draw_svg().expect("a new render starts with the full pixel budget");
     }
 }
@@ -337,8 +321,11 @@ fn a_buffer_is_either_an_image_or_an_svg() {
         vec![chart()],
     )
     .expect_err("two kinds");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].children[1].asset"));
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[1].asset",
+    );
     let error =
         render(&document(r#"{"t":"svg","asset":2}"#), vec![chart()]).expect_err("missing asset");
     assert_eq!(error.path(), Some("pages[0].children[0].asset"));

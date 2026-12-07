@@ -5,6 +5,7 @@
 // the render's registry; the markup holds their indices.
 import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
+import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
@@ -32,7 +33,12 @@ import type {
     UntypedTableColumn,
     ViewProps,
 } from '../components/Types/props.ts'
-import { isAttachmentSource, isImageSource } from '../engine/assets.ts'
+import {
+    isAttachmentSource,
+    isImageSource,
+    isSvgSource,
+    sourceMessages,
+} from '../engine/assets.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { prepareInvoiceDocument } from '../invoice/document.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
@@ -61,9 +67,6 @@ import { markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
 import { InvoiceContext } from './invoice-context.ts'
 import { RegistryContext, type RenderRegistry } from './registry.ts'
-
-/** Marks the React components, so the own JSX runtime can name the mix-up. */
-const REACT_COMPONENT = Symbol.for('rentnerpdf.react-component')
 
 const invalid = (message: string): RentnerPdfError =>
     new RentnerPdfError('INVALID_DOCUMENT', message)
@@ -142,20 +145,14 @@ function component<P extends object>(
         }
         return render(props, registry)
     }
-    Object.defineProperty(Host, 'name', { value: name })
-    Object.defineProperty(Host, REACT_COMPONENT, { value: name })
-    return Host
+    return markReactComponent(Host, name)
 }
 
 const letterheadFields = (
     registry: RenderRegistry,
     { src, page: index }: LetterheadInput,
 ): { asset: number; page?: number } => {
-    if (!isImageSource(src)) {
-        throw invalid(
-            'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
-        )
-    }
+    if (!isImageSource(src)) throw invalid(sourceMessages.letterhead)
     const asset = registry.asset(src)
     return index === undefined ? { asset } : { asset, page: index }
 }
@@ -192,7 +189,7 @@ const documentFields = (
         for (const [index, { src, ...rest }] of attachments.entries()) {
             if (!isAttachmentSource(src)) {
                 throw invalid(
-                    `attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string (at attachments[${index}].src)`,
+                    `${sourceMessages.attachment} (at attachments[${index}].src)`,
                 )
             }
             const occurrence = seen.get(src) ?? 0
@@ -320,11 +317,7 @@ export const Image = /*#__PURE__*/ component<ImageProps>(
     (props, registry) => {
         noChildren('Image', props)
         const { src, ...fields } = image(props)
-        if (!isImageSource(src)) {
-            throw invalid(
-                'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
-            )
-        }
+        if (!isImageSource(src)) throw invalid(sourceMessages.image)
         return element(registry, 'rpdf-image', {
             ...fields,
             asset: registry.asset(src),
@@ -338,11 +331,7 @@ export const Svg = /*#__PURE__*/ component<SvgProps>(
     (props, registry) => {
         noChildren('Svg', props)
         const { src, ...fields } = svg(props)
-        if (typeof src !== 'string' && !isImageSource(src)) {
-            throw invalid(
-                'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
-            )
-        }
+        if (!isSvgSource(src)) throw invalid(sourceMessages.svg)
         return element(registry, 'rpdf-svg', {
             ...fields,
             asset: registry.asset(src),

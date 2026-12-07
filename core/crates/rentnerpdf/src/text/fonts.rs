@@ -207,43 +207,37 @@ impl FontRegistry {
                 format!("font {} is not a valid TrueType or OpenType font", id.0),
             )
         };
+        let unsupported = |detail: std::fmt::Arguments<'_>| {
+            Error::new(
+                ErrorCode::UnsupportedFont,
+                format!("font {}: {detail}", id.0),
+            )
+        };
         let tables = checks::TableDirectory::new(&data);
         if let Some(units) = tables
             .as_ref()
             .and_then(checks::TableDirectory::units_per_em)
             && !checks::UNITS_PER_EM.contains(&units)
         {
-            return Err(Error::new(
-                ErrorCode::UnsupportedFont,
-                format!(
-                    "font {}: {units} units per em are outside OpenType's 16 to 16384",
-                    id.0
-                ),
-            ));
+            return Err(unsupported(format_args!(
+                "{units} units per em are outside OpenType's 16 to 16384"
+            )));
         }
         if let Some(glyph) = tables
             .as_ref()
             .and_then(checks::contourless_glyph_with_points)
         {
-            return Err(Error::new(
-                ErrorCode::UnsupportedFont,
-                format!(
-                    "font {}: glyph {glyph} has no contours but point data, which the PDF writer cannot read",
-                    id.0
-                ),
-            ));
+            return Err(unsupported(format_args!(
+                "glyph {glyph} has no contours but point data, which the PDF writer cannot read"
+            )));
         }
         if let Some(problem) = tables
             .as_ref()
             .and_then(checks::TableDirectory::name_table_problem)
         {
-            return Err(Error::new(
-                ErrorCode::UnsupportedFont,
-                format!(
-                    "font {}: its name table {problem}, which the PDF writer cannot subset",
-                    id.0
-                ),
-            ));
+            return Err(unsupported(format_args!(
+                "its name table {problem}, which the PDF writer cannot subset"
+            )));
         }
         let color = tables.map_or((GlyphColor::None, false), |tables| tables.glyph_color());
         let data = Arc::new(data);
@@ -258,13 +252,9 @@ impl FontRegistry {
                     .any(|entry| entry.name().chars().any(|character| !character.is_ascii()))
             })
         {
-            return Err(Error::new(
-                ErrorCode::UnsupportedFont,
-                format!(
-                    "font {}: its name table has a non-ASCII PostScript name",
-                    id.0
-                ),
-            ));
+            return Err(unsupported(format_args!(
+                "its name table has a non-ASCII PostScript name"
+            )));
         }
         let pdf = krilla::text::Font::new(krilla::Data::from(Arc::clone(&data)), 0)
             .ok_or_else(invalid)?;

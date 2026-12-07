@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import {
     createEngine,
     Document,
@@ -14,14 +13,10 @@ import {
     Text,
 } from '../../index.ts'
 import { fixture, notoSans, pageCount, pdfText } from '../fixtures.ts'
+import { lineOf } from '../source-lines.ts'
 
 const png = fixture('images/rgb.png')
 const jpeg = fixture('images/photo.jpg')
-
-const lineOf = (marker: string): number =>
-    readFileSync(import.meta.path, 'utf8')
-        .split(/\r?\n/)
-        .findIndex((line) => line.includes(marker)) + 1
 
 describe('images', () => {
     test('render from bytes through JSX and factories alike', async () => {
@@ -132,7 +127,7 @@ describe('images', () => {
         })
         expect(error).toHaveProperty(
             'source.lineNumber',
-            lineOf('marker: bad image'),
+            lineOf(import.meta.path, 'marker: bad image'),
         )
     })
 

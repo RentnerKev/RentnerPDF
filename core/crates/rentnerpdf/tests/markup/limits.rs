@@ -3,7 +3,7 @@
 
 use rentnerpdf::{Error, ErrorCode, Limits, RenderInput};
 
-use crate::common::engine;
+use crate::common::{assert_error, engine};
 use crate::support::page;
 
 fn decode_with(markup: &str, limits: Limits) -> Result<rentnerpdf::ir::Document, Error> {
@@ -82,8 +82,7 @@ fn nodes_are_counted_while_reading() {
         ..Limits::default()
     };
     let error = decode_with(&markup, limits).expect_err("too many nodes");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].children[10]"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[10]");
     let rows = page(&format!(
         "<rpdf-table>{}</rpdf-table>",
         "<rpdf-row><rpdf-cell></rpdf-cell></rpdf-row>".repeat(5)
@@ -122,8 +121,7 @@ fn pages_are_counted_while_reading() {
         },
     )
     .expect_err("too many pages");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages");
 }
 
 #[test]
@@ -142,16 +140,22 @@ fn rendering_markup_checks_assets_and_fields_like_json() {
             page(r#"<rpdf-image asset="0"></rpdf-image>"#).as_bytes(),
         ))
         .expect_err("missing asset");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].children[0].asset"));
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[0].asset",
+    );
     // A field the JSON validation rejects.
     let error = engine
         .render(RenderInput::markup(
             page(r#"<rpdf-view href="javascript:alert(1)"></rpdf-view>"#).as_bytes(),
         ))
         .expect_err("unsafe link");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].children[0].href"));
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[0].href",
+    );
     // Asset bytes count against their limit for markup too.
     let limited = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
         limits: Limits {

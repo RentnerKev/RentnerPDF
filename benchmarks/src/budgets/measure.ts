@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runChild } from '../lib/child-process.ts'
+import { runChild, stderrTail } from '../lib/child-process.ts'
 import { isBenchmarkResults } from '../lib/results.ts'
 import type { BenchmarkResults } from '../measure/Types/result.ts'
 import { harnessRoot, resultsDir } from '../orchestrate/paths.ts'
@@ -79,7 +79,7 @@ export const measureBudgets = async (
                 if (isBenchmarkResults(parsed)) results.push(parsed)
             } catch {
                 log(
-                    `  no results (exit ${outcome.code}): ${outcome.stderr.trim().split(/\r?\n/).slice(-2).join(' ')}`,
+                    `  no results (exit ${outcome.code}): ${stderrTail(outcome.stderr, 2)}`,
                 )
             }
         }

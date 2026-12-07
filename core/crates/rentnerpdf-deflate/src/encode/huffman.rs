@@ -1,8 +1,7 @@
-use crate::CODE_LENGTH_ORDER;
+use crate::{CODE_LENGTH_ORDER, FIXED_DISTANCE_LENGTHS, FIXED_LITERAL_LENGTHS, MAX_CODE_BITS};
 
 use super::{Bits, DISTANCE_COUNT, END_OF_BLOCK, Frequencies, LITERAL_COUNT};
 
-const MAX_CODE_BITS: u8 = 15;
 const MAX_HEADER_CODE_BITS: u8 = 7;
 
 #[derive(Clone, Copy)]
@@ -11,21 +10,9 @@ pub(super) struct Code {
     pub(super) width: u8,
 }
 
-pub(super) const FIXED_LITERALS: [Code; 288] = {
-    let mut lengths = [8; 288];
-    let mut symbol = 144;
-    while symbol < 256 {
-        lengths[symbol] = 9;
-        symbol += 1;
-    }
-    while symbol < 280 {
-        lengths[symbol] = 7;
-        symbol += 1;
-    }
-    codes(&lengths)
-};
+pub(super) const FIXED_LITERALS: [Code; 288] = codes(&FIXED_LITERAL_LENGTHS);
 
-pub(super) const FIXED_DISTANCES: [Code; 32] = codes(&[5; 32]);
+pub(super) const FIXED_DISTANCES: [Code; 32] = codes(&FIXED_DISTANCE_LENGTHS);
 
 pub(super) struct Dynamic {
     pub(super) literals: [Code; LITERAL_COUNT],

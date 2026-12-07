@@ -9,6 +9,7 @@ import {
     View,
 } from '../../index.ts'
 import { notoSans } from '../fixtures.ts'
+import { same } from '../same-bytes.ts'
 
 const fixtureCss = (path: string): string =>
     readFileSync(
@@ -30,9 +31,6 @@ const box = (className: string) => (
 )
 
 const backends = ['native', 'wasm'] as const
-
-const same = (a: Uint8Array, b: Uint8Array): boolean =>
-    Buffer.compare(a, b) === 0
 
 describe.each(backends)('themes on the %s backend', (backend) => {
     const engine = (options: EngineOptions = {}) =>

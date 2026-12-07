@@ -27,6 +27,10 @@ const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
 
 const isCode = (value: string): value is RentnerPdfErrorCode => codes.has(value)
 
+/** The message of a thrown value: an `Error`'s message, else the value as text. */
+export const errorMessage = (error: unknown): string =>
+    error instanceof Error ? error.message : String(error)
+
 const location = (
     path: string | undefined,
     source: SourceLocation | undefined,
@@ -180,4 +184,21 @@ export function toRentnerPdfError(
         ...(details === undefined ? {} : { details }),
         ...(warning !== undefined && isWarningCode(warning) ? { warning } : {}),
     })
+}
+
+/**
+ * Sets the `componentStack` property of a thrown object; frozen errors keep
+ * their original properties.
+ */
+export function defineComponentStack(error: object, stack: string): void {
+    try {
+        Object.defineProperty(error, 'componentStack', {
+            value: stack,
+            writable: true,
+            enumerable: true,
+            configurable: true,
+        })
+    } catch {
+        // Frozen errors keep their original properties.
+    }
 }

@@ -91,7 +91,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 Kind::Shape => self
                     .shape(node, &style, viewport)?
                     .and_then(|path| transform_path(&path, world))
-                    .and_then(|path| path_bounds(&path)),
+                    .and_then(|path| path::bounds(&path)),
                 Kind::Text => self
                     .text_clip(node, &style, viewport)?
                     .and_then(|(_, rect)| transform_rect(rect, world)),
@@ -157,6 +157,31 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         let result = self.clip_regions(clip, bbox, viewport);
         self.clips.pop();
         result
+    }
+
+    /// Pushes the clip regions of the clip path `id` onto `ops`: the number
+    /// of pops they need, or `None` when the clip path hides everything and
+    /// `ops` was cut back to `start`.
+    pub(super) fn push_clips(
+        &mut self,
+        ops: &mut Vec<VectorOp>,
+        start: usize,
+        id: &str,
+        bbox: Option<Rect>,
+        viewport: Viewport,
+    ) -> Result<Option<u32>, Error> {
+        Ok(match self.clip_path(id, bbox, viewport)? {
+            Clipping::None => Some(0),
+            Clipping::Hidden => {
+                ops.truncate(start);
+                None
+            }
+            Clipping::Clips(clips) => {
+                let pops = clips.len() as u32;
+                ops.extend(clips.into_iter().map(VectorOp::PushClip));
+                Some(pops)
+            }
+        })
     }
 
     fn clip_regions(
@@ -277,20 +302,15 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             let mut pops = push_transform(&mut mask, transform);
             if let Some(own) = own.as_deref() {
                 let child_bbox = match &content {
-                    ClipContent::Path(path) => path_bounds(path),
+                    ClipContent::Path(path) => path::bounds(path),
                     ClipContent::Text(_, bounds) => Some(*bounds),
                 };
-                match self.clip_path(own, child_bbox, clip_viewport)? {
-                    Clipping::None => {}
-                    Clipping::Hidden => {
-                        mask.truncate(start);
-                        continue;
-                    }
-                    Clipping::Clips(own) => {
-                        pops += own.len() as u32;
-                        mask.extend(own.into_iter().map(VectorOp::PushClip));
-                    }
-                }
+                let Some(own_pops) =
+                    self.push_clips(&mut mask, start, own, child_bbox, clip_viewport)?
+                else {
+                    continue;
+                };
+                pops += own_pops;
             }
             match content {
                 ClipContent::Path(path) => mask.push(VectorOp::Path(PathItem {
@@ -358,15 +378,6 @@ fn transform_path(path: &VectorPath, transform: Matrix) -> Option<VectorPath> {
         })
         .collect::<Option<_>>()?;
     Some(VectorPath { segments })
-}
-
-fn path_bounds(path: &VectorPath) -> Option<Rect> {
-    path::bounds(path).map(|(x, y, width, height)| Rect {
-        x,
-        y,
-        width,
-        height,
-    })
 }
 
 fn transform_rect(rect: Rect, transform: Matrix) -> Option<Rect> {

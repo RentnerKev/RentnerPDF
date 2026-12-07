@@ -4,7 +4,8 @@ import { ContentInfo, SignedData } from 'pkijs'
 import { createEngine } from '@rentnerkev/pdf'
 import { signGeneratedPdf } from '@rentnerkev/pdf/signing'
 import manifest from '../../../../package.json' with { type: 'json' }
-import { checkRevision, equalBytes } from '../../signing/revision.ts'
+import { equalBytes } from '../../engine/bytes.ts'
+import { checkRevision } from '../../signing/revision.ts'
 import { externalSigner, identity, timestamp } from './credentials.ts'
 
 type Identity = Awaited<ReturnType<typeof identity>>

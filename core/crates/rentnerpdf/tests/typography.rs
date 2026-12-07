@@ -389,9 +389,8 @@ fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
     );
     assert!(output.warnings[0].message().contains("U+65E5"));
     let strict = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
-        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         strict: true,
-        ..rentnerpdf::EngineOptions::default()
+        ..common::engine_options()
     })
     .expect("engine");
     let error = strict.render(ir.as_bytes()).expect_err("strict");

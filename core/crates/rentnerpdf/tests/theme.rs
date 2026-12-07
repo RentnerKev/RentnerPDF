@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{fixture, noto_sans, page_contents};
+use common::{engine_options, fixture, page_contents};
 use rentnerpdf::{
     DEFAULT_THEME_SCOPE, Engine, EngineOptions, RenderOutput, ThemeOptions, ThemeStylesheet,
     WarningCode,
@@ -12,10 +12,9 @@ use rentnerpdf::{
 
 fn themed_engine(theme: ThemeOptions, strict: bool) -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         strict,
         theme,
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("a theme never fails engine creation")
 }

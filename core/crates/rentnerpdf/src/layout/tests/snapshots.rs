@@ -24,7 +24,8 @@ use crate::parallel::Parallel;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::parallel::WorkPool;
 use crate::style::{StyleSystem, ThemeOptions, ThemeStylesheet, style_document};
-use crate::text::{FontOrigin, FontRegistry};
+use crate::test_support::font_registry;
+use crate::text::FontRegistry;
 
 const UPDATE_VARIABLE: &str = "RENTNERPDF_UPDATE_SNAPSHOTS";
 /// Unchanged lines shown around each change in a failure message.
@@ -44,12 +45,8 @@ static FAMILY: LazyLock<FontSet> = LazyLock::new(|| {
         &std::fs::read(root.join("fixtures/fonts/corpus.json")).expect("corpus fonts"),
     )
     .expect("corpus fonts JSON");
-    let mut fonts = FontRegistry::default();
-    for path in file["fonts"].as_array().into_iter().flatten() {
-        let path = path.as_str().expect("font path");
-        let data = std::fs::read(root.join(path)).expect("corpus font");
-        fonts.register(data, FontOrigin::User).expect("valid font");
-    }
+    let paths = file["fonts"].as_array().into_iter().flatten();
+    let fonts = font_registry(paths.map(|path| path.as_str().expect("font path")));
     FontSet::new(0, 0, fonts)
 });
 

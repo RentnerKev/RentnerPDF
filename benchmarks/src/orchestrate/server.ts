@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
-import { startServerChild } from '../lib/child-process.ts'
+import { startServerChild, stderrTail } from '../lib/child-process.ts'
 import { runGate } from '../lib/gate.ts'
 import { jobArgv } from '../lib/jobs.ts'
 import { healthProbe, invoiceLoad } from '../lib/load-client.ts'
@@ -52,7 +52,7 @@ export const measureServer = async (
         if (load.failures > 0 || load.first === undefined) {
             return {
                 ...base,
-                error: `${load.failures} of ${load.failures + load.pdfs} invoice requests failed; ${child.stderr().trim().split(/\r?\n/).slice(-2).join(' ')}`,
+                error: `${load.failures} of ${load.failures + load.pdfs} invoice requests failed; ${stderrTail(child.stderr(), 2)}`,
             }
         }
         const out = join(outDir, `${library}-s13-${runtime}.pdf`)
@@ -71,7 +71,7 @@ export const measureServer = async (
             gate: await runGate(load.first, out, invoiceScenario),
         }
     } catch (error) {
-        const detail = child.stderr().trim().split(/\r?\n/).slice(-2).join(' ')
+        const detail = stderrTail(child.stderr(), 2)
         return {
             ...base,
             error: `${error instanceof Error ? error.message : String(error)}${detail ? `; ${detail}` : ''}`,

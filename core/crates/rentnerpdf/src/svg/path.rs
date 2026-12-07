@@ -11,6 +11,7 @@
 //! - Circles, ellipses and rounded corners are four quarter curves.
 //! - Every path is bounded by a segment budget, checked while parsing.
 
+use super::Rect;
 use super::number::Scanner;
 use crate::display::{Segment, VectorPath};
 use crate::math::sin_cos_degrees;
@@ -547,9 +548,9 @@ pub(super) fn ellipse(
     builder.close()
 }
 
-/// The tight bounding box `(x, y, width, height)` of a path: curve
-/// extrema included, control points that stick out excluded.
-pub(super) fn bounds(path: &VectorPath) -> Option<(f64, f64, f64, f64)> {
+/// The tight bounding box of a path: curve extrema included, control
+/// points that stick out excluded.
+pub(super) fn bounds(path: &VectorPath) -> Option<Rect> {
     let mut bounds = Bounds::default();
     let mut current = (0.0_f64, 0.0_f64);
     let mut start = current;
@@ -661,8 +662,13 @@ impl Bounds {
         }
     }
 
-    fn rect(&self) -> Option<(f64, f64, f64, f64)> {
+    fn rect(&self) -> Option<Rect> {
         let (x, y) = self.min?;
-        Some((x, y, self.max.0 - x, self.max.1 - y))
+        Some(Rect {
+            x,
+            y,
+            width: self.max.0 - x,
+            height: self.max.1 - y,
+        })
     }
 }

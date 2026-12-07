@@ -1,4 +1,9 @@
 import { writeFileSync } from 'node:fs'
+import {
+    acceptanceLabel,
+    acceptanceLine,
+} from '../../../benchmarks/src/budgets/acceptance.ts'
+import type { Acceptance } from '../../../benchmarks/src/budgets/Types/acceptance.ts'
 import { eventData, isMain, isRecord } from '../lib/runtime.ts'
 
 // A maintainer can accept a regression by labeling the pull request and
@@ -10,16 +15,8 @@ import { eventData, isMain, isRecord } from '../lib/runtime.ts'
 // into a shell) and writes the acceptance file that `bun run bench:budgets
 // --acceptance <file>` reads. Other events accept nothing.
 
-export const acceptanceLabel = 'performance-regression-accepted'
-export const acceptanceLine = 'Performance-Regression-Accepted'
-
 /** Justifications shorter than this are rejected as placeholders. */
 const minimumJustification = 12
-
-export interface Acceptance {
-    readonly label: boolean
-    readonly justifications: Readonly<Record<string, string>>
-}
 
 interface PullRequestEvent {
     readonly pull_request?: {

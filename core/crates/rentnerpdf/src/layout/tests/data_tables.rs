@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::super::paginate::Fragment;
 use super::super::tree::BoxId;
-use super::{Laid, invariants, try_lay_out_with_assets};
+use super::{Laid, invariants, text_node, try_lay_out_with_assets};
 use crate::limits::Limits;
 
 /// A cell of a data row.
@@ -568,10 +568,6 @@ fn a_table_without_headers_has_no_header_row() {
     let table = data.tree.node(data.node("pages[0].children[0]"));
     let first = data.node("pages[0].children[0].children[0]");
     assert_eq!(table.children.first(), Some(&first));
-}
-
-fn text_node(text: &str) -> Value {
-    json!({ "t": "text", "text": text })
 }
 
 /// The element rows mixed into a ledger: a header row above the column

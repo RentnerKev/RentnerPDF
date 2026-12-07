@@ -205,7 +205,7 @@ impl<'a> Typesetter<'a> {
             cached = fonts.font_chain(style);
             &cached
         };
-        let Some(primary) = chain.primary().map(|instance| instance.id) else {
+        let Some(primary) = chain.primary() else {
             if text.is_empty() {
                 return Ok(ShapedText::default());
             }
@@ -243,9 +243,7 @@ impl<'a> Typesetter<'a> {
                 Ok((paragraph, discretionary))
             },
         )?;
-        let face = fonts
-            .face(primary)
-            .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))?;
+        let face = shaping::face(fonts, primary)?;
         Ok(ShapedText {
             paragraph,
             discretionary,

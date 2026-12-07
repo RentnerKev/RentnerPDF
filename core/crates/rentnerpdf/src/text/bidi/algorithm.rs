@@ -2,7 +2,7 @@
 //! embedding levels of each paragraph: paragraphs and their levels
 //! (P1–P3), explicit embeddings, overrides and isolates (X1–X10), weak
 //! types (W1–W7), bracket pairs and other neutrals (N0–N2) and implicit
-//! levels (I1, I2). Lines are reordered afterwards (`visual_order`, L2).
+//! levels (I1, I2). Lines are reordered afterwards (`reorder_visual`, L2).
 //!
 //! Characters removed by X9 (embedding and override controls, boundary
 //! neutrals such as ZWJ or the soft hyphen) take no part in the rules

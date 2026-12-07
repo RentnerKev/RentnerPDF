@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { acceptanceLabel } from '../../../benchmarks/src/budgets/acceptance.ts'
 import {
     acceptance,
-    acceptanceLabel,
-    acceptanceLine,
     justifications,
 } from '../../scripts/ci/performance-acceptance.ts'
 
@@ -63,17 +61,5 @@ describe('performance acceptance', () => {
             label: false,
             justifications: {},
         })
-    })
-
-    test('matches the label and line the budget summary prints', () => {
-        const summary = readFileSync(
-            new URL(
-                '../../../benchmarks/src/budgets/summary.ts',
-                import.meta.url,
-            ),
-            'utf8',
-        )
-        expect(summary).toContain(`'${acceptanceLabel}'`)
-        expect(summary).toContain(`'${acceptanceLine}'`)
     })
 })

@@ -10,8 +10,9 @@ use krilla::metadata::Metadata;
 use krilla::metadata::xmp::{Namespace, PropertyDescription, Schema, SimpleType, Value, ValueType};
 
 use super::{FACTUR_X_URI, is_forbidden_in_xml};
-use crate::error::{Error, ErrorCode};
+use crate::error::{Error, invalid};
 use crate::ir::{XmpSchema, XmpValue};
+use crate::xml_name::{is_name_char, is_name_start};
 
 /// The namespaces krilla writes itself, as prefix and URI: the schemas of
 /// the XMP specification, PDF/A, PDF/UA and PDF/X, and Factur-X.
@@ -50,11 +51,11 @@ const RESERVED: &[(&str, &str)] = &[
 ///
 /// # Errors
 ///
-/// [`ErrorCode::InvalidDocument`] at the offending field for a namespace
-/// that is not a URI, reserved or used twice, a prefix that is not an XML
-/// name, reserved or used twice, a schema without properties, a property
-/// name that is not an XML name or used twice in its schema, and a text
-/// with a character XML does not allow.
+/// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) at the
+/// offending field for a namespace that is not a URI, reserved or used
+/// twice, a prefix that is not an XML name, reserved or used twice, a schema
+/// without properties, a property name that is not an XML name or used twice
+/// in its schema, and a text with a character XML does not allow.
 pub(super) fn validate(schemas: &[XmpSchema]) -> Result<(), Error> {
     let mut namespaces = HashSet::new();
     let mut prefixes = HashSet::new();
@@ -213,10 +214,6 @@ fn value(value: &XmpValue) -> (Value, ValueType) {
     }
 }
 
-fn invalid(message: impl Into<String>, path: impl Into<String>) -> Error {
-    Error::new(ErrorCode::InvalidDocument, message).at(path)
-}
-
 fn check_text(text: &str, path: &str) -> Result<(), Error> {
     if text.chars().any(is_forbidden_in_xml) {
         return Err(invalid(
@@ -249,23 +246,8 @@ fn is_uri(uri: &str) -> bool {
 
 /// An XML name without a colon (`NCName`, XML Namespaces 1.0).
 fn is_ncname(name: &str) -> bool {
-    fn is_start(c: char) -> bool {
-        matches!(c,
-            'A'..='Z' | '_' | 'a'..='z'
-            | '\u{C0}'..='\u{D6}' | '\u{D8}'..='\u{F6}' | '\u{F8}'..='\u{2FF}'
-            | '\u{370}'..='\u{37D}' | '\u{37F}'..='\u{1FFF}' | '\u{200C}'..='\u{200D}'
-            | '\u{2070}'..='\u{218F}' | '\u{2C00}'..='\u{2FEF}' | '\u{3001}'..='\u{D7FF}'
-            | '\u{F900}'..='\u{FDCF}' | '\u{FDF0}'..='\u{FFFD}' | '\u{10000}'..='\u{EFFFF}'
-        )
-    }
-    fn is_part(c: char) -> bool {
-        is_start(c)
-            || matches!(c,
-                '-' | '.' | '0'..='9' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}'
-            )
-    }
     let mut chars = name.chars();
-    chars.next().is_some_and(is_start) && chars.all(is_part)
+    chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
 }
 
 #[cfg(test)]

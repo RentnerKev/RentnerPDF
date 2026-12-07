@@ -33,7 +33,7 @@ pub use table::{
     CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,
     TableChild, TableColumn, TableNode, TableTotals,
 };
-pub(crate) use template::{MAX_NUMBERING_START, RegionKind, VariantKind};
+pub(crate) use template::{MAX_NUMBERING_START, RegionKind, RegionSlot, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};
 pub use xmp::{XmpProperty, XmpSchema, XmpValue};
 
@@ -628,6 +628,24 @@ wire_struct!(TextNode {
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
 });
+
+impl TextNode {
+    /// A text node with only its text: no classes, style or attributes.
+    pub(crate) fn new(text: TextContent) -> Self {
+        Self {
+            text,
+            class_name: None,
+            style: None,
+            role: None,
+            lang: None,
+            dir: None,
+            alt: None,
+            id: None,
+            bookmark: None,
+            markers: Vec::new(),
+        }
+    }
+}
 
 /// A raster image (PNG, JPEG, GIF or WebP), laid out as an atomic replaced
 /// box like an HTML `<img>`: its natural size and aspect ratio come from

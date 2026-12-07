@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::units::Length;
-use crate::ir::FontSynthesis;
+use crate::ir::{self, FontSynthesis};
 use crate::text::FontVariation;
 
 /// Inline base direction of a node (`rtl:`/`ltr:` variants, logical sides).
@@ -171,6 +171,19 @@ pub(crate) enum TextAlign {
     Justify,
     Start,
     End,
+}
+
+impl From<ir::TextAlign> for TextAlign {
+    fn from(align: ir::TextAlign) -> Self {
+        match align {
+            ir::TextAlign::Left => Self::Left,
+            ir::TextAlign::Center => Self::Center,
+            ir::TextAlign::Right => Self::Right,
+            ir::TextAlign::Justify => Self::Justify,
+            ir::TextAlign::Start => Self::Start,
+            ir::TextAlign::End => Self::End,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

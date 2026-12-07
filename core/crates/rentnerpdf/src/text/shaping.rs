@@ -121,9 +121,33 @@ struct RunContext<'a> {
     style: &'a ParagraphStyle,
     size: f32,
     language: Option<Language>,
-    letter_spacing: f32,
-    numeric: NumericVariants,
     vertical: bool,
+}
+
+impl<'a> RunContext<'a> {
+    fn new(
+        fonts: &'a FontRegistry,
+        runs: &'a RunCache,
+        analysis: &'a Analysis,
+        text: &'a str,
+        style: &'a ParagraphStyle,
+        size: f32,
+        vertical: bool,
+    ) -> Self {
+        Self {
+            fonts,
+            runs,
+            analysis,
+            text,
+            style,
+            size,
+            language: style
+                .language
+                .as_deref()
+                .and_then(|language| Language::from_str(language).ok()),
+            vertical,
+        }
+    }
 }
 
 impl Shaper<'_> {
@@ -209,21 +233,7 @@ impl Shaper<'_> {
         run: &Run,
     ) -> Result<ShapedParagraph, Error> {
         analysis.analyze(text, style.direction);
-        let context = RunContext {
-            fonts,
-            runs,
-            analysis,
-            text,
-            style,
-            size: run.size,
-            language: style
-                .language
-                .as_deref()
-                .and_then(|language| Language::from_str(language).ok()),
-            letter_spacing: style.letter_spacing,
-            numeric: style.numeric,
-            vertical: false,
-        };
+        let context = RunContext::new(fonts, runs, analysis, text, style, run.size, false);
         let mut shaped = ShapedParagraph::default();
         shape_run(
             &context,
@@ -260,21 +270,15 @@ impl Shaper<'_> {
         // A paragraph has one language. Reuse its candidate order for every
         // bidi segment of a script, including segments on later lines.
         let mut script_chains = fonts.has_fallback_rules().then(HashMap::new);
-        let context = RunContext {
+        let context = RunContext::new(
             fonts,
             runs,
             analysis,
-            text: &text,
+            &text,
             style,
-            size: style.font_size,
-            language: style
-                .language
-                .as_deref()
-                .and_then(|language| Language::from_str(language).ok()),
-            letter_spacing: style.letter_spacing,
-            numeric: style.numeric,
+            style.font_size,
             vertical,
-        };
+        );
         let mut paragraph = ShapedParagraph {
             paragraphs: analysis.paragraphs.clone(),
             ..ShapedParagraph::default()
@@ -397,7 +401,10 @@ fn line_end(text: &str, from: usize) -> usize {
         .map_or(text.len(), |index| from + index)
 }
 
-fn face<'f>(fonts: &'f FontRegistry, instance: &FontInstance) -> Result<&'f Face, Error> {
+pub(super) fn face<'f>(
+    fonts: &'f FontRegistry,
+    instance: &FontInstance,
+) -> Result<&'f Face, Error> {
     fonts
         .face(instance.id)
         .ok_or_else(|| Error::new(ErrorCode::Internal, "selected font is missing"))
@@ -452,6 +459,7 @@ fn shape_run(
     segment: &Segment,
 ) -> Result<(), Error> {
     let (analysis, text) = (context.analysis, context.text);
+    let letter_spacing = context.style.letter_spacing;
     let face = face(context.fonts, font)?;
     let bytes = analysis.offsets[chars.start]..analysis.offsets[chars.end];
     let rtl = !context.vertical && segment.level % 2 == 1;
@@ -464,8 +472,8 @@ fn shape_run(
         vertical: context.vertical,
         script: segment.script,
         language: context.language.as_ref(),
-        ligatures: context.letter_spacing == 0.0,
-        numeric: context.numeric,
+        ligatures: letter_spacing == 0.0,
+        numeric: context.style.numeric,
         text: &text[bytes.clone()],
         pre: context_before(&text[segment.input_line.start..bytes.start]),
         post: context_after(&text[bytes.end..segment.input_line.end]),
@@ -521,11 +529,11 @@ fn shape_run(
         }
         // Letter spacing widens every cluster that draws glyphs.
         let mut spacing = 0.0;
-        if context.letter_spacing != 0.0
+        if letter_spacing != 0.0
             && let Some(last) = paragraph.glyphs[glyph_start..].last_mut()
         {
-            last.advance += context.letter_spacing / context.size;
-            spacing = context.letter_spacing;
+            last.advance += letter_spacing / context.size;
+            spacing = letter_spacing;
         }
         let start = bytes.start + cluster_start as usize;
         let end = if index < count {

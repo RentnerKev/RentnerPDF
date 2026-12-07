@@ -10,6 +10,7 @@ import {
 import type { BunPlugin } from 'bun'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { wasmFiles } from '../../.github/scripts/release/packages.ts'
 import { compileCss } from './tailwind.ts'
 import type { PlaygroundBuildOptions } from './Types/playground.ts'
 
@@ -35,7 +36,6 @@ import type { PlaygroundBuildOptions } from './Types/playground.ts'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const playground = resolve(root, 'web/playground')
 const wasmPackage = resolve(root, 'web/src/wasm/pkg')
-const wasmFiles = ['rentnerpdf_wasm.js', 'rentnerpdf_wasm_bg.wasm'] as const
 
 /** The package entries the import map exposes to the editor's documents. */
 const libraryEntries = ['index.ts', 'jsx-runtime.ts', 'jsx-dev-runtime.ts']

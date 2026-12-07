@@ -34,7 +34,7 @@ pub(super) fn create_engine(request: &[u8]) -> Result<Engine, Error> {
     for _ in 0..count {
         let name = input.str()?;
         let value = input.f64()?;
-        set_limit(&mut options.limits, name, value)?;
+        options.limits.set_by_name(name, value)?;
     }
 
     options.theme.root_font_size = input.option(Reader::f64)?.map(|size| size as f32);
@@ -62,57 +62,6 @@ pub(super) fn create_engine(request: &[u8]) -> Result<Engine, Error> {
         Ok((bytes, is_default))
     });
     Engine::new_with_fonts(options, fonts)
-}
-
-fn set_limit(limits: &mut Limits, name: &str, value: f64) -> Result<(), Error> {
-    let target = match name {
-        "maxInputBytes" => &mut limits.max_input_bytes,
-        "maxPages" => &mut limits.max_pages,
-        "maxNodes" => &mut limits.max_nodes,
-        "maxDepth" => &mut limits.max_depth,
-        "maxClassNameBytes" => &mut limits.max_class_name_bytes,
-        "maxClasses" => &mut limits.max_classes,
-        "maxAssetBytes" => &mut limits.max_asset_bytes,
-        "maxSvgElements" => &mut limits.max_svg_elements,
-        "maxTextBytes" => &mut limits.max_text_bytes,
-        "maxFontBytes" => &mut limits.max_font_bytes,
-        "maxImagePixels" => {
-            limits.max_image_pixels = limit_u64(value)?;
-            return Ok(());
-        }
-        "maxTotalImagePixels" => {
-            limits.max_total_image_pixels = limit_u64(value)?;
-            return Ok(());
-        }
-        "maxLetterheadParseBytes" => {
-            limits.max_letterhead_parse_bytes = limit_u64(value)?;
-            return Ok(());
-        }
-        _ => return Err(invalid(format!("unknown limit {name}"))),
-    };
-    *target = limit_usize(value)?;
-    Ok(())
-}
-
-fn invalid_limit() -> Error {
-    invalid("a resource limit must be non-negative or Infinity")
-}
-
-// Finite values truncate and saturate below the unlimited sentinel.
-fn limit_usize(value: f64) -> Result<usize, Error> {
-    match value {
-        f64::INFINITY => Ok(usize::MAX),
-        value if value >= 0.0 => Ok((value as usize).min(usize::MAX - 1)),
-        _ => Err(invalid_limit()),
-    }
-}
-
-fn limit_u64(value: f64) -> Result<u64, Error> {
-    match value {
-        f64::INFINITY => Ok(u64::MAX),
-        value if value >= 0.0 => Ok((value as u64).min(u64::MAX - 1)),
-        _ => Err(invalid_limit()),
-    }
 }
 
 fn read_font(limits: &Limits, source_index: u32, font_index: usize) -> Result<Vec<u8>, Error> {
@@ -266,42 +215,4 @@ pub(super) fn theme_warnings(
 ) -> Result<(), Error> {
     Reader::new(request).finish()?;
     out.warnings(engine.theme_warnings())
-}
-
-#[cfg(test)]
-mod tests {
-    use rentnerpdf::ErrorCode;
-
-    use super::{Limits, limit_u64, limit_usize, set_limit};
-
-    #[test]
-    fn invalid_resource_limits_are_rejected() {
-        for value in [-1.0, f64::NEG_INFINITY, f64::NAN] {
-            assert!(
-                limit_usize(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument)
-            );
-            assert!(
-                limit_u64(value).is_err_and(|error| error.code() == ErrorCode::InvalidDocument)
-            );
-        }
-    }
-
-    #[test]
-    fn valid_resource_limits_keep_their_existing_values() {
-        let mut limits = Limits::default();
-        for (value, expected) in [(0.0, 0), (-0.0, 0), (12.0, 12), (12.5, 12)] {
-            assert!(set_limit(&mut limits, "maxPages", value).is_ok());
-            assert_eq!(limits.max_pages, expected);
-            assert!(set_limit(&mut limits, "maxImagePixels", value).is_ok());
-            assert_eq!(limits.max_image_pixels, expected as u64);
-        }
-        assert!(set_limit(&mut limits, "maxPages", f64::MAX).is_ok());
-        assert_eq!(limits.max_pages, usize::MAX - 1);
-        assert!(set_limit(&mut limits, "maxImagePixels", f64::MAX).is_ok());
-        assert_eq!(limits.max_image_pixels, u64::MAX - 1);
-        assert!(set_limit(&mut limits, "maxPages", f64::INFINITY).is_ok());
-        assert_eq!(limits.max_pages, usize::MAX);
-        assert!(set_limit(&mut limits, "maxImagePixels", f64::INFINITY).is_ok());
-        assert_eq!(limits.max_image_pixels, u64::MAX);
-    }
 }

@@ -1,4 +1,5 @@
 import type { ReportChapter, ReportData } from '../scenarios/Types/report.ts'
+import { random } from './random.ts'
 
 // Deterministic placeholder text for S3: the same seed always yields the same
 // report, so every adapter and every run prints identical strings.
@@ -65,18 +66,6 @@ const topics = [
     'Quality',
     'Outlook',
 ] as const
-
-/** mulberry32: a small, fast, seeded pseudo-random number generator. */
-const random = (seed: number): (() => number) => {
-    let state = seed >>> 0
-    return () => {
-        state = (state + 0x6d2b79f5) >>> 0
-        let value = state
-        value = Math.imul(value ^ (value >>> 15), value | 1)
-        value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-        return ((value ^ (value >>> 14)) >>> 0) / 4294967296
-    }
-}
 
 export interface TextReportShape {
     readonly seed: number

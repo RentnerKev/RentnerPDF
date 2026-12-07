@@ -101,7 +101,7 @@ impl Kind {
 }
 
 /// The heading level of `h1`–`h6`.
-fn heading(role: &str) -> Option<u8> {
+pub(crate) fn heading(role: &str) -> Option<u8> {
     match role {
         "h1" => Some(1),
         "h2" => Some(2),

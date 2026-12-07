@@ -1,5 +1,4 @@
 import {
-    cpSync,
     existsSync,
     mkdirSync,
     readFileSync,
@@ -9,8 +8,15 @@ import {
 } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { flagValues } from '../lib/args.ts'
+import {
+    installBrowsers,
+    parseBrowserSelection,
+    runPlaywright,
+} from '../lib/playwright.ts'
 import { freePort, run, runCaptured } from '../lib/process.ts'
 import { isMain } from '../lib/runtime.ts'
+import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
 import { clientLeaks, nativeImport } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
 import { outputFiles } from './traced-package.ts'
@@ -27,17 +33,8 @@ import { outputFiles } from './traced-package.ts'
 // - and the Playwright tests of the fixture pass in Chromium and Firefox
 //   against `vite preview`: the worker engine and the React preview.
 
-export type BrowserName = 'chromium' | 'firefox'
-
-export interface BrowserSmokeOptions {
+export interface BrowserSmokeOptions extends BrowserSelection {
     index: string
-    browsers: BrowserName[]
-    /** Download the browsers of the fixture's Playwright version first. */
-    installBrowsers: boolean
-    /** With the browsers, install their system packages (Linux CI). */
-    withDependencies: boolean
-    /** Where to copy Playwright's test results (traces of failed tests). */
-    artifacts?: string
 }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -46,25 +43,9 @@ const fixture = join(root, '.github/fixtures/vite-preview')
 export function parseBrowserOptions(
     args: readonly string[],
 ): BrowserSmokeOptions {
-    const values = (flag: string): string[] =>
-        args.flatMap((arg, index) =>
-            arg === flag ? [args[index + 1] ?? ''] : [],
-        )
-    const browsers = values('--browser')
-    if (
-        !browsers.every(
-            (name): name is BrowserName =>
-                name === 'chromium' || name === 'firefox',
-        )
-    )
-        throw new Error('Unsupported --browser (chromium, firefox)')
-    const artifacts = values('--artifacts')[0]
     return {
-        index: resolve(values('--index')[0] ?? 'packages/index.json'),
-        browsers: browsers.length === 0 ? ['chromium', 'firefox'] : browsers,
-        installBrowsers: args.includes('--install-browsers'),
-        withDependencies: args.includes('--with-deps'),
-        ...(artifacts === undefined ? {} : { artifacts: resolve(artifacts) }),
+        index: resolve(flagValues(args, '--index')[0] ?? 'packages/index.json'),
+        ...parseBrowserSelection(args),
     }
 }
 
@@ -250,35 +231,15 @@ export async function browserSmoke(
         await checkClientGuard(project, vite, env)
         await run('node', [vite, 'build'], project, env)
         checkBuild(join(project, 'dist'))
-        if (options.installBrowsers)
-            await run(
-                'node',
-                [
-                    playwright,
-                    'install',
-                    ...(options.withDependencies ? ['--with-deps'] : []),
-                    ...options.browsers,
-                ],
-                project,
-                env,
-            )
+        await installBrowsers(playwright, options, project, env)
         const port = await freePort()
-        try {
-            await run(
-                'node',
-                [
-                    playwright,
-                    'test',
-                    ...options.browsers.map((name) => `--project=${name}`),
-                ],
-                project,
-                { ...env, PREVIEW_PORT: String(port) },
-            )
-        } finally {
-            const results = join(project, 'test-results')
-            if (options.artifacts !== undefined && existsSync(results))
-                cpSync(results, options.artifacts, { recursive: true })
-        }
+        await runPlaywright({
+            playwright,
+            project,
+            projects: options.browsers,
+            env: { ...env, PREVIEW_PORT: String(port) },
+            artifacts: options.artifacts,
+        })
     } finally {
         await staged.close()
         if (project !== undefined)

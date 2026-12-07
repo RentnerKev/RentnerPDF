@@ -34,6 +34,7 @@ import {
     View,
 } from '../../react.ts'
 import { renderToMarkup } from '../../react/render.ts'
+import { same } from '../same-bytes.ts'
 
 let engine: Engine
 
@@ -45,9 +46,6 @@ const ownerStacks =
 beforeAll(async () => {
     engine = await createEngine({ backend: 'native' })
 })
-
-const same = (a: Uint8Array, b: Uint8Array): boolean =>
-    Buffer.compare(a, b) === 0
 
 /** The PDF of one page of plain texts, built with the factories. */
 const textsPdf = (...texts: string[]): Promise<Uint8Array> =>

@@ -1,13 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { View } from '../index.ts'
 import { jsxDEV } from '../jsx-dev-runtime.ts'
 import { sourceOf } from '../jsx/source.ts'
-
-const lineOf = (marker: string): number =>
-    readFileSync(import.meta.path, 'utf8')
-        .split(/\r?\n/)
-        .findIndex((line) => line.includes(marker)) + 1
+import { lineOf } from './source-lines.ts'
 
 describe('jsxDEV', () => {
     test('keeps the source location the transform passes', () => {
@@ -30,12 +25,12 @@ describe('jsxDEV', () => {
         expect(withoutSource.source).toBeUndefined()
         expect(sourceOf(withoutSource)).toEqual({
             fileName: import.meta.path,
-            lineNumber: lineOf('marker: no source'),
+            lineNumber: lineOf(import.meta.path, 'marker: no source'),
             columnNumber: 31,
         })
         expect(sourceOf(emptyFile)).toMatchObject({
             fileName: import.meta.path,
-            lineNumber: lineOf('marker: empty file name') - 1,
+            lineNumber: lineOf(import.meta.path, 'marker: empty file name') - 1,
         })
     })
 })

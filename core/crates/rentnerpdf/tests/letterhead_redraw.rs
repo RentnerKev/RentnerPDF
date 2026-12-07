@@ -6,24 +6,18 @@
 //! (`scripts/validate-pdf.ts`).
 mod common;
 
-use common::{contains, engine, fixture, page_count, streams};
-use hayro::hayro_interpret::InterpreterSettings;
-use hayro::hayro_interpret::util::TransformExt;
-use hayro::hayro_syntax::Pdf;
-use hayro::vello_cpu::color::palette::css::WHITE;
-use hayro::vello_cpu::{
-    Level, Pixmap, RasterizerSettings, RenderContext, RenderSettings as RasterSettings, Resources,
-    TargetInit,
+use common::pdf::{pdf_of, stream};
+use common::raster::{Raster, rasterize_page};
+use common::{
+    assert_error, contains, count, engine, engine_options, fixture, page_count, render,
+    tagged_page_contents,
 };
-use hayro::{RenderCache, RenderSettings, render_into};
+use hayro::RenderCache;
+use hayro::hayro_syntax::Pdf;
 use rentnerpdf::{ErrorCode, RenderInput};
 
 const META: &str =
     r#""meta":{"title":"Letter","lang":"en","creationDate":"2026-12-01T09:30:00+01:00"}"#;
-
-fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, rentnerpdf::Error> {
-    engine().render(RenderInput::new(json.as_bytes()).with_assets(assets))
-}
 
 /// A document of `pages` A4 pages with the letterhead in buffer 0 and the
 /// given standards (JSON array items).
@@ -33,56 +27,11 @@ fn document(standards: &str, pages: usize) -> String {
     format!(r#"{{"v":1,{META},"standards":[{standards}],"pages":[{pages}]}}"#)
 }
 
-/// The content streams of the pages; in tagged documents they start with
-/// marked content instead of krilla's y-flip.
-fn page_contents(pdf: &[u8]) -> Vec<String> {
-    streams(pdf)
-        .into_iter()
-        .filter(|stream| stream.contains("q 1 0 0 -1 0 "))
-        .collect()
-}
-
-fn forms(pdf: &[u8]) -> usize {
-    String::from_utf8_lossy(pdf)
-        .matches("/Subtype/Form")
-        .count()
-}
-
 /// Page 0 of `pdf` at 1 px per point on white, as RGB.
-fn rasterize(pdf: Vec<u8>) -> (u16, u16, Vec<u8>) {
+fn rasterize(pdf: Vec<u8>) -> Raster {
     let pdf = Pdf::new(pdf).expect("hayro parses the PDF");
     let page = pdf.pages().first().expect("one page");
-    let (width, height) = page.render_dimensions();
-    let (width, height) = (width.round() as u16, height.round() as u16);
-    let mut context = RenderContext::new_with(
-        width,
-        height,
-        RasterSettings {
-            level: Level::fallback(),
-            num_threads: 0,
-        },
-    );
-    render_into(
-        page,
-        &RenderCache::new(),
-        &InterpreterSettings::default(),
-        &RenderSettings::default(),
-        &mut context,
-        page.initial_transform(true).to_kurbo(),
-    );
-    context.flush();
-    let mut pixmap = Pixmap::new(width, height);
-    context.render_with(
-        &mut pixmap,
-        &mut Resources::default(),
-        RasterizerSettings {
-            target_init: TargetInit::Clear(WHITE),
-            ..RasterizerSettings::default()
-        },
-    );
-    let (pixels, _) = pixmap.data_as_u8_slice().as_chunks::<4>();
-    let rgb = pixels.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
-    (width, height, rgb)
+    rasterize_page(page, &RenderCache::new(), 1.0)
 }
 
 /// The share of pixels of `standard`'s output whose color differs from
@@ -90,11 +39,14 @@ fn rasterize(pdf: Vec<u8>) -> (u16, u16, Vec<u8>) {
 fn difference(letterhead: Vec<u8>, standard: &str, tolerance: u8) -> f64 {
     let embedded = render(&document("", 1), vec![letterhead.clone()]).expect("embedded");
     let redrawn = render(&document(standard, 1), vec![letterhead]).expect(standard);
-    let (width, height, expected) = rasterize(embedded);
-    let (redrawn_width, redrawn_height, actual) = rasterize(redrawn);
-    assert_eq!((width, height), (redrawn_width, redrawn_height));
-    let (expected, _) = expected.as_chunks::<3>();
-    let (actual, _) = actual.as_chunks::<3>();
+    let expected = rasterize(embedded);
+    let actual = rasterize(redrawn);
+    assert_eq!(
+        (expected.width, expected.height),
+        (actual.width, actual.height)
+    );
+    let (expected, _) = expected.rgb.as_chunks::<3>();
+    let (actual, _) = actual.rgb.as_chunks::<3>();
     let different = expected
         .iter()
         .zip(actual)
@@ -105,41 +57,6 @@ fn difference(letterhead: Vec<u8>, standard: &str, tolerance: u8) -> f64 {
         })
         .count();
     different as f64 / expected.len() as f64
-}
-
-fn stream(dictionary: &str, data: &[u8]) -> Vec<u8> {
-    let mut object = format!("<<{dictionary}/Length {}>>\nstream\n", data.len()).into_bytes();
-    object.extend_from_slice(data);
-    object.extend_from_slice(b"\nendstream");
-    object
-}
-
-/// A PDF of the given objects (object 1 first) with a correct
-/// cross-reference table.
-fn pdf_of(objects: &[Vec<u8>]) -> Vec<u8> {
-    let mut pdf = b"%PDF-1.7\n".to_vec();
-    let mut offsets = Vec::new();
-    for (index, object) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        pdf.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
-        pdf.extend_from_slice(object);
-        pdf.extend_from_slice(b"\nendobj\n");
-    }
-    let xref = pdf.len();
-    pdf.extend_from_slice(
-        format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
-    );
-    for offset in offsets {
-        pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-    }
-    pdf.extend_from_slice(
-        format!(
-            "trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n",
-            objects.len() + 1
-        )
-        .as_bytes(),
-    );
-    pdf
 }
 
 /// An A4 letterhead with one page of `content` and `resources`.
@@ -168,7 +85,7 @@ fn pdf_a_and_pdf_ua_draw_the_letterhead_again() {
         let pdf = render(&document(standard, 3), vec![fixture("pdf/letterhead.pdf")])
             .unwrap_or_else(|error| panic!("{standard}: {error}"));
         assert_eq!(page_count(&pdf), 3, "{standard}");
-        let contents = page_contents(&pdf);
+        let contents = tagged_page_contents(&pdf);
         assert_eq!(contents.len(), 3, "{standard}");
         for content in contents {
             assert!(content.contains("Do\n"), "{standard}: letterhead drawn");
@@ -183,7 +100,7 @@ fn the_redrawn_letterhead_is_an_artifact_in_tagged_documents() {
         vec![fixture("pdf/letterhead.pdf")],
     )
     .expect("render");
-    let content = page_contents(&pdf).remove(0);
+    let content = tagged_page_contents(&pdf).remove(0);
     let artifact = content.find("/Artifact").expect("artifact");
     let letterhead = content.find("Do\n").expect("letterhead");
     assert!(artifact < letterhead, "{content}");
@@ -211,8 +128,8 @@ fn the_redrawn_page_is_written_once() {
     let letterhead = fixture("pdf/letterhead.pdf");
     let one = render(&document(r#""pdf-a-3b""#, 1), vec![letterhead.clone()]).expect("one");
     let three = render(&document(r#""pdf-a-3b""#, 3), vec![letterhead]).expect("three");
-    assert!(forms(&one) >= 1);
-    assert_eq!(forms(&one), forms(&three));
+    assert!(count(&one, "/Subtype/Form") >= 1);
+    assert_eq!(count(&one, "/Subtype/Form"), count(&three, "/Subtype/Form"));
 }
 
 #[test]
@@ -230,12 +147,11 @@ fn recording_paths_and_outlines_preserves_the_uncached_bytes_across_standards()
 -> Result<(), rentnerpdf::Error> {
     let cached = engine();
     let uncached = rentnerpdf::Engine::new(rentnerpdf::EngineOptions {
-        fonts: vec![common::noto_sans("NotoSans-Regular.ttf")],
         cache: rentnerpdf::CacheOptions {
             max_image_bytes: 0,
             ..Default::default()
         },
-        ..Default::default()
+        ..engine_options()
     })?;
     let paths = letterhead_of(
         "",
@@ -305,8 +221,8 @@ fn solid_stencils_match_an_rgb_image_with_the_same_coverage() -> Result<(), rent
         if opaque && width == 1024 {
             assert!(compact.len() < reference.len());
         }
-        let (_, _, actual) = rasterize(compact);
-        let (_, _, expected) = rasterize(reference);
+        let actual = rasterize(compact).rgb;
+        let expected = rasterize(reference).rgb;
         assert!(
             actual == expected,
             "stencil differs from RGB with opaque={opaque}"
@@ -339,8 +255,7 @@ fn letterhead_fonts_must_be_embedded() {
             vec![letterhead.clone()],
         )
         .expect_err(standard);
-        assert_eq!(error.code(), ErrorCode::StandardViolation, "{error}");
-        assert_eq!(error.path(), Some("pages[0].letterhead"), "{error}");
+        assert_error(&error, ErrorCode::StandardViolation, "pages[0].letterhead");
         assert!(error.message().contains(standard), "{error}");
         assert!(error.message().contains("embed"), "{error}");
     }

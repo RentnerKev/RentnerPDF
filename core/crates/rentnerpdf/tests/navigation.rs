@@ -2,7 +2,7 @@
 //! objects (they are not visible in the rendered pages).
 mod common;
 
-use common::{contains, engine, page_count};
+use common::{assert_error, contains, engine, page_count};
 use rentnerpdf::ErrorCode;
 
 /// A 200 × 200 pt page with the given children (JSON).
@@ -24,10 +24,10 @@ fn text(pdf: &[u8]) -> String {
 
 /// The numbers of every `/Rect [...]` entry, in object order.
 fn rects(pdf: &[u8]) -> Vec<Vec<f32>> {
-    text(pdf)
-        .match_indices("/Rect[")
+    let text = text(pdf);
+    text.match_indices("/Rect[")
         .map(|(index, matched)| {
-            let rest = &text(pdf)[index + matched.len()..];
+            let rest = &text[index + matched.len()..];
             let end = rest.find(']').expect("closing bracket");
             rest[..end]
                 .split_whitespace()
@@ -157,8 +157,7 @@ fn ids_and_link_targets_are_validated_with_paths() {
     ];
     for (children, path, message) in cases {
         let error = render(&document(&[page(children)])).expect_err(children);
-        assert_eq!(error.code(), ErrorCode::InvalidDocument, "{error}");
-        assert_eq!(error.path(), Some(path), "{error}");
+        assert_error(&error, ErrorCode::InvalidDocument, path);
         assert!(error.message().contains(message), "{error}");
     }
     // `false` is the only boolean a bookmark takes.
@@ -181,8 +180,11 @@ fn an_unplaced_destination_fails_only_for_a_visible_reference() {
     let reference = r#"{"t":"text","text":[{"t":"pageReference","target":"gone"}]}"#;
     let error = render(&document(&[page(&format!("{reference},{destination}"))]))
         .expect_err("the destination has no page");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].children[0].text[0].target"));
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[0].text[0].target",
+    );
     assert!(error.message().contains("#gone has no placed destination"));
 
     render(&document(&[page(&format!(
@@ -266,10 +268,10 @@ fn invalid_bookmarks_in_variants_keep_their_region_path() {
         r#"{"v":1,"pages":[{"first":{"header":{"t":"view","children":[{"t":"text","text":"Heading","bookmark":{"level":0}}]}}}]}"#,
     )
     .expect_err("zero bookmark level");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(
-        error.path(),
-        Some("pages[0].first.header.children[0].bookmark.level")
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].first.header.children[0].bookmark.level",
     );
 }
 
@@ -303,6 +305,5 @@ fn creator_and_creation_date_are_opt_in_metadata() {
         page("")
     ))
     .expect_err("German date format");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("meta.creationDate"));
+    assert_error(&error, ErrorCode::InvalidDocument, "meta.creationDate");
 }

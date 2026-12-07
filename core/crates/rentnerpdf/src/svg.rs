@@ -137,10 +137,27 @@ pub(crate) struct Viewport {
     pub(crate) height: f64,
 }
 
+/// The extent of the viewport a percentage length resolves against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Axis {
+    X,
+    Y,
+    Diagonal,
+}
+
 impl Viewport {
     /// The normalized diagonal of SVG 1.1, §7.10.
     fn diagonal(self) -> f64 {
         ((self.width * self.width + self.height * self.height) / 2.0).sqrt()
+    }
+
+    /// The base of a percentage along `axis`.
+    fn extent(self, axis: Axis) -> f64 {
+        match axis {
+            Axis::X => self.width,
+            Axis::Y => self.height,
+            Axis::Diagonal => self.diagonal(),
+        }
     }
 }
 

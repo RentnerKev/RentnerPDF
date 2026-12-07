@@ -1,14 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import {
     createEngine,
     type DocumentInput,
     RentnerPdfError,
 } from '../../index.ts'
+import { notoSans } from '../fixtures.ts'
 
-const font = new Uint8Array(
-    readFileSync(new URL('../../fonts/NotoSans-Regular.ttf', import.meta.url)),
-)
+const font = notoSans
 
 const withClasses = (pageClass: string, textClass?: string): DocumentInput => ({
     pages: [

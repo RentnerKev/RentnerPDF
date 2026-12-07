@@ -28,7 +28,10 @@ use super::fonts::{FontId, FontRegistry};
 use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::style::{Hyphens, ParagraphStyle};
 
-const SOFT_HYPHEN: &str = "\u{AD}";
+/// U+00AD SOFT HYPHEN. It is also the text of an inserted hyphen: PDF
+/// represents a hyphen added at a line break as U+00AD SOFT HYPHEN, so text
+/// extraction can join the word.
+pub(super) const SOFT_HYPHEN: char = '\u{AD}';
 /// The hyphen glyph comes from the first character the font maps.
 const HYPHENS: [char; 2] = ['\u{2010}', '-'];
 
@@ -111,7 +114,7 @@ pub(crate) fn prepare(
         if let Some(&(_, glyph)) = glyphs.iter().find(|(font, _)| *font == run.font) {
             return glyph;
         }
-        let glyph = hyphen_glyph(fonts, run.font);
+        let glyph = hyphen_character(fonts, run.font).map(|(_, glyph)| glyph);
         glyphs.push((run.font, glyph));
         glyph
     }));
@@ -149,8 +152,11 @@ fn is_within_rtl_word(text: &str, clusters: &[Cluster], index: usize) -> bool {
     })
 }
 
-fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
-    text.get(cluster.text()) == Some(SOFT_HYPHEN)
+/// Whether the text of `cluster` is exactly one soft hyphen.
+pub(super) fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
+    text.get(cluster.text())
+        .and_then(|text| text.strip_prefix(SOFT_HYPHEN))
+        .is_some_and(str::is_empty)
 }
 
 /// The hyphen glyph of a font, with its advance per em.
@@ -169,10 +175,6 @@ pub(super) fn hyphen_character(fonts: &FontRegistry, font: FontId) -> Option<(ch
             y_offset: 0.0,
         },
     ))
-}
-
-fn hyphen_glyph(fonts: &FontRegistry, font: FontId) -> Option<Glyph> {
-    hyphen_character(fonts, font).map(|(_, glyph)| glyph)
 }
 
 /// Adds automatic points in each letter sequence. A whitespace-delimited

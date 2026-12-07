@@ -18,16 +18,11 @@ import {
     renderToPdf,
     Table as ReactTable,
 } from '../../react.ts'
+import { settle } from '../settle.ts'
 import { eventually, labelDocument, longDocument } from './batch-documents.ts'
 
 /** A component whose data never arrives. */
 const Pending = (): Promise<PdfNode> => new Promise(() => undefined)
-
-const settle = async (promise: Promise<unknown>): Promise<unknown> =>
-    promise.then(
-        () => undefined,
-        (error: unknown) => error,
-    )
 
 describe('cancellation', () => {
     test('an aborted signal rejects before anything renders', async () => {

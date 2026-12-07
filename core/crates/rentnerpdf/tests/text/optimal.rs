@@ -1,14 +1,11 @@
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextAlign, TextWrapStyle};
 
 use crate::common::{engine, line_text};
+use crate::support::layout;
 
 const TEXT: &str = "Sehr geehrte Damen und Herren, anbei erhalten Sie die Rechnung für unsere \
     Lieferungen im November. Bitte überweisen Sie den Betrag innerhalb von 14 Tagen auf das \
     unten genannte Konto. Bei Fragen stehen wir Ihnen jederzeit gerne zur Verfügung.";
-
-fn layout(text: &str, style: &ParagraphStyle) -> Paragraph {
-    engine().layout_paragraph(text, style).expect("layout")
-}
 
 fn wrap(text_wrap_style: TextWrapStyle, max_width: f32) -> ParagraphStyle {
     ParagraphStyle {

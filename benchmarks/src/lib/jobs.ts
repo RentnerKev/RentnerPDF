@@ -1,4 +1,5 @@
 import { isLibraryId } from '../adapters/index.ts'
+import { flag } from './child-args.ts'
 import { isRecord } from './record.ts'
 import type {
     ConcurrencyJob,
@@ -20,8 +21,7 @@ export const parseJob = <T>(
     args: readonly string[],
     guard: (value: unknown) => value is T,
 ): T => {
-    const index = args.indexOf('--job')
-    const raw = index < 0 ? undefined : args[index + 1]
+    const raw = flag(args, 'job')
     if (raw === undefined) throw new Error('missing --job <json>')
     const job: unknown = JSON.parse(raw)
     if (!guard(job)) throw new Error(`invalid job: ${raw}`)

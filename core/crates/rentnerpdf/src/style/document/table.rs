@@ -160,14 +160,12 @@ impl Styler<'_> {
         inherited: &Inherited,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<(), Error> {
-        let style = self.node(
-            row.class_name.as_deref(),
-            row.style.as_deref(),
+        let row_style = RowStyle {
+            class_name: row.class_name.as_deref(),
             context,
-            row_path,
-        )?;
-        let row_inherited = inherited.child(self.styles.pools.computed(style));
-        nodes.push(self.styles.node(&row_inherited, style, false)?);
+            path: row_path,
+        };
+        let row_inherited = self.row_start(&row_style, row.style.as_deref(), inherited, nodes)?;
         let count = row.children.len();
         for (index, cell) in row_cells(row).enumerate() {
             let col = cols.next().unwrap_or(0);
@@ -261,24 +259,16 @@ impl Styler<'_> {
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<(), Error> {
         let cells = totals_cells(table, columns);
-        let style = self.node(row.class_name, None, row.context, row.path)?;
-        let row_inherited = inherited.child(self.styles.pools.computed(style));
-        nodes.push(self.styles.node(&row_inherited, style, false)?);
+        let row_inherited = self.row_start(&row, None, inherited, nodes)?;
         for (index, cell) in cells.iter().enumerate() {
-            let style = self.node(
+            self.text_cell(
                 table.cell_class_name.as_deref(),
-                None,
                 &NodeContext::new(index, cells.len(), inherited.layout_direction()),
                 cell_path,
-            )?;
-            let cell_inherited = row_inherited.child_with(
-                self.styles.pools.computed(style),
-                None,
-                None,
                 column_align(table, cell.col),
-            );
-            nodes.push(self.styles.node(&cell_inherited, style, false)?);
-            nodes.push(self.styles.node(&cell_inherited, UNSTYLED, true)?);
+                &row_inherited,
+                nodes,
+            )?;
         }
         Ok(())
     }
@@ -432,9 +422,7 @@ impl Styler<'_> {
     ) -> Result<(SharedRow, Inherited), Error> {
         let count = table.columns.len();
         let mut styles = Vec::with_capacity(2 * count + 1);
-        let style = self.node(row.class_name, None, row.context, row.path)?;
-        let row_inherited = inherited.child(self.styles.pools.computed(style));
-        styles.push(self.styles.node(&row_inherited, style, false)?);
+        let row_inherited = self.row_start(&row, None, inherited, &mut styles)?;
         for (col, column) in table.columns.iter().enumerate() {
             let own = if body {
                 column.class_name.as_deref()
@@ -442,20 +430,14 @@ impl Styler<'_> {
                 None
             };
             let class_name = joined(table.cell_class_name.as_deref(), own);
-            let style = self.node(
+            self.text_cell(
                 class_name.as_deref(),
-                None,
                 &NodeContext::new(col, count, inherited.layout_direction()),
                 &format_args!("{path}.columns[{col}]"),
-            )?;
-            let cell_inherited = row_inherited.child_with(
-                self.styles.pools.computed(style),
-                None,
-                None,
                 column_align(table, col),
-            );
-            styles.push(self.styles.node(&cell_inherited, style, false)?);
-            styles.push(self.styles.node(&cell_inherited, UNSTYLED, true)?);
+                &row_inherited,
+                &mut styles,
+            )?;
         }
         Ok((
             SharedRow {
@@ -464,6 +446,39 @@ impl Styler<'_> {
             },
             row_inherited.into_owned(),
         ))
+    }
+
+    /// Styles a row: pushes its style and returns what its cells inherit.
+    fn row_start<'i>(
+        &mut self,
+        row: &RowStyle<'_>,
+        style: Option<&ir::Style>,
+        inherited: &'i Inherited,
+        nodes: &mut Vec<NodeStyle>,
+    ) -> Result<Cow<'i, Inherited>, Error> {
+        let style = self.node(row.class_name, style, row.context, row.path)?;
+        let row_inherited = inherited.child(self.styles.pools.computed(style));
+        nodes.push(self.styles.node(&row_inherited, style, false)?);
+        Ok(row_inherited)
+    }
+
+    /// Styles a generated cell with the column alignment `align` and the
+    /// one text it shows.
+    fn text_cell(
+        &mut self,
+        class_name: Option<&str>,
+        context: &NodeContext,
+        path: &dyn Display,
+        align: Option<TextAlign>,
+        row_inherited: &Inherited,
+        nodes: &mut Vec<NodeStyle>,
+    ) -> Result<(), Error> {
+        let style = self.node(class_name, None, context, path)?;
+        let cell_inherited =
+            row_inherited.child_with(self.styles.pools.computed(style), None, None, align);
+        nodes.push(self.styles.node(&cell_inherited, style, false)?);
+        nodes.push(self.styles.node(&cell_inherited, UNSTYLED, true)?);
+        Ok(())
     }
 
     /// The width of column `col`; an invalid width is an `INVALID_VALUE`
@@ -509,13 +524,12 @@ impl Styler<'_> {
         let resolved = theme
             .substitute(text)
             .ok_or_else(|| format!("cannot resolve the variables in `{text}`"))?;
-        let mut tracks = Vec::new();
         let invalid = || {
             format!(
                 "`{text}` is not a column width; use auto, a length such as 30mm, a percentage or 1fr"
             )
         };
-        parse_track_list(resolved.trim(), theme.units(), &mut tracks).ok_or_else(invalid)?;
+        let tracks = parse_track_list(resolved.trim(), theme.units()).ok_or_else(invalid)?;
         let [Track::Breadth(breadth)] = tracks.as_slice() else {
             return Err(invalid());
         };
@@ -548,12 +562,5 @@ fn joined<'a>(table: Option<&'a str>, cell: Option<&'a str>) -> Option<Cow<'a, s
 
 /// The column's inherited alignment unless the cell specifies its own.
 fn column_align(table: &TableNode, col: usize) -> Option<TextAlign> {
-    table.columns.get(col)?.align.map(|align| match align {
-        ir::TextAlign::Left => TextAlign::Left,
-        ir::TextAlign::Center => TextAlign::Center,
-        ir::TextAlign::Right => TextAlign::Right,
-        ir::TextAlign::Justify => TextAlign::Justify,
-        ir::TextAlign::Start => TextAlign::Start,
-        ir::TextAlign::End => TextAlign::End,
-    })
+    table.columns.get(col)?.align.map(TextAlign::from)
 }

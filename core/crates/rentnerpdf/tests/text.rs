@@ -24,5 +24,7 @@ mod optimal;
 mod properties;
 #[path = "text/scripts.rs"]
 mod scripts;
+#[path = "text/support.rs"]
+mod support;
 #[path = "text/white_space.rs"]
 mod white_space;

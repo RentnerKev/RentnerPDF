@@ -8,9 +8,7 @@ import {
     Text,
     text,
 } from '../../index.ts'
-
-const header = (pdf: Uint8Array): string =>
-    new TextDecoder('latin1').decode(pdf.subarray(0, 5))
+import { pdfText } from '../fixtures.ts'
 
 describe('render', () => {
     test('renders elements and IR documents with the default engine', async () => {
@@ -26,7 +24,7 @@ describe('render', () => {
                 page({}, [text('Hello from the bundled font')]),
             ]),
         )
-        expect(header(fromJsx)).toBe('%PDF-')
+        expect(pdfText(fromJsx)).toStartWith('%PDF-')
         expect(Buffer.compare(fromJsx, fromFactories)).toBe(0)
     })
 })

@@ -117,6 +117,9 @@ export function binaryFileName(
     return `${root.native.binaryName}.${target.name}.node`
 }
 
+/** The file name of the native addon of any target (`binaryFileName`). */
+export const nativeBindingFile = /^rentnerpdf\.[\w-]+\.node$/
+
 export function validRootManifest(value: unknown): value is RootManifest {
     if (!isRecord(value) || !isRecord(value.native)) return false
     const { native } = value

@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { freePort, run, stopProcess, waitForServer } from '../lib/process.ts'
+import { flagValue } from '../lib/args.ts'
+import { freePort, run, withServer } from '../lib/process.ts'
 import { isMain } from '../lib/runtime.ts'
 import { checkPdf } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
@@ -29,13 +29,8 @@ const fixture = join(root, '.github/fixtures/cloudflare-workers')
 export function parseWorkerdOptions(
     args: readonly string[],
 ): WorkerdSmokeOptions {
-    const index = args[args.indexOf('--index') + 1]
     return {
-        index: resolve(
-            args.includes('--index') && index !== undefined
-                ? index
-                : 'packages/index.json',
-        ),
+        index: resolve(flagValue(args, '--index') ?? 'packages/index.json'),
     }
 }
 
@@ -106,7 +101,7 @@ async function serveWorker(
     env: NodeJS.ProcessEnv,
 ): Promise<void> {
     const [port, inspector] = [await freePort(), await freePort()]
-    const child = spawn(
+    await withServer(
         'node',
         [
             wrangler,
@@ -119,31 +114,29 @@ async function serveWorker(
             String(inspector),
             '--show-interactive-dev-session=false',
         ],
-        { cwd: project, env, stdio: 'inherit' },
-    )
-    try {
-        const origin = `http://127.0.0.1:${port}`
-        await waitForServer(`${origin}/`, child, 120_000)
-        await checkPdf(
-            `${origin}/invoice.pdf`,
-            2,
-            'Cloudflare Workers: invoice with Data module fonts',
-            'wasm',
-        )
-        const response = await fetch(`${origin}/default-font`, {
-            signal: AbortSignal.timeout(30_000),
-        })
-        const text = await response.text()
-        if (response.status !== 200 || !text.includes(defaultFontMessage))
-            throw new Error(
-                `createEngine() without fonts: status ${response.status}, ${text.slice(0, 300)}`,
+        project,
+        env,
+        port,
+        async (origin) => {
+            await checkPdf(
+                `${origin}/invoice.pdf`,
+                2,
+                'Cloudflare Workers: invoice with Data module fonts',
+                'wasm',
             )
-        console.log(
-            'ok: Cloudflare Workers: createEngine() without fonts explains them',
-        )
-    } finally {
-        await stopProcess(child)
-    }
+            const response = await fetch(`${origin}/default-font`, {
+                signal: AbortSignal.timeout(30_000),
+            })
+            const text = await response.text()
+            if (response.status !== 200 || !text.includes(defaultFontMessage))
+                throw new Error(
+                    `createEngine() without fonts: status ${response.status}, ${text.slice(0, 300)}`,
+                )
+            console.log(
+                'ok: Cloudflare Workers: createEngine() without fonts explains them',
+            )
+        },
+    )
 }
 
 export async function workerdSmoke(

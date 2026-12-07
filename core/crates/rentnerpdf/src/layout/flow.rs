@@ -152,6 +152,9 @@ impl BoxTree {
                 head + leaf.lines.height
             }
             BoxKind::Container => {
+                if definite_height && !is_root {
+                    return flow;
+                }
                 let mut children: Vec<BoxId> = node
                     .children
                     .iter()
@@ -161,9 +164,6 @@ impl BoxTree {
                         !child.is_hidden() && !child.is_out_of_flow()
                     })
                     .collect();
-                if definite_height && !is_root {
-                    return flow;
-                }
                 if children.is_empty() {
                     if !split_cell {
                         return flow;
@@ -326,16 +326,8 @@ impl BoxTree {
             return (0.0, 0.0);
         };
         let parent = &self.node(parent).layout;
-        let basis_width = parent.size.width
-            - parent.padding.left
-            - parent.padding.right
-            - parent.border.left
-            - parent.border.right;
-        let basis_height = parent.size.height
-            - parent.padding.top
-            - parent.padding.bottom
-            - parent.border.top
-            - parent.border.bottom;
+        let basis_width = parent.content_box_width();
+        let basis_height = parent.content_box_height();
         let resolve = |side: LengthOrAuto, basis: f32| match side {
             LengthOrAuto::Auto => None,
             LengthOrAuto::Length(length) => {

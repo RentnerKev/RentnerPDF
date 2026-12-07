@@ -41,6 +41,10 @@ export interface PackageExample {
 
 const packageRoot = new URL('../', import.meta.url)
 
+/** The declaration file of a relative module specifier. */
+const declarationPath = (specifier: string): string =>
+    specifier.replace(/\.(?:tsx?|jsx?)$/, '.d.ts')
+
 /** Read installed-package metadata without importing its UI entry point. */
 export function getPackageInfo(): PackageInfo {
     const manifest = JSON.parse(
@@ -129,8 +133,7 @@ export function getPackageApi(
         for (const match of content.matchAll(
             /(?:from\s*|import\s*\()(['"])(\.[^'"]+)\1/g,
         )) {
-            const target = match[2]!.replace(/\.(?:tsx?|jsx?)$/, '.d.ts')
-            readDeclaration(new URL(target, url).href)
+            readDeclaration(new URL(declarationPath(match[2]!), url).href)
         }
         return content
     }
@@ -165,10 +168,7 @@ export function getPackageApi(
         for (const match of content.matchAll(
             /export\s+(?:type\s+)?\*\s+from\s*(['"])(\.[^'"]+)\1/g,
         )) {
-            collectPublicNames(
-                new URL(match[2]!.replace(/\.(?:tsx?|jsx?)$/, '.d.ts'), url)
-                    .href,
-            )
+            collectPublicNames(new URL(declarationPath(match[2]!), url).href)
         }
     }
     for (const path of Object.values(selected)) collectPublicNames(path)

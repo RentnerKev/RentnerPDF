@@ -1,6 +1,7 @@
 // `Engine.renderToStream`: the PDF in chunks, errors and cancellation.
 import { describe, expect, test } from 'bun:test'
 import { createEngine, RentnerPdfError } from '../../index.ts'
+import { pdfText } from '../fixtures.ts'
 import {
     brokenDocument,
     eventually,
@@ -34,9 +35,7 @@ describe('renderToStream', () => {
             { headers: { 'content-type': 'application/pdf' } },
         )
         const pdf = new Uint8Array(await response.arrayBuffer())
-        expect(new TextDecoder('latin1').decode(pdf.subarray(0, 5))).toBe(
-            '%PDF-',
-        )
+        expect(pdfText(pdf)).toStartWith('%PDF-')
     })
 
     test('errors with the render error', async () => {

@@ -3,16 +3,17 @@
 //! element may appear, blank text between boxes, text runs merged into
 //! paragraphs, text-only cells, and headers and footers from slots.
 
+use std::fmt::Write as _;
 use std::mem;
 use std::ops::Range;
 
-use super::element::{self, Debug, Kind, SlotName};
+use super::element::{self, Debug, Kind};
 use super::lexer::{Lexer, Token};
 use super::values;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    CellNode, Document, Node, Override, Page, Placeholder, RegionKind, RowChild, RowNode,
-    TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind, ViewNode,
+    CellNode, Document, Node, Override, Page, Placeholder, RegionKind, RegionSlot, RowChild,
+    RowNode, TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind, ViewNode,
 };
 use crate::limits::Limits;
 
@@ -112,7 +113,7 @@ enum State {
         slots: u16,
     },
     Slot {
-        name: SlotName,
+        name: RegionSlot,
         nodes: Vec<Node>,
         /// Index of the slot's first debug path, fixed up when it ends.
         debug_from: usize,
@@ -133,7 +134,7 @@ enum Segment {
     Document,
     Page(usize),
     Child(usize),
-    Slot(SlotName),
+    Slot(RegionSlot),
     /// A placeholder in a paragraph: `.text[k]`.
     TextPart(usize),
     /// A placeholder in a text-only cell: `.children[0].text[k]`.
@@ -220,19 +221,17 @@ impl<'a> Builder<'a> {
         let mut path = String::new();
         let segments = frames.iter().map(|frame| frame.segment).chain(segment);
         for segment in segments {
-            match segment {
-                Segment::Document => {}
-                Segment::Page(index) => path.push_str(&format!("pages[{index}]")),
-                Segment::Child(index) => path.push_str(&format!(".children[{index}]")),
-                Segment::Slot(name) => path.push_str(&name.segment()),
-                Segment::TextPart(index) => path.push_str(&format!(".text[{index}]")),
-                Segment::CellTextPart(index) => {
-                    path.push_str(&format!(".children[0].text[{index}]"));
-                }
+            let _ = match segment {
+                Segment::Document => Ok(()),
+                Segment::Page(index) => write!(path, "pages[{index}]"),
+                Segment::Child(index) => write!(path, ".children[{index}]"),
+                Segment::Slot(slot) => write!(path, ".{}", element::slot_name(slot)),
+                Segment::TextPart(index) => write!(path, ".text[{index}]"),
+                Segment::CellTextPart(index) => write!(path, ".children[0].text[{index}]"),
                 Segment::ColumnCell { column, row } => {
-                    path.push_str(&format!(".columns[{column}].cells[{row}]"));
+                    write!(path, ".columns[{column}].cells[{row}]")
                 }
-            }
+            };
         }
         path
     }
@@ -339,17 +338,15 @@ impl<'a> Builder<'a> {
                     ..
                 }) = self.frames.last_mut()
                 {
-                    if *slots & name.bit() != 0 {
+                    let bit = element::slot_bit(name);
+                    if *slots & bit != 0 {
                         return Err(Error::new(
                             ErrorCode::InvalidDocument,
-                            format!(
-                                "the page has two `{}` slots",
-                                name.segment().trim_start_matches('.')
-                            ),
+                            format!("the page has two `{}` slots", element::slot_name(name)),
                         )
                         .at(Self::path_of(&self.frames, Some(segment))));
                     }
-                    *slots |= name.bit();
+                    *slots |= bit;
                 }
                 let debug_from = self.debug.as_ref().map_or(0, Vec::len);
                 let state = State::Slot {
@@ -666,18 +663,7 @@ impl<'a> Builder<'a> {
             return Ok(cell);
         }
         if cell.children.is_empty() {
-            cell.children = vec![Node::Text(TextNode {
-                text: content.text.finish(),
-                class_name: None,
-                style: None,
-                role: None,
-                lang: None,
-                dir: None,
-                alt: None,
-                id: None,
-                bookmark: None,
-                markers: Vec::new(),
-            })];
+            cell.children = vec![Node::Text(TextNode::new(content.text.finish()))];
             return Ok(cell);
         }
         let message = match (content.first_text, content.first_field) {
@@ -731,7 +717,7 @@ fn misfit() -> Error {
 /// Sets a page's header or footer from a slot: no nodes leave the
 /// template's field unset and remove a variant's, one node is the region,
 /// several get a view around them.
-fn fill_slot(page: &mut Page, name: SlotName, mut nodes: Vec<Node>) {
+fn fill_slot(page: &mut Page, name: RegionSlot, mut nodes: Vec<Node>) {
     let node = match nodes.len() {
         0 => None,
         1 => nodes.pop(),
@@ -742,7 +728,7 @@ fn fill_slot(page: &mut Page, name: SlotName, mut nodes: Vec<Node>) {
     }
     .map(Box::new);
     let Some(kind) = name.variant else {
-        match name.region {
+        match name.kind {
             RegionKind::Header => page.header = node,
             RegionKind::Footer => page.footer = node,
         }
@@ -756,7 +742,7 @@ fn fill_slot(page: &mut Page, name: SlotName, mut nodes: Vec<Node>) {
     }
     .get_or_insert_with(Default::default);
     let value = node.map_or(Override::Remove, Override::Set);
-    match name.region {
+    match name.kind {
         RegionKind::Header => variant.header = value,
         RegionKind::Footer => variant.footer = value,
     }

@@ -1,15 +1,14 @@
 //! Letterheads: a page of an existing PDF drawn behind page content.
 mod common;
 
-use common::{engine, fixture, noto_sans, page_contents, page_count};
+use common::pdf::{flate_stream, pdf_of, write_object};
+use common::{
+    assert_error, count, engine, engine_options, fixture, page_contents, page_count, render,
+};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, RenderInput};
 
 fn letterhead() -> Vec<u8> {
     fixture("pdf/letterhead.pdf")
-}
-
-fn render(json: &str, assets: Vec<Vec<u8>>) -> Result<Vec<u8>, rentnerpdf::Error> {
-    engine().render(RenderInput::new(json.as_bytes()).with_assets(assets))
 }
 
 /// An A4 page template with the given letterhead (JSON) and text lines.
@@ -21,18 +20,12 @@ fn document(letterhead: &str, lines: usize) -> String {
     )
 }
 
-fn forms(pdf: &[u8]) -> usize {
-    String::from_utf8_lossy(pdf)
-        .matches("/Subtype/Form")
-        .count()
-}
-
 #[test]
 fn the_page_is_drawn_behind_the_content_of_every_page() {
     let pdf = render(&document(r#"{"asset":0}"#, 90), vec![letterhead()]).expect("render");
     assert_eq!(page_count(&pdf), 3);
     // One form XObject, drawn on every page of the template.
-    assert!(forms(&pdf) >= 1);
+    assert!(count(&pdf, "/Subtype/Form") >= 1);
     let contents = page_contents(&pdf);
     assert_eq!(contents.len(), 3);
     for content in &contents {
@@ -50,21 +43,23 @@ fn the_page_is_drawn_behind_the_content_of_every_page() {
 fn the_embedded_page_is_copied_once() {
     let one = render(&document(r#"{"asset":0}"#, 1), vec![letterhead()]).expect("one page");
     let three = render(&document(r#"{"asset":0}"#, 90), vec![letterhead()]).expect("three");
-    assert_eq!(forms(&one), forms(&three));
+    assert_eq!(count(&one, "/Subtype/Form"), count(&three, "/Subtype/Form"));
 }
 
 #[test]
 fn letterhead_errors_point_at_the_letterhead() {
     let error = render(&document(r#"{"asset":0,"page":1}"#, 1), vec![letterhead()])
         .expect_err("one page only");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].letterhead.page"));
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].letterhead.page",
+    );
     assert!(error.message().contains("has 1 page"), "{error}");
 
     for bytes in [b"not a pdf".to_vec(), b"%PDF-1.7\n%%EOF".to_vec()] {
         let error = render(&document(r#"{"asset":0}"#, 1), vec![bytes]).expect_err("invalid");
-        assert_eq!(error.code(), ErrorCode::UnsupportedImage, "{error}");
-        assert_eq!(error.path(), Some("pages[0].letterhead"));
+        assert_error(&error, ErrorCode::UnsupportedImage, "pages[0].letterhead");
     }
 
     let error = render(&document(r#"{"asset":1}"#, 1), vec![letterhead()]).expect_err("asset");
@@ -74,8 +69,11 @@ fn letterhead_errors_point_at_the_letterhead() {
     let json =
         r#"{"v":1,"pages":[{"letterhead":{"asset":0},"children":[{"t":"image","asset":0}]}]}"#;
     let error = render(json, vec![letterhead()]).expect_err("two kinds");
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].children[0].asset"));
+    assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[0].asset",
+    );
 }
 
 /// A one-page PDF with a correct cross-reference table: `resources` is the
@@ -94,58 +92,13 @@ fn hand_built_pdf(resources: &str, kids: &str) -> Vec<u8> {
             content.len()
         ),
     ];
-    write_pdf_objects(&objects)
-}
-
-fn write_pdf_objects(objects: &[impl AsRef<[u8]>]) -> Vec<u8> {
-    let mut pdf = b"%PDF-1.7\n".to_vec();
-    let mut offsets = Vec::new();
-    for (index, object) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        write_object(&mut pdf, index + 1, object.as_ref());
-    }
-    let xref = pdf.len();
-    pdf.extend_from_slice(
-        format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
-    );
-    for offset in offsets {
-        pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-    }
-    pdf.extend_from_slice(
-        format!(
-            "trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n",
-            objects.len() + 1
-        )
-        .as_bytes(),
-    );
-    pdf
-}
-
-fn write_object(pdf: &mut Vec<u8>, number: usize, object: &[u8]) -> usize {
-    let offset = pdf.len();
-    pdf.extend_from_slice(format!("{number} 0 obj\n").as_bytes());
-    pdf.extend_from_slice(object);
-    pdf.extend_from_slice(b"\nendobj\n");
-    offset
-}
-
-fn flate_stream(dictionary: &str, data: &[u8]) -> Vec<u8> {
-    let data = rentnerpdf_deflate::encode_zlib(data);
-    let mut stream = format!(
-        "<< {dictionary} /Filter /FlateDecode /Length {} >>\nstream\n",
-        data.len()
-    )
-    .into_bytes();
-    stream.extend_from_slice(&data);
-    stream.extend_from_slice(b"\nendstream");
-    stream
+    pdf_of(&objects)
 }
 
 fn budget_engine(limits: Limits) -> Engine {
     Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         limits,
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine")
 }
@@ -170,14 +123,13 @@ fn letterhead_work_is_per_render_and_cache_hits_use_the_same_budget() {
     let error = engine
         .render(RenderInput::new(two.as_bytes()).with_assets(vec![pdf.clone(), pdf.clone()]))
         .expect_err("the cached PDF still counts in each referenced buffer");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[1].letterhead"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[1].letterhead");
     render_one().expect("the budget starts over on the next render");
 }
 
 #[test]
 fn decoded_page_content_uses_the_render_budget() {
-    let bytes = write_pdf_objects(&[
+    let bytes = pdf_of(&[
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
         b"<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>".to_vec(),
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>".to_vec(),
@@ -192,8 +144,7 @@ fn decoded_page_content_uses_the_render_budget() {
     let limited = with_parse_budget(20_000);
     draw(&limited, &blank).expect("the selected blank page fits");
     let error = draw(&limited, &single).expect_err("decoded page exceeds the budget");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].letterhead"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].letterhead");
     draw(&budget_engine(Limits::unlimited()), &single).expect("trusted input");
 }
 
@@ -242,26 +193,24 @@ fn compressed_cross_references_and_object_streams_are_checked_before_loading() {
     let error = with_parse_budget(20_000)
         .render(input())
         .expect_err("decoded object stream");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].letterhead"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].letterhead");
     let pdf = with_parse_budget(1 << 20)
         .render(input())
         .expect("compressed letterhead");
-    assert_eq!(forms(&pdf), 1);
+    assert_eq!(count(&pdf, "/Subtype/Form"), 1);
 }
 
 #[test]
 fn page_tree_work_and_fixed_object_depth_are_checked() {
     let root = "<< /Type /Catalog /Pages 2 0 R >>".to_owned();
     let kids = "<< /Type /Page /MediaBox [0 0 200 200] >> ".repeat(48);
-    let many = write_pdf_objects(&[root, format!("<< /Type /Pages /Kids [{kids}] /Count 48 >>")]);
+    let many = pdf_of(&[root, format!("<< /Type /Pages /Kids [{kids}] /Count 48 >>")]);
     let json = document(r#"{"asset":0,"page":47}"#, 1);
     let input = || RenderInput::new(json.as_bytes()).with_assets(vec![many.clone()]);
     let error = with_parse_budget(30_000)
         .render(input())
         .expect_err("page tree work");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].letterhead"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].letterhead");
     with_parse_budget(1 << 20)
         .render(input())
         .expect("last page");
@@ -272,8 +221,7 @@ fn page_tree_work_and_fixed_object_depth_are_checked() {
     let error = budget_engine(Limits::unlimited())
         .render(RenderInput::new(json.as_bytes()).with_assets(vec![pdf]))
         .expect_err("the fixed recursion cap remains");
-    assert_eq!(error.code(), ErrorCode::LimitExceeded);
-    assert_eq!(error.path(), Some("pages[0].letterhead"));
+    assert_error(&error, ErrorCode::LimitExceeded, "pages[0].letterhead");
 }
 
 /// Malformed letterheads render, or fail with a stable error code; never
@@ -296,7 +244,7 @@ fn a_hand_built_letterhead_is_embedded() {
         vec![hand_built_pdf("<<>>", "[3 0 R]")],
     )
     .expect("render");
-    assert_eq!(forms(&pdf), 1);
+    assert_eq!(count(&pdf, "/Subtype/Form"), 1);
 }
 
 #[test]

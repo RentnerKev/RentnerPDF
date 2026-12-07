@@ -285,14 +285,8 @@ impl BoxTree {
     /// width.
     fn set_text_widths(&mut self, range: Range<usize>) {
         for node in self.nodes.get_mut(range).unwrap_or(&mut []) {
-            let layout = &node.layout;
-            let content_width = layout.size.width
-                - layout.padding.left
-                - layout.padding.right
-                - layout.border.left
-                - layout.border.right;
             if let BoxKind::Text(leaf) = &mut node.kind {
-                leaf.set_width(content_width);
+                leaf.set_width(node.layout.content_box_width());
             }
         }
     }

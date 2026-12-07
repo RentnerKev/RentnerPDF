@@ -17,7 +17,7 @@ import {
     View,
     view,
 } from '../../index.ts'
-import { fixture, notoSans } from '../fixtures.ts'
+import { fixture, notoSans, pdfText } from '../fixtures.ts'
 
 const hebrew = fixture('fonts/NotoSansHebrew-Regular.ttf')
 const emoji = fixture('fonts/NotoColorEmoji-COLRv1-Subset.ttf')
@@ -124,7 +124,7 @@ describe('color and variable fonts', () => {
             </Document>,
         )
         expect(result.warnings).toEqual([])
-        expect(new TextDecoder('latin1').decode(result.pdf)).toContain('/Type3')
+        expect(pdfText(result.pdf)).toContain('/Type3')
     })
 
     test('one variable font file renders several weights and widths', async () => {
@@ -143,7 +143,7 @@ describe('color and variable fonts', () => {
             </Document>,
         )
         expect(result.warnings).toEqual([])
-        const pdf = new TextDecoder('latin1').decode(result.pdf)
+        const pdf = pdfText(result.pdf)
         // Three instances of the one registered font, each its own subset.
         expect(pdf.match(/\/FontFile2/g)).toHaveLength(3)
     })

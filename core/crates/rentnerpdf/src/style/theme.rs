@@ -302,13 +302,7 @@ impl Theme {
                 }
                 _ => parse_color(value).ok(),
             };
-            return match parsed {
-                Some(parsed) => {
-                    self.colors.insert(color.into(), parsed);
-                    true
-                }
-                None => false,
-            };
+            return insert_token(&mut self.colors, color, parsed);
         }
         if key == "spacing" {
             self.spacing = Self::length(value, &self.units);
@@ -324,14 +318,9 @@ impl Theme {
             return true;
         }
         let units = self.units;
-        let insert_length =
-            |map: &mut HashMap<Box<str>, Length>, token: &str| match Self::length(value, &units) {
-                Some(parsed) => {
-                    map.insert(token.into(), parsed);
-                    true
-                }
-                None => false,
-            };
+        let insert_length = |map: &mut HashMap<Box<str>, Length>, token: &str| {
+            insert_token(map, token, Self::length(value, &units))
+        };
         if let Some(token) = key.strip_prefix("spacing-") {
             return insert_length(&mut self.spacing_named, token);
         }
@@ -345,43 +334,24 @@ impl Theme {
             return insert_length(&mut self.containers, token);
         }
         if let Some(token) = key.strip_prefix("text-") {
-            return match Self::length(value, &units) {
-                Some(size) => {
-                    self.text.insert(
-                        token.into(),
-                        FontSizeToken {
-                            size,
-                            line_height: None,
-                            letter_spacing: None,
-                            font_weight: None,
-                        },
-                    );
-                    true
-                }
-                None => false,
-            };
+            let size = Self::length(value, &units).map(|size| FontSizeToken {
+                size,
+                line_height: None,
+                letter_spacing: None,
+                font_weight: None,
+            });
+            return insert_token(&mut self.text, token, size);
         }
         if let Some(token) = key.strip_prefix("font-weight-") {
-            return match parse_font_weight(value) {
-                Some(weight) => {
-                    self.font_weights.insert(token.into(), weight);
-                    true
-                }
-                None => false,
-            };
+            return insert_token(&mut self.font_weights, token, parse_font_weight(value));
         }
         if let Some(token) = key.strip_prefix("font-") {
             self.fonts.insert(token.into(), parse_font_family(value));
             return true;
         }
         if let Some(token) = key.strip_prefix("leading-") {
-            return match parse_line_height(value, &self.units) {
-                Some(line_height) => {
-                    self.leading.insert(token.into(), line_height);
-                    true
-                }
-                None => false,
-            };
+            let line_height = parse_line_height(value, &self.units);
+            return insert_token(&mut self.leading, token, line_height);
         }
         true
     }
@@ -483,6 +453,17 @@ impl Theme {
     #[cfg(test)]
     pub(crate) fn color_count(&self) -> usize {
         self.colors.len()
+    }
+}
+
+/// Stores a typed theme token; `false` when its value did not parse.
+fn insert_token<T>(map: &mut HashMap<Box<str>, T>, token: &str, value: Option<T>) -> bool {
+    match value {
+        Some(value) => {
+            map.insert(token.into(), value);
+            true
+        }
+        None => false,
     }
 }
 

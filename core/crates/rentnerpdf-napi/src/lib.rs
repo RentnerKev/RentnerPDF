@@ -290,12 +290,7 @@ impl NativeEngine {
         let font = env.snapshot_shared(font)?;
         let open = self.open()?;
         let bytes = env.bytes().view(font)?;
-        guarded(|| {
-            open.engine
-                .limits()
-                .check_font_size(bytes.len(), open.engine.fonts().faces().len())?;
-            open.engine.register_font(bytes.to_vec())
-        })?;
+        guarded(|| open.engine.register_font(bytes.to_vec()))?;
         Ok(())
     }
 

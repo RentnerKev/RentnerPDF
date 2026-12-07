@@ -22,9 +22,9 @@ use super::transform::{
 use super::tree::{Tree, href, is_svg, local_id};
 use super::xml::{Node, NodeId};
 use super::{
-    ANIMATION_WARNING, ConversionContext, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH, MAX_PATH_SEGMENTS,
-    Rect, SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex, too_deep,
-    too_many_segments,
+    ANIMATION_WARNING, Axis, ConversionContext, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH,
+    MAX_PATH_SEGMENTS, Rect, SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex,
+    too_deep, too_many_segments,
 };
 use crate::assets::RasterImage;
 use crate::cancel::CancelToken;
@@ -344,17 +344,10 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     } else {
                         None
                     };
-                    match self.clip_path(id, bbox, viewport)? {
-                        Clipping::None => {}
-                        Clipping::Hidden => {
-                            ops.truncate(start);
-                            return Ok(());
-                        }
-                        Clipping::Clips(clips) => {
-                            pops += clips.len() as u32;
-                            ops.extend(clips.into_iter().map(VectorOp::PushClip));
-                        }
-                    }
+                    let Some(clip_pops) = self.push_clips(ops, start, id, bbox, viewport)? else {
+                        return Ok(());
+                    };
+                    pops += clip_pops;
                 }
                 if let Some(rect) = viewport_clip {
                     let path = rect_path(rect);
@@ -585,16 +578,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     return Ok(());
                 }
                 let bounds = std::cell::OnceCell::new();
-                let bbox = || {
-                    *bounds.get_or_init(|| {
-                        path::bounds(&path).map(|(x, y, width, height)| Rect {
-                            x,
-                            y,
-                            width,
-                            height,
-                        })
-                    })
-                };
+                let bbox = || *bounds.get_or_init(|| path::bounds(&path));
                 let mut fill = self.fill(style, &bbox, viewport)?;
                 let mut stroke = self.stroke(style, &bbox, viewport)?;
                 // One paint: the opacity applies to it directly.
@@ -627,17 +611,10 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         let start = ops.len();
         let mut pops = push_transform(ops, transform);
         if let Some(id) = style.clip_path.as_deref() {
-            match self.clip_path(id, bbox, viewport)? {
-                Clipping::None => {}
-                Clipping::Hidden => {
-                    ops.truncate(start);
-                    return Ok(());
-                }
-                Clipping::Clips(clips) => {
-                    pops += clips.len() as u32;
-                    ops.extend(clips.into_iter().map(VectorOp::PushClip));
-                }
-            }
+            let Some(clip_pops) = self.push_clips(ops, start, id, bbox, viewport)? else {
+                return Ok(());
+            };
+            pops += clip_pops;
         }
         if opacity < 1.0 {
             ops.push(VectorOp::PushOpacity(opacity as f32));
@@ -745,14 +722,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         match length.unit {
             Unit::Em => length.value * style.font_size,
             Unit::Ex => length.value * style.font_size / 2.0,
-            Unit::Percent => {
-                let base = match axis {
-                    Axis::X => viewport.width,
-                    Axis::Y => viewport.height,
-                    Axis::Diagonal => viewport.diagonal(),
-                };
-                length.value / 100.0 * base
-            }
+            Unit::Percent => length.value / 100.0 * viewport.extent(axis),
             unit => length.value * absolute_factor(unit).unwrap_or(1.0),
         }
     }
@@ -1075,13 +1045,6 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }
         Ok(Some((ops, rect)))
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Axis {
-    X,
-    Y,
-    Diagonal,
 }
 
 /// Pushes `transform` unless it is the identity; the number of pushes.

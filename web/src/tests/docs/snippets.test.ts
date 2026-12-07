@@ -30,7 +30,7 @@ import type {
 } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import type { WorkerEngine } from '../../worker.ts'
-import { pageCount } from '../fixtures.ts'
+import { pageCount, pdfText } from '../fixtures.ts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const read = (file: string): string =>
@@ -218,9 +218,7 @@ describe('usage snippets', () => {
     })
 
     test('the accessible report renders as PDF/UA-1 without warnings', () => {
-        const pdf = new TextDecoder('latin1').decode(
-            cleanResult('usage/accessibility.tsx').pdf,
-        )
+        const pdf = pdfText(cleanResult('usage/accessibility.tsx').pdf)
         expect(pdf).toContain('/StructTreeRoot')
         expect(pdf).toContain('pdfuaid:part>1<')
     })

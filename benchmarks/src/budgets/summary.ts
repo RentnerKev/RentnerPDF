@@ -1,10 +1,7 @@
 import { table } from '../lib/format.ts'
+import { acceptanceLabel, acceptanceLine } from './acceptance.ts'
 import { budgetsPassed, formatValue } from './evaluate.ts'
 import type { BudgetOutcome, BudgetStatus, BudgetTier } from './Types/budget.ts'
-
-/** The label and PR body line of the acceptance path (06 – Performance, D-13). */
-export const acceptanceLabel = 'performance-regression-accepted'
-export const acceptanceLine = 'Performance-Regression-Accepted'
 
 const statusLabel: Record<BudgetStatus, string> = {
     pass: 'pass',

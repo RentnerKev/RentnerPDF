@@ -107,6 +107,7 @@ pub(crate) fn first_strong_direction(text: &str) -> Option<TextDirection> {
 /// reverse every maximal sequence at that level or higher. Returns the
 /// indices of `levels` (one per run fragment of a line, in logical order)
 /// in visual order.
+#[cfg(test)]
 pub(crate) fn visual_order(levels: &[u8]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..levels.len()).collect();
     reorder_visual(&mut order, |&index| levels[index]);

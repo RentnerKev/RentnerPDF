@@ -42,6 +42,7 @@ use krilla::paint::{
 use krilla::stream::Stream;
 use krilla::surface::{Location, Surface};
 
+use super::vector::{color, normalized};
 use crate::assets::{Assets, PdfAsset, flatten};
 use crate::cancel::CancelToken;
 use crate::display::PdfPageItem;
@@ -923,10 +924,6 @@ fn pdf_transform(transform: Affine) -> Transform {
     Transform::from_row(a as f32, b as f32, c as f32, d as f32, e as f32, f as f32)
 }
 
-fn normalized(value: f32) -> NormalizedF32 {
-    NormalizedF32::new(value.clamp(0.0, 1.0)).unwrap_or(NormalizedF32::ONE)
-}
-
 /// 8-bit sRGB and the opacity of a color.
 fn solid(color: &Color) -> (rgb::Color, NormalizedF32) {
     let [red, green, blue, alpha] = color.to_rgba().to_rgba8();
@@ -938,7 +935,6 @@ fn solid(color: &Color) -> (rgb::Color, NormalizedF32) {
 
 /// A gradient with `transform` from its own space into the element's.
 fn pdf_gradient(gradient: &SvgGradient, transform: Affine) -> Option<PdfPaint> {
-    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     let stops: Vec<Stop> = gradient
         .stops
         .iter()
@@ -946,7 +942,7 @@ fn pdf_gradient(gradient: &SvgGradient, transform: Affine) -> Option<PdfPaint> {
             let [red, green, blue, alpha] = stop.color;
             Stop {
                 offset: normalized(stop.offset),
-                color: rgb::Color::new(channel(red), channel(green), channel(blue)).into(),
+                color: color([red, green, blue]).into(),
                 opacity: normalized(alpha),
             }
         })

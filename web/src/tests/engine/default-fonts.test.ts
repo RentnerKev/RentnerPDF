@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createEngine, type DocumentInput } from '../../index.ts'
 import { defaultFontFiles } from '../../engine/default-fonts.ts'
+import { pdfText } from '../fixtures.ts'
 
 type PinnedFile = {
     readonly name: string
@@ -42,8 +43,6 @@ const sources = (directory: URL): FontSources =>
 const hello: DocumentInput = {
     pages: [{ children: [{ t: 'text', text: 'Hello, world!' }] }],
 }
-const pdfText = (pdf: Uint8Array): string =>
-    new TextDecoder('latin1').decode(pdf)
 
 describe('default font', () => {
     test('renders text without user fonts with the bundled Noto Sans', async () => {

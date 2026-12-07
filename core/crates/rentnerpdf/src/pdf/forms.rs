@@ -10,7 +10,8 @@ use krilla::stream::Stream;
 use krilla::surface::Surface;
 use krilla::tagging::Identifier;
 
-use super::{draw_glyph_run, vector::Fonts};
+use super::draw_glyph_run;
+use super::vector::{Fonts, rect_path};
 use crate::display::Fill as TextFill;
 use crate::error::{Error, ErrorCode};
 use crate::ir::FormField as Field;
@@ -160,9 +161,7 @@ fn appearance(
 ) -> Stream {
     let mut builder = surface.stream_builder();
     let mut inner = builder.surface_with_bbox(bounds);
-    let mut outline = PathBuilder::new();
-    outline.push_rect(bounds);
-    if let Some(path) = outline.finish() {
+    if let Some(path) = rect_path(bounds) {
         inner.set_fill(Some(Fill {
             paint: rgb::Color::white().into(),
             ..Default::default()

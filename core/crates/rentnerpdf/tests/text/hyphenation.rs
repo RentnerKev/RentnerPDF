@@ -1,10 +1,7 @@
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextWrapStyle};
 
-use crate::common::{engine, line_text};
-
-fn layout(text: &str, style: &ParagraphStyle) -> Paragraph {
-    engine().layout_paragraph(text, style).expect("layout")
-}
+use crate::common::line_text;
+use crate::support::layout;
 
 fn auto(language: &str, max_width: f32) -> ParagraphStyle {
     ParagraphStyle {

@@ -1,5 +1,6 @@
 //! Validated automatic hyphenation settings, prepared once per render.
 
+use super::SOFT_HYPHEN;
 use super::patterns::Language;
 use crate::error::{Error, ErrorCode};
 use crate::ir::Hyphenation;
@@ -10,7 +11,6 @@ const MAX_LIMIT: u16 = 256;
 const MAX_EXCEPTIONS: usize = 512;
 const MAX_EXCEPTION_BYTES: usize = 256;
 const MAX_OCCURRENCE_BYTES: usize = MAX_EXCEPTION_BYTES * 4;
-const SOFT_HYPHEN: char = '\u{ad}';
 
 #[derive(Default)]
 pub(crate) struct HyphenationRules {

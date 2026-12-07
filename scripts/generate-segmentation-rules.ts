@@ -1,6 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
-
 import { decodeRustBytes, readIcuData } from './segmentation-data.ts'
+import { checkMode, writeOrCheck } from './unicode-data-generator.ts'
 import { compactProperty, rows } from './unicode-table.ts'
 
 const sources = [
@@ -18,11 +17,7 @@ const sources = [
     },
 ]
 
-const args = Bun.argv.slice(2)
-if (args.length > 1 || (args.length === 1 && args[0] !== '--check'))
-    throw new Error(
-        'Usage: bun --no-env-file scripts/generate-segmentation-rules.ts [--check]',
-    )
+const check = checkMode('generate-segmentation-rules.ts')
 
 function field(source: string, name: string): number {
     const value = new RegExp(`\\b${name}: (\\d+)u(?:8|32)\\b`).exec(source)?.[1]
@@ -150,9 +145,4 @@ const generated = [
     ...sources.flatMap((source) => [rules(source), '']),
 ].join('\n')
 
-if (args[0] === '--check') {
-    if (readFileSync(output, 'utf8').replace(/\r\n/g, '\n') !== generated)
-        throw new Error('Generated segmentation rules differ')
-} else {
-    writeFileSync(output, generated)
-}
+writeOrCheck(output, generated, check, 'Generated segmentation rules differ')

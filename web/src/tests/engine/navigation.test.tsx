@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import {
     Anchor,
     anchor,
@@ -18,13 +17,9 @@ import {
     view,
 } from '../../index.ts'
 import { notoSans, pdfText } from '../fixtures.ts'
+import { lineOf } from '../source-lines.ts'
 
 const created = new Date(Date.UTC(2026, 11, 1, 8, 30))
-
-const lineOf = (marker: string): number =>
-    readFileSync(import.meta.path, 'utf8')
-        .split(/\r?\n/)
-        .findIndex((line) => line.includes(marker)) + 1
 
 const Report = () => (
     <Document title="Report" creator="Billing 4.2" creationDate={created}>
@@ -126,7 +121,7 @@ describe('links, anchors and the outline', () => {
         })
         expect(error).toHaveProperty(
             'source.lineNumber',
-            lineOf('marker: broken link') + 1,
+            lineOf(import.meta.path, 'marker: broken link') + 1,
         )
     })
 

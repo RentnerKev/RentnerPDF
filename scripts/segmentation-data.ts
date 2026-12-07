@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readChecksummed } from './unicode-data-generator.ts'
 
 export function readIcuData(name: string, checksum: string): string {
     const directory = Bun.env.RENTNERPDF_ICU_SEGMENTER_DATA_DIR
@@ -8,10 +6,12 @@ export function readIcuData(name: string, checksum: string): string {
         throw new Error(
             'Set RENTNERPDF_ICU_SEGMENTER_DATA_DIR to the data directory of the extracted icu_segmenter_data 2.4.0 crate (https://crates.io/crates/icu_segmenter_data/2.4.0)',
         )
-    const bytes = readFileSync(join(directory, name))
-    if (createHash('sha256').update(bytes).digest('hex') !== checksum)
-        throw new Error(`ICU4X data checksum mismatch for ${name}`)
-    return bytes.toString('utf8')
+    return readChecksummed(
+        directory,
+        name,
+        checksum,
+        `ICU4X data checksum mismatch for ${name}`,
+    ).toString('utf8')
 }
 
 const escapes = new Map([

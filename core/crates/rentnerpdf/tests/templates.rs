@@ -2,14 +2,8 @@
 
 mod common;
 
-use common::{contains, default_engine, engine, page_count};
-use rentnerpdf::{Error, ErrorCode, WrapReason};
-
-fn render_error(input: &str) -> Error {
-    engine()
-        .render(input.as_bytes())
-        .expect_err("invalid input")
-}
+use common::{assert_error, contains, default_engine, page_count, render_error};
+use rentnerpdf::{ErrorCode, WrapReason};
 
 /// A text node of `count` lines.
 fn lines(count: usize) -> String {
@@ -150,12 +144,14 @@ fn unknown_placeholders_and_fields_are_rejected() {
 #[test]
 fn header_images_and_letterhead_variants_reference_assets() {
     let error = render_error(r#"{"v":1,"pages":[{"header":{"t":"image","asset":3}}]}"#);
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert_eq!(error.path(), Some("pages[0].header.asset"));
+    assert_error(&error, ErrorCode::InvalidDocument, "pages[0].header.asset");
 
     let letterhead = render_error(r#"{"v":1,"pages":[{"odd":{"letterhead":{"asset":0}}}]}"#);
-    assert_eq!(letterhead.code(), ErrorCode::InvalidDocument);
-    assert_eq!(letterhead.path(), Some("pages[0].odd.letterhead.asset"));
+    assert_error(
+        &letterhead,
+        ErrorCode::InvalidDocument,
+        "pages[0].odd.letterhead.asset",
+    );
 }
 
 #[test]

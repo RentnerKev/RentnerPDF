@@ -20,13 +20,8 @@ import {
     Text as ReactText,
 } from '../../react.ts'
 import { fixture, notoSans } from '../fixtures.ts'
+import { settle } from '../settle.ts'
 import { eventually, labelDocument, longDocument } from './batch-documents.ts'
-
-const settle = async (promise: Promise<unknown>): Promise<unknown> =>
-    promise.then(
-        () => undefined,
-        (error: unknown) => error,
-    )
 
 const hebrew = fixture('fonts/NotoSansHebrew-Regular.ttf')
 

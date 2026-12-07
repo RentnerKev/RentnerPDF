@@ -889,8 +889,6 @@ describe('WebAssembly backend', () => {
                 },
             ],
         })
-        expect(new TextDecoder('latin1').decode(pdf)).toContain(
-            'NotoSans-BoldItalic',
-        )
+        expect(pdfText(pdf)).toContain('NotoSans-BoldItalic')
     })
 })

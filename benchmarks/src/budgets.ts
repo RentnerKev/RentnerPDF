@@ -17,13 +17,14 @@ import {
     readBudgetFile,
 } from './budgets/metrics.ts'
 import { budgetSummary } from './budgets/summary.ts'
+import type { Acceptance } from './budgets/Types/acceptance.ts'
 import type {
-    Acceptance,
     BudgetFile,
     BudgetPlatform,
     BudgetTier,
     Measurements,
 } from './budgets/Types/budget.ts'
+import { flag } from './lib/child-args.ts'
 import { environment, runtimeVersions } from './lib/environment.ts'
 import { isRecord } from './lib/record.ts'
 
@@ -53,22 +54,18 @@ const isTier = (value: string): value is BudgetTier =>
     value === 'pull-request' || value === 'full'
 
 const options = (args: readonly string[]) => {
-    const value = (name: string): string | undefined => {
-        const index = args.indexOf(`--${name}`)
-        return index < 0 ? undefined : args[index + 1]
-    }
-    const repeats = value('repeats')
-    const tier = value('tier') ?? 'full'
+    const repeats = flag(args, 'repeats')
+    const tier = flag(args, 'tier') ?? 'full'
     if (!isTier(tier)) throw new Error('--tier must be pull-request or full')
     return {
         tier,
         repeats: repeats === undefined ? undefined : Number(repeats),
-        budgets: value('budgets') ?? defaultBudgets,
-        base: value('base'),
-        acceptance: value('acceptance'),
-        from: value('from'),
-        out: value('out') ?? join(budgetResultsDir, 'measurements.json'),
-        summary: value('summary'),
+        budgets: flag(args, 'budgets') ?? defaultBudgets,
+        base: flag(args, 'base'),
+        acceptance: flag(args, 'acceptance'),
+        from: flag(args, 'from'),
+        out: flag(args, 'out') ?? join(budgetResultsDir, 'measurements.json'),
+        summary: flag(args, 'summary'),
         update: args.includes('--update'),
     }
 }

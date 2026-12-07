@@ -9,7 +9,7 @@ mod common;
 
 use std::num::NonZeroUsize;
 
-use common::{corpus_documents, documents_engine, documents_engine_with, long_document};
+use common::{corpus_documents, count, documents_engine, documents_engine_with, long_document};
 use rentnerpdf::{CacheOptions, Engine, RenderInput, Threads};
 
 const REPEATS: usize = 3;
@@ -150,16 +150,11 @@ fn reusable_svg_resources_follow_placement_order() -> Result<(), rentnerpdf::Err
         let json = format!(r#"{{"v":1,"pages":[{}]}}"#, pages.join(","));
         engine.render(RenderInput::new(json.as_bytes()).with_assets(assets.to_vec()))
     };
-    let forms = |pdf: &[u8]| {
-        String::from_utf8_lossy(pdf)
-            .matches("/Subtype/Form")
-            .count()
-    };
     let reference = documents_engine_with(threads(1), CacheOptions::default());
-    assert_eq!(forms(&run(&reference, &[page])?), 0);
+    assert_eq!(count(&run(&reference, &[page])?, "/Subtype/Form"), 0);
     let pages = [page; 4];
     let expected = run(&reference, &pages)?;
-    assert_eq!(forms(&expected), 2);
+    assert_eq!(count(&expected, "/Subtype/Form"), 2);
     for count in 2..=8 {
         let engine = documents_engine_with(threads(count), CacheOptions::default());
         assert!(run(&engine, &pages)? == expected, "thread count {count}");

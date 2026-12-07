@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{engine, noto_sans, page_contents};
+use common::{engine, engine_options, page_contents};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -446,12 +446,11 @@ fn split_boxes_slice_their_background_and_borders_across_pages() {
 #[test]
 fn generated_pages_count_against_max_pages() {
     let engine = Engine::new(EngineOptions {
-        fonts: vec![noto_sans("NotoSans-Regular.ttf")],
         limits: Limits {
             max_pages: 2,
             ..Limits::default()
         },
-        ..EngineOptions::default()
+        ..engine_options()
     })
     .expect("engine");
     let lines = ["Line"; 20].join("\\n");
@@ -472,15 +471,6 @@ fn generated_pages_count_against_max_pages() {
         &page(200.0, 90.0, "", r#"{"t":"text","text":"a"}"#),
     );
     assert_eq!(fits.len(), 1);
-}
-
-/// Rects of one color on a page.
-fn rects(page: &Page, color: [f32; 3]) -> Vec<Rect> {
-    page.rects
-        .iter()
-        .copied()
-        .filter(|rect| rect.color == color)
-        .collect()
 }
 
 /// A table with a blue header row and `rows` green body rows of 12 pt.
@@ -509,13 +499,16 @@ fn tables_repeat_their_header_rows_on_every_page() {
     // 100 pt pages hold the header and seven 12 pt rows.
     let pages = render(&table_page(100.0, 15, ""));
     assert_eq!(pages.len(), 3);
-    let body: Vec<usize> = pages.iter().map(|page| rects(page, GREEN).len()).collect();
+    let body: Vec<usize> = pages
+        .iter()
+        .map(|page| page.rects_of(GREEN).len())
+        .collect();
     assert_eq!(body, vec![7, 7, 1]);
     for page in &pages {
-        let header = rects(page, BLUE);
+        let header = page.rects_of(BLUE);
         assert_eq!(header.len(), 1);
         assert_rect(header[0], 0.0, 0.0, 200.0, 12.0);
-        assert_close(rects(page, GREEN)[0].y, 12.0);
+        assert_close(page.rects_of(GREEN)[0].y, 12.0);
     }
 }
 
@@ -543,7 +536,7 @@ fn running_totals_close_and_open_the_pages_of_a_table() {
     assert_eq!(pages.len(), 3);
     let totals: Vec<Vec<f32>> = pages
         .iter()
-        .map(|page| rects(page, RED).iter().map(|rect| rect.y).collect())
+        .map(|page| page.rects_of(RED).iter().map(|rect| rect.y).collect())
         .collect();
     // Carried forward at the bottom of the first page, brought forward below
     // the header and carried forward again on the second, brought forward on
@@ -553,6 +546,9 @@ fn running_totals_close_and_open_the_pages_of_a_table() {
     assert_eq!(totals[2].len(), 1);
     assert_close(totals[1][0], 12.0);
     assert_close(totals[2][0], 12.0);
-    let body: Vec<usize> = pages.iter().map(|page| rects(page, GREEN).len()).collect();
+    let body: Vec<usize> = pages
+        .iter()
+        .map(|page| page.rects_of(GREEN).len())
+        .collect();
     assert_eq!(body.iter().sum::<usize>(), 15);
 }

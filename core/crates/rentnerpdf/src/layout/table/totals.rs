@@ -59,12 +59,7 @@ pub(in crate::layout) fn shape_totals(
                 .filter(|cell| cell.content == TotalsContent::Sum)
             {
                 let node = tree.node(cell.text);
-                let layout = &node.layout;
-                let width = layout.size.width
-                    - layout.padding.left
-                    - layout.padding.right
-                    - layout.border.left
-                    - layout.border.right;
+                let width = node.layout.content_box_width();
                 jobs.push(Job {
                     node: cell.text,
                     leaf: node.text(),

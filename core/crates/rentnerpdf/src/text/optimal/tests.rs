@@ -14,6 +14,7 @@ use std::ops::Range;
 use proptest::prelude::*;
 
 use super::{Fitness, Node, Options, Segment, Stretch, break_lines};
+use crate::test_support::proptest_config;
 use crate::text::FontId;
 use crate::text::breaking::{self, Measure, TOLERANCE};
 use crate::text::fonts::Variation;
@@ -146,20 +147,8 @@ fn word() -> impl Strategy<Value = Word> {
         .prop_map(|(width, split)| Word { width, split })
 }
 
-/// 96 cases, or `PROPTEST_CASES`.
-fn config() -> ProptestConfig {
-    let cases = std::env::var("PROPTEST_CASES")
-        .ok()
-        .and_then(|cases| cases.parse().ok())
-        .unwrap_or(96);
-    ProptestConfig {
-        cases,
-        ..ProptestConfig::default()
-    }
-}
-
 proptest! {
-    #![proptest_config(config())]
+    #![proptest_config(proptest_config(96))]
 
     #[test]
     fn total_fit_breaks_have_the_fewest_demerits(

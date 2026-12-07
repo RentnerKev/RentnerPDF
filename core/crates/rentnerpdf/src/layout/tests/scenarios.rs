@@ -3,7 +3,7 @@
 
 use super::super::flow::Mode;
 use super::super::paginate::{FragmentKind, WrapReason};
-use super::{Laid, assert_close, invariants, lay_out, try_lay_out};
+use super::{Laid, assert_close, invariants, lay_out, try_lay_out, view};
 use crate::error::ErrorCode;
 use crate::limits::Limits;
 
@@ -13,13 +13,6 @@ fn text(count: usize, class: &str) -> String {
     format!(
         r#"{{"t":"text","text":"{}","className":"{class}"}}"#,
         lines.join("\\n")
-    )
-}
-
-fn view(class: &str, children: &[String]) -> String {
-    format!(
-        r#"{{"t":"view","className":"{class}","children":[{}]}}"#,
-        children.join(",")
     )
 }
 

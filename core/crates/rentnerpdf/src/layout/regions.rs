@@ -160,15 +160,13 @@ impl BoxTree {
         for node in range {
             let text = match self.nodes.get(node).map(|node| &node.kind) {
                 Some(BoxKind::Text(leaf)) => match &leaf.fields {
-                    Some(fields) => {
-                        let text = facts
-                            .resolve(&fields.segments, page, self.max_text_bytes)
-                            .map_err(|error| error.at(self.path(BoxId::from_index(node))))?;
-                        if text == fields.current {
-                            continue;
-                        }
-                        text
-                    }
+                    Some(fields) => match facts
+                        .changed_text(fields, page, self.max_text_bytes)
+                        .map_err(|error| error.at(self.path(BoxId::from_index(node))))?
+                    {
+                        Some(text) => text,
+                        None => continue,
+                    },
                     None => continue,
                 },
                 _ => continue,
@@ -191,12 +189,7 @@ impl BoxTree {
                 if let (Some((height, baseline)), BoxKind::Text(leaf)) =
                     (old_metrics, &mut entry.kind)
                 {
-                    let layout = &entry.layout;
-                    let width = layout.size.width
-                        - layout.padding.left
-                        - layout.padding.right
-                        - layout.border.left
-                        - layout.border.right;
+                    let width = entry.layout.content_box_width();
                     // Build the new line and align its own glyphs. Reusing the
                     // previous line after set_text would keep obsolete ranges.
                     leaf.set_width(width);
