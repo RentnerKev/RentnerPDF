@@ -1,4 +1,5 @@
 import type {
+    NpmPackOutput,
     PackageIdentity,
     PackedArtifact,
     ReleaseEvent,
@@ -29,20 +30,20 @@ export function isPackageIdentity(value: unknown): value is PackageIdentity {
     )
 }
 
-export function isPackedArtifacts(value: unknown): value is PackedArtifact[] {
+function isPackedArtifact(value: unknown): value is PackedArtifact {
     return (
-        Array.isArray(value) &&
-        value.every(
-            (artifact: unknown) =>
-                isRecord(artifact) &&
-                typeof artifact.name === 'string' &&
-                typeof artifact.version === 'string' &&
-                typeof artifact.filename === 'string' &&
-                Array.isArray(artifact.files) &&
-                artifact.files.every(
-                    (file: unknown) =>
-                        isRecord(file) && typeof file.path === 'string',
-                ),
+        isRecord(value) &&
+        typeof value.name === 'string' &&
+        typeof value.version === 'string' &&
+        typeof value.filename === 'string' &&
+        Array.isArray(value.files) &&
+        value.files.every(
+            (file: unknown) => isRecord(file) && typeof file.path === 'string',
         )
     )
+}
+
+export function isNpmPackOutput(value: unknown): value is NpmPackOutput {
+    const artifacts: unknown = isRecord(value) ? Object.values(value) : value
+    return Array.isArray(artifacts) && artifacts.every(isPackedArtifact)
 }

@@ -1,13 +1,17 @@
 import { describe, expect, test } from 'bun:test'
+import { parseJson } from '../../scripts/lib/runtime.ts'
 import { selectNativeInputs } from '../../scripts/release/assemble-packages.ts'
 import {
+    checkedPackedArtifact,
     hostTargetName,
     nativeTarget,
     nativePackageManifest,
+    packedArtifacts,
     releasePackageManifest,
     validPackageIndex,
     validRootManifest,
 } from '../../scripts/release/packages.ts'
+import { isNpmPackOutput } from '../../scripts/release/releaseValidation.ts'
 
 const raw = {
     name: '@rentnerkev/pdf',
@@ -190,6 +194,70 @@ test('platform manifests expose only the matching binding and npm platform selec
         ])
             expect(platform).not.toHaveProperty(key)
     }
+})
+
+describe('npm pack output', () => {
+    const identity = { name: raw.name, version: raw.version }
+    const artifact = {
+        id: `${raw.name}@${raw.version}`,
+        ...identity,
+        filename: 'rentnerkev-pdf-1.2.3.tgz',
+        files: [{ path: 'dist/index.js', size: 12, mode: 420 }],
+        entryCount: 1,
+        bundled: [],
+    }
+    // Mirrors the packaging path: parse the CLI text, normalize, then check.
+    const packed = (output: unknown) =>
+        checkedPackedArtifact(
+            packedArtifacts(parseJson(JSON.stringify(output), isNpmPackOutput)),
+            identity,
+        )
+
+    test('accepts the npm 11 array and the npm 12 object keyed by package name', () => {
+        expect(packed([artifact])).toEqual(artifact)
+        expect(packed({ [raw.name]: artifact })).toEqual(artifact)
+    })
+
+    test('rejects malformed output before artifact inspection', () => {
+        for (const value of [
+            null,
+            'rentnerkev-pdf-1.2.3.tgz',
+            3,
+            [null],
+            [{}],
+            [{ ...artifact, name: 3 }],
+            [{ ...artifact, version: 3 }],
+            [{ ...artifact, filename: 3 }],
+            [{ ...artifact, files: [null] }],
+            { [raw.name]: null },
+            { [raw.name]: {} },
+            { [raw.name]: { ...artifact, files: 'dist/index.js' } },
+            { [raw.name]: { ...artifact, files: [{ path: 3 }] } },
+            { [raw.name]: [artifact] },
+        ])
+            expect(() => packed(value)).toThrow('data shape')
+    })
+
+    test('keeps the single-artifact identity and inventory checks for both shapes', () => {
+        const foreign = { ...artifact, name: '@rentnerkev/inputs' }
+        const twice = { ...artifact, name: `${raw.name}-copy` }
+        for (const value of [
+            [],
+            {},
+            [artifact, artifact],
+            { [raw.name]: artifact, [twice.name]: twice },
+            [foreign],
+            { [foreign.name]: foreign },
+            { [raw.name]: { ...artifact, version: '1.2.4' } },
+            { [raw.name]: { ...artifact, filename: '../pdf.tgz' } },
+        ])
+            expect(() => packed(value)).toThrow('Invalid packed artifact')
+        expect(() =>
+            packed({
+                [raw.name]: { ...artifact, files: [{ path: 'src/index.ts' }] },
+            }),
+        ).toThrow('private source')
+    })
 })
 
 describe('package index', () => {
