@@ -15,6 +15,13 @@ const MAX_PERIOD: usize = 256;
 const MAX_INSERT_LENGTH: u16 = 32;
 const GOOD_LENGTH: usize = 192;
 
+// Wider heads avoid sweeping the table every 32 KiB in WebAssembly.
+// The search still uses 16-bit backward links and the same 32 KiB window.
+#[cfg(target_arch = "wasm32")]
+type Head = u32;
+#[cfg(not(target_arch = "wasm32"))]
+type Head = u16;
+
 #[derive(Clone, Copy)]
 struct Match {
     length: u16,
@@ -25,7 +32,7 @@ struct Match {
 pub(super) struct MatchFinder {
     // Heads are positions relative to origin, plus one. Links are backward
     // distances, so they stay valid when the heads are rebased.
-    heads: Vec<u16>,
+    heads: Vec<Head>,
     previous: Vec<u16>,
     previous_mask: usize,
     origin: u64,
@@ -246,7 +253,7 @@ impl MatchFinder {
         {
             let slot = (start as usize).wrapping_add(offset) & self.previous_mask;
             let hash = self.hash(bytes);
-            self.insert_at(first + offset as u16, hash, slot);
+            self.insert_at(first + offset as Head, hash, slot);
         }
     }
 
@@ -261,17 +268,17 @@ impl MatchFinder {
         previous[slot..slot + first_chunk].fill(1);
         previous[..count - first_chunk].fill(1);
         previous[slot] = replace_head(&mut self.heads[hash], first);
-        self.heads[hash] = first + (count - 1) as u16;
+        self.heads[hash] = first + (count - 1) as Head;
     }
 
     /// Rebases the heads when `start..end` would not fit them and returns
     /// the head value of `start`.
     #[inline]
-    fn prepare_range(&mut self, start: u64, end: u64) -> u16 {
-        if end - 1 - self.origin >= u64::from(u16::MAX) {
+    fn prepare_range(&mut self, start: u64, end: u64) -> Head {
+        if end - 1 - self.origin >= u64::from(Head::MAX) {
             self.rebase(start - WINDOW as u64);
         }
-        (start - self.origin + 1) as u16
+        (start - self.origin + 1) as Head
     }
 
     #[inline]
@@ -282,7 +289,7 @@ impl MatchFinder {
     }
 
     #[inline]
-    fn insert_at(&mut self, current: u16, hash: usize, slot: usize) -> u16 {
+    fn insert_at(&mut self, current: Head, hash: usize, slot: usize) -> u16 {
         let distance = replace_head(&mut self.heads[hash], current);
         self.previous[slot] = distance;
         distance
@@ -293,13 +300,13 @@ impl MatchFinder {
         if head == 0 {
             u16::MAX
         } else {
-            (position - self.origin + 1 - u64::from(head)) as u16
+            u16::try_from(position - self.origin + 1 - u64::from(head)).unwrap_or(u16::MAX)
         }
     }
 
     #[cold]
     fn rebase(&mut self, origin: u64) {
-        let shift = (origin - self.origin) as u16;
+        let shift = (origin - self.origin) as Head;
         for head in &mut self.heads {
             *head = head.saturating_sub(shift);
         }
@@ -378,12 +385,12 @@ impl MatchFinder {
     }
 }
 
-fn replace_head(head: &mut u16, current: u16) -> u16 {
+fn replace_head(head: &mut Head, current: Head) -> u16 {
     let previous = std::mem::replace(head, current);
     if previous == 0 {
         u16::MAX
     } else {
-        current - previous
+        u16::try_from(u64::from(current - previous)).unwrap_or(u16::MAX)
     }
 }
 
@@ -438,4 +445,35 @@ fn find_period(input: &[u8]) -> Option<usize> {
         + 1;
     // Verify the whole block once before emitting periodic back-references.
     (input[distance..] == input[..input.len() - distance]).then_some(distance)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rebasing_preserves_the_window_at_the_head_limit() {
+        let mut finder = MatchFinder::default();
+        finder.reset(&[0; 16]);
+        let boundary = u64::from(Head::MAX);
+        let old = boundary - WINDOW as u64 - 1;
+        let retained = old + 1;
+
+        assert_eq!(finder.insert(old, 0), u16::MAX);
+        assert_eq!(finder.insert(retained, 1), u16::MAX);
+        assert_eq!(finder.insert(boundary - 1, 2), u16::MAX);
+        assert_eq!(finder.insert(boundary, 2), 1);
+        assert_eq!(finder.distance(boundary, 0), u16::MAX);
+        assert_eq!(finder.distance(boundary, 1), WINDOW as u16);
+    }
+
+    #[test]
+    fn a_distant_head_does_not_wrap_to_a_short_link() {
+        let distance = u64::from(u16::MAX) + 2;
+        let mut finder = MatchFinder::default();
+        finder.reset(&[0; 16]);
+        assert_eq!(finder.insert(0, 0), u16::MAX);
+        assert_eq!(finder.distance(distance, 0), u16::MAX);
+        assert_eq!(finder.insert(distance, 0), u16::MAX);
+    }
 }
