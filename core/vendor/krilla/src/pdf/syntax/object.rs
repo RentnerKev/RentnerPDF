@@ -254,12 +254,25 @@ pub fn dictionary_fields<'a>(
     }
 }
 
-/// End of a direct PDF array for typed consumers of the shared lexer.
-pub fn array_extent(data: &[u8]) -> Option<usize> {
+/// Finds the end of a direct array using the typed reader's number grammar.
+#[cfg(feature = "pdf-typed")]
+pub(in crate::pdf) fn array_extent(
+    data: &[u8],
+    number_len: impl Fn(&[u8]) -> Option<usize>,
+) -> Option<usize> {
     if !data.starts_with(b"[") {
         return None;
     }
-    complete(Span::new(data, 0, u64::MAX).object(0).ok()?)
+    let lex = Span::new(data, 0, u64::MAX);
+    let (outcome, _) = lex
+        .object_extent(0, false, |at| {
+            let len = number_len(&data[at..]).ok_or(super::decode::Refusal::Structure(
+                "invalid number in typed PDF array",
+            ))?;
+            Ok(at + len)
+        })
+        .ok()?;
+    complete(outcome)
 }
 
 #[derive(Clone, Debug)]

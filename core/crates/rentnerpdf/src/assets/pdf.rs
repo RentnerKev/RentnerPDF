@@ -16,6 +16,8 @@ use std::sync::{Arc, OnceLock};
 
 use krilla::pdf::PdfDocument;
 use krilla::pdf::syntax::{self, ParseWork, Pdf, Refusal};
+#[cfg(feature = "letterhead-redraw")]
+use krilla::pdf::typed;
 
 use crate::error::{Error, ErrorCode};
 
@@ -32,9 +34,7 @@ pub(crate) struct PdfAsset {
     parse_work: ParseWork,
     pdf: Arc<Pdf>,
     #[cfg(feature = "letterhead-redraw")]
-    typed: OnceLock<
-        Result<hayro_interpret::hayro_syntax::Pdf, hayro_interpret::hayro_syntax::LoadPdfError>,
-    >,
+    typed: OnceLock<Result<typed::Pdf, typed::LoadPdfError>>,
     /// Allocate the individual page slots only when a page is used.
     work: Box<[OnceLock<Box<PageWork>>]>,
     #[cfg(feature = "letterhead-redraw")]
@@ -124,9 +124,9 @@ impl PdfAsset {
 
     /// The parsed file, for redrawing its pages.
     #[cfg(feature = "letterhead-redraw")]
-    pub(crate) fn source(&self) -> Result<&hayro_interpret::hayro_syntax::Pdf, Error> {
+    pub(crate) fn source(&self) -> Result<&typed::Pdf, Error> {
         self.typed
-            .get_or_init(|| hayro_interpret::hayro_syntax::Pdf::from_imported(self.pdf.clone()))
+            .get_or_init(|| typed::Pdf::from_imported(self.pdf.clone()))
             .as_ref()
             .map_err(|error| {
                 Error::new(

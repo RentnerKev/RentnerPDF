@@ -1,7 +1,7 @@
 mod common;
 
-use hayro_syntax::Pdf;
-use hayro_syntax::object::{Array, Dict, Name, Stream, String as PdfString};
+use krilla::pdf::typed::Pdf;
+use krilla::pdf::typed::object::{Array, Dict, Name, Stream, String as PdfString};
 use rentnerpdf::ErrorCode;
 use serde_json::{Value, json};
 

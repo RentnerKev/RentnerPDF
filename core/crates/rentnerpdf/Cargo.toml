@@ -35,8 +35,8 @@ krilla.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Typed PDF inspection and rasterization in integration tests.
-hayro-syntax.workspace = true
+# Exercise the product's typed PDF views in the integration tests.
+krilla = { workspace = true, features = ["pdf-typed"] }
 # Derives fixture-only types in the style tests.
 serde.workspace = true
 # Parses fixtures and supplies the JSON reference in tests.
@@ -54,12 +54,10 @@ unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"
 # The scalar SIMD level for vello_cpu, hayro's rasterizer (tests/visual.rs), so
 # pages rasterize identically on x86-64 and ARM64; the version vello_cpu uses.
 fearless_simd = { version = "0.7.0", features = ["force_support_fallback"] }
-# Pure-Rust PDF rasterizer for the visual suite (D-15). Pinned exactly: the
-# baselines in tests/visual depend on it, so updates come with new baselines.
+# Independent upstream PDF rasterizer for the visual suite (D-15).
+# Its pinned version and geometry determine the pixel baselines.
 hayro = "=0.9.0"
-# Preserve the pinned stroker behind Hayro's pixel baselines in tests.
-rentnerpdf-geometry = { package = "kurbo", path = "../rentnerpdf-geometry", features = ["raster-test"] }
-kurbo-oracle = { package = "kurbo", git = "https://github.com/linebender/kurbo", rev = "838b69ef35f3381cefc007d86aa8364f5a6dc673" }
+kurbo = "=0.13.1"
 # Reads and writes the visual baselines; already in the tree through hayro.
 png = "0.18.1"
 proptest.workspace = true

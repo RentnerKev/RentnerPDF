@@ -24,8 +24,6 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 
 [patch.crates-io]
-foldhash = { path = "../../crates/rentnerpdf-hash" }
-kurbo = { path = "../../crates/rentnerpdf-geometry" }
 # Match the read-fonts patch in core/Cargo.toml.
 read-fonts = { git = "https://github.com/googlefonts/fontations", rev = "81cd26741b1e12d378849c1c744ec01754cc4ae3" }
 

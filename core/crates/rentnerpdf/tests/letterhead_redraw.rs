@@ -14,8 +14,9 @@ use common::{
 };
 use hayro::RenderCache;
 use hayro::hayro_syntax::Pdf;
-use hayro::hayro_syntax::object::Stream;
-use hayro::hayro_syntax::object::stream::{DecodeFailure, ImageData, ImageDecodeParams};
+use krilla::pdf::typed;
+use krilla::pdf::typed::object::Stream;
+use krilla::pdf::typed::object::stream::{DecodeFailure, ImageData, ImageDecodeParams};
 use rentnerpdf::{ErrorCode, RenderInput};
 
 const META: &str =
@@ -104,7 +105,7 @@ fn decoded_jpeg(
     (width, height): (u32, u32),
     channels: u8,
 ) -> Result<(Vec<u8>, ImageData), DecodeFailure> {
-    let pdf = Pdf::new(pdf).expect("JPEG letterhead parses");
+    let pdf = typed::Pdf::new(pdf).expect("JPEG letterhead parses");
     let stream = pdf.pages()[0]
         .resources()
         .x_objects

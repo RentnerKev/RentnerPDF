@@ -162,6 +162,8 @@ pub mod configure;
 pub mod document;
 pub mod error;
 pub mod geom;
+#[doc(hidden)]
+pub mod geometry;
 pub mod num;
 pub mod page;
 #[cfg(feature = "pdf")]
