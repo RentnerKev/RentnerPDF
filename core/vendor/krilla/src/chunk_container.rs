@@ -323,7 +323,7 @@ impl ChunkContainer {
         }
 
         if !embedded_files.is_empty() && settings.supports_associated_files() {
-            let mut associated_files = catalog.insert(Name(b"AF")).array().typed();
+            let mut associated_files = catalog.insert(Name(b"AF")).array();
             for _ref in embedded_files.values() {
                 associated_files.item(remapper[_ref]).finish();
             }

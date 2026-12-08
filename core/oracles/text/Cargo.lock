@@ -327,8 +327,8 @@ dependencies = [
  "hayro-syntax",
  "image-webp",
  "indexmap",
- "pdf-writer",
  "rentnerpdf-deflate",
+ "rentnerpdf-pdf-writer",
  "rustc-hash",
  "siphasher",
  "skrifa 0.44.0",
@@ -432,17 +432,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pdf-writer"
-version = "0.15.0"
-source = "git+https://github.com/typst/pdf-writer?rev=fdf090125f1e7209fa630c4ca1f5f29910c87c93#fdf090125f1e7209fa630c4ca1f5f29910c87c93"
-dependencies = [
- "bitflags",
- "itoa",
- "memchr",
- "ryu",
-]
-
-[[package]]
 name = "potential_utf"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -528,6 +517,15 @@ dependencies = [
 [[package]]
 name = "rentnerpdf-deflate"
 version = "1.1.0"
+
+[[package]]
+name = "rentnerpdf-pdf-writer"
+version = "1.1.0"
+dependencies = [
+ "bitflags",
+ "itoa",
+ "ryu",
+]
 
 [[package]]
 name = "rentnerpdf-work"
