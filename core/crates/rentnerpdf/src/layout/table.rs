@@ -4,7 +4,7 @@
 //!
 //! A table box's children are its rows in visual order (header, body,
 //! footer); a row's children are its cells. Cells are block boxes laid out
-//! by Taffy at the size the table algorithm gives them; rows and cells are
+//! at the size the table algorithm gives them; rows and cells are
 //! atomic in pagination. The carried-forward and brought-forward rows of
 //! running totals are generated boxes outside the children: they take part
 //! in column sizing and are placed only where the table breaks.

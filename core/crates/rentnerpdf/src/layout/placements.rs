@@ -224,8 +224,7 @@ pub(super) fn painted_children(
         }
         BoxKind::Text(_) | BoxKind::Image(_) => {}
     }
-    for &hoisted in node.hoisted() {
-        let child = BoxId::from_node(hoisted);
+    for &child in node.hoisted() {
         let location = tree.node(child).layout.location;
         visit(child, x + location.x, y + location.y);
     }

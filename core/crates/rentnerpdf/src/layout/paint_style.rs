@@ -3,6 +3,7 @@
 //! so `%` and `em` widths are already resolved; radii resolve against the
 //! box's size when it is painted.
 
+use super::box_style::{BoxStyle, Dimension};
 use super::paint::BorderLine;
 use crate::display::Fill;
 use crate::style::{BorderStyle, ComputedStyle, Length, Rgba};
@@ -29,16 +30,15 @@ pub(super) struct Decoration {
 }
 
 impl Decoration {
-    pub(super) fn new(computed: &ComputedStyle, color: Rgba, taffy_style: &taffy::Style) -> Self {
+    pub(super) fn new(computed: &ComputedStyle, color: Rgba, box_style: &BoxStyle) -> Self {
         let visible = |color: Rgba| (color.a > 0.0).then(|| fill(color));
         let background = computed
             .background_color
             .and_then(|background| visible(background.resolve(color)));
-        let border = taffy_style.border;
-        let has_width =
-            |width: taffy::LengthPercentage| width != taffy::LengthPercentage::length(0.0);
+        let border = box_style.border;
+        let has_width = |width| width != Dimension::ZERO;
         // Tailwind's preflight sets `border-color: currentColor`.
-        let side = |border: Option<crate::style::Color>, width: taffy::LengthPercentage| {
+        let side = |border: Option<crate::style::Color>, width: Dimension| {
             if !has_width(width) {
                 return None;
             }

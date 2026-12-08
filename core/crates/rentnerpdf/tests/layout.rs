@@ -340,6 +340,66 @@ fn grids_size_tracks_and_place_items() {
 }
 
 #[test]
+fn flex_items_can_shrink_below_their_preferred_width_to_their_content_minimum() {
+    let pages = render(&page(
+        200.0,
+        100.0,
+        "",
+        r##"{"t":"view","className":"flex w-[70pt]","children":[
+            {"t":"view","className":"w-[80pt] bg-[#ff0000]","children":[{"t":"text","text":"A"}]},
+            {"t":"view","className":"w-[80pt] bg-[#00ff00]","children":[{"t":"text","text":"B"}]}]}"##,
+    ));
+    assert_rect(pages[0].rect(RED), 0.0, 0.0, 35.0, 18.0);
+    assert_rect(pages[0].rect(GREEN), 35.0, 0.0, 35.0, 18.0);
+}
+
+#[test]
+fn baseline_groups_share_their_items_baseline_inside_a_taller_container() {
+    for (class, y) in [
+        ("flex", 10.0),
+        ("flex flex-wrap-reverse content-start", 45.0),
+        ("grid grid-cols-2", 10.0),
+    ] {
+        let children = format!(
+            r##"{{"t":"view","className":"{class} h-[55pt] items-baseline","children":[
+            {{"t":"view","className":"w-[20pt] h-[10pt] bg-[#ff0000]"}},
+            {{"t":"view","className":"w-[20pt] h-[20pt] bg-[#00ff00]"}}]}}"##
+        );
+        let pages = render(&page(100.0, 100.0, "", &children));
+        let first = pages[0].rect(RED);
+        let second = pages[0].rect(GREEN);
+        assert_close(first.y, y);
+        assert_close(first.y + first.height, second.y + second.height);
+    }
+}
+
+#[test]
+fn absolute_auto_margins_share_space_between_opposing_insets() {
+    let pages = render(&page(
+        200.0,
+        200.0,
+        "",
+        r##"{"t":"view","className":"relative w-[150pt] h-[100pt]","children":[
+            {"t":"view","className":"absolute inset-0 m-auto w-[30pt] h-[20pt] bg-[#ff0000]"}]}"##,
+    ));
+    assert_rect(pages[0].rect(RED), 60.0, 40.0, 30.0, 20.0);
+}
+
+#[test]
+fn a_baseline_groups_height_includes_margins_on_both_sides_of_the_shared_baseline() {
+    for display in ["flex", "grid grid-cols-2"] {
+        let children = format!(
+            r##"{{"t":"view","className":"{display} items-baseline","children":[
+            {{"t":"view","className":"mt-[8pt] h-[20pt] w-[25pt]"}},
+            {{"t":"view","className":"mb-[12pt] h-[12pt] w-[25pt]"}}]}},
+            {{"t":"view","className":"bg-[#ff0000] h-[1pt] w-[2pt]"}}"##
+        );
+        let pages = render(&page(100.0, 100.0, "", &children));
+        assert_close(pages[0].rect(RED).y, 40.0);
+    }
+}
+
+#[test]
 fn hidden_boxes_take_no_space_and_positioned_boxes_leave_the_flow() {
     let pages = render(&page(
         200.0,

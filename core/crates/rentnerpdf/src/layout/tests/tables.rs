@@ -81,7 +81,7 @@ fn columns_take_fixed_fr_and_auto_widths() {
 }
 
 #[test]
-fn simple_cells_match_the_taffy_layout_bit_for_bit() {
+fn simple_cells_match_generic_block_layout_bit_for_bit() {
     let cell = |cell_class: &str, text_class: &str, text: &str| {
         json!({
             "t": "cell", "className": cell_class,

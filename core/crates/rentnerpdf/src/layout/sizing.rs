@@ -1,24 +1,54 @@
-//! Sizing: Taffy's block, flexbox and grid algorithms run on the box tree
-//! through the low-level API (`LayoutPartialTree`, `CacheTree`, the
-//! container traits and `LayoutContainingBlock`), with text leaves measured
-//! by the text pipeline. Each page template is laid out once at its content
-//! width with unlimited height; pagination fragments that result. Headers
-//! and footers are laid out on their own, again for every page when their
-//! texts have placeholders.
+//! Sizes the unfragmented box tree. Page templates and running regions
+//! share the same measurement and layout entry point.
+
+mod block;
+mod flex;
+mod grid;
 
 use std::ops::Range;
 use std::rc::Rc;
 
-use taffy::{
-    AvailableSpace, BlockContext, CacheTree, LayoutBlockContainer, LayoutContainingBlock,
-    LayoutFlexboxContainer, LayoutGridContainer, LayoutInput, LayoutOutput, LayoutPartialTree,
-    NodeId, RequestedAxis, RunMode, TraversePartialTree, TraverseTree, compute_block_layout,
-    compute_cached_layout, compute_flexbox_layout, compute_grid_layout, compute_hidden_layout,
-    compute_leaf_layout, compute_oof_layout, compute_root_layout,
+use super::box_style::{BoxStyle, Dimension, Display};
+use super::geometry::{
+    AvailableSpace, Candidate, Layout, LayoutInput, LayoutOutput, Point, Rect, RequestedAxis,
+    RunMode, Size, clamp_size, translate,
 };
-
 use super::table::compute_table_layout;
 use super::tree::{BoxId, BoxKind, BoxTree};
+use crate::style::{Align, Direction, Distribute, Overflow, Position};
+
+/// Intrinsic and cross-axis measurements may be requested several times by
+/// ancestors. Only measurement queries are cached. Placement always writes
+/// the complete subtree for its chosen dimensions.
+#[derive(Default)]
+struct MeasurementCache {
+    entries: Vec<(LayoutInput, LayoutOutput)>,
+}
+
+impl MeasurementCache {
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    fn get(&self, input: LayoutInput) -> Option<LayoutOutput> {
+        self.entries
+            .iter()
+            .rev()
+            .find(|(key, _)| *key == input)
+            .map(|(_, output)| output.clone())
+    }
+
+    fn store(&mut self, input: LayoutInput, output: &LayoutOutput) {
+        if self.entries.len() == 8 {
+            self.entries.remove(0);
+        }
+        self.entries.push((input, output.clone()));
+    }
+}
 
 // Linear WebAssembly memory cannot shrink. Small blocks can reuse free
 // space between prior allocations instead of growing memory for one arena.
@@ -26,7 +56,7 @@ use super::tree::{BoxId, BoxKind, BoxTree};
 const CACHE_BLOCK_LEN: usize = 1024;
 
 #[cfg(not(any(target_arch = "wasm32", test)))]
-type CacheEntries = Vec<taffy::Cache>;
+type CacheEntries = Vec<MeasurementCache>;
 
 #[derive(Default)]
 pub(super) struct LayoutCaches {
@@ -56,7 +86,7 @@ impl LayoutCaches {
             node_count
         };
         #[cfg(not(any(target_arch = "wasm32", test)))]
-        let entries = std::iter::repeat_with(taffy::Cache::new)
+        let entries = std::iter::repeat_with(MeasurementCache::new)
             .take(count)
             .collect();
         #[cfg(any(target_arch = "wasm32", test))]
@@ -80,11 +110,11 @@ impl LayoutCaches {
         }
     }
 
-    fn get(&self, index: usize) -> Option<&taffy::Cache> {
+    fn get(&self, index: usize) -> Option<&MeasurementCache> {
         self.entries.get(self.slot(index)?)
     }
 
-    fn get_mut(&mut self, index: usize) -> Option<&mut taffy::Cache> {
+    fn get_mut(&mut self, index: usize) -> Option<&mut MeasurementCache> {
         let slot = self.slot(index)?;
         self.entries.get_mut(slot)
     }
@@ -110,15 +140,15 @@ impl LayoutCaches {
 #[cfg(any(target_arch = "wasm32", test))]
 #[derive(Default)]
 struct CacheEntries {
-    first: Box<[taffy::Cache]>,
-    rest: Vec<Box<[taffy::Cache]>>,
+    first: Box<[MeasurementCache]>,
+    rest: Vec<Box<[MeasurementCache]>>,
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
 impl CacheEntries {
     fn new(count: usize) -> Self {
         let block = |len| {
-            std::iter::repeat_with(taffy::Cache::new)
+            std::iter::repeat_with(MeasurementCache::new)
                 .take(len)
                 .collect()
         };
@@ -133,7 +163,7 @@ impl CacheEntries {
         }
     }
 
-    fn get(&self, index: usize) -> Option<&taffy::Cache> {
+    fn get(&self, index: usize) -> Option<&MeasurementCache> {
         if index < CACHE_BLOCK_LEN {
             return self.first.get(index);
         }
@@ -142,7 +172,7 @@ impl CacheEntries {
             .get(index % CACHE_BLOCK_LEN)
     }
 
-    fn get_mut(&mut self, index: usize) -> Option<&mut taffy::Cache> {
+    fn get_mut(&mut self, index: usize) -> Option<&mut MeasurementCache> {
         if index < CACHE_BLOCK_LEN {
             return self.first.get_mut(index);
         }
@@ -151,31 +181,94 @@ impl CacheEntries {
             .get_mut(index % CACHE_BLOCK_LEN)
     }
 
-    fn iter_mut(&mut self) -> impl Iterator<Item = &mut taffy::Cache> {
+    fn iter_mut(&mut self) -> impl Iterator<Item = &mut MeasurementCache> {
         self.first.iter_mut().chain(self.rest.iter_mut().flatten())
     }
 }
 
-/// Children of a node as Taffy ids.
-pub(super) struct ChildIds<'a>(std::slice::Iter<'a, BoxId>);
+/// Resolved physical edges and border-box constraints for one measurement.
+struct Frame {
+    style: Rc<BoxStyle>,
+    padding: Rect<f32>,
+    border: Rect<f32>,
+    inset: Rect<f32>,
+    margin: Rect<f32>,
+    known: Size<Option<f32>>,
+    min: Size<Option<f32>>,
+    max: Size<Option<f32>>,
+}
 
-impl Iterator for ChildIds<'_> {
-    type Item = NodeId;
+impl Frame {
+    fn new(style: &Rc<BoxStyle>, input: LayoutInput) -> Self {
+        let parent = input.parent_size;
+        let padding = style.padding.non_negative(parent.width);
+        let border = style.border.non_negative(parent.width);
+        let inset = padding + border;
+        let min = style.min_size.resolve(parent);
+        let max = style.max_size.resolve(parent);
+        let mut size = style.size.resolve(parent);
+        if input.ignore_preferred_width {
+            size.width = None;
+        }
+        let known = Size {
+            width: input
+                .known_dimensions
+                .width
+                .or(size.width)
+                .map(|w| clamp_size(w, min.width, max.width, inset.horizontal_axis_sum())),
+            height: input
+                .known_dimensions
+                .height
+                .or(size.height)
+                .map(|h| clamp_size(h, min.height, max.height, inset.vertical_axis_sum())),
+        };
+        Self {
+            style: Rc::clone(style),
+            padding,
+            border,
+            inset,
+            margin: style.margin.resolve(parent.width),
+            known,
+            min,
+            max,
+        }
+    }
 
-    fn next(&mut self) -> Option<NodeId> {
-        self.0.next().copied().map(NodeId::from)
+    fn width(&self, content: f32) -> f32 {
+        let inset = self.inset.horizontal_axis_sum();
+        clamp_size(
+            self.known.width.unwrap_or(content + inset),
+            self.min.width,
+            self.max.width,
+            inset,
+        )
+    }
+
+    fn height(&self, content: f32) -> f32 {
+        let inset = self.inset.vertical_axis_sum();
+        clamp_size(
+            self.known.height.unwrap_or(content + inset),
+            self.min.height,
+            self.max.height,
+            inset,
+        )
+    }
+
+    fn inner(&self) -> Size<Option<f32>> {
+        Size {
+            width: self
+                .known
+                .width
+                .map(|width| width - self.inset.horizontal_axis_sum()),
+            height: self
+                .known
+                .height
+                .map(|height| height - self.inset.vertical_axis_sum()),
+        }
     }
 }
 
 impl BoxTree {
-    fn by_node(&self, node: NodeId) -> &super::tree::BoxNode {
-        &self.nodes[usize::from(node)]
-    }
-
-    fn by_node_mut(&mut self, node: NodeId) -> &mut super::tree::BoxNode {
-        &mut self.nodes[usize::from(node)]
-    }
-
     /// Lays out every header and footer that still needs its first layout.
     pub(super) fn compute_region_sizes(&mut self) {
         for index in 0..self.regions.len() {
@@ -197,7 +290,7 @@ impl BoxTree {
             .and_then(|template| self.templates.get(template))
             .map_or(0.0, |template| template.width);
         let range = root.index()..end;
-        // After pagination only regions can need Taffy again. Keep one
+        // After pagination only regions can need layout again. Keep one
         // bounded cache for the active region instead of the full tree.
         if self.caches.region_only {
             if self
@@ -212,14 +305,7 @@ impl BoxTree {
             self.caches.first_node = range.start;
         }
         self.caches.clear_range(range.clone());
-        compute_root_layout(
-            self,
-            root.into(),
-            taffy::Size {
-                width: AvailableSpace::Definite(width),
-                height: AvailableSpace::MaxContent,
-            },
-        );
+        self.layout_root(root, width);
         self.set_text_widths(range.clone());
         self.compute_flows_in(range);
         self.regions[index].laid_out = true;
@@ -234,16 +320,9 @@ impl BoxTree {
             if let Some(&height) = min_heights.get(index) {
                 // Page roots never share their style.
                 Rc::make_mut(&mut self.node_mut(root).style).min_size.height =
-                    taffy::LengthPercentageAuto::length(height.max(0.0));
+                    Dimension::points(height.max(0.0));
             }
-            compute_root_layout(
-                self,
-                root.into(),
-                taffy::Size {
-                    width: AvailableSpace::Definite(width),
-                    height: AvailableSpace::MaxContent,
-                },
-            );
+            self.layout_root(root, width);
             self.set_text_widths(root.index()..end);
         }
     }
@@ -255,7 +334,7 @@ impl BoxTree {
         }
     }
 
-    /// Creates empty measurement caches for boxes that Taffy sizes.
+    /// Creates empty measurement caches for boxes that need measurement.
     pub(super) fn create_caches(&mut self) {
         self.caches = self.table_layout_caches(true);
     }
@@ -291,210 +370,246 @@ impl BoxTree {
         }
     }
 
-    fn compute_node(
+    fn layout_root(&mut self, root: BoxId, width: f32) {
+        let parent = Size {
+            width: Some(width),
+            height: None,
+        };
+        let output = self.compute_child_layout(
+            root,
+            LayoutInput {
+                run_mode: RunMode::PerformLayout,
+                ..LayoutInput::new(parent)
+            },
+        );
+        self.position_descendants(root, output.oof_candidates);
+    }
+
+    pub(in crate::layout) fn compute_child_layout(
         &mut self,
-        node: NodeId,
-        inputs: LayoutInput,
-        block_ctx: Option<&mut BlockContext<'_>>,
+        id: BoxId,
+        mut input: LayoutInput,
     ) -> LayoutOutput {
-        // An ancestor with `display: none` hides the whole subtree.
-        if inputs.run_mode == RunMode::PerformHiddenLayout {
-            return compute_hidden_layout(self, node);
-        }
-        compute_cached_layout(self, node, inputs, |tree, node, inputs| {
-            let has_children = tree.child_count(node) > 0;
-            let entry = tree.by_node(node);
-            let display = entry.style.display;
-            if matches!(entry.kind, BoxKind::Table(_)) && display != taffy::Display::None {
-                let mut output = compute_table_layout(tree, node, inputs);
-                // Absolutely positioned boxes in cells that are no
-                // containing block themselves.
-                if inputs.run_mode == RunMode::PerformLayout {
-                    compute_oof_layout(tree, node, &mut output);
-                }
-                return output;
-            }
-            let mut output = match (display, has_children) {
-                (taffy::Display::None, _) => compute_hidden_layout(tree, node),
-                (taffy::Display::Block, true) => {
-                    compute_block_layout(tree, node, inputs, block_ctx)
-                }
-                (taffy::Display::FlowRoot, true) => compute_block_layout(tree, node, inputs, None),
-                (taffy::Display::Flex, true) => compute_flexbox_layout(tree, node, inputs),
-                (taffy::Display::Grid, true) => compute_grid_layout(tree, node, inputs),
-                (_, false) => {
-                    let calc = &tree.calc;
-                    let entry = &mut tree.nodes[usize::from(node)];
-                    let style = &*entry.style;
-                    let resolve = |handle, basis| calc.resolve(handle, basis);
-                    match &mut entry.kind {
-                        // Taffy passes no known size to the measure function when
-                        // it performs layout, so a known width was shrunk to fit
-                        // and clamped to the min-content width. Lines break at the
-                        // box's final width (a word wider than the box overflows
-                        // it), so the height must be measured at that width too.
-                        //
-                        // A width-only size query needs no line breaking: Taffy
-                        // caches its result for that axis alone, and its own
-                        // containers answer it with a zero height as well.
-                        BoxKind::Text(leaf) => {
-                            let width_only = inputs.run_mode == RunMode::ComputeSize
-                                && inputs.axis == RequestedAxis::Horizontal;
-                            compute_leaf_layout(inputs, style, resolve, |known, available| {
-                                let known = known.or(inputs.known_dimensions);
-                                if width_only {
-                                    taffy::Size {
-                                        width: leaf.width_at(known.width, available.width),
-                                        height: 0.0,
-                                    }
-                                } else {
-                                    leaf.measure(known, available)
-                                }
-                            })
-                        }
-                        // A replaced box: its own used size becomes the known size.
-                        BoxKind::Image(leaf) => {
-                            let size = leaf.size(style, &inputs, resolve);
-                            let inputs = LayoutInput {
-                                known_dimensions: size.map(Some),
-                                ..inputs
-                            };
-                            compute_leaf_layout(inputs, style, resolve, |_, _| taffy::Size::ZERO)
-                        }
-                        // An empty box is as large as its padding, borders and sizes.
-                        BoxKind::Container | BoxKind::Table(_) => {
-                            compute_leaf_layout(inputs, style, resolve, |_, _| taffy::Size::ZERO)
-                        }
-                    }
-                }
+        let frame = Frame::new(&self.node(id).style, input);
+        if frame.known.width.is_none() && !input.ignore_preferred_width {
+            input.available_space.width = match frame.style.size.width {
+                Dimension::MinContent => AvailableSpace::MinContent,
+                Dimension::MaxContent => AvailableSpace::MaxContent,
+                _ => input.available_space.width,
             };
-            // Absolutely positioned boxes whose containing block this node is.
-            if inputs.run_mode == RunMode::PerformLayout {
-                compute_oof_layout(tree, node, &mut output);
+        }
+        if !input.place()
+            && let Some(output) = self
+                .caches
+                .get(id.index())
+                .and_then(|cache| cache.get(input))
+        {
+            return output;
+        }
+        let mut output = if frame.style.display == Display::None {
+            LayoutOutput::default()
+        } else if matches!(self.node(id).kind, BoxKind::Table(_)) {
+            compute_table_layout(self, id, input)
+        } else if self.node(id).children.is_empty() {
+            self.leaf(id, &frame, input)
+        } else {
+            match frame.style.display {
+                Display::Flex => self.flex_layout(id, &frame, input),
+                Display::Grid => self.grid_layout(id, &frame, input),
+                Display::Block | Display::FlowRoot => self.block_layout(id, &frame, input),
+                Display::None => LayoutOutput::default(),
             }
-            output
-        })
-    }
-}
-
-impl TraversePartialTree for BoxTree {
-    type ChildIter<'a> = ChildIds<'a>;
-
-    fn child_ids(&self, parent: NodeId) -> Self::ChildIter<'_> {
-        ChildIds(self.by_node(parent).children.iter())
-    }
-
-    fn child_count(&self, parent: NodeId) -> usize {
-        self.by_node(parent).children.len()
-    }
-
-    fn get_child_id(&self, parent: NodeId, index: usize) -> NodeId {
-        self.by_node(parent).children[index].into()
-    }
-}
-
-impl TraverseTree for BoxTree {}
-
-impl LayoutPartialTree for BoxTree {
-    type CoreContainerStyle<'a> = &'a taffy::Style;
-    type CustomIdent = String;
-
-    fn get_core_container_style(&self, node: NodeId) -> Self::CoreContainerStyle<'_> {
-        &self.by_node(node).style
+        };
+        if input.place() {
+            let node = self.node_mut(id);
+            node.layout = Layout {
+                size: output.size,
+                padding: frame.padding,
+                border: frame.border,
+                margin: frame.margin,
+                ..Layout::default()
+            };
+            node.clear_hoisted();
+            if frame.style.position != Position::Static {
+                self.position_descendants(id, std::mem::take(&mut output.oof_candidates));
+            }
+        } else if let Some(cache) = self.caches.get_mut(id.index()) {
+            cache.store(input, &output);
+        }
+        output
     }
 
-    fn resolve_calc_value(&self, value: taffy::CalcHandle, basis: f32) -> f32 {
-        self.calc.resolve(value, basis)
-    }
-
-    fn set_unrounded_layout(&mut self, node: NodeId, layout: &taffy::Layout) {
-        self.by_node_mut(node).layout = *layout;
-    }
-
-    fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
-        self.compute_node(node, inputs, None)
-    }
-}
-
-impl CacheTree for BoxTree {
-    fn cache_get(&self, node: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
-        self.caches.get(usize::from(node))?.get(inputs)
-    }
-
-    fn cache_store(&mut self, node: NodeId, inputs: &LayoutInput, output: LayoutOutput) {
-        if let Some(cache) = self.caches.get_mut(usize::from(node)) {
-            cache.store(inputs, output);
+    fn leaf(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> LayoutOutput {
+        let size = match &mut self.node_mut(id).kind {
+            BoxKind::Image(image) => image.size(&frame.style, &input),
+            BoxKind::Text(text) => {
+                let inset = frame.inset.horizontal_axis_sum();
+                let space = input.available_space.width.limited(inset);
+                let preferred = text.width_at(frame.inner().width, space);
+                let width = frame.width(preferred);
+                let inner = (width - inset).max(0.0);
+                let height =
+                    if input.axis == RequestedAxis::Horizontal || frame.known.height.is_some() {
+                        0.0
+                    } else {
+                        text.measure(
+                            Size {
+                                width: Some(inner),
+                                height: None,
+                            },
+                            Size {
+                                width: AvailableSpace::Definite(inner),
+                                height: AvailableSpace::MaxContent,
+                            },
+                        )
+                        .height
+                    };
+                Size {
+                    width,
+                    height: frame.height(height),
+                }
+            }
+            _ => Size {
+                width: frame.width(0.0),
+                height: frame.height(0.0),
+            },
+        };
+        let through = input.collapse
+            && size.height == 0.0
+            && frame.style.display == Display::Block
+            && frame.style.overflow != Overflow::Hidden;
+        LayoutOutput {
+            through,
+            ..LayoutOutput::from_outer_size(size)
         }
     }
 
-    fn cache_clear(&mut self, node: NodeId) {
-        if let Some(cache) = self.caches.get_mut(usize::from(node)) {
-            cache.clear();
+    fn position_descendants(&mut self, parent: BoxId, candidates: Vec<Candidate>) {
+        let layout = self.node(parent).layout;
+        let containing = Size {
+            width: Some((layout.size.width - layout.border.horizontal_axis_sum()).max(0.0)),
+            height: Some((layout.size.height - layout.border.vertical_axis_sum()).max(0.0)),
+        };
+        for Candidate { id, origin } in candidates {
+            let style = Rc::clone(&self.node(id).style);
+            let margin = style.margin.resolve(containing.width);
+            let left = style.inset.left.resolve(containing.width);
+            let right = style.inset.right.resolve(containing.width);
+            let top = style.inset.top.resolve(containing.height);
+            let bottom = style.inset.bottom.resolve(containing.height);
+            let stretched =
+                |start: Option<f32>, end: Option<f32>, size: Option<f32>, margin: f32| {
+                    Some((size? - start? - end? - margin).max(0.0_f32))
+                };
+            let mut input = LayoutInput::new(containing);
+            input.run_mode = RunMode::PerformLayout;
+            let specified = style.size.resolve(containing);
+            input.known_dimensions = Size {
+                width: specified.width.or_else(|| {
+                    stretched(left, right, containing.width, margin.horizontal_axis_sum())
+                }),
+                height: specified.height.or_else(|| {
+                    stretched(top, bottom, containing.height, margin.vertical_axis_sum())
+                }),
+            };
+            let size = self.compute_child_layout(id, input).size;
+            let width = containing.width.unwrap_or(0.0);
+            let height = containing.height.unwrap_or(0.0);
+            let mut margin = margin;
+            let auto_margins = |space: f32, start: bool, end: bool| match (start, end) {
+                (true, true) => (space.max(0.0) / 2.0, space - space.max(0.0) / 2.0),
+                (true, false) => (space, 0.0),
+                (false, true) => (0.0, space),
+                _ => (0.0, 0.0),
+            };
+            if let (Some(left), Some(right)) = (left, right) {
+                let free = width - left - right - size.width - margin.horizontal_axis_sum();
+                let (a, b) = auto_margins(
+                    free,
+                    style.margin.left.is_auto(),
+                    style.margin.right.is_auto(),
+                );
+                margin.left += a;
+                margin.right += b;
+            }
+            if let (Some(top), Some(bottom)) = (top, bottom) {
+                let free = height - top - bottom - size.height - margin.vertical_axis_sum();
+                let (a, b) = auto_margins(
+                    free,
+                    style.margin.top.is_auto(),
+                    style.margin.bottom.is_auto(),
+                );
+                margin.top += a;
+                margin.bottom += b;
+            }
+            let x = match (left, right) {
+                (_, Some(right)) if left.is_none() || style.direction == Direction::Rtl => {
+                    layout.border.left + width - right - margin.right - size.width
+                }
+                (Some(left), _) => layout.border.left + left + margin.left,
+                _ => origin.x + margin.left,
+            };
+            let y = top
+                .map(|top| layout.border.top + top + margin.top)
+                .or_else(|| {
+                    bottom.map(|bottom| {
+                        layout.border.top + height - bottom - margin.bottom - size.height
+                    })
+                })
+                .unwrap_or(origin.y + margin.top);
+            self.node_mut(id).layout.location = Point { x, y };
+            self.node_mut(parent).extend_hoisted(&[id]);
         }
     }
-}
 
-impl LayoutContainingBlock for BoxTree {
-    type OofItemStyle<'a> = &'a taffy::Style;
-
-    fn get_oof_item_style(&self, node: NodeId) -> Self::OofItemStyle<'_> {
-        &self.by_node(node).style
-    }
-
-    fn clear_hoisted_children(&mut self, node: NodeId) {
-        self.by_node_mut(node).clear_hoisted();
-    }
-
-    fn add_hoisted_children(&mut self, node: NodeId, hoisted: &[NodeId]) {
-        self.by_node_mut(node).extend_hoisted(hoisted);
-    }
-}
-
-impl LayoutBlockContainer for BoxTree {
-    type BlockContainerStyle<'a> = &'a taffy::Style;
-    type BlockItemStyle<'a> = &'a taffy::Style;
-
-    fn get_block_container_style(&self, node: NodeId) -> Self::BlockContainerStyle<'_> {
-        &self.by_node(node).style
-    }
-
-    fn get_block_child_style(&self, child: NodeId) -> Self::BlockItemStyle<'_> {
-        &self.by_node(child).style
-    }
-
-    fn compute_block_child_layout(
+    fn place_child(
         &mut self,
-        node: NodeId,
-        inputs: LayoutInput,
-        block_ctx: Option<&mut BlockContext<'_>>,
-    ) -> LayoutOutput {
-        self.compute_node(node, inputs, block_ctx)
+        id: BoxId,
+        origin: Point,
+        output: &mut LayoutOutput,
+        candidates: &mut Vec<Candidate>,
+    ) {
+        self.node_mut(id).layout.location = origin;
+        translate(&mut output.oof_candidates, origin);
+        candidates.append(&mut output.oof_candidates);
+    }
+
+    fn intrinsic_width(
+        &mut self,
+        id: BoxId,
+        parent: Size<Option<f32>>,
+        width: AvailableSpace,
+    ) -> f32 {
+        self.compute_child_layout(id, LayoutInput::intrinsic(parent, width))
+            .size
+            .width
     }
 }
 
-impl LayoutFlexboxContainer for BoxTree {
-    type FlexboxContainerStyle<'a> = &'a taffy::Style;
-    type FlexboxItemStyle<'a> = &'a taffy::Style;
-
-    fn get_flexbox_container_style(&self, node: NodeId) -> Self::FlexboxContainerStyle<'_> {
-        &self.by_node(node).style
-    }
-
-    fn get_flexbox_child_style(&self, child: NodeId) -> Self::FlexboxItemStyle<'_> {
-        &self.by_node(child).style
+/// Leading offset and extra inter-item space for one alignment axis.
+fn distribute(mode: Distribute, free: f32, count: usize) -> (f32, f32) {
+    match mode {
+        Distribute::End => (free, 0.0),
+        Distribute::Center => (free / 2.0, 0.0),
+        Distribute::SpaceBetween if count > 1 && free > 0.0 => (0.0, free / (count - 1) as f32),
+        Distribute::SpaceAround if count > 0 && free > 0.0 => {
+            let step = free / count as f32;
+            (step / 2.0, step)
+        }
+        Distribute::SpaceEvenly if count > 0 && free > 0.0 => {
+            let step = free / (count + 1) as f32;
+            (step, step)
+        }
+        Distribute::SpaceAround | Distribute::SpaceEvenly => (free / 2.0, 0.0),
+        _ => (0.0, 0.0),
     }
 }
 
-impl LayoutGridContainer for BoxTree {
-    type GridContainerStyle<'a> = &'a taffy::Style;
-    type GridItemStyle<'a> = &'a taffy::Style;
-
-    fn get_grid_container_style(&self, node: NodeId) -> Self::GridContainerStyle<'_> {
-        &self.by_node(node).style
-    }
-
-    fn get_grid_child_style(&self, child: NodeId) -> Self::GridItemStyle<'_> {
-        &self.by_node(child).style
+fn align_offset(mode: Align, free: f32) -> f32 {
+    match mode {
+        Align::End => free,
+        Align::Center => free / 2.0,
+        _ => 0.0,
     }
 }
 

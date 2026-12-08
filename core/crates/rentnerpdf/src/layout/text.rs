@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-use taffy::AvailableSpace;
+use super::geometry::{AvailableSpace, Size};
 
 use super::fields::FieldText;
 use super::paint_style::fill;
@@ -231,18 +231,15 @@ impl TextLeaf {
         Arc::as_ptr(&self.paragraph)
     }
 
-    /// Taffy's measure function: the content size for the known dimensions
-    /// and the available space. Taffy passes known dimensions of the border
-    /// box but the available space of the content box, so with a known width
-    /// the content width is the available one.
+    /// Measures the content box for the requested width and available space.
     pub(super) fn measure(
         &mut self,
-        known: taffy::Size<Option<f32>>,
-        available: taffy::Size<AvailableSpace>,
-    ) -> taffy::Size<f32> {
+        known: Size<Option<f32>>,
+        available: Size<AvailableSpace>,
+    ) -> Size<f32> {
         let width = self.width_at(known.width, available.width);
         let height = known.height.unwrap_or_else(|| self.height_at(width));
-        taffy::Size { width, height }
+        Size { width, height }
     }
 
     pub(super) fn width_at(&self, known: Option<f32>, available: AvailableSpace) -> f32 {

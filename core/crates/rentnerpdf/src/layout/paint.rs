@@ -26,6 +26,7 @@ pub(crate) use shapes::BorderLine;
 use shapes::{Borders, Bounds, Radii};
 
 use super::fields::Facts;
+use super::geometry::Layout;
 use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::placements::painted_children;
@@ -105,7 +106,7 @@ pub(super) fn count_images(
     Ok(())
 }
 
-fn image_content_size(layout: &taffy::Layout) -> Option<(f32, f32)> {
+fn image_content_size(layout: &Layout) -> Option<(f32, f32)> {
     let width = layout.size.width
         - layout.border.left
         - layout.border.right
@@ -609,11 +610,7 @@ impl Painter<'_, '_> {
         let mut current = tree.node(id).parent;
         while let Some(ancestor) = current {
             let node = tree.node(ancestor);
-            if node
-                .hoisted()
-                .iter()
-                .any(|&hoisted| BoxId::from_node(hoisted) == id)
-            {
+            if node.hoisted().contains(&id) {
                 return Some(ancestor);
             }
             current = node.parent;
@@ -641,7 +638,7 @@ impl Painter<'_, '_> {
     fn push_overflow_clip(&mut self, id: BoxId, bounds: Bounds, first: bool, last: bool) -> bool {
         let node = self.tree.node(id);
         let overflow = node.style.overflow;
-        if overflow.x == taffy::Overflow::Visible && overflow.y == taffy::Overflow::Visible {
+        if overflow == crate::style::Overflow::Visible {
             return false;
         }
         let border = node.layout.border;

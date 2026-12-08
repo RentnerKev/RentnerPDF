@@ -1,7 +1,7 @@
 //! The table algorithm: column widths from the column descriptions and
 //! the cells' min-content and max-content widths, row heights from the
 //! cells laid out at their column widths. It runs as a custom layout mode
-//! inside Taffy's low-level API, so tables size like any other box in
+//! on the box tree, so tables size like any other box in
 //! block, flex and grid containers.
 //!
 //! Columns:
@@ -25,11 +25,12 @@
 
 mod simple_cell;
 
-use taffy::{
-    AvailableSpace, LayoutInput, LayoutOutput, LayoutPartialTree, Line, MaybeMath, MaybeResolve,
-    NodeId, OofCandidates, OofPositioningArea, Point, RequestedAxis, ResolveOrZero, RunMode, Size,
-    SizingMode,
+use crate::layout::box_style::Display;
+use crate::layout::geometry::{
+    AvailableSpace, Candidate, LayoutInput, LayoutOutput, Point, Rect, RequestedAxis, RunMode,
+    Size, clamp_size, translate,
 };
+use crate::style::Direction;
 
 use simple_cell::SimpleCell;
 
@@ -37,19 +38,18 @@ use super::TableBox;
 use crate::layout::tree::{BoxId, BoxKind, BoxTree};
 use crate::style::ColumnWidth;
 
-/// Lays out the table box `node`: Taffy's entry point for table boxes.
+/// Measures or places a table on the box tree.
 pub(in crate::layout) fn compute_table_layout(
     tree: &mut BoxTree,
-    node: NodeId,
+    id: BoxId,
     inputs: LayoutInput,
 ) -> LayoutOutput {
-    let id = BoxId::from_node(node);
     // The table's structure moves out while its cells are laid out, so the
     // tree can be borrowed mutably; nothing below reads this table's kind.
     let kind = std::mem::replace(&mut tree.node_mut(id).kind, BoxKind::Container);
     let BoxKind::Table(mut table) = kind else {
         tree.node_mut(id).kind = kind;
-        return LayoutOutput::HIDDEN;
+        return LayoutOutput::default();
     };
     let output = Layout::new(tree, id, inputs).run(tree, &mut table, inputs);
     tree.node_mut(id).kind = BoxKind::Table(table);
@@ -74,8 +74,8 @@ struct Item {
 
 /// The table's resolved box properties and its cells' intrinsic widths.
 struct Layout {
-    padding: taffy::Rect<f32>,
-    border: taffy::Rect<f32>,
+    padding: Rect<f32>,
+    border: Rect<f32>,
     size: Size<Option<f32>>,
     min_size: Size<Option<f32>>,
     max_size: Size<Option<f32>>,
@@ -90,24 +90,38 @@ impl Layout {
     fn new(tree: &BoxTree, id: BoxId, inputs: LayoutInput) -> Self {
         let node = tree.node(id);
         let style = &node.style;
-        let calc = |handle, basis| tree.calc.resolve(handle, basis);
         let parent_width = inputs.parent_size.width;
-        let padding = style.padding.resolve_or_zero(parent_width, calc);
-        let border = style.border.resolve_or_zero(parent_width, calc);
+        let padding = style.padding.non_negative(parent_width);
+        let border = style.border.non_negative(parent_width);
         Self {
             padding,
             border,
-            size: style.size.maybe_resolve(inputs.parent_size, calc),
-            min_size: style.min_size.maybe_resolve(inputs.parent_size, calc),
-            max_size: style.max_size.maybe_resolve(inputs.parent_size, calc),
-            column_gap: style.gap.width.resolve_or_zero(parent_width, calc),
-            row_gap: style.gap.height.resolve_or_zero(parent_width, calc),
+            size: Size {
+                width: (!inputs.ignore_preferred_width)
+                    .then(|| style.size.width.resolve(parent_width))
+                    .flatten(),
+                height: style.size.height.resolve(inputs.parent_size.height),
+            },
+            min_size: style.min_size.resolve(inputs.parent_size),
+            max_size: style.max_size.resolve(inputs.parent_size),
+            column_gap: style
+                .gap
+                .width
+                .resolve(parent_width)
+                .unwrap_or(0.0)
+                .max(0.0),
+            row_gap: style
+                .gap
+                .height
+                .resolve(parent_width)
+                .unwrap_or(0.0)
+                .max(0.0),
             font_size: node.font_size,
-            rtl: style.direction.is_rtl(),
+            rtl: style.direction == Direction::Rtl,
         }
     }
 
-    fn insets(&self) -> taffy::Rect<f32> {
+    fn insets(&self) -> Rect<f32> {
         self.padding + self.border
     }
 
@@ -183,10 +197,12 @@ impl Layout {
                 AvailableSpace::Definite(available) => (available - horizontal).max(min_content),
             },
         };
-        let content_width = (content_width + horizontal)
-            .maybe_clamp(self.min_size.width, self.max_size.width)
-            .max(horizontal)
-            - horizontal;
+        let content_width = clamp_size(
+            content_width + horizontal,
+            self.min_size.width,
+            self.max_size.width,
+            horizontal,
+        ) - horizontal;
         let widths = distribute(
             &sizing_for(Some(content_width)),
             &col_min,
@@ -276,7 +292,7 @@ impl Layout {
         if let Some(specified) = self.size.height {
             height = height.max(specified);
         }
-        height = height.maybe_max(self.min_size.height);
+        height = height.max(self.min_size.height.unwrap_or(0.0));
         let size = Size {
             width: content_width + horizontal,
             height: inputs.known_dimensions.height.unwrap_or(height),
@@ -289,7 +305,7 @@ impl Layout {
         table.row_gap = self.row_gap;
         // Absolutely positioned boxes in cells that are no containing block
         // themselves, relative to the table.
-        let mut candidates = OofCandidates::new();
+        let mut candidates = Vec::new();
         for (index, row) in table.rows.iter().enumerate() {
             set_layout(
                 tree,
@@ -335,10 +351,13 @@ impl Layout {
             );
             if !unclaimed.is_empty() {
                 let offset = tree.node(cell.id).content_offset;
-                unclaimed.translate(Point {
-                    x: insets.left + x,
-                    y: first_top + row_top_inset[place.row] + offset,
-                });
+                translate(
+                    &mut unclaimed,
+                    Point {
+                        x: insets.left + x,
+                        y: first_top + row_top_inset[place.row] + offset,
+                    },
+                );
                 candidates.append(&mut unclaimed);
             }
         }
@@ -391,16 +410,6 @@ impl Layout {
         }
         let mut output = LayoutOutput::from_outer_size(size);
         output.oof_candidates = candidates;
-        output.oof_positioning_area = Some(OofPositioningArea {
-            size: Size {
-                width: size.width - self.border.left - self.border.right,
-                height: size.height - self.border.top - self.border.bottom,
-            },
-            offset: Point {
-                x: self.border.left,
-                y: self.border.top,
-            },
-        });
         output
     }
 }
@@ -626,7 +635,7 @@ fn distribute(sizing: &[Sizing], col_min: &[f32], col_max: &[f32], available: f3
     widths
 }
 
-/// Lays out or measures a cell through Taffy (with its cache).
+/// Lays out or measures a cell using its cached box measurements.
 fn child_layout(
     tree: &mut BoxTree,
     id: BoxId,
@@ -637,19 +646,15 @@ fn child_layout(
     available_space: Size<AvailableSpace>,
 ) -> LayoutOutput {
     tree.compute_child_layout(
-        id.into(),
+        id,
         LayoutInput {
             run_mode,
-            sizing_mode: SizingMode::InherentSize,
             axis,
             known_dimensions,
-            known_dimensions_are_definite: Size {
-                width: true,
-                height: true,
-            },
             parent_size,
             available_space,
-            vertical_margins_are_collapsible: Line::FALSE,
+            ignore_preferred_width: false,
+            collapse: false,
         },
     )
 }
@@ -710,10 +715,9 @@ fn measure_height(
 /// height (`h-*`, `min-h-*`).
 fn row_box(tree: &BoxTree, id: BoxId, content_width: f32) -> (f32, f32, f32) {
     let style = &tree.node(id).style;
-    let calc = |handle, basis| tree.calc.resolve(handle, basis);
     let basis = Some(content_width);
-    let padding = style.padding.resolve_or_zero(basis, calc);
-    let border = style.border.resolve_or_zero(basis, calc);
+    let padding = style.padding.non_negative(basis);
+    let border = style.border.non_negative(basis);
     let parent = Size {
         width: basis,
         height: None,
@@ -721,15 +725,9 @@ fn row_box(tree: &BoxTree, id: BoxId, content_width: f32) -> (f32, f32, f32) {
     let minimum = style
         .size
         .height
-        .maybe_resolve(parent.height, calc)
+        .resolve(parent.height)
         .unwrap_or(0.0)
-        .max(
-            style
-                .min_size
-                .height
-                .maybe_resolve(parent.height, calc)
-                .unwrap_or(0.0),
-        );
+        .max(style.min_size.height.resolve(parent.height).unwrap_or(0.0));
     (
         padding.top + border.top,
         padding.bottom + border.bottom,
@@ -741,19 +739,19 @@ fn row_box(tree: &BoxTree, id: BoxId, content_width: f32) -> (f32, f32, f32) {
 /// and borders, so painting finds them.
 fn set_layout(tree: &mut BoxTree, id: BoxId, x: f32, y: f32, size: Size<f32>, basis: f32) {
     let style = &tree.node(id).style;
-    let calc = |handle, basis| tree.calc.resolve(handle, basis);
-    let padding = style.padding.resolve_or_zero(Some(basis), calc);
-    let border = style.border.resolve_or_zero(Some(basis), calc);
-    let mut layout = taffy::Layout::with_order(0);
-    layout.location = taffy::Point { x, y };
-    layout.size = size;
-    layout.border = border;
-    layout.padding = padding;
-    tree.set_unrounded_layout(id.into(), &layout);
+    let padding = style.padding.non_negative(Some(basis));
+    let border = style.border.non_negative(Some(basis));
+    tree.node_mut(id).layout = crate::layout::geometry::Layout {
+        location: Point { x, y },
+        size,
+        border,
+        padding,
+        ..Default::default()
+    };
 }
 
 struct CellLayout {
-    position: Point<f32>,
+    position: Point,
     size: Size<f32>,
     natural_height: f32,
     align: f32,
@@ -767,7 +765,7 @@ fn place_cell(
     id: BoxId,
     parent_size: Size<Option<f32>>,
     cell: CellLayout,
-) -> OofCandidates {
+) -> Vec<Candidate> {
     let CellLayout {
         position: Point { x, y },
         size,
@@ -776,7 +774,7 @@ fn place_cell(
     } = cell;
     let candidates =
         if SimpleCell::get(tree, id).is_some_and(|cell| cell.place_text(tree, size.width)) {
-            OofCandidates::NONE
+            Vec::new()
         } else {
             child_layout(
                 tree,
@@ -792,10 +790,7 @@ fn place_cell(
     set_layout(tree, id, x, y, size, parent_size.width.unwrap_or(0.0));
     let node = tree.node_mut(id);
     // Flex and grid cells align their items themselves.
-    let block = !matches!(
-        node.style.display,
-        taffy::Display::Flex | taffy::Display::Grid
-    );
+    let block = !matches!(node.style.display, Display::Flex | Display::Grid);
     node.content_offset = if block {
         ((size.height - natural_height) * align).max(0.0)
     } else {

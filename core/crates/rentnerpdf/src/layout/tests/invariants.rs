@@ -326,7 +326,7 @@ fn content_box(laid: &Laid) -> Check {
 
 fn widows_and_orphans(laid: &Laid) -> Check {
     for (index, node) in laid.tree.nodes.iter().enumerate() {
-        let id = BoxId::from_node(taffy::NodeId::from(index));
+        let id = BoxId::from_index(index);
         let fragments = laid.line_fragments(id);
         let (widows, orphans) = (
             usize::from(node.breaks.widows),
@@ -374,7 +374,7 @@ fn breaks(laid: &Laid, units: &[Unit<'_>], inside_atomic: &HashSet<BoxId>) -> Ch
             .copied()
     };
     for (index, node) in laid.tree.nodes.iter().enumerate() {
-        let id = BoxId::from_node(taffy::NodeId::from(index));
+        let id = BoxId::from_index(index);
         if inside_atomic.contains(&id) || node.is_hidden() {
             continue;
         }
@@ -479,7 +479,7 @@ fn row_positions(laid: &Laid, row: BoxId) -> Vec<(usize, f32)> {
 
 fn tables(laid: &Laid, inside_atomic: &HashSet<BoxId>) -> Check {
     for (index, node) in laid.tree.nodes.iter().enumerate() {
-        let id = BoxId::from_node(taffy::NodeId::from(index));
+        let id = BoxId::from_index(index);
         let (Some(table), Mode::Table(flow)) = (node.table(), &node.flow.mode) else {
             continue;
         };

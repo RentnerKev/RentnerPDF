@@ -402,7 +402,7 @@ fn bands_keep_document_order_when_margins_or_empty_items_offset_them() {
         &[view("flex", &[view("mt-[8pt]", &[empty()]), empty()])],
     );
     assert_eq!(band_items(&row, "pages[0].children[0]"), [vec![0, 1]]);
-    // Flex-wrap lines are Taffy's lines, whatever the offsets in them.
+    // Flex-wrap lines are the measured lines, whatever the offsets in them.
     let wrap = document(
         90.0,
         "",

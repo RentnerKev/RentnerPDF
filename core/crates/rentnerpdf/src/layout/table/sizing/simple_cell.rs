@@ -1,10 +1,9 @@
 //! Direct block layout for the common case of one in-flow text leaf in a
-//! cell. Other cells use the generic Taffy block algorithm.
+//! cell. Other cells use the generic block algorithm.
 
-use taffy::{
-    AvailableSpace, LayoutPartialTree, Point, Rect, ResolveOrZero, Size,
-    style::ExpandedLengthPercentage,
-};
+use crate::layout::box_style::{BoxStyle, Dimension, Display};
+use crate::layout::geometry::{AvailableSpace, Layout, Point, Rect, Size};
+use crate::style::{Direction, Overflow, Position};
 
 use crate::layout::tree::{BoxId, BoxKind, BoxTree};
 
@@ -49,7 +48,7 @@ impl SimpleCell {
             || !leaf.children.is_empty()
             || !simple_block_style(&cell.style)
             || !simple_block_style(&leaf.style)
-            || leaf.style.padding != Rect::zero()
+            || leaf.style.padding != Rect::all(Dimension::ZERO)
         {
             return None;
         }
@@ -63,8 +62,8 @@ impl SimpleCell {
             .into_iter()
             .all(|padding| {
                 matches!(
-                    padding.expand(),
-                    ExpandedLengthPercentage::Length(value) if value.is_finite() && value >= 0.0
+                    padding,
+                    Dimension::Length { points: value, fraction: 0.0 } if value.is_finite() && value >= 0.0
                 )
             })
             .then_some(text)
@@ -78,7 +77,7 @@ impl SimpleCell {
         // and child lists are fixed for the duration of a layout pass.
         let cell = tree.node(id);
         let &text = cell.children.first()?;
-        let padding = cell.style.padding.resolve_or_zero(None, |_, _| 0.0);
+        let padding = cell.style.padding.non_negative(None);
         Some(Self { text, padding })
     }
 
@@ -123,35 +122,26 @@ impl SimpleCell {
         let Some(size) = self.child_size(tree, width) else {
             return false;
         };
-        let mut layout = taffy::Layout::with_order(0);
-        layout.location = Point {
-            x: self.padding.left + 0.0,
-            y: self.padding.top + 0.0,
+        tree.node_mut(self.text).layout = Layout {
+            location: Point {
+                x: self.padding.left + 0.0,
+                y: self.padding.top + 0.0,
+            },
+            size,
+            ..Layout::default()
         };
-        layout.size = size;
-        tree.set_unrounded_layout(self.text.into(), &layout);
         true
     }
 }
 
-fn simple_block_style(style: &taffy::Style) -> bool {
-    let defaults: taffy::Style = taffy::Style::DEFAULT;
-    style.display == taffy::Display::Block
-        && style.position == taffy::Position::Static
-        && style.direction == taffy::Direction::Ltr
-        && style.size == defaults.size
-        && style.min_size == defaults.min_size
-        && style.max_size == defaults.max_size
-        && style.box_sizing == defaults.box_sizing
-        && style.aspect_ratio.is_none()
-        && !style.item_is_table
-        && !style.item_is_replaced
-        && style.overflow == defaults.overflow
-        && style.contain == defaults.contain
-        && style.align_content == defaults.align_content
-        && style.justify_items == defaults.justify_items
-        && style.justify_self.is_none()
-        && style.text_align == defaults.text_align
-        && style.margin == Rect::zero()
-        && style.border == Rect::zero()
+fn simple_block_style(style: &BoxStyle) -> bool {
+    style.display == Display::Block
+        && style.position == Position::Static
+        && style.direction == Direction::Ltr
+        && style.size == Size::default()
+        && style.min_size == Size::default()
+        && style.max_size == Size::default()
+        && style.overflow == Overflow::Visible
+        && style.margin == Rect::all(Dimension::ZERO)
+        && style.border == Rect::all(Dimension::ZERO)
 }
