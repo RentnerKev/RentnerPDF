@@ -193,9 +193,9 @@ const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
 
 describe('release benchmark publication', () => {
     test('uses the published README snapshot only for the selected candidate run', () => {
-        const measured = compareReleases([pair('s8', 's13', 's12', 's3')])
+        const paired = compareReleases([pair('s8', 's13', 's12', 's3')])
         const selected = {
-            ...measured,
+            ...paired,
             runUrl: `${repository}/actions/runs/${readmeReference.candidateRun}`,
             candidate: {
                 version: '1.2.0',
@@ -219,7 +219,7 @@ describe('release benchmark publication', () => {
         expect(publishedReport(selected, options)).toContain(
             'two runner sessions and Node.js versions',
         )
-        expect(() => performanceSection(measured, options)).toThrow(
+        expect(() => performanceSection(paired, options)).toThrow(
             'Missing README reference measurement',
         )
     })
