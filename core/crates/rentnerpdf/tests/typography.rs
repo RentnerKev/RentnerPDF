@@ -483,6 +483,66 @@ fn opentype_svg_byte_limit_is_propagated_out_of_the_writer() {
 }
 
 #[test]
+fn an_embedded_truetype_subset_keeps_components_of_the_requested_glyph() {
+    use hayro_syntax::Pdf;
+    use hayro_syntax::object::{Array, Dict, Stream};
+
+    let output = common::engine()
+        .render(one_text("é", "").as_bytes())
+        .expect("render");
+    assert_eq!(lines(&output), ["é"]);
+    let pdf = Pdf::new(output).expect("PDF syntax");
+    let fonts = &pdf.pages()[0].resources().fonts;
+    let subset = fonts
+        .keys()
+        .find_map(|name| {
+            let font = fonts.get::<Dict<'_>>(&name)?;
+            let descendants = font.get::<Array<'_>>(b"DescendantFonts")?;
+            let cid = descendants.iter::<Dict<'_>>().next()?;
+            let descriptor = cid.get::<Dict<'_>>(b"FontDescriptor")?;
+            descriptor.get::<Stream<'_>>(b"FontFile2")
+        })
+        .expect("embedded TrueType subset");
+    let data = subset.decoded().expect("font bytes");
+
+    let table = |tag: &[u8; 4]| {
+        let count = u16::from_be_bytes(data[4..6].try_into().expect("table count"));
+        let directory = &data[12..12 + 16 * usize::from(count)];
+        let record = directory
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .find(|entry| &entry[..4] == tag)
+            .expect("table");
+        let offset = u32::from_be_bytes(record[8..12].try_into().expect("table offset")) as usize;
+        let length = u32::from_be_bytes(record[12..16].try_into().expect("table length")) as usize;
+        &data[offset..offset + length]
+    };
+
+    let glyphs = u16::from_be_bytes(table(b"maxp")[4..6].try_into().expect("glyph count"));
+    assert_eq!(
+        glyphs, 4,
+        "missing glyph, the requested glyph, and its two components"
+    );
+    let loca = table(b"loca");
+    let start = if table(b"head")[51] == 0 {
+        usize::from(u16::from_be_bytes(
+            loca[2..4].try_into().expect("short glyph location"),
+        )) * 2
+    } else {
+        u32::from_be_bytes(loca[4..8].try_into().expect("long glyph location")) as usize
+    };
+    let glyph = &table(b"glyf")[start..];
+    let contours = i16::from_be_bytes(glyph[..2].try_into().expect("contours"));
+    let component = u16::from_be_bytes(glyph[12..14].try_into().expect("component glyph ID"));
+    assert!(contours < 0);
+    assert!(
+        (2..glyphs).contains(&component),
+        "component references a rewritten glyph ID"
+    );
+}
+
+#[test]
 fn a_variable_font_embeds_one_instance_per_weight() {
     let engine = common::engine_with(
         vec![common::fixture("fonts/OpenSans-Variable-Subset.ttf")],

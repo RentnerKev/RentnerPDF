@@ -327,14 +327,15 @@ dependencies = [
  "hayro-syntax",
  "image-webp",
  "indexmap",
+ "kurbo",
  "rentnerpdf-deflate",
  "rentnerpdf-pdf-writer",
  "rustc-hash",
  "siphasher",
- "skrifa 0.44.0",
+ "skrifa",
  "smallvec",
- "subsetter",
  "tiny-skia-path",
+ "write-fonts",
  "xmlwriter",
  "yoke",
 ]
@@ -600,16 +601,6 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
 name = "skrifa"
-version = "0.42.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c34617370ae968efb7161bb2beb517d9084659aae19e24b89e3db25b46e4564"
-dependencies = [
- "bytemuck",
- "read-fonts 0.39.2",
-]
-
-[[package]]
-name = "skrifa"
 version = "0.44.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
@@ -644,18 +635,6 @@ name = "strict-num"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
-
-[[package]]
-name = "subsetter"
-version = "0.2.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38803281d1c23166c5ebcb455439a5d2afe711cc909cf88af72448c297756ad6"
-dependencies = [
- "kurbo",
- "rustc-hash",
- "skrifa 0.42.1",
- "write-fonts",
-]
 
 [[package]]
 name = "syn"
