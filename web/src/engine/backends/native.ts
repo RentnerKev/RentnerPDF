@@ -49,18 +49,6 @@ export function createNativeBackend(
         return { token, cleanup: subscribeAbort(signal, () => token.cancel()) }
     }
     const closeToken = closeSignal && tokenFor(closeSignal).token
-    const runWithSignal = async <T, R>(
-        run: (input: T, token: NativeCancelToken | undefined) => Promise<R>,
-        input: T,
-        signal: AbortSignal,
-    ): Promise<R> => {
-        const { token, cleanup } = tokenFor(signal)
-        try {
-            return await run(input, token)
-        } finally {
-            cleanup()
-        }
-    }
     const cancellable =
         <T, R>(
             run: (input: T, token: NativeCancelToken | undefined) => Promise<R>,
@@ -69,7 +57,13 @@ export function createNativeBackend(
             if (signal === undefined || signal === closeSignal) {
                 return run(input, closeToken)
             }
-            return runWithSignal(run, input, signal)
+            const { token, cleanup } = tokenFor(signal)
+            try {
+                return run(input, token).finally(cleanup)
+            } catch (error) {
+                cleanup()
+                throw error
+            }
         }
     return {
         name: 'native',

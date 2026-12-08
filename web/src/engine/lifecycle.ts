@@ -21,6 +21,7 @@ export const ASYNC_DISPOSE: typeof Symbol.asyncDispose =
 
 const closedError = (message: string): RentnerPdfError =>
     new RentnerPdfError('ENGINE_CLOSED', message)
+const noop = (): void => undefined
 
 /** One call of an engine that `close()` cancels. */
 export interface EngineCall {
@@ -35,21 +36,15 @@ export class EngineLifecycle {
     readonly #closeController = new AbortController()
     /** The shared signal of calls with no caller signal. */
     readonly closeSignal: AbortSignal = this.#closeController.signal
-    readonly #closeCall: EngineCall = {
-        signal: this.closeSignal,
-        end: () => undefined,
-    }
     // Count in-flight backend promises instead of storing them in a Set:
     // an old-space collection referencing settled PDF promises keeps their
     // backing buffers alive across minor GCs until a full mark-compact.
     #active = 0
     #drained: (() => void) | undefined
     readonly #onSettled = (): void => {
-        this.#active -= 1
-        if (this.#active === 0 && this.#drained !== undefined) {
-            const resolve = this.#drained
+        if (--this.#active === 0) {
+            this.#drained?.()
             this.#drained = undefined
-            resolve()
         }
     }
 
@@ -66,7 +61,7 @@ export class EngineLifecycle {
      */
     begin(signal: AbortSignal | undefined): EngineCall {
         this.assertOpen()
-        if (signal === undefined) return this.#closeCall
+        if (signal === undefined) return { signal: this.closeSignal, end: noop }
         const controller = new AbortController()
         const close = this.closeSignal
         const onAbort = (): void =>

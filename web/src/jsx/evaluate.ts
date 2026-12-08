@@ -73,34 +73,16 @@ const pageFields = {
 const ignore = (): void => undefined
 const evaluationCheckpoint = Promise.resolve()
 
-/** Collects items in document order; async parts settle together. */
-class Collector {
-    #items: Item[] = []
-    #parts: Items[] | undefined
-
-    add(item: Item): void {
-        this.#items.push(item)
+const abandon = (parts: readonly Items[] | undefined): void => {
+    for (const part of parts ?? []) {
+        if (part instanceof Promise) void part.catch(ignore)
     }
+}
 
-    addAsync(items: Promise<Item[]>): void {
-        this.#parts ??= []
-        this.#parts.push(this.#items, items)
-        this.#items = []
-    }
-
-    /** The collection failed: pending parts must not reject unobserved. */
-    abandon(): void {
-        for (const part of this.#parts ?? []) {
-            if (part instanceof Promise) void part.catch(ignore)
-        }
-    }
-
-    result(): Items {
-        if (this.#parts === undefined) return this.#items
-        this.#parts.push(this.#items)
-        // oxlint-disable-next-line typescript/await-thenable -- synchronous parts keep their place in document order
-        return Promise.all(this.#parts).then((parts) => parts.flat())
-    }
+const settleParts = (parts: Items[], tail: Item[]): Promise<Item[]> => {
+    parts.push(tail)
+    // oxlint-disable-next-line typescript/await-thenable -- synchronous parts keep their place in document order
+    return Promise.all(parts).then((settled) => settled.flat())
 }
 
 const componentName = (type: unknown): string => {
@@ -131,10 +113,8 @@ const describeItem = (item: Item): string =>
         : `<${componentName(item.element.type)}>`
 
 const isBlank = (value: string): boolean => {
-    if (value.length === 0) return true
     const first = value.charCodeAt(0)
-    if (first > 32 && first < 0x80) return false
-    return /^\s*$/.test(value)
+    return !(first > 32 && first < 128) && /^\s*$/.test(value)
 }
 
 /** Whether an item is content: anything but blank JSX text. */
@@ -195,6 +175,9 @@ const isList = (value: unknown): value is readonly unknown[] =>
 const noItems: Item[] = []
 const emptyNodes: readonly NodeInput[] = []
 
+const isEmpty = (value: unknown): boolean =>
+    value === null || value === undefined || typeof value === 'boolean'
+
 const recordSource = (
     element: PdfElement,
     value: object,
@@ -206,306 +189,9 @@ const recordSource = (
     }
 }
 
-const hostKindOf = (name: HostName): Item['kind'] => {
-    switch (name) {
-        case 'Document':
-            return 'document'
-        case 'Page':
-            return 'page'
-        case 'Row':
-            return 'row'
-        case 'Cell':
-            return 'cell'
-        case 'PageNumber':
-        case 'PageReference':
-        case 'TotalPages':
-        case 'Marker':
-            return 'field'
-        default:
-            return 'node'
-    }
-}
-
-/**
- * Pure fast path for synchronous built-in host subtrees: builds the IR node
- * directly without intermediate `Collector` / `Item` wrapper arrays. Returns
- * `undefined` if any descendant is a custom component, fragment, context,
- * promise, or invalid child, so the caller can run the full path unchanged
- * without having executed any user component code.
- */
-function tryBuildHostSync(
-    name: HostName,
-    element: PdfElement,
-    scope: Scope | null,
-    evaluation: Evaluation,
-): Item['value'] | undefined {
-    const { props } = element
-    const rawChildren = childrenOf(element)
-    let value: Item['value']
-    switch (name) {
-        case 'Text': {
-            let content: TextInput | undefined
-            if (
-                rawChildren === null ||
-                rawChildren === undefined ||
-                typeof rawChildren === 'boolean'
-            ) {
-                content = ''
-            } else if (typeof rawChildren === 'string') {
-                content = rawChildren
-            } else if (
-                typeof rawChildren === 'number' ||
-                typeof rawChildren === 'bigint'
-            ) {
-                content = String(rawChildren)
-            } else if (Array.isArray(rawChildren)) {
-                const parts: (string | Placeholder)[] = []
-                let allStrings = true
-                for (let index = 0; index < rawChildren.length; index += 1) {
-                    const part: unknown = rawChildren[index]
-                    if (
-                        part === null ||
-                        part === undefined ||
-                        typeof part === 'boolean'
-                    ) {
-                        continue
-                    }
-                    if (typeof part === 'string') {
-                        parts.push(part)
-                    } else if (
-                        typeof part === 'number' ||
-                        typeof part === 'bigint'
-                    ) {
-                        parts.push(String(part))
-                    } else if (isElement(part)) {
-                        const fieldName = hostName(part.type)
-                        const partChildren = childrenOf(part)
-                        if (
-                            fieldName !== undefined &&
-                            fieldName in pageFields &&
-                            (partChildren === null ||
-                                partChildren === undefined ||
-                                typeof partChildren === 'boolean')
-                        ) {
-                            allStrings = false
-                            const built = pageFields[
-                                fieldName as keyof typeof pageFields
-                            ](part.props)
-                            recordSource(part, built, evaluation)
-                            parts.push(built)
-                        } else {
-                            return undefined
-                        }
-                    } else {
-                        return undefined
-                    }
-                }
-                content = allStrings ? (parts as string[]).join('') : parts
-            } else {
-                return undefined
-            }
-            value = text(props as TextAttributes, content)
-            break
-        }
-        case 'Cell': {
-            let content: string | readonly NodeInput[]
-            if (
-                rawChildren === null ||
-                rawChildren === undefined ||
-                typeof rawChildren === 'boolean'
-            ) {
-                content = emptyNodes
-            } else if (typeof rawChildren === 'string') {
-                content = isBlank(rawChildren) ? emptyNodes : rawChildren
-            } else if (
-                typeof rawChildren === 'number' ||
-                typeof rawChildren === 'bigint'
-            ) {
-                content = String(rawChildren)
-            } else {
-                const nodes: NodeInput[] = []
-                if (
-                    !tryCollectSync(
-                        rawChildren,
-                        'node',
-                        scope,
-                        evaluation,
-                        nodes,
-                    )
-                ) {
-                    return undefined
-                }
-                content = nodes
-            }
-            value = cell(props, content)
-            break
-        }
-        case 'Row': {
-            const cells: ChildValue['cell'][] = []
-            if (
-                !tryCollectSync(rawChildren, 'cell', scope, evaluation, cells)
-            ) {
-                return undefined
-            }
-            value = row(props, cells)
-            break
-        }
-        case 'View': {
-            const nodes: NodeInput[] = []
-            if (
-                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
-            ) {
-                return undefined
-            }
-            value = view(props, nodes)
-            break
-        }
-        case 'Link': {
-            const nodes: NodeInput[] = []
-            if (
-                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
-            ) {
-                return undefined
-            }
-            value = link(props as LinkAttributes, nodes)
-            break
-        }
-        case 'Keep': {
-            const nodes: NodeInput[] = []
-            if (
-                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
-            ) {
-                return undefined
-            }
-            value = keep(props, nodes)
-            break
-        }
-        case 'Table': {
-            if ((props as TableAttributes).data !== undefined) {
-                return undefined
-            }
-            const rows: ChildValue['row'][] = []
-            if (!tryCollectSync(rawChildren, 'row', scope, evaluation, rows)) {
-                return undefined
-            }
-            value = table(props as TableAttributes, rows)
-            break
-        }
-        case 'Image':
-        case 'Svg':
-        case 'Anchor':
-        case 'PageBreak': {
-            if (
-                rawChildren !== null &&
-                rawChildren !== undefined &&
-                typeof rawChildren !== 'boolean'
-            ) {
-                return undefined
-            }
-            value =
-                name === 'Image'
-                    ? image(props as ImageAttributes)
-                    : name === 'Svg'
-                      ? svg(props as SvgAttributes)
-                      : name === 'Anchor'
-                        ? anchor(props as AnchorAttributes)
-                        : pageBreak()
-            break
-        }
-        case 'Page': {
-            const record = props as Record<string, unknown>
-            if (pageVariantNames.some((key) => record[key] !== undefined)) {
-                return undefined
-            }
-            const tryRegion = (
-                region: unknown,
-            ): NodeInput | undefined | false => {
-                if (region === undefined || region === null) return undefined
-                if (!isElement(region)) return false
-                const regionName = hostName(region.type)
-                if (
-                    regionName === undefined ||
-                    hostKindOf(regionName) !== 'node'
-                ) {
-                    return false
-                }
-                const built = tryBuildHostSync(
-                    regionName,
-                    region,
-                    scope,
-                    evaluation,
-                )
-                return built === undefined ? false : (built as NodeInput)
-            }
-            const header = tryRegion(record.header)
-            if (header === false) return undefined
-            const footer = tryRegion(record.footer)
-            if (footer === false) return undefined
-            const nodes: NodeInput[] = []
-            if (
-                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
-            ) {
-                return undefined
-            }
-            const attributes =
-                header === undefined && footer === undefined
-                    ? props
-                    : { ...props, header, footer }
-            value = page(attributes, nodes)
-            break
-        }
-        case 'Document': {
-            const pages: ChildValue['page'][] = []
-            if (
-                !tryCollectSync(rawChildren, 'page', scope, evaluation, pages)
-            ) {
-                return undefined
-            }
-            value = document(props, pages)
-            break
-        }
-        default:
-            return undefined
-    }
-    recordSource(element, value, evaluation)
-    return value
-}
-
-function tryCollectSync<Kind extends ChildKind>(
-    node: unknown,
-    expected: Kind,
-    scope: Scope | null,
-    evaluation: Evaluation,
-    out: ChildValue[Kind][],
-): boolean {
-    if (node === null || node === undefined || typeof node === 'boolean') {
-        return true
-    }
-    if (typeof node === 'string') {
-        return isBlank(node)
-    }
-    if (Array.isArray(node)) {
-        for (let index = 0; index < node.length; index += 1) {
-            if (
-                !tryCollectSync(node[index], expected, scope, evaluation, out)
-            ) {
-                return false
-            }
-        }
-        return true
-    }
-    if (!isElement(node)) return false
-    const name = hostName(node.type)
-    if (name === undefined || hostKindOf(name) !== expected) return false
-    const built = tryBuildHostSync(name, node, scope, evaluation)
-    if (built === undefined) return false
-    out.push(built as ChildValue[Kind])
-    return true
-}
-
-const singleItem = (item: Item, out?: Collector): Item[] => {
+const singleItem = (item: Item, out?: Item[]): Item[] => {
     if (out === undefined) return [item]
-    out.add(item)
+    out.push(item)
     return noItems
 }
 
@@ -515,40 +201,46 @@ function evaluateNode(
     evaluation: Evaluation,
 ): Items {
     if (!isList(node)) return evaluateSingle(node, scope, evaluation)
-    const out = new Collector()
-    try {
-        collect(node, scope, evaluation, out)
-    } catch (error) {
-        out.abandon()
-        throw error
-    }
-    return out.result()
+    const items: Item[] = []
+    const parts = collect(node, scope, evaluation, items)
+    return parts === undefined ? items : settleParts(parts, items)
 }
 
 function collect(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
-    out: Collector,
-): void {
+    out: Item[],
+    parts?: Items[],
+): Items[] | undefined {
     if (isList(node)) {
-        for (const child of node) collect(child, scope, evaluation, out)
-        return
+        try {
+            for (const child of node) {
+                parts = collect(child, scope, evaluation, out, parts)
+            }
+            return parts
+        } catch (error) {
+            abandon(parts)
+            throw error
+        }
     }
     const items = evaluateSingle(node, scope, evaluation, out)
-    if (items instanceof Promise) out.addAsync(items)
-    else for (const item of items) out.add(item)
+    if (items instanceof Promise) {
+        parts ??= []
+        parts.push(out.splice(0), items)
+    } else {
+        for (const item of items) out.push(item)
+    }
+    return parts
 }
 
 function evaluateSingle(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
-    out?: Collector,
+    out?: Item[],
 ): Items {
-    if (node === null || node === undefined || typeof node === 'boolean') {
-        return noItems
-    }
+    if (isEmpty(node)) return noItems
     if (typeof node === 'string')
         return singleItem({ kind: 'text', value: node }, out)
     if (typeof node === 'number' || typeof node === 'bigint') {
@@ -579,7 +271,7 @@ function evaluateElement(
     element: PdfElement,
     scope: Scope | null,
     evaluation: Evaluation,
-    out?: Collector,
+    out?: Item[],
 ): Items {
     const { type } = element
     const context = type !== Fragment && isContext(type) ? type : undefined
@@ -594,8 +286,8 @@ function evaluateElement(
                   }
         const children = childrenOf(element)
         if (out === undefined) return evaluateNode(children, inner, evaluation)
-        collect(children, inner, evaluation, out)
-        return noItems
+        const parts = collect(children, inner, evaluation, out)
+        return parts === undefined ? noItems : settleParts(parts, out.splice(0))
     }
     try {
         const name = hostName(type)
@@ -648,17 +340,43 @@ function evaluateElement(
     }
 }
 
+const leafText = (value: unknown): string | undefined =>
+    isEmpty(value)
+        ? ''
+        : typeof value === 'string'
+          ? value
+          : typeof value === 'number' || typeof value === 'bigint'
+            ? String(value)
+            : undefined
+
 function buildHost(
     name: HostName,
     element: PdfElement,
     scope: Scope | null,
     evaluation: Evaluation,
 ): Item | Promise<Item> {
-    const fast = tryBuildHostSync(name, element, scope, evaluation)
-    if (fast !== undefined) {
-        return { kind: hostKindOf(name), value: fast, element } as Item
+    const raw = childrenOf(element)
+    if (name === 'Text' || name === 'Cell') {
+        const primitive = leafText(raw)
+        if (primitive !== undefined) {
+            const value =
+                name === 'Text'
+                    ? text(element.props as TextAttributes, primitive)
+                    : cell(
+                          element.props,
+                          isBlank(primitive) ? emptyNodes : primitive,
+                      )
+            recordSource(element, value, evaluation)
+            return {
+                kind: name === 'Text' ? 'node' : 'cell',
+                value,
+                element,
+            } as Item
+        }
     }
-    const children = evaluateNode(childrenOf(element), scope, evaluation)
+    const children = isEmpty(raw)
+        ? noItems
+        : evaluateNode(raw, scope, evaluation)
     let regions: RegionItems | Promise<RegionItems> | undefined
     let cells: CustomCellItems | Promise<CustomCellItems> | undefined
     try {
@@ -915,134 +633,81 @@ function build(
 ): Item {
     // JSX and jsx() type-checked the props against the component's props.
     const { props } = element
-    let item: Item
+    let kind: Exclude<Item['kind'], 'text'> = 'node'
+    let value: Exclude<Item['value'], string>
     switch (name) {
         case 'Document':
-            item = {
-                kind: 'document',
-                value: document(props, collectChildren('page', items, element)),
-                element,
-            }
+            kind = 'document'
+            value = document(props, collectChildren('page', items, element))
             break
         case 'Page':
-            item = {
-                kind: 'page',
-                value: page(
-                    pageRegions(props, regions, element),
-                    collectChildren('node', items, element),
-                ),
-                element,
-            }
+            kind = 'page'
+            value = page(
+                pageRegions(props, regions, element),
+                collectChildren('node', items, element),
+            )
             break
         case 'View':
-            item = {
-                kind: 'node',
-                value: view(props, collectChildren('node', items, element)),
-                element,
-            }
+            value = view(props, collectChildren('node', items, element))
             break
         case 'Text':
-            item = {
-                kind: 'node',
-                value: text(props as TextAttributes, textOf(items, element)),
-                element,
-            }
+            value = text(props as TextAttributes, textOf(items, element))
             break
         case 'Image':
             noChildren(items, element)
-            item = {
-                kind: 'node',
-                value: image(props as ImageAttributes),
-                element,
-            }
+            value = image(props as ImageAttributes)
             break
         case 'Svg':
             noChildren(items, element)
-            item = {
-                kind: 'node',
-                value: svg(props as SvgAttributes),
-                element,
-            }
+            value = svg(props as SvgAttributes)
             break
         case 'Link':
-            item = {
-                kind: 'node',
-                value: link(
-                    props as LinkAttributes,
-                    collectChildren('node', items, element),
-                ),
-                element,
-            }
+            value = link(
+                props as LinkAttributes,
+                collectChildren('node', items, element),
+            )
             break
         case 'Anchor':
             noChildren(items, element)
-            item = {
-                kind: 'node',
-                value: anchor(props as AnchorAttributes),
-                element,
-            }
+            value = anchor(props as AnchorAttributes)
             break
         case 'PageBreak':
             noChildren(items, element)
-            item = { kind: 'node', value: pageBreak(), element }
+            value = pageBreak()
             break
         case 'Keep':
-            item = {
-                kind: 'node',
-                value: keep(props, collectChildren('node', items, element)),
-                element,
-            }
+            value = keep(props, collectChildren('node', items, element))
             break
-        case 'Table':
-            if ((props as TableAttributes).data !== undefined) {
-                // Element rows mix into the rows from `data`.
-                item = {
-                    kind: 'node',
-                    value: table(
-                        withCustomCells(
-                            props as DataTableAttributes<object, unknown>,
-                            cells,
-                            element,
-                        ),
-                        collectChildren('row', items, element),
-                    ),
-                    element,
-                }
-                break
-            }
-            item = {
-                kind: 'node',
-                value: table(
-                    props as TableAttributes,
-                    collectChildren('row', items, element),
-                ),
-                element,
-            }
+        case 'Table': {
+            const tableProps =
+                (props as TableAttributes).data !== undefined
+                    ? withCustomCells(
+                          props as DataTableAttributes<object, unknown>,
+                          cells,
+                          element,
+                      )
+                    : (props as TableAttributes)
+            value = table(
+                tableProps as TableAttributes,
+                collectChildren('row', items, element),
+            )
             break
+        }
         case 'Row':
-            item = {
-                kind: 'row',
-                value: row(props, collectChildren('cell', items, element)),
-                element,
-            }
+            kind = 'row'
+            value = row(props, collectChildren('cell', items, element))
             break
         case 'Cell':
-            item = {
-                kind: 'cell',
-                value: cell(props, cellContentOf(items, element)),
-                element,
-            }
+            kind = 'cell'
+            value = cell(props, cellContentOf(items, element))
             break
         case 'PageNumber':
         case 'PageReference':
         case 'TotalPages':
         case 'Marker':
             noChildren(items, element)
-            item = {
-                kind: 'field',
-                value: pageFields[name](props),
-                element,
-            }
+            kind = 'field'
+            value = pageFields[name](props)
             break
         default: {
             const unreachable: never = name
@@ -1051,11 +716,8 @@ function build(
             )
         }
     }
-    if (hasSource(element)) {
-        evaluation.elements ??= new WeakMap()
-        evaluation.elements.set(item.value, element)
-    }
-    return item
+    recordSource(element, value, evaluation)
+    return { kind, value, element } as Item
 }
 
 const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
@@ -1135,40 +797,34 @@ function collectChildren<Kind extends ChildKind>(
 const cellContentOf = (
     items: readonly Item[],
     parent: PdfElement,
-): NodeInput[] | TextInput => {
-    const content = items.filter(isContent)
-    if (
-        content.length > 0 &&
-        content.every((item) => item.kind === 'text' || item.kind === 'field')
-    ) {
-        return textOf(items, parent)
+): readonly NodeInput[] | TextInput => {
+    let hasContent = false
+    for (const item of items) {
+        if (!isContent(item)) continue
+        if (item.kind !== 'text' && item.kind !== 'field') {
+            return collectChildren('node', items, parent)
+        }
+        hasContent = true
     }
-    return collectChildren('node', items, parent)
+    return hasContent ? textOf(items, parent) : emptyNodes
 }
 
 /** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */
 const noChildren = (items: readonly Item[], parent: PdfElement): void => {
-    const child = items.find(isContent)
-    if (child === undefined) return
-    throw invalid(
-        `<${componentName(parent.type)}> has no children; found ${describeItem(child)}`,
-        (child.kind === 'text' ? undefined : sourceOf(child.element)) ??
-            sourceOf(parent),
-    )
+    for (const child of items) {
+        if (!isContent(child)) continue
+        throw invalid(
+            `<${componentName(parent.type)}> has no children; found ${describeItem(child)}`,
+            (child.kind === 'text' ? undefined : sourceOf(child.element)) ??
+                sourceOf(parent),
+        )
+    }
 }
 
 const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
-    if (items.length === 0) return ''
-    if (items.length === 1) {
-        const first = items[0] as Item
-        if (first.kind === 'text') return first.value
-    }
     const parts: (string | Placeholder)[] = []
-    let allStrings = true
-    for (let index = 0; index < items.length; index += 1) {
-        const item = items[index] as Item
+    for (const item of items) {
         if (item.kind === 'field') {
-            allStrings = false
             parts.push(item.value)
             continue
         }
@@ -1180,7 +836,9 @@ const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
         }
         parts.push(item.value)
     }
-    return allStrings ? (parts as string[]).join('') : parts
+    return parts.every((part) => typeof part === 'string')
+        ? parts.join('')
+        : parts
 }
 
 const pathSegment = /[^.[\]]+/g

@@ -1,7 +1,7 @@
 import { raceAbort, throwIfAborted } from './abort.ts'
 import { loadBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
-import { encodeDocument, withEncodedDocument } from './encode.ts'
+import { withEncodedDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { fontBytes } from './fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
@@ -63,9 +63,9 @@ export async function createEngine(
 
     const synchronousHandoff = backend.name === 'native'
     const closeSignal = lifecycle.closeSignal
-    const failNoLocate = (error: unknown): never => {
+    const onError = (error: unknown, locate?: SourceLocator): never => {
         throwIfAborted(closeSignal)
-        return rethrow(error, undefined)
+        return rethrow(error, locate)
     }
 
     const renderInput = <T, R>(
@@ -75,67 +75,41 @@ export async function createEngine(
         ) => Promise<T>,
         resultOf: (result: T, locate: SourceLocator | undefined) => R,
     ) => {
-        const dispatch = (
-            document: Parameters<typeof encodeDocument>[0],
-            call: AbortSignal,
-        ): Promise<T> =>
-            lifecycle.track(
-                synchronousHandoff
-                    ? withEncodedDocument(document, (encoded) =>
-                          renderEncoded(encoded, call),
-                      )
-                    : renderEncoded(encodeDocument(document), call),
-            )
-        const finishNoLocate = (result: T): R => {
+        const onOk = (result: T, locate?: SourceLocator): R => {
             throwIfAborted(closeSignal)
-            return resultOf(result, undefined)
-        }
-        const renderWithCloseOnly = async (input: RenderInput): Promise<R> => {
-            lifecycle.assertOpen()
-            throwIfAborted(closeSignal)
-            const { document, locate } = await prepare(input, closeSignal)
-            throwIfAborted(closeSignal)
-            let work: Promise<T>
-            try {
-                work = dispatch(document, closeSignal)
-            } catch (error) {
-                return rethrow(error, locate)
-            }
-            // Return the chained promise directly instead of attaching a
-            // listener to the long-lived closeSignal: native renders cancel
-            // via closeToken and WASM renders settle synchronously, avoiding
-            // old-space AbortSignal listeners that retain output buffers.
-            if (locate === undefined) {
-                return work.then(finishNoLocate, failNoLocate)
-            }
-            return work.then(
-                (result) => {
-                    throwIfAborted(closeSignal)
-                    return resultOf(result, locate)
-                },
-                (error: unknown) => {
-                    throwIfAborted(closeSignal)
-                    return rethrow(error, locate)
-                },
-            )
+            return resultOf(result, locate)
         }
         return (
             input: RenderInput,
             signal: AbortSignal | undefined,
-        ): Promise<R> => {
-            if (signal === undefined) return renderWithCloseOnly(input)
-            return lifecycle.run(signal, async (call) => {
+        ): Promise<R> =>
+            lifecycle.run(signal, async (call) => {
                 throwIfAborted(call)
                 const { document, locate } = await prepare(input, call)
                 throwIfAborted(call)
                 try {
-                    const work = dispatch(document, call)
-                    return resultOf(await raceAbort(work, call), locate)
+                    const work = lifecycle.track(
+                        withEncodedDocument(
+                            document,
+                            (encoded) => renderEncoded(encoded, call),
+                            synchronousHandoff,
+                        ),
+                    )
+                    if (signal !== undefined) {
+                        return resultOf(await raceAbort(work, call), locate)
+                    }
+                    // Chain directly instead of attaching to long-lived closeSignal:
+                    // native cancels via closeToken and WASM settles synchronously.
+                    return locate === undefined
+                        ? work.then(onOk, onError)
+                        : work.then(
+                              (result) => onOk(result, locate),
+                              (error: unknown) => onError(error, locate),
+                          )
                 } catch (error) {
                     return rethrow(error, locate)
                 }
             })
-        }
     }
 
     const render = renderInput(backend.render, pdfBytes)
@@ -164,11 +138,11 @@ export async function createEngine(
             const { document, locate } = prepareSync(input)
             try {
                 return pdfBytes(
-                    synchronousHandoff
-                        ? withEncodedDocument(document, (encoded) =>
-                              backend.renderSync(encoded),
-                          )
-                        : backend.renderSync(encodeDocument(document)),
+                    withEncodedDocument(
+                        document,
+                        (encoded) => backend.renderSync(encoded),
+                        synchronousHandoff,
+                    ),
                 )
             } catch (error) {
                 return rethrow(error, locate)
