@@ -5,6 +5,7 @@ members = [
     "crates/rentnerpdf-deflate",
     "crates/rentnerpdf-geometry",
     "crates/rentnerpdf-napi",
+    "crates/rentnerpdf-pdf-writer",
     "crates/rentnerpdf-wasm",
     "crates/rentnerpdf-work",
 ]
@@ -58,8 +59,6 @@ ts-rs = { version = "12.0.1", default-features = false }
 [patch.crates-io]
 kurbo = { path = "crates/rentnerpdf-geometry" }
 hayro-syntax = { path = "vendor/hayro-syntax" }
-# Keep Krilla's PDF writer revision consistent in every workspace.
-pdf-writer = { git = "https://github.com/typst/pdf-writer", rev = "fdf090125f1e7209fa630c4ca1f5f29910c87c93" }
 # Fontations #1965 handles padded empty glyphs in the 0.41 line used by Krilla.
 read-fonts = { git = "https://github.com/googlefonts/fontations", rev = "81cd26741b1e12d378849c1c744ec01754cc4ae3" }
 

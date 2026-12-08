@@ -131,7 +131,7 @@ use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write as _;
 
-use pdf_writer::types::{RoleMapOpts, StructRole, StructRole2};
+use pdf_writer::types::{StructRole, StructRole2};
 use pdf_writer::writers::{PropertyList, StructElement};
 use pdf_writer::{Chunk, Finish, Name, Ref, Str, TextStr};
 use smallvec::SmallVec;
@@ -643,7 +643,7 @@ impl TagKind {
                 if pdf_version < PdfVersion::Pdf20 {
                     // Dynamically register custom headings `Hn` if the level
                     // (`n >= 7`) isn't supported by PDF 1.7 and below.
-                    let compat = role2.compatibility_1_7(RoleMapOpts::default());
+                    let compat = role2.compatibility_1_7();
                     if compat.into_pdf_1_7().is_none() {
                         sc.global_objects.custom_heading_roles.insert(tag.level());
                     }
@@ -723,7 +723,7 @@ fn write_kind_compat(
     role: StructRole2,
 ) {
     if sc.serialize_settings().pdf_version() < PdfVersion::Pdf20 {
-        let compat = role.compatibility_1_7(RoleMapOpts::default());
+        let compat = role.compatibility_1_7();
         struct_elem.kind(compat.role());
     } else {
         struct_elem.kind_2(role, sc.pdf2_ns.ssn_ref);
